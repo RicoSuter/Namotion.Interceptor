@@ -536,7 +536,7 @@ public sealed partial record SensorMultilevelGet : IZWaveCommand<SensorMultileve
 /// <summary>
 /// Multilevel Sensor Report (SENSOR_MULTILEVEL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultilevelReport>
+public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultilevelReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorMultilevel;
@@ -596,6 +596,20 @@ public sealed partial record SensorMultilevelReport : IZWaveCommand<SensorMultil
         ZWaveEncoding.WriteByte(buffer, (byte)SensorType);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(SensorValue.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, SensorValue.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Multilevel Sensor";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new("Sensor Type", (byte)SensorType, ZWaveEnumLabels.Get(SensorType), null, true, null),
+            new("Sensor Value", ZWaveReportValues.DecodeNumber(SensorValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+        ];
     }
 
     /// <summary>
@@ -670,4 +684,98 @@ public sealed partial record SensorMultilevelSupportedScaleReport : IZWaveComman
         ZWaveEncoding.WriteByte(buffer, (byte)SensorType);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ScaleBitMask, 0x0F, 0, nameof(ScaleBitMask)));
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a SensorMultilevelSensorType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SensorMultilevelSensorType? value) => value switch
+    {
+        SensorMultilevelSensorType.Temperature => "Temperature (version 1)",
+        SensorMultilevelSensorType.GeneralPurposeValue => "General purpose value (version 1)",
+        SensorMultilevelSensorType.Luminance => "Luminance (version 1)",
+        SensorMultilevelSensorType.Power => "Power (version 2)",
+        SensorMultilevelSensorType.RelativeHumidity => "Relative humidity (version 2)",
+        SensorMultilevelSensorType.Velocity => "Velocity (version 2)",
+        SensorMultilevelSensorType.Direction => "Direction (version 2)",
+        SensorMultilevelSensorType.AtmosphericPressure => "Atmospheric pressure (version 2)",
+        SensorMultilevelSensorType.BarometricPressure => "Barometric pressure (version 2)",
+        SensorMultilevelSensorType.SolarRadiation => "Solar radiation (version 2)",
+        SensorMultilevelSensorType.DewPoint => "Dew point (version 2)",
+        SensorMultilevelSensorType.RainRate => "Rain rate (version 2)",
+        SensorMultilevelSensorType.TideLevel => "Tide level (version 2)",
+        SensorMultilevelSensorType.Weight => "Weight (version 3)",
+        SensorMultilevelSensorType.Voltage => "Voltage (version 3)",
+        SensorMultilevelSensorType.Current => "Current (version 3)",
+        SensorMultilevelSensorType.Co2Level => "CO2-level (version 3)",
+        SensorMultilevelSensorType.AirFlow => "Air flow (version 3)",
+        SensorMultilevelSensorType.TankCapacity => "Tank capacity (version 3)",
+        SensorMultilevelSensorType.Distance => "Distance (version 3)",
+        SensorMultilevelSensorType.AnglePosition => "Angle Position (version 4)",
+        SensorMultilevelSensorType.Rotation => "Rotation (v5)",
+        SensorMultilevelSensorType.WaterTemperature => "Water temperature (v5)",
+        SensorMultilevelSensorType.SoilTemperature => "Soil temperature (v5)",
+        SensorMultilevelSensorType.SeismicIntensity => "Seismic intensity (v5)",
+        SensorMultilevelSensorType.SeismicMagnitude => "Seismic magnitude (v5)",
+        SensorMultilevelSensorType.Ultraviolet => "Ultraviolet (v5)",
+        SensorMultilevelSensorType.ElectricalResistivity => "Electrical resistivity (v5)",
+        SensorMultilevelSensorType.ElectricalConductivity => "Electrical conductivity (v5)",
+        SensorMultilevelSensorType.Loudness => "Loudness (v5)",
+        SensorMultilevelSensorType.Moisture => "Moisture (v5)",
+        SensorMultilevelSensorType.Frequency => "Frequency (v6)",
+        SensorMultilevelSensorType.Time => "Time (v6)",
+        SensorMultilevelSensorType.TargetTemperature => "Target Temperature (v6)",
+        SensorMultilevelSensorType.ParticulateMatter25 => "Particulate Matter 2.5 (v7)",
+        SensorMultilevelSensorType.FormaldehydeCh2oLevel => "Formaldehyde CH2O-level (v7)",
+        SensorMultilevelSensorType.RadonConcentration => "Radon Concentration (v7)",
+        SensorMultilevelSensorType.MethaneDensityCh4 => "Methane Density CH4 (v7)",
+        SensorMultilevelSensorType.VolatileOrganicCompound => "Volatile Organic Compound (v7)",
+        SensorMultilevelSensorType.CarbonMonoxideCoLevel => "Carbon Monoxide CO-level (v7)",
+        SensorMultilevelSensorType.SoilHumidity => "Soil Humidity (v7)",
+        SensorMultilevelSensorType.SoilReactivity => "Soil Reactivity (v7)",
+        SensorMultilevelSensorType.SoilSalinity => "Soil Salinity (v7)",
+        SensorMultilevelSensorType.HeartRate => "Heart Rate (v7)",
+        SensorMultilevelSensorType.BloodPressure => "Blood Pressure (v7)",
+        SensorMultilevelSensorType.MuscleMass => "Muscle Mass (v7)",
+        SensorMultilevelSensorType.FatMass => "Fat Mass (v7)",
+        SensorMultilevelSensorType.BoneMass => "Bone Mass (v7)",
+        SensorMultilevelSensorType.TotalBodyWaterTbw => "Total Body Water, TBW (v7)",
+        SensorMultilevelSensorType.BasicMetabolicRateBmr => "Basic Metabolic Rate, BMR (v7)",
+        SensorMultilevelSensorType.BodyMassIndexBmi => "Body Mass Index, BMI (v7)",
+        SensorMultilevelSensorType.AccelerationXAxis => "Acceleration X-axis (v8)",
+        SensorMultilevelSensorType.AccelerationYAxis => "Acceleration Y-axis (v8)",
+        SensorMultilevelSensorType.AccelerationZAxis => "Acceleration Z-axis (v8)",
+        SensorMultilevelSensorType.SmokeDensity => "Smoke Density (v8)",
+        SensorMultilevelSensorType.WaterFlow => "Water Flow (v9)",
+        SensorMultilevelSensorType.WaterPressure => "Water Pressure (v9)",
+        SensorMultilevelSensorType.RfSignalStrength => "RF Signal Strength (v9)",
+        SensorMultilevelSensorType.ParticulateMatter => "Particulate Matter (v10)",
+        SensorMultilevelSensorType.RespiratoryRate => "Respiratory Rate (v10)",
+        SensorMultilevelSensorType.RelativeModulationLevel => "Relative Modulation level",
+        SensorMultilevelSensorType.BoilerWaterTemperature => "Boiler water temperature",
+        SensorMultilevelSensorType.DomesticHotWaterTemperature => "Domestic Hot Water temperature",
+        SensorMultilevelSensorType.OutsideTemperature => "Outside temperature",
+        SensorMultilevelSensorType.ExhaustTemperature => "Exhaust temperature",
+        SensorMultilevelSensorType.WaterChlorineLevel => "Water Chlorine level",
+        SensorMultilevelSensorType.WaterAcidity => "Water acidity",
+        SensorMultilevelSensorType.WaterOxidationReductionPotential => "Water Oxidation reduction potential",
+        SensorMultilevelSensorType.HeartRateLfHfRatio => "Heart Rate LF/HF ratio",
+        SensorMultilevelSensorType.MotionDirection => "Motion Direction",
+        SensorMultilevelSensorType.AppliedForceOnTheSensor => "Applied force on the sensor",
+        SensorMultilevelSensorType.ReturnAirTemperature => "Return Air temperature",
+        SensorMultilevelSensorType.SupplyAirTemperature => "Supply Air temperature",
+        SensorMultilevelSensorType.CondenserCoilTemperature => "Condenser Coil temperature",
+        SensorMultilevelSensorType.EvaporatorCoilTemperature => "Evaporator Coil temperature",
+        SensorMultilevelSensorType.LiquidLineTemperature => "Liquid Line temperature",
+        SensorMultilevelSensorType.DischargeLineTemperature => "Discharge Line temperature",
+        SensorMultilevelSensorType.SuctionPressure => "Suction Pressure",
+        SensorMultilevelSensorType.DischargePressure => "Discharge Pressure",
+        SensorMultilevelSensorType.DefrostTemperature => "Defrost temperature",
+        _ => null
+    };
 }

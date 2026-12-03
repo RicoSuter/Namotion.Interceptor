@@ -140,7 +140,7 @@ public sealed partial record RateTblMonitorRateTblGet : IZWaveCommand<RateTblMon
 /// <summary>
 /// Rate Tbl Report (RATE_TBL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTblMonitorRateTblReport>
+public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTblMonitorRateTblReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.RateTblMonitor;
@@ -280,6 +280,30 @@ public sealed partial record RateTblMonitorRateTblReport : IZWaveCommand<RateTbl
         ZWaveEncoding.WriteByte(buffer, DcpRateId);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Rate Tbl";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+            new("Rate Type", RateType, null, null, false, null),
+            new("Start Hour Local Time", StartHourLocalTime, null, null, false, null),
+            new("Start Minute Local Time", StartMinuteLocalTime, null, null, false, null),
+            new("Duration Minute", DurationMinute, null, null, false, null),
+            new("Consumption Scale", ConsumptionScale, null, null, false, null),
+            new("Consumption Precision", ConsumptionPrecision, null, null, false, null),
+            new("Min Consumption Value", MinConsumptionValue, null, null, false, null),
+            new("Max Consumption Value", MaxConsumptionValue, null, null, false, null),
+            new("Max Demand Scale", MaxDemandScale, null, null, false, null),
+            new("Max Demand Precision", MaxDemandPrecision, null, null, false, null),
+            new("Max Demand Value", MaxDemandValue, null, null, false, null),
+            new("DCP Rate ID", DcpRateId, null, null, false, null),
+        ];
+    }
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -357,7 +381,7 @@ public sealed partial record RateTblMonitorRateTblActiveRateGet : IZWaveCommand<
 /// <summary>
 /// Rate Tbl Active Rate Report (RATE_TBL_ACTIVE_RATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record RateTblMonitorRateTblActiveRateReport : IZWaveCommand<RateTblMonitorRateTblActiveRateReport>
+public sealed partial record RateTblMonitorRateTblActiveRateReport : IZWaveCommand<RateTblMonitorRateTblActiveRateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.RateTblMonitor;
@@ -395,6 +419,18 @@ public sealed partial record RateTblMonitorRateTblActiveRateReport : IZWaveComma
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(RateTblMonitorRateTblActiveRateReport));
         ZWaveEncoding.WriteByte(buffer, RateParameterSetId);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Rate Tbl Active Rate";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Rate Parameter Set ID", RateParameterSetId, null, null, false, null),
+        ];
     }
 }
 
@@ -453,7 +489,7 @@ public sealed partial record RateTblMonitorRateTblCurrentDataGet : IZWaveCommand
 /// <summary>
 /// Rate Tbl Current Data Report (RATE_TBL_CURRENT_DATA_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveCommand<RateTblMonitorRateTblCurrentDataReport>
+public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveCommand<RateTblMonitorRateTblCurrentDataReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.RateTblMonitor;
@@ -560,6 +596,25 @@ public sealed partial record RateTblMonitorRateTblCurrentDataReport : IZWaveComm
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Rate Tbl Current Data";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+            new("Dataset", Dataset, null, null, false, null),
+            new("Year", Year, null, null, false, null),
+            new("Month", Month, null, null, false, null),
+            new("Day", Day, null, null, false, null),
+            new("Hour Local Time", HourLocalTime, null, null, false, null),
+            new("Minute Local Time", MinuteLocalTime, null, null, false, null),
+            new("Second Local Time", SecondLocalTime, null, null, false, null),
+        ];
     }
 
     /// <summary>
@@ -813,7 +868,7 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataGet : IZWaveComm
 /// <summary>
 /// Rate Tbl Historical Data Report (RATE_TBL_HISTORICAL_DATA_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveCommand<RateTblMonitorRateTblHistoricalDataReport>
+public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveCommand<RateTblMonitorRateTblHistoricalDataReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.RateTblMonitor;
@@ -920,6 +975,25 @@ public sealed partial record RateTblMonitorRateTblHistoricalDataReport : IZWaveC
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Rate Tbl Historical Data";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Rate Parameter Set ID", RateParameterSetId, null, null, true, null),
+            new("Dataset", Dataset, null, null, false, null),
+            new("Year", Year, null, null, false, null),
+            new("Month", Month, null, null, false, null),
+            new("Day", Day, null, null, false, null),
+            new("Hour Local Time", HourLocalTime, null, null, false, null),
+            new("Minute Local Time", MinuteLocalTime, null, null, false, null),
+            new("Second Local Time", SecondLocalTime, null, null, false, null),
+        ];
     }
 
     /// <summary>

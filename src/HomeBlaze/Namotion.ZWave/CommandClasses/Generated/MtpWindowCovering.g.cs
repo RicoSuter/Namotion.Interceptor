@@ -88,7 +88,7 @@ public sealed partial record MtpWindowCoveringMoveToPositionGet : IZWaveCommand<
 /// <summary>
 /// Move To Position Report (MOVE_TO_POSITION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record MtpWindowCoveringMoveToPositionReport : IZWaveCommand<MtpWindowCoveringMoveToPositionReport>
+public sealed partial record MtpWindowCoveringMoveToPositionReport : IZWaveCommand<MtpWindowCoveringMoveToPositionReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MtpWindowCovering;
@@ -126,5 +126,17 @@ public sealed partial record MtpWindowCoveringMoveToPositionReport : IZWaveComma
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MtpWindowCoveringMoveToPositionReport));
         ZWaveEncoding.WriteByte(buffer, Value);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Move To Position";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Value", Value, null, null, false, null),
+        ];
     }
 }

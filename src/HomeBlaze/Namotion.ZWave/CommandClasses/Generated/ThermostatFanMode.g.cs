@@ -165,7 +165,7 @@ public sealed partial record ThermostatFanModeGet : IZWaveCommand<ThermostatFanM
 /// <summary>
 /// Thermostat Fan Mode Report (THERMOSTAT_FAN_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatFanModeReport>
+public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatFanModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatFanMode;
@@ -209,6 +209,19 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanModeReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(Off, 0x80))));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Fan Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Fan Mode", (byte)FanMode, ZWaveEnumLabels.Get(FanMode), null, false, null),
+            new("Off", ZWaveReportValues.Number(Off), null, null, false, null),
+        ];
     }
 }
 
@@ -301,4 +314,34 @@ public sealed partial record ThermostatFanModeSupportedReport : IZWaveCommand<Th
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ThermostatFanModeFanMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ThermostatFanModeFanMode? value) => value switch
+    {
+        ThermostatFanModeFanMode.AutoLow => "Auto Low",
+        ThermostatFanModeFanMode.Low => "Low",
+        ThermostatFanModeFanMode.AutoHigh => "Auto High",
+        ThermostatFanModeFanMode.High => "High",
+        ThermostatFanModeFanMode.AutoMedium => "Auto Medium",
+        ThermostatFanModeFanMode.Medium => "Medium",
+        ThermostatFanModeFanMode.Circulation => "Circulation",
+        ThermostatFanModeFanMode.Humidity => "Humidity",
+        ThermostatFanModeFanMode.LeftRight => "Left Right",
+        ThermostatFanModeFanMode.UpDown => "Up Down",
+        ThermostatFanModeFanMode.Quiet => "Quiet",
+        ThermostatFanModeFanMode.ExternalCirculation => "External Circulation",
+        ThermostatFanModeFanMode.ReservedC => "ReservedC",
+        ThermostatFanModeFanMode.ReservedD => "ReservedD",
+        ThermostatFanModeFanMode.ReservedE => "ReservedE",
+        ThermostatFanModeFanMode.ReservedF => "ReservedF",
+        _ => null
+    };
 }

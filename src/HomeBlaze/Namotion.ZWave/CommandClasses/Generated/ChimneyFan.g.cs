@@ -227,7 +227,7 @@ public sealed partial record ChimneyFanStateGet : IZWaveCommand<ChimneyFanStateG
 /// <summary>
 /// Chimney Fan State Report (CHIMNEY_FAN_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanStateReport : IZWaveCommand<ChimneyFanStateReport>
+public sealed partial record ChimneyFanStateReport : IZWaveCommand<ChimneyFanStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -265,6 +265,18 @@ public sealed partial record ChimneyFanStateReport : IZWaveCommand<ChimneyFanSta
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanStateReport));
         ZWaveEncoding.WriteByte(buffer, (byte)State);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("State", (byte)State, ZWaveEnumLabels.Get(State), null, false, null),
+        ];
     }
 }
 
@@ -347,7 +359,7 @@ public sealed partial record ChimneyFanSpeedGet : IZWaveCommand<ChimneyFanSpeedG
 /// <summary>
 /// Chimney Fan Speed Report (CHIMNEY_FAN_SPEED_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanSpeedReport : IZWaveCommand<ChimneyFanSpeedReport>
+public sealed partial record ChimneyFanSpeedReport : IZWaveCommand<ChimneyFanSpeedReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -385,6 +397,18 @@ public sealed partial record ChimneyFanSpeedReport : IZWaveCommand<ChimneyFanSpe
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanSpeedReport));
         ZWaveEncoding.WriteByte(buffer, Speed);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Speed";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Speed", Speed, null, null, false, null),
+        ];
     }
 }
 
@@ -500,7 +524,7 @@ public sealed partial record ChimneyFanStartTempGet : IZWaveCommand<ChimneyFanSt
 /// <summary>
 /// Chimney Fan Start Temp Report (CHIMNEY_FAN_START_TEMP_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFanStartTempReport>
+public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFanStartTempReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -552,6 +576,18 @@ public sealed partial record ChimneyFanStartTempReport : IZWaveCommand<ChimneyFa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanStartTempReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Start Temp";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -686,7 +722,7 @@ public sealed partial record ChimneyFanStopTempGet : IZWaveCommand<ChimneyFanSto
 /// <summary>
 /// Chimney Fan Stop Temp Report (CHIMNEY_FAN_STOP_TEMP_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFanStopTempReport>
+public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFanStopTempReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -738,6 +774,18 @@ public sealed partial record ChimneyFanStopTempReport : IZWaveCommand<ChimneyFan
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanStopTempReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Stop Temp";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -872,7 +920,7 @@ public sealed partial record ChimneyFanAlarmTempGet : IZWaveCommand<ChimneyFanAl
 /// <summary>
 /// Chimney Fan Alarm Temp Report (CHIMNEY_FAN_ALARM_TEMP_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFanAlarmTempReport>
+public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFanAlarmTempReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -924,6 +972,18 @@ public sealed partial record ChimneyFanAlarmTempReport : IZWaveCommand<ChimneyFa
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanAlarmTempReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Alarm Temp";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -1025,7 +1085,7 @@ public sealed partial record ChimneyFanBoostTimeGet : IZWaveCommand<ChimneyFanBo
 /// <summary>
 /// Chimney Fan Boost Time Report (CHIMNEY_FAN_BOOST_TIME_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanBoostTimeReport : IZWaveCommand<ChimneyFanBoostTimeReport>
+public sealed partial record ChimneyFanBoostTimeReport : IZWaveCommand<ChimneyFanBoostTimeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -1063,6 +1123,18 @@ public sealed partial record ChimneyFanBoostTimeReport : IZWaveCommand<ChimneyFa
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanBoostTimeReport));
         ZWaveEncoding.WriteByte(buffer, Time);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Boost Time";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Time", Time, null, null, false, null),
+        ];
     }
 }
 
@@ -1145,7 +1217,7 @@ public sealed partial record ChimneyFanStopTimeGet : IZWaveCommand<ChimneyFanSto
 /// <summary>
 /// Chimney Fan Stop Time Report (CHIMNEY_FAN_STOP_TIME_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanStopTimeReport : IZWaveCommand<ChimneyFanStopTimeReport>
+public sealed partial record ChimneyFanStopTimeReport : IZWaveCommand<ChimneyFanStopTimeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -1183,6 +1255,18 @@ public sealed partial record ChimneyFanStopTimeReport : IZWaveCommand<ChimneyFan
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanStopTimeReport));
         ZWaveEncoding.WriteByte(buffer, Time);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Stop Time";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Time", Time, null, null, false, null),
+        ];
     }
 }
 
@@ -1265,7 +1349,7 @@ public sealed partial record ChimneyFanModeGet : IZWaveCommand<ChimneyFanModeGet
 /// <summary>
 /// Chimney Fan Mode Report (CHIMNEY_FAN_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanModeReport : IZWaveCommand<ChimneyFanModeReport>
+public sealed partial record ChimneyFanModeReport : IZWaveCommand<ChimneyFanModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -1303,6 +1387,18 @@ public sealed partial record ChimneyFanModeReport : IZWaveCommand<ChimneyFanMode
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanModeReport));
         ZWaveEncoding.WriteByte(buffer, (byte)Mode);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        ];
     }
 }
 
@@ -1514,7 +1610,7 @@ public sealed partial record ChimneyFanSetupGet : IZWaveCommand<ChimneyFanSetupG
 /// <summary>
 /// Chimney Fan Setup Report (CHIMNEY_FAN_SETUP_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSetupReport>
+public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSetupReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -1644,6 +1740,24 @@ public sealed partial record ChimneyFanSetupReport : IZWaveCommand<ChimneyFanSet
         ZWaveEncoding.WriteBytes(buffer, AlarmTemperatureValue.Span);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Setup";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+            new("Boost Time", BoostTime, null, null, false, null),
+            new("Stop Time", StopTime, null, null, false, null),
+            new("Min. Speed", MinSpeed, null, null, false, null),
+            new("Start Temperature", ZWaveReportValues.DecodeNumber(StartTemperature, Precision1), null, null, false, (int?)Scale1),
+            new("Stop Temperature", ZWaveReportValues.DecodeNumber(StopTemperature, Precision2), null, null, false, (int?)Scale2),
+            new("Alarm Temperature Value", ZWaveReportValues.DecodeNumber(AlarmTemperatureValue, Precision3), null, null, false, (int?)Scale3),
+        ];
+    }
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -1719,7 +1833,7 @@ public sealed partial record ChimneyFanStatusGet : IZWaveCommand<ChimneyFanStatu
 /// <summary>
 /// Chimney Fan Status Report (CHIMNEY_FAN_STATUS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanStatusReport>
+public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanStatusReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -1831,6 +1945,26 @@ public sealed partial record ChimneyFanStatusReport : IZWaveCommand<ChimneyFanSt
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Service, 0x01) | ZWaveEncoding.Flag(ExternalAlarm, 0x02) | ZWaveEncoding.Flag(SensorError, 0x04) | ZWaveEncoding.Flag(AlarmTemperatureExceeded, 0x08) | ZWaveEncoding.Field(NotUsed, 0x30, 4, nameof(NotUsed)) | ZWaveEncoding.Flag(SpeedChangeEnable, 0x40) | ZWaveEncoding.Flag(StartTemperatureExceeded, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Status";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("State", (byte)State, ZWaveEnumLabels.Get(State), null, false, null),
+            new("Speed", Speed, null, null, false, null),
+            new("Service", ZWaveReportValues.Number(Service), null, null, false, null),
+            new("External Alarm", ZWaveReportValues.Number(ExternalAlarm), null, null, false, null),
+            new("Sensor Error", ZWaveReportValues.Number(SensorError), null, null, false, null),
+            new("Alarm Temperature Exceeded", ZWaveReportValues.Number(AlarmTemperatureExceeded), null, null, false, null),
+            new("Speed change Enable", ZWaveReportValues.Number(SpeedChangeEnable), null, null, false, null),
+            new("Start Temperature Exceeded", ZWaveReportValues.Number(StartTemperatureExceeded), null, null, false, null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -1950,7 +2084,7 @@ public sealed partial record ChimneyFanAlarmLogGet : IZWaveCommand<ChimneyFanAla
 /// <summary>
 /// Chimney Fan Alarm Log Report (CHIMNEY_FAN_ALARM_LOG_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanAlarmLogReport : IZWaveCommand<ChimneyFanAlarmLogReport>
+public sealed partial record ChimneyFanAlarmLogReport : IZWaveCommand<ChimneyFanAlarmLogReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -2111,6 +2245,37 @@ public sealed partial record ChimneyFanAlarmLogReport : IZWaveCommand<ChimneyFan
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ExternalAlarm4, 0x02) | ZWaveEncoding.Flag(SensorError4, 0x04) | ZWaveEncoding.Flag(AlarmTemperatureExceeded4, 0x08) | ZWaveEncoding.Flag(AlarmStillActive4, 0x80)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(ExternalAlarm5, 0x02) | ZWaveEncoding.Flag(SensorError5, 0x04) | ZWaveEncoding.Flag(AlarmTemperatureExceeded5, 0x08) | ZWaveEncoding.Flag(AlarmStillActive5, 0x80)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Alarm Log";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("External Alarm 1", ZWaveReportValues.Number(ExternalAlarm1), null, null, false, null),
+            new("Sensor Error 1", ZWaveReportValues.Number(SensorError1), null, null, false, null),
+            new("Alarm Temperature Exceeded 1", ZWaveReportValues.Number(AlarmTemperatureExceeded1), null, null, false, null),
+            new("Alarm still active 1", ZWaveReportValues.Number(AlarmStillActive1), null, null, false, null),
+            new("External Alarm 2", ZWaveReportValues.Number(ExternalAlarm2), null, null, false, null),
+            new("Sensor Error 2", ZWaveReportValues.Number(SensorError2), null, null, false, null),
+            new("Alarm Temperature Exceeded 2", ZWaveReportValues.Number(AlarmTemperatureExceeded2), null, null, false, null),
+            new("Alarm still active 2", ZWaveReportValues.Number(AlarmStillActive2), null, null, false, null),
+            new("External Alarm 3", ZWaveReportValues.Number(ExternalAlarm3), null, null, false, null),
+            new("Sensor Error 3", ZWaveReportValues.Number(SensorError3), null, null, false, null),
+            new("Alarm Temperature Exceeded 3", ZWaveReportValues.Number(AlarmTemperatureExceeded3), null, null, false, null),
+            new("Alarm still active 3", ZWaveReportValues.Number(AlarmStillActive3), null, null, false, null),
+            new("External Alarm 4", ZWaveReportValues.Number(ExternalAlarm4), null, null, false, null),
+            new("Sensor Error 4", ZWaveReportValues.Number(SensorError4), null, null, false, null),
+            new("Alarm Temperature Exceeded 4", ZWaveReportValues.Number(AlarmTemperatureExceeded4), null, null, false, null),
+            new("Alarm still active 4", ZWaveReportValues.Number(AlarmStillActive4), null, null, false, null),
+            new("External Alarm 5", ZWaveReportValues.Number(ExternalAlarm5), null, null, false, null),
+            new("Sensor Error 5", ZWaveReportValues.Number(SensorError5), null, null, false, null),
+            new("Alarm Temperature Exceeded 5", ZWaveReportValues.Number(AlarmTemperatureExceeded5), null, null, false, null),
+            new("Alarm still active 5", ZWaveReportValues.Number(AlarmStillActive5), null, null, false, null),
+        ];
+    }
 }
 
 /// <summary>
@@ -2216,7 +2381,7 @@ public sealed partial record ChimneyFanAlarmStatusGet : IZWaveCommand<ChimneyFan
 /// <summary>
 /// Chimney Fan Alarm Status Report (CHIMNEY_FAN_ALARM_STATUS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanAlarmStatusReport : IZWaveCommand<ChimneyFanAlarmStatusReport>
+public sealed partial record ChimneyFanAlarmStatusReport : IZWaveCommand<ChimneyFanAlarmStatusReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -2290,6 +2455,23 @@ public sealed partial record ChimneyFanAlarmStatusReport : IZWaveCommand<Chimney
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanAlarmStatusReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Service, 0x01) | ZWaveEncoding.Flag(ExternalAlarm, 0x02) | ZWaveEncoding.Flag(SensorError, 0x04) | ZWaveEncoding.Flag(AlarmTemperatureExceeded, 0x08) | ZWaveEncoding.Field(NotUsed, 0x30, 4, nameof(NotUsed)) | ZWaveEncoding.Flag(SpeedChangeEnable, 0x40) | ZWaveEncoding.Flag(StartTemperatureExceeded, 0x80)));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Alarm Status";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Service", ZWaveReportValues.Number(Service), null, null, false, null),
+            new("External Alarm", ZWaveReportValues.Number(ExternalAlarm), null, null, false, null),
+            new("Sensor Error", ZWaveReportValues.Number(SensorError), null, null, false, null),
+            new("Alarm Temperature Exceeded", ZWaveReportValues.Number(AlarmTemperatureExceeded), null, null, false, null),
+            new("Speed change Enable", ZWaveReportValues.Number(SpeedChangeEnable), null, null, false, null),
+            new("Start Temperature Exceeded", ZWaveReportValues.Number(StartTemperatureExceeded), null, null, false, null),
+        ];
     }
 }
 
@@ -2372,7 +2554,7 @@ public sealed partial record ChimneyFanMinSpeedGet : IZWaveCommand<ChimneyFanMin
 /// <summary>
 /// Chimney Fan Min Speed Report (CHIMNEY_FAN_MIN_SPEED_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ChimneyFanMinSpeedReport : IZWaveCommand<ChimneyFanMinSpeedReport>
+public sealed partial record ChimneyFanMinSpeedReport : IZWaveCommand<ChimneyFanMinSpeedReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ChimneyFan;
@@ -2411,6 +2593,18 @@ public sealed partial record ChimneyFanMinSpeedReport : IZWaveCommand<ChimneyFan
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanMinSpeedReport));
         ZWaveEncoding.WriteByte(buffer, MinSpeed);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Chimney Fan Min Speed";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Min Speed", MinSpeed, null, null, false, null),
+        ];
+    }
 }
 
 /// <summary>
@@ -2443,4 +2637,58 @@ public sealed partial record ChimneyFanDefaultSet : IZWaveCommand<ChimneyFanDefa
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ChimneyFanDefaultSet));
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ChimneyFanMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ChimneyFanMode? value) => value switch
+    {
+        ChimneyFanMode.Off => "Off",
+        ChimneyFanMode.On => "ON",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a ChimneyFanStateReportState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ChimneyFanStateReportState? value) => value switch
+    {
+        ChimneyFanStateReportState.Off => "Off",
+        ChimneyFanStateReportState.Boost => "Boost",
+        ChimneyFanStateReportState.Exhaust => "Exhaust",
+        ChimneyFanStateReportState.Reload => "Reload",
+        ChimneyFanStateReportState.Venting => "Venting",
+        ChimneyFanStateReportState.Stop => "Stop",
+        ChimneyFanStateReportState.VentingEx => "Venting_EX",
+        ChimneyFanStateReportState.Service => "Service",
+        ChimneyFanStateReportState.SensorFailure => "Sensor Failure",
+        ChimneyFanStateReportState.ChimneyFire => "Chimney Fire",
+        ChimneyFanStateReportState.ExternalAlarm => "External alarm",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a ChimneyFanStatusReportState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ChimneyFanStatusReportState? value) => value switch
+    {
+        ChimneyFanStatusReportState.Off => "Off",
+        ChimneyFanStatusReportState.Boost => "Boost",
+        ChimneyFanStatusReportState.Exhaust => "Exhaust",
+        ChimneyFanStatusReportState.Reload => "Reload",
+        ChimneyFanStatusReportState.Venting => "Venting",
+        ChimneyFanStatusReportState.Stop => "Stop",
+        ChimneyFanStatusReportState.VentingEx => "Venting_EX",
+        ChimneyFanStatusReportState.Service => "Service",
+        ChimneyFanStatusReportState.SensorFailure => "Sensor Failure",
+        ChimneyFanStatusReportState.ChimneyFire => "Chimney Fire",
+        ChimneyFanStatusReportState.ExternalAlarm => "External alarm",
+        _ => null
+    };
 }

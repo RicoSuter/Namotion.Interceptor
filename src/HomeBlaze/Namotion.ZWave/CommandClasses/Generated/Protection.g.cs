@@ -100,7 +100,7 @@ public sealed partial record ProtectionGet : IZWaveCommand<ProtectionGet>
 /// <summary>
 /// Protection Report (PROTECTION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
+public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -150,6 +150,19 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
         if (version < 2) return;
         if (RfProtectionState is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState)));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Protection";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Local Protection State", LocalProtectionState, null, null, false, null),
+            new("RF Protection State", RfProtectionState, null, null, false, null),
+        ];
     }
 }
 
@@ -330,7 +343,7 @@ public sealed partial record ProtectionEcGet : IZWaveCommand<ProtectionEcGet>
 /// <summary>
 /// Protection Ec Report (PROTECTION_EC_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcReport>
+public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -368,6 +381,18 @@ public sealed partial record ProtectionEcReport : IZWaveCommand<ProtectionEcRepo
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionEcReport));
         ZWaveEncoding.WriteByte(buffer, NodeId);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Protection Ec";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Node ID", NodeId, null, null, false, null),
+        ];
     }
 }
 
@@ -450,7 +475,7 @@ public sealed partial record ProtectionTimeoutGet : IZWaveCommand<ProtectionTime
 /// <summary>
 /// Protection Timeout Report (PROTECTION_TIMEOUT_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionTimeoutReport>
+public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionTimeoutReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -488,5 +513,17 @@ public sealed partial record ProtectionTimeoutReport : IZWaveCommand<ProtectionT
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ProtectionTimeoutReport));
         ZWaveEncoding.WriteByte(buffer, Timeout);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Protection Timeout";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Timeout", Timeout, null, null, false, null),
+        ];
     }
 }

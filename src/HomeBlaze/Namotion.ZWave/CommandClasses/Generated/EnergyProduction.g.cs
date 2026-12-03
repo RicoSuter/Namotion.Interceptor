@@ -79,7 +79,7 @@ public sealed partial record EnergyProductionGet : IZWaveCommand<EnergyProductio
 /// <summary>
 /// Energy Production Report (ENERGY_PRODUCTION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProductionReport>
+public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProductionReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.EnergyProduction;
@@ -141,6 +141,19 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Energy Production";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Parameter Number", (byte)ParameterNumber, ZWaveEnumLabels.Get(ParameterNumber), null, true, null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
+    }
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -161,4 +174,22 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
         ZWaveEquality.AddBytes(ref hash, Value);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a EnergyProductionParameterNumber value, or null for a value without one.
+    /// </summary>
+    public static string? Get(EnergyProductionParameterNumber? value) => value switch
+    {
+        EnergyProductionParameterNumber.InstantEnergyProduction => "Instant energy production",
+        EnergyProductionParameterNumber.TotalEnergyProduction => "Total energy production",
+        EnergyProductionParameterNumber.EnergyProductionToday => "Energy production today",
+        EnergyProductionParameterNumber.TotalProductionTime => "Total production time",
+        _ => null
+    };
 }

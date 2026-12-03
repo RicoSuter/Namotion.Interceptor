@@ -559,7 +559,7 @@ public sealed partial record EntryControlConfigurationGet : IZWaveCommand<EntryC
 /// <summary>
 /// Entry Control Configuration Report (ENTRY_CONTROL_CONFIGURATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record EntryControlConfigurationReport : IZWaveCommand<EntryControlConfigurationReport>
+public sealed partial record EntryControlConfigurationReport : IZWaveCommand<EntryControlConfigurationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.EntryControl;
@@ -605,5 +605,18 @@ public sealed partial record EntryControlConfigurationReport : IZWaveCommand<Ent
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(EntryControlConfigurationReport));
         ZWaveEncoding.WriteByte(buffer, KeyCacheSize);
         ZWaveEncoding.WriteByte(buffer, KeyCacheTimeout);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Entry Control Configuration";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Key Cache Size", KeyCacheSize, null, null, false, null),
+            new("Key Cache Timeout", KeyCacheTimeout, null, null, false, null),
+        ];
     }
 }

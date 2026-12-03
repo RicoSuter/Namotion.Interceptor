@@ -63,7 +63,7 @@ public sealed partial record BatteryGet : IZWaveCommand<BatteryGet>
 /// <summary>
 /// Battery Report (BATTERY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
+public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Battery;
@@ -172,6 +172,26 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
         if (version >= 3 && LowTemperatureStatus is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(LowTemperatureStatus));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Disconnected.GetValueOrDefault(), 0x01) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(LowTemperatureStatus.GetValueOrDefault(), 0x02))));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Battery";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Battery Level", BatteryLevel, null, null, false, null),
+            new("Replace/recharge", ReplaceRecharge, null, null, false, null),
+            new("Low fluid", ZWaveReportValues.Number(LowFluid), null, null, false, null),
+            new("Overheating", ZWaveReportValues.Number(Overheating), null, null, false, null),
+            new("Backup battery", ZWaveReportValues.Number(BackupBattery), null, null, false, null),
+            new("Rechargeable", ZWaveReportValues.Number(Rechargeable), null, null, false, null),
+            new("Charging Status", (byte?)ChargingStatus, ZWaveEnumLabels.Get(ChargingStatus), null, false, null),
+            new("Disconnected", ZWaveReportValues.Number(Disconnected), null, null, false, null),
+            new("Low Temperature Status", ZWaveReportValues.Number(LowTemperatureStatus), null, null, false, null),
+        ];
+    }
 }
 
 /// <summary>
@@ -209,7 +229,7 @@ public sealed partial record BatteryHealthGet : IZWaveCommand<BatteryHealthGet>
 /// <summary>
 /// Battery Health Report (BATTERY_HEALTH_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthReport>
+public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Battery;
@@ -271,6 +291,19 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         ZWaveEncoding.WriteBytes(buffer, BatteryTemperature.Span);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Battery Health";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Maximum Capacity", MaximumCapacity, null, null, false, null),
+            new("Battery Temperature", ZWaveReportValues.DecodeNumber(BatteryTemperature, Precision), null, null, false, (int?)Scale),
+        ];
+    }
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -291,4 +324,21 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         ZWaveEquality.AddBytes(ref hash, BatteryTemperature);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a BatteryChargingStatus value, or null for a value without one.
+    /// </summary>
+    public static string? Get(BatteryChargingStatus? value) => value switch
+    {
+        BatteryChargingStatus.Discharging => "Discharging",
+        BatteryChargingStatus.Charging => "Charging",
+        BatteryChargingStatus.Maintaining => "Maintaining",
+        _ => null
+    };
 }

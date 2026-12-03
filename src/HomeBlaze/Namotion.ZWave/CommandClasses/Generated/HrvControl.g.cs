@@ -138,7 +138,7 @@ public sealed partial record HrvControlModeGet : IZWaveCommand<HrvControlModeGet
 /// <summary>
 /// Hrv Control Mode Report (HRV_CONTROL_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlModeReport>
+public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HrvControl;
@@ -176,6 +176,18 @@ public sealed partial record HrvControlModeReport : IZWaveCommand<HrvControlMode
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlModeReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x1F, 0, nameof(Mode)));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Hrv Control Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        ];
     }
 }
 
@@ -258,7 +270,7 @@ public sealed partial record HrvControlBypassGet : IZWaveCommand<HrvControlBypas
 /// <summary>
 /// Hrv Control Bypass Report (HRV_CONTROL_BYPASS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HrvControlBypassReport : IZWaveCommand<HrvControlBypassReport>
+public sealed partial record HrvControlBypassReport : IZWaveCommand<HrvControlBypassReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HrvControl;
@@ -296,6 +308,18 @@ public sealed partial record HrvControlBypassReport : IZWaveCommand<HrvControlBy
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlBypassReport));
         ZWaveEncoding.WriteByte(buffer, Bypass);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Hrv Control Bypass";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Bypass", Bypass, null, null, false, null),
+        ];
     }
 }
 
@@ -378,7 +402,7 @@ public sealed partial record HrvControlVentilationRateGet : IZWaveCommand<HrvCon
 /// <summary>
 /// Hrv Control Ventilation Rate Report (HRV_CONTROL_VENTILATION_RATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HrvControlVentilationRateReport : IZWaveCommand<HrvControlVentilationRateReport>
+public sealed partial record HrvControlVentilationRateReport : IZWaveCommand<HrvControlVentilationRateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HrvControl;
@@ -416,6 +440,18 @@ public sealed partial record HrvControlVentilationRateReport : IZWaveCommand<Hrv
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HrvControlVentilationRateReport));
         ZWaveEncoding.WriteByte(buffer, VentilationRate);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Hrv Control Ventilation Rate";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Ventilation Rate", VentilationRate, null, null, false, null),
+        ];
     }
 }
 
@@ -518,4 +554,23 @@ public sealed partial record HrvControlModeSupportedReport : IZWaveCommand<HrvCo
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a HrvControlMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(HrvControlMode? value) => value switch
+    {
+        HrvControlMode.Off => "Off",
+        HrvControlMode.DemandAutomatic => "Demand Automatic",
+        HrvControlMode.Schedule => "Schedule",
+        HrvControlMode.EnergySavingsMode => "Energy Savings Mode",
+        HrvControlMode.Manual => "Manual",
+        _ => null
+    };
 }

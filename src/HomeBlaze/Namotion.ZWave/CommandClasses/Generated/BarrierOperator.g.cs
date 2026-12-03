@@ -145,7 +145,7 @@ public sealed partial record BarrierOperatorGet : IZWaveCommand<BarrierOperatorG
 /// <summary>
 /// Barrier Operator Report (BARRIER_OPERATOR_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record BarrierOperatorReport : IZWaveCommand<BarrierOperatorReport>
+public sealed partial record BarrierOperatorReport : IZWaveCommand<BarrierOperatorReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.BarrierOperator;
@@ -183,6 +183,18 @@ public sealed partial record BarrierOperatorReport : IZWaveCommand<BarrierOperat
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(BarrierOperatorReport));
         ZWaveEncoding.WriteByte(buffer, (byte)State);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Barrier Operator";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("State", (byte)State, ZWaveEnumLabels.Get(State), null, false, null),
+        ];
     }
 }
 
@@ -376,7 +388,7 @@ public sealed partial record BarrierOperatorEventSignalingGet : IZWaveCommand<Ba
 /// <summary>
 /// Barrier Operator Event Signaling Report (BARRIER_OPERATOR_EVENT_SIGNALING_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand<BarrierOperatorEventSignalingReport>
+public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand<BarrierOperatorEventSignalingReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.BarrierOperator;
@@ -423,4 +435,46 @@ public sealed partial record BarrierOperatorEventSignalingReport : IZWaveCommand
         ZWaveEncoding.WriteByte(buffer, SubsystemType);
         ZWaveEncoding.WriteByte(buffer, (byte)SubsystemState);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Barrier Operator Event Signaling";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Subsystem Type", SubsystemType, null, null, true, null),
+            new("Subsystem State", (byte)SubsystemState, ZWaveEnumLabels.Get(SubsystemState), null, false, null),
+        ];
+    }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a BarrierOperatorState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(BarrierOperatorState? value) => value switch
+    {
+        BarrierOperatorState.Closed => "Closed",
+        BarrierOperatorState.Closing => "Closing",
+        BarrierOperatorState.Stopped => "Stopped",
+        BarrierOperatorState.Opening => "Opening",
+        BarrierOperatorState.Open => "Open",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a BarrierOperatorSubsystemState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(BarrierOperatorSubsystemState? value) => value switch
+    {
+        BarrierOperatorSubsystemState.Off => "OFF",
+        BarrierOperatorSubsystemState.On => "ON",
+        _ => null
+    };
 }

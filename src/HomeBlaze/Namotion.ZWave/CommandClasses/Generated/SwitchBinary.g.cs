@@ -164,7 +164,7 @@ public sealed partial record SwitchBinaryGet : IZWaveCommand<SwitchBinaryGet>
 /// <summary>
 /// Switch Binary Report (SWITCH_BINARY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryReport>
+public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchBinary;
@@ -229,4 +229,55 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch Binary";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Current Value", (byte)CurrentValue, ZWaveEnumLabels.Get(CurrentValue), null, false, null),
+            new("Target Value", (byte?)TargetValue, ZWaveEnumLabels.Get(TargetValue), null, false, null),
+            new("Duration", (byte?)Duration, ZWaveEnumLabels.Get(Duration), null, false, null),
+        ];
+    }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a SwitchBinaryCurrentValue value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SwitchBinaryCurrentValue? value) => value switch
+    {
+        SwitchBinaryCurrentValue.Off => "Off (0%)",
+        SwitchBinaryCurrentValue.Unknown => "Unknown",
+        SwitchBinaryCurrentValue.On => "On (100%)",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a SwitchBinaryReportDuration value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SwitchBinaryReportDuration? value) => value switch
+    {
+        SwitchBinaryReportDuration.AlreadyAtTheTargetValue => "Already at the Target Value",
+        SwitchBinaryReportDuration.UnknownDuration => "Unknown duration",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a SwitchBinaryTargetValue value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SwitchBinaryTargetValue? value) => value switch
+    {
+        SwitchBinaryTargetValue.Off => "Off (0%)",
+        SwitchBinaryTargetValue.On => "On (100%)",
+        _ => null
+    };
 }

@@ -88,7 +88,7 @@ public sealed partial record LockGet : IZWaveCommand<LockGet>
 /// <summary>
 /// Lock Report (LOCK_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record LockReport : IZWaveCommand<LockReport>
+public sealed partial record LockReport : IZWaveCommand<LockReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Lock;
@@ -126,5 +126,17 @@ public sealed partial record LockReport : IZWaveCommand<LockReport>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(LockReport));
         ZWaveEncoding.WriteByte(buffer, LockState);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Lock";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Lock State", LockState, null, null, false, null),
+        ];
     }
 }

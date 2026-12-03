@@ -111,7 +111,7 @@ public sealed partial record SwitchAllGet : IZWaveCommand<SwitchAllGet>
 /// <summary>
 /// Switch All Report (SWITCH_ALL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>
+public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchAll;
@@ -149,6 +149,18 @@ public sealed partial record SwitchAllReport : IZWaveCommand<SwitchAllReport>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchAllReport));
         ZWaveEncoding.WriteByte(buffer, (byte)Mode);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch All";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        ];
     }
 }
 
@@ -214,4 +226,22 @@ public sealed partial record SwitchAllOff : IZWaveCommand<SwitchAllOff>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchAllOff));
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a SwitchAllMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SwitchAllMode? value) => value switch
+    {
+        SwitchAllMode.ExcludedFromTheAllOnAllOffFunctionality => "excluded from the all on/all off functionality",
+        SwitchAllMode.ExcludedFromTheAllOnFunctionalityButNotAllOff => "excluded from the all on functionality but not all off",
+        SwitchAllMode.ExcludedFromTheAllOffFunctionalityButNotAllOn => "excluded from the all off functionality but not all on",
+        SwitchAllMode.IncludedInTheAllOnAllOffFunctionality => "included in the all on/all off functionality",
+        _ => null
+    };
 }

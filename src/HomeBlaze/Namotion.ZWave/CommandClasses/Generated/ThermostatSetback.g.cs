@@ -115,7 +115,7 @@ public sealed partial record ThermostatSetbackGet : IZWaveCommand<ThermostatSetb
 /// <summary>
 /// Thermostat Setback Report (THERMOSTAT_SETBACK_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatSetbackReport>
+public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatSetbackReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatSetback;
@@ -162,4 +162,34 @@ public sealed partial record ThermostatSetbackReport : IZWaveCommand<ThermostatS
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetbackType, 0x03, 0, nameof(SetbackType)));
         ZWaveEncoding.WriteByte(buffer, SetbackState);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Setback";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Setback Type", (byte)SetbackType, ZWaveEnumLabels.Get(SetbackType), null, false, null),
+            new("Setback State", SetbackState, null, null, false, null),
+        ];
+    }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ThermostatSetbackSetbackType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ThermostatSetbackSetbackType? value) => value switch
+    {
+        ThermostatSetbackSetbackType.NoOverride => "No override",
+        ThermostatSetbackSetbackType.TemporaryOverride => "Temporary override",
+        ThermostatSetbackSetbackType.PermanentOverride => "Permanent override",
+        _ => null
+    };
 }

@@ -107,7 +107,7 @@ public sealed partial record SensorBinaryGet : IZWaveCommand<SensorBinaryGet>
 /// <summary>
 /// Sensor Binary Report (SENSOR_BINARY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryReport>
+public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorBinary;
@@ -157,6 +157,19 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
         if (version < 2) return;
         if (SensorType is null) return;
         ZWaveEncoding.WriteByte(buffer, SensorType.GetValueOrDefault());
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sensor Binary";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Sensor Value", (byte)SensorValue, ZWaveEnumLabels.Get(SensorValue), null, false, null),
+            new("Sensor Type", SensorType, null, null, true, null),
+        ];
     }
 }
 
@@ -217,4 +230,20 @@ public sealed partial record SensorBinarySupportedSensorReport : IZWaveCommand<S
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a SensorBinarySensorValue value, or null for a value without one.
+    /// </summary>
+    public static string? Get(SensorBinarySensorValue? value) => value switch
+    {
+        SensorBinarySensorValue.Idle => "idle",
+        SensorBinarySensorValue.DetectedAnEvent => "detected an event",
+        _ => null
+    };
 }

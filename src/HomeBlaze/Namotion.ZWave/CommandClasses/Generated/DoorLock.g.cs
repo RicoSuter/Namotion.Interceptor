@@ -231,7 +231,7 @@ public sealed partial record DoorLockOperationGet : IZWaveCommand<DoorLockOperat
 /// <summary>
 /// Door Lock Operation Report (DOOR_LOCK_OPERATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOperationReport>
+public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOperationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
@@ -333,6 +333,25 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
         ZWaveEncoding.WriteByte(buffer, (byte)TargetDoorLockMode.GetValueOrDefault());
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Door Lock Operation";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Current Door Lock Mode", (byte)CurrentDoorLockMode, ZWaveEnumLabels.Get(CurrentDoorLockMode), null, false, null),
+            new("Inside Door Handles Mode", InsideDoorHandlesMode, null, null, false, null),
+            new("Outside Door Handles Mode", OutsideDoorHandlesMode, null, null, false, null),
+            new("Door Condition", DoorCondition, null, null, false, null),
+            new("Remaining Lock Time Minutes", RemainingLockTimeMinutes, null, null, false, null),
+            new("Remaining Lock Time Seconds", RemainingLockTimeSeconds, null, null, false, null),
+            new("Target Door Lock Mode", (byte?)TargetDoorLockMode, ZWaveEnumLabels.Get(TargetDoorLockMode), null, false, null),
+            new("Duration", (byte?)Duration, ZWaveEnumLabels.Get(Duration), null, false, null),
+        ];
     }
 }
 
@@ -493,7 +512,7 @@ public sealed partial record DoorLockConfigurationGet : IZWaveCommand<DoorLockCo
 /// <summary>
 /// Door Lock Configuration Report (DOOR_LOCK_CONFIGURATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLockConfigurationReport>
+public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLockConfigurationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
@@ -609,6 +628,26 @@ public sealed partial record DoorLockConfigurationReport : IZWaveCommand<DoorLoc
         if (Ta is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationReport), nameof(Ta));
         if (Btb is null) throw ZWaveEncoding.MissingParameter(nameof(DoorLockConfigurationReport), nameof(Btb));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Ta.GetValueOrDefault(), 0x01) | ZWaveEncoding.Flag(Btb.GetValueOrDefault(), 0x02)));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Door Lock Configuration";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Operation Type", (byte)OperationType, ZWaveEnumLabels.Get(OperationType), null, false, null),
+            new("Inside Door Handles Enabled", InsideDoorHandlesEnabled, null, null, false, null),
+            new("Outside Door Handles Enabled", OutsideDoorHandlesEnabled, null, null, false, null),
+            new("Lock Timeout Minutes", LockTimeoutMinutes, null, null, false, null),
+            new("Lock Timeout Seconds", LockTimeoutSeconds, null, null, false, null),
+            new("Auto-relock time", AutoRelockTime, null, null, false, null),
+            new("Hold and release time", HoldAndReleaseTime, null, null, false, null),
+            new("TA", ZWaveReportValues.Number(Ta), null, null, false, null),
+            new("BTB", ZWaveReportValues.Number(Btb), null, null, false, null),
+        ];
     }
 }
 
@@ -777,4 +816,62 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
         hash.Add(Ars);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a DoorLockCurrentDoorLockMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(DoorLockCurrentDoorLockMode? value) => value switch
+    {
+        DoorLockCurrentDoorLockMode.DoorUnsecured => "Door Unsecured",
+        DoorLockCurrentDoorLockMode.DoorUnsecuredWithTimeout => "Door Unsecured with timeout",
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandles => "Door Unsecured for inside Door Handles",
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "Door Unsecured for inside Door Handles with timeout",
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "Door Unsecured for outside Door Handles",
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "Door Unsecured for outside Door Handles with timeout",
+        DoorLockCurrentDoorLockMode.DoorModeUnknown => "Door Mode Unknown",
+        DoorLockCurrentDoorLockMode.DoorSecured => "Door Secured",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a DoorLockDuration value, or null for a value without one.
+    /// </summary>
+    public static string? Get(DoorLockDuration? value) => value switch
+    {
+        DoorLockDuration.AlreadyAtTheTargetValue => "Already at the Target Value",
+        DoorLockDuration.UnknownDuration => "Unknown duration",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a DoorLockOperationType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(DoorLockOperationType? value) => value switch
+    {
+        DoorLockOperationType.ConstantOperation => "Constant operation",
+        DoorLockOperationType.TimedOperation => "Timed operation",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a DoorLockTargetDoorLockMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(DoorLockTargetDoorLockMode? value) => value switch
+    {
+        DoorLockTargetDoorLockMode.DoorUnsecured => "Door Unsecured",
+        DoorLockTargetDoorLockMode.DoorUnsecuredWithTimeout => "Door Unsecured with timeout",
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandles => "Door Unsecured for inside Door Handles",
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => "Door Unsecured for inside Door Handles with timeout",
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandles => "Door Unsecured for outside Door Handles",
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => "Door Unsecured for outside Door Handles with timeout",
+        DoorLockTargetDoorLockMode.DoorModeUnknown => "Door Mode Unknown",
+        DoorLockTargetDoorLockMode.DoorSecured => "Door Secured",
+        _ => null
+    };
 }

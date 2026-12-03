@@ -316,7 +316,7 @@ public sealed partial record NotificationGet : IZWaveCommand<NotificationGet>
 /// <summary>
 /// Notification Report (NOTIFICATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record NotificationReport : IZWaveCommand<NotificationReport>
+public sealed partial record NotificationReport : IZWaveCommand<NotificationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
@@ -457,6 +457,24 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
             ZWaveEncoding.WriteByte(buffer, SequenceNumber.GetValueOrDefault());
         }
         else if (SequenceNumber is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(NotificationReport), "SequenceNumber");
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Notification";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("V1 Alarm Type", V1AlarmType, null, null, true, null),
+            new("V1 Alarm Level", V1AlarmLevel, null, null, false, null),
+            new("Notification Status", (byte?)NotificationStatus, ZWaveEnumLabels.Get(NotificationStatus), null, false, null),
+            new("Notification Type", (byte?)NotificationType, ZWaveEnumLabels.Get(NotificationType), null, true, null),
+            new("Event", Event, null, null, false, null),
+            new("Sequence", ZWaveReportValues.Number(Sequence), null, null, false, null),
+            new("Sequence Number", SequenceNumber, null, null, false, null),
+        ];
     }
 
     /// <summary>
@@ -640,4 +658,52 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a NotificationStatus value, or null for a value without one.
+    /// </summary>
+    public static string? Get(NotificationStatus? value) => value switch
+    {
+        NotificationStatus.Off => "Off",
+        NotificationStatus.NoPendingNotifications => "No pending notifications",
+        NotificationStatus.On => "On",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a NotificationType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(NotificationType? value) => value switch
+    {
+        NotificationType.Smoke => "Smoke",
+        NotificationType.Co => "CO",
+        NotificationType.Co2 => "CO2",
+        NotificationType.Heat => "Heat",
+        NotificationType.Water => "Water",
+        NotificationType.AccessControl => "Access Control",
+        NotificationType.HomeSecurity => "Home Security",
+        NotificationType.PowerManagement => "Power Management",
+        NotificationType.System => "System",
+        NotificationType.Emergency => "Emergency",
+        NotificationType.Clock => "Clock",
+        NotificationType.Appliance => "Appliance",
+        NotificationType.HomeHealth => "Home Health",
+        NotificationType.Siren => "Siren",
+        NotificationType.WaterValve => "Water Valve",
+        NotificationType.WeatherAlarm => "Weather Alarm",
+        NotificationType.Irrigation => "Irrigation",
+        NotificationType.GasAlarm => "Gas Alarm",
+        NotificationType.PestControl => "Pest Control",
+        NotificationType.LightSensor => "Light sensor",
+        NotificationType.WaterQualityMonitoring => "Water Quality Monitoring",
+        NotificationType.HomeMonitoring => "Home monitoring",
+        NotificationType.First => "First",
+        _ => null
+    };
 }

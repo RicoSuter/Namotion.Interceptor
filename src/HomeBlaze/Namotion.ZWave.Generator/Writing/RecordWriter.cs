@@ -14,7 +14,7 @@ internal static class RecordWriter
             writer.Line($"/// <remarks>The payload is not decoded: {CSharpText.XmlText(reason)}</remarks>");
         }
 
-        writer.Line($"public sealed partial record {command.TypeName} : IZWaveCommand<{command.TypeName}>");
+        writer.Line($"public sealed partial record {command.TypeName} : IZWaveCommand<{command.TypeName}>{(command.ValueReport is null ? "" : ", IZWaveValueReport")}");
         writer.Open();
         writer.Line("/// <inheritdoc />");
         writer.Line($"public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.{commandClass.Name};");
@@ -36,6 +36,11 @@ internal static class RecordWriter
             DecodeWriter.WriteTryDecode(writer, scope);
             writer.Line();
             EncodeWriter.WriteEncodePayload(writer, scope);
+            if (command.ValueReport is { } valueReport)
+            {
+                ValueReportWriter.WriteMembers(writer, valueReport);
+            }
+
             WriteEquality(writer, command.TypeName, GetEqualities(scope));
         }
         else

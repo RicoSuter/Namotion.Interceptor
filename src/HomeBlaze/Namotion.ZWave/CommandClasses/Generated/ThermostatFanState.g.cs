@@ -87,7 +87,7 @@ public sealed partial record ThermostatFanStateGet : IZWaveCommand<ThermostatFan
 /// <summary>
 /// Thermostat Fan State Report (THERMOSTAT_FAN_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatFanStateReport : IZWaveCommand<ThermostatFanStateReport>
+public sealed partial record ThermostatFanStateReport : IZWaveCommand<ThermostatFanStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatFanState;
@@ -126,4 +126,39 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanStateReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)FanOperatingState, 0x0F, 0, nameof(FanOperatingState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Fan State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Fan Operating State", (byte)FanOperatingState, ZWaveEnumLabels.Get(FanOperatingState), null, false, null),
+        ];
+    }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ThermostatFanStateFanOperatingState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ThermostatFanStateFanOperatingState? value) => value switch
+    {
+        ThermostatFanStateFanOperatingState.Idle => "Idle",
+        ThermostatFanStateFanOperatingState.Running => "Running",
+        ThermostatFanStateFanOperatingState.RunningHigh => "Running High",
+        ThermostatFanStateFanOperatingState.RunningMedium => "Running Medium",
+        ThermostatFanStateFanOperatingState.Circulation => "Circulation",
+        ThermostatFanStateFanOperatingState.HumidityCirculation => "Humidity Circulation",
+        ThermostatFanStateFanOperatingState.RightLeftCirculation => "Right-Left Circulation",
+        ThermostatFanStateFanOperatingState.UpDownCirculation => "Up-Down Circulation",
+        ThermostatFanStateFanOperatingState.QuietCirculation => "Quiet Circulation",
+        _ => null
+    };
 }

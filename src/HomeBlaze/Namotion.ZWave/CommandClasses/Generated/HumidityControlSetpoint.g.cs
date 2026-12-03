@@ -222,7 +222,7 @@ public sealed partial record HumidityControlSetpointGet : IZWaveCommand<Humidity
 /// <summary>
 /// Humidity Control Setpoint Report (HUMIDITY_CONTROL_SETPOINT_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HumidityControlSetpointReport : IZWaveCommand<HumidityControlSetpointReport>
+public sealed partial record HumidityControlSetpointReport : IZWaveCommand<HumidityControlSetpointReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HumidityControlSetpoint;
@@ -282,6 +282,19 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field((int)Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Humidity Control Setpoint";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -642,4 +655,21 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
         ZWaveEquality.AddBytes(ref hash, MaximumValue);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a HumidityControlSetpointSetpointType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(HumidityControlSetpointSetpointType? value) => value switch
+    {
+        HumidityControlSetpointSetpointType.Humidifier => "Humidifier",
+        HumidityControlSetpointSetpointType.Dehumidifier => "Dehumidifier",
+        HumidityControlSetpointSetpointType.Auto => "Auto",
+        _ => null
+    };
 }

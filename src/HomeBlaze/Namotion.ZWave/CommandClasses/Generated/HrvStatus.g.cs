@@ -91,7 +91,7 @@ public sealed partial record HrvStatusGet : IZWaveCommand<HrvStatusGet>
 /// <summary>
 /// Hrv Status Report (HRV_STATUS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
+public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HrvStatus;
@@ -157,6 +157,19 @@ public sealed partial record HrvStatusReport : IZWaveCommand<HrvStatusReport>
         ZWaveEncoding.WriteByte(buffer, (byte)StatusParameter);
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Size, 0x07, 0, nameof(Size)) | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Hrv Status";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Status Parameter", (byte)StatusParameter, ZWaveEnumLabels.Get(StatusParameter), null, true, null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, null, false, (int?)Scale),
+        ];
     }
 
     /// <summary>
@@ -272,4 +285,25 @@ public sealed partial record HrvStatusSupportedReport : IZWaveCommand<HrvStatusS
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a HrvStatusStatusParameter value, or null for a value without one.
+    /// </summary>
+    public static string? Get(HrvStatusStatusParameter? value) => value switch
+    {
+        HrvStatusStatusParameter.OutdoorAirTemperature => "Outdoor Air temperature",
+        HrvStatusStatusParameter.SupplyAirTemperature => "Supply Air temperature",
+        HrvStatusStatusParameter.ExhaustAirTemperature => "Exhaust Air temperature",
+        HrvStatusStatusParameter.DischargeAirTemperature => "Discharge Air temperature",
+        HrvStatusStatusParameter.RoomTemperature => "Room temperature",
+        HrvStatusStatusParameter.RelativeHumidityInRoom => "Relative Humidity in room",
+        HrvStatusStatusParameter.RemainingFilterLife => "Remaining filter life",
+        _ => null
+    };
 }

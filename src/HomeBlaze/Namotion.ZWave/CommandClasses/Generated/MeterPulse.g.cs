@@ -44,7 +44,7 @@ public sealed partial record MeterPulseGet : IZWaveCommand<MeterPulseGet>
 /// <summary>
 /// Meter Pulse Report (METER_PULSE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record MeterPulseReport : IZWaveCommand<MeterPulseReport>
+public sealed partial record MeterPulseReport : IZWaveCommand<MeterPulseReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.MeterPulse;
@@ -82,5 +82,17 @@ public sealed partial record MeterPulseReport : IZWaveCommand<MeterPulseReport>
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(MeterPulseReport));
         ZWaveEncoding.WriteUInt32(buffer, PulseCount);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Meter Pulse";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Pulse Count", PulseCount, null, null, false, null),
+        ];
     }
 }

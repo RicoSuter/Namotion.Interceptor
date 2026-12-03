@@ -63,7 +63,7 @@ public sealed partial record HumidityControlOperatingStateGet : IZWaveCommand<Hu
 /// <summary>
 /// Humidity Control Operating State Report (HUMIDITY_CONTROL_OPERATING_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand<HumidityControlOperatingStateReport>
+public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand<HumidityControlOperatingStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HumidityControlOperatingState;
@@ -102,4 +102,33 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlOperatingStateReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Humidity Control Operating State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Operating State", (byte)OperatingState, ZWaveEnumLabels.Get(OperatingState), null, false, null),
+        ];
+    }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a HumidityControlOperatingStateOperatingState value, or null for a value without one.
+    /// </summary>
+    public static string? Get(HumidityControlOperatingStateOperatingState? value) => value switch
+    {
+        HumidityControlOperatingStateOperatingState.Idle => "Idle",
+        HumidityControlOperatingStateOperatingState.Humidifying => "Humidifying",
+        HumidityControlOperatingStateOperatingState.Dehumidifying => "Dehumidifying",
+        _ => null
+    };
 }

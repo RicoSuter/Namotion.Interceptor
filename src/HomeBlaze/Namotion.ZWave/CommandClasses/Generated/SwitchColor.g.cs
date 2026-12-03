@@ -132,7 +132,7 @@ public sealed partial record SwitchColorGet : IZWaveCommand<SwitchColorGet>
 /// <summary>
 /// Color Switch Report (SWITCH_COLOR_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport>
+public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchColor;
@@ -204,6 +204,21 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
         ZWaveEncoding.WriteByte(buffer, TargetValue.GetValueOrDefault());
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Color Switch";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Color Component ID", ColorComponentId, null, null, true, null),
+            new("Current Value", CurrentValue, null, null, false, null),
+            new("Target Value", TargetValue, null, null, false, null),
+            new("Duration", Duration, null, null, false, null),
+        ];
     }
 }
 

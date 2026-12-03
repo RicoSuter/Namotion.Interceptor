@@ -214,7 +214,7 @@ public sealed partial record ThermostatSetpointGet : IZWaveCommand<ThermostatSet
 /// <summary>
 /// Thermostat Setpoint Report (THERMOSTAT_SETPOINT_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatSetpointReport : IZWaveCommand<ThermostatSetpointReport>
+public sealed partial record ThermostatSetpointReport : IZWaveCommand<ThermostatSetpointReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatSetpoint;
@@ -274,6 +274,20 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Setpoint";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new("Setpoint Type", (byte)SetpointType, ZWaveEnumLabels.Get(SetpointType), null, true, null),
+            new("Value", ZWaveReportValues.DecodeNumber(Value, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+        ];
     }
 
     /// <summary>
@@ -546,4 +560,34 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
         ZWaveEquality.AddBytes(ref hash, MaxValue);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ThermostatSetpointSetpointType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ThermostatSetpointSetpointType? value) => value switch
+    {
+        ThermostatSetpointSetpointType.NotSupported => "not supported",
+        ThermostatSetpointSetpointType.Heating1 => "Heating 1",
+        ThermostatSetpointSetpointType.Cooling1 => "Cooling 1",
+        ThermostatSetpointSetpointType.NotSupported1 => "not supported1",
+        ThermostatSetpointSetpointType.NotSupported2 => "not supported2",
+        ThermostatSetpointSetpointType.NotSupported3 => "not supported3",
+        ThermostatSetpointSetpointType.NotSupported4 => "not supported4",
+        ThermostatSetpointSetpointType.Furnace => "Furnace",
+        ThermostatSetpointSetpointType.DryAir => "Dry Air",
+        ThermostatSetpointSetpointType.MoistAir => "Moist Air",
+        ThermostatSetpointSetpointType.AutoChangeover => "Auto changeover",
+        ThermostatSetpointSetpointType.EnergySaveHeating => "Energy Save Heating",
+        ThermostatSetpointSetpointType.EnergySaveCooling => "Energy Save Cooling",
+        ThermostatSetpointSetpointType.AwayHeating => "Away Heating",
+        ThermostatSetpointSetpointType.AwayCooling => "Away Cooling",
+        ThermostatSetpointSetpointType.FullPower => "Full Power",
+        _ => null
+    };
 }

@@ -252,7 +252,7 @@ public sealed partial record WindowCoveringGet : IZWaveCommand<WindowCoveringGet
 /// <summary>
 /// Window Covering Report (WINDOW_COVERING_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCoveringReport>
+public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCoveringReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.WindowCovering;
@@ -314,6 +314,21 @@ public sealed partial record WindowCoveringReport : IZWaveCommand<WindowCovering
         ZWaveEncoding.WriteByte(buffer, CurrentValue);
         ZWaveEncoding.WriteByte(buffer, TargetValue);
         ZWaveEncoding.WriteByte(buffer, Duration);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Window Covering";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Parameter ID", (byte)ParameterId, ZWaveEnumLabels.Get(ParameterId), null, true, null),
+            new("Current Value", CurrentValue, null, null, false, null),
+            new("Target Value", TargetValue, null, null, false, null),
+            new("Duration", Duration, null, null, false, null),
+        ];
     }
 }
 
@@ -547,4 +562,42 @@ public sealed partial record WindowCoveringStopLevelChange : IZWaveCommand<Windo
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(WindowCoveringStopLevelChange));
         ZWaveEncoding.WriteByte(buffer, (byte)ParameterId);
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a WindowCoveringParameterId value, or null for a value without one.
+    /// </summary>
+    public static string? Get(WindowCoveringParameterId? value) => value switch
+    {
+        WindowCoveringParameterId.OutLeft1 => "out_left 1",
+        WindowCoveringParameterId.OutLeft2 => "out_left 2",
+        WindowCoveringParameterId.OutRight1 => "out_right 1",
+        WindowCoveringParameterId.OutRight2 => "out_right 2",
+        WindowCoveringParameterId.InLeft1 => "in_left 1",
+        WindowCoveringParameterId.InLeft2 => "in_left 2",
+        WindowCoveringParameterId.InRight1 => "in_right 1",
+        WindowCoveringParameterId.InRight2 => "in_right 2",
+        WindowCoveringParameterId.InRightLeft1 => "in_right_left 1",
+        WindowCoveringParameterId.InRightLeft2 => "in_right_left 2",
+        WindowCoveringParameterId.VerticalSlatsAngle1 => "Vertical slats angle 1",
+        WindowCoveringParameterId.VerticalSlatsAngle2 => "Vertical slats angle 2",
+        WindowCoveringParameterId.OutBottom1 => "out_bottom 1",
+        WindowCoveringParameterId.OutBottom2 => "out_bottom 2",
+        WindowCoveringParameterId.OutTop1 => "out_top 1",
+        WindowCoveringParameterId.OutTop2 => "out_top 2",
+        WindowCoveringParameterId.InBottom1 => "in_bottom 1",
+        WindowCoveringParameterId.InBottom2 => "in_bottom 2",
+        WindowCoveringParameterId.InTop1 => "in_top 1",
+        WindowCoveringParameterId.InTop2 => "in_top 2",
+        WindowCoveringParameterId.InTopBottom1 => "in_top_bottom 1",
+        WindowCoveringParameterId.InTopBottom2 => "in_top_bottom 2",
+        WindowCoveringParameterId.HorizontalSlatsAngle1 => "Horizontal slats angle 1",
+        WindowCoveringParameterId.HorizontalSlatsAngle2 => "Horizontal slats angle 2",
+        _ => null
+    };
 }

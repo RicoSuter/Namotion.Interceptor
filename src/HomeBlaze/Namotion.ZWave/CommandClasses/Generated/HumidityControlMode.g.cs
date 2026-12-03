@@ -111,7 +111,7 @@ public sealed partial record HumidityControlModeGet : IZWaveCommand<HumidityCont
 /// <summary>
 /// Humidity Control Mode Report (HUMIDITY_CONTROL_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityControlModeReport>
+public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityControlModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HumidityControlMode;
@@ -149,6 +149,18 @@ public sealed partial record HumidityControlModeReport : IZWaveCommand<HumidityC
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlModeReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)Mode, 0x0F, 0, nameof(Mode)));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Humidity Control Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        ];
     }
 }
 
@@ -241,4 +253,22 @@ public sealed partial record HumidityControlModeSupportedReport : IZWaveCommand<
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a HumidityControlModeMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(HumidityControlModeMode? value) => value switch
+    {
+        HumidityControlModeMode.Off => "Off",
+        HumidityControlModeMode.Humidify => "Humidify",
+        HumidityControlModeMode.Dehumidify => "Dehumidify",
+        HumidityControlModeMode.Auto => "Auto",
+        _ => null
+    };
 }

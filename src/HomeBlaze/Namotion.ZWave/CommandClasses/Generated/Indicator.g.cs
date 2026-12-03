@@ -606,7 +606,7 @@ public sealed partial record IndicatorGet : IZWaveCommand<IndicatorGet>
 /// <summary>
 /// Indicator Report (INDICATOR_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>
+public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Indicator;
@@ -662,6 +662,18 @@ public sealed partial record IndicatorReport : IZWaveCommand<IndicatorReport>
         {
             entry.Encode(buffer);
         }
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Indicator";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Indicator 0 Value", Indicator0Value, null, null, false, null),
+        ];
     }
 
     /// <summary>

@@ -275,7 +275,7 @@ public sealed partial record CentralSceneConfigurationGet : IZWaveCommand<Centra
 /// <summary>
 /// Central Scene Configuration Report (CENTRAL_SCENE_CONFIGURATION_REPORT, command class version 3 and later).
 /// </summary>
-public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<CentralSceneConfigurationReport>
+public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<CentralSceneConfigurationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.CentralScene;
@@ -313,5 +313,17 @@ public sealed partial record CentralSceneConfigurationReport : IZWaveCommand<Cen
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(CentralSceneConfigurationReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(SlowRefresh, 0x80));
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Central Scene Configuration";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Slow Refresh", ZWaveReportValues.Number(SlowRefresh), null, null, false, null),
+        ];
     }
 }

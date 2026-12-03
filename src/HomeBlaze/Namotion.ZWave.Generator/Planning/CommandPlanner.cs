@@ -9,7 +9,7 @@ internal static class CommandPlanner
 {
     private static readonly HashSet<string> RecordMemberNames = new(StringComparer.Ordinal)
     {
-        "CommandClassId", "CommandId", "MinimumVersion", "TryDecode", "EncodePayload", "Encode", "TryDecodeList", "EqualityContract",
+        "CommandClassId", "CommandId", "MinimumVersion", "TryDecode", "EncodePayload", "Encode", "TryDecodeList", "EqualityContract", "GetValues",
         IdentityCommandClass, IdentityCommand
     };
 

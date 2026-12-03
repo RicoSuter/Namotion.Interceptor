@@ -167,7 +167,7 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
 /// <summary>
 /// Meter Report (METER_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record MeterReport : IZWaveCommand<MeterReport>
+public sealed partial record MeterReport : IZWaveCommand<MeterReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Meter;
@@ -288,6 +288,23 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         if (version < 4) return;
         if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Meter";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new("Meter Type", (byte)MeterType, ZWaveEnumLabels.Get(MeterType), null, false, null),
+            new("Rate Type", (byte)RateType, ZWaveEnumLabels.Get(RateType), null, true, null),
+            new("Meter Value", ZWaveReportValues.DecodeNumber(MeterValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+            new("Delta Time", DeltaTime, null, null, false, null),
+            new("Previous Meter Value", ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), null, unit, false, unit is null ? (int?)Scale : null),
+        ];
     }
 
     /// <summary>
@@ -602,4 +619,34 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         hash.Add(Scale2);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a MeterReportRateType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(MeterReportRateType? value) => value switch
+    {
+        MeterReportRateType.Import => "Import",
+        MeterReportRateType.Export => "Export",
+        MeterReportRateType.NotToBeUsed => "Not to be used",
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label of a MeterType value, or null for a value without one.
+    /// </summary>
+    public static string? Get(MeterType? value) => value switch
+    {
+        MeterType.ElectricMeter => "Electric meter",
+        MeterType.GasMeter => "Gas meter",
+        MeterType.WaterMeter => "Water meter",
+        MeterType.HeatingMeter => "Heating meter",
+        MeterType.CoolingMeter => "Cooling meter",
+        _ => null
+    };
 }

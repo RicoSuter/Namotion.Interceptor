@@ -71,7 +71,7 @@ public sealed partial record PrepaymentBalanceGet : IZWaveCommand<PrepaymentBala
 /// <summary>
 /// Prepayment Balance Report (PREPAYMENT_BALANCE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentBalanceReport>
+public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentBalanceReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Prepayment;
@@ -185,6 +185,28 @@ public sealed partial record PrepaymentBalanceReport : IZWaveCommand<PrepaymentB
         ZWaveEncoding.WriteUInt32(buffer, EmerCredit);
         ZWaveEncoding.WriteUInt24(buffer, Currency, nameof(Currency));
         ZWaveEncoding.WriteByte(buffer, DebtRecoveryPercentage);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Prepayment Balance";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Meter type", MeterType, null, null, false, null),
+            new("Balance Type", BalanceType, null, null, true, null),
+            new("Scale", Scale, null, null, false, null),
+            new("Balance Precision", BalancePrecision, null, null, false, null),
+            new("Balance Value", BalanceValue, null, null, false, null),
+            new("Debt Precision", DebtPrecision, null, null, false, null),
+            new("Debt", Debt, null, null, false, null),
+            new("Emer Credit Precision", EmerCreditPrecision, null, null, false, null),
+            new("Emer Credit", EmerCredit, null, null, false, null),
+            new("Currency", Currency, null, null, false, null),
+            new("Debt Recovery Percentage", DebtRecoveryPercentage, null, null, false, null),
+        ];
     }
 }
 

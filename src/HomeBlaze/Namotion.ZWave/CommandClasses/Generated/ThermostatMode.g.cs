@@ -208,7 +208,7 @@ public sealed partial record ThermostatModeGet : IZWaveCommand<ThermostatModeGet
 /// <summary>
 /// Thermostat Mode Report (THERMOSTAT_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatModeReport>
+public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatMode;
@@ -258,6 +258,18 @@ public sealed partial record ThermostatModeReport : IZWaveCommand<ThermostatMode
         if (version < 3) return;
         if (ManufacturerData is null) return;
         ZWaveEncoding.WriteBytes(buffer, ManufacturerData.GetValueOrDefault().Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Mode", (byte)Mode, ZWaveEnumLabels.Get(Mode), null, false, null),
+        ];
     }
 
     /// <summary>
@@ -367,4 +379,39 @@ public sealed partial record ThermostatModeSupportedReport : IZWaveCommand<Therm
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label of a ThermostatModeMode value, or null for a value without one.
+    /// </summary>
+    public static string? Get(ThermostatModeMode? value) => value switch
+    {
+        ThermostatModeMode.Off => "Off",
+        ThermostatModeMode.Heat => "Heat",
+        ThermostatModeMode.Cool => "Cool",
+        ThermostatModeMode.Auto => "Auto",
+        ThermostatModeMode.AuxiliaryHeat => "Auxiliary Heat",
+        ThermostatModeMode.Resume => "Resume",
+        ThermostatModeMode.FanOnly => "Fan Only",
+        ThermostatModeMode.Furnace => "Furnace",
+        ThermostatModeMode.DryAir => "Dry Air",
+        ThermostatModeMode.MoistAir => "Moist Air",
+        ThermostatModeMode.AutoChangeover => "Auto Changeover",
+        ThermostatModeMode.EnergySaveHeat => "Energy Save Heat",
+        ThermostatModeMode.EnergySaveCool => "Energy Save Cool",
+        ThermostatModeMode.Away => "AWAY",
+        ThermostatModeMode.FullPower => "FULL POWER",
+        ThermostatModeMode.ReservedA => "ReservedA",
+        ThermostatModeMode.ReservedB => "ReservedB",
+        ThermostatModeMode.ReservedC => "ReservedC",
+        ThermostatModeMode.ReservedD => "ReservedD",
+        ThermostatModeMode.ReservedE => "ReservedE",
+        ThermostatModeMode.ManufacturerSpecifc => "MANUFACTURER SPECIFC",
+        _ => null
+    };
 }

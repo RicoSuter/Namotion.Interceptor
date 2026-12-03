@@ -138,7 +138,7 @@ public sealed partial record SecurityPanelZoneTypeGet : IZWaveCommand<SecurityPa
 /// <summary>
 /// Security Panel Zone Type Report (SECURITY_PANEL_ZONE_TYPE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<SecurityPanelZoneTypeReport>
+public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<SecurityPanelZoneTypeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
@@ -184,6 +184,19 @@ public sealed partial record SecurityPanelZoneTypeReport : IZWaveCommand<Securit
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityPanelZoneTypeReport));
         ZWaveEncoding.WriteByte(buffer, ZoneNumber);
         ZWaveEncoding.WriteByte(buffer, ZoneType);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Zone Type";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Zone Number", ZoneNumber, null, null, true, null),
+            new("Zone Type", ZoneType, null, null, false, null),
+        ];
     }
 }
 
@@ -234,7 +247,7 @@ public sealed partial record SecurityPanelZoneStateGet : IZWaveCommand<SecurityP
 /// <summary>
 /// Security Panel Zone State Report (SECURITY_PANEL_ZONE_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelZoneStateReport : IZWaveCommand<SecurityPanelZoneStateReport>
+public sealed partial record SecurityPanelZoneStateReport : IZWaveCommand<SecurityPanelZoneStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZone;
@@ -280,5 +293,18 @@ public sealed partial record SecurityPanelZoneStateReport : IZWaveCommand<Securi
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityPanelZoneStateReport));
         ZWaveEncoding.WriteByte(buffer, ZoneNumber);
         ZWaveEncoding.WriteByte(buffer, ZoneState);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Zone State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        return
+        [
+            new("Zone number", ZoneNumber, null, null, true, null),
+            new("Zone State", ZoneState, null, null, false, null),
+        ];
     }
 }

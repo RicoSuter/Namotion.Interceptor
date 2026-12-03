@@ -32,6 +32,19 @@ internal static class CommandClassFileWriter
             RecordWriter.WriteCommand(writer, commandClass, command);
         }
 
+        var labeledEnums = commandClass.Commands
+            .SelectMany(command => command.ValueReport?.Values ?? [])
+            .Select(value => value.Enum)
+            .OfType<EnumPlan>()
+            .Distinct()
+            .OrderBy(enumPlan => enumPlan.Name, StringComparer.Ordinal)
+            .ToList();
+        if (labeledEnums.Count > 0)
+        {
+            Separate(writer, ref isFirst);
+            ValueReportWriter.WriteEnumLabels(writer, labeledEnums);
+        }
+
         return writer.ToString();
     }
 
