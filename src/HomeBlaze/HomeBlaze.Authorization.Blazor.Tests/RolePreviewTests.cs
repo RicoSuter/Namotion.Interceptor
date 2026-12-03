@@ -61,7 +61,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenAMethodCanBeExecutedButNotRead_ThenItsExecuteCellSaysItCannotBeUsed()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["Start"], Actions = [AuthorizationActions.Execute] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/Start"], Actions = [AuthorizationActions.Execute] }]);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -84,7 +84,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenACellIsDeniedByTheEditedRole_ThenItsExplanationNamesTheRule()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read, PermissionAction.Write] }], deny: [new PermissionRule { Paths = ["/Devices/*"], Members = ["Temperature"], Actions = [PermissionAction.Write] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read, PermissionAction.Write] }], deny: [new PermissionRule { Paths = ["Devices/Temperature"], Actions = [PermissionAction.Write] }]);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -122,7 +122,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     {
         // Arrange
         Graph.RoleStore.Apply(null, new AuthorizationRole { Name = "system" });
-        var role = Graph.SetRole("system", allow: [new PermissionRule { Actions = [PermissionAction.Read] }], deny: [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("system", allow: [new PermissionRule { Actions = [PermissionAction.Read] }], deny: [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -131,7 +131,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(
-            "Temperature, read: Denied by system: deny read · members: Temperature. " +
+            "Temperature, read: Denied by system: deny read · paths: **/Temperature. " +
             "It overrides system: allow read.",
             component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
@@ -140,7 +140,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenNoRoleAllowsAnAction_ThenItsExplanationSaysSo()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
@@ -213,13 +213,13 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenAnIncludedRoleIsSavedElsewhere_ThenTheMatrixFollowsIt()
     {
         // Arrange
-        Graph.SetRole("garden", allow: [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Read] }]);
+        Graph.SetRole("garden", allow: [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }]);
         var role = Graph.SetRole("kitchen", includes: ["garden"]);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
 
         // Act
-        Graph.SetRole("garden", allow: [new PermissionRule { Members = ["Temperature"], Actions = [PermissionAction.Write] }]);
+        Graph.SetRole("garden", allow: [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Write] }]);
 
         // Assert
         await component.WaitForAssertionAsync(
@@ -249,7 +249,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenTheSubjectIsHidden_ThenTheUnreadableLinkIsShown()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }], deny: [new PermissionRule { Paths = ["/Devices/*"], Members = ["Child"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }], deny: [new PermissionRule { Paths = ["Devices/Child"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -349,9 +349,9 @@ public sealed class RolePreviewTests : RoleEditorTestContext
             allow: [new PermissionRule { Actions = [PermissionAction.Read] }],
             deny:
             [
-                new PermissionRule { Paths = ["/Devices/*"], Members = ["Temperature", "Start"], Actions = [PermissionAction.Write, AuthorizationActions.Execute] },
-                new PermissionRule { Paths = ["/Devices/Child/Temperature"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["/Devices/*"], Members = ["Temperature", "Start"], Actions = [AuthorizationActions.Execute] }
+                new PermissionRule { Paths = ["Devices/Temperature", "Devices/Start"], Actions = [PermissionAction.Write, AuthorizationActions.Execute] },
+                new PermissionRule { Paths = ["Devices/Child/Temperature"], Actions = [PermissionAction.Read] },
+                new PermissionRule { Paths = ["Devices/Temperature", "Devices/Start"], Actions = [AuthorizationActions.Execute] }
             ]);
         var component = RenderEditor(role);
 
@@ -361,11 +361,11 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         // Assert
         var first = component.Find("[data-testid='role-preview-deny-0']");
         Assert.Equal("2", first.GetAttribute("data-count"));
-        Assert.Equal("Deny rule 1 (deny write, execute · paths: /Devices/* · members: Temperature, Start) matches 2 members of this subject.", first.TextContent.Trim());
+        Assert.Equal("Deny rule 1 (deny write, execute · paths: Devices/Temperature, Devices/Start) matches 2 members of this subject.", first.TextContent.Trim());
         var second = component.Find("[data-testid='role-preview-deny-1']");
         Assert.Equal("0", second.GetAttribute("data-count"));
         Assert.Equal("false", second.GetAttribute("data-matches-nothing"));
-        Assert.Equal("Deny rule 2 (deny read · paths: /Devices/Child/Temperature) matches no member of this subject.", second.TextContent.Trim());
+        Assert.Equal("Deny rule 2 (deny read · paths: Devices/Child/Temperature) matches no member of this subject.", second.TextContent.Trim());
         // Execute applies to methods alone, as in the matrix.
         Assert.Equal("1", component.Find("[data-testid='role-preview-deny-2']").GetAttribute("data-count"));
     }
@@ -377,7 +377,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         var role = Graph.SetRole(
             "kitchen",
             allow: [new PermissionRule { Actions = [PermissionAction.Read] }],
-            deny: [new PermissionRule { Paths = ["/Kitchen/**"], Actions = [PermissionAction.Read] }]);
+            deny: [new PermissionRule { Paths = ["Kitchen/**"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -389,12 +389,12 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         Assert.Equal("true", hint.GetAttribute("data-matches-nothing"));
         Assert.Contains("mud-alert-text-warning", hint.ClassName);
         Assert.Equal(
-            "Deny rule 1 (deny read · paths: /Kitchen/**) matches no existing member of any subject. A rule on metadata also denies the write that adds it.",
+            "Deny rule 1 (deny read · paths: Kitchen/**) matches no existing member of any subject. A rule on metadata also denies the write that adds it.",
             hint.TextContent.Trim());
     }
 
     [Theory]
-    [InlineData("/Devices/HomeBlaze:Metadata", null)]
+    [InlineData("Devices/HomeBlaze:Metadata", null)]
     [InlineData(null, "metadata")]
     public async Task WhenADenyRuleMatchesOnlyMetadataThatDoesNotExistYet_ThenTheWarningDoesNotSayThatItDeniesNothing(string? path, string? tag)
     {

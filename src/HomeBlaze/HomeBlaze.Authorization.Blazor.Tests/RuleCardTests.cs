@@ -284,7 +284,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenADenyPathNamesAPropertyHoldingASubject_ThenTheCardHintsThatItMatchesOnlyThatMember()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["/Devices/Child", "/Devices/Temperature", "/Devices/*"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["Devices/Child", "Devices/Temperature", "Devices/*"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -297,14 +297,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("deny", "/Devices/Child/**")] // ends in a wildcard
-    [InlineData("deny", "/Devices/Temperature")] // a value, below which is nothing
-    [InlineData("deny", "/Devices")] // an entry, which the path warning covers
-    [InlineData("deny", "/Devices/*/Child")] // an interior wildcard, matching several members
-    [InlineData("deny", "/Devices/**/Child")] // an interior wildcard of any depth
-    [InlineData("deny", "/Devices/Kitchn")] // a path that names nothing
-    [InlineData("deny", "/Devices/Child/Start")] // a method
-    [InlineData("allow", "/Devices/Child")] // an allow rule
+    [InlineData("deny", "Devices/Child/**")] // ends in a wildcard
+    [InlineData("deny", "Devices/Temperature")] // a value, below which is nothing
+    [InlineData("deny", "Devices")] // an entry, which the path warning covers
+    [InlineData("deny", "Devices/*/Child")] // an interior wildcard, matching several members
+    [InlineData("deny", "Devices/**/Child")] // an interior wildcard of any depth
+    [InlineData("deny", "Devices/Kitchn")] // a path that names nothing
+    [InlineData("deny", "Devices/Child/Start")] // a method
+    [InlineData("allow", "Devices/Child")] // an allow rule
     public void WhenAPathHasNothingBelowItLeftOut_ThenTheCardHasNoHint(string section, string path)
     {
         // Arrange
@@ -354,7 +354,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "/Devices/**");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**");
 
         // Assert
         Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
@@ -364,14 +364,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenALoadedSelectorListsAValueTwice_ThenRemovingOneKeepsTheOther()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOn"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
-        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-members", 1);
+        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-paths", 1);
 
         // Assert
-        Assert.Equal(["TurnOn"], component.Instance.GetEditedRole().Allow[0].Members.ToArray());
+        Assert.Equal(["**/TurnOn"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
     }
 
     [Theory]
@@ -475,7 +475,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     {
         // Arrange
         Role role;
-        var rule = new PermissionRule { Paths = ["/Devices/Living room, left/**"], Actions = [PermissionAction.Read] };
+        var rule = new PermissionRule { Paths = ["Devices/Living room, left/**"], Actions = [PermissionAction.Read] };
         role = Graph.SetRole("kitchen", allow: [rule]);
         var component = RenderEditor(role);
 
@@ -483,7 +483,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        Assert.Equal(["/Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.Equal([rule], role.Allow);
     }
 

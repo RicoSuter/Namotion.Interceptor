@@ -16,7 +16,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public void WhenChipsAreShown_ThenEachHasARemoveButtonTheKeyboardReachesNamedAfterItsValue()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Members = ["TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Paths = ["**/TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -24,7 +24,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var removeButtons = component.FindAll(".mud-chip .mud-chip-close-button");
         Assert.Equal(
-            ["Remove reader", "Remove TurnOn", "Remove state"],
+            ["Remove reader", "Remove **/TurnOn", "Remove state"],
             removeButtons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(removeButtons, button => Assert.Null(button.GetAttribute("tabindex")));
     }
@@ -33,7 +33,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfAChipIsPressed_ThenItsValueIsRemoved()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -49,7 +49,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsPressedInTheEmptyField_ThenTheLastChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role"], Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -66,7 +66,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsPressedInAFieldWithText_ThenNoChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot"], Members = ["TurnOn"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot"], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await FindInput(component, input).InputAsync(new ChangeEventArgs { Value = "Te" });
 
@@ -85,7 +85,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenBackspaceIsHeldDownInTheEmptyField_ThenOnlyTheLastChipIsRemoved(string input)
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role", "TestDevice"], Members = ["TurnOn", "TurnOff", "Toggle"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role", "TestDevice"], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -104,7 +104,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfTheLastChipIsPressed_ThenTheFieldGetsTheFocus(string input)
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role"], Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -119,7 +119,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     public async Task WhenTheRemoveButtonOfAChipBeforeTheLastIsPressed_ThenTheFocusIsNotMoved()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Members = ["TurnOn", "TurnOff"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act

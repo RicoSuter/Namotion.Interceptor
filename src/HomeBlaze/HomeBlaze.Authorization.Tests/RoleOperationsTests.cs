@@ -128,8 +128,8 @@ public sealed class RoleOperationsTests
     {
         // Arrange
         var kitchen = _authorization.Roles["kitchen"];
-        var allow = new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] };
-        var deny = new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] };
+        var allow = new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] };
+        var deny = new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] };
 
         // Act
         await kitchen.EditAsync([BuiltInRoles.ReaderName], [allow], [deny], _roleStore, CancellationToken.None);

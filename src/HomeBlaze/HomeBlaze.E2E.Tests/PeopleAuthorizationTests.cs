@@ -144,8 +144,8 @@ public class PeopleAuthorizationTests
             Name = roleName,
             Allow =
             [
-                new PermissionRule { Paths = [$"/Demo/{ControlsPage}/**"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["/Children", "/Demo/Children"], Actions = [PermissionAction.Read] }
+                new PermissionRule { Paths = [$"Demo/{ControlsPage}/**"], Actions = [PermissionAction.Read] },
+                new PermissionRule { Paths = ["Children", "Demo/Children"], Actions = [PermissionAction.Read] }
             ]
         });
         await SetAnonymousRolesAsync([roleName]);
@@ -184,7 +184,7 @@ public class PeopleAuthorizationTests
         {
             Name = roleName,
             Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["/Authorization/AddUser", "/Authorization/Users/**"], Actions = [AuthorizationActions.Administer] }]
+            Allow = [new PermissionRule { Paths = ["Authorization/AddUser", "Authorization/Users/**"], Actions = [AuthorizationActions.Administer] }]
         });
         await _fixture.AddPersonAsync(managerName, roleName);
         var userStore = _fixture.ServerServices.GetRequiredService<UserStore>();
@@ -244,7 +244,7 @@ public class PeopleAuthorizationTests
         {
             Name = roleName,
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Demo/Values.md/valuemotor/TargetSpeed"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Demo/Values.md/valuemotor/TargetSpeed"], Actions = [PermissionAction.Read] }]
         });
         await _fixture.AddPersonAsync(userName, roleName);
         try

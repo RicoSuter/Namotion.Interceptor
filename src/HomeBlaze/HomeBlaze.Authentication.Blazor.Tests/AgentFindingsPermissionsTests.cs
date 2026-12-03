@@ -25,7 +25,7 @@ public class AgentFindingsPermissionsTests
     {
         Name = "kid",
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Paths = ["/Heating/**"], Actions = [PermissionAction.Write] }]
+        Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [PermissionAction.Write] }]
     };
 
     [Fact]
@@ -153,7 +153,7 @@ public class AgentFindingsPermissionsTests
         var noAdministrationRole = new AuthorizationRole
         {
             Name = "noadmin",
-            Deny = [new PermissionRule { Paths = ["/Heating/**"], Actions = [AuthorizationActions.Administer] }]
+            Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [AuthorizationActions.Administer] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(
             roles: [BuiltInRoles.EverythingName, noAdministrationRole.Name], customRoles: [noAdministrationRole]);

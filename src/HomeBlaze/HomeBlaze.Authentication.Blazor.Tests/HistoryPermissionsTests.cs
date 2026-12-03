@@ -17,8 +17,8 @@ public class HistoryPermissionsTests
         var role = new AuthorizationRole
         {
             Name = "history",
-            Allow = [new PermissionRule { Paths = ["/Device/**"], Actions = [PermissionAction.Read, AuthorizationActions.History] }],
-            Deny = isReadDenied ? [new PermissionRule { Members = [nameof(PermissionsTestDevice.Temperature)], Actions = [PermissionAction.Read] }] : []
+            Allow = [new PermissionRule { Paths = ["Device/**"], Actions = [PermissionAction.Read, AuthorizationActions.History] }],
+            Deny = isReadDenied ? [new PermissionRule { Paths = ["**/" + nameof(PermissionsTestDevice.Temperature)], Actions = [PermissionAction.Read] }] : []
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
         var temperature = graph.Device.TryGetRegisteredProperty(nameof(PermissionsTestDevice.Temperature))!;

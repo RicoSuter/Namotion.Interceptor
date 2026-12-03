@@ -368,6 +368,6 @@ public class AuthorizationRoleTests
 
     private static string DescribeRules(IReadOnlyList<PermissionRule> rules) =>
         "[" + string.Join(", ", rules.Select(rule =>
-            $"paths=[{string.Join(",", rule.Paths)}] types=[{string.Join(",", rule.Types)}] members=[{string.Join(",", rule.Members)}] " +
+            $"paths=[{string.Join(",", rule.Paths)}] types=[{string.Join(",", rule.Types)}] " +
             $"tags=[{string.Join(",", rule.Tags)}] actions=[{string.Join(",", rule.Actions)}]")) + "]";
 }

@@ -540,7 +540,7 @@ public class UserStoreTests
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var role = PathUserManagerRole() with
         {
-            Deny = [new PermissionRule { Paths = ["/Authorization/Users/**"], Members = ["Remove"], Actions = [AuthorizationActions.Administer] }]
+            Deny = [new PermissionRule { Paths = ["Authorization/Users/**/Remove"], Actions = [AuthorizationActions.Administer] }]
         };
         await graph.RoleStore.SaveRoleAsync(null, role, null, CancellationToken.None);
         await graph.AddUserAsync("manager", ["usermanager"]);
@@ -1072,8 +1072,8 @@ public class UserStoreTests
         Includes = [BuiltInRoles.OperatorName],
         Allow =
         [
-            new PermissionRule { Paths = ["/Authorization/Users/**"], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Paths = ["/Authorization/AddUser"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Paths = ["Authorization/Users/**"], Actions = [AuthorizationActions.Administer] },
+            new PermissionRule { Paths = ["Authorization/AddUser"], Actions = [AuthorizationActions.Administer] }
         ]
     };
 
@@ -1087,7 +1087,7 @@ public class UserStoreTests
     private static AuthorizationRole NoAdministrationRole() => new()
     {
         Name = "noadmin",
-        Deny = [new PermissionRule { Paths = ["/Heating/**"], Actions = [AuthorizationActions.Administer] }]
+        Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [AuthorizationActions.Administer] }]
     };
 
     // Includes Operator and denies writing below /Heating.
@@ -1095,7 +1095,7 @@ public class UserStoreTests
     {
         Name = "kid",
         Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Paths = ["/Heating/**"], Actions = [PermissionAction.Write] }]
+        Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [PermissionAction.Write] }]
     };
 
     private static AuthorizationRole UserManagerRole() => new()
@@ -1105,7 +1105,7 @@ public class UserStoreTests
         Allow =
         [
             new PermissionRule { Types = [typeof(User).FullName!], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Types = [typeof(AuthorizationSubject).FullName!], Members = ["AddUser"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Types = [typeof(AuthorizationSubject).FullName!], Paths = ["**/AddUser"], Actions = [AuthorizationActions.Administer] }
         ]
     };
 }

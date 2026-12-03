@@ -41,7 +41,7 @@ public class StorageFileAccessTests
             Name = "no-plans",
             Includes = [BuiltInRoles.ReaderName],
             // Only the members of the folder, so that the members of the file stay readable.
-            Deny = [new PermissionRule { Paths = ["/Plans/*"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Plans/*"], Actions = [PermissionAction.Read] }]
         };
         await using var host = await AuthenticationTestHost.StartAsync(Files);
         using var browser = await SignInWithRolesAsync(host, [role.Name], role);
@@ -67,7 +67,7 @@ public class StorageFileAccessTests
         {
             Name = "no-plan",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Plans/plan.txt/*"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Plans/plan.txt/*"], Actions = [PermissionAction.Read] }]
         };
         await using var host = await AuthenticationTestHost.StartAsync(Files);
         using var browser = await SignInWithRolesAsync(host, [role.Name], role);
@@ -105,7 +105,7 @@ public class StorageFileAccessTests
         {
             Name = "no-plans",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["/Plans/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Plans/**"], Actions = [PermissionAction.Read] }]
         }, null, CancellationToken.None);
         Assert.True(saved.Succeeded, saved.Error);
         var result = await host.AdministrationAsAdmin.SetRolesAsync(NameRules.AnonymousUserName, [anonymousRole], CancellationToken.None);

@@ -157,7 +157,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             {
                 Name = "no-humidity",
                 Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
+                Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
         var agent = new FakeAgent(graph.AgentServices)
         {
@@ -190,7 +190,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "nocellar",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
         var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["Devices"], MinRunInterval = TimeSpan.Zero };
@@ -215,7 +215,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         {
             Name = "nocellar",
             Includes = [BuiltInRoles.OperatorName],
-            Deny = [new PermissionRule { Paths = ["/Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
         var logger = new RecordingLogger();
@@ -492,7 +492,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             {
                 Name = "page-reader",
                 Includes = [BuiltInRoles.ReaderName],
-                Deny = [new PermissionRule { Members = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
+                Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
         string? evaluated = null;
         var agent = new FakeAgent(graph.AgentServices)

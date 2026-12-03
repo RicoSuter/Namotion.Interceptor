@@ -19,7 +19,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public void WhenTheRoleIsLoaded_ThenItsIncludesAndRulesAreShownWithoutANameLine()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", includes: ["reader"], allow: [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }], deny: [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", includes: ["reader"], allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }], deny: [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -201,8 +201,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Arrange
         var role = Graph.SetRole("kitchen", allow: 
         [
-            new PermissionRule { Paths = ["/First"], Actions = [PermissionAction.Read] },
-            new PermissionRule { Paths = ["/Second"], Actions = [PermissionAction.Read] }
+            new PermissionRule { Paths = ["First"], Actions = [PermissionAction.Read] },
+            new PermissionRule { Paths = ["Second"], Actions = [PermissionAction.Read] }
         ]);
         var component = RenderEditor(role);
 
@@ -322,7 +322,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenTheRoleHasAWarning_ThenItIsShownAsAWarning()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["/Devices"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["Devices"], Actions = [PermissionAction.Read] }]);
         await StatusAssert.NotNullAsync(() => role.Warning);
 
         // Act
@@ -437,11 +437,11 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenSaved_ThenTheStoreReceivesTheEditedRules()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await component.Find("[data-testid='role-edit-add-deny']").ClickAsync(new MouseEventArgs());
         await SetActionAsync(component, 1, "write", true);
-        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-members", "Secret*");
+        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "**/Secret*");
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
@@ -449,8 +449,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Assert
         var savedRole = Assert.Single(Graph.RoleStore.Saves).Role;
         Assert.Equal([BuiltInRoles.ReaderName], savedRole.Includes.ToArray());
-        Assert.Equal([new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow.ToArray());
-        Assert.Equal([new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny.ToArray());
+        Assert.Equal([new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow.ToArray());
+        Assert.Equal([new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny.ToArray());
         Assert.False(component.Instance.IsDirty);
     }
 
@@ -586,8 +586,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var role = Graph.SetRole(
             "kitchen",
             includes: [BuiltInRoles.ReaderName],
-            allow: [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Read] }],
-            deny: [new PermissionRule { Members = ["Secret*"], Actions = [PermissionAction.Write] }]);
+            allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }],
+            deny: [new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }]);
         Permissions.CannotAdminister.Add(GetEditOperationMember(role));
 
         // Act

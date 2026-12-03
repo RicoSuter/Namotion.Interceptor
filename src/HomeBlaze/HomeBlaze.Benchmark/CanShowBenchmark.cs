@@ -79,9 +79,9 @@ public class CanShowBenchmark
                 Allow =
                 [
                     new PermissionRule { Tags = [MemberTags.Subjects], Actions = [PermissionAction.Read] },
-                    new PermissionRule { Paths = ["/Home/F0/**"], Actions = [PermissionAction.Read] }
+                    new PermissionRule { Paths = ["Home/F0/**"], Actions = [PermissionAction.Read] }
                 ],
-                Deny = [new PermissionRule { Paths = ["/Home/F1/**"], Actions = [PermissionAction.Read] }]
+                Deny = [new PermissionRule { Paths = ["Home/F1/**"], Actions = [PermissionAction.Read] }]
             }
         ]);
 

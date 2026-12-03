@@ -18,7 +18,7 @@ public class ShownSubjectsTests
     {
         Name = "no-hidden",
         Includes = [BuiltInRoles.ReaderName],
-        Deny = [new PermissionRule { Paths = ["/Hidden/**"], Actions = [PermissionAction.Read] }]
+        Deny = [new PermissionRule { Paths = ["Hidden/**"], Actions = [PermissionAction.Read] }]
     };
 
     // Reads everything but the device.
@@ -26,7 +26,7 @@ public class ShownSubjectsTests
     {
         Name = "no-device",
         Includes = [BuiltInRoles.ReaderName],
-        Deny = [new PermissionRule { Paths = ["/Device/**"], Actions = [PermissionAction.Read] }]
+        Deny = [new PermissionRule { Paths = ["Device/**"], Actions = [PermissionAction.Read] }]
     };
 
     [Fact]

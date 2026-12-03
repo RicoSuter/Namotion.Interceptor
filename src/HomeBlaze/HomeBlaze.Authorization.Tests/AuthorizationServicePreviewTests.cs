@@ -254,11 +254,11 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/Kitchen/**")]
-    [InlineData("/Kitchen*")]
-    [InlineData("/Kitchen/Plain")]
-    [InlineData("/Missing")]
-    [InlineData("kitchen")]
+    [InlineData("Kitchen/**")]
+    [InlineData("Kitchen*")]
+    [InlineData("Kitchen/Plain")]
+    [InlineData("Missing")]
+    [InlineData("/Kitchen")]
     public void WhenAPathPatternHasAWildcardIsInvalidOrNamesNoEntry_ThenItHasNoWarning(string pattern)
     {
         // Arrange
@@ -364,9 +364,9 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
 
         // Act
-        var validError = service.ValidatePathPattern("/Kitchen");
-        var invalidError = service.ValidatePathPattern("Kitchen");
-        var warning = service.GetPathPatternWarning("/Kitchen");
+        var validError = service.ValidatePathPattern("Kitchen");
+        var invalidError = service.ValidatePathPattern("/Kitchen");
+        var warning = service.GetPathPatternWarning("Kitchen");
         var preview = service.PreviewPolicy(new AuthorizationRole { Name = "custom", Allow = [ReadPlain()] }, PrincipalKind.NonHuman);
 
         // Assert

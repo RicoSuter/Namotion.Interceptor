@@ -25,7 +25,7 @@ public class PathPatternChecksTests
         var role = new AuthorizationRole
         {
             Name = "custom",
-            Deny = [new PermissionRule { Paths = ["/Kitchen"], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }]
         };
 
         // Act

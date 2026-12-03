@@ -14,7 +14,7 @@ public sealed class RuleCardAdministerTests : RoleEditorTestContext
     public void WhenARuleAllowsAdminister_ThenItsAdministerCheckboxIsChecked()
     {
         // Arrange
-        var rule = new PermissionRule { Paths = ["/Authorization/Users/**"], Actions = [AuthorizationActions.Administer] };
+        var rule = new PermissionRule { Paths = ["Authorization/Users/**"], Actions = [AuthorizationActions.Administer] };
 
         // Act
         var component = RenderCard(rule);
@@ -31,7 +31,7 @@ public sealed class RuleCardAdministerTests : RoleEditorTestContext
     public async Task WhenTheAdministerCheckboxIsToggled_ThenTheRuleGainsAndLosesTheAction()
     {
         // Arrange
-        var component = RenderCard(new PermissionRule { Paths = ["/Authorization/AddUser"], Actions = [PermissionAction.Read] });
+        var component = RenderCard(new PermissionRule { Paths = ["Authorization/AddUser"], Actions = [PermissionAction.Read] });
         var administer = GetCheckBox(component, AuthorizationActions.Administer);
 
         // Act
@@ -39,7 +39,7 @@ public sealed class RuleCardAdministerTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal([PermissionAction.Read, AuthorizationActions.Administer], _changedRule!.Actions.ToArray());
-        Assert.Equal(["/Authorization/AddUser"], _changedRule.Paths.ToArray());
+        Assert.Equal(["Authorization/AddUser"], _changedRule.Paths.ToArray());
 
         // Act
         await component.InvokeAsync(() => GetCheckBox(component, AuthorizationActions.Administer).Instance.ValueChanged.InvokeAsync(false));

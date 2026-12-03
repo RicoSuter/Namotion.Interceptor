@@ -550,9 +550,9 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         AddAuthorization(
-            ("noadmin", new Role { Deny = [new PermissionRule { Paths = ["/Devices/**"], Actions = [AuthorizationActions.Administer] }] }),
+            ("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Administer] }] }),
             ("admins", new Role { Includes = [BuiltInRoles.EverythingName, "noadmin"] }),
-            ("nowrite", new Role { Deny = [new PermissionRule { Paths = ["/Devices/**"], Actions = [PermissionAction.Write] }] }));
+            ("nowrite", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Write] }] }));
 
         // Act
         var isDirectlyFullAdministrator = _service.IsFullAdministrator([BuiltInRoles.EverythingName, "noadmin"]);
