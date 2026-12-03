@@ -163,12 +163,18 @@ public class PathPatternTests
     [InlineData("//Rooms/*", '/')]
     [InlineData(".Rooms.*", '.')]
     [InlineData(".**.TurnOn", '.')]
-    public void WhenPatternStartsWithTheSeparator_ThenParseThrowsAskingToRemoveIt(string pattern, char separator)
+    [InlineData("/Home/Kitchen/**", '.')] // written for a provider with the other separator
+    [InlineData("/Garage.**", '.')]
+    [InlineData(".Home.Kitchen", '/')]
+    [InlineData("./Kitchen/*", '/')]
+    [InlineData("/Home/Kitchen", ':')] // under any provider
+    [InlineData(".Home", ':')]
+    public void WhenPatternStartsWithTheSeparatorOrADotOrSlash_ThenParseThrowsAskingToRemoveIt(string pattern, char separator)
     {
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => PathPattern.Parse(pattern, new DefaultPathProvider(separator), "Reader"));
         Assert.Equal(
-            $"Path pattern '{pattern}' of role 'Reader' starts with the path separator '{separator}'; patterns start at the root, so remove the leading separator.",
+            $"Path pattern '{pattern}' of role 'Reader' starts with the path separator '{pattern[0]}'; patterns start at the root, so remove the leading separator.",
             exception.Message);
     }
 
@@ -299,9 +305,8 @@ public class PathPatternTests
     [InlineData("Security.a\\b.Name")]
     [InlineData("Security.Roles['/a'].Name")]
     [InlineData("Areas[/Garage].**")]
-    [InlineData("/Garage.**")]
-    [InlineData("/Home/Kitchen/**")]
-    public void WhenPatternContainsAnotherProvidersSeparator_ThenItCompilesAsOrdinaryText(string pattern)
+    [InlineData("Home/Kitchen/**")]
+    public void WhenPatternContainsAnotherProvidersSeparatorAfterItsStart_ThenItCompilesAsOrdinaryText(string pattern)
     {
         // Act
         var compiled = PathPattern.Parse(pattern, DefaultPathProvider.Instance, "Test");
