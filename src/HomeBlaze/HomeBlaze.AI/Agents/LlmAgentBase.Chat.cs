@@ -5,14 +5,26 @@ namespace HomeBlaze.AI.Agents;
 
 public abstract partial class LlmAgentBase
 {
-    /// <summary>Discards the chat session once no turn runs; memory and timeline stay.</summary>
+    /// <summary>
+    /// Discards the chat session once no turn runs, also when no backend exists yet, by deleting the session files of
+    /// every kind; memory and timeline stay.
+    /// </summary>
     [Operation(Title = "New Conversation", Icon = "RestartAlt", Position = 2, RequiresConfirmation = true)]
     public async Task NewConversationAsync(CancellationToken cancellationToken)
     {
         await _turnGate.WaitAsync(cancellationToken);
         try
         {
-            await ResetSessionAsync(cancellationToken);
+            if (_backend is { } backend)
+            {
+                await backend.ResetSessionAsync(cancellationToken);
+            }
+
+            if (_storageDirectory is not null)
+            {
+                AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, keptKind: null);
+            }
+
             await AppendDividerAsync("New conversation");
         }
         finally
@@ -26,8 +38,8 @@ public abstract partial class LlmAgentBase
     /// the timeline instead of thrown. A message cancelled through <paramref name="cancellationToken"/> or by the
     /// agent stopping is recorded as an error entry with <see cref="CancelledText"/>, so background findings
     /// stay pending for the next message; only cancellation through <paramref name="cancellationToken"/> throws.
-    /// Returns once the reply is recorded; <see cref="OnChatTurnCompletedAsync"/> may still run, and the next turn
-    /// and a stop of the agent wait for it.
+    /// Returns once the reply is recorded; <see cref="IAgentBackend.OnChatTurnCompletedAsync"/> may still run, and the
+    /// next turn and a stop of the agent wait for it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The agent is not running; the message is not recorded.</exception>
     public async Task SendMessageAsync(string text, CancellationToken cancellationToken)
@@ -139,7 +151,10 @@ public abstract partial class LlmAgentBase
     {
         try
         {
-            await OnChatTurnCompletedAsync(cancellationToken);
+            if (_backend is { } backend)
+            {
+                await backend.OnChatTurnCompletedAsync(cancellationToken);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

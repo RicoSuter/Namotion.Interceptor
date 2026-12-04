@@ -1,0 +1,102 @@
+namespace HomeBlaze.AI.Agents;
+
+public abstract partial class LlmAgentBase
+{
+    private const string ProviderChangedText = "Provider changed";
+
+    // Read and written only under the turn gate.
+    private IAgentBackend? _backend;
+    private ILlmProvider? _backendProvider;
+
+    /// <summary>
+    /// Returns the provider of the next turn; called under the turn gate at the start of each turn.
+    /// </summary>
+    /// <exception cref="AgentTurnException">No provider can be used, with kind <see cref="AgentFailureKind.Configuration"/>.</exception>
+    private protected abstract ILlmProvider ResolveProvider();
+
+    /// <summary>Resolves the provider of a turn; a failure drops the held backend first.</summary>
+    private ILlmProvider ResolveTurnProvider()
+    {
+        try
+        {
+            return ResolveProvider();
+        }
+        catch (AgentTurnException)
+        {
+            DropBackend();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Returns the backend for <paramref name="provider"/>: the held one when it came from the same instance, else a new
+    /// one, after session files of other kinds were deleted. The caller holds the turn gate.
+    /// </summary>
+    private async Task<IAgentBackend> GetBackendAsync(ILlmProvider provider, CancellationToken cancellationToken)
+    {
+        if (_backend is { } backend && ReferenceEquals(_backendProvider, provider))
+        {
+            return backend;
+        }
+
+        DropBackend();
+        var sessionKind = provider.SessionKind;
+        var sessionSuffix = AgentStorage.GetSessionSuffix(sessionKind);
+        if (_storageDirectory is not null && AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, sessionKind))
+        {
+            await AppendDividerAsync(ProviderChangedText);
+            FiveHourUsage = null;
+            SevenDayUsage = null;
+        }
+
+        var context = new AgentBackendContext(
+            this, _services, _logger, () => GetStoragePath(sessionSuffix), () => WorkingDirectory, () => Title, AppendDividerAsync);
+        var created = await provider.CreateBackendAsync(context, cancellationToken);
+        _backend = created;
+        _backendProvider = provider;
+        provider.ConfigurationChanged += OnProviderConfigurationChanged;
+        return created;
+    }
+
+    /// <summary>Drops the held backend and its subscription; the caller holds the turn gate.</summary>
+    private void DropBackend()
+    {
+        if (_backendProvider is { } provider)
+        {
+            provider.ConfigurationChanged -= OnProviderConfigurationChanged;
+        }
+
+        _backend = null;
+        _backendProvider = null;
+    }
+
+    // Runs on the thread that applied the provider's configuration, such as the storage worker, so it only takes the
+    // state lock and never waits for other work.
+    private void OnProviderConfigurationChanged()
+    {
+        lock (_stateLock)
+        {
+            // A configuration failure of a turn that ran on the replaced settings only backs off.
+            _configurationVersion++;
+            if (_scheduler is not { } scheduler)
+            {
+                return;
+            }
+
+            var previousPauseReason = scheduler.PauseReason;
+            scheduler.ClearConfigurationPause();
+            if (!string.Equals(previousPauseReason, scheduler.PauseReason, StringComparison.Ordinal))
+            {
+                if (IsBusy)
+                {
+                    // The running turn writes its own status until it ends, and reports this change then.
+                    _isIdleReportPending = true;
+                }
+                else
+                {
+                    SetIdle();
+                }
+            }
+        }
+    }
+}

@@ -12,7 +12,7 @@ namespace HomeBlaze.AI.Agents;
 
 /// <summary>
 /// Base of the built-in agents: configuration, background triggers, chat, memory, timeline and tool scoping.
-/// A subclass only executes a turn on its backend and resets its chat session.
+/// Turns run on a backend that the agent's provider creates.
 /// </summary>
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent base coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
@@ -67,15 +67,10 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     private string? _storageName;
     private volatile bool _isStorageLoaded;
 
-    /// <summary>
-    /// Initializes the agent; <paramref name="supportedBackendTools"/> are the backend tools its type can run, none
-    /// when null.
-    /// </summary>
-    protected LlmAgentBase(AgentServices services, ILogger logger, IReadOnlyList<AgentBackendTool>? supportedBackendTools = null)
+    protected LlmAgentBase(AgentServices services, ILogger logger)
     {
         _services = services;
         _logger = logger;
-        SupportedBackendTools = supportedBackendTools ?? [];
         Timeline = new AgentTimeline(filePath: null);
         Memory = new AgentMemory(filePath: null, services.TimeProvider, logger);
         Memory.Changed += RaiseStateChanged;
@@ -176,11 +171,6 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
         _ => null
     };
 
-    /// <summary>
-    /// The backend tools this agent type can run, which are enabled by adding their names to <see cref="AllowedTools"/>.
-    /// </summary>
-    public IReadOnlyList<AgentBackendTool> SupportedBackendTools { get; }
-
     /// <summary>The timeline of background runs and chat.</summary>
     public AgentTimeline Timeline { get; private set; }
 
@@ -276,46 +266,10 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     /// The model rounds a turn may take: <see cref="MaxToolCallsPerTurn"/> plus a fixed margin, so a turn whose tool
     /// budget ran out still has rounds to read the rejected calls and answer.
     /// </summary>
-    protected int GetModelRoundLimit() => (int)Math.Min((long)Math.Max(MaxToolCallsPerTurn, 0) + ExtraModelRounds, int.MaxValue);
-
-    /// <summary>Executes one turn on the backend.</summary>
-    protected abstract Task<AgentTurnResult> ExecuteTurnAsync(
-        AgentTurnRequest request, IProgress<AgentTurnUpdate> progress, CancellationToken cancellationToken);
-
-    /// <summary>Discards the chat session of the backend.</summary>
-    protected abstract Task ResetSessionAsync(CancellationToken cancellationToken);
-
-    /// <summary>Called once storage is available, before the first turn; loads backend session state.</summary>
-    protected virtual Task OnStartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    /// <summary>
-    /// Called after the answer of a chat turn is in the timeline and the agent is no longer busy, after
-    /// <see cref="SendMessageAsync"/> returned, before the next turn can start and outside the turn timeout; for backend
-    /// upkeep such as summarizing the chat session. A stop of the agent waits for it to end.
-    /// </summary>
-    /// <param name="cancellationToken">Cancelled when the agent stops.</param>
-    /// <remarks>An exception is logged as a warning, so it must not carry secrets, and does not change the recorded turn.</remarks>
-    protected virtual Task OnChatTurnCompletedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    /// <summary>
-    /// Reads the backend's session file and parses it with <paramref name="parse"/>, which may throw
-    /// <see cref="JsonException"/>; returns null when there is no file or it cannot be read or parsed. Failures are
-    /// logged, so a damaged file only loses the chat context.
-    /// </summary>
-    protected Task<T?> ReadSessionAsync<T>(Func<string, T?> parse, CancellationToken cancellationToken)
-        where T : class =>
-        AgentStorage.TryReadJsonDataFileAsync(GetStoragePath(AgentStorage.LegacySessionSuffix), parse, "a new session starts", _logger, this, cancellationToken);
-
-    /// <summary>
-    /// Writes the backend's session file atomically; null deletes it. Write failures are logged, not thrown, so the
-    /// file may keep its previous content.
-    /// </summary>
-    protected Task WriteSessionAsync(string? content, CancellationToken cancellationToken) =>
-        AgentStorage.TryWriteDataFileAsync(
-            GetStoragePath(AgentStorage.LegacySessionSuffix), content, "after a restart the agent may resume the previous session", _logger, this, cancellationToken);
+    private int GetModelRoundLimit() => (int)Math.Min((long)Math.Max(MaxToolCallsPerTurn, 0) + ExtraModelRounds, int.MaxValue);
 
     /// <summary>Appends a divider, for example when a backend session had to be restarted.</summary>
-    protected Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
+    private Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
     {
         Kind = AgentTimelineEntryKind.Divider,
         Timestamp = _services.TimeProvider.GetUtcNow(),
@@ -360,8 +314,24 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
         // Chat turns and their upkeep hold the gate and are cancelled with the lifetime above; waited for, so that
         // none runs on after the agent stopped. A turn that ignores the cancellation keeps the stop waiting, as a
         // background run does. A chat still waiting for the gate sees the cancelled lifetime and only appends its
-        // cancelled entry, without the gate.
-        await WaitForTurnGateAsync();
+        // cancelled entry, without the gate. The backend is dropped under the gate, and only by the newest run, so a
+        // run that outlived its stop cannot drop a newer run's backend.
+        await _turnGate.WaitAsync(CancellationToken.None);
+        try
+        {
+            lock (_stateLock)
+            {
+                if (generation == _runGeneration)
+                {
+                    DropBackend();
+                }
+            }
+        }
+        finally
+        {
+            _turnGate.Release();
+        }
+
         lock (_stateLock)
         {
             // A run that outlived its stop, after a restart already began a newer one, must not clear or
@@ -396,13 +366,13 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
 
     private async Task RunAsync(CancellationTokenSource lifetime, CancellationToken stoppingToken)
     {
-        // Holding the gate keeps a chat turn from running against the timeline, memory and backend
-        // session that are being replaced here.
+        // Holding the gate keeps a chat turn from running against the timeline, memory and storage paths that are
+        // being replaced here. Every start begins without a backend; the first turn creates one for the new paths.
         await _turnGate.WaitAsync(stoppingToken);
         try
         {
             await InitializeStorageAsync(stoppingToken);
-            await OnStartingAsync(stoppingToken);
+            DropBackend();
         }
         finally
         {

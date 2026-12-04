@@ -229,29 +229,45 @@ namespace HomeBlaze.AI.Agents
         public long OutputTokens { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public abstract class ChatClientAgentBase : HomeBlaze.AI.Agents.LlmAgentBase, Namotion.Interceptor.IInterceptorSubject
+    public abstract class ChatClientAgentBase : HomeBlaze.AI.Agents.LlmAgentBase, HomeBlaze.AI.Agents.ILlmProvider, Namotion.Interceptor.IInterceptorSubject
     {
-        protected ChatClientAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger, System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool>? supportedBackendTools = null) { }
+        protected ChatClientAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int HistoryTokenBudget { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int MaxTokens { get; set; }
-        protected abstract string ProviderName { get; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public abstract System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public abstract System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken);
+    }
+    public abstract class ChatClientBackend : HomeBlaze.AI.Agents.IAgentBackend
+    {
+        protected ChatClientBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        protected HomeBlaze.AI.Agents.AgentBackendContext Context { get; }
+        protected abstract string ProviderName { get; }
         protected static System.Net.Http.HttpClient SharedHttpClient { get; }
         protected abstract HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception);
         protected abstract Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools);
         protected virtual Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
-        protected override sealed System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
         protected HomeBlaze.AI.Agents.AgentTurnException Failure(HomeBlaze.AI.Agents.AgentFailureKind kind, string message, System.Exception exception) { }
         protected abstract Microsoft.Extensions.AI.IChatClient GetChatClient(string model);
-        protected override sealed System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected override sealed System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected abstract void ReadProviderConfiguration();
+        public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected abstract HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration();
         protected abstract string Redact(string message);
-        protected override sealed System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
         protected static string RedactSecret(string message, string? secret) { }
+    }
+    public sealed class ChatClientTurnSettings : System.IEquatable<HomeBlaze.AI.Agents.ChatClientTurnSettings>
+    {
+        public ChatClientTurnSettings(string? DefaultModel, int MaxTokens, int HistoryTokenBudget) { }
+        public string? DefaultModel { get; init; }
+        public int HistoryTokenBudget { get; init; }
+        public int MaxTokens { get; init; }
     }
     public interface IAgentBackend
     {
@@ -285,7 +301,7 @@ namespace HomeBlaze.AI.Agents
         public const string NotRunningText = "The agent is not running.";
         public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
         public static readonly System.TimeSpan MaximumTurnTimeout;
-        protected LlmAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger, System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool>? supportedBackendTools = null) { }
+        protected LlmAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string[] AllowedTools { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -331,7 +347,6 @@ namespace HomeBlaze.AI.Agents
         [HomeBlaze.Abstractions.Attributes.State(Position=2)]
         public string? StatusMessage { get; }
         public string StreamingText { get; }
-        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
         public HomeBlaze.AI.Agents.AgentTimeline Timeline { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
@@ -343,29 +358,20 @@ namespace HomeBlaze.AI.Agents
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public event System.Action? StateChanged;
-        protected System.Threading.Tasks.Task AppendDividerAsync(string text) { }
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
-        protected abstract System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken);
         public System.TimeSpan GetEffectiveMinRunInterval() { }
         public System.TimeSpan? GetEffectiveTurnTimeout() { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
-        protected int GetModelRoundLimit() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="RestartAlt", Position=2, RequiresConfirmation=true, Title="New Conversation")]
         public System.Threading.Tasks.Task NewConversationAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected virtual System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected virtual System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
-        protected System.Threading.Tasks.Task<T?> ReadSessionAsync<T>(System.Func<string, T?> parse, System.Threading.CancellationToken cancellationToken)
-            where T :  class { }
-        protected abstract System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken);
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Position=1, Title="Run Now")]
         public void RunNow() { }
         public System.Threading.Tasks.Task SendMessageAsync(string text, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
-        protected System.Threading.Tasks.Task WriteSessionAsync(string? content, System.Threading.CancellationToken cancellationToken) { }
     }
 }
 namespace HomeBlaze.AI.Agents.Anthropic
@@ -378,14 +384,21 @@ namespace HomeBlaze.AI.Agents.Anthropic
         public AnthropicAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.Anthropic.AnthropicAgent> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? ApiKey { get; set; }
+        public override System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected virtual HomeBlaze.AI.Agents.Anthropic.AnthropicBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public class AnthropicBackend : HomeBlaze.AI.Agents.ChatClientBackend
+    {
+        public AnthropicBackend(HomeBlaze.AI.Agents.Anthropic.AnthropicAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
         protected virtual System.Net.Http.HttpClient HttpClient { get; }
         protected override string ProviderName { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
         protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(string apiKey) { }
         protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
         protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
-        protected override void ReadProviderConfiguration() { }
+        protected override HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration() { }
         protected override string Redact(string message) { }
         protected override Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
     }
@@ -396,17 +409,26 @@ namespace HomeBlaze.AI.Agents.ClaudeCli
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("AI agent running on your Claude subscription through the locally installed claude" +
         " CLI.")]
-    public class ClaudeCliAgent : HomeBlaze.AI.Agents.LlmAgentBase, Namotion.Interceptor.IInterceptorSubject
+    public class ClaudeCliAgent : HomeBlaze.AI.Agents.LlmAgentBase, HomeBlaze.AI.Agents.ILlmProvider, Namotion.Interceptor.IInterceptorSubject
     {
         public ClaudeCliAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string CliPath { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? FallbackModel { get; set; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        protected override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
-        protected override System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected override System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class ClaudeCliBackend : HomeBlaze.AI.Agents.IAgentBackend
+    {
+        public ClaudeCliBackend(HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
     }
 }
 namespace HomeBlaze.AI.Agents.OpenAi
@@ -425,23 +447,30 @@ namespace HomeBlaze.AI.Agents.OpenAi
         public string? ApiKey { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Endpoint { get; set; }
-        protected virtual System.Net.Http.HttpClient HttpClient { get; }
-        protected override string ProviderName { get; }
+        public override System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
-        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.Agents.OpenAi.OpenAiApi api, string model) { }
-        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
-        protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
-        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
-        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
-        protected override void ReadProviderConfiguration() { }
-        protected override string Redact(string message) { }
+        protected virtual HomeBlaze.AI.Agents.OpenAi.OpenAiBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
         public static bool IsValidEndpoint(string? endpoint) { }
     }
     public enum OpenAiApi
     {
         ChatCompletions = 0,
         Responses = 1,
+    }
+    public class OpenAiBackend : HomeBlaze.AI.Agents.ChatClientBackend
+    {
+        public OpenAiBackend(HomeBlaze.AI.Agents.OpenAi.OpenAiAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        protected virtual System.Net.Http.HttpClient HttpClient { get; }
+        protected override string ProviderName { get; }
+        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
+        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.Agents.OpenAi.OpenAiApi api, string model) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
+        protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
+        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
+        protected override HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration() { }
+        protected override string Redact(string message) { }
     }
 }
 namespace HomeBlaze.AI.Mcp

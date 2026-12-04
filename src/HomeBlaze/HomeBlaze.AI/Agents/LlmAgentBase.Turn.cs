@@ -11,8 +11,9 @@ public abstract partial class LlmAgentBase
     private static readonly TimeSpan RunningToolCallTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Runs a turn and closes its tool set when it ends, so a tool call that arrives later runs nothing, then waits
-    /// up to <see cref="RunningToolCallTimeout"/> for the calls still running, so the entry of the turn records them.
+    /// Runs a turn on the backend of the provider resolved for it and closes its tool set when it ends, so a tool call
+    /// that arrives later runs nothing, then waits up to <see cref="RunningToolCallTimeout"/> for the calls still
+    /// running, so the entry of the turn records them. The caller holds the turn gate.
     /// </summary>
     private async Task<AgentTurnResult> RunTurnAsync(
         AgentTurnKind kind,
@@ -22,13 +23,23 @@ public abstract partial class LlmAgentBase
         IProgress<AgentTurnUpdate> progress,
         CancellationToken cancellationToken)
     {
-        var request = CreateTurnRequest(kind, message, allowedTools, tools);
         var turnTimeout = GetEffectiveTurnTimeout();
-        using var timeout = turnTimeout is { } limit ? new CancellationTokenSource(limit, _services.TimeProvider) : null;
-        using var turnCancellation = timeout is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        CancellationTokenSource? timeout = null;
+        CancellationTokenSource? turnCancellation = null;
         try
         {
-            var result = await ExecuteTurnAsync(request, progress, turnCancellation?.Token ?? cancellationToken);
+            var provider = ResolveTurnProvider();
+            var backend = await GetBackendAsync(provider, cancellationToken);
+            var request = CreateTurnRequest(kind, message, allowedTools, tools, provider);
+
+            // Started after the backend exists, so creating it and loading its session do not count against the turn.
+            if (turnTimeout is { } limit)
+            {
+                timeout = new CancellationTokenSource(limit, _services.TimeProvider);
+                turnCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+            }
+
+            var result = await backend.ExecuteTurnAsync(request, progress, turnCancellation?.Token ?? cancellationToken);
             if (result.RateLimit is { } rateLimit)
             {
                 FiveHourUsage = rateLimit.FiveHourUtilization;
@@ -44,17 +55,25 @@ public abstract partial class LlmAgentBase
         finally
         {
             tools.Close();
-            await tools.WaitForRunningCallsAsync(RunningToolCallTimeout, _services.TimeProvider, LogLateToolCall);
+            try
+            {
+                await tools.WaitForRunningCallsAsync(RunningToolCallTimeout, _services.TimeProvider, LogLateToolCall);
+            }
+            finally
+            {
+                turnCancellation?.Dispose();
+                timeout?.Dispose();
+            }
         }
     }
 
     private void LogLateToolCall(string toolName) =>
         _logger.LogWarning("A {Tool} call of agent {Agent} ended after its turn was recorded, so the timeline misses it.", toolName, Title);
 
-    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, string[] allowedTools, AgentToolSet tools)
+    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, string[] allowedTools, AgentToolSet tools, ILlmProvider provider)
     {
         var isBackground = kind == AgentTurnKind.Background;
-        var backendTools = SupportedBackendTools.Where(tool => allowedTools.Contains(tool.Name)).ToList();
+        var backendTools = provider.SupportedBackendTools.Where(tool => allowedTools.Contains(tool.Name)).ToList();
         return new AgentTurnRequest(
             kind,
             AgentPromptBuilder.BuildSystemPrompt(
@@ -69,7 +88,9 @@ public abstract partial class LlmAgentBase
             isBackground ? BackgroundEffort ?? Effort : Effort,
             tools)
         {
-            BackendTools = backendTools.ConvertAll(tool => tool.Name)
+            BackendTools = backendTools.ConvertAll(tool => tool.Name),
+            MaxToolCallsPerTurn = MaxToolCallsPerTurn,
+            ModelRoundLimit = GetModelRoundLimit()
         };
     }
 

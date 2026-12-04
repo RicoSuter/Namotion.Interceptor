@@ -296,13 +296,14 @@ public class LlmAgentBaseTests
     {
         // Arrange
         await using var test = await StartAsync();
+        await test.RunNowAndWaitAsync();
 
         // Act
         await test.Agent.NewConversationAsync(CancellationToken.None);
 
         // Assert
         Assert.Equal(1, test.Agent.ResetCount);
-        Assert.Equal(AgentTimelineEntryKind.Divider, Assert.Single(test.Agent.Timeline.Entries).Kind);
+        Assert.Equal(AgentTimelineEntryKind.Divider, test.Agent.Timeline.Entries[^1].Kind);
     }
 
     [Fact]
@@ -882,47 +883,33 @@ public class LlmAgentBaseTests
     }
 
     [Fact]
-    public async Task WhenAStaleRunEndsWhileARestartIsStarting_ThenItNeitherReportsIdleNorTakesChat()
+    public async Task WhenARunOutlivesItsStop_ThenTheRestartWaitsForItsTurnGate()
     {
         // Arrange
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var finishStarting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var test = await StartAsync(agent => agent.Handler = async (_, _, _) =>
         {
             // Ignores cancellation, so the run outlives its stop.
             await release.Task;
             return new AgentTurnResult("[quiet] ok", null, null);
         });
-        test.ReleaseOnDispose(release, finishStarting);
+        test.ReleaseOnDispose(release);
         test.Agent.RunNow();
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
         var staleRun = test.Agent.ExecuteTask!;
         await StopWithoutWaitingAsync(test.Agent);
 
-        var restartIsStarting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        test.Agent.StartingHandler = _ =>
-        {
-            restartIsStarting.TrySetResult();
-            return finishStarting.Task;
-        };
-
         // Act
         await ((IHostedService)test.Agent).StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.Status == ServiceStatus.Starting);
         var chat = await Assert.ThrowsAsync<InvalidOperationException>(() => test.Agent.SendMessageAsync("hello", CancellationToken.None));
-        test.Agent.RunNow();
-        release.SetResult();
 
-        // The restart starts only once the stale turn ended and released the turn gate.
-        await restartIsStarting.Task;
-
-        // Assert
+        // Assert: the stale turn still holds the turn gate, so the restart has not started.
         Assert.Equal(LlmAgentBase.NotRunningText, chat.Message);
         Assert.Equal(ServiceStatus.Starting, test.Agent.Status);
         Assert.DoesNotContain(test.Agent.Timeline.Entries, entry => entry.Kind == AgentTimelineEntryKind.User);
-        finishStarting.SetResult();
 
-        // The stale run waits for the turn gate, which the restart holds until it started.
+        release.SetResult();
         await staleRun;
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
     }

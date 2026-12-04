@@ -2,7 +2,7 @@ namespace HomeBlaze.AI.Agents;
 
 /// <summary>
 /// A tool the model's backend runs itself instead of HomeBlaze, enabled through its name in
-/// <see cref="LlmAgentBase.AllowedTools"/> for agent types that list it in <see cref="LlmAgentBase.SupportedBackendTools"/>.
+/// <see cref="LlmAgentBase.AllowedTools"/> for providers that list it in <see cref="ILlmProvider.SupportedBackendTools"/>.
 /// </summary>
 /// <param name="Name">The name in <see cref="LlmAgentBase.AllowedTools"/>.</param>
 /// <param name="Summary">A short operator-facing description.</param>

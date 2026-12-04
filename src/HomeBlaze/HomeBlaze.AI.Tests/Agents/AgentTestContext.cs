@@ -38,49 +38,100 @@ public partial class AgentTestRoot
     public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
 }
 
-// A plain subclass: it adds no intercepted properties, so it needs no generated code and avoids
-// cross-assembly subject inheritance in the generator.
-public class FakeAgent : LlmAgentBase
+// A plain class: it adds no intercepted properties.
+public class FakeProvider : ILlmProvider
 {
-    public FakeAgent(AgentServices services, ILogger? logger = null, IReadOnlyList<AgentBackendTool>? supportedBackendTools = null)
-        : base(services, logger ?? NullLogger.Instance, supportedBackendTools)
-    {
-    }
+    public string SessionKind { get; set; } = "fake";
+
+    public IReadOnlyList<AgentBackendTool> SupportedBackendTools { get; set; } = [];
+
+    public string? Model { get; set; }
+
+    public bool RequiresModel { get; set; }
+
+    public event Action? ConfigurationChanged;
 
     public Func<AgentTurnRequest, IProgress<AgentTurnUpdate>, CancellationToken, Task<AgentTurnResult>> Handler { get; set; } =
         (_, _, _) => Task.FromResult(new AgentTurnResult("[quiet] nothing new", null, null));
 
     public List<AgentTurnRequest> Requests { get; } = [];
 
-    /// <summary>Runs while the agent starts, after its storage is loaded and before it is published as started.</summary>
-    public Func<CancellationToken, Task>? StartingHandler { get; set; }
+    public int ResetCount { get; set; }
 
-    public int ResetCount { get; private set; }
+    public int CreatedBackendCount { get; private set; }
 
     /// <summary>Runs as the upkeep after an answered chat turn.</summary>
     public Func<CancellationToken, Task>? ChatTurnCompletedHandler { get; set; }
 
-    protected override Task<AgentTurnResult> ExecuteTurnAsync(AgentTurnRequest request, IProgress<AgentTurnUpdate> progress, CancellationToken cancellationToken)
+    /// <summary>Runs while a backend is created, under the agent's turn gate.</summary>
+    public Func<AgentBackendContext, CancellationToken, Task>? CreatingBackendHandler { get; set; }
+
+    public void RaiseConfigurationChanged() => ConfigurationChanged?.Invoke();
+
+    public async Task<IAgentBackend> CreateBackendAsync(AgentBackendContext context, CancellationToken cancellationToken)
     {
-        lock (Requests)
+        CreatedBackendCount++;
+        if (CreatingBackendHandler is { } handler)
         {
-            Requests.Add(request);
+            await handler(context, cancellationToken);
         }
 
-        return Handler(request, progress, cancellationToken);
+        return new FakeBackend(this);
+    }
+}
+
+public sealed class FakeBackend(FakeProvider provider) : IAgentBackend
+{
+    public Task<AgentTurnResult> ExecuteTurnAsync(AgentTurnRequest request, IProgress<AgentTurnUpdate> progress, CancellationToken cancellationToken)
+    {
+        lock (provider.Requests)
+        {
+            provider.Requests.Add(request);
+        }
+
+        return provider.Handler(request, progress, cancellationToken);
     }
 
-    protected override Task OnStartingAsync(CancellationToken cancellationToken) =>
-        StartingHandler?.Invoke(cancellationToken) ?? Task.CompletedTask;
-
-    protected override Task OnChatTurnCompletedAsync(CancellationToken cancellationToken) =>
-        ChatTurnCompletedHandler?.Invoke(cancellationToken) ?? Task.CompletedTask;
-
-    protected override Task ResetSessionAsync(CancellationToken cancellationToken)
+    public Task ResetSessionAsync(CancellationToken cancellationToken)
     {
-        ResetCount++;
+        provider.ResetCount++;
         return Task.CompletedTask;
     }
+
+    public Task OnChatTurnCompletedAsync(CancellationToken cancellationToken) =>
+        provider.ChatTurnCompletedHandler?.Invoke(cancellationToken) ?? Task.CompletedTask;
+}
+
+// A plain subclass: it adds no intercepted properties, so it needs no generated code and avoids
+// cross-assembly subject inheritance in the generator.
+public class FakeAgent : LlmAgentBase
+{
+    public FakeAgent(AgentServices services, ILogger? logger = null, IReadOnlyList<AgentBackendTool>? supportedBackendTools = null)
+        : base(services, logger ?? NullLogger.Instance)
+    {
+        Provider = new FakeProvider { SupportedBackendTools = supportedBackendTools ?? [] };
+    }
+
+    public FakeProvider Provider { get; }
+
+    public Func<AgentTurnRequest, IProgress<AgentTurnUpdate>, CancellationToken, Task<AgentTurnResult>> Handler
+    {
+        get => Provider.Handler;
+        set => Provider.Handler = value;
+    }
+
+    public List<AgentTurnRequest> Requests => Provider.Requests;
+
+    public int ResetCount => Provider.ResetCount;
+
+    /// <summary>Runs as the upkeep after an answered chat turn.</summary>
+    public Func<CancellationToken, Task>? ChatTurnCompletedHandler
+    {
+        get => Provider.ChatTurnCompletedHandler;
+        set => Provider.ChatTurnCompletedHandler = value;
+    }
+
+    private protected override ILlmProvider ResolveProvider() => Provider;
 }
 
 internal sealed class TestAgentToolSource : IAgentToolSource

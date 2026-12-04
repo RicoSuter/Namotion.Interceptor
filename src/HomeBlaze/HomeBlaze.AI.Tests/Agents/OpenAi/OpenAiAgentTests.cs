@@ -24,20 +24,25 @@ public class TestableOpenAiAgent : OpenAiAgent
     /// <summary>Retries of the SDK, without a delay between attempts.</summary>
     public int MaxRetries { get; set; }
 
-    public int CreatedClientCount { get; private set; }
+    public int CreatedClientCount { get; set; }
 
-    protected override HttpClient HttpClient => new(Handler, disposeHandler: false);
+    protected override OpenAiBackend CreateBackend(AgentBackendContext context) => new TestableOpenAiBackend(this, context);
+}
+
+public class TestableOpenAiBackend(TestableOpenAiAgent agent, AgentBackendContext context) : OpenAiBackend(agent, context)
+{
+    protected override HttpClient HttpClient => new(agent.Handler, disposeHandler: false);
 
     protected override OpenAIClientOptions CreateClientOptions()
     {
         var options = base.CreateClientOptions();
-        options.RetryPolicy = new ImmediateRetryPolicy(MaxRetries);
+        options.RetryPolicy = new ImmediateRetryPolicy(agent.MaxRetries);
         return options;
     }
 
     protected override IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
     {
-        CreatedClientCount++;
+        agent.CreatedClientCount++;
         return base.CreateChatClient(endpoint, apiKey, api, model);
     }
 
@@ -253,7 +258,7 @@ public class OpenAiAgentTests
 
         // Assert
         Assert.Contains("opaque-reasoning", test.Agent.Handler.Requests[1].Body);
-        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.LegacySessionSuffix)));
+        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"))));
     }
 
     [Fact]
@@ -364,7 +369,7 @@ public class OpenAiAgentTests
         Assert.Equal(hasEffort ? "low" : null, effort);
         Assert.False(summary.TryGetProperty("stream", out var stream) && stream.GetBoolean());
         Assert.Equal(isStoreDisabled, summary.TryGetProperty("store", out var store) && !store.GetBoolean());
-        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.LegacySessionSuffix)));
+        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"))));
     }
 
     [Fact]

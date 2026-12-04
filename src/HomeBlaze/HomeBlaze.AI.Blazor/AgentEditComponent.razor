@@ -268,7 +268,7 @@
         // The form writes no limit as 00:00:00.
         _turnTimeout = AgentTimeSpanInput.Format(agent.GetEffectiveTurnTimeout() ?? TimeSpan.Zero);
         _allowedTools = new HashSet<string>(agent.AllowedTools, StringComparer.Ordinal);
-        _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, agent.SupportedBackendTools);
+        _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, (agent as ILlmProvider)?.SupportedBackendTools ?? []);
         _maxToolCalls = agent.MaxToolCallsPerTurn;
         if (agent is ClaudeCliAgent cliAgent)
         {

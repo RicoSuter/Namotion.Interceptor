@@ -26,15 +26,20 @@ public class TestableAnthropicAgent : AnthropicAgent
     /// <summary>When set, turns use the production Anthropic client over this handler instead of <see cref="Client"/>.</summary>
     public HttpMessageHandler? HttpHandler { get; set; }
 
-    public int CreatedClientCount { get; private set; }
+    public int CreatedClientCount { get; set; }
 
+    protected override AnthropicBackend CreateBackend(AgentBackendContext context) => new TestableAnthropicBackend(this, context);
+}
+
+public class TestableAnthropicBackend(TestableAnthropicAgent agent, AgentBackendContext context) : AnthropicBackend(agent, context)
+{
     protected override HttpClient HttpClient =>
-        HttpHandler is { } handler ? new HttpClient(handler, disposeHandler: false) : base.HttpClient;
+        agent.HttpHandler is { } handler ? new HttpClient(handler, disposeHandler: false) : base.HttpClient;
 
     protected override IChatClient CreateChatClient(string apiKey)
     {
-        CreatedClientCount++;
-        return HttpHandler is null ? Client : base.CreateChatClient(apiKey);
+        agent.CreatedClientCount++;
+        return agent.HttpHandler is null ? agent.Client : base.CreateChatClient(apiKey);
     }
 }
 
@@ -92,7 +97,7 @@ public class AnthropicAgentTests
                 configure?.Invoke(agent);
             });
 
-    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.LegacySessionSuffix);
+    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"));
 
     internal static ChatResponseUpdate Usage(long inputTokens) =>
         new(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = 10 })]);
