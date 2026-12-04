@@ -377,6 +377,7 @@ public class AgentPageTests
     {
         // Act
         var dialog = await OpenEditDialogAsync(ResultAgentPath);
+        await SelectAgentEditTabAsync(dialog, "tools");
 
         // Assert
         var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
@@ -442,17 +443,23 @@ public class AgentPageTests
         {
             var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
             var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
+            await SelectAgentEditTabAsync(dialog, "tools");
             await Assertions.Expect(webSearch).ToContainTextAsync("Searches the web.");
             await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tab-models-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
 
             // Act
+            await SelectAgentEditTabAsync(dialog, "general");
             await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
 
             // Assert
             await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Test OpenAI");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tab-models-warning")).ToBeVisibleAsync();
+            await SelectAgentEditTabAsync(dialog, "tools");
             await Assertions.Expect(webSearch).ToContainTextAsync("Not offered by the provider.");
             await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
             await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await SelectAgentEditTabAsync(dialog, "models");
             await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveTextAsync("The model ids may not exist on the new provider.");
         }
         finally
@@ -471,17 +478,23 @@ public class AgentPageTests
         {
             var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
             var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+            var modelsError = dialog.GetByTestId("agent-edit-tab-models-error");
+            await SelectAgentEditTabAsync(dialog, "models");
             await Assertions.Expect(dialog).ToContainTextAsync("Empty: the default of Test Agent CLI.");
 
             // Act
+            await SelectAgentEditTabAsync(dialog, "general");
             await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
 
-            // Assert
-            await Assertions.Expect(dialog).ToContainTextAsync("Required: Test OpenAI has no default model.");
+            // Assert - the invalid field is on another tab, whose header shows the error.
+            await Assertions.Expect(modelsError).ToBeVisibleAsync();
             await Assertions.Expect(save).ToBeDisabledAsync();
+            await SelectAgentEditTabAsync(dialog, "models");
+            await Assertions.Expect(dialog).ToContainTextAsync("Required: Test OpenAI has no default model.");
 
             await dialog.GetByLabel("Model", new() { Exact = true }).FillAsync("gpt-5");
             await Assertions.Expect(save).ToBeEnabledAsync();
+            await Assertions.Expect(modelsError).ToHaveCountAsync(0);
         }
         finally
         {
@@ -865,6 +878,13 @@ public class AgentPageTests
         var dialog = await OpenEditDialogAsync(path);
         await Assertions.Expect(dialog.GetByLabel("Provider", new() { Exact = true })).ToHaveValueAsync(providerPath, new() { Timeout = PageLoadTimeout });
         return dialog;
+    }
+
+    /// <summary>Selects a tab of the agent edit dialog and waits until it is the selected tab.</summary>
+    private static async Task SelectAgentEditTabAsync(ILocator dialog, string tab)
+    {
+        await dialog.GetByTestId($"agent-edit-tab-{tab}").ClickAsync();
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Tab, new() { Selected = true }).GetByTestId($"agent-edit-tab-{tab}")).ToBeVisibleAsync();
     }
 
     private static Task<bool> IsInViewAsync(ILocator row) =>

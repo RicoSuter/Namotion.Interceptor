@@ -9,133 +9,177 @@
 @if (Agent is not null)
 {
     <MudForm>
-        <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
-                      HelperText="Shown as the agent's title. Empty: Agent." />
-        <MudTextField T="string" Label="Instructions" @bind-Value="_instructions" @bind-Value:after="OnChanged" Lines="6" Immediate="true"
-                      HelperText="What the agent watches for and how it should react." Class="mt-4" />
+        @* The fixed height keeps the dialog from resizing between tabs; the panels scroll instead. *@
+        <div class="agent-edit">
+            <MudTabs Elevation="0" KeepPanelsAlive="true" MinimumTabWidth="0" Class="agent-edit-tabs" TabPanelsClass="agent-edit-panels">
+                @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@
+                <MudTabPanel Text="General">
+                    <TabContent><span data-testid="agent-edit-tab-general">General</span></TabContent>
+                    <ChildContent>
+                        <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
+                                      HelperText="Shown as the agent's title. Empty: Agent." />
 
-        <div class="mt-4" data-testid="agent-edit-provider">
-            <SubjectPathField Value="@_providerPath" ValueChanged="@OnProviderPathChanged" Label="Provider"
-                              Placeholder="e.g., /Providers/ClaudeCli" CanSelectSubject="@IsProvider" CanSelectProperty="@NoProperty" />
+                        <div class="mt-4" data-testid="agent-edit-provider">
+                            <SubjectPathField Value="@_providerPath" ValueChanged="@OnProviderPathChanged" Label="Provider"
+                                              Placeholder="e.g., /Providers/ClaudeCli" CanSelectSubject="@IsProvider" CanSelectProperty="@NoProperty" />
+                        </div>
+                        @if (_selectedProvider is null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block" data-testid="agent-edit-provider-warning">
+                                @(string.IsNullOrWhiteSpace(_providerPath)
+                                    ? "No provider selected. Add a provider subject, such as a Claude CLI or OpenAI provider, and select it here."
+                                    : $"No provider at {_providerPath}.")
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" data-testid="agent-edit-provider-title">@SelectedProviderTitle</MudText>
+                        }
+
+                        <MudTextField T="string" Label="Instructions" @bind-Value="_instructions" @bind-Value:after="OnChanged" Lines="8" Immediate="true"
+                                      HelperText="What the agent watches for and how it should react." Class="mt-4" />
+                    </ChildContent>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Models">
+                    <TabContent>
+                        <span class="d-inline-flex align-center gap-1" data-testid="agent-edit-tab-models">
+                            Models
+                            @if (IsModelMissing)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Small" data-testid="agent-edit-tab-models-error" />
+                            }
+                            else if (HasModelIdWarning)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" data-testid="agent-edit-tab-models-warning" />
+                            }
+                        </span>
+                    </TabContent>
+                    <ChildContent>
+                        @if (HasModelIdWarning)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block mb-2" data-testid="agent-edit-model-warning">
+                                The model ids may not exist on the new provider.
+                            </MudText>
+                        }
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Label="Model" @bind-Value="_model" @bind-Value:after="OnChanged" Immediate="true" HelperText="@ModelHelperText"
+                                              Error="@IsModelMissing" ErrorText="@ModelHelperText" data-testid="agent-edit-model" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudSelect T="AgentEffort?" Label="Effort" @bind-Value="_effort" @bind-Value:after="OnChanged"
+                                           ToStringFunc="@(effort => effort?.ToString() ?? "Default")">
+                                    @foreach (var effort in EffortValues)
+                                    {
+                                        <MudSelectItem T="AgentEffort?" Value="@effort">@(effort?.ToString() ?? "Default")</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Label="Background model" @bind-Value="_backgroundModel" @bind-Value:after="OnChanged" Immediate="true"
+                                              HelperText="Used for background runs. Empty: same as model." />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudSelect T="AgentEffort?" Label="Background effort" @bind-Value="_backgroundEffort" @bind-Value:after="OnChanged"
+                                           ToStringFunc="@(effort => effort?.ToString() ?? "Same as effort")">
+                                    @foreach (var effort in EffortValues)
+                                    {
+                                        <MudSelectItem T="AgentEffort?" Value="@effort">@(effort?.ToString() ?? "Same as effort")</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                        </MudGrid>
+                    </ChildContent>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Triggers & limits">
+                    <TabContent>
+                        <span class="d-inline-flex align-center gap-1" data-testid="agent-edit-tab-triggers">
+                            Triggers &amp; limits
+                            @if (!AreTriggersAndLimitsValid)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Small" data-testid="agent-edit-tab-triggers-error" />
+                            }
+                        </span>
+                    </TabContent>
+                    <ChildContent>
+                        <MudTextField T="string" Label="Watch paths" @bind-Value="_watchPaths" @bind-Value:after="OnChanged" Lines="4" Immediate="true"
+                                      HelperText="One path per line. Changes below these paths trigger a run, and their state is included in it." />
+                        <MudGrid Spacing="2" Class="mt-2">
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Label="Poll interval" @bind-Value="_pollInterval" @bind-Value:after="OnChanged" Immediate="true"
+                                              HelperText="[d.]hh:mm:ss, empty for none" Validation="@(new Func<string?, string?>(ValidateOptionalTimeSpan))" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Label="Minimum run interval" @bind-Value="_minRunInterval" @bind-Value:after="OnChanged" Immediate="true"
+                                              HelperText="[d.]hh:mm:ss" Validation="@(new Func<string?, string?>(ValidateTimeSpan))" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Label="Turn timeout" @bind-Value="_turnTimeout" @bind-Value:after="OnChanged" Immediate="true"
+                                              HelperText="[d.]hh:mm:ss, 00:00:00 for none" Validation="@(new Func<string?, string?>(ValidateTurnTimeout))" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudNumericField T="int" Label="Tool calls per turn" @bind-Value="_maxToolCalls" @bind-Value:after="OnChanged" Min="1" Max="1000" />
+                            </MudItem>
+                        </MudGrid>
+                    </ChildContent>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Tools">
+                    <TabContent><span data-testid="agent-edit-tab-tools">Tools</span></TabContent>
+                    <ChildContent>
+                        <MudText Typo="Typo.body2" Class="mb-2">
+                            The tools the agent may use. update_memory is always available, so the agent can keep its notes.
+                        </MudText>
+                        <MudGrid Spacing="2">
+                            @foreach (var tool in _toolOptions)
+                            {
+                                <MudItem xs="12" md="6" data-testid="@($"agent-edit-tool-{tool.Name}")">
+                                    <MudSwitch T="bool" Value="@_allowedTools.Contains(tool.Name)" ValueChanged="@((bool isAllowed) => ToggleTool(tool.Name, isAllowed))"
+                                               Disabled="@(tool.ChangesPageLayout && !HasPageTool)" Color="Color.Primary">
+                                        <MudStack Spacing="0" Class="py-1">
+                                            <MudText Typo="Typo.body1">@tool.Name</MudText>
+                                            @if (!tool.IsOffered)
+                                            {
+                                                <MudText Typo="Typo.caption" Color="Color.Warning">@tool.Description</MudText>
+                                            }
+                                            else if (tool.Description is not null)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary"
+                                                         Style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">@tool.Description</MudText>
+                                            }
+                                            @if (tool.ChangesPageLayout)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Dashboard"
+                                                         Class="ml-0" data-testid="agent-edit-tool-page-layout-warning">Changes page layout</MudChip>
+                                            }
+                                            else if (tool.ChangesPages)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EditNote"
+                                                         Class="ml-0" data-testid="agent-edit-tool-pages-warning">Changes pages and documents</MudChip>
+                                            }
+                                            else if (tool.CanChangeState)
+                                            {
+                                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                                                    <MudText Typo="Typo.caption" Color="Color.Warning">Can change devices and send notifications</MudText>
+                                                </MudStack>
+                                            }
+                                            @if (tool.LoadsWebContent)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Public"
+                                                         Class="ml-0" data-testid="agent-edit-tool-web-warning">Loads untrusted web content</MudChip>
+                                            }
+                                        </MudStack>
+                                    </MudSwitch>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </ChildContent>
+                </MudTabPanel>
+            </MudTabs>
         </div>
-        @if (_selectedProvider is null)
-        {
-            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block" data-testid="agent-edit-provider-warning">
-                @(string.IsNullOrWhiteSpace(_providerPath)
-                    ? "No provider selected. Add a provider subject, such as a Claude CLI or OpenAI provider, and select it here."
-                    : $"No provider at {_providerPath}.")
-            </MudText>
-        }
-        else
-        {
-            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" data-testid="agent-edit-provider-title">@SelectedProviderTitle</MudText>
-            @if (HasSessionKindChange && (!string.IsNullOrWhiteSpace(_model) || !string.IsNullOrWhiteSpace(_backgroundModel)))
-            {
-                <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block" data-testid="agent-edit-model-warning">
-                    The model ids may not exist on the new provider.
-                </MudText>
-            }
-        }
-
-        <MudText Typo="Typo.subtitle2" Class="mt-6">Models</MudText>
-        <MudGrid Spacing="2">
-            <MudItem xs="12" sm="6">
-                <MudTextField T="string" Label="Model" @bind-Value="_model" @bind-Value:after="OnChanged" Immediate="true" HelperText="@ModelHelperText"
-                              Error="@IsModelMissing" ErrorText="@ModelHelperText" data-testid="agent-edit-model" />
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudSelect T="AgentEffort?" Label="Effort" @bind-Value="_effort" @bind-Value:after="OnChanged"
-                           ToStringFunc="@(effort => effort?.ToString() ?? "Default")">
-                    @foreach (var effort in EffortValues)
-                    {
-                        <MudSelectItem T="AgentEffort?" Value="@effort">@(effort?.ToString() ?? "Default")</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudTextField T="string" Label="Background model" @bind-Value="_backgroundModel" @bind-Value:after="OnChanged" Immediate="true"
-                              HelperText="Used for background runs. Empty: same as model." />
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudSelect T="AgentEffort?" Label="Background effort" @bind-Value="_backgroundEffort" @bind-Value:after="OnChanged"
-                           ToStringFunc="@(effort => effort?.ToString() ?? "Same as effort")">
-                    @foreach (var effort in EffortValues)
-                    {
-                        <MudSelectItem T="AgentEffort?" Value="@effort">@(effort?.ToString() ?? "Same as effort")</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-        </MudGrid>
-
-        <MudText Typo="Typo.subtitle2" Class="mt-6">Triggers and limits</MudText>
-        <MudTextField T="string" Label="Watch paths" @bind-Value="_watchPaths" @bind-Value:after="OnChanged" Lines="3" Immediate="true"
-                      HelperText="One path per line. Changes below these paths trigger a run, and their state is included in it." />
-        <MudGrid Spacing="2">
-            <MudItem xs="12" sm="6" md="3">
-                <MudTextField T="string" Label="Poll interval" @bind-Value="_pollInterval" @bind-Value:after="OnChanged" Immediate="true"
-                              HelperText="[d.]hh:mm:ss, empty for none" Validation="@(new Func<string?, string?>(ValidateOptionalTimeSpan))" />
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudTextField T="string" Label="Minimum run interval" @bind-Value="_minRunInterval" @bind-Value:after="OnChanged" Immediate="true"
-                              HelperText="[d.]hh:mm:ss" Validation="@(new Func<string?, string?>(ValidateTimeSpan))" />
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudTextField T="string" Label="Turn timeout" @bind-Value="_turnTimeout" @bind-Value:after="OnChanged" Immediate="true"
-                              HelperText="[d.]hh:mm:ss, 00:00:00 for none" Validation="@(new Func<string?, string?>(ValidateTurnTimeout))" />
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudNumericField T="int" Label="Tool calls per turn" @bind-Value="_maxToolCalls" @bind-Value:after="OnChanged" Min="1" Max="1000" />
-            </MudItem>
-        </MudGrid>
-
-        <MudText Typo="Typo.subtitle2" Class="mt-6">Allowed tools</MudText>
-        <MudText Typo="Typo.body2" Class="mb-2">
-            The tools the agent may use. update_memory is always available, so the agent can keep its notes.
-        </MudText>
-        <MudGrid Spacing="2">
-            @foreach (var tool in _toolOptions)
-            {
-                <MudItem xs="12" md="6" data-testid="@($"agent-edit-tool-{tool.Name}")">
-                    <MudSwitch T="bool" Value="@_allowedTools.Contains(tool.Name)" ValueChanged="@((bool isAllowed) => ToggleTool(tool.Name, isAllowed))"
-                               Disabled="@(tool.ChangesPageLayout && !HasPageTool)" Color="Color.Primary">
-                        <MudStack Spacing="0" Class="py-1">
-                            <MudText Typo="Typo.body1">@tool.Name</MudText>
-                            @if (!tool.IsOffered)
-                            {
-                                <MudText Typo="Typo.caption" Color="Color.Warning">@tool.Description</MudText>
-                            }
-                            else if (tool.Description is not null)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary"
-                                         Style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">@tool.Description</MudText>
-                            }
-                            @if (tool.ChangesPageLayout)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Dashboard"
-                                         Class="ml-0" data-testid="agent-edit-tool-page-layout-warning">Changes page layout</MudChip>
-                            }
-                            else if (tool.ChangesPages)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EditNote"
-                                         Class="ml-0" data-testid="agent-edit-tool-pages-warning">Changes pages and documents</MudChip>
-                            }
-                            else if (tool.CanChangeState)
-                            {
-                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
-                                    <MudText Typo="Typo.caption" Color="Color.Warning">Can change devices and send notifications</MudText>
-                                </MudStack>
-                            }
-                            @if (tool.LoadsWebContent)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Public"
-                                         Class="ml-0" data-testid="agent-edit-tool-web-warning">Loads untrusted web content</MudChip>
-                            }
-                        </MudStack>
-                    </MudSwitch>
-                </MudItem>
-            }
-        </MudGrid>
     </MudForm>
 }
 
@@ -181,12 +225,13 @@
 
     public bool IsDirty => _isDirty;
 
-    public bool IsValid =>
+    public bool IsValid => AreTriggersAndLimitsValid && !IsModelMissing;
+
+    private bool AreTriggersAndLimitsValid =>
         ValidateOptionalTimeSpan(_pollInterval) is null &&
         AgentTimeSpanInput.TryParse(_minRunInterval, out _) &&
         AgentTimeSpanInput.TryParseTurnTimeout(_turnTimeout, out _) &&
-        _maxToolCalls > 0 &&
-        !IsModelMissing;
+        _maxToolCalls > 0;
 
     private LlmAgent? Agent => Subject as LlmAgent;
 
@@ -198,6 +243,11 @@
     private bool IsModelMissing => AgentModelHelpText.IsModelMissing(_selectedProvider, _model);
 
     private bool HasSessionKindChange => _storedSessionKind is not null && _selectedProvider?.SessionKind != _storedSessionKind;
+
+    private bool HasModelIdWarning =>
+        _selectedProvider is not null &&
+        HasSessionKindChange &&
+        (!string.IsNullOrWhiteSpace(_model) || !string.IsNullOrWhiteSpace(_backgroundModel));
 
     protected override void OnInitialized()
     {
