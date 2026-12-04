@@ -23,10 +23,29 @@ public class ShellyScriptDefinitionTests
     }
 
     [Fact]
+    public void WhenBluetoothRelayDefinitionLoads_ThenUploadedCodeIsManagedHeaderFollowedByShippedScript()
+    {
+        // Arrange & Act
+        var definition = ShellyScriptDefinition.BluetoothRelay;
+        var lines = definition.UploadedCode.Split('\n');
+
+        // Assert
+        Assert.Equal("HomeBlaze Bluetooth relay", definition.Name);
+        Assert.Equal(
+            "// Managed by HomeBlaze (Bluetooth relay). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.",
+            definition.ManagedHeader);
+        Assert.Equal(definition.ManagedHeader, lines[0]);
+        Assert.StartsWith(definition.HandInstalledMarker, lines[1]);
+        Assert.Contains($"\"{ShellyDevice.BluetoothEventName}\"", definition.UploadedCode);
+        Assert.Contains("\"fcd2\"", definition.UploadedCode);
+        Assert.DoesNotContain('\r', definition.UploadedCode);
+    }
+
+    [Fact]
     public void WhenCodeHasWindowsLineEndings_ThenUploadedCodeUsesLineFeeds()
     {
         // Arrange & Act
-        var definition = new ShellyScriptDefinition("Test", "test", "// Test script\r\nlet x = 1;", "// Test script", "Unsupported");
+        var definition = new ShellyScriptDefinition("Test", "test", "// Test script\r\nlet x = 1;", "// Test script");
 
         // Assert
         Assert.Equal(definition.ManagedHeader + "\n// Test script\nlet x = 1;\n", definition.UploadedCode);
@@ -36,22 +55,22 @@ public class ShellyScriptDefinitionTests
     public void WhenCodeIsNotAscii_ThenThrows()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => new ShellyScriptDefinition("Test", "test", "// Grüezi\n", "// Grüezi", "Unsupported"));
+        Assert.Throws<ArgumentException>(() => new ShellyScriptDefinition("Test", "test", "// Grüezi\n", "// Grüezi"));
     }
 
     [Fact]
     public void WhenDescriptionIsNotAscii_ThenThrows()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => new ShellyScriptDefinition("Test", "grüezi", "// Test\n", "// Test", "Unsupported"));
+        Assert.Throws<ArgumentException>(() => new ShellyScriptDefinition("Test", "grüezi", "// Test\n", "// Test"));
     }
 
     [Fact]
     public void WhenDefinitionsHaveDifferentDescriptions_ThenTheirManagedHeadersDiffer()
     {
         // Arrange & Act
-        var first = new ShellyScriptDefinition("First", "first", "// First\n", "// First", "Unsupported");
-        var second = new ShellyScriptDefinition("Second", "second", "// Second\n", "// Second", "Unsupported");
+        var first = new ShellyScriptDefinition("First", "first", "// First\n", "// First");
+        var second = new ShellyScriptDefinition("Second", "second", "// Second\n", "// Second");
 
         // Assert
         Assert.NotEqual(first.ManagedHeader, second.ManagedHeader);

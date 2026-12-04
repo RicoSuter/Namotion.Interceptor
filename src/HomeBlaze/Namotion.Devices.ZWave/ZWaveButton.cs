@@ -13,7 +13,7 @@ namespace Namotion.Devices.ZWave;
 /// A scene of Central Scene. Key Pressed 1x to 5x is a <see cref="ButtonStateValue.Release"/> with that press count;
 /// the first Key Held Down is <see cref="ButtonStateValue.Down"/>, the next one <see cref="ButtonStateValue.Repeat"/>,
 /// and Key Released, or no further Key Held Down within <see cref="HeldTimeout"/> (<see cref="SlowRefreshHeldTimeout"/>
-/// with Slow Refresh), is a <see cref="ButtonStateValue.LongRelease"/>.
+/// with Slow Refresh), is a <see cref="ButtonStateValue.LongRelease"/> with press count 1.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObservable<ButtonEvent>, ITitleProvider, IIconProvider
@@ -157,11 +157,11 @@ public partial class ZWaveButton : ZWaveComponent, IMultiPressButtonDevice, IObs
         _heldTimer?.Dispose();
         _heldTimer = null;
         _heldGeneration++;
-        SetAndEmit(ButtonStateValue.LongRelease, pressCount: null);
+        SetAndEmit(ButtonStateValue.LongRelease, pressCount: 1);
         ResetToNone();
     }
 
-    // Called under _lock. The count is set before the state, so that a reader of the Release state sees its count.
+    // Called under _lock. The count is set before the state, so that a reader of the Release or LongRelease state sees its count.
     private void SetAndEmit(ButtonState buttonState, int? pressCount)
     {
         PressCount = pressCount;

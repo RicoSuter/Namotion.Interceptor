@@ -24,6 +24,12 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
     /// <summary>Fails a call when it returns true for the method and the 1-based number of calls of that method so far.</summary>
     public Func<string, int, bool>? FailWhen { get; set; }
 
+    /// <summary>
+    /// Throws the returned exception from the HTTP call, like a connection failure or a timeout, for the method and the
+    /// 1-based number of calls of that method so far; null sends the request.
+    /// </summary>
+    public Func<string, int, Exception?>? ThrowWhen { get; set; }
+
     public IEnumerable<string> WriteCalls => Calls.Where(call => !ReadMethods.Contains(call));
 
     public FakeScript Add(string name, string code, bool isEnabled = true, bool isRunning = true)
@@ -44,6 +50,9 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
 
         if (!SupportsScripts)
             return Error(404, $"No handler for {method}");
+
+        if (ThrowWhen?.Invoke(method, Calls.Count(call => call == method)) is { } exception)
+            throw exception;
 
         if (FailWhen?.Invoke(method, Calls.Count(call => call == method)) == true)
             return Error(-1, $"Injected failure of {method}");
