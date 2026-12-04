@@ -79,7 +79,7 @@ public sealed partial record EnergyProductionGet : IZWaveCommand<EnergyProductio
 /// <summary>
 /// Energy Production Report (ENERGY_PRODUCTION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProductionReport>
+public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProductionReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.EnergyProduction;
@@ -141,6 +141,19 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "EnergyProduction";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Energy Production";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ParameterNumber", Label = "Parameter Number", Number = (byte)ParameterNumber, Text = ZWaveEnumLabels.Get(ParameterNumber)?.Label, TextId = ZWaveEnumLabels.Get(ParameterNumber)?.Id, IsKey = true },
+        new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Scale = (int?)Scale },
+    ];
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -161,4 +174,22 @@ public sealed partial record EnergyProductionReport : IZWaveCommand<EnergyProduc
         ZWaveEquality.AddBytes(ref hash, Value);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a EnergyProductionParameterNumber value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(EnergyProductionParameterNumber? value) => value switch
+    {
+        EnergyProductionParameterNumber.InstantEnergyProduction => ("Instant energy production", "InstantEnergyProduction"),
+        EnergyProductionParameterNumber.TotalEnergyProduction => ("Total energy production", "TotalEnergyProduction"),
+        EnergyProductionParameterNumber.EnergyProductionToday => ("Energy production today", "EnergyProductionToday"),
+        EnergyProductionParameterNumber.TotalProductionTime => ("Total production time", "TotalProductionTime"),
+        _ => null
+    };
 }

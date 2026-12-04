@@ -28,7 +28,7 @@ internal static class ZWaveComponentSlots
         new ZWaveDictionaryComponentSlot<int, ZWaveCarbonMonoxideSensor>(ZWaveComponentKind.CarbonMonoxideSensor, static device => device.CarbonMonoxideSensors, static (device, value) => device.CarbonMonoxideSensors = value, EndpointKey, static (device, key, source) => new ZWaveCarbonMonoxideSensor(device, key, source)),
         new ZWaveDictionaryComponentSlot<int, ZWaveButton>(ZWaveComponentKind.Button, static device => device.Buttons, static (device, value) => device.Buttons = value, static key => key.Scene, static (device, key, source) => new ZWaveButton(device, key, source)),
         new ZWaveDictionaryComponentSlot<string, ZWaveNotification>(ZWaveComponentKind.Notification, static device => device.Notifications, static (device, value) => device.Notifications = value, EntryKey, static (device, key, source) => new ZWaveNotification(device, key, source)),
-        new ZWaveDictionaryComponentSlot<string, ZWaveSensor>(ZWaveComponentKind.Sensor, static device => device.Sensors, static (device, value) => device.Sensors = value, EntryKey, static (device, key, source) => new ZWaveSensor(device, key, source))
+        new ZWaveDictionaryComponentSlot<string, ZWaveValue>(ZWaveComponentKind.Value, static device => device.Values, static (device, value) => device.Values = value, EntryKey, static (device, key, source) => new ZWaveValue(device, key, source))
     ];
 
     private static readonly FrozenDictionary<ZWaveComponentKind, ZWaveComponentSlot> SlotsByKind = Slots.ToFrozenDictionary(slot => slot.Kind);

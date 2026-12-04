@@ -10,6 +10,49 @@ using System.Diagnostics.CodeAnalysis;
 namespace Namotion.ZWave.CommandClasses;
 
 /// <summary>
+/// The values of Color Component ID.
+/// </summary>
+public enum SwitchColorColorComponentId : byte
+{
+    /// <summary>
+    /// Warm White
+    /// </summary>
+    WarmWhite = 0x00,
+    /// <summary>
+    /// Cold White
+    /// </summary>
+    ColdWhite = 0x01,
+    /// <summary>
+    /// Red
+    /// </summary>
+    Red = 0x02,
+    /// <summary>
+    /// Green
+    /// </summary>
+    Green = 0x03,
+    /// <summary>
+    /// Blue
+    /// </summary>
+    Blue = 0x04,
+    /// <summary>
+    /// Amber
+    /// </summary>
+    Amber = 0x05,
+    /// <summary>
+    /// Cyan
+    /// </summary>
+    Cyan = 0x06,
+    /// <summary>
+    /// Purple
+    /// </summary>
+    Purple = 0x07,
+    /// <summary>
+    /// Index
+    /// </summary>
+    Index = 0x08,
+}
+
+/// <summary>
 /// Color Switch Supported Get (SWITCH_COLOR_SUPPORTED_GET, command class version 1 and later).
 /// </summary>
 public sealed partial record SwitchColorSupportedGet : IZWaveCommand<SwitchColorSupportedGet>
@@ -106,7 +149,7 @@ public sealed partial record SwitchColorGet : IZWaveCommand<SwitchColorGet>
     /// <summary>
     /// Color Component ID.
     /// </summary>
-    public required byte ColorComponentId { get; init; }
+    public required SwitchColorColorComponentId ColorComponentId { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out SwitchColorGet? command)
@@ -116,7 +159,7 @@ public sealed partial record SwitchColorGet : IZWaveCommand<SwitchColorGet>
         if (!reader.TryReadByte(out var p0)) return false;
         command = new SwitchColorGet
         {
-            ColorComponentId = p0,
+            ColorComponentId = (SwitchColorColorComponentId)p0,
         };
         return true;
     }
@@ -125,14 +168,14 @@ public sealed partial record SwitchColorGet : IZWaveCommand<SwitchColorGet>
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchColorGet));
-        ZWaveEncoding.WriteByte(buffer, ColorComponentId);
+        ZWaveEncoding.WriteByte(buffer, (byte)ColorComponentId);
     }
 }
 
 /// <summary>
 /// Color Switch Report (SWITCH_COLOR_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport>
+public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchColor;
@@ -150,7 +193,7 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
     /// <summary>
     /// Color Component ID.
     /// </summary>
-    public required byte ColorComponentId { get; init; }
+    public required SwitchColorColorComponentId ColorComponentId { get; init; }
 
     /// <summary>
     /// Current Value.
@@ -181,7 +224,7 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
         if (!truncated && reader.TryReadByte(out var p3Value)) { p3 = p3Value; } else { truncated = true; }
         command = new SwitchColorReport
         {
-            ColorComponentId = p0,
+            ColorComponentId = (SwitchColorColorComponentId)p0,
             CurrentValue = p1,
             TargetValue = p2,
             Duration = p3,
@@ -193,7 +236,7 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchColorReport));
-        ZWaveEncoding.WriteByte(buffer, ColorComponentId);
+        ZWaveEncoding.WriteByte(buffer, (byte)ColorComponentId);
         ZWaveEncoding.WriteByte(buffer, CurrentValue);
         if (version < 3) return;
         if (TargetValue is null)
@@ -205,6 +248,20 @@ public sealed partial record SwitchColorReport : IZWaveCommand<SwitchColorReport
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchColor";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Color Switch";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ColorComponentId", Label = "Color Component ID", Number = (byte)ColorComponentId, Text = ZWaveEnumLabels.Get(ColorComponentId)?.Label, TextId = ZWaveEnumLabels.Get(ColorComponentId)?.Id, IsKey = true },
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
+    ];
 }
 
 /// <summary>
@@ -294,7 +351,7 @@ public sealed partial record SwitchColorSetEntry
     /// <summary>
     /// Color Component ID.
     /// </summary>
-    public required byte ColorComponentId { get; init; }
+    public required SwitchColorColorComponentId ColorComponentId { get; init; }
 
     /// <summary>
     /// Value.
@@ -326,7 +383,7 @@ public sealed partial record SwitchColorSetEntry
         if (!reader.TryReadByte(out var p1)) return false;
         entry = new SwitchColorSetEntry
         {
-            ColorComponentId = p0,
+            ColorComponentId = (SwitchColorColorComponentId)p0,
             Value = p1,
         };
         return true;
@@ -334,7 +391,7 @@ public sealed partial record SwitchColorSetEntry
 
     internal void Encode(IBufferWriter<byte> buffer)
     {
-        ZWaveEncoding.WriteByte(buffer, ColorComponentId);
+        ZWaveEncoding.WriteByte(buffer, (byte)ColorComponentId);
         ZWaveEncoding.WriteByte(buffer, Value);
     }
 }
@@ -370,7 +427,7 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
     /// <summary>
     /// Color Component ID.
     /// </summary>
-    public required byte ColorComponentId { get; init; }
+    public required SwitchColorColorComponentId ColorComponentId { get; init; }
 
     /// <summary>
     /// Start Level.
@@ -397,7 +454,7 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
         {
             IgnoreStartState = (p0 & 0x20) != 0,
             UpDown = (p0 & 0x40) != 0,
-            ColorComponentId = p1,
+            ColorComponentId = (SwitchColorColorComponentId)p1,
             StartLevel = p2,
             Duration = p3,
         };
@@ -409,7 +466,7 @@ public sealed partial record SwitchColorStartLevelChange : IZWaveCommand<SwitchC
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchColorStartLevelChange));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(IgnoreStartState, 0x20) | ZWaveEncoding.Flag(UpDown, 0x40)));
-        ZWaveEncoding.WriteByte(buffer, ColorComponentId);
+        ZWaveEncoding.WriteByte(buffer, (byte)ColorComponentId);
         ZWaveEncoding.WriteByte(buffer, StartLevel);
         if (version < 3) return;
         if (Duration is null) return;
@@ -438,7 +495,7 @@ public sealed partial record SwitchColorStopLevelChange : IZWaveCommand<SwitchCo
     /// <summary>
     /// Color Component ID.
     /// </summary>
-    public required byte ColorComponentId { get; init; }
+    public required SwitchColorColorComponentId ColorComponentId { get; init; }
 
     /// <inheritdoc />
     public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out SwitchColorStopLevelChange? command)
@@ -448,7 +505,7 @@ public sealed partial record SwitchColorStopLevelChange : IZWaveCommand<SwitchCo
         if (!reader.TryReadByte(out var p0)) return false;
         command = new SwitchColorStopLevelChange
         {
-            ColorComponentId = p0,
+            ColorComponentId = (SwitchColorColorComponentId)p0,
         };
         return true;
     }
@@ -457,6 +514,29 @@ public sealed partial record SwitchColorStopLevelChange : IZWaveCommand<SwitchCo
     public void EncodePayload(IBufferWriter<byte> buffer, byte version)
     {
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchColorStopLevelChange));
-        ZWaveEncoding.WriteByte(buffer, ColorComponentId);
+        ZWaveEncoding.WriteByte(buffer, (byte)ColorComponentId);
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a SwitchColorColorComponentId value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(SwitchColorColorComponentId? value) => value switch
+    {
+        SwitchColorColorComponentId.WarmWhite => ("Warm White", "WarmWhite"),
+        SwitchColorColorComponentId.ColdWhite => ("Cold White", "ColdWhite"),
+        SwitchColorColorComponentId.Red => ("Red", "Red"),
+        SwitchColorColorComponentId.Green => ("Green", "Green"),
+        SwitchColorColorComponentId.Blue => ("Blue", "Blue"),
+        SwitchColorColorComponentId.Amber => ("Amber", "Amber"),
+        SwitchColorColorComponentId.Cyan => ("Cyan", "Cyan"),
+        SwitchColorColorComponentId.Purple => ("Purple", "Purple"),
+        SwitchColorColorComponentId.Index => ("Index", "Index"),
+        _ => null
+    };
 }

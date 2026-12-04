@@ -100,7 +100,7 @@ public sealed partial record ProtectionGet : IZWaveCommand<ProtectionGet>
 /// <summary>
 /// Protection Report (PROTECTION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
+public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Protection;
@@ -151,6 +151,19 @@ public sealed partial record ProtectionReport : IZWaveCommand<ProtectionReport>
         if (RfProtectionState is null) return;
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(RfProtectionState.GetValueOrDefault(), 0x0F, 0, nameof(RfProtectionState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "Protection";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Protection";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "LocalProtectionState", Label = "Local Protection State", Number = LocalProtectionState },
+        new() { Id = "RfProtectionState", Label = "RF Protection State", Number = RfProtectionState },
+    ];
 }
 
 /// <summary>

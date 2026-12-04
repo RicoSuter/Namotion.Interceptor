@@ -3,7 +3,11 @@ namespace Namotion.ZWave.Generator.Model;
 /// <summary>
 /// A command class in its latest version, with every command merged across its versions.
 /// </summary>
-internal sealed record CommandClassModel(byte Id, string XmlName, string Help, byte LatestVersion, IReadOnlyList<CommandModel> Commands);
+internal sealed record CommandClassModel(byte Id, string XmlName, string Help, byte LatestVersion, IReadOnlyList<CommandModel> Commands)
+{
+    /// <summary>Gets whether overrides.json allows the reports of the command class to carry values.</summary>
+    public bool HasValueReports { get; init; } = true;
+}
 
 /// <summary>
 /// A command with the layout of the latest version, or with an <see cref="OpaqueReason"/> and no parameters when the layout cannot be modeled.
@@ -16,6 +20,12 @@ internal sealed record CommandModel(byte Id, string XmlName, string Help, byte M
     /// Gets the bits of the command byte that hold the command ID (cmd_mask); the other bits carry data. 0xFF for most commands.
     /// </summary>
     public byte CommandMask { get; init; } = byte.MaxValue;
+
+    /// <summary>Gets the zwave.xml labels of the values that overrides.json makes the keys of the report, or null when its Get decides them.</summary>
+    public IReadOnlyList<string>? ValueReportKeys { get; init; }
+
+    /// <summary>Gets whether overrides.json denies the report values although its command class has them.</summary>
+    public bool IsValueReportExcluded { get; init; }
 }
 
 /// <summary>
@@ -79,6 +89,12 @@ internal sealed record FieldModel(string XmlName, FieldKind Kind, byte Mask, int
 {
     /// <summary>Gets the first command class version whose parameter has this field.</summary>
     public byte MinimumVersion { get; init; } = 1;
+
+    /// <summary>
+    /// Gets the reserved values of an enum field that zwave.xml skips before a value with a key, such as 0 before
+    /// Humidifier 1; empty for the other fields.
+    /// </summary>
+    public IReadOnlyList<byte> EnumGaps { get; init; } = [];
 
     /// <summary>
     /// Gets the masks of the field from <see cref="MinimumVersion"/> on, each from its version until the next entry, the

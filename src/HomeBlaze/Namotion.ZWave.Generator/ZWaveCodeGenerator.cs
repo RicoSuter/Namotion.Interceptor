@@ -29,13 +29,15 @@ internal static class ZWaveCodeGenerator
             [$"{LibraryDirectory}/ZWaveCommandClassId.g.cs"] = CommandClassIdWriter.Write(commandClasses)
         };
 
-        var plans = CommandPlanner.Plan(commandClasses);
+        var plans = ValueReportPlanner.Apply(CommandPlanner.Plan(commandClasses));
+        ValueUnitTables.ThrowIfUnused(plans);
         foreach (var plan in plans)
         {
             files[$"{LibraryDirectory}/{plan.Name}.g.cs"] = CommandClassFileWriter.Write(plan);
         }
 
         files[$"{LibraryDirectory}/ZWaveCommandDecoder.g.cs"] = DecoderWriter.Write(plans);
+        files[$"{LibraryDirectory}/ValueReportGets.g.cs"] = ValueReportGetsWriter.Write(plans);
         files[$"{LibraryDirectory}/ZWaveSensorTypes.g.cs"] = RegistryWriter.WriteSensorTypes(registries.SensorTypes);
         files[$"{LibraryDirectory}/ZWaveMeterTypes.g.cs"] = RegistryWriter.WriteMeterTypes(registries.MeterTypes);
         files[$"{LibraryDirectory}/ZWaveNotificationTypes.g.cs"] = RegistryWriter.WriteNotificationTypes(registries.NotificationTypes);

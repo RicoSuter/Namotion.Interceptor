@@ -74,7 +74,7 @@ public class ZWaveDeviceTests
 
         // Assert
         Assert.Equal(300m, device.LightSensors[0].Illuminance);
-        Assert.Empty(device.Sensors);
+        Assert.Empty(device.Values);
     }
 
     [Fact]
@@ -127,15 +127,15 @@ public class ZWaveDeviceTests
         // Arrange
         var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 4))));
         device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7B } }), Timestamp);
-        var isGenericEntryInSensorsBefore = device.Sensors.ContainsKey("0-GeneralPurposeValue");
+        var isGenericEntryInValuesBefore = device.Values.ContainsKey("0-GeneralPurposeValue");
 
         // Act
         device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.RainRate, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x05 } }), Timestamp);
         device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7C } }), Timestamp);
 
         // Assert
-        Assert.True(isGenericEntryInSensorsBefore);
-        Assert.Empty(device.Sensors);
+        Assert.True(isGenericEntryInValuesBefore);
+        Assert.Empty(device.Values);
         Assert.Equal(0.5m, device.RainSensors[0].RainRate);
         Assert.Equal(12.4m, device.RainSensors[0].TotalRain);
     }
@@ -151,19 +151,19 @@ public class ZWaveDeviceTests
         device.ApplyFacts(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5)).WithReports(
             new SensorMultilevelSupportedSensorReport { BitMask = new byte[] { 0x02, 0x08 } })));
         device.ReconcileComponents();
-        var hasBothAfterTheReinterview = device.RainSensors.ContainsKey(0) && device.Sensors.ContainsKey("0-GeneralPurposeValue");
+        var hasBothAfterTheReinterview = device.RainSensors.ContainsKey(0) && device.Values.ContainsKey("0-GeneralPurposeValue");
 
         // Act
         device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.GeneralPurposeValue, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x00, 0x7C } }), Timestamp);
 
         // Assert
         Assert.True(hasBothAfterTheReinterview);
-        Assert.Empty(device.Sensors);
+        Assert.Empty(device.Values);
         Assert.Equal(12.4m, device.RainSensors[0].TotalRain);
     }
 
     [Fact]
-    public void WhenAnUnmappedReadingArrives_ThenAGenericSensorEntryHoldsItWithItsUnit()
+    public void WhenAnUnmappedReadingArrives_ThenAValueEntryHoldsItWithItsUnit()
     {
         // Arrange
         var device = CreateReconciled(Facts.Node(Facts.Endpoint(0, 0x21, 0x01, (ZWaveCommandClassId.SensorMultilevel, 4))));
@@ -172,7 +172,7 @@ public class ZWaveDeviceTests
         device.ApplyCommand(Received(new SensorMultilevelReport { SensorType = SensorMultilevelSensorType.Voltage, Scale = 0, Precision = 1, SensorValue = new byte[] { 0x08, 0xFD } }), Timestamp);
 
         // Assert
-        var sensor = device.Sensors["0-Voltage"];
+        var sensor = device.Values["0-Voltage"];
         Assert.Equal(230.1m, sensor.Value);
         Assert.Equal("V", sensor.Unit);
     }
@@ -189,8 +189,8 @@ public class ZWaveDeviceTests
         device.ApplyCommand(Received(Volts(229.8m)), Timestamp);
 
         // Assert
-        var sensor = device.Sensors["0-ElectricVoltage"];
-        Assert.Equal("Electric V", sensor.SensorType);
+        var sensor = device.Values["0-ElectricVoltage"];
+        Assert.Equal("Electric V", sensor.Label);
         Assert.Equal(229.8m, sensor.Value);
         Assert.Equal("V", sensor.Unit);
     }

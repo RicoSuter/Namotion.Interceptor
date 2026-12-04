@@ -174,7 +174,7 @@ public sealed partial record SimpleAvControlGet : IZWaveCommand<SimpleAvControlG
 /// <summary>
 /// Simple Av Control Report (SIMPLE_AV_CONTROL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvControlReport>
+public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvControlReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SimpleAvControl;
@@ -213,6 +213,18 @@ public sealed partial record SimpleAvControlReport : IZWaveCommand<SimpleAvContr
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SimpleAvControlReport));
         ZWaveEncoding.WriteByte(buffer, NumberOfReports);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SimpleAvControl";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Simple Av Control";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "NumberOfReports", Label = "Number of reports", Number = NumberOfReports },
+    ];
 }
 
 /// <summary>
