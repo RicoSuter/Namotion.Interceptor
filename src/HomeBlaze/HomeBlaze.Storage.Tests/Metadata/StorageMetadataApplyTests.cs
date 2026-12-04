@@ -240,6 +240,21 @@ public class StorageMetadataApplyTests : StorageTestBase
     }
 
     [Fact]
+    public async Task WhenTheStoreKeepsNoMetadataOfAShownSubject_ThenSetMetadataRefusesItBeforeTheWrite()
+    {
+        // Arrange
+        WriteFile("Readme.md", "# Readme");
+        var storage = await ConnectAsync();
+        var permissions = new ReadablePermissions(canWriteMetadata: (_, _) => true);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            storage.SetMetadataAsync("Readme.md", null, Values("""{ "navTitle": "Readme" }"""), permissions, CancellationToken.None));
+        Assert.Equal(StorageMetadataStore.NoMetadataMessage, exception.Message);
+        Assert.False(File.Exists(GetFullPath("Readme.metadata.json")));
+    }
+
+    [Fact]
     public async Task WhenTheCallerMayWriteTheMetadata_ThenSetMetadataWritesIt()
     {
         // Arrange
