@@ -130,9 +130,109 @@ public partial class OpenAiAgent : ChatClientAgentBase
     protected override ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) =>
         OpenAiChatOptions.CreateSummary(_turnSettings.Api, model, maxOutputTokens);
 
-    protected override AgentTurnException? ClassifyException(Exception exception) => null;
+    protected override AgentTurnException? ClassifyException(Exception exception)
+    {
+        // Once its retries are exhausted, the SDK throws the exceptions of all attempts; the last one decides.
+        var failure = exception is AggregateException { InnerExceptions.Count: > 0 } aggregate ? aggregate.InnerExceptions[^1] : exception;
+        return failure switch
+        {
+            ClientResultException { Status: 0 } unreachable => Failure(
+                AgentFailureKind.Transient,
+                $"The endpoint {_turnSettings.Endpoint} could not be reached: {(unreachable.InnerException ?? unreachable).Message}",
+                failure),
+            ClientResultException result => ClassifyStatus(result),
+            IOException => Failure(AgentFailureKind.Transient, "The endpoint failed while answering: " + failure.Message, failure),
+            // A turn that is cancelled stops before the retries; this is the network timeout of every attempt.
+            OperationCanceledException or TimeoutException => Failure(
+                AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", failure),
+            _ => null
+        };
+    }
 
     protected override string Redact(string message) => RedactSecret(message, _turnSettings.ApiKey);
+
+    private AgentTurnException ClassifyStatus(ClientResultException exception)
+    {
+        var body = TryReadBody(exception);
+        var message = ApiErrorBody.TryGetMessage(body);
+        var description = message is null ? $"status code {exception.Status}" : $"{message} ({exception.Status})";
+        return exception.Status switch
+        {
+            400 => ClassifyBadRequest(exception, body, message, description),
+            401 when _turnSettings.ApiKey is null => Failure(AgentFailureKind.Configuration, "The endpoint requires an API key.", exception),
+            401 => Failure(AgentFailureKind.Configuration, "The endpoint rejected the API key.", exception),
+            403 => Failure(AgentFailureKind.Configuration, "The API key may not use this model or feature: " + description, exception),
+            404 => Failure(
+                AgentFailureKind.Configuration,
+                $"The endpoint did not find the model or deployment: {description}. Check the model and the endpoint path.",
+                exception),
+            429 => Failure(AgentFailureKind.UsageLimit, "The rate limit or quota of the endpoint is reached: " + description, exception),
+            _ => Failure(AgentFailureKind.Transient, "The endpoint failed: " + description, exception)
+        };
+    }
+
+    private AgentTurnException ClassifyBadRequest(ClientResultException exception, string? body, string? message, string description)
+    {
+        if (_turnSettings.Api == OpenAiApi.Responses && ContainsIgnoringCase(message, "Model not supported"))
+        {
+            return Failure(
+                AgentFailureKind.Configuration,
+                $"The deployment does not support the Responses API: {description}. Set the API of the agent to Chat Completions.",
+                exception);
+        }
+
+        // Configuration: the same request fails again until the model or the effort changes.
+        if (ContainsIgnoringCase(message, "does not support tools"))
+        {
+            return Failure(
+                AgentFailureKind.Configuration,
+                $"The model does not support tool calls: {description}. Choose a model that supports tools.",
+                exception);
+        }
+
+        if (IsUnsupportedEffort(message))
+        {
+            return Failure(
+                AgentFailureKind.Configuration,
+                $"The model does not support the effort setting: {description}. Set the effort of the agent to Default.",
+                exception);
+        }
+
+        // Transient: background runs do not use the chat history, and a chat recovers with a new conversation.
+        if (IsContextLengthExceeded(body, message))
+        {
+            return Failure(
+                AgentFailureKind.Transient,
+                $"The request is too long for the model: {description}. In the chat, start a new conversation.",
+                exception);
+        }
+
+        return Failure(AgentFailureKind.Transient, "The endpoint failed: " + description, exception);
+    }
+
+    // Chat Completions names the parameter reasoning_effort, Responses reasoning.effort.
+    private static bool IsUnsupportedEffort(string? message) =>
+        ContainsIgnoringCase(message, "reasoning_effort") || ContainsIgnoringCase(message, "reasoning.effort");
+
+    // OpenAI sends the code; Ollama only says so in the message.
+    private static bool IsContextLengthExceeded(string? body, string? message) =>
+        ApiErrorBody.TryGetCode(body) == "context_length_exceeded" || ContainsIgnoringCase(message, "context length");
+
+    private static bool ContainsIgnoringCase(string? message, string value) =>
+        message?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string? TryReadBody(ClientResultException exception)
+    {
+        try
+        {
+            return exception.GetRawResponse()?.Content?.ToString();
+        }
+        catch (InvalidOperationException)
+        {
+            // The body was not buffered; the failure is described by its status code.
+            return null;
+        }
+    }
 
     private static Uri? ParseEndpoint(string? endpoint)
     {

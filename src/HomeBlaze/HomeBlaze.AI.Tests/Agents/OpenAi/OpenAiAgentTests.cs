@@ -351,4 +351,157 @@ public class OpenAiAgentTests
         // Assert
         Assert.Equal(1, test.Agent.CreatedClientCount);
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, null, ServiceStatus.Unavailable, "rejected the API key")]
+    [InlineData(HttpStatusCode.Forbidden, null, ServiceStatus.Unavailable, "may not use this model")]
+    [InlineData(HttpStatusCode.NotFound, null, ServiceStatus.Unavailable, "did not find the model or deployment")]
+    [InlineData(HttpStatusCode.TooManyRequests, "rate_limit_exceeded", ServiceStatus.Unavailable, "rate limit or quota")]
+    [InlineData(HttpStatusCode.InternalServerError, null, ServiceStatus.Error, "The endpoint failed")]
+    [InlineData(HttpStatusCode.BadRequest, "invalid_value", ServiceStatus.Error, "The endpoint failed")]
+    public async Task WhenTheApiFails_ThenTheFailureIsClassifiedAndTheKeyIsNotShown(
+        HttpStatusCode statusCode, string? code, ServiceStatus expectedStatus, string expectedText)
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+            agent.Handler = OpenAiStubHandler.Error(statusCode, OpenAiStubHandler.ErrorBody($"Request with key {ApiKey} failed", code)));
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        var entry = test.Agent.Timeline.Entries[^1];
+        Assert.Equal(AgentTimelineEntryKind.Error, entry.Kind);
+        Assert.Contains(expectedText, entry.Text);
+        Assert.DoesNotContain(ApiKey, entry.Text);
+        Assert.DoesNotContain(ApiKey, test.Agent.StatusMessage);
+        Assert.Equal(expectedStatus, test.Agent.Status);
+    }
+
+    [Theory]
+    [InlineData("Input too large.", "context_length_exceeded")]
+    [InlineData("the prompt is longer than the context length currently available to the model", null)]
+    public async Task WhenThePromptIsTooLong_ThenTheErrorPointsToANewConversation(string message, string? code)
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message, code)));
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        var entry = test.Agent.Timeline.Entries[^1];
+        Assert.Contains("too long for the model", entry.Text);
+        Assert.Contains("start a new conversation", entry.Text);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+    }
+
+    [Fact]
+    public async Task WhenAResponsesDeploymentDoesNotSupportTheApi_ThenTheErrorPointsToChatCompletions()
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+        {
+            agent.Api = OpenAiApi.Responses;
+            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported"));
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Contains("Set the API of the agent to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task WhenTheEndpointCannotBeReached_ThenTheFailureNamesTheEndpoint(int maxRetries)
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+        {
+            agent.Endpoint = LocalEndpoint;
+            agent.MaxRetries = maxRetries;
+            agent.Handler = OpenAiStubHandler.Throws(new HttpRequestException("Connection refused (localhost:11434)"));
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        var entry = test.Agent.Timeline.Entries[^1];
+        Assert.Equal($"The endpoint {LocalEndpoint} could not be reached: Connection refused (localhost:11434)", entry.Text);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+    }
+
+    [Fact]
+    public async Task WhenNoKeyIsSetAndTheEndpointRejectsTheRequest_ThenTheErrorAsksForAKey()
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+        {
+            agent.ApiKey = null;
+            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.Unauthorized, OpenAiStubHandler.ErrorBody("You didn't provide an API key."));
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("The endpoint requires an API key.", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+    }
+
+    [Theory]
+    [InlineData("registry.ollama.ai/library/gemma2:2b does not support tools", "does not support tool calls")]
+    [InlineData("Unsupported parameter: 'reasoning_effort' is not supported with this model.", "Set the effort of the agent to Default")]
+    public async Task WhenTheModelCannotHandleTheRequest_ThenTheAgentIsUnavailableWithAHint(string message, string expectedText)
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message)));
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Contains(expectedText, test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime()
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+        {
+            agent.MaxRetries = 1;
+            agent.Handler = OpenAiStubHandler.Throws(new TaskCanceledException("The request timed out."));
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("The OpenAI-compatible API did not answer in time.", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheStreamBreaks_ThenTheTurnFailsAsTransient()
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+            agent.Handler = OpenAiStubHandler.BreaksAfter("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n"));
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("The endpoint failed while answering: The response ended prematurely.", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+    }
 }
