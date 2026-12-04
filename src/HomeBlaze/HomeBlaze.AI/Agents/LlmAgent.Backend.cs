@@ -90,8 +90,7 @@ public partial class LlmAgent
         }
 
         _previousSessionKind = sessionKind;
-        var context = new AgentBackendContext(
-            this, _services, _logger, () => GetStoragePath(sessionSuffix), () => WorkingDirectory, () => Title, AppendDividerAsync);
+        var context = new AgentBackendContext(this, GetStoragePath(sessionSuffix), WorkingDirectory);
 
         // Subscribed before the backend loads, so a configuration change meanwhile counts for the failure rule.
         provider.ConfigurationChanged += OnProviderConfigurationChanged;

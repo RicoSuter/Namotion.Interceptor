@@ -270,8 +270,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         return Task.CompletedTask;
     }
 
+    /// <summary>The services shared by agents.</summary>
+    internal AgentServices Services => _services;
+
+    /// <summary>The agent's logger.</summary>
+    internal ILogger Logger => _logger;
+
     /// <summary>Appends a divider, for example when a backend session had to be restarted.</summary>
-    private Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
+    internal Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
     {
         Kind = AgentTimelineEntryKind.Divider,
         Timestamp = _services.TimeProvider.GetUtcNow(),
