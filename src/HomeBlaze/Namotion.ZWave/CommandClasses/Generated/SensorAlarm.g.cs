@@ -56,7 +56,7 @@ public sealed partial record SensorAlarmGet : IZWaveCommand<SensorAlarmGet>
 /// <summary>
 /// Sensor Alarm Report (SENSOR_ALARM_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SensorAlarmReport : IZWaveCommand<SensorAlarmReport>
+public sealed partial record SensorAlarmReport : IZWaveCommand<SensorAlarmReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorAlarm;
@@ -119,6 +119,21 @@ public sealed partial record SensorAlarmReport : IZWaveCommand<SensorAlarmReport
         ZWaveEncoding.WriteByte(buffer, SensorState);
         ZWaveEncoding.WriteUInt16(buffer, Seconds);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SensorAlarm";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sensor Alarm";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "SourceNodeId", Label = "Source Node ID", Number = SourceNodeId },
+        new() { Id = "SensorType", Label = "Sensor Type", Number = SensorType, IsKey = true },
+        new() { Id = "SensorState", Label = "Sensor State", Number = SensorState },
+        new() { Id = "Seconds", Label = "Seconds", Number = Seconds },
+    ];
 }
 
 /// <summary>

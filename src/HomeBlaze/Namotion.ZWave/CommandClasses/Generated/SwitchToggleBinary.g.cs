@@ -76,7 +76,7 @@ public sealed partial record SwitchToggleBinaryGet : IZWaveCommand<SwitchToggleB
 /// <summary>
 /// Switch Toggle Binary Report (SWITCH_TOGGLE_BINARY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchToggleBinaryReport : IZWaveCommand<SwitchToggleBinaryReport>
+public sealed partial record SwitchToggleBinaryReport : IZWaveCommand<SwitchToggleBinaryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchToggleBinary;
@@ -115,4 +115,16 @@ public sealed partial record SwitchToggleBinaryReport : IZWaveCommand<SwitchTogg
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchToggleBinaryReport));
         ZWaveEncoding.WriteByte(buffer, Value);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchToggleBinary";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch Toggle Binary";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "Value", Label = "Value", Number = Value },
+    ];
 }

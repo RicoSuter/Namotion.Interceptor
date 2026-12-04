@@ -12,11 +12,11 @@ internal sealed record EnumNames(IReadOnlyDictionary<(string Scope, MemberKey Me
 
 internal static class EnumPlanner
 {
-    private sealed record EnumSource(string CommandTypeName, string ScopeTypeName, MemberKey Member, string FieldXmlName, IReadOnlyList<(string Name, byte Value)> Values)
+    private sealed record EnumSource(string CommandTypeName, string ScopeTypeName, MemberKey Member, string FieldXmlName, IReadOnlyList<(string Name, byte Value)> Values, IReadOnlyList<byte> Gaps)
     {
         public string FieldName { get; } = ZWaveNames.ToPascalCase(FieldXmlName);
 
-        public string Signature { get; } = string.Join('|', Values.Select(value => $"{value.Name}={value.Value}"));
+        public string Signature { get; } = string.Join('|', Values.Select(value => $"{value.Name}={value.Value}")) + "|gaps=" + string.Join(',', Gaps);
     }
 
     public static EnumNames Plan(string commandClassName, CommandClassModel model, IReadOnlySet<string> recordTypeNames)
@@ -95,12 +95,12 @@ internal static class EnumPlanner
             switch (parameter)
             {
                 case IntegerParameter integer when integer.Values.Count > 0 && !ZWaveNames.IsReserved(integer.XmlName) && HasNamedValue(integer.Values.Select(value => value.Name)):
-                    yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(integer.Key, 0), integer.XmlName, integer.Values.Select(value => (value.Name, value.Value)).ToList());
+                    yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(integer.Key, 0), integer.XmlName, integer.Values.Select(value => (value.Name, value.Value)).ToList(), []);
                     break;
                 case StructByteParameter structByte:
                     foreach (var field in structByte.Fields.Where(field => field.Kind == FieldKind.Enum && !ZWaveNames.IsReserved(field.XmlName) && HasNamedValue(field.EnumValues)))
                     {
-                        yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(structByte.Key, field.Mask), field.XmlName, field.EnumValues.Select((value, index) => (value, (byte)index)).ToList());
+                        yield return new EnumSource(commandTypeName, scopeTypeName, new MemberKey(structByte.Key, field.Mask), field.XmlName, field.EnumValues.Select((value, index) => (value, (byte)index)).ToList(), field.EnumGaps);
                     }
 
                     break;
@@ -128,7 +128,7 @@ internal static class EnumPlanner
             throw new InvalidDataException($"The enum {name} has duplicate member names.");
         }
 
-        return new EnumPlan(name, $"The values of {source.FieldXmlName}.", members);
+        return new EnumPlan(name, $"The values of {source.FieldXmlName}.", members) { ReservedGaps = source.Gaps };
     }
 
     private static bool HasNamedValue(IEnumerable<string> values) => values.Any(value => !ZWaveNames.IsReserved(value));
