@@ -56,7 +56,7 @@ public sealed partial record SecurityPanelZoneSensorInstalledGet : IZWaveCommand
 /// <summary>
 /// Command Class Security Panel Zone Sensor Installed Report (COMMAND_CLASS_SECURITY_PANEL_ZONE_SENSOR_INSTALLED_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport : IZWaveCommand<SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport>
+public sealed partial record SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport : IZWaveCommand<SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalledReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZoneSensor;
@@ -103,6 +103,19 @@ public sealed partial record SecurityPanelZoneSensorCommandClassSecurityPanelZon
         ZWaveEncoding.WriteByte(buffer, ZoneNumber);
         ZWaveEncoding.WriteByte(buffer, NumberOfSensors);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorCommandClassSecurityPanelZoneSensorInstalled";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Zone Sensor Installed";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ZoneNumber", Label = "Zone number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "NumberOfSensors", Label = "Number of Sensors", Number = NumberOfSensors },
+    ];
 }
 
 /// <summary>
@@ -160,7 +173,7 @@ public sealed partial record SecurityPanelZoneSensorTypeGet : IZWaveCommand<Secu
 /// <summary>
 /// Security Panel Zone Sensor Type Report (SECURITY_PANEL_ZONE_SENSOR_TYPE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelZoneSensorTypeReport : IZWaveCommand<SecurityPanelZoneSensorTypeReport>
+public sealed partial record SecurityPanelZoneSensorTypeReport : IZWaveCommand<SecurityPanelZoneSensorTypeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZoneSensor;
@@ -215,6 +228,20 @@ public sealed partial record SecurityPanelZoneSensorTypeReport : IZWaveCommand<S
         ZWaveEncoding.WriteByte(buffer, SensorNumber);
         ZWaveEncoding.WriteByte(buffer, ZWaveAlarmType);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorType";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Zone Sensor Type";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ZoneNumber", Label = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Label = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Label = "ZWave Alarm Type", Number = ZWaveAlarmType },
+    ];
 }
 
 /// <summary>
@@ -272,7 +299,7 @@ public sealed partial record SecurityPanelZoneSensorStateGet : IZWaveCommand<Sec
 /// <summary>
 /// Security Panel Zone Sensor State Report (SECURITY_PANEL_ZONE_SENSOR_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelZoneSensorStateReport : IZWaveCommand<SecurityPanelZoneSensorStateReport>
+public sealed partial record SecurityPanelZoneSensorStateReport : IZWaveCommand<SecurityPanelZoneSensorStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelZoneSensor;
@@ -343,4 +370,20 @@ public sealed partial record SecurityPanelZoneSensorStateReport : IZWaveCommand<
         ZWaveEncoding.WriteByte(buffer, ZWaveAlarmEvent);
         ZWaveEncoding.WriteByte(buffer, EventParameters);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelZoneSensorState";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Zone Sensor State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ZoneNumber", Label = "Zone Number", Number = ZoneNumber, IsKey = true },
+        new() { Id = "SensorNumber", Label = "Sensor Number", Number = SensorNumber, IsKey = true },
+        new() { Id = "ZWaveAlarmType", Label = "ZWave Alarm Type", Number = ZWaveAlarmType },
+        new() { Id = "ZWaveAlarmEvent", Label = "ZWave Alarm Event", Number = ZWaveAlarmEvent },
+        new() { Id = "EventParameters", Label = "Event Parameters", Number = EventParameters },
+    ];
 }

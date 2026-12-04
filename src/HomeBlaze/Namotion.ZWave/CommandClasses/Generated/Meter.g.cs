@@ -167,7 +167,7 @@ public sealed partial record MeterGet : IZWaveCommand<MeterGet>
 /// <summary>
 /// Meter Report (METER_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record MeterReport : IZWaveCommand<MeterReport>
+public sealed partial record MeterReport : IZWaveCommand<MeterReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Meter;
@@ -288,6 +288,26 @@ public sealed partial record MeterReport : IZWaveCommand<MeterReport>
         if (version < 4) return;
         if (Scale2 is null) return;
         ZWaveEncoding.WriteByte(buffer, Scale2.GetValueOrDefault());
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "Meter";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Meter";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new() { Id = "MeterType", Label = "Meter Type", Number = (byte)MeterType, Text = ZWaveEnumLabels.Get(MeterType)?.Label, TextId = ZWaveEnumLabels.Get(MeterType)?.Id, IsKey = true },
+            new() { Id = "RateType", Label = "Rate Type", Number = (byte)RateType, Text = ZWaveEnumLabels.Get(RateType)?.Label, TextId = ZWaveEnumLabels.Get(RateType)?.Id, IsKey = true },
+            new() { Id = "MeterValue", Label = "Meter Value", Number = ZWaveReportValues.DecodeNumber(MeterValue, Precision), Unit = unit, Scale = (int?)Scale },
+            new() { Id = "DeltaTime", Label = "Delta Time", Number = DeltaTime },
+            new() { Id = "PreviousMeterValue", Label = "Previous Meter Value", Number = ZWaveReportValues.DecodeNumber(PreviousMeterValue, Precision), Unit = unit, Scale = (int?)Scale },
+        ];
     }
 
     /// <summary>
@@ -602,4 +622,33 @@ public sealed partial record MeterReset : IZWaveCommand<MeterReset>
         hash.Add(Scale2);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a MeterReportRateType value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(MeterReportRateType? value) => value switch
+    {
+        MeterReportRateType.Import => ("Import", "Import"),
+        MeterReportRateType.Export => ("Export", "Export"),
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label and member name of a MeterType value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(MeterType? value) => value switch
+    {
+        MeterType.ElectricMeter => ("Electric meter", "ElectricMeter"),
+        MeterType.GasMeter => ("Gas meter", "GasMeter"),
+        MeterType.WaterMeter => ("Water meter", "WaterMeter"),
+        MeterType.HeatingMeter => ("Heating meter", "HeatingMeter"),
+        MeterType.CoolingMeter => ("Cooling meter", "CoolingMeter"),
+        _ => null
+    };
 }

@@ -164,8 +164,6 @@ namespace Namotion.Devices.ZWave
         public bool RemoveFailedDevice_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveRollerShutter> RollerShutters { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
-        public System.Collections.Generic.Dictionary<string, Namotion.Devices.ZWave.ZWaveSensor> Sensors { get; }
         public string? SerialNumber { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetConfigurationParameter", "IsEnabled")]
@@ -189,6 +187,8 @@ namespace Namotion.Devices.ZWave
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveTemperatureSensor> TemperatureSensors { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.ZWave.ZWaveValue> Values { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.ZWave.ZWaveWaterLeakSensor> WaterLeakSensors { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -539,21 +539,6 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="Stop", Position=3, Title="Stop")]
         public System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
     }
-    [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class ZWaveSensor : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject
-    {
-        [Namotion.Interceptor.Attributes.Derived]
-        public string IconName { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=1)]
-        public string? SensorType { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        public string? Title { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=3)]
-        public string? Unit { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=2)]
-        public decimal? Value { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-    }
     public static class ZWaveSerialPorts
     {
         public static System.Collections.Immutable.ImmutableArray<string> GetPortNames() { }
@@ -616,6 +601,23 @@ namespace Namotion.Devices.ZWave
         public decimal? Temperature { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class ZWaveValue : Namotion.Devices.ZWave.ZWaveComponent, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject
+    {
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=1)]
+        public string? Label { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=3)]
+        public string? Text { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=4)]
+        public string? Unit { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=2)]
+        public decimal? Value { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
