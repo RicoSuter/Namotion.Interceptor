@@ -59,7 +59,7 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// Lists the tools of <paramref name="toolSource"/>, or <see cref="FallbackToolNames"/> when listing fails, followed
-    /// by the backend tools of the agent type.
+    /// by the backend tools of the agent's provider.
     /// </summary>
     public static IReadOnlyList<AgentToolOption> Create(
         IAgentToolSource toolSource, IEnumerable<string> allowedTools, IReadOnlyList<AgentBackendTool>? backendTools = null)
@@ -79,13 +79,13 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// Creates a toggle per offered tool, read-only tools first, with the permission to edit page layout right after the
-    /// Markdown tools when one is offered, then a toggle per backend tool of the agent type,
+    /// Markdown tools when one is offered, then a toggle per backend tool of the agent's provider,
     /// followed by a toggle per allowed name that is not offered, so it can be turned off. update_memory is excluded
     /// because it is always available. Known tools are described by a short summary instead of their tool description.
     /// </summary>
     /// <param name="offeredTools">The offered tools, null to use <see cref="FallbackToolNames"/>.</param>
     /// <param name="allowedTools">The configured allowed tool names.</param>
-    /// <param name="backendTools">The backend tools the agent type supports.</param>
+    /// <param name="backendTools">The backend tools the agent's provider supports.</param>
     public static IReadOnlyList<AgentToolOption> Create(
         IReadOnlyList<McpToolInfo>? offeredTools, IEnumerable<string> allowedTools, IReadOnlyList<AgentBackendTool>? backendTools = null)
     {

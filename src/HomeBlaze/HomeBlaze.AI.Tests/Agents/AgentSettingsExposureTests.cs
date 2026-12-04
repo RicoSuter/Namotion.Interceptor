@@ -77,7 +77,7 @@ public class AgentSettingsExposureTests
     }
 
     [Fact]
-    public void WhenAnAgentIsCreated_ThenNoneOfItsConfigurationPropertiesIsASecret()
+    public void WhenTheAgentTypeIsInspected_ThenNoneOfItsConfigurationPropertiesIsASecret()
     {
         // Act
         var secrets = typeof(LlmAgent).GetProperties()
