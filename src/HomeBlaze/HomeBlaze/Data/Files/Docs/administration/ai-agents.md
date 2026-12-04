@@ -103,7 +103,7 @@ The CLI always runs on the subscription login:
 
 ## Providers
 
-Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in a `Providers` folder. The provider is the only place that holds a key or CLI path. Configuration changes apply to the next turn of every agent that uses it; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
+Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in a `Providers` folder. The provider is the only place that holds a key or CLI path. Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
 
 ```json
 {
@@ -170,7 +170,7 @@ Create a provider in the subject browser (category AI), see [Subjects](subjects.
 
 ## Creating an agent
 
-Create an agent (category AI) in the subject browser and choose its provider. Configuration changes apply to the next turn; a running turn keeps the settings it started with. As JSON files:
+Create an agent (category AI) in the subject browser and choose its provider. As JSON files:
 
 ```json
 {
