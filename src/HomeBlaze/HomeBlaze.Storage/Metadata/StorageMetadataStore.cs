@@ -38,7 +38,7 @@ internal sealed class StorageMetadataStore
     {
         // A copy, as the worker reads the values later, and the caller can dispose the document that holds them.
         var copy = values.Clone();
-        await WriteMetadataAsync(subject, propertyName, () => copy, cancellationToken);
+        await WriteMetadataAsync(subject, propertyName, () => copy, null, cancellationToken);
     }
 
     /// <summary>
@@ -57,21 +57,35 @@ internal sealed class StorageMetadataStore
 
         var subject = MetadataSearch.ResolvePath(_storage, path)
             ?? throw new ArgumentException(FluentStorageContainer.GetNoSubjectMessage(path));
-        StorageMetadataMethods.ThrowIfRefused(subject, path, property, values, permissions);
-        var store = subject.FindMetadataStore()
+        StorageMetadataMethods.ThrowIfRefused(subject, path, property, permissions);
+        var store = subject.FindMetadataStore() as FluentStorageContainer
             ?? throw new ArgumentException("The subject is in no storage.", nameof(path));
-        return store.SetMetadataAsync(subject, property, values, cancellationToken);
+        var copy = values.Clone();
+        return store.MetadataStore.WriteMetadataAsync(subject, property, () => copy, permissions, cancellationToken);
     }
 
     /// <summary>
-    /// Sets the order of a folder of the storage or of its root: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// Sets the order of a folder of the storage or of its root, whose names must be children that
+    /// <paramref name="permissions"/> show, or any children without permissions: see
+    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
-    public Task WriteOrderAsync(IInterceptorSubject folder, string[] names, CancellationToken cancellationToken)
-        => WriteMetadataAsync(folder, null, () => StorageOrder.Create(folder, names), cancellationToken);
+    public Task WriteOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions? permissions, CancellationToken cancellationToken)
+        => WriteMetadataAsync(folder, null, () =>
+        {
+            // Checked on the worker, so that the names are checked against the children they are written for. The writer
+            // refuses an order of a subject that is no folder.
+            if (folder is IMetadataContainer && StorageOrder.GetNamesError(names, StorageOrder.GetChildren(folder, permissions)) is { } error)
+            {
+                throw new StorageRefusedException(error);
+            }
+
+            return StorageOrder.Create(folder, names);
+        }, null, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.
+    // An order in them may name only the children that the permissions show, or any children without permissions.
     private async Task WriteMetadataAsync(
-        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, CancellationToken cancellationToken)
+        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         var connection = _storage.Connection;
         await FluentStorageContainer.RunOperationAsync(connection, async token =>
@@ -84,7 +98,7 @@ internal sealed class StorageMetadataStore
             var written = StorageMetadataWriter.Merge(content, target, values);
 
             // After the writer accepted the values, so that their keys and names can be read.
-            if (target.IsContainer && StorageOrder.GetError(subject, values) is { } orderError)
+            if (target.IsContainer && StorageOrder.GetError(subject, values, permissions) is { } orderError)
             {
                 throw new StorageRefusedException(orderError);
             }

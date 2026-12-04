@@ -52,7 +52,7 @@ public static class BuiltInRoles
 
     /// <summary>
     /// Includes <see cref="Operator"/> and executes the operations that rewrite the text of a page, which
-    /// <see cref="Operator"/> leaves out: the default of an agent.
+    /// <see cref="Operator"/> leaves out: the role of an agent that changes pages.
     /// </summary>
     private static AuthorizationRole Agent { get; } = new()
     {

@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;
@@ -24,6 +25,13 @@ public static class MetadataStoreExtensions
     /// store refused the write; the message says why.
     /// </exception>
     public static Task SetOrderAsync(this IInterceptorSubject folder, IReadOnlyList<string> names, CancellationToken cancellationToken)
+        => WriteOrderAsync(folder, names, null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="SetOrderAsync(IInterceptorSubject, IReadOnlyList{string}, CancellationToken)"/>, with names that must be
+    /// children that <paramref name="permissions"/> show, or any children without permissions.
+    /// </summary>
+    internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(names);
         if (names.Any(static name => name is null))
@@ -33,6 +41,6 @@ public static class MetadataStoreExtensions
 
         var storage = folder.FindMetadataStore() as FluentStorageContainer
             ?? throw new StorageRefusedException("The folder is in no storage.");
-        return storage.MetadataStore.WriteOrderAsync(folder, [.. names], cancellationToken);
+        return storage.MetadataStore.WriteOrderAsync(folder, [.. names], permissions, cancellationToken);
     }
 }
