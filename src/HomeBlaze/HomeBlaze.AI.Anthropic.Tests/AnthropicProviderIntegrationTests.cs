@@ -1,9 +1,8 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.Anthropic;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 /// <summary>
 /// Runs one turn against the real Anthropic API, which spends a small amount of API credits.

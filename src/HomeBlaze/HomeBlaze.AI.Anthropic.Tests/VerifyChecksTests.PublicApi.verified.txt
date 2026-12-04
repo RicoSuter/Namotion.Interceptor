@@ -1,0 +1,54 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.AI.Anthropic.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.AI.Anthropic
+{
+    public class AnthropicBackend : HomeBlaze.AI.Agents.ChatClientBackend
+    {
+        public AnthropicBackend(HomeBlaze.AI.Anthropic.AnthropicProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        protected virtual System.Net.Http.HttpClient HttpClient { get; }
+        protected override string ProviderName { get; }
+        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
+        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(string apiKey) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
+        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
+        protected override HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration() { }
+        protected override string Redact(string message) { }
+        protected override Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("LLM provider for the Anthropic API with an API key.")]
+    public class AnthropicProvider : HomeBlaze.AI.Agents.ILlmProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public AnthropicProvider() { }
+        public AnthropicProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int HistoryTokenBudget { get; set; }
+        public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int MaxTokens { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Model { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; set; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.Action? ConfigurationChanged;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected virtual HomeBlaze.AI.Anthropic.AnthropicBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}

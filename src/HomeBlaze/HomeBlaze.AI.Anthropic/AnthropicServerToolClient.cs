@@ -1,3 +1,4 @@
+using HomeBlaze.AI.Agents;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -7,7 +8,7 @@ using Anthropic.Core;
 using Anthropic.Models.Messages;
 using Microsoft.Extensions.AI;
 
-namespace HomeBlaze.AI.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic;
 
 /// <summary>
 /// Sits between the function-invoking client and the Anthropic client of a turn that uses the API's web tools, which

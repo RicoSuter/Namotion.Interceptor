@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 /// <summary>
 /// A fact that runs only when <see cref="OptInVariable"/> is set to 1 and <see cref="ApiKeyVariable"/> holds an API

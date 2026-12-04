@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 /// <summary>A request the Anthropic client sent, with its URL, API key header and body.</summary>
 internal sealed record CapturedRequest(Uri? RequestUri, string? ApiKeyHeader, bool HasAuthorization, string Body);

@@ -2,7 +2,6 @@ using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Services.Lifecycle;
@@ -34,7 +33,6 @@ public class AgentSettingsExposureTests
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance),
-            ["Api"] = new AnthropicProvider(),
             ["OpenAi"] = new OpenAiProvider()
         };
         var pathProvider = new StateAttributePathProvider();
@@ -50,7 +48,6 @@ public class AgentSettingsExposureTests
         // Assert
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/AllowedTools");
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/ProviderPath");
-        Assert.Contains(configurationProperties, entry => entry.Path == "/Api/ApiKey");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/Endpoint");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/ApiKey");
         Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Agent/RunCount"));
@@ -62,7 +59,6 @@ public class AgentSettingsExposureTests
     }
 
     [Theory]
-    [InlineData(typeof(AnthropicProvider))]
     [InlineData(typeof(OpenAiProvider))]
     public void WhenAProviderHasAnApiKey_ThenItIsASecret(Type providerType)
     {

@@ -1,10 +1,11 @@
+using HomeBlaze.AI.Agents;
 using Anthropic;
 using Anthropic.Core;
 using Anthropic.Exceptions;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 
-namespace HomeBlaze.AI.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic;
 
 /// <summary>The session of one agent with the Anthropic API; it reads its settings from the provider at each turn.</summary>
 public class AnthropicBackend : ChatClientBackend

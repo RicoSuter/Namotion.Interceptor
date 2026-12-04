@@ -3,12 +3,11 @@ using System.Text.Json;
 using Anthropic;
 using Anthropic.Core;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.Anthropic;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 public class AnthropicChatOptionsTests
 {

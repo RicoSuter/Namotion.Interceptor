@@ -2,9 +2,9 @@ using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Testing;
 using Xunit;
-using static HomeBlaze.AI.Tests.Agents.Anthropic.AnthropicProviderTests;
+using static HomeBlaze.AI.Anthropic.Tests.AnthropicProviderTests;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 public class AnthropicProviderCompactionTests
 {

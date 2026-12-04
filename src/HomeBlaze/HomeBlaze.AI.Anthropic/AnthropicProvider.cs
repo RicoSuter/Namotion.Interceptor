@@ -1,9 +1,10 @@
+using HomeBlaze.AI.Agents;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.AI.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic;
 
 /// <summary>A connection to the Anthropic API with an API key.</summary>
 /// <remarks>

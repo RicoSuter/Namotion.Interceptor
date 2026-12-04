@@ -3,14 +3,13 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Tests;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic.Tests;
 
 // A plain subclass: no intercepted properties of its own.
 public class TestableAnthropicProvider : AnthropicProvider

@@ -1,8 +1,9 @@
+using HomeBlaze.AI.Agents;
 using Anthropic.Models.Messages;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 
-namespace HomeBlaze.AI.Agents.Anthropic;
+namespace HomeBlaze.AI.Anthropic;
 
 /// <summary>
 /// Builds the chat options of an Anthropic turn.
