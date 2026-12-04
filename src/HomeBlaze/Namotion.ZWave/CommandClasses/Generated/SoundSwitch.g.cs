@@ -44,7 +44,7 @@ public sealed partial record SoundSwitchTonesNumberGet : IZWaveCommand<SoundSwit
 /// <summary>
 /// Sound Switch Tones Number Report (SOUND_SWITCH_TONES_NUMBER_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundSwitchTonesNumberReport>
+public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundSwitchTonesNumberReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SoundSwitch;
@@ -83,6 +83,18 @@ public sealed partial record SoundSwitchTonesNumberReport : IZWaveCommand<SoundS
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SoundSwitchTonesNumberReport));
         ZWaveEncoding.WriteByte(buffer, SupportedTones);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchTonesNumber";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sound Switch Tones Number";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "SupportedTones", Label = "Supported Tones", Number = SupportedTones },
+    ];
 }
 
 /// <summary>
@@ -132,7 +144,7 @@ public sealed partial record SoundSwitchToneInfoGet : IZWaveCommand<SoundSwitchT
 /// <summary>
 /// Sound Switch Tone Info Report (SOUND_SWITCH_TONE_INFO_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwitchToneInfoReport>
+public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwitchToneInfoReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SoundSwitch;
@@ -189,6 +201,19 @@ public sealed partial record SoundSwitchToneInfoReport : IZWaveCommand<SoundSwit
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(Name.Length, 0xFF, 0, "Name Length"));
         ZWaveEncoding.WriteBytes(buffer, Name.Span);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchToneInfo";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sound Switch Tone Info";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ToneIdentifier", Label = "Tone Identifier", Number = ToneIdentifier, IsKey = true },
+        new() { Id = "ToneDuration", Label = "Tone Duration", Number = ToneDuration },
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -437,7 +462,7 @@ public sealed partial record SoundSwitchTonePlayGet : IZWaveCommand<SoundSwitchT
 /// <summary>
 /// Sound Switch Tone Play Report (SOUND_SWITCH_TONE_PLAY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwitchTonePlayReport>
+public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwitchTonePlayReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SoundSwitch;
@@ -488,4 +513,17 @@ public sealed partial record SoundSwitchTonePlayReport : IZWaveCommand<SoundSwit
         if (PlayCommandToneVolume is null) return;
         ZWaveEncoding.WriteByte(buffer, PlayCommandToneVolume.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SoundSwitchTonePlay";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sound Switch Tone Play";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "ToneIdentifier", Label = "Tone Identifier", Number = ToneIdentifier },
+        new() { Id = "PlayCommandToneVolume", Label = "Play Command Tone Volume", Number = PlayCommandToneVolume },
+    ];
 }

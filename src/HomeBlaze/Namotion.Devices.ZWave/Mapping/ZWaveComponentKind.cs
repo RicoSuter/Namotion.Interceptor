@@ -19,7 +19,7 @@ internal enum ZWaveComponentKind
     CarbonMonoxideSensor,
     Button,
     Notification,
-    Sensor,
+    Value,
     Battery,
     Tamper
 }

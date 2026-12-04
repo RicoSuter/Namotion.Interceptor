@@ -138,7 +138,7 @@ public sealed partial record SwitchMultilevelGet : IZWaveCommand<SwitchMultileve
 /// <summary>
 /// Switch Multilevel Report (SWITCH_MULTILEVEL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultilevelReport>
+public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultilevelReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchMultilevel;
@@ -203,6 +203,19 @@ public sealed partial record SwitchMultilevelReport : IZWaveCommand<SwitchMultil
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchMultilevel";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch Multilevel";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
+    ];
 }
 
 /// <summary>

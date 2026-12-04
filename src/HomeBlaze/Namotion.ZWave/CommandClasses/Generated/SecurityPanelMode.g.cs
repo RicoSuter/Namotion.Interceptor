@@ -120,7 +120,7 @@ public sealed partial record SecurityPanelModeGet : IZWaveCommand<SecurityPanelM
 /// <summary>
 /// Security Panel Mode Report (SECURITY_PANEL_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SecurityPanelModeReport : IZWaveCommand<SecurityPanelModeReport>
+public sealed partial record SecurityPanelModeReport : IZWaveCommand<SecurityPanelModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SecurityPanelMode;
@@ -159,6 +159,18 @@ public sealed partial record SecurityPanelModeReport : IZWaveCommand<SecurityPan
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SecurityPanelModeReport));
         ZWaveEncoding.WriteByte(buffer, Mode);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SecurityPanelMode";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Security Panel Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "Mode", Label = "MODE", Number = Mode },
+    ];
 }
 
 /// <summary>

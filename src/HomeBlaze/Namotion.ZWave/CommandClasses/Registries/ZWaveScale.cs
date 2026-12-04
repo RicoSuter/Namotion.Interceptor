@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Namotion.ZWave.CommandClasses;
 
 /// <summary>
-/// A scale of a sensor or meter type.
+/// A scale of a reading, such as of a sensor or meter type or a thermostat setpoint.
 /// </summary>
 /// <param name="Key">The scale number as reported.</param>
 /// <param name="Label">The name of the scale, such as "Celsius".</param>
