@@ -43,7 +43,9 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            await operation.Method.InvokeAsync(operation.Arguments, new ActionServiceProvider(serviceProvider), linked.Token).WaitAsync(abandon.Token);
+            // An automation holds no roles: the authorizer decided the call, and the operation changes what it is called for.
+            var services = new ActionServiceProvider(serviceProvider, UnrestrictedPermissions.Instance);
+            await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
         catch (OperationCanceledException) when (abandon.IsCancellationRequested)
@@ -233,12 +235,11 @@ internal sealed class ActionExecutor(
 
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
 
-    // The services of the automation, with its permissions in place of those of the application's scope, which belong to
-    // no principal outside a circuit or request. An automation holds no roles: the authorizer decided the call.
-    private sealed class ActionServiceProvider(IServiceProvider? inner) : IServiceProvider
+    // The services of the automation, with its permissions in place of those of the application's scope.
+    private sealed class ActionServiceProvider(IServiceProvider? inner, IUserPermissions permissions) : IServiceProvider
     {
         public object? GetService(Type serviceType) =>
-            serviceType == typeof(IUserPermissions) ? UnrestrictedPermissions.Instance : inner?.GetService(serviceType);
+            serviceType == typeof(IUserPermissions) ? permissions : inner?.GetService(serviceType);
     }
 
     private sealed record PreparedWrite(RegisteredSubjectProperty Property, object? Value, string Description);
