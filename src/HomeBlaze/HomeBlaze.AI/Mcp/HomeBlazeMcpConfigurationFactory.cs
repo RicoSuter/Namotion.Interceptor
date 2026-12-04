@@ -23,23 +23,17 @@ internal static class HomeBlazeMcpConfigurationFactory
 {
     private const string PathPrefix = "/";
 
-    /// <summary>The refusal of a call of SetMetadata whose arguments do not have the shape of the method.</summary>
-    internal const string SetMetadataArgumentsMessage =
-        "SetMetadata takes path, a string, an optional property and values, a JSON object, for example {\"path\": \"Devices/Pump\", \"values\": {\"navTitle\": \"Pump\"}}.";
-
     /// <summary>
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
     /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
-    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. invoke_operation and
-    /// the Markdown tools refuse SetMetadata of a storage with arguments of another shape, for a subject or property that
-    /// the tools do not list, which is refused as a missing one, and for metadata that the policy does not allow to write.
-    /// A query reads with the permissions of the policy (see <see cref="McpMethodInvoker"/>), so SearchMetadata of a storage
+    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. An operation gets
+    /// permissions that read only what the tools list and write the metadata the policy allows, so SetMetadata and SetOrder
+    /// refuse a subject or property the tools do not list as a missing one, see <see cref="McpPageReadAccess"/>. A query reads with the permissions of the policy (see <see cref="McpMethodInvoker"/>), so SearchMetadata of a storage
     /// and GetOrder of a folder find only what those permissions show, and search_markdown leaves out the notes of the
     /// subjects and properties that the tools do not list and those that the policy does not allow to read. The order in
     /// the metadata of a folder and its ChildOrder, as the tools and page expressions show them, name only the children that
-    /// the tools list, SetOrder needs write access to the metadata of the folder, and an order that names a child the tools
-    /// do not list is refused as one naming a child that does not exist.
+    /// the tools list.
     /// </summary>
     /// <param name="serviceProvider">Services; must contain <see cref="SubjectTypeRegistry"/> and <see cref="ILoggerFactory"/>.</param>
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
@@ -85,9 +79,7 @@ internal static class HomeBlazeMcpConfigurationFactory
             rootSubjectProvider,
             configuration,
             serviceProvider,
-            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>(),
-            (subject, method, arguments, permissions) =>
-                AgentMetadataAccess.GetOperationError(subject, method, arguments, configuration, permissions, rootSubjectProvider()));
+            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>());
         configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));

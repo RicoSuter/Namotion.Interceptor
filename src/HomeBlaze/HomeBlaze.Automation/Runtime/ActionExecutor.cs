@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -42,7 +43,7 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            await operation.Method.InvokeAsync(operation.Arguments, serviceProvider, linked.Token).WaitAsync(abandon.Token);
+            await operation.Method.InvokeAsync(operation.Arguments, new ActionServiceProvider(serviceProvider), linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
         catch (OperationCanceledException) when (abandon.IsCancellationRequested)
@@ -231,6 +232,14 @@ internal sealed class ActionExecutor(
     private static string DescribeAuthorizationFailure(string path, Exception exception) => $"{path}: the authorization failed: {exception.Message}";
 
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
+
+    // The services of the automation, with its permissions in place of those of the application's scope, which belong to
+    // no principal outside a circuit or request. An automation holds no roles: the authorizer decided the call.
+    private sealed class ActionServiceProvider(IServiceProvider? inner) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IUserPermissions) ? UnrestrictedPermissions.Instance : inner?.GetService(serviceType);
+    }
 
     private sealed record PreparedWrite(RegisteredSubjectProperty Property, object? Value, string Description);
 }

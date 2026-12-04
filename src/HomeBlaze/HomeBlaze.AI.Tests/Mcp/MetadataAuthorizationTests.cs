@@ -176,7 +176,7 @@ public class MetadataAuthorizationTests
         }
 
         var configuration = new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = new MembersOnlyAccessPolicy() };
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(subject.Subject, canWrite: true);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(subject.Subject, forOperation: true);
 
         // Act
         var canWrite = MetadataWriteAccess.CanWrite(permissions, subject, null);

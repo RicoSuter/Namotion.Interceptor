@@ -16,7 +16,7 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Resolves the subject of an MCP tool and calls a query or operation method of it: checks the method kind, the
-/// confirmation or user interface it requires, the access policy and the operation filter, converts the arguments, invokes the
+/// confirmation or user interface it requires and the access policy, converts the arguments, invokes the
 /// method and turns the outcome into the tool result. invoke_query, invoke_operation and the Markdown tools share it, so it
 /// is where a method gets the permissions of its caller, for every client, agents and external clients alike.
 /// </summary>
@@ -26,7 +26,6 @@ internal sealed class McpMethodInvoker
     private readonly McpServerConfiguration _configuration;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger _logger;
-    private readonly Func<RegisteredSubject, MethodMetadata, object?[], IUserPermissions, string?>? _operationFilter;
     private readonly McpPageReadAccess _pageReadAccess;
 
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
@@ -36,22 +35,16 @@ internal sealed class McpMethodInvoker
     /// </param>
     /// <param name="serviceProvider">Resolves the services that the methods take, except <see cref="IUserPermissions"/>.</param>
     /// <param name="logger">Logs failed calls.</param>
-    /// <param name="operationFilter">
-    /// Gets why a call of an operation with the given arguments and the permissions the operation gets is refused, or null
-    /// when it is not.
-    /// </param>
     public McpMethodInvoker(
         Func<IInterceptorSubject> rootSubjectProvider,
         McpServerConfiguration configuration,
         IServiceProvider serviceProvider,
-        ILogger logger,
-        Func<RegisteredSubject, MethodMetadata, object?[], IUserPermissions, string?>? operationFilter)
+        ILogger logger)
     {
         _rootSubjectProvider = rootSubjectProvider;
         _configuration = configuration;
         _serviceProvider = serviceProvider;
         _logger = logger;
-        _operationFilter = operationFilter;
         _pageReadAccess = McpPageReadAccess.Create(configuration);
     }
 
@@ -119,13 +112,10 @@ internal sealed class McpMethodInvoker
             return new { error = DescribeWrongKind(methodName, method.Kind) };
         }
 
-        // Read before the refusals are checked, as an operation can be refused for what it is called on, such as an
-        // agent that a path names, and reported only after them.
+        // A refusal of the call is reported before an argument that does not fit.
         var inputParameters = method.Parameters.Where(parameter => parameter.RequiresInput).ToArray();
         var (arguments, argumentError) = ReadArguments(argumentsElement, inputParameters);
-        // One instance for the refusals and the call, so that both decide with the same answers.
-        var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), canWrite: method.Kind == MethodKind.Operation);
-        var callError = GetCallError(subject, methodProperty, methodName, method, arguments ?? [], permissions) ?? argumentError;
+        var callError = GetCallError(methodProperty, methodName, method) ?? argumentError;
         if (callError is not null)
         {
             return new { error = callError };
@@ -133,6 +123,7 @@ internal sealed class McpMethodInvoker
 
         try
         {
+            var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), forOperation: method.Kind == MethodKind.Operation);
             var result = await method.InvokeAsync(arguments, new ReaderServiceProvider(_serviceProvider, permissions), cancellationToken);
 
             result = MethodResultLimit.Apply(result);
@@ -165,15 +156,9 @@ internal sealed class McpMethodInvoker
                 : null;
     }
 
-    // The arguments are empty when they could not be read. Confirmation and a user interface come before execute, which
-    // the system rules deny on every method requiring confirmation, so the client is told the actual reason.
-    private string? GetCallError(
-        RegisteredSubject subject,
-        RegisteredSubjectProperty methodProperty,
-        string methodName,
-        MethodMetadata method,
-        object?[] arguments,
-        IUserPermissions permissions)
+    // Confirmation and a user interface come before execute, which the system rules deny on every method requiring
+    // confirmation, so the client is told the actual reason.
+    private string? GetCallError(RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)
         {
@@ -185,17 +170,7 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
-        {
-            return GetNotPermittedMessage(methodName, method.Kind);
-        }
-
-        if (method.Kind == MethodKind.Operation && _operationFilter?.Invoke(subject, method, arguments, permissions) is { } filterError)
-        {
-            return filterError;
-        }
-
-        return null;
+        return _configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name) ? null : GetNotPermittedMessage(methodName, method.Kind);
     }
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>

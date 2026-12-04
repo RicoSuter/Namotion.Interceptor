@@ -97,8 +97,8 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "/Storage/Docs/Pump.json/HomeBlaze:Metadata", "Metadata of 'Docs/Pump.json' is not writable. The access policy does not allow it.")]
-    [InlineData("FileSize", "/Storage/Docs/Pump.json/FileSize@HomeBlaze:Metadata", "Metadata of property 'FileSize' of 'Docs/Pump.json' is not writable. The access policy does not allow it.")]
+    [InlineData(null, "/Storage/Docs/Pump.json/HomeBlaze:Metadata", "Metadata of 'Docs/Pump.json' is not writable.")]
+    [InlineData("FileSize", "/Storage/Docs/Pump.json/FileSize@HomeBlaze:Metadata", "Metadata of property 'FileSize' of 'Docs/Pump.json' is not writable.")]
     public async Task WhenARoleMayRunSetMetadataButNotWriteMetadata_ThenItIsRefusedAndTheTargetStillHasNoMetadata(
         string? property, string metadataPath, string expectedError)
     {
@@ -153,7 +153,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
             : await SetPumpMetadataAsync(tools, property);
 
         // Assert
-        Assert.Contains("is not writable. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Contains("is not writable", result.GetProperty("error").GetString());
         Assert.Equal(propertiesBefore.AsEnumerable(), target.Properties.AsEnumerable());
     }
 
@@ -204,7 +204,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var metadata = await CallAsync(tools["get_property"], new { path = "/Storage/Docs/Pump.json/HomeBlaze:Metadata" });
 
         // Assert
-        Assert.Equal("Metadata of 'Docs/Pump.json' is not writable. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Equal("Metadata of 'Docs/Pump.json' is not writable.", result.GetProperty("error").GetString());
         Assert.Equal("Pump", metadata.GetProperty("value").GetProperty("navTitle").GetString());
     }
 
@@ -271,7 +271,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Assert
         Assert.True(first.GetProperty("success").GetBoolean());
         Assert.True(second.GetProperty("success").GetBoolean());
-        Assert.Equal("Metadata of 'Docs/Pump.json' is not writable. The access policy does not allow it.", subjectResult.GetProperty("error").GetString());
+        Assert.Equal("Metadata of 'Docs/Pump.json' is not writable.", subjectResult.GetProperty("error").GetString());
         var pump = ((VirtualFolder)storage.Children["Docs"]).Children["Pump.json"];
         Assert.Equal("x", pump.TryGetRegisteredSubject()!.TryGetProperty("FileSize")!.GetMetadata()!["comment"].GetString());
     }
@@ -394,7 +394,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Assert
         if (deniesMetadataWrites)
         {
-            Assert.Equal("Metadata of '/Storage/Logs' is not writable. The access policy does not allow it.", result.GetProperty("error").GetString());
+            Assert.Equal("The order of the children is not writable, as the metadata of the folder is not.", result.GetProperty("error").GetString());
             Assert.Equal(["debug.md", "info.md"], order.GetProperty("result").EnumerateArray().Select(name => name.GetString()));
             Assert.False(File.Exists(Path.Combine(_directory.FullName, "Logs", ".metadata.json")));
         }
@@ -600,7 +600,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var result = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["Secret/Valve.json", null, JsonElement.Parse("""{ "navTitle": "Valve" }""")]);
 
         // Assert
-        Assert.Equal(FluentStorageContainer.GetNoSubjectMessage("Secret/Valve.json"), result.Exception?.Message);
+        Assert.Equal("No subject at 'Secret/Valve.json' in this storage.", result.Exception?.Message);
         Assert.False(File.Exists(Path.Combine(_directory.FullName, "Secret", "Valve.json.metadata.json")));
     }
 
@@ -612,7 +612,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         var (_, storage) = await CreateToolsAsync();
         var permissions = PolicyTestPermissions.ForPerson(HiddenSecretRole.Name, GetRoot(storage), HiddenSecretRole);
-        var expected = FluentStorageContainer.GetOrderNamesError(["Secret", "Docs"], ["Docs"]);
+        const string expected = "Names that are not children of the folder: 'Secret'. Its children: 'Docs'.";
 
         // Act
         var setOrder = await InvokeAsync(permissions, storage, "SetOrder", [new[] { "Secret", "Docs" }]);
