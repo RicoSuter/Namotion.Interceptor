@@ -181,12 +181,13 @@ public class AuthorizationRoleTests
             var agentDialog = await OpenEditDialogAsync(AgentPath);
             var roles = agentDialog.GetByTestId("agent-edit-roles");
             await roles.Locator(".mud-select").First.ClickAsync();
-            await agentDialog.Page.Locator(".mud-popover-open .mud-list-item")
-                .Filter(new() { HasTextString = RoleName })
-                .First
-                .ClickAsync();
-            await agentDialog.Page.Keyboard.PressAsync("Escape");
+            var options = agentDialog.Page.Locator(".mud-popover-open .mud-list-item");
+            await options.Filter(new() { HasTextString = RoleName }).First.ClickAsync();
             await Assertions.Expect(roles.GetByTestId($"agent-edit-role-{RoleName}")).ToBeVisibleAsync();
+
+            // The open list can cover the Save button, so it must be closed before the save.
+            await agentDialog.Page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(options).ToHaveCountAsync(0);
             await SaveAsync(agentDialog);
 
             // Assert
