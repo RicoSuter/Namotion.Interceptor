@@ -1,6 +1,5 @@
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -33,9 +32,8 @@ internal sealed class AutomationPermissions(AuthorizationPolicy policy) : IUserP
 
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => policy.CanWriteMetadata(subject, propertyName);
 
-    // Administration needs administer, which the system rules deny to every automation.
-    public bool CanInvoke(RegisteredSubjectProperty member) =>
-        member.TryGetMethodMetadata() is { RequiresAdministration: false } && policy.IsAllowed(member, AuthorizationActions.Execute);
+    // The executor decides which operations an automation calls.
+    public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
     public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
