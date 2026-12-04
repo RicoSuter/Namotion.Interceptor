@@ -187,13 +187,13 @@ public partial class LlmAgent
 
     private async Task<bool> WaitForGateForChatAsync(CancellationToken cancellationToken)
     {
-        lock (_stateLock)
-        {
-            ChangeWaitingChatCount(1);
-        }
-
         try
         {
+            lock (_stateLock)
+            {
+                ChangeWaitingChatCount(1);
+            }
+
             await _turnGate.WaitAsync(cancellationToken);
             return IsStillWantedAfterEntering(cancellationToken);
         }

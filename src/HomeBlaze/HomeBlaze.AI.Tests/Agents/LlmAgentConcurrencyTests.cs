@@ -290,11 +290,11 @@ public class LlmAgentConcurrencyTests
         await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         using var cancellation = new CancellationTokenSource();
         var second = test.Agent.SendMessageAsync("Second", cancellation.Token);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StatusMessage == LlmAgent.WaitingStatusMessage);
 
         // Act: the first turn ends and its upkeep keeps holding the gate, so the second message still waits.
         releaseTurn.SetResult();
         await first;
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StatusMessage == LlmAgent.WaitingStatusMessage);
 
         // Assert
         Assert.False(test.Agent.IsBusy);
@@ -306,6 +306,45 @@ public class LlmAgentConcurrencyTests
         Assert.Equal(ServiceStatus.Running, test.Agent.Status);
         Assert.Equal("Idle", test.Agent.StatusMessage);
         Assert.Single(test.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task WhenAChatIsAnsweredWhileAnotherChatWaits_ThenTheStatusShowsAnswering()
+    {
+        // Arrange
+        var releaseBackground = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseChat = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) => provider.Handler = async (request, _, cancellationToken) =>
+            {
+                await (request.Kind == AgentTurnKind.Background ? releaseBackground.Task : releaseChat.Task).WaitAsync(cancellationToken);
+                return new AgentTurnResult("[quiet] ok", null, null);
+            },
+            // Without storage, appending the user entry completes synchronously, so a send returns only once the chat
+            // waits for the gate.
+            options: new() { HasDataDirectory = false });
+        test.ReleaseOnDispose(releaseBackground, releaseChat);
+        test.Agent.RunNow();
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
+        var first = test.Agent.SendMessageAsync("First", CancellationToken.None);
+        using var cancellation = new CancellationTokenSource();
+        var second = test.Agent.SendMessageAsync("Second", cancellation.Token);
+        Assert.Equal(LlmAgent.WaitingStatusMessage, test.Agent.StatusMessage);
+
+        // Act: the first message enters the gate after the background run while the second one still waits.
+        releaseBackground.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 2);
+
+        // Assert
+        Assert.Equal(AgentTurnKind.Chat, test.Provider.GetRequests()[1].Kind);
+        Assert.Equal(ServiceStatus.Running, test.Agent.Status);
+        Assert.Equal(LlmAgent.AnsweringStatusMessage, test.Agent.StatusMessage);
+
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        releaseChat.SetResult();
+        await first;
+        Assert.Equal(2, test.Provider.Requests.Count);
     }
 
     [Fact]

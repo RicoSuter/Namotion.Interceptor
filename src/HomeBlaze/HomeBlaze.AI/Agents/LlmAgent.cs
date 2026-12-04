@@ -33,8 +33,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     public const string BackgroundRunStatusMessage = "Running";
 
     /// <summary>
-    /// The status message of a running agent while a chat message waits for a background run or the previous chat turn
-    /// to end; it replaces the message of the turn until no chat waits anymore.
+    /// The status message of a running agent while a chat message waits for a background run or the work after a chat
+    /// turn; it replaces the message of the turn until no chat waits anymore, except <see cref="AnsweringStatusMessage"/>.
     /// </summary>
     public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
 
@@ -617,7 +617,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// <summary>
     /// Writes the status; the caller holds <see cref="_stateLock"/>. While a chat waits for the turn gate, a running
     /// agent shows <see cref="WaitingStatusMessage"/> instead of <paramref name="statusMessage"/>, which shows once no
-    /// chat waits anymore.
+    /// chat waits anymore; <see cref="AnsweringStatusMessage"/> always shows.
     /// </summary>
     private void WriteStatus(ServiceStatus status, string? statusMessage)
     {
@@ -634,7 +634,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     private void UpdateWaitingStatusMessage() =>
-        StatusMessage = Status == ServiceStatus.Running && _waitingChatCount > 0
+        StatusMessage = Status == ServiceStatus.Running && _waitingChatCount > 0 && _statusMessageWithoutWaitingChat != AnsweringStatusMessage
             ? WaitingStatusMessage
             : _statusMessageWithoutWaitingChat;
 
