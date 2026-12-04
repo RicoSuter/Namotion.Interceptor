@@ -5,20 +5,14 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.OpenAi;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Logging.Abstractions;
 using OpenAI;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents.OpenAi;
 
-// A plain subclass, like FakeAgent: no intercepted properties of its own.
-public class TestableOpenAiAgent : OpenAiAgent
+// A plain subclass: no intercepted properties of its own.
+public class TestableOpenAiProvider : OpenAiProvider
 {
-    public TestableOpenAiAgent(AgentServices services)
-        : base(services, NullLogger<OpenAiAgent>.Instance)
-    {
-    }
-
     internal OpenAiStubHandler Handler { get; set; } = OpenAiStubHandler.Streams(OpenAiStubHandler.ChatText("Hello world"));
 
     /// <summary>Retries of the SDK, without a delay between attempts.</summary>
@@ -29,20 +23,20 @@ public class TestableOpenAiAgent : OpenAiAgent
     protected override OpenAiBackend CreateBackend(AgentBackendContext context) => new TestableOpenAiBackend(this, context);
 }
 
-public class TestableOpenAiBackend(TestableOpenAiAgent agent, AgentBackendContext context) : OpenAiBackend(agent, context)
+public class TestableOpenAiBackend(TestableOpenAiProvider provider, AgentBackendContext context) : OpenAiBackend(provider, context)
 {
-    protected override HttpClient HttpClient => new(agent.Handler, disposeHandler: false);
+    protected override HttpClient HttpClient => new(provider.Handler, disposeHandler: false);
 
     protected override OpenAIClientOptions CreateClientOptions()
     {
         var options = base.CreateClientOptions();
-        options.RetryPolicy = new ImmediateRetryPolicy(agent.MaxRetries);
+        options.RetryPolicy = new ImmediateRetryPolicy(provider.MaxRetries);
         return options;
     }
 
     protected override IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
     {
-        agent.CreatedClientCount++;
+        provider.CreatedClientCount++;
         return base.CreateChatClient(endpoint, apiKey, api, model);
     }
 
@@ -52,27 +46,29 @@ public class TestableOpenAiBackend(TestableOpenAiAgent agent, AgentBackendContex
     }
 }
 
-public class OpenAiAgentTests
+public class OpenAiProviderTests
 {
     private const string ApiKey = "sk-openai-test-key-1234";
     private const string LocalEndpoint = "http://localhost:11434/v1";
 
-    private static Task<AgentTestContext<TestableOpenAiAgent>> StartAsync(Action<TestableOpenAiAgent>? configure = null) =>
-        AgentTestContext<TestableOpenAiAgent>.StartAsync(
-            services => new TestableOpenAiAgent(services),
+    private static Task<AgentTestContext<TestableOpenAiProvider>> StartAsync(Action<LlmAgent, TestableOpenAiProvider>? configure = null)
+    {
+        var provider = new TestableOpenAiProvider { ApiKey = ApiKey };
+        return AgentTestContext.StartAsync(
+            provider,
             agent =>
             {
-                agent.ApiKey = ApiKey;
                 agent.Model = "gpt-test";
-                configure?.Invoke(agent);
+                configure?.Invoke(agent, provider);
             });
+    }
 
     private static JsonElement Body(OpenAiCapturedRequest request) => JsonDocument.Parse(request.Body).RootElement;
 
-    private static void RespondWithToolCallThenAnswer(TestableOpenAiAgent agent)
+    private static void RespondWithToolCallThenAnswer(LlmAgent agent, TestableOpenAiProvider provider)
     {
         agent.AllowedTools = ["get_property"];
-        agent.Handler = agent.Api == OpenAiApi.Responses
+        provider.Handler = provider.Api == OpenAiApi.Responses
             ? OpenAiStubHandler.Streams(
                 OpenAiStubHandler.ResponsesToolCall("call_1", "get_property", """{"path":"/Temperature"}""", "opaque-reasoning"),
                 OpenAiStubHandler.ResponsesText("It is 21.5."))
@@ -91,7 +87,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        var request = Assert.Single(test.Agent.Handler.Requests);
+        var request = Assert.Single(test.Provider.Handler.Requests);
         Assert.Equal("https://api.openai.com/v1/chat/completions", request.RequestUri?.ToString());
         Assert.Equal("Bearer " + ApiKey, request.Authorization);
         Assert.Equal("Hello world", test.Agent.Timeline.Entries[^1].Text);
@@ -101,17 +97,17 @@ public class OpenAiAgentTests
     public async Task WhenNoApiKeyIsSet_ThenThePlaceholderIsSentAndTheTurnSucceeds()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.ApiKey = null;
-            agent.Endpoint = LocalEndpoint;
+            provider.ApiKey = null;
+            provider.Endpoint = LocalEndpoint;
         });
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        var request = Assert.Single(test.Agent.Handler.Requests);
+        var request = Assert.Single(test.Provider.Handler.Requests);
         Assert.Equal(LocalEndpoint + "/chat/completions", request.RequestUri?.ToString());
         Assert.Equal("Bearer no-key", request.Authorization);
         Assert.Equal(AgentTimelineEntryKind.Assistant, test.Agent.Timeline.Entries[^1].Kind);
@@ -124,7 +120,7 @@ public class OpenAiAgentTests
     public async Task WhenTheEndpointIsInvalid_ThenTheAgentIsUnavailable(string endpoint)
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.Endpoint = endpoint);
+        await using var test = await StartAsync((agent, provider) => provider.Endpoint = endpoint);
 
         // Act
         test.Agent.RunNow();
@@ -132,7 +128,39 @@ public class OpenAiAgentTests
 
         // Assert
         Assert.Contains("endpoint", test.Agent.StatusMessage);
-        Assert.Empty(test.Agent.Handler.Requests);
+        Assert.Empty(test.Provider.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task WhenTheAgentSetsNoModel_ThenTheRequestUsesTheModelOfTheProvider()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.Model = null;
+            provider.Model = "m";
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("m", Body(Assert.Single(test.Provider.Handler.Requests)).GetProperty("model").GetString());
+    }
+
+    [Fact]
+    public async Task WhenNeitherTheAgentNorTheProviderSetsAModel_ThenTheAgentIsUnavailable()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.Model = null);
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Assert
+        Assert.Equal("Set the model of the agent or a default model on its provider.", test.Agent.StatusMessage);
+        Assert.Empty(test.Provider.Handler.Requests);
     }
 
     [Theory]
@@ -145,7 +173,7 @@ public class OpenAiAgentTests
     public void WhenAnEndpointIsChecked_ThenOnlyAbsoluteHttpUrlsOrEmptyAreValid(string? endpoint, bool expected)
     {
         // Act
-        var isValid = OpenAiAgent.IsValidEndpoint(endpoint);
+        var isValid = OpenAiProvider.IsValidEndpoint(endpoint);
 
         // Assert
         Assert.Equal(expected, isValid);
@@ -155,9 +183,9 @@ public class OpenAiAgentTests
     public async Task WhenChatCompletionsIsUsed_ThenTheRequestCarriesTheModelLimitEffortAndTools()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.MaxTokens = 3000;
+            provider.MaxTokens = 3000;
             agent.Effort = AgentEffort.Low;
             agent.AllowedTools = ["get_property"];
         });
@@ -166,7 +194,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        var body = Body(Assert.Single(test.Agent.Handler.Requests));
+        var body = Body(Assert.Single(test.Provider.Handler.Requests));
         Assert.Equal("gpt-test", body.GetProperty("model").GetString());
         Assert.Equal(3000, body.GetProperty("max_completion_tokens").GetInt32());
         Assert.Equal("low", body.GetProperty("reasoning_effort").GetString());
@@ -184,27 +212,27 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        Assert.False(Body(Assert.Single(test.Agent.Handler.Requests)).TryGetProperty("reasoning_effort", out _));
+        Assert.False(Body(Assert.Single(test.Provider.Handler.Requests)).TryGetProperty("reasoning_effort", out _));
     }
 
     [Fact]
     public async Task WhenResponsesIsUsed_ThenTheRequestIsStatelessAndAsksForTheEncryptedReasoning()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = OpenAiApi.Responses;
-            agent.MaxTokens = 3000;
+            provider.Api = OpenAiApi.Responses;
+            provider.MaxTokens = 3000;
             agent.Effort = AgentEffort.Low;
             agent.AllowedTools = ["get_property"];
-            agent.Handler = OpenAiStubHandler.Streams(OpenAiStubHandler.ResponsesText("Hello world"));
+            provider.Handler = OpenAiStubHandler.Streams(OpenAiStubHandler.ResponsesText("Hello world"));
         });
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        var request = Assert.Single(test.Agent.Handler.Requests);
+        var request = Assert.Single(test.Provider.Handler.Requests);
         Assert.Equal("https://api.openai.com/v1/responses", request.RequestUri?.ToString());
         var body = Body(request);
         Assert.False(body.GetProperty("store").GetBoolean());
@@ -222,10 +250,10 @@ public class OpenAiAgentTests
     public async Task WhenTheModelCallsATool_ThenTheToolRunsAndTheCallIsRecorded(OpenAiApi api)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = api;
-            RespondWithToolCallThenAnswer(agent);
+            provider.Api = api;
+            RespondWithToolCallThenAnswer(agent, provider);
         });
         test.Root.Temperature = 21.5m;
 
@@ -238,18 +266,18 @@ public class OpenAiAgentTests
         var call = Assert.Single(reply.ToolCalls);
         Assert.Equal("get_property", call.Name);
         Assert.Contains("21.5", call.ResultPreview);
-        Assert.Equal(2, test.Agent.Handler.Requests.Count);
-        Assert.Contains("call_1", test.Agent.Handler.Requests[1].Body);
+        Assert.Equal(2, test.Provider.Handler.Requests.Count);
+        Assert.Contains("call_1", test.Provider.Handler.Requests[1].Body);
     }
 
     [Fact]
     public async Task WhenResponsesCallsATool_ThenTheReasoningIsSentBackButNotStored()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = OpenAiApi.Responses;
-            RespondWithToolCallThenAnswer(agent);
+            provider.Api = OpenAiApi.Responses;
+            RespondWithToolCallThenAnswer(agent, provider);
         });
         test.Root.Temperature = 21.5m;
 
@@ -257,7 +285,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
 
         // Assert
-        Assert.Contains("opaque-reasoning", test.Agent.Handler.Requests[1].Body);
+        Assert.Contains("opaque-reasoning", test.Provider.Handler.Requests[1].Body);
         Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"))));
     }
 
@@ -273,7 +301,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("second message", CancellationToken.None);
 
         // Assert
-        var body = test.Agent.Handler.Requests[^1].Body;
+        var body = test.Provider.Handler.Requests[^1].Body;
         Assert.Contains("first message", body);
         Assert.Contains("Hello world", body);
         Assert.Contains("second message", body);
@@ -290,13 +318,13 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("first", CancellationToken.None);
 
         // Act
-        test.Agent.Endpoint = endpoint;
-        test.Agent.ApiKey = apiKey;
+        test.Provider.Endpoint = endpoint;
+        test.Provider.ApiKey = apiKey;
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, test.Agent.CreatedClientCount);
-        var request = test.Agent.Handler.Requests[^1];
+        Assert.Equal(2, test.Provider.CreatedClientCount);
+        var request = test.Provider.Handler.Requests[^1];
         Assert.Equal(expectedUri, request.RequestUri?.ToString());
         Assert.Equal(expectedAuthorization, request.Authorization);
     }
@@ -317,7 +345,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        Assert.Equal(6, test.Agent.CreatedClientCount);
+        Assert.Equal(6, test.Provider.CreatedClientCount);
     }
 
     [Theory]
@@ -329,12 +357,12 @@ public class OpenAiAgentTests
         OpenAiApi api, bool isStoreDisabled, bool hasEffort)
     {
         // Arrange - the first turn has nothing to summarize yet, so the second turn's summary is the third request.
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = api;
+            provider.Api = api;
             agent.Effort = hasEffort ? AgentEffort.High : null;
-            agent.HistoryTokenBudget = 50;
-            agent.Handler = api == OpenAiApi.Responses
+            provider.HistoryTokenBudget = 50;
+            provider.Handler = api == OpenAiApi.Responses
                 ? OpenAiStubHandler.Sequence(
                     OpenAiStubHandler.Sse(OpenAiStubHandler.ResponsesText("first answer")),
                     OpenAiStubHandler.Sse(OpenAiStubHandler.ResponsesText("second answer")),
@@ -351,8 +379,8 @@ public class OpenAiAgentTests
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
-        Assert.Equal(3, test.Agent.Handler.Requests.Count);
-        var summary = Body(test.Agent.Handler.Requests[2]);
+        Assert.Equal(3, test.Provider.Handler.Requests.Count);
+        var summary = Body(test.Provider.Handler.Requests[2]);
         string? effort = null;
         if (api == OpenAiApi.Responses)
         {
@@ -376,7 +404,7 @@ public class OpenAiAgentTests
     public async Task WhenChatAndBackgroundModelsAlternate_ThenEachModelKeepsItsClient()
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.BackgroundModel = "gpt-small");
+        await using var test = await StartAsync((agent, _) => agent.BackgroundModel = "gpt-small");
         await test.Agent.SendMessageAsync("first", CancellationToken.None);
         await test.RunNowAndWaitAsync();
 
@@ -384,8 +412,8 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, test.Agent.CreatedClientCount);
-        Assert.Equal(["gpt-test", "gpt-small", "gpt-test"], test.Agent.Handler.Requests.Select(request => Body(request).GetProperty("model").GetString()));
+        Assert.Equal(2, test.Provider.CreatedClientCount);
+        Assert.Equal(["gpt-test", "gpt-small", "gpt-test"], test.Provider.Handler.Requests.Select(request => Body(request).GetProperty("model").GetString()));
     }
 
     [Fact]
@@ -399,7 +427,7 @@ public class OpenAiAgentTests
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, test.Agent.CreatedClientCount);
+        Assert.Equal(1, test.Provider.CreatedClientCount);
     }
 
     [Theory]
@@ -413,8 +441,8 @@ public class OpenAiAgentTests
         HttpStatusCode statusCode, string? code, ServiceStatus expectedStatus, string expectedText, bool showsMessage)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.Error(statusCode, OpenAiStubHandler.ErrorBody($"Request with key {ApiKey} failed", code)));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Handler = OpenAiStubHandler.Error(statusCode, OpenAiStubHandler.ErrorBody($"Request with key {ApiKey} failed", code)));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -436,8 +464,8 @@ public class OpenAiAgentTests
     public async Task WhenThePromptIsTooLong_ThenTheErrorPointsToANewConversation(string message, string? code)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message, code)));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message, code)));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -453,17 +481,17 @@ public class OpenAiAgentTests
     public async Task WhenAResponsesDeploymentDoesNotSupportTheApi_ThenTheErrorPointsToChatCompletions()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = OpenAiApi.Responses;
-            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported"));
+            provider.Api = OpenAiApi.Responses;
+            provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported"));
         });
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        Assert.Contains("Set the API of the agent to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Contains("Set the API of the provider to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
         Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
     }
 
@@ -471,10 +499,10 @@ public class OpenAiAgentTests
     public async Task WhenAResponsesModelDoesNotSupportEncryptedContent_ThenTheErrorPointsToChatCompletions()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Api = OpenAiApi.Responses;
-            agent.Handler = OpenAiStubHandler.Error(
+            provider.Api = OpenAiApi.Responses;
+            provider.Handler = OpenAiStubHandler.Error(
                 HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Encrypted content is not supported with this model."));
         });
 
@@ -483,7 +511,7 @@ public class OpenAiAgentTests
 
         // Assert
         Assert.Contains("does not support the Responses API options", test.Agent.Timeline.Entries[^1].Text);
-        Assert.Contains("Set the API of the agent to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Contains("Set the API of the provider to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
         Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
     }
 
@@ -491,8 +519,8 @@ public class OpenAiAgentTests
     public async Task WhenAChatCompletionsDeploymentReportsAnUnsupportedModel_ThenTheFailureIsTransient()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported")));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Model not supported")));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -508,11 +536,11 @@ public class OpenAiAgentTests
     public async Task WhenTheEndpointCannotBeReached_ThenTheFailureNamesTheEndpoint(int maxRetries)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.Endpoint = LocalEndpoint;
-            agent.MaxRetries = maxRetries;
-            agent.Handler = OpenAiStubHandler.Throws(new HttpRequestException("Connection refused (localhost:11434)"));
+            provider.Endpoint = LocalEndpoint;
+            provider.MaxRetries = maxRetries;
+            provider.Handler = OpenAiStubHandler.Throws(new HttpRequestException("Connection refused (localhost:11434)"));
         });
 
         // Act
@@ -528,10 +556,10 @@ public class OpenAiAgentTests
     public async Task WhenNoKeyIsSetAndTheEndpointRejectsTheRequest_ThenTheErrorAsksForAKey()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.ApiKey = null;
-            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.Unauthorized, OpenAiStubHandler.ErrorBody("You didn't provide an API key."));
+            provider.ApiKey = null;
+            provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.Unauthorized, OpenAiStubHandler.ErrorBody("You didn't provide an API key."));
         });
 
         // Act
@@ -549,8 +577,8 @@ public class OpenAiAgentTests
     public async Task WhenTheModelCannotHandleTheRequest_ThenTheAgentIsUnavailableWithAHint(string message, string expectedText)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message)));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Handler = OpenAiStubHandler.Error(HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody(message)));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -568,10 +596,10 @@ public class OpenAiAgentTests
     public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries, int expectedRequests)
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.MaxRetries = maxRetries;
-            agent.Handler = OpenAiStubHandler.Throws((Exception)Activator.CreateInstance(exceptionType, "The request timed out.")!);
+            provider.MaxRetries = maxRetries;
+            provider.Handler = OpenAiStubHandler.Throws((Exception)Activator.CreateInstance(exceptionType, "The request timed out.")!);
         });
 
         // Act
@@ -580,7 +608,7 @@ public class OpenAiAgentTests
         // Assert
         Assert.Equal("The OpenAI-compatible API did not answer in time.", test.Agent.Timeline.Entries[^1].Text);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
-        Assert.Equal(expectedRequests, test.Agent.Handler.Requests.Count);
+        Assert.Equal(expectedRequests, test.Provider.Handler.Requests.Count);
     }
 
     [Fact]
@@ -588,10 +616,10 @@ public class OpenAiAgentTests
     {
         // Arrange - the SDK reports the failed first attempt and the cancelled retry together.
         using var cancellation = new CancellationTokenSource();
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.MaxRetries = 1;
-            agent.Handler = OpenAiStubHandler.Sequence(
+            provider.MaxRetries = 1;
+            provider.Handler = OpenAiStubHandler.Sequence(
                 () => throw new HttpRequestException("Connection refused (localhost:11434)"),
                 () =>
                 {
@@ -604,11 +632,11 @@ public class OpenAiAgentTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => test.Agent.SendMessageAsync("hello", cancellation.Token));
 
         // Assert
-        Assert.Equal(2, test.Agent.Handler.Requests.Count);
+        Assert.Equal(2, test.Provider.Handler.Requests.Count);
         Assert.Equal(
             [AgentTimelineEntryKind.User, AgentTimelineEntryKind.Error],
             test.Agent.Timeline.Entries.Select(entry => entry.Kind));
-        Assert.Equal(LlmAgentBase.CancelledText, test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(LlmAgent.CancelledText, test.Agent.Timeline.Entries[^1].Text);
         Assert.Equal(ServiceStatus.Running, test.Agent.Status);
     }
 
@@ -616,8 +644,8 @@ public class OpenAiAgentTests
     public async Task WhenTheStreamBreaks_ThenTheTurnFailsAsTransient()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.BreaksAfter("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n"));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Handler = OpenAiStubHandler.BreaksAfter("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n"));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);

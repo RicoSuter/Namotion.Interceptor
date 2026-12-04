@@ -14,10 +14,10 @@ using Xunit;
 namespace HomeBlaze.AI.Tests.Agents;
 
 /// <summary>Turns, configuration changes, stops, restarts and status reports of an agent that overlap.</summary>
-public class LlmAgentBaseConcurrencyTests
+public class LlmAgentConcurrencyTests
 {
-    private static Task<AgentTestContext<FakeAgent>> StartAsync(Action<FakeAgent>? configure = null) =>
-        AgentTestContext<FakeAgent>.StartAsync(services => new FakeAgent(services), configure);
+    private static Task<AgentTestContext<FakeProvider>> StartAsync(Action<LlmAgent, FakeProvider>? configure = null) =>
+        AgentTestContext.StartAsync(configure ?? ((_, _) => { }));
 
     [Fact]
     public async Task WhenTheConfigurationChangesDuringATurnThatThenFailsWithAConfigurationError_ThenAutomaticRunsOnlyBackOff()
@@ -25,14 +25,13 @@ public class LlmAgentBaseConcurrencyTests
         // Arrange
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.WatchPaths = ["/Temperature"];
-                agent.Handler = async (_, _, _) =>
+                provider.Handler = async (_, _, _) =>
                 {
-                    if (agent.Requests.Count == 1)
+                    if (provider.Requests.Count == 1)
                     {
                         // The request of the old configuration fails after the new one was saved.
                         await release.Task;
@@ -45,7 +44,7 @@ public class LlmAgentBaseConcurrencyTests
             timeProvider: time);
         test.ReleaseOnDispose(release);
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.Requests.Count == 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
 
         // Act
         await test.Agent.ApplyConfigurationAsync(CancellationToken.None);
@@ -57,7 +56,7 @@ public class LlmAgentBaseConcurrencyTests
 
         // Assert
         Assert.Equal(ServiceStatus.Error, statusAfterTheFailure);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.Requests.Count == 2, message: "The watched change should start a run after the backoff.");
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 2, message: "The watched change should start a run after the backoff.");
     }
 
     [Fact]
@@ -65,7 +64,7 @@ public class LlmAgentBaseConcurrencyTests
     {
         // Arrange
         var isReconfigured = 0;
-        await using var test = await StartAsync(agent => agent.Handler = (_, _, _) =>
+        await using var test = await StartAsync((agent, provider) => provider.Handler = (_, _, _) =>
             throw new AgentTurnException(AgentFailureKind.Configuration, "Invalid API key"));
         test.Agent.StateChanged += () =>
         {
@@ -80,7 +79,7 @@ public class LlmAgentBaseConcurrencyTests
         // Act
         test.Agent.RunNow();
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            test.Agent is { IsBusy: false, StatusMessage: not LlmAgentBase.BackgroundRunStatusMessage } && test.Agent.Timeline.Entries.Count == 1);
+            test.Agent is { IsBusy: false, StatusMessage: not LlmAgent.BackgroundRunStatusMessage } && test.Agent.Timeline.Entries.Count == 1);
 
         // Assert
         Assert.Equal(1, isReconfigured);
@@ -96,7 +95,7 @@ public class LlmAgentBaseConcurrencyTests
         await using var test = await StartAsync();
         test.Agent.PollInterval = TimeSpan.FromDays(400);
         await test.Agent.ApplyConfigurationAsync(CancellationToken.None);
-        test.Agent.Handler = async (_, _, _) =>
+        test.Provider.Handler = async (_, _, _) =>
         {
             // The fix is saved while the turn runs, so the turn is left to report it.
             test.Agent.PollInterval = null;
@@ -126,13 +125,13 @@ public class LlmAgentBaseConcurrencyTests
     public async Task WhenTheAgentStopsDuringAChat_ThenItReportsNoIdleStatusBeforeItIsStopped()
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.Handler = WaitForCancellationAsync);
+        await using var test = await StartAsync((agent, provider) => provider.Handler = WaitForCancellationAsync);
         var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
         var statusMessages = new ConcurrentQueue<string?>();
         using var subscription = ((IInterceptorSubject)test.Agent).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => ReferenceEquals(change.Property.Subject, test.Agent) &&
-                             change.Property.Name == nameof(LlmAgentBase.StatusMessage))
+                             change.Property.Name == nameof(LlmAgent.StatusMessage))
             .Subscribe(change => statusMessages.Enqueue(change.GetNewValue<string?>()));
 
         // Act
@@ -148,7 +147,7 @@ public class LlmAgentBaseConcurrencyTests
     public async Task WhenAChatFailsWhileTheIntervalsAreInvalid_ThenTheStatusStillShowsTheConfigurationError()
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.Handler = (_, _, _) =>
+        await using var test = await StartAsync((agent, provider) => provider.Handler = (_, _, _) =>
             throw new AgentTurnException(AgentFailureKind.Transient, "backend broke"));
         test.Agent.PollInterval = TimeSpan.FromDays(400);
         await test.Agent.ApplyConfigurationAsync(CancellationToken.None);
@@ -167,12 +166,11 @@ public class LlmAgentBaseConcurrencyTests
     {
         // Arrange
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.WatchPaths = ["/Temperature"];
-                agent.Handler = (_, _, _) => agent.Requests.Count == 1
+                provider.Handler = (_, _, _) => provider.Requests.Count == 1
                     ? throw new AgentTurnException(AgentFailureKind.UsageLimit, "Usage limit reached", retryAfter: time.GetUtcNow().AddMinutes(1))
                     : throw new AgentTurnException(AgentFailureKind.Transient, "backend broke");
             },
@@ -198,14 +196,13 @@ public class LlmAgentBaseConcurrencyTests
     {
         // Arrange
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 // The loop then waits on a poll timer, and creates a new one once it handled the end of the pause.
                 agent.PollInterval = TimeSpan.FromHours(1);
                 agent.TurnTimeout = TimeSpan.Zero;
-                agent.Handler = (_, _, _) => throw new AgentTurnException(
+                provider.Handler = (_, _, _) => throw new AgentTurnException(
                     AgentFailureKind.UsageLimit, "Usage limit reached", retryAfter: time.GetUtcNow());
             },
             timeProvider: time);
@@ -236,14 +233,13 @@ public class LlmAgentBaseConcurrencyTests
     {
         // Arrange
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 // The loop then waits on a timer, and creates a new one once it handled the failure or the end of the pause.
                 agent.PollInterval = TimeSpan.FromHours(1);
                 agent.TurnTimeout = TimeSpan.Zero;
-                agent.Handler = (_, _, _) => throw new AgentTurnException(
+                provider.Handler = (_, _, _) => throw new AgentTurnException(
                     AgentFailureKind.UsageLimit, "Usage limit reached", retryAfter: time.GetUtcNow().AddMinutes(1));
             },
             timeProvider: time);
@@ -278,7 +274,7 @@ public class LlmAgentBaseConcurrencyTests
     public async Task WhenAnAgentWithoutStorageRestarts_ThenItKeepsItsTimelineAndMemoryInstances()
     {
         // Arrange
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(services => new FakeAgent(services), hasDataDirectory: false);
+        await using var test = await AgentTestContext.StartAsync(options: new() { HasDataDirectory = false });
         await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
         var timeline = test.Agent.Timeline;
         var memory = test.Agent.Memory;
@@ -338,7 +334,7 @@ public class LlmAgentBaseConcurrencyTests
         // Arrange
         var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var toolSource = new BlockingToolSource();
-        var logger = new RecordingLogger();
+        var logger = new RecordingLogger<LlmAgent>();
         await using var test = await StartWithRunningToolCallAsync(toolSource, time, logger);
         var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => time.PendingTimerCount == 1);
@@ -356,17 +352,15 @@ public class LlmAgentBaseConcurrencyTests
     }
 
     /// <summary>Starts an agent whose turn leaves a call of <paramref name="toolSource"/> running when it returns.</summary>
-    private static async Task<AgentTestContext<FakeAgent>> StartWithRunningToolCallAsync(
-        BlockingToolSource toolSource, TimeProvider time, RecordingLogger? logger)
+    private static async Task<AgentTestContext<FakeProvider>> StartWithRunningToolCallAsync(
+        BlockingToolSource toolSource, TimeProvider time, RecordingLogger<LlmAgent>? logger)
     {
-        var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(
-                new AgentServices(toolSource, services.TokenRegistry, services.EndpointAddress, services.TimeProvider), logger),
-            agent =>
+        var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.AllowedTools = ["browse"];
                 agent.TurnTimeout = TimeSpan.Zero;
-                agent.Handler = async (request, _, _) =>
+                provider.Handler = async (request, _, _) =>
                 {
                     // The backend no longer waits for the call, as a timed out CLI turn does for a call over the MCP route.
                     _ = request.Tools.Tools.First(tool => tool.Name == "browse")
@@ -375,7 +369,8 @@ public class LlmAgentBaseConcurrencyTests
                     return new AgentTurnResult("Done.", null, null);
                 };
             },
-            timeProvider: time);
+            time,
+            new AgentTestOptions { Logger = logger, ToolSource = toolSource });
         test.ReleaseOnDispose(toolSource.Release);
         return test;
     }
@@ -388,14 +383,14 @@ public class LlmAgentBaseConcurrencyTests
     }
 }
 
-/// <summary>Runs a callback once, before the agent's <see cref="LlmAgentBase.IsBusy"/> is written false at the end of a turn.</summary>
+/// <summary>Runs a callback once, before the agent's <see cref="LlmAgent.IsBusy"/> is written false at the end of a turn.</summary>
 internal sealed class BeforeTurnEndInterceptor : IWriteInterceptor
 {
-    private readonly LlmAgentBase _agent;
+    private readonly LlmAgent _agent;
     private readonly Action _callback;
     private int _isCalled;
 
-    public BeforeTurnEndInterceptor(LlmAgentBase agent, Action callback)
+    public BeforeTurnEndInterceptor(LlmAgent agent, Action callback)
     {
         _agent = agent;
         _callback = callback;
@@ -404,7 +399,7 @@ internal sealed class BeforeTurnEndInterceptor : IWriteInterceptor
     public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
     {
         if (ReferenceEquals(context.Property.Subject, _agent) &&
-            context.Property.Name == nameof(LlmAgentBase.IsBusy) &&
+            context.Property.Name == nameof(LlmAgent.IsBusy) &&
             context.NewValue is false &&
             Interlocked.Exchange(ref _isCalled, 1) == 0)
         {

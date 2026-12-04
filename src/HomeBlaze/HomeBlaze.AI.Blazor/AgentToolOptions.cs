@@ -7,7 +7,7 @@ namespace HomeBlaze.AI.Blazor;
 /// <summary>
 /// One allowed-tools toggle of the agent edit form.
 /// </summary>
-/// <param name="Name">The tool name stored in <see cref="LlmAgentBase.AllowedTools"/>.</param>
+/// <param name="Name">The tool name stored in <see cref="LlmAgent.AllowedTools"/>.</param>
 /// <param name="Description">A short summary for known tools, else the tool description; null when unknown.</param>
 /// <param name="IsOffered">Whether the installation currently offers the tool.</param>
 /// <param name="CanChangeState">Whether the tool can change state: devices, notifications or pages.</param>

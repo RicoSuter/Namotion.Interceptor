@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace HomeBlaze.AI.Agents;
 
-public abstract partial class LlmAgentBase
+public partial class LlmAgent
 {
     /// <summary>
     /// Discards the chat session once no turn runs, also when no backend exists yet, by deleting the session files of

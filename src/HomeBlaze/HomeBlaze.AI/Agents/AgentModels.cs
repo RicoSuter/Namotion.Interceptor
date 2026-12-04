@@ -44,7 +44,7 @@ public sealed record AgentTurnRequest(
     /// </summary>
     public IReadOnlyList<string> BackendTools { get; init; } = [];
 
-    /// <summary>The tool-call budget of the turn, <see cref="LlmAgentBase.MaxToolCallsPerTurn"/>.</summary>
+    /// <summary>The tool-call budget of the turn, <see cref="LlmAgent.MaxToolCallsPerTurn"/>.</summary>
     public int MaxToolCallsPerTurn { get; init; }
 
     /// <summary>The model rounds the turn may take: the tool-call budget plus a fixed margin.</summary>

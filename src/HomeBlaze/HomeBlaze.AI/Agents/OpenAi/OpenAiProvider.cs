@@ -1,18 +1,17 @@
 using System.ComponentModel;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
-using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.AI.Agents.OpenAi;
 
 /// <summary>
-/// An agent that calls an OpenAI-compatible API, such as OpenAI, Azure AI Foundry or a local server, and runs the
-/// tool loop in-process.
+/// A connection to an OpenAI-compatible API, such as OpenAI, Azure AI Foundry or a local server.
 /// </summary>
 [Category("AI")]
-[Description("AI agent using an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local server such as Ollama.")]
+[Description("LLM provider for an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local server such as Ollama.")]
 [InterceptorSubject]
-public partial class OpenAiAgent : ChatClientAgentBase
+public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvider, ILlmProvider
 {
     /// <summary>The endpoint used when <see cref="Endpoint"/> is empty.</summary>
     public const string DefaultEndpoint = "https://api.openai.com/v1";
@@ -20,10 +19,14 @@ public partial class OpenAiAgent : ChatClientAgentBase
     /// <summary>The URI of <see cref="DefaultEndpoint"/>.</summary>
     internal static readonly Uri DefaultEndpointUri = new(DefaultEndpoint);
 
-    public OpenAiAgent(AgentServices services, ILogger<OpenAiAgent> logger)
-        : base(services, logger)
+    public OpenAiProvider()
     {
+        MaxTokens = 16000;
+        HistoryTokenBudget = 100_000;
     }
+
+    [Configuration]
+    public partial string? Name { get; set; }
 
     /// <summary>
     /// The base URL of the API, for example <c>https://my-resource.openai.azure.com/openai/v1/</c> or
@@ -36,18 +39,52 @@ public partial class OpenAiAgent : ChatClientAgentBase
     [Configuration(IsSecret = true)]
     public partial string? ApiKey { get; set; }
 
-    /// <summary>The API the agent calls.</summary>
+    /// <summary>The API its backends call.</summary>
     [Configuration]
     public partial OpenAiApi Api { get; set; }
 
+    /// <summary>The model of agents that set none.</summary>
+    [Configuration]
+    public partial string? Model { get; set; }
+
+    /// <summary>Output token limit per model request, including thinking tokens.</summary>
+    [Configuration]
+    public partial int MaxTokens { get; set; }
+
+    /// <summary>
+    /// Input tokens of a chat request above which older chat messages are summarized; zero or less never summarizes.
+    /// </summary>
+    [Configuration]
+    public partial int HistoryTokenBudget { get; set; }
+
+    [Derived]
+    public string? Title => Name ?? "OpenAI";
+
+    public string? IconName => "Hub";
+
     /// <inheritdoc />
-    public override IReadOnlyList<AgentBackendTool> SupportedBackendTools => [];
+    public string SessionKind => "chat-history";
+
+    /// <inheritdoc />
+    public IReadOnlyList<AgentBackendTool> SupportedBackendTools => [];
+
+    /// <inheritdoc />
+    public bool RequiresModel => true;
+
+    /// <inheritdoc />
+    public event Action? ConfigurationChanged;
 
     /// <summary>Returns whether <paramref name="endpoint"/> is empty or an absolute <c>http</c> or <c>https</c> URL.</summary>
     public static bool IsValidEndpoint(string? endpoint) => ParseEndpoint(endpoint) is not null;
 
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
+    {
+        ConfigurationChanged?.Invoke();
+        return Task.CompletedTask;
+    }
+
     /// <inheritdoc />
-    public override async Task<IAgentBackend> CreateBackendAsync(AgentBackendContext context, CancellationToken cancellationToken)
+    public async Task<IAgentBackend> CreateBackendAsync(AgentBackendContext context, CancellationToken cancellationToken)
     {
         var backend = CreateBackend(context);
         await backend.LoadSessionAsync(cancellationToken);

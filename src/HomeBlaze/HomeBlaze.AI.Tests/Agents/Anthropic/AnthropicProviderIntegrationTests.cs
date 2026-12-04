@@ -1,6 +1,5 @@
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -10,11 +9,11 @@ namespace HomeBlaze.AI.Tests.Agents.Anthropic;
 /// Runs one turn against the real Anthropic API, which spends a small amount of API credits.
 /// </summary>
 [Trait("Category", "Integration")]
-public class AnthropicAgentIntegrationTests
+public class AnthropicProviderIntegrationTests
 {
     private readonly ITestOutputHelper _output;
 
-    public AnthropicAgentIntegrationTests(ITestOutputHelper output)
+    public AnthropicProviderIntegrationTests(ITestOutputHelper output)
     {
         _output = output;
     }
@@ -23,11 +22,10 @@ public class AnthropicAgentIntegrationTests
     public async Task WhenAskingForAPropertyValue_ThenTheApiCallsTheToolAndAnswers()
     {
         // Arrange
-        await using var test = await AgentTestContext<AnthropicAgent>.StartAsync(
-            services => new AnthropicAgent(services, NullLogger<AnthropicAgent>.Instance),
+        await using var test = await AgentTestContext.StartAsync(
+            new AnthropicProvider { ApiKey = Environment.GetEnvironmentVariable(AnthropicApiFactAttribute.ApiKeyVariable) },
             agent =>
             {
-                agent.ApiKey = Environment.GetEnvironmentVariable(AnthropicApiFactAttribute.ApiKeyVariable);
                 agent.Model = "claude-sonnet-5";
                 agent.Effort = AgentEffort.Low;
                 agent.AllowedTools = ["get_property"];

@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.Hosting;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -8,8 +9,8 @@ namespace HomeBlaze.AI.Tests.Agents;
 
 public class LlmAgentBackendTests
 {
-    private static Task<AgentTestContext<FakeAgent>> StartAsync(Action<FakeAgent>? configure = null, TimeProvider? timeProvider = null) =>
-        AgentTestContext<FakeAgent>.StartAsync(services => new FakeAgent(services), configure, timeProvider: timeProvider);
+    private static Task<AgentTestContext<FakeProvider>> StartAsync(Action<LlmAgent, FakeProvider>? configure = null, TimeProvider? timeProvider = null) =>
+        AgentTestContext.StartAsync(configure ?? ((_, _) => { }), timeProvider: timeProvider);
 
     private static async Task WriteDataFileAsync(string path)
     {
@@ -28,7 +29,7 @@ public class LlmAgentBackendTests
         await test.RunNowAndWaitAsync();
 
         // Assert
-        Assert.Equal(1, test.Agent.Provider.CreatedBackendCount);
+        Assert.Equal(1, test.Provider.CreatedBackendCount);
     }
 
     [Fact]
@@ -43,7 +44,7 @@ public class LlmAgentBackendTests
         await test.RunNowAndWaitAsync();
 
         // Assert
-        Assert.Equal(2, test.Agent.Provider.CreatedBackendCount);
+        Assert.Equal(2, test.Provider.CreatedBackendCount);
     }
 
     [Fact]
@@ -53,11 +54,11 @@ public class LlmAgentBackendTests
         await using var test = await StartAsync();
         var otherKindPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("claude-cli"));
         await WriteDataFileAsync(otherKindPath);
-        test.Agent.Handler = (_, _, _) => Task.FromResult(
+        test.Provider.Handler = (_, _, _) => Task.FromResult(
             new AgentTurnResult("[quiet] ok", null, new AgentRateLimit("allowed", 0.5, null, 0.25, null)));
         await test.RunNowAndWaitAsync();
         await test.RestartAgentAsync();
-        test.Agent.Handler = (_, _, _) => Task.FromResult(new AgentTurnResult("[quiet] ok", null, null));
+        test.Provider.Handler = (_, _, _) => Task.FromResult(new AgentTurnResult("[quiet] ok", null, null));
         await WriteDataFileAsync(otherKindPath);
         Assert.Equal(0.5, test.Agent.FiveHourUsage);
 
@@ -111,7 +112,7 @@ public class LlmAgentBackendTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var test = await StartAsync();
         test.ReleaseOnDispose(release);
-        test.Agent.Handler = async (_, _, _) =>
+        test.Provider.Handler = async (_, _, _) =>
         {
             turnStarted.TrySetResult();
             await release.Task;
@@ -121,7 +122,7 @@ public class LlmAgentBackendTests
         // Act
         test.Agent.RunNow();
         await turnStarted.Task;
-        test.Agent.Provider.RaiseConfigurationChanged();
+        test.Provider.RaiseConfigurationChanged();
         release.SetResult();
         await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
 
@@ -135,12 +136,12 @@ public class LlmAgentBackendTests
     {
         // Arrange
         await using var test = await StartAsync();
-        test.Agent.Handler = (_, _, _) => throw new AgentTurnException(AgentFailureKind.Configuration, "Set the API key of the provider.");
+        test.Provider.Handler = (_, _, _) => throw new AgentTurnException(AgentFailureKind.Configuration, "Set the API key of the provider.");
         test.Agent.RunNow();
         await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
 
         // Act
-        test.Agent.Provider.RaiseConfigurationChanged();
+        test.Provider.RaiseConfigurationChanged();
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
@@ -159,7 +160,7 @@ public class LlmAgentBackendTests
 
         // Assert
         Assert.False(File.Exists(sessionPath));
-        Assert.Equal(0, test.Agent.ResetCount);
+        Assert.Equal(0, test.Provider.ResetCount);
         Assert.Contains(test.Agent.Timeline.Entries, entry => entry is { Kind: AgentTimelineEntryKind.Divider, Text: "New conversation" });
     }
 
@@ -174,20 +175,20 @@ public class LlmAgentBackendTests
         await test.Agent.NewConversationAsync(CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, test.Agent.ResetCount);
+        Assert.Equal(1, test.Provider.ResetCount);
     }
 
     [Fact]
     public async Task WhenATurnRuns_ThenItsRequestCarriesTheToolBudgetAndModelRoundLimit()
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.MaxToolCallsPerTurn = 7);
+        await using var test = await StartAsync((agent, _) => agent.MaxToolCallsPerTurn = 7);
 
         // Act
         await test.RunNowAndWaitAsync();
 
         // Assert
-        var request = Assert.Single(test.Agent.Requests);
+        var request = Assert.Single(test.Provider.Requests);
         Assert.Equal(7, request.MaxToolCallsPerTurn);
         Assert.Equal(17, request.ModelRoundLimit);
     }
@@ -200,10 +201,10 @@ public class LlmAgentBackendTests
         var creating = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finishCreating = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var test = await StartAsync(
-            agent =>
+            (agent, provider) =>
             {
                 agent.TurnTimeout = TimeSpan.FromMinutes(5);
-                agent.Provider.CreatingBackendHandler = async (_, _) =>
+                provider.CreatingBackendHandler = async (_, _) =>
                 {
                     creating.TrySetResult();
                     await finishCreating.Task;
@@ -229,7 +230,7 @@ public class LlmAgentBackendTests
     {
         // Arrange
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var test = await StartAsync(agent => agent.Handler = async (_, _, _) =>
+        await using var test = await StartAsync((agent, provider) => provider.Handler = async (_, _, _) =>
         {
             // Ignores cancellation, so the first run outlives its stop.
             await release.Task;
@@ -244,7 +245,7 @@ public class LlmAgentBackendTests
         release.SetResult();
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
         await test.RunNowAndWaitAsync();
-        var createdAfterRestart = test.Agent.Provider.CreatedBackendCount;
+        var createdAfterRestart = test.Provider.CreatedBackendCount;
 
         // Act
         await staleRun;
@@ -252,10 +253,158 @@ public class LlmAgentBackendTests
 
         // Assert
         Assert.Equal(2, createdAfterRestart);
-        Assert.Equal(createdAfterRestart, test.Agent.Provider.CreatedBackendCount);
+        Assert.Equal(createdAfterRestart, test.Provider.CreatedBackendCount);
     }
 
-    private static async Task StopWithoutWaitingAsync(LlmAgentBase agent)
+    [Fact]
+    public async Task WhenTheProviderPathIsEmpty_ThenTheTurnFailsAsAConfigurationFailure()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = null);
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Assert
+        Assert.Equal("Set the provider of the agent.", test.Agent.StatusMessage);
+        Assert.Equal(0, test.Provider.CreatedBackendCount);
+    }
+
+    [Fact]
+    public async Task WhenNothingIsAtTheProviderPath_ThenTheTurnFailsWithThePath()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = "/Missing");
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Assert
+        Assert.Equal("No provider at /Missing.", test.Agent.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheProviderPathIsNotAProvider_ThenTheTurnFailsWithThePath()
+    {
+        // Arrange: the root is a subject but not a provider.
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = "/");
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Assert
+        Assert.Equal("/ is not an LLM provider.", test.Agent.StatusMessage);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("/Missing", false)]
+    [InlineData("/", false)]
+    [InlineData(AgentTestContext.ProviderPath, true)]
+    public async Task WhenTheProviderIsRequested_ThenOnlyAPathOfAProviderReturnsIt(string? providerPath, bool expectsProvider)
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = providerPath);
+
+        // Act
+        var provider = test.Agent.GetProvider();
+
+        // Assert
+        Assert.Equal(expectsProvider ? test.Provider : null, provider);
+    }
+
+    [Fact]
+    public async Task WhenTheProviderIsReplacedByAnotherInstanceOfTheSameKind_ThenANewBackendKeepsTheSession()
+    {
+        // Arrange
+        await using var test = await StartAsync();
+        await test.RunNowAndWaitAsync();
+        var sessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        await WriteDataFileAsync(sessionPath);
+        var replacement = new FakeProvider();
+
+        // Act
+        test.Root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = test.Agent, ["Provider"] = replacement };
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Equal(1, replacement.CreatedBackendCount);
+        Assert.Single(replacement.Requests);
+        Assert.Single(test.Provider.Requests);
+        Assert.True(File.Exists(sessionPath));
+        Assert.DoesNotContain(test.Agent.Timeline.Entries, entry => entry is { Text: "Provider changed" });
+    }
+
+    [Fact]
+    public async Task WhenTheProviderChangesToAnotherKind_ThenTheSessionResetsWithADivider()
+    {
+        // Arrange
+        await using var test = await StartAsync();
+        await test.RunNowAndWaitAsync();
+        var oldSessionPath = test.GetDataFilePath(AgentStorage.GetSessionSuffix("fake"));
+        await WriteDataFileAsync(oldSessionPath);
+        var other = new FakeProvider { SessionKind = "other" };
+
+        // Act
+        test.Root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = test.Agent, ["Provider"] = other };
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.False(File.Exists(oldSessionPath));
+        Assert.Contains(test.Agent.Timeline.Entries, entry => entry is { Kind: AgentTimelineEntryKind.Divider, Text: "Provider changed" });
+    }
+
+    [Fact]
+    public async Task WhenTheProviderPathStopsResolving_ThenTheAgentUnsubscribesFromTheOldProvider()
+    {
+        // Arrange
+        await using var test = await StartAsync();
+        await test.RunNowAndWaitAsync();
+        var oldProvider = test.Provider;
+        test.Agent.ProviderPath = "/Missing";
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Act
+        oldProvider.RaiseConfigurationChanged();
+
+        // Assert: the old provider's event no longer lifts the pause.
+        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheAgentSetsNoModel_ThenTheRequestHasNoModelForTheBackendToDefault()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.Model = null);
+        test.Provider.Model = "provider-model";
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Null(Assert.Single(test.Provider.Requests).Model);
+    }
+
+    [Fact]
+    public async Task WhenTheProviderSupportsWebSearch_ThenAnAllowedWebSearchIsInTheTurnRequest()
+    {
+        // Arrange
+        await using var test = await StartAsync(
+            (agent, _) => agent.AllowedTools = [.. agent.AllowedTools, AgentBackendTool.WebSearch.Name]);
+        test.Provider.SupportedBackendTools = [AgentBackendTool.WebSearch];
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Contains(AgentBackendTool.WebSearch.Name, Assert.Single(test.Provider.Requests).BackendTools);
+    }
+
+    private static async Task StopWithoutWaitingAsync(LlmAgent agent)
     {
         using var expired = new CancellationTokenSource();
         await expired.CancelAsync();

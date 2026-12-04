@@ -4,19 +4,19 @@ using Microsoft.Extensions.Logging;
 namespace HomeBlaze.AI.Agents.ClaudeCli;
 
 /// <summary>
-/// The session of one agent with the <c>claude</c> CLI; it reads the CLI path and fallback model from the provider at
-/// each turn.
+/// The session of one agent with the <c>claude</c> CLI; it reads the CLI path, the fallback model and the default model
+/// from the provider at each turn.
 /// </summary>
 public sealed class ClaudeCliBackend : IAgentBackend
 {
-    private readonly ClaudeCliAgent _provider;
+    private readonly ClaudeCliProvider _provider;
     private readonly AgentBackendContext _context;
     private readonly ILogger _logger;
 
     // The agent calls the members of a backend under its turn gate, never concurrently.
     private string? _sessionId;
 
-    public ClaudeCliBackend(ClaudeCliAgent provider, AgentBackendContext context)
+    public ClaudeCliBackend(ClaudeCliProvider provider, AgentBackendContext context)
     {
         _provider = provider;
         _context = context;
@@ -47,6 +47,7 @@ public sealed class ClaudeCliBackend : IAgentBackend
 
         var cliPath = _provider.CliPath;
         var fallbackModel = _provider.FallbackModel;
+        var model = string.IsNullOrWhiteSpace(request.Model) ? _provider.Model : request.Model;
         var workingDirectory = _context.WorkingDirectory;
         Directory.CreateDirectory(workingDirectory);
         using var registration = services.TokenRegistry.Register(request.Tools);
@@ -63,7 +64,7 @@ public sealed class ClaudeCliBackend : IAgentBackend
             var options = new ClaudeCliOptions(
                 systemPromptPath,
                 mcpConfigurationPath,
-                request.Model,
+                string.IsNullOrWhiteSpace(model) ? null : model,
                 request.Effort,
                 fallbackModel,
                 isChat ? _sessionId : null,
@@ -147,3 +148,6 @@ public sealed class ClaudeCliBackend : IAgentBackend
         }
     }
 }
+
+/// <summary>The session file of a <see cref="ClaudeCliBackend"/>.</summary>
+internal sealed record ClaudeCliSessionFile(string SessionId);

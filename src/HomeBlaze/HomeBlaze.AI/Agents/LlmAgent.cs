@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
@@ -11,12 +12,14 @@ using Namotion.Interceptor.Connectors;
 namespace HomeBlaze.AI.Agents;
 
 /// <summary>
-/// Base of the built-in agents: configuration, background triggers, chat, memory, timeline and tool scoping.
-/// Turns run on a backend that the agent's provider creates.
+/// A built-in agent: configuration, background triggers, chat, memory, timeline and tool scoping. Turns run on a
+/// backend that the provider at <see cref="ProviderPath"/> creates.
 /// </summary>
+[Category("AI")]
+[Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
-[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent base coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
+public partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -67,7 +70,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     private string? _storageName;
     private volatile bool _isStorageLoaded;
 
-    protected LlmAgentBase(AgentServices services, ILogger logger)
+    public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
     {
         _services = services;
         _logger = logger;
@@ -84,6 +87,11 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
 
     [Configuration]
     public partial string? Name { get; set; }
+
+    /// <summary>The path of the agent's provider, such as <c>/Providers/ClaudeCli</c>.</summary>
+    [Configuration]
+    [SubjectPath(typeof(ILlmProvider))]
+    public partial string? ProviderPath { get; set; }
 
     [Configuration]
     public partial string? Instructions { get; set; }
@@ -159,7 +167,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     public partial double? SevenDayUsage { get; internal set; }
 
     [Derived]
-    public string? Title => Name ?? GetType().Name;
+    public string? Title => Name ?? "Agent";
 
     public string? IconName => "SmartToy";
 
@@ -204,10 +212,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     public event Action? StateChanged;
 
     /// <summary>The working directory for external processes of this agent.</summary>
-    protected string WorkingDirectory { get; private set; } = Path.Combine(Path.GetTempPath(), "homeblaze-agent-" + Guid.NewGuid().ToString("N"));
-
-    /// <summary>The services shared by agents.</summary>
-    protected AgentServices Services => _services;
+    private string WorkingDirectory { get; set; } = Path.Combine(Path.GetTempPath(), "homeblaze-agent-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>The turn timeout that applies, or null for no limit.</summary>
     public TimeSpan? GetEffectiveTurnTimeout()

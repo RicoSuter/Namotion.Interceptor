@@ -2,37 +2,29 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using System.Text.Json;
 using HomeBlaze.AI.Agents.ClaudeCli;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
 using static HomeBlaze.AI.Tests.Agents.ClaudeCli.FakeClaudeCli;
 
 namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
 
-public class ClaudeCliAgentTests
+public class ClaudeCliProviderTests
 {
     private static readonly Uri Endpoint = new("http://127.0.0.1:5192/mcp/agents");
 
-    private static Task<AgentTestContext<ClaudeCliAgent>> StartAsync(FakeClaudeCli cli, Action<ClaudeCliAgent>? configure = null) =>
-        AgentTestContext<ClaudeCliAgent>.StartAsync(
-            services => new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
-            agent =>
-            {
-                agent.CliPath = cli.ScriptPath;
-                configure?.Invoke(agent);
-            },
-            Endpoint);
+    private static Task<AgentTestContext<ClaudeCliProvider>> StartAsync(FakeClaudeCli cli, Action<LlmAgent>? configure = null) =>
+        AgentTestContext.StartAsync(new ClaudeCliProvider { CliPath = cli.ScriptPath }, configure, options: new() { Endpoint = Endpoint });
 
-    private static string SessionPath(AgentTestContext<ClaudeCliAgent> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("claude-cli"));
+    private static string SessionPath(AgentTestContext<ClaudeCliProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("claude-cli"));
 
-    private static string[] GetTurnFiles(AgentTestContext<ClaudeCliAgent> test)
+    private static string[] GetTurnFiles(AgentTestContext<ClaudeCliProvider> test)
     {
         var directory = test.GetDataFilePath(AgentStorage.WorkingDirectorySuffix);
         return [.. Directory.GetFiles(directory, ".mcp-*"), .. Directory.GetFiles(directory, ".system-prompt-*")];
     }
 
     // A directory at the session path makes reading, replacing and deleting the session file fail.
-    private static void ReplaceSessionFileWithDirectory(AgentTestContext<ClaudeCliAgent> test)
+    private static void ReplaceSessionFileWithDirectory(AgentTestContext<ClaudeCliProvider> test)
     {
         File.Delete(SessionPath(test));
         Directory.CreateDirectory(SessionPath(test));
@@ -217,6 +209,35 @@ public class ClaudeCliAgentTests
     }
 
     [UnixFact]
+    public async Task WhenTheAgentSetsNoModel_ThenTheCliGetsTheModelOfTheProvider()
+    {
+        // Arrange
+        using var cli = FakeClaudeCli.Create("success.jsonl");
+        await using var test = await AgentTestContext.StartAsync(
+            new ClaudeCliProvider { CliPath = cli.ScriptPath, Model = "sonnet" }, options: new() { Endpoint = Endpoint });
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Equal("sonnet", ValueAfter(Assert.Single(cli.Invocations), "--model"));
+    }
+
+    [UnixFact]
+    public async Task WhenNeitherTheAgentNorTheProviderSetsAModel_ThenTheCliGetsNoModelArgument()
+    {
+        // Arrange
+        using var cli = FakeClaudeCli.Create("success.jsonl");
+        await using var test = await StartAsync(cli);
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.DoesNotContain("--model", Assert.Single(cli.Invocations));
+    }
+
+    [UnixFact]
     public async Task WhenRunningInTheBackground_ThenNoSessionIsPersistedAndTheMcpConfigurationCarriesTheToken()
     {
         // Arrange
@@ -278,10 +299,7 @@ public class ClaudeCliAgentTests
     {
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
-        await using var test = await AgentTestContext<ClaudeCliAgent>.StartAsync(
-            services => new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
-            agent => agent.CliPath = cli.ScriptPath,
-            endpoint: null);
+        await using var test = await AgentTestContext.StartAsync(new ClaudeCliProvider { CliPath = cli.ScriptPath }, options: new() { Endpoint = null });
 
         // Act
         test.Agent.RunNow();
@@ -403,11 +421,10 @@ public class ClaudeCliAgentTests
         // Arrange - the weekly Opus limit rejects while the five-hour and seven-day windows still have room. The clock
         // stands before the fixture's reset times, so the pause is in the future.
         using var cli = FakeClaudeCli.Create("usage-limit-opus.jsonl", exitCode: 1);
-        await using var test = await AgentTestContext<ClaudeCliAgent>.StartAsync(
-            services => new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
-            agent => agent.CliPath = cli.ScriptPath,
-            Endpoint,
-            timeProvider: new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero)));
+        await using var test = await AgentTestContext.StartAsync(
+            new ClaudeCliProvider { CliPath = cli.ScriptPath },
+            timeProvider: new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero)),
+            options: new() { Endpoint = Endpoint });
 
         // Act
         test.Agent.RunNow();

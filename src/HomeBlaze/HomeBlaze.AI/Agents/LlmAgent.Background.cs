@@ -7,7 +7,7 @@ using Namotion.Interceptor.Tracking.Change;
 
 namespace HomeBlaze.AI.Agents;
 
-public abstract partial class LlmAgentBase
+public partial class LlmAgent
 {
     private const int RecentResultCount = 5;
 
@@ -25,7 +25,7 @@ public abstract partial class LlmAgentBase
     {
         // Agents never trigger on agent state: two agents watching each other's busy and status
         // properties would otherwise keep triggering each other.
-        if (Volatile.Read(ref _normalizedWatchPaths).Length == 0 || property.Subject is LlmAgentBase)
+        if (Volatile.Read(ref _normalizedWatchPaths).Length == 0 || property.Subject is LlmAgent)
         {
             return false;
         }

@@ -1,14 +1,11 @@
 using System.Runtime.Versioning;
-using System.Text.Json;
 using HomeBlaze.Abstractions;
 using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.ClaudeCli;
-using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
-using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -394,122 +391,6 @@ public class AgentPageTests
     }
 
     [Fact]
-    public async Task WhenEditingAnOpenAiAgent_ThenTheEndpointKeyAndApiAreShownAndSaved()
-    {
-        // Arrange
-        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiAgent>(agent =>
-        {
-            agent.Name = "OpenAI agent";
-            agent.Model = "test-model";
-            agent.Endpoint = "http://127.0.0.1:9/v1";
-            agent.ApiKey = "sk-old-key";
-        });
-        var dialog = await OpenEditDialogAsync(stored.Name);
-        var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
-        await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
-        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
-
-        // Act
-        await endpoint.FillAsync("http://127.0.0.1:10/v1");
-        await Assertions.Expect(dialog).ToContainTextAsync("The stored key is removed because the endpoint changed.");
-        await dialog.GetByLabel("API key", new() { Exact = true }).FillAsync("sk-new-key");
-        await dialog.GetByLabel("API", new() { Exact = true }).ClickAsync();
-        await dialog.Page.GetByRole(AriaRole.Option, new() { Name = "Responses (preview)" }).ClickAsync();
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
-
-        // Assert
-        Assert.Equal("http://127.0.0.1:10/v1", stored.Subject.Endpoint);
-        Assert.Equal("sk-new-key", stored.Subject.ApiKey);
-        Assert.Equal(OpenAiApi.Responses, stored.Subject.Api);
-        var file = await _fixture.ReadFileAsync(stored.FilePath);
-        using var json = JsonDocument.Parse(file);
-        Assert.Equal("http://127.0.0.1:10/v1", json.RootElement.GetProperty("endpoint").GetString());
-        Assert.DoesNotContain("sk-new-key", file);
-        Assert.DoesNotContain("sk-old-key", file);
-    }
-
-    [Fact]
-    public async Task WhenTheEndpointChangesWithoutANewKey_ThenAKeyReferenceMissingFromTheSecretStoreIsDropped()
-    {
-        // Arrange - a reference to a key that the secret store lacks, as after a lost secret store, so the agent has no
-        // key but its file keeps the reference.
-        var root = (FluentStorageContainer)_fixture.ServerServices.GetRequiredService<RootManager>().Root!;
-        var name = $"OpenAiAgent{Guid.NewGuid():N}";
-        var fileName = $"{name}.json";
-        var json = $$"""
-            { "$type": "{{typeof(OpenAiAgent).FullName}}", "name": "OpenAI agent", "model": "test-model", "endpoint": "http://127.0.0.1:9/v1", "apiKey": "$secret:{{Guid.NewGuid():N}}" }
-            """;
-        try
-        {
-            await root.WriteBlobAsync(fileName, System.Text.Encoding.UTF8.GetBytes(json), CancellationToken.None);
-            await _fixture.ReconcileStorageAsync();
-            var agent = (OpenAiAgent)root.Children.Single(pair => pair.Key == name || pair.Key == fileName).Value;
-            Assert.Null(agent.ApiKey);
-
-            var dialog = await OpenEditDialogAsync(name);
-            var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
-            await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
-
-            // Act
-            await endpoint.FillAsync("http://127.0.0.1:10/v1");
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
-
-            // Assert
-            Assert.Equal("http://127.0.0.1:10/v1", agent.Endpoint);
-            Assert.True(string.IsNullOrEmpty(agent.ApiKey));
-            var file = await _fixture.ReadFileAsync(_fixture.GetPagePath(fileName));
-            using var written = JsonDocument.Parse(file);
-            Assert.Equal("http://127.0.0.1:10/v1", written.RootElement.GetProperty("endpoint").GetString());
-            if (written.RootElement.TryGetProperty("apiKey", out var apiKey))
-            {
-                Assert.True(string.IsNullOrEmpty(apiKey.GetString()));
-            }
-
-            Assert.DoesNotContain("$secret:", file);
-        }
-        finally
-        {
-            await _fixture.DeleteStoredSubjectByNameAsync(name);
-            if (File.Exists(_fixture.GetPagePath(fileName)))
-            {
-                await root.DeleteBlobAsync(fileName, CancellationToken.None);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task WhenAnotherFieldOfAnOpenAiAgentChangesWithoutANewKey_ThenTheStoredKeyIsKept()
-    {
-        // Arrange
-        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiAgent>(agent =>
-        {
-            agent.Name = "OpenAI agent";
-            agent.Model = "test-model";
-            agent.Endpoint = "http://127.0.0.1:9/v1";
-            agent.ApiKey = "sk-old-key";
-        });
-        var dialog = await OpenEditDialogAsync(stored.Name);
-        var nameField = dialog.GetByLabel("Name", new() { Exact = true });
-        await Assertions.Expect(nameField).ToHaveValueAsync("OpenAI agent", new() { Timeout = PageLoadTimeout });
-        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
-
-        // Act
-        await nameField.FillAsync("Renamed OpenAI agent");
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
-
-        // Assert
-        Assert.Equal("Renamed OpenAI agent", stored.Subject.Name);
-        Assert.Equal("http://127.0.0.1:9/v1", stored.Subject.Endpoint);
-        Assert.Equal("sk-old-key", stored.Subject.ApiKey);
-        var file = await _fixture.ReadFileAsync(stored.FilePath);
-        Assert.Contains("$secret:", file);
-        Assert.DoesNotContain("sk-old-key", file);
-    }
-
-    [Fact]
     public async Task WhenSendingWithEnterAfterScrollingUpInALongTimeline_ThenTheMessageAndReplyShowAtTheBottom()
     {
         if (OperatingSystem.IsWindows())
@@ -523,7 +404,7 @@ public class AgentPageTests
         var reply = "Reply " + Guid.NewGuid().ToString("N");
         var message = "Message " + Guid.NewGuid().ToString("N");
         var scriptDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
-        var originalCliPath = agent.CliPath;
+        var originalCliPath = GetCliProvider(agent).CliPath;
         try
         {
             var start = DateTimeOffset.UtcNow.AddDays(-1);
@@ -537,7 +418,7 @@ public class AgentPageTests
                 }, CancellationToken.None);
             }
 
-            agent.CliPath = WriteFakeCli(
+            GetCliProvider(agent).CliPath = WriteFakeCli(
                 scriptDirectory, "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\n" + ResultLine(reply) + "\nEOF\n");
 
             await page.ReloadAsync();
@@ -562,7 +443,7 @@ public class AgentPageTests
         }
         finally
         {
-            agent.CliPath = originalCliPath;
+            GetCliProvider(agent).CliPath = originalCliPath;
             DeleteAgentData(resolver, agent);
             Directory.Delete(scriptDirectory, recursive: true);
         }
@@ -581,7 +462,7 @@ public class AgentPageTests
         // the timeline stays hidden until the first interactive render.
         await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
         var table = page.GetByTestId("agent-memory");
 
         try
@@ -711,7 +592,7 @@ public class AgentPageTests
     /// Opens the page of an agent that a test seeds with timeline entries, once the agent has loaded its storage, which
     /// would replace entries appended before.
     /// </summary>
-    private async Task<(IPage Page, SubjectPathResolver Resolver, ClaudeCliAgent Agent)> OpenSeededAgentPageAsync(string agentPath)
+    private async Task<(IPage Page, SubjectPathResolver Resolver, LlmAgent Agent)> OpenSeededAgentPageAsync(string agentPath)
     {
         var page = await _fixture.CreatePageAsync();
         await page.GotoAsync($"{_fixture.ServerAddress}pages/{agentPath}");
@@ -719,7 +600,7 @@ public class AgentPageTests
             new Regex("Idle|Unavailable|Error"), new() { Timeout = PageLoadTimeout });
 
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical));
         return (page, resolver, agent);
     }
 
@@ -820,9 +701,9 @@ public class AgentPageTests
             await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
 
             var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-            var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
-            var originalCliPath = agent.CliPath;
-            agent.CliPath = scriptPath;
+            var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+            var originalCliPath = GetCliProvider(agent).CliPath;
+            GetCliProvider(agent).CliPath = scriptPath;
             try
             {
                 await input.FillAsync("Hello?");
@@ -834,7 +715,7 @@ public class AgentPageTests
             }
             finally
             {
-                agent.CliPath = originalCliPath;
+                GetCliProvider(agent).CliPath = originalCliPath;
                 DeleteAgentData(resolver, agent);
             }
         }
@@ -844,11 +725,14 @@ public class AgentPageTests
         }
     }
 
+    /// <summary>The Claude CLI provider of a seeded agent, whose CLI path the test may change.</summary>
+    private static ClaudeCliProvider GetCliProvider(LlmAgent agent) => Assert.IsType<ClaudeCliProvider>(agent.GetProvider());
+
     /// <summary>
     /// Deletes the timeline, session, memory and working directory the agent keeps in the data directory of the
     /// host, which is the output folder of this project.
     /// </summary>
-    private static void DeleteAgentData(SubjectPathResolver resolver, ClaudeCliAgent agent)
+    private static void DeleteAgentData(SubjectPathResolver resolver, LlmAgent agent)
     {
         var agentDirectory = Path.Combine(AppContext.BaseDirectory, "Agents");
         var path = resolver.GetPath(agent, PathStyle.Canonical);

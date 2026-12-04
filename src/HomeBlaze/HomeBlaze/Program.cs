@@ -1,6 +1,5 @@
 using HomeBlaze.AI;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
 using HomeBlaze.Components;
@@ -169,7 +168,7 @@ typeProvider
     .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
-    .AddAssembly(typeof(ClaudeCliAgent).Assembly)                                           // HomeBlaze.AI
+    .AddAssembly(typeof(LlmAgent).Assembly)                                                 // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly);                           // HomeBlaze.AI.Blazor
 
 // Register HomeBlaze.Plugins subject types

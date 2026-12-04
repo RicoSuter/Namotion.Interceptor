@@ -2,7 +2,6 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.ClaudeCli;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -13,11 +12,11 @@ namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
 /// small amount of the local subscription.
 /// </summary>
 [Trait("Category", "Integration")]
-public class ClaudeCliAgentIntegrationTests
+public class ClaudeCliProviderIntegrationTests
 {
     private readonly ITestOutputHelper _output;
 
-    public ClaudeCliAgentIntegrationTests(ITestOutputHelper output)
+    public ClaudeCliProviderIntegrationTests(ITestOutputHelper output)
     {
         _output = output;
     }
@@ -35,16 +34,15 @@ public class ClaudeCliAgentIntegrationTests
         await host.StartAsync();
         var endpoint = host.Services.GetRequiredService<IAgentEndpointAddress>().GetAgentEndpoint();
 
-        await using var test = await AgentTestContext<ClaudeCliAgent>.StartAsync(
-            services => new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
+        await using var test = await AgentTestContext.StartAsync(
+            new ClaudeCliProvider(),
             agent =>
             {
                 agent.Model = "sonnet";
                 agent.AllowedTools = ["get_property"];
                 agent.Instructions = "Answer with the numeric value only.";
             },
-            endpoint,
-            registry);
+            options: new() { Endpoint = endpoint, TokenRegistry = registry });
         test.Root.Temperature = 21.5m;
 
         // Act

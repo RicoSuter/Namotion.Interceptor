@@ -6,7 +6,7 @@ using Namotion.Interceptor.Mcp;
 
 namespace HomeBlaze.AI.Agents;
 
-public abstract partial class LlmAgentBase
+public partial class LlmAgent
 {
     private static readonly TimeSpan RunningToolCallTimeout = TimeSpan.FromSeconds(5);
 

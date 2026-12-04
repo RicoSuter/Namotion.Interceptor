@@ -228,20 +228,6 @@ namespace HomeBlaze.AI.Agents
         public long InputTokens { get; init; }
         public long OutputTokens { get; init; }
     }
-    [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public abstract class ChatClientAgentBase : HomeBlaze.AI.Agents.LlmAgentBase, HomeBlaze.AI.Agents.ILlmProvider, Namotion.Interceptor.IInterceptorSubject
-    {
-        protected ChatClientAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger) { }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public int HistoryTokenBudget { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public int MaxTokens { get; set; }
-        public bool RequiresModel { get; }
-        public string SessionKind { get; }
-        public abstract System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        public abstract System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken);
-    }
     public abstract class ChatClientBackend : HomeBlaze.AI.Agents.IAgentBackend
     {
         protected ChatClientBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
@@ -293,7 +279,10 @@ namespace HomeBlaze.AI.Agents
         System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken);
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public abstract class LlmAgentBase : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compa" +
+        "tible endpoint or the Claude CLI.")]
+    public class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string AnsweringStatusMessage = "Answering";
         public const string BackgroundRunStatusMessage = "Running";
@@ -301,7 +290,7 @@ namespace HomeBlaze.AI.Agents
         public const string NotRunningText = "The agent is not running.";
         public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
         public static readonly System.TimeSpan MaximumTurnTimeout;
-        protected LlmAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger) { }
+        public LlmAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.LlmAgent> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string[] AllowedTools { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -337,9 +326,11 @@ namespace HomeBlaze.AI.Agents
         public string? Name { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.TimeSpan? PollInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.AI.Agents.ILlmProvider))]
+        public string? ProviderPath { get; set; }
         [HomeBlaze.Abstractions.Attributes.State("Background Runs", Position=7)]
         public int RunCount { get; }
-        protected HomeBlaze.AI.Agents.AgentServices Services { get; }
         [HomeBlaze.Abstractions.Attributes.State("Usage (7 days)", Position=9)]
         public double? SevenDayUsage { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=1)]
@@ -354,7 +345,6 @@ namespace HomeBlaze.AI.Agents
         public System.TimeSpan TurnTimeout { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string[] WatchPaths { get; set; }
-        protected string WorkingDirectory { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public event System.Action? StateChanged;
@@ -364,6 +354,7 @@ namespace HomeBlaze.AI.Agents
         public System.TimeSpan? GetEffectiveTurnTimeout() { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        public HomeBlaze.AI.Agents.ILlmProvider? GetProvider() { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="RestartAlt", Position=2, RequiresConfirmation=true, Title="New Conversation")]
         public System.Threading.Tasks.Task NewConversationAsync(System.Threading.CancellationToken cancellationToken) { }
@@ -376,22 +367,9 @@ namespace HomeBlaze.AI.Agents
 }
 namespace HomeBlaze.AI.Agents.Anthropic
 {
-    [Namotion.Interceptor.Attributes.InterceptorSubject]
-    [System.ComponentModel.Category("AI")]
-    [System.ComponentModel.Description("AI agent using the Anthropic API with an API key.")]
-    public class AnthropicAgent : HomeBlaze.AI.Agents.ChatClientAgentBase, Namotion.Interceptor.IInterceptorSubject
-    {
-        public AnthropicAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.Anthropic.AnthropicAgent> logger) { }
-        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
-        public string? ApiKey { get; set; }
-        public override System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        protected virtual HomeBlaze.AI.Agents.Anthropic.AnthropicBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
-        public override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
-    }
     public class AnthropicBackend : HomeBlaze.AI.Agents.ChatClientBackend
     {
-        public AnthropicBackend(HomeBlaze.AI.Agents.Anthropic.AnthropicAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public AnthropicBackend(HomeBlaze.AI.Agents.Anthropic.AnthropicProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
         protected virtual System.Net.Http.HttpClient HttpClient { get; }
         protected override string ProviderName { get; }
         protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
@@ -402,57 +380,88 @@ namespace HomeBlaze.AI.Agents.Anthropic
         protected override string Redact(string message) { }
         protected override Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
     }
-}
-namespace HomeBlaze.AI.Agents.ClaudeCli
-{
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("AI")]
-    [System.ComponentModel.Description("AI agent running on your Claude subscription through the locally installed claude" +
-        " CLI.")]
-    public class ClaudeCliAgent : HomeBlaze.AI.Agents.LlmAgentBase, HomeBlaze.AI.Agents.ILlmProvider, Namotion.Interceptor.IInterceptorSubject
+    [System.ComponentModel.Description("LLM provider for the Anthropic API with an API key.")]
+    public class AnthropicProvider : HomeBlaze.AI.Agents.ILlmProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public ClaudeCliAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent> logger) { }
+        public AnthropicProvider() { }
+        public AnthropicProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        public string CliPath { get; set; }
+        public int HistoryTokenBudget { get; set; }
+        public string? IconName { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        public string? FallbackModel { get; set; }
+        public int MaxTokens { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Model { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; set; }
         public bool RequiresModel { get; }
         public string SessionKind { get; }
         public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.Action? ConfigurationChanged;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected virtual HomeBlaze.AI.Agents.Anthropic.AnthropicBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
         public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
+}
+namespace HomeBlaze.AI.Agents.ClaudeCli
+{
     public sealed class ClaudeCliBackend : HomeBlaze.AI.Agents.IAgentBackend
     {
-        public ClaudeCliBackend(HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public ClaudeCliBackend(HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
         public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
     }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("LLM provider running on your Claude subscription through the locally installed cl" +
+        "aude CLI.")]
+    public class ClaudeCliProvider : HomeBlaze.AI.Agents.ILlmProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public ClaudeCliProvider() { }
+        public ClaudeCliProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string CliPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? FallbackModel { get; set; }
+        public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Model { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; set; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.Action? ConfigurationChanged;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
 }
 namespace HomeBlaze.AI.Agents.OpenAi
 {
-    [Namotion.Interceptor.Attributes.InterceptorSubject]
-    [System.ComponentModel.Category("AI")]
-    [System.ComponentModel.Description("AI agent using an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local serv" +
-        "er such as Ollama.")]
-    public class OpenAiAgent : HomeBlaze.AI.Agents.ChatClientAgentBase, Namotion.Interceptor.IInterceptorSubject
-    {
-        public const string DefaultEndpoint = "https://api.openai.com/v1";
-        public OpenAiAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.OpenAi.OpenAiAgent> logger) { }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public HomeBlaze.AI.Agents.OpenAi.OpenAiApi Api { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
-        public string? ApiKey { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public string? Endpoint { get; set; }
-        public override System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
-        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        protected virtual HomeBlaze.AI.Agents.OpenAi.OpenAiBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
-        public override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
-        public static bool IsValidEndpoint(string? endpoint) { }
-    }
     public enum OpenAiApi
     {
         ChatCompletions = 0,
@@ -460,7 +469,7 @@ namespace HomeBlaze.AI.Agents.OpenAi
     }
     public class OpenAiBackend : HomeBlaze.AI.Agents.ChatClientBackend
     {
-        public OpenAiBackend(HomeBlaze.AI.Agents.OpenAi.OpenAiAgent provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public OpenAiBackend(HomeBlaze.AI.Agents.OpenAi.OpenAiProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
         protected virtual System.Net.Http.HttpClient HttpClient { get; }
         protected override string ProviderName { get; }
         protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
@@ -471,6 +480,48 @@ namespace HomeBlaze.AI.Agents.OpenAi
         protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
         protected override HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration() { }
         protected override string Redact(string message) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("LLM provider for an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local se" +
+        "rver such as Ollama.")]
+    public class OpenAiProvider : HomeBlaze.AI.Agents.ILlmProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public const string DefaultEndpoint = "https://api.openai.com/v1";
+        public OpenAiProvider() { }
+        public OpenAiProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.AI.Agents.OpenAi.OpenAiApi Api { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Endpoint { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int HistoryTokenBudget { get; set; }
+        public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int MaxTokens { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Model { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; set; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.Action? ConfigurationChanged;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected virtual HomeBlaze.AI.Agents.OpenAi.OpenAiBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public static bool IsValidEndpoint(string? endpoint) { }
     }
 }
 namespace HomeBlaze.AI.Mcp

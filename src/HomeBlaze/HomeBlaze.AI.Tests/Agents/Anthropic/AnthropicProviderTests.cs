@@ -7,20 +7,14 @@ using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Tests.Agents.ClaudeCli;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents.Anthropic;
 
-// A plain subclass, like FakeAgent: no intercepted properties of its own.
-public class TestableAnthropicAgent : AnthropicAgent
+// A plain subclass: no intercepted properties of its own.
+public class TestableAnthropicProvider : AnthropicProvider
 {
-    public TestableAnthropicAgent(AgentServices services, ILogger<AnthropicAgent>? logger = null)
-        : base(services, logger ?? NullLogger<AnthropicAgent>.Instance)
-    {
-    }
-
     public ScriptedChatClient Client { get; } = new();
 
     /// <summary>When set, turns use the production Anthropic client over this handler instead of <see cref="Client"/>.</summary>
@@ -31,15 +25,15 @@ public class TestableAnthropicAgent : AnthropicAgent
     protected override AnthropicBackend CreateBackend(AgentBackendContext context) => new TestableAnthropicBackend(this, context);
 }
 
-public class TestableAnthropicBackend(TestableAnthropicAgent agent, AgentBackendContext context) : AnthropicBackend(agent, context)
+public class TestableAnthropicBackend(TestableAnthropicProvider provider, AgentBackendContext context) : AnthropicBackend(provider, context)
 {
     protected override HttpClient HttpClient =>
-        agent.HttpHandler is { } handler ? new HttpClient(handler, disposeHandler: false) : base.HttpClient;
+        provider.HttpHandler is { } handler ? new HttpClient(handler, disposeHandler: false) : base.HttpClient;
 
     protected override IChatClient CreateChatClient(string apiKey)
     {
-        agent.CreatedClientCount++;
-        return agent.HttpHandler is null ? agent.Client : base.CreateChatClient(apiKey);
+        provider.CreatedClientCount++;
+        return provider.HttpHandler is null ? provider.Client : base.CreateChatClient(apiKey);
     }
 }
 
@@ -83,21 +77,26 @@ public sealed class ScriptedChatClient : IChatClient
     }
 }
 
-public class AnthropicAgentTests
+public class AnthropicProviderTests
 {
     internal const string ApiKey = "sk-ant-test-key-1234";
 
-    internal static Task<AgentTestContext<TestableAnthropicAgent>> StartAsync(Action<TestableAnthropicAgent>? configure = null) =>
-        AgentTestContext<TestableAnthropicAgent>.StartAsync(
-            services => new TestableAnthropicAgent(services),
+    internal static Task<AgentTestContext<TestableAnthropicProvider>> StartAsync(
+        Action<LlmAgent, TestableAnthropicProvider>? configure = null, ILogger<LlmAgent>? logger = null, TimeProvider? timeProvider = null)
+    {
+        var provider = new TestableAnthropicProvider { ApiKey = ApiKey };
+        return AgentTestContext.StartAsync(
+            provider,
             agent =>
             {
-                agent.ApiKey = ApiKey;
                 agent.Model = "claude-sonnet-5";
-                configure?.Invoke(agent);
-            });
+                configure?.Invoke(agent, provider);
+            },
+            timeProvider,
+            new AgentTestOptions { Logger = logger });
+    }
 
-    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"));
+    internal static string SessionPath(AgentTestContext<TestableAnthropicProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"));
 
     internal static ChatResponseUpdate Usage(long inputTokens) =>
         new(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = 10 })]);
@@ -113,7 +112,7 @@ public class AnthropicAgentTests
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        var second = test.Agent.Client.Requests[1];
+        var second = test.Provider.Client.Requests[1];
         Assert.Equal(ChatRole.System, second[0].Role);
         Assert.Contains(second, message => message.Text == "first");
         Assert.Contains(second, message => message.Role == ChatRole.Assistant && message.Text == "Hello world");
@@ -133,7 +132,7 @@ public class AnthropicAgentTests
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        Assert.Contains(test.Agent.Client.Requests[1], message => message.Text == "first");
+        Assert.Contains(test.Provider.Client.Requests[1], message => message.Text == "first");
     }
 
     [Fact]
@@ -150,7 +149,7 @@ public class AnthropicAgentTests
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, test.Agent.Client.Requests[0].Count);
+        Assert.Equal(2, test.Provider.Client.Requests[0].Count);
         Assert.Equal("Hello world", test.Agent.Timeline.Entries[^1].Text);
     }
 
@@ -166,7 +165,7 @@ public class AnthropicAgentTests
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        var second = test.Agent.Client.Requests[1];
+        var second = test.Provider.Client.Requests[1];
         Assert.Equal(2, second.Count);
         Assert.DoesNotContain(second, message => message.Text == "first");
     }
@@ -175,10 +174,10 @@ public class AnthropicAgentTests
     public async Task WhenTheModelCallsATool_ThenTheToolRunsAndTheCallIsRecorded()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
             agent.AllowedTools = ["get_property"];
-            agent.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
+            provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
                 ? [new ChatResponseUpdate(ChatRole.Assistant, "It is 21.5.")]
                 : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })])];
         });
@@ -195,10 +194,10 @@ public class AnthropicAgentTests
         Assert.Contains("21.5", call.ResultPreview);
     }
 
-    private static void RespondWithTextToolCallAndText(TestableAnthropicAgent agent, string before, string after)
+    private static void RespondWithTextToolCallAndText(LlmAgent agent, TestableAnthropicProvider provider, string before, string after)
     {
         agent.AllowedTools = ["get_property"];
-        agent.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
+        provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
             ? [new ChatResponseUpdate(ChatRole.Assistant, after)]
             :
             [
@@ -214,7 +213,7 @@ public class AnthropicAgentTests
         string finalText, bool expectedIsQuiet, string? expectedLastAnalysis)
     {
         // Arrange
-        await using var test = await StartAsync(agent => RespondWithTextToolCallAndText(agent, "Let me check the temperature.", finalText));
+        await using var test = await StartAsync((agent, provider) => RespondWithTextToolCallAndText(agent, provider, "Let me check the temperature.", finalText));
 
         // Act
         await test.RunNowAndWaitAsync();
@@ -230,7 +229,7 @@ public class AnthropicAgentTests
     public async Task WhenAChatAnswerHasTextAroundAToolCall_ThenTheEntryKeepsTheWholeStreamedAnswer()
     {
         // Arrange
-        await using var test = await StartAsync(agent => RespondWithTextToolCallAndText(agent, "Checking the sensors.", "Both logged."));
+        await using var test = await StartAsync((agent, provider) => RespondWithTextToolCallAndText(agent, provider, "Checking the sensors.", "Both logged."));
         var streamed = string.Empty;
         test.Agent.StateChanged += () =>
         {
@@ -270,9 +269,9 @@ public class AnthropicAgentTests
                 BlockStop(3),
                 MessageDelta("end_turn"),
                 """{"type":"message_stop"}"""));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
         });
 
@@ -291,7 +290,7 @@ public class AnthropicAgentTests
     public async Task WhenNoApiKeyIsSet_ThenTheAgentIsUnavailable()
     {
         // Arrange
-        await using var test = await StartAsync(agent => agent.ApiKey = null);
+        await using var test = await StartAsync((agent, provider) => provider.ApiKey = null);
 
         // Act
         test.Agent.RunNow();
@@ -299,6 +298,41 @@ public class AnthropicAgentTests
 
         // Assert
         Assert.Contains("API key", test.Agent.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheAgentSetsNoModel_ThenTheRequestUsesTheModelOfTheProvider()
+    {
+        // Arrange
+        var handler = new AnthropicStubHandler(HttpStatusCode.InternalServerError, AnthropicStubHandler.ErrorBody("api_error", "failed"));
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.Model = null;
+            provider.Model = "m";
+            provider.HttpHandler = handler;
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        var body = JsonDocument.Parse(Assert.Single(handler.Requests).Body).RootElement;
+        Assert.Equal("m", body.GetProperty("model").GetString());
+    }
+
+    [Fact]
+    public async Task WhenNeitherTheAgentNorTheProviderSetsAModel_ThenTheAgentIsUnavailable()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.Model = null);
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Assert
+        Assert.Equal("Set the model of the agent or a default model on its provider.", test.Agent.StatusMessage);
+        Assert.Empty(test.Provider.Client.Requests);
     }
 
     [Fact]
@@ -312,7 +346,7 @@ public class AnthropicAgentTests
         await test.Agent.SendMessageAsync("chat", CancellationToken.None);
 
         // Assert
-        var chat = test.Agent.Client.Requests[1];
+        var chat = test.Provider.Client.Requests[1];
         Assert.Equal(2, chat.Count);
         Assert.Contains("Background findings", chat[1].Text);
         Assert.DoesNotContain(chat, message => message.Text.Contains("Trigger:", StringComparison.Ordinal));
@@ -328,7 +362,7 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = new AnthropicStubHandler(statusCode, AnthropicStubHandler.ErrorBody(errorType, $"Request with key {ApiKey} failed"));
-        await using var test = await StartAsync(agent => agent.HttpHandler = handler);
+        await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -350,10 +384,10 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = new AnthropicStubHandler(HttpStatusCode.InternalServerError, AnthropicStubHandler.ErrorBody("api_error", "failed"));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
-            agent.MaxTokens = 3000;
+            provider.HttpHandler = handler;
+            provider.MaxTokens = 3000;
         });
 
         // Act
@@ -371,16 +405,16 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = new AnthropicStubHandler(HttpStatusCode.InternalServerError, AnthropicStubHandler.ErrorBody("api_error", "failed"));
-        await using var test = await StartAsync(agent => agent.HttpHandler = handler);
+        await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
         await test.Agent.SendMessageAsync("first", CancellationToken.None);
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Act
-        test.Agent.ApiKey = "sk-ant-other-key";
+        test.Provider.ApiKey = "sk-ant-other-key";
         await test.Agent.SendMessageAsync("third", CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, test.Agent.CreatedClientCount);
+        Assert.Equal(2, test.Provider.CreatedClientCount);
         Assert.Equal([ApiKey, ApiKey, "sk-ant-other-key"], handler.Requests.Select(request => request.ApiKeyHeader));
     }
 
@@ -389,19 +423,19 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = new AnthropicStubHandler(HttpStatusCode.InternalServerError, AnthropicStubHandler.ErrorBody("api_error", "failed"));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
-            agent.MaxTokens = 3000;
+            provider.HttpHandler = handler;
+            provider.MaxTokens = 3000;
         });
         await test.Agent.SendMessageAsync("first", CancellationToken.None);
 
         // Act
-        test.Agent.MaxTokens = 5000;
+        test.Provider.MaxTokens = 5000;
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, test.Agent.CreatedClientCount);
+        Assert.Equal(1, test.Provider.CreatedClientCount);
         Assert.Equal(
             [3000, 5000],
             handler.Requests.Select(request => JsonDocument.Parse(request.Body).RootElement.GetProperty("max_tokens").GetInt32()));
@@ -412,7 +446,7 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = new AnthropicStubHandler(HttpStatusCode.BadRequest, AnthropicStubHandler.ErrorBody("invalid_request_error", "prompt is too long: 210000 tokens > 200000 maximum"));
-        await using var test = await StartAsync(agent => agent.HttpHandler = handler);
+        await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -432,7 +466,7 @@ public class AnthropicAgentTests
             HttpStatusCode.OK,
             "event: error\ndata: " + AnthropicStubHandler.ErrorBody("overloaded_error", "Overloaded") + "\n\n",
             "text/event-stream");
-        await using var test = await StartAsync(agent => agent.HttpHandler = handler);
+        await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -467,9 +501,9 @@ public class AnthropicAgentTests
                 MessageDelta("tool_use"),
                 """{"type":"message_stop"}"""),
             TextAnswerStream("msg_2", "The SDK is 10."));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["get_property", "web_search", "web_fetch"];
         });
 
@@ -521,9 +555,9 @@ public class AnthropicAgentTests
                 MessageDelta("pause_turn"),
                 """{"type":"message_stop"}"""),
             TextAnswerStream("msg_2", "No results."));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
         });
 
@@ -558,9 +592,9 @@ public class AnthropicAgentTests
                 BlockStop(1),
                 MessageDelta("pause_turn"),
                 """{"type":"message_stop"}"""));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
         });
 
@@ -596,9 +630,9 @@ public class AnthropicAgentTests
                 BlockStop(1),
                 MessageDelta("end_turn"),
                 """{"type":"message_stop"}"""));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
         });
 
@@ -632,9 +666,9 @@ public class AnthropicAgentTests
                 BlockStop(0),
                 MessageDelta("pause_turn"),
                 """{"type":"message_stop"}"""));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
         });
 
@@ -679,9 +713,9 @@ public class AnthropicAgentTests
                 MessageDelta("tool_use"),
                 """{"type":"message_stop"}"""),
             TextAnswerStream("msg_3", "Done."));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["get_property", "web_search"];
         });
 
@@ -707,8 +741,8 @@ public class AnthropicAgentTests
     public async Task WhenTheClientFailsUnexpectedly_ThenTheErrorDoesNotShowTheKey()
     {
         // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Client.Respond = (_, _) => throw new InvalidOperationException($"Unexpected state of request with key {ApiKey}"));
+        await using var test = await StartAsync((agent, provider) =>
+            provider.Client.Respond = (_, _) => throw new InvalidOperationException($"Unexpected state of request with key {ApiKey}"));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -725,15 +759,10 @@ public class AnthropicAgentTests
     public async Task WhenTheClientFailsUnexpectedly_ThenTheErrorIsLoggedWithItsTypeButWithoutTheKey()
     {
         // Arrange
-        var logger = new RecordingLogger<AnthropicAgent>();
-        await using var test = await AgentTestContext<TestableAnthropicAgent>.StartAsync(
-            services => new TestableAnthropicAgent(services, logger),
-            agent =>
-            {
-                agent.ApiKey = ApiKey;
-                agent.Model = "claude-sonnet-5";
-                agent.Client.Respond = (_, _) => throw new InvalidOperationException($"Unexpected state of request with key {ApiKey}");
-            });
+        var logger = new RecordingLogger<LlmAgent>();
+        await using var test = await StartAsync(
+            (_, provider) => provider.Client.Respond = (_, _) => throw new InvalidOperationException($"Unexpected state of request with key {ApiKey}"),
+            logger);
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -753,19 +782,14 @@ public class AnthropicAgentTests
     public async Task WhenTheClientFailsWithAWrappedException_ThenTheInnerExceptionsAreLoggedWithoutTheKey()
     {
         // Arrange
-        var logger = new RecordingLogger<AnthropicAgent>();
-        await using var test = await AgentTestContext<TestableAnthropicAgent>.StartAsync(
-            services => new TestableAnthropicAgent(services, logger),
-            agent =>
-            {
-                agent.ApiKey = ApiKey;
-                agent.Model = "claude-sonnet-5";
-                agent.Client.Respond = (_, _) => throw new InvalidOperationException(
-                    "Outer failure",
-                    new AggregateException(
-                        new TimeoutException("first inner failure"),
-                        new IOException($"second inner failure with key {ApiKey}")));
-            });
+        var logger = new RecordingLogger<LlmAgent>();
+        await using var test = await StartAsync(
+            (_, provider) => provider.Client.Respond = (_, _) => throw new InvalidOperationException(
+                "Outer failure",
+                new AggregateException(
+                    new TimeoutException("first inner failure"),
+                    new IOException($"second inner failure with key {ApiKey}"))),
+            logger);
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
@@ -801,9 +825,9 @@ public class AnthropicAgentTests
                 MessageDelta("tool_use"),
                 """{"type":"message_stop"}"""),
             TextAnswerStream("msg_2", "The page is unavailable."));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["get_property", "web_fetch"];
         });
 
@@ -829,9 +853,9 @@ public class AnthropicAgentTests
     {
         // Arrange - the first response searches once and calls get_property.
         var handler = CreateSearchThenGetPropertyHandler();
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["get_property", "web_search", "web_fetch"];
             agent.MaxToolCallsPerTurn = 5;
         });
@@ -849,9 +873,9 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = CreateSearchThenGetPropertyHandler();
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["get_property", "web_search"];
             agent.MaxToolCallsPerTurn = 1;
         });
@@ -872,9 +896,9 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = AnthropicStubHandler.EventStreams(TextAnswerStream("msg_1", "Hi."));
-        await using var test = await StartAsync(agent =>
+        await using var test = await StartAsync((agent, provider) =>
         {
-            agent.HttpHandler = handler;
+            provider.HttpHandler = handler;
             agent.AllowedTools = ["web_search"];
             agent.MaxToolCallsPerTurn = 0;
         });
@@ -906,7 +930,7 @@ public class AnthropicAgentTests
     {
         // Arrange
         var handler = AnthropicStubHandler.EventStreams(TextAnswerStream("msg_1", "Hi."));
-        await using var test = await StartAsync(agent => agent.HttpHandler = handler);
+        await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
         await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
@@ -965,7 +989,7 @@ public class AnthropicAgentTests
 }
 
 [Collection(ProcessEnvironmentCollection.Name)]
-public class AnthropicAgentProfileTests
+public class AnthropicProviderProfileTests
 {
     private const string ApiKey = "sk-ant-test-key-1234";
 
@@ -1037,14 +1061,7 @@ public class AnthropicAgentProfileTests
 
             Environment.SetEnvironmentVariable("ANTHROPIC_CONFIG_DIR", emptyConfigDirectory);
             Environment.SetEnvironmentVariable(variable.Name, variable.Value);
-            await using var test = await AgentTestContext<TestableAnthropicAgent>.StartAsync(
-                services => new TestableAnthropicAgent(services),
-                agent =>
-                {
-                    agent.ApiKey = ApiKey;
-                    agent.Model = "claude-sonnet-5";
-                    agent.HttpHandler = handler;
-                });
+            await using var test = await AnthropicProviderTests.StartAsync((_, provider) => provider.HttpHandler = handler);
 
             await test.Agent.SendMessageAsync("hello", CancellationToken.None);
         }

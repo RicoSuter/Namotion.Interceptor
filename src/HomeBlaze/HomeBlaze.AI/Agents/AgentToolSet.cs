@@ -30,7 +30,7 @@ public sealed class AgentToolSet
     ];
 
     /// <summary>
-    /// The permission in <see cref="LlmAgentBase.AllowedTools"/> that lets the Markdown tools and the operations the agent
+    /// The permission in <see cref="LlmAgent.AllowedTools"/> that lets the Markdown tools and the operations the agent
     /// calls add, change, remove and move layout blocks of pages. It is no tool and needs a Markdown tool to be allowed.
     /// </summary>
     public const string EditPageLayoutPermission = "edit_page_layout";

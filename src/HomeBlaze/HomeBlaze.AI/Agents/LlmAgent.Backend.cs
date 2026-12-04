@@ -1,6 +1,9 @@
+using HomeBlaze.Abstractions;
+using Namotion.Interceptor;
+
 namespace HomeBlaze.AI.Agents;
 
-public abstract partial class LlmAgentBase
+public partial class LlmAgent
 {
     private const string ProviderChangedText = "Provider changed";
 
@@ -8,11 +11,35 @@ public abstract partial class LlmAgentBase
     private IAgentBackend? _backend;
     private ILlmProvider? _backendProvider;
 
+    /// <summary>The provider <see cref="ProviderPath"/> resolves to now, null when none.</summary>
+    public ILlmProvider? GetProvider()
+    {
+        var path = ProviderPath;
+        return string.IsNullOrWhiteSpace(path) ? null : ResolveSubject(path) as ILlmProvider;
+    }
+
     /// <summary>
     /// Returns the provider of the next turn; called under the turn gate at the start of each turn.
     /// </summary>
     /// <exception cref="AgentTurnException">No provider can be used, with kind <see cref="AgentFailureKind.Configuration"/>.</exception>
-    private protected abstract ILlmProvider ResolveProvider();
+    private ILlmProvider ResolveProvider()
+    {
+        var path = ProviderPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the provider of the agent.");
+        }
+
+        return ResolveSubject(path) switch
+        {
+            null => throw new AgentTurnException(AgentFailureKind.Configuration, $"No provider at {path}."),
+            ILlmProvider provider => provider,
+            _ => throw new AgentTurnException(AgentFailureKind.Configuration, $"{path} is not an LLM provider.")
+        };
+    }
+
+    private IInterceptorSubject? ResolveSubject(string path) =>
+        ((IInterceptorSubject)this).Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(path, PathStyle.Canonical);
 
     /// <summary>Resolves the provider of a turn; drops the held backend when no provider can be used.</summary>
     private ILlmProvider ResolveTurnProvider()

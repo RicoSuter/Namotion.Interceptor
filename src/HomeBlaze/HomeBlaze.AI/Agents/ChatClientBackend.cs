@@ -207,13 +207,13 @@ public abstract class ChatClientBackend : IAgentBackend
         var model = string.IsNullOrWhiteSpace(request.Model) ? settings.DefaultModel : request.Model;
         if (string.IsNullOrWhiteSpace(model))
         {
-            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the model of the agent.");
+            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the model of the agent or a default model on its provider.");
         }
 
         var maxTokens = settings.MaxTokens;
         if (maxTokens <= 0)
         {
-            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the output token limit of the agent to a positive number.");
+            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the output token limit of the provider to a positive number.");
         }
 
         return (model, maxTokens, settings.HistoryTokenBudget);

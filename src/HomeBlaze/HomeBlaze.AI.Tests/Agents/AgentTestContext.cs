@@ -38,8 +38,8 @@ public partial class AgentTestRoot
     public partial Dictionary<string, IInterceptorSubject> Children { get; set; }
 }
 
-// A plain class: it adds no intercepted properties.
-public class FakeProvider : ILlmProvider
+[InterceptorSubject]
+public partial class FakeProvider : ILlmProvider
 {
     public string SessionKind { get; set; } = "fake";
 
@@ -102,38 +102,6 @@ public sealed class FakeBackend(FakeProvider provider) : IAgentBackend
         provider.ChatTurnCompletedHandler?.Invoke(cancellationToken) ?? Task.CompletedTask;
 }
 
-// A plain subclass: it adds no intercepted properties, so it needs no generated code and avoids
-// cross-assembly subject inheritance in the generator.
-public class FakeAgent : LlmAgentBase
-{
-    public FakeAgent(AgentServices services, ILogger? logger = null, IReadOnlyList<AgentBackendTool>? supportedBackendTools = null)
-        : base(services, logger ?? NullLogger.Instance)
-    {
-        Provider = new FakeProvider { SupportedBackendTools = supportedBackendTools ?? [] };
-    }
-
-    public FakeProvider Provider { get; }
-
-    public Func<AgentTurnRequest, IProgress<AgentTurnUpdate>, CancellationToken, Task<AgentTurnResult>> Handler
-    {
-        get => Provider.Handler;
-        set => Provider.Handler = value;
-    }
-
-    public List<AgentTurnRequest> Requests => Provider.Requests;
-
-    public int ResetCount => Provider.ResetCount;
-
-    /// <summary>Runs as the upkeep after an answered chat turn.</summary>
-    public Func<CancellationToken, Task>? ChatTurnCompletedHandler
-    {
-        get => Provider.ChatTurnCompletedHandler;
-        set => Provider.ChatTurnCompletedHandler = value;
-    }
-
-    private protected override ILlmProvider ResolveProvider() => Provider;
-}
-
 internal sealed class TestAgentToolSource : IAgentToolSource
 {
     private readonly Func<IInterceptorSubject> _root;
@@ -170,29 +138,83 @@ internal sealed class TestDataDirectory : IDataDirectoryProvider
 
 internal static class AgentTestContext
 {
-    /// <summary>Creates the agent services for a graph whose tools read from <paramref name="root"/>.</summary>
+    /// <summary>The path of the provider that <see cref="StartAsync{TProvider}"/> attaches.</summary>
+    public const string ProviderPath = "/Provider";
+
+    /// <summary>
+    /// Creates the agent services for a graph whose tools read from <paramref name="root"/>, or come from
+    /// <paramref name="toolSource"/> when set.
+    /// </summary>
     public static AgentServices CreateServices(
-        AgentTestRoot root, AgentTurnTokenRegistry? tokenRegistry = null, Uri? endpoint = null, TimeProvider? timeProvider = null) =>
-        new(new TestAgentToolSource(() => root),
+        AgentTestRoot root,
+        AgentTurnTokenRegistry? tokenRegistry = null,
+        Uri? endpoint = null,
+        TimeProvider? timeProvider = null,
+        IAgentToolSource? toolSource = null) =>
+        new(toolSource ?? new TestAgentToolSource(() => root),
             tokenRegistry ?? new AgentTurnTokenRegistry(),
             new FixedEndpointAddress(endpoint),
             timeProvider ?? TimeProvider.System);
+
+    /// <summary>Creates an agent that is not attached to a graph.</summary>
+    public static LlmAgent CreateAgent(AgentServices services, ILogger<LlmAgent>? logger = null) =>
+        new(services, logger ?? NullLogger<LlmAgent>.Instance);
+
+    /// <summary>Starts an agent on a new <see cref="FakeProvider"/>.</summary>
+    public static Task<AgentTestContext<FakeProvider>> StartAsync(
+        Action<LlmAgent>? configure = null, TimeProvider? timeProvider = null, AgentTestOptions? options = null) =>
+        StartAsync(new FakeProvider(), configure, timeProvider, options);
+
+    /// <summary>Starts an agent on a new <see cref="FakeProvider"/>, which <paramref name="configure"/> gets as well.</summary>
+    public static Task<AgentTestContext<FakeProvider>> StartAsync(
+        Action<LlmAgent, FakeProvider> configure, TimeProvider? timeProvider = null, AgentTestOptions? options = null)
+    {
+        var provider = new FakeProvider();
+        return StartAsync(provider, agent => configure(agent, provider), timeProvider, options);
+    }
+
+    /// <summary>
+    /// Starts an agent whose <see cref="LlmAgent.ProviderPath"/> is <see cref="ProviderPath"/>, where
+    /// <paramref name="provider"/> is attached; <paramref name="configure"/> runs after the path is set.
+    /// </summary>
+    public static Task<AgentTestContext<TProvider>> StartAsync<TProvider>(
+        TProvider provider, Action<LlmAgent>? configure = null, TimeProvider? timeProvider = null, AgentTestOptions? options = null)
+        where TProvider : IInterceptorSubject, ILlmProvider =>
+        AgentTestContext<TProvider>.StartAsync(provider, configure, timeProvider, options ?? new AgentTestOptions());
+}
+
+/// <summary>The settings of an <see cref="AgentTestContext{TProvider}"/> that most tests leave at their defaults.</summary>
+internal sealed record AgentTestOptions
+{
+    public ILogger<LlmAgent>? Logger { get; init; }
+
+    /// <summary>The tools of the agent's turns; by default the tools of the graph.</summary>
+    public IAgentToolSource? ToolSource { get; init; }
+
+    public Uri? Endpoint { get; init; }
+
+    public AgentTurnTokenRegistry? TokenRegistry { get; init; }
+
+    public string AgentName { get; init; } = "Agent";
+
+    public bool HasDataDirectory { get; init; } = true;
 }
 
 /// <summary>
 /// A graph with a root, an agent attached under /Agent (or another name), path resolution and, unless disabled, a data directory.
 /// </summary>
-internal sealed class AgentTestContext<TAgent> : IAsyncDisposable
-    where TAgent : LlmAgentBase
+internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
+    where TProvider : IInterceptorSubject, ILlmProvider
 {
     private readonly string _agentName;
     private readonly List<TaskCompletionSource> _gates = [];
 
-    private AgentTestContext(string dataDirectory, AgentTestRoot root, TAgent agent, AgentServices services, string agentName)
+    private AgentTestContext(string dataDirectory, AgentTestRoot root, LlmAgent agent, TProvider provider, AgentServices services, string agentName)
     {
         DataDirectory = dataDirectory;
         Root = root;
         Agent = agent;
+        Provider = provider;
         Services = services;
         _agentName = agentName;
     }
@@ -201,19 +223,16 @@ internal sealed class AgentTestContext<TAgent> : IAsyncDisposable
 
     public AgentTestRoot Root { get; }
 
-    public TAgent Agent { get; }
+    public LlmAgent Agent { get; }
+
+    public TProvider Provider { get; }
 
     public AgentServices Services { get; }
 
-    public static async Task<AgentTestContext<TAgent>> StartAsync(
-        Func<AgentServices, TAgent> createAgent,
-        Action<TAgent>? configure = null,
-        Uri? endpoint = null,
-        AgentTurnTokenRegistry? tokenRegistry = null,
-        TimeProvider? timeProvider = null,
-        string agentName = "Agent",
-        bool hasDataDirectory = true)
+    internal static async Task<AgentTestContext<TProvider>> StartAsync(
+        TProvider provider, Action<LlmAgent>? configure, TimeProvider? timeProvider, AgentTestOptions options)
     {
+        var agentName = options.AgentName;
         var dataDirectory = Directory.CreateTempSubdirectory("agent-test").FullName;
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -225,18 +244,23 @@ internal sealed class AgentTestContext<TAgent> : IAsyncDisposable
 
         var root = new AgentTestRoot(context);
         context.AddService(new SubjectPathResolver(context, () => root));
-        if (hasDataDirectory)
+        if (options.HasDataDirectory)
         {
             context.AddService<IDataDirectoryProvider>(new TestDataDirectory(dataDirectory));
         }
 
-        var services = AgentTestContext.CreateServices(root, tokenRegistry, endpoint, timeProvider);
-        var agent = createAgent(services);
+        var services = AgentTestContext.CreateServices(root, options.TokenRegistry, options.Endpoint, timeProvider, options.ToolSource);
+        var agent = AgentTestContext.CreateAgent(services, options.Logger);
         agent.MinRunInterval = TimeSpan.Zero;
+        agent.ProviderPath = AgentTestContext.ProviderPath;
         configure?.Invoke(agent);
-        root.Children = new Dictionary<string, IInterceptorSubject> { [agentName] = agent };
+        root.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            [agentName] = agent,
+            [AgentTestContext.ProviderPath.TrimStart('/')] = provider
+        };
 
-        var test = new AgentTestContext<TAgent>(dataDirectory, root, agent, services, agentName);
+        var test = new AgentTestContext<TProvider>(dataDirectory, root, agent, provider, services, agentName);
         await test.StartAgentAsync();
         return test;
     }

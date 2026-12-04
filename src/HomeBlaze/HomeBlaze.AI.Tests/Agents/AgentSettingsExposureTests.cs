@@ -1,4 +1,6 @@
+using System.Reflection;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Agents.ClaudeCli;
@@ -18,7 +20,7 @@ namespace HomeBlaze.AI.Tests.Agents;
 public class AgentSettingsExposureTests
 {
     [Fact]
-    public void WhenAgentsAreInTheGraph_ThenNoneOfTheirConfigurationPropertiesIsReachableThroughTheMcpPathProvider()
+    public void WhenAgentsAndProvidersAreInTheGraph_ThenNoneOfTheirConfigurationPropertiesIsReachableThroughTheMcpPathProvider()
     {
         // Arrange
         var context = InterceptorSubjectContext.Create()
@@ -32,9 +34,10 @@ public class AgentSettingsExposureTests
         var services = AgentTestContext.CreateServices(root);
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
-            ["Cli"] = new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
-            ["Api"] = new AnthropicAgent(services, NullLogger<AnthropicAgent>.Instance),
-            ["OpenAi"] = new OpenAiAgent(services, NullLogger<OpenAiAgent>.Instance)
+            ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance),
+            ["Cli"] = new ClaudeCliProvider(),
+            ["Api"] = new AnthropicProvider(),
+            ["OpenAi"] = new OpenAiProvider()
         };
         var pathProvider = new StateAttributePathProvider();
         var rootRegistered = root.TryGetRegisteredSubject()!;
@@ -47,15 +50,41 @@ public class AgentSettingsExposureTests
             .ToList();
 
         // Assert
-        Assert.Contains(configurationProperties, entry => entry.Path == "/Cli/AllowedTools");
-        Assert.Contains(configurationProperties, entry => entry.Path == "/Api/Instructions");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/AllowedTools");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/ProviderPath");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Cli/CliPath");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Api/ApiKey");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/Endpoint");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/ApiKey");
-        Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Cli/RunCount"));
+        Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Agent/RunCount"));
         Assert.All(configurationProperties, entry =>
         {
             Assert.False(pathProvider.IsPropertyIncluded(entry.Property), $"{entry.Path} is exposed through MCP.");
             Assert.Null(pathProvider.TryGetPropertyFromPath(rootRegistered, entry.Path));
         });
+    }
+
+    [Theory]
+    [InlineData(typeof(AnthropicProvider))]
+    [InlineData(typeof(OpenAiProvider))]
+    public void WhenAProviderHasAnApiKey_ThenItIsASecret(Type providerType)
+    {
+        // Act
+        var configuration = providerType.GetProperty("ApiKey")!.GetCustomAttribute<ConfigurationAttribute>();
+
+        // Assert
+        Assert.True(configuration?.IsSecret);
+    }
+
+    [Fact]
+    public void WhenAnAgentIsCreated_ThenNoneOfItsConfigurationPropertiesIsASecret()
+    {
+        // Act
+        var secrets = typeof(LlmAgent).GetProperties()
+            .Where(property => property.GetCustomAttribute<ConfigurationAttribute>() is { IsSecret: true })
+            .Select(property => property.Name);
+
+        // Assert
+        Assert.Empty(secrets);
     }
 }

@@ -17,15 +17,15 @@ public class OpenAiBackend : ChatClientBackend
     // Bounds the clients of models that were configured once and are no longer used.
     private const int MaxCachedChatClients = 4;
 
-    private readonly OpenAiAgent _provider;
+    private readonly OpenAiProvider _provider;
 
     // The agent calls the members of a backend under its turn gate, never concurrently. One client per model, so chat
     // and background turns with different models keep theirs; cleared when the turn settings change, or when full.
     private readonly Dictionary<string, IChatClient> _chatClients = [];
-    private TurnSettings _turnSettings = new(OpenAiAgent.DefaultEndpointUri, null, OpenAiApi.ChatCompletions);
+    private TurnSettings _turnSettings = new(OpenAiProvider.DefaultEndpointUri, null, OpenAiApi.ChatCompletions);
     private TurnSettings? _chatClientsSettings;
 
-    public OpenAiBackend(OpenAiAgent provider, AgentBackendContext context)
+    public OpenAiBackend(OpenAiProvider provider, AgentBackendContext context)
         : base(context)
     {
         _provider = provider;
@@ -76,10 +76,10 @@ public class OpenAiBackend : ChatClientBackend
         }
         while (!string.Equals(endpointText, _provider.Endpoint, StringComparison.Ordinal));
 
-        var endpoint = OpenAiAgent.ParseEndpoint(endpointText) ?? throw new AgentTurnException(
-            AgentFailureKind.Configuration, "Set the endpoint of the agent to an http or https URL, or leave it empty for OpenAI.");
+        var endpoint = OpenAiProvider.ParseEndpoint(endpointText) ?? throw new AgentTurnException(
+            AgentFailureKind.Configuration, "Set the endpoint of the provider to an http or https URL, or leave it empty for OpenAI.");
         _turnSettings = new TurnSettings(endpoint, string.IsNullOrWhiteSpace(apiKey) ? null : apiKey.Trim(), _provider.Api);
-        return new ChatClientTurnSettings(null, _provider.MaxTokens, _provider.HistoryTokenBudget);
+        return new ChatClientTurnSettings(_provider.Model, _provider.MaxTokens, _provider.HistoryTokenBudget);
     }
 
     protected override IChatClient GetChatClient(string model)
@@ -152,7 +152,7 @@ public class OpenAiBackend : ChatClientBackend
         {
             return Failure(
                 AgentFailureKind.Configuration,
-                $"The deployment does not support the Responses API: {description}. Set the API of the agent to Chat Completions.",
+                $"The deployment does not support the Responses API: {description}. Set the API of the provider to Chat Completions.",
                 exception);
         }
 
@@ -161,7 +161,7 @@ public class OpenAiBackend : ChatClientBackend
         {
             return Failure(
                 AgentFailureKind.Configuration,
-                $"The model does not support the Responses API options of the agent: {description}. Set the API of the agent to Chat Completions.",
+                $"The model does not support the Responses API options of the agent: {description}. Set the API of the provider to Chat Completions.",
                 exception);
         }
 

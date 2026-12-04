@@ -1,6 +1,5 @@
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.OpenAi;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -10,11 +9,11 @@ namespace HomeBlaze.AI.Tests.Agents.OpenAi;
 /// Runs one turn against a real OpenAI-compatible endpoint, which may spend a small amount of API credits.
 /// </summary>
 [Trait("Category", "Integration")]
-public class OpenAiAgentIntegrationTests
+public class OpenAiProviderIntegrationTests
 {
     private readonly ITestOutputHelper _output;
 
-    public OpenAiAgentIntegrationTests(ITestOutputHelper output)
+    public OpenAiProviderIntegrationTests(ITestOutputHelper output)
     {
         _output = output;
     }
@@ -23,14 +22,17 @@ public class OpenAiAgentIntegrationTests
     public async Task WhenAskingForAPropertyValue_ThenTheEndpointCallsTheToolAndAnswers()
     {
         // Arrange
-        await using var test = await AgentTestContext<OpenAiAgent>.StartAsync(
-            services => new OpenAiAgent(services, NullLogger<OpenAiAgent>.Instance),
+        var provider = new OpenAiProvider
+        {
+            Endpoint = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.EndpointVariable),
+            ApiKey = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ApiKeyVariable),
+            Api = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ApiVariable) == "Responses" ? OpenAiApi.Responses : OpenAiApi.ChatCompletions
+        };
+        await using var test = await AgentTestContext.StartAsync(
+            provider,
             agent =>
             {
-                agent.Endpoint = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.EndpointVariable);
-                agent.ApiKey = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ApiKeyVariable);
                 agent.Model = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ModelVariable);
-                agent.Api = Environment.GetEnvironmentVariable(OpenAiApiFactAttribute.ApiVariable) == "Responses" ? OpenAiApi.Responses : OpenAiApi.ChatCompletions;
                 agent.AllowedTools = ["get_property"];
                 agent.Instructions = "Answer with the numeric value only.";
             });

@@ -9,14 +9,14 @@ namespace HomeBlaze.AI.Agents.Anthropic;
 /// <summary>The session of one agent with the Anthropic API; it reads its settings from the provider at each turn.</summary>
 public class AnthropicBackend : ChatClientBackend
 {
-    private readonly AnthropicAgent _provider;
+    private readonly AnthropicProvider _provider;
 
     // The agent calls the members of a backend under its turn gate, never concurrently.
     private string _turnApiKey = string.Empty;
     private IChatClient? _chatClient;
     private string? _chatClientApiKey;
 
-    public AnthropicBackend(AnthropicAgent provider, AgentBackendContext context)
+    public AnthropicBackend(AnthropicProvider provider, AgentBackendContext context)
         : base(context)
     {
         _provider = provider;
@@ -45,11 +45,11 @@ public class AnthropicBackend : ChatClientBackend
         var apiKey = _provider.ApiKey;
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the API key of the agent.");
+            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the API key of the provider.");
         }
 
         _turnApiKey = apiKey;
-        return new ChatClientTurnSettings(null, _provider.MaxTokens, _provider.HistoryTokenBudget);
+        return new ChatClientTurnSettings(_provider.Model, _provider.MaxTokens, _provider.HistoryTokenBudget);
     }
 
     protected override IChatClient GetChatClient(string model)
