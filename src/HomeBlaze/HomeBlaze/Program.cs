@@ -170,8 +170,11 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
     .AddAssembly(typeof(LlmAgent).Assembly)                                                 // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                 // HomeBlaze.AI.ClaudeCli
+    .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly) // HomeBlaze.AI.ClaudeCli.Blazor
     .AddAssembly(typeof(HomeBlaze.AI.Anthropic.AnthropicProvider).Assembly)                 // HomeBlaze.AI.Anthropic
+    .AddAssembly(typeof(HomeBlaze.AI.Anthropic.Blazor.AnthropicProviderEditComponent).Assembly) // HomeBlaze.AI.Anthropic.Blazor
     .AddAssembly(typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly)                       // HomeBlaze.AI.OpenAi
+    .AddAssembly(typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly)   // HomeBlaze.AI.OpenAi.Blazor
     .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly);                           // HomeBlaze.AI.Blazor
 
 // Register HomeBlaze.Plugins subject types

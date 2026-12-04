@@ -1,6 +1,6 @@
 @* The stored key is never loaded into the field; an empty field keeps it. *@
-<MudTextField T="string" Label="API key" Value="@Value" ValueChanged="@ValueChanged" InputType="InputType.Password" Immediate="true"
-              HelperText="@HelperTextValue" autocomplete="new-password" data-testid="api-key-field" />
+<MudTextField T="string" Label="API key" Value="@Value" ValueChanged="@ValueChanged" InputType="InputType.Password" Immediate="true" Class="mt-4"
+              HelperText="@HelperTextValue" Error="@IsMissing" ErrorText="@HelperTextValue" autocomplete="new-password" data-testid="api-key-field" />
 
 @code {
     /// <summary>The new key the user entered, empty or null to keep the stored key.</summary>
@@ -21,6 +21,8 @@
     /// <summary>The helper text to show instead of the one for the stored key, such as after the endpoint changed.</summary>
     [Parameter]
     public string? HelperTextOverride { get; set; }
+
+    private bool IsMissing => IsRequired && !HasStoredKey && string.IsNullOrWhiteSpace(Value);
 
     private string HelperTextValue => HelperTextOverride ?? (HasStoredKey, IsRequired) switch
     {

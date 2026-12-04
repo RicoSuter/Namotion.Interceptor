@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
@@ -7,6 +8,7 @@ using HomeBlaze.AI.OpenAi;
 using HomeBlaze.AI.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
+using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -485,6 +487,150 @@ public class AgentPageTests
         {
             DeleteAgentData(stored.Subject);
         }
+    }
+
+    [Fact]
+    public async Task WhenEditingAnOpenAiProvider_ThenTheEndpointKeyAndApiAreShownAndSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider =>
+        {
+            provider.Name = "OpenAI provider";
+            provider.Endpoint = "http://127.0.0.1:9/v1";
+            provider.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+        await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await endpoint.FillAsync("http://127.0.0.1:10/v1");
+        await Assertions.Expect(dialog).ToContainTextAsync("The stored key is removed because the endpoint changed.");
+        await dialog.GetByLabel("API key", new() { Exact = true }).FillAsync("sk-new-key");
+        await dialog.GetByLabel("API", new() { Exact = true }).ClickAsync();
+        await dialog.Page.GetByRole(AriaRole.Option, new() { Name = "Responses (preview)" }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("http://127.0.0.1:10/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-new-key", stored.Subject.ApiKey);
+        Assert.Equal(OpenAiApi.Responses, stored.Subject.Api);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        using var json = JsonDocument.Parse(file);
+        Assert.Equal("http://127.0.0.1:10/v1", json.RootElement.GetProperty("endpoint").GetString());
+        Assert.DoesNotContain("sk-new-key", file);
+        Assert.DoesNotContain("sk-old-key", file);
+    }
+
+    [Fact]
+    public async Task WhenTheEndpointOfAnOpenAiProviderChangesWithoutANewKey_ThenAKeyReferenceMissingFromTheSecretStoreIsDropped()
+    {
+        // Arrange - a reference to a key that the secret store lacks, as after a lost secret store, so the provider has
+        // no key but its file keeps the reference.
+        var root = (FluentStorageContainer)_fixture.ServerServices.GetRequiredService<RootManager>().Root!;
+        var name = $"OpenAiProvider{Guid.NewGuid():N}";
+        var fileName = $"{name}.json";
+        var json = $$"""
+            { "$type": "{{typeof(OpenAiProvider).FullName}}", "name": "OpenAI provider", "endpoint": "http://127.0.0.1:9/v1", "apiKey": "$secret:{{Guid.NewGuid():N}}" }
+            """;
+        try
+        {
+            await root.WriteBlobAsync(fileName, System.Text.Encoding.UTF8.GetBytes(json), CancellationToken.None);
+            await _fixture.ReconcileStorageAsync();
+            var provider = (OpenAiProvider)root.Children.Single(pair => pair.Key == name || pair.Key == fileName).Value;
+            Assert.Null(provider.ApiKey);
+
+            var dialog = await OpenEditDialogAsync(name);
+            var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+            await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+
+            // Act
+            await endpoint.FillAsync("http://127.0.0.1:10/v1");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            Assert.Equal("http://127.0.0.1:10/v1", provider.Endpoint);
+            Assert.True(string.IsNullOrEmpty(provider.ApiKey));
+            var file = await _fixture.ReadFileAsync(_fixture.GetPagePath(fileName));
+            using var written = JsonDocument.Parse(file);
+            Assert.Equal("http://127.0.0.1:10/v1", written.RootElement.GetProperty("endpoint").GetString());
+            if (written.RootElement.TryGetProperty("apiKey", out var apiKey))
+            {
+                Assert.True(string.IsNullOrEmpty(apiKey.GetString()));
+            }
+
+            Assert.DoesNotContain("$secret:", file);
+        }
+        finally
+        {
+            await _fixture.DeleteStoredSubjectByNameAsync(name);
+            if (File.Exists(_fixture.GetPagePath(fileName)))
+            {
+                await root.DeleteBlobAsync(fileName, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhenAnotherFieldOfAnOpenAiProviderChangesWithoutANewKey_ThenTheStoredKeyIsKept()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider =>
+        {
+            provider.Name = "OpenAI provider";
+            provider.Endpoint = "http://127.0.0.1:9/v1";
+            provider.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var nameField = dialog.GetByLabel("Name", new() { Exact = true });
+        await Assertions.Expect(nameField).ToHaveValueAsync("OpenAI provider", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await nameField.FillAsync("Renamed OpenAI provider");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("Renamed OpenAI provider", stored.Subject.Name);
+        Assert.Equal("http://127.0.0.1:9/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-old-key", stored.Subject.ApiKey);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        Assert.Contains("$secret:", file);
+        Assert.DoesNotContain("sk-old-key", file);
+    }
+
+    [Fact]
+    public async Task WhenEditingAClaudeCliProvider_ThenTheCliPathIsSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<ClaudeCliProvider>(provider =>
+        {
+            provider.Name = "CLI provider";
+            provider.CliPath = "claude-old";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var cliPath = dialog.GetByLabel("Claude CLI path", new() { Exact = true });
+        await Assertions.Expect(cliPath).ToHaveValueAsync("claude-old", new() { Timeout = PageLoadTimeout });
+        var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+
+        // Act
+        await cliPath.FillAsync(string.Empty);
+        await Assertions.Expect(save).ToBeDisabledAsync();
+        await cliPath.FillAsync("/usr/local/bin/claude");
+        await dialog.GetByLabel("Fallback model", new() { Exact = true }).FillAsync("haiku");
+        await save.ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("/usr/local/bin/claude", stored.Subject.CliPath);
+        Assert.Equal("haiku", stored.Subject.FallbackModel);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        using var json = JsonDocument.Parse(file);
+        Assert.Equal("/usr/local/bin/claude", json.RootElement.GetProperty("cliPath").GetString());
     }
 
     [Fact]

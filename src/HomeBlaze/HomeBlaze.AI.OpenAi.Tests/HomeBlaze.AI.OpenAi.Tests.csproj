@@ -38,6 +38,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.AI.OpenAi\HomeBlaze.AI.OpenAi.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.OpenAi.Blazor\HomeBlaze.AI.OpenAi.Blazor.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>

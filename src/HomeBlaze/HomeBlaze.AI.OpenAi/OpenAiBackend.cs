@@ -65,7 +65,7 @@ public class OpenAiBackend : ChatClientBackend
 
     protected override ChatClientTurnSettings ReadProviderConfiguration()
     {
-        // The edit form clears the key before it writes a new endpoint and writes the new key last. Reading the endpoint
+        // The provider edit form clears the key before it writes a new endpoint and writes the new key last. Reading the endpoint
         // before and after the key, until both reads agree, pairs a key with the wrong endpoint only if two saves happen
         // during a single read.
         string? endpointText;

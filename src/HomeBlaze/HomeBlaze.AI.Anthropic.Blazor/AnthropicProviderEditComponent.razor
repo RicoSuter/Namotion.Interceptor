@@ -1,0 +1,100 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(AnthropicProvider))]
+@implements ISubjectEditComponent
+
+@if (Provider is not null)
+{
+    <MudForm>
+        <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
+                      HelperText="Shown as the provider's title. Empty: Anthropic." />
+        <ApiKeyField @bind-Value="_apiKey" @bind-Value:after="OnChanged" HasStoredKey="@_hasStoredApiKey" IsRequired="true" />
+        <DefaultModelField @bind-Value="_model" @bind-Value:after="OnChanged" HelperText="Used by agents that set no model, such as claude-sonnet-5." />
+        <ChatClientLimitsFields @bind-MaxTokens="_maxTokens" @bind-MaxTokens:after="OnChanged"
+                                @bind-HistoryTokenBudget="_historyTokenBudget" @bind-HistoryTokenBudget:after="OnChanged" />
+    </MudForm>
+}
+
+@code {
+    private string? _name;
+    private string? _apiKey;
+    private bool _hasStoredApiKey;
+    private string? _model;
+    private int _maxTokens;
+    private int _historyTokenBudget;
+    private bool _isDirty;
+    private bool _wasValid = true;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public bool IsDirty => _isDirty;
+
+    public bool IsValid =>
+        (_hasStoredApiKey || !string.IsNullOrWhiteSpace(_apiKey)) &&
+        ChatClientLimitsFields.IsValid(_maxTokens, _historyTokenBudget);
+
+    private AnthropicProvider? Provider => Subject as AnthropicProvider;
+
+    protected override void OnInitialized()
+    {
+        if (Provider is not { } provider)
+        {
+            return;
+        }
+
+        _name = provider.Name;
+        _hasStoredApiKey = !string.IsNullOrWhiteSpace(provider.ApiKey);
+        _model = provider.Model;
+        _maxTokens = provider.MaxTokens;
+        _historyTokenBudget = provider.HistoryTokenBudget;
+        _wasValid = IsValid;
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Provider is not { } provider || !IsValid)
+        {
+            return Task.CompletedTask;
+        }
+
+        provider.Name = NullIfBlank(_name);
+        provider.Model = NullIfBlank(_model);
+        provider.MaxTokens = _maxTokens;
+        provider.HistoryTokenBudget = _historyTokenBudget;
+        if (!string.IsNullOrWhiteSpace(_apiKey))
+        {
+            provider.ApiKey = _apiKey.Trim();
+            _apiKey = null;
+            _hasStoredApiKey = true;
+        }
+
+        _isDirty = false;
+        IsDirtyChanged?.Invoke(false);
+        return Task.CompletedTask;
+    }
+
+    private void OnChanged()
+    {
+        if (!_isDirty)
+        {
+            _isDirty = true;
+            IsDirtyChanged?.Invoke(true);
+        }
+
+        // Raised on transitions only, because the host re-renders its save button on each event.
+        var isValid = IsValid;
+        if (isValid != _wasValid)
+        {
+            _wasValid = isValid;
+            IsValidChanged?.Invoke(isValid);
+        }
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
