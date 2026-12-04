@@ -87,7 +87,7 @@ public sealed partial record ThermostatFanStateGet : IZWaveCommand<ThermostatFan
 /// <summary>
 /// Thermostat Fan State Report (THERMOSTAT_FAN_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatFanStateReport : IZWaveCommand<ThermostatFanStateReport>
+public sealed partial record ThermostatFanStateReport : IZWaveCommand<ThermostatFanStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatFanState;
@@ -126,4 +126,39 @@ public sealed partial record ThermostatFanStateReport : IZWaveCommand<Thermostat
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanStateReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)FanOperatingState, 0x0F, 0, nameof(FanOperatingState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatFanState";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Fan State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "FanOperatingState", Label = "Fan Operating State", Number = (byte)FanOperatingState, Text = ZWaveEnumLabels.Get(FanOperatingState)?.Label, TextId = ZWaveEnumLabels.Get(FanOperatingState)?.Id },
+    ];
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a ThermostatFanStateFanOperatingState value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(ThermostatFanStateFanOperatingState? value) => value switch
+    {
+        ThermostatFanStateFanOperatingState.Idle => ("Idle", "Idle"),
+        ThermostatFanStateFanOperatingState.Running => ("Running", "Running"),
+        ThermostatFanStateFanOperatingState.RunningHigh => ("Running High", "RunningHigh"),
+        ThermostatFanStateFanOperatingState.RunningMedium => ("Running Medium", "RunningMedium"),
+        ThermostatFanStateFanOperatingState.Circulation => ("Circulation", "Circulation"),
+        ThermostatFanStateFanOperatingState.HumidityCirculation => ("Humidity Circulation", "HumidityCirculation"),
+        ThermostatFanStateFanOperatingState.RightLeftCirculation => ("Right-Left Circulation", "RightLeftCirculation"),
+        ThermostatFanStateFanOperatingState.UpDownCirculation => ("Up-Down Circulation", "UpDownCirculation"),
+        ThermostatFanStateFanOperatingState.QuietCirculation => ("Quiet Circulation", "QuietCirculation"),
+        _ => null
+    };
 }

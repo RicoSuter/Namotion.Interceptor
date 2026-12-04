@@ -63,7 +63,7 @@ public sealed partial record HumidityControlOperatingStateGet : IZWaveCommand<Hu
 /// <summary>
 /// Humidity Control Operating State Report (HUMIDITY_CONTROL_OPERATING_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand<HumidityControlOperatingStateReport>
+public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand<HumidityControlOperatingStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HumidityControlOperatingState;
@@ -102,4 +102,33 @@ public sealed partial record HumidityControlOperatingStateReport : IZWaveCommand
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(HumidityControlOperatingStateReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "HumidityControlOperatingState";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Humidity Control Operating State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState)?.Label, TextId = ZWaveEnumLabels.Get(OperatingState)?.Id },
+    ];
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a HumidityControlOperatingStateOperatingState value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(HumidityControlOperatingStateOperatingState? value) => value switch
+    {
+        HumidityControlOperatingStateOperatingState.Idle => ("Idle", "Idle"),
+        HumidityControlOperatingStateOperatingState.Humidifying => ("Humidifying", "Humidifying"),
+        HumidityControlOperatingStateOperatingState.Dehumidifying => ("Dehumidifying", "Dehumidifying"),
+        _ => null
+    };
 }

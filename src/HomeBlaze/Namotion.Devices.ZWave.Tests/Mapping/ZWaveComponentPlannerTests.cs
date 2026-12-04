@@ -87,7 +87,7 @@ public class ZWaveComponentPlannerTests
     }
 
     [Fact]
-    public void WhenAMultilevelSensorListsItsTypes_ThenMappedTypesGetTheirComponentsAndOthersGoToSensors()
+    public void WhenAMultilevelSensorListsItsTypes_ThenMappedTypesGetTheirComponentsAndOthersGoToValues()
     {
         // Arrange
         var node = Facts.Node(Facts.Endpoint(0, MultilevelSensorClass, 0x01, (ZWaveCommandClassId.SensorMultilevel, 5)).WithReports(
@@ -102,7 +102,7 @@ public class ZWaveComponentPlannerTests
         // Assert
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.TemperatureSensor, 0), plan.Components.Keys);
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.HumiditySensor, 0), plan.Components.Keys);
-        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Sensor, 0, Name: "Voltage"), plan.Components.Keys);
+        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Value, 0, Name: "Voltage"), plan.Components.Keys);
         Assert.Equal(3, plan.Components.Count);
     }
 
@@ -162,7 +162,7 @@ public class ZWaveComponentPlannerTests
 
         // Assert
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Meter, 0), plan.Components.Keys);
-        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Sensor, 0, Name: "ElectricVoltage"), plan.Components.Keys);
+        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Value, 0, Name: "ElectricVoltage"), plan.Components.Keys);
         Assert.Equal(2, plan.Components.Count);
     }
 
@@ -231,7 +231,7 @@ public class ZWaveComponentPlannerTests
 
         // Assert
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.DoorSensor, 0), plan.Components.Keys);
-        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Sensor, 0, Name: "BinaryFreeze"), plan.Components.Keys);
+        Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Value, 0, Name: "BinaryFreeze"), plan.Components.Keys);
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.SmokeSensor, 0), plan.Components.Keys);
         Assert.Contains(new ZWaveComponentKey(ZWaveComponentKind.Notification, 0, Name: "SensorAlarmHeat"), plan.Components.Keys);
     }

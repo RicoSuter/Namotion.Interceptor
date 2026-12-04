@@ -131,7 +131,7 @@ public sealed partial record ThermostatOperatingStateGet : IZWaveCommand<Thermos
 /// <summary>
 /// Thermostat Operating State Report (THERMOSTAT_OPERATING_STATE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<ThermostatOperatingStateReport>
+public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<ThermostatOperatingStateReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatOperatingState;
@@ -170,6 +170,18 @@ public sealed partial record ThermostatOperatingStateReport : IZWaveCommand<Ther
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatOperatingStateReport));
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)OperatingState, 0x0F, 0, nameof(OperatingState)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatOperatingState";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Operating State";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "OperatingState", Label = "Operating State", Number = (byte)OperatingState, Text = ZWaveEnumLabels.Get(OperatingState)?.Label, TextId = ZWaveEnumLabels.Get(OperatingState)?.Id },
+    ];
 }
 
 /// <summary>
@@ -438,4 +450,30 @@ public sealed partial record ThermostatOperatingStateLoggingReportEntry
         ZWaveEncoding.WriteByte(buffer, UsageYesterdayHours);
         ZWaveEncoding.WriteByte(buffer, UsageYesterdayMinutes);
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a ThermostatOperatingStateOperatingState value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(ThermostatOperatingStateOperatingState? value) => value switch
+    {
+        ThermostatOperatingStateOperatingState.Idle => ("Idle", "Idle"),
+        ThermostatOperatingStateOperatingState.Heating => ("Heating", "Heating"),
+        ThermostatOperatingStateOperatingState.Cooling => ("Cooling", "Cooling"),
+        ThermostatOperatingStateOperatingState.FanOnly => ("Fan Only", "FanOnly"),
+        ThermostatOperatingStateOperatingState.PendingHeat => ("Pending Heat", "PendingHeat"),
+        ThermostatOperatingStateOperatingState.PendingCool => ("Pending Cool", "PendingCool"),
+        ThermostatOperatingStateOperatingState.VentEconomizer => ("Vent/Economizer", "VentEconomizer"),
+        ThermostatOperatingStateOperatingState.AuxHeating => ("Aux Heating", "AuxHeating"),
+        ThermostatOperatingStateOperatingState.Value2ndStageHeating => ("2nd Stage Heating", "Value2ndStageHeating"),
+        ThermostatOperatingStateOperatingState.Value2ndStageCooling => ("2nd Stage Cooling", "Value2ndStageCooling"),
+        ThermostatOperatingStateOperatingState.Value2ndStageAuxHeat => ("2nd Stage Aux Heat", "Value2ndStageAuxHeat"),
+        ThermostatOperatingStateOperatingState.Value3rdStageAuxHeat => ("3rd Stage Aux Heat", "Value3rdStageAuxHeat"),
+        _ => null
+    };
 }

@@ -17,31 +17,31 @@ public enum ClockWeekday : byte
     /// <summary>
     /// Monday
     /// </summary>
-    Monday = 0x00,
+    Monday = 0x01,
     /// <summary>
     /// Tuesday
     /// </summary>
-    Tuesday = 0x01,
+    Tuesday = 0x02,
     /// <summary>
     /// Wednesday
     /// </summary>
-    Wednesday = 0x02,
+    Wednesday = 0x03,
     /// <summary>
     /// Thursday
     /// </summary>
-    Thursday = 0x03,
+    Thursday = 0x04,
     /// <summary>
     /// Friday
     /// </summary>
-    Friday = 0x04,
+    Friday = 0x05,
     /// <summary>
     /// Saturday
     /// </summary>
-    Saturday = 0x05,
+    Saturday = 0x06,
     /// <summary>
     /// Sunday
     /// </summary>
-    Sunday = 0x06,
+    Sunday = 0x07,
 }
 
 /// <summary>

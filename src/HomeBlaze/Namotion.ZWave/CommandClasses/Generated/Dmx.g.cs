@@ -96,7 +96,7 @@ public sealed partial record DmxAddressGet : IZWaveCommand<DmxAddressGet>
 /// <summary>
 /// DMX Address Report (DMX_ADDRESS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>
+public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Dmx;
@@ -143,6 +143,19 @@ public sealed partial record DmxAddressReport : IZWaveCommand<DmxAddressReport>
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(PageId, 0x0F, 0, nameof(PageId)));
         ZWaveEncoding.WriteByte(buffer, ChannelId);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "DmxAddress";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "DMX Address";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "PageId", Label = "Page ID", Number = PageId },
+        new() { Id = "ChannelId", Label = "Channel ID", Number = ChannelId },
+    ];
 }
 
 /// <summary>

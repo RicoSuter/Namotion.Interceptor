@@ -107,7 +107,7 @@ public sealed partial record SensorBinaryGet : IZWaveCommand<SensorBinaryGet>
 /// <summary>
 /// Sensor Binary Report (SENSOR_BINARY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryReport>
+public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SensorBinary;
@@ -158,6 +158,19 @@ public sealed partial record SensorBinaryReport : IZWaveCommand<SensorBinaryRepo
         if (SensorType is null) return;
         ZWaveEncoding.WriteByte(buffer, SensorType.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SensorBinary";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Sensor Binary";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "SensorValue", Label = "Sensor Value", Number = (byte)SensorValue, Text = ZWaveEnumLabels.Get(SensorValue)?.Label, TextId = ZWaveEnumLabels.Get(SensorValue)?.Id },
+        new() { Id = "SensorType", Label = "Sensor Type", Number = SensorType, IsKey = true },
+    ];
 }
 
 /// <summary>
@@ -217,4 +230,20 @@ public sealed partial record SensorBinarySupportedSensorReport : IZWaveCommand<S
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a SensorBinarySensorValue value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(SensorBinarySensorValue? value) => value switch
+    {
+        SensorBinarySensorValue.Idle => ("idle", "Idle"),
+        SensorBinarySensorValue.DetectedAnEvent => ("detected an event", "DetectedAnEvent"),
+        _ => null
+    };
 }
