@@ -16,7 +16,7 @@ The tests of the [AI agents](../administration/ai-agents.md) are split by projec
 
 The agent page and the edit dialogs are covered end to end in `HomeBlaze.E2E.Tests`. The fake CLI is a shell script, so the tests that start it run only on Linux and macOS.
 
-The helpers that several test projects use (`AgentTestContext`, `UnixFactAttribute`, `ExecutableScripts`, `ManualTimeProvider` and `ProcessEnvironmentCollection`) live in `HomeBlaze.AI.Tests` and are linked into the provider test projects as source files, so each project has its own copy of the types. The agent tests use `FakeProvider`; a provider test creates its real provider and a small agent that references it, or runs the backend directly.
+The helpers that several test projects use (`AgentTestContext`, `ManualTimeProvider` and `ProcessEnvironmentCollection`) live in `HomeBlaze.AI.Tests` and are linked as source files into the provider test projects that use them, so each project has its own copy of the types. `UnixFactAttribute` and `ExecutableScripts`, for the fake CLI, live in `HomeBlaze.AI.ClaudeCli.Tests`, and the end-to-end tests link `ExecutableScripts`. A provider test creates its real provider and a small agent that references it, or runs the backend directly.
 
 Three opt-in integration tests run one real turn each and are skipped otherwise, because they spend the Claude subscription or API credits, or need a model server. All three are in the `Integration` category, one in each provider test project:
 

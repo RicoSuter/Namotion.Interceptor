@@ -30,8 +30,6 @@
 
     <ItemGroup>
         <Compile Include="..\HomeBlaze.AI.Tests\Agents\AgentTestContext.cs" Link="Shared\AgentTestContext.cs" />
-        <Compile Include="..\HomeBlaze.AI.Tests\Agents\UnixFactAttribute.cs" Link="Shared\UnixFactAttribute.cs" />
-        <Compile Include="..\HomeBlaze.AI.Tests\ExecutableScripts.cs" Link="Shared\ExecutableScripts.cs" />
         <Compile Include="..\HomeBlaze.AI.Tests\ManualTimeProvider.cs" Link="Shared\ManualTimeProvider.cs" />
         <Compile Include="..\HomeBlaze.AI.Tests\ProcessEnvironmentCollection.cs" Link="Shared\ProcessEnvironmentCollection.cs" />
     </ItemGroup>

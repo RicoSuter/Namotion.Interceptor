@@ -207,28 +207,26 @@ internal sealed record AgentTestOptions
 
     public AgentTurnTokenRegistry? TokenRegistry { get; init; }
 
-    public string AgentName { get; init; } = "Agent";
-
     public bool HasDataDirectory { get; init; } = true;
 }
 
 /// <summary>
-/// A graph with a root, an agent attached under /Agent (or another name), path resolution and, unless disabled, a data directory.
+/// A graph with a root, an agent attached under /Agent, path resolution and, unless disabled, a data directory.
 /// </summary>
 internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
     where TProvider : IInterceptorSubject, ILlmProvider
 {
-    private readonly string _agentName;
+    private const string AgentName = "Agent";
+
     private readonly List<TaskCompletionSource> _gates = [];
 
-    private AgentTestContext(string dataDirectory, AgentTestRoot root, LlmAgent agent, TProvider provider, AgentServices services, string agentName)
+    private AgentTestContext(string dataDirectory, AgentTestRoot root, LlmAgent agent, TProvider provider, AgentServices services)
     {
         DataDirectory = dataDirectory;
         Root = root;
         Agent = agent;
         Provider = provider;
         Services = services;
-        _agentName = agentName;
     }
 
     public string DataDirectory { get; }
@@ -244,7 +242,6 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
     internal static async Task<AgentTestContext<TProvider>> StartAsync(
         TProvider provider, Action<LlmAgent>? configure, TimeProvider? timeProvider, AgentTestOptions options)
     {
-        var agentName = options.AgentName;
         var dataDirectory = Directory.CreateTempSubdirectory("agent-test").FullName;
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -268,17 +265,17 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         configure?.Invoke(agent);
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
-            [agentName] = agent,
+            [AgentName] = agent,
             [AgentTestContext.ProviderPath.TrimStart('/')] = provider
         };
 
-        var test = new AgentTestContext<TProvider>(dataDirectory, root, agent, provider, services, agentName);
+        var test = new AgentTestContext<TProvider>(dataDirectory, root, agent, provider, services);
         await test.StartAgentAsync();
         return test;
     }
 
     /// <summary>The path of the agent's data file with the given suffix, such as <see cref="AgentStorage.LegacySessionSuffix"/>.</summary>
-    public string GetDataFilePath(string suffix) => Path.Combine(DataDirectory, "Agents", AgentStorage.GetName("/" + _agentName) + suffix);
+    public string GetDataFilePath(string suffix) => Path.Combine(DataDirectory, "Agents", AgentStorage.GetName("/" + AgentName) + suffix);
 
     /// <summary>Opens the given gates when the context is disposed, before it stops the agent.</summary>
     /// <remarks>

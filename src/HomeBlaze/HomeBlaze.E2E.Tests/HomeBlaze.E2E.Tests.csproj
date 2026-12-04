@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\HomeBlaze.AI.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
+    <Compile Include="..\HomeBlaze.AI.ClaudeCli.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
   </ItemGroup>
 
   <ItemGroup>

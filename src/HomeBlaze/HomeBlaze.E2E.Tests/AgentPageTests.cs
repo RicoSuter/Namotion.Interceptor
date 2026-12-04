@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.ClaudeCli;
 using HomeBlaze.AI.OpenAi;
-using HomeBlaze.AI.Tests;
+using HomeBlaze.AI.ClaudeCli.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;

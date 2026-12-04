@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 /// <summary>
 /// A fact that needs a POSIX shell, because it runs a fake CLI written as a shell script.

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 
-namespace HomeBlaze.AI.Tests;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 /// <summary>
 /// Writes executable scripts that tests start as processes while other tests start processes in parallel.
