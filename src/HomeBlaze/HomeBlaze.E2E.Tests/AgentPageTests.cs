@@ -1,8 +1,10 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.ClaudeCli;
+using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
@@ -388,6 +390,42 @@ public class AgentPageTests
         await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-create_markdown").GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(1);
         await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-invoke_operation").GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-invoke_operation")).ToContainTextAsync("Can change devices and send notifications");
+    }
+
+    [Fact]
+    public async Task WhenEditingAnOpenAiAgent_ThenTheEndpointKeyAndApiAreShownAndSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiAgent>(agent =>
+        {
+            agent.Name = "OpenAI agent";
+            agent.Model = "test-model";
+            agent.Endpoint = "http://127.0.0.1:9/v1";
+            agent.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+        await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await endpoint.FillAsync("http://127.0.0.1:10/v1");
+        await Assertions.Expect(dialog).ToContainTextAsync("The stored key is removed because the endpoint changed.");
+        await dialog.GetByLabel("API key", new() { Exact = true }).FillAsync("sk-new-key");
+        await dialog.GetByLabel("API", new() { Exact = true }).ClickAsync();
+        await dialog.Page.GetByRole(AriaRole.Option, new() { Name = "Responses (preview)" }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("http://127.0.0.1:10/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-new-key", stored.Subject.ApiKey);
+        Assert.Equal(OpenAiApi.Responses, stored.Subject.Api);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        using var json = JsonDocument.Parse(file);
+        Assert.Equal("http://127.0.0.1:10/v1", json.RootElement.GetProperty("endpoint").GetString());
+        Assert.DoesNotContain("sk-new-key", file);
+        Assert.DoesNotContain("sk-old-key", file);
     }
 
     [Fact]
