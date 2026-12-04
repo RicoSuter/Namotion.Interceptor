@@ -3,6 +3,53 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace Namotion.Devices.Shelly
 {
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("RadioButtonChecked")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("Switches")]
+    [System.ComponentModel.Description("Shelly BLU button (Bluetooth LE) whose broadcasts Shelly devices with the Bluetoo" +
+        "th relay forward")]
+    [System.ComponentModel.DisplayName("Shelly BLU button")]
+    public class ShellyBluButton : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Inputs.IButtonDevice, HomeBlaze.Abstractions.Inputs.IMultiPressButtonDevice, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged, System.IDisposable, System.IObservable<HomeBlaze.Abstractions.Inputs.ButtonEvent>
+    {
+        public ShellyBluButton(System.TimeProvider timeProvider, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Shelly.ShellyBluButton> logger) { }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public decimal? BatteryLevel { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public HomeBlaze.Abstractions.Inputs.ButtonState? ButtonState { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? EncryptionKey { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? LastGateway { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=950)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? MacAddress { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public int? PressCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public int? SignalStrength { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StatusMessage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        public void Dispose() { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        public void ReceiveAdvertisement(Namotion.Devices.Shelly.ShellyBluetoothAdvertisement advertisement) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
+    }
     public sealed class ShellyBluetoothAdvertisement
     {
         public ShellyBluetoothAdvertisement(string macAddress, int signalStrength, string? name, System.ReadOnlyMemory<byte> serviceData, Namotion.Devices.Shelly.ShellyDevice gatewayDevice, System.DateTimeOffset receivedAt) { }
