@@ -150,8 +150,12 @@
         }
         finally
         {
+            // The turn can outlast the component, such as when the reader moved on to another agent.
             _isSending = false;
-            StateHasChanged();
+            if (!_isDisposed)
+            {
+                StateHasChanged();
+            }
         }
     }
 

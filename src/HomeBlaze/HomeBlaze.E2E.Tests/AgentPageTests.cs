@@ -11,6 +11,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.E2E.Tests;
 
@@ -702,6 +703,68 @@ public class AgentPageTests
             GetCliProvider(agent).CliPath = originalCliPath;
             DeleteAgentData(resolver, agent);
             Directory.Delete(scriptDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenNavigatingToAnotherAgentWhileTheFirstIsAnswering_ThenTheOtherAgentAnswersAndTheFirstReplyIsRecorded()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // The fake CLI is a shell script.
+        }
+
+        // Arrange - the first agent's CLI answers only once the test signals it, so its turn is still running while
+        // the reader moves to the other agent in the same circuit.
+        var firstReply = "First reply " + Guid.NewGuid().ToString("N");
+        var secondReply = "Second reply " + Guid.NewGuid().ToString("N");
+        var secondMessage = "Second message " + Guid.NewGuid().ToString("N");
+        var firstDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
+        var secondDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
+        var (page, resolver, firstAgent) = await OpenSeededAgentPageAsync(AgentPath);
+        var secondAgent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + ResultAgentPath, PathStyle.Canonical));
+        var firstOriginalCliPath = GetCliProvider(firstAgent).CliPath;
+        var secondOriginalCliPath = GetCliProvider(secondAgent).CliPath;
+        try
+        {
+            GetCliProvider(firstAgent).CliPath = WriteFakeCli(firstDirectory,
+                "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\nEOF\n" +
+                $"while [ -d '{firstDirectory}' ] && [ ! -f '{firstDirectory}/finish' ]; do sleep 0.05; done\n" +
+                "cat <<'EOF'\n" + ResultLine(firstReply) + "\nEOF\n");
+            GetCliProvider(secondAgent).CliPath = WriteFakeCli(secondDirectory,
+                "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\n" + ResultLine(secondReply) + "\nEOF\n");
+
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByTestId("agent-chat-input").Locator("textarea").FillAsync("First message");
+            await page.GetByTestId("agent-chat-send").ClickAsync();
+            await Assertions.Expect(page.GetByTestId("agent-status")).ToContainTextAsync("Answering", new() { Timeout = ReplyTimeout });
+
+            // Act - a client-side navigation, as a link does, keeps the circuit and the routed page.
+            await page.EvaluateAsync("url => Blazor.navigateTo(url)", "/pages/" + ResultAgentPath);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Result Agent", Exact = true }).First).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByTestId("agent-chat-input").Locator("textarea").FillAsync(secondMessage);
+
+            // Assert - the other agent takes the message while the first one is still answering.
+            var send = page.GetByTestId("agent-chat-send");
+            await Assertions.Expect(send).ToBeEnabledAsync(new() { Timeout = PageLoadTimeout });
+            await send.ClickAsync();
+            await Assertions.Expect(page.GetByTestId("agent-reply").Last).ToContainTextAsync(secondReply, new() { Timeout = ReplyTimeout });
+            Assert.True(firstAgent.IsBusy);
+
+            Signal(firstDirectory, "finish");
+            await AsyncTestHelpers.WaitUntilAsync(() => firstAgent.Timeline.Entries.Any(entry =>
+                entry.Kind == AgentTimelineEntryKind.Assistant && entry.Text.Contains(firstReply, StringComparison.Ordinal)));
+        }
+        finally
+        {
+            GetCliProvider(firstAgent).CliPath = firstOriginalCliPath;
+            GetCliProvider(secondAgent).CliPath = secondOriginalCliPath;
+            Directory.Delete(firstDirectory, recursive: true);
+            Directory.Delete(secondDirectory, recursive: true);
+            await AsyncTestHelpers.WaitUntilAsync(() => !firstAgent.IsBusy);
+            DeleteAgentData(resolver, firstAgent);
+            DeleteAgentData(resolver, secondAgent);
         }
     }
 
