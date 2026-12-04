@@ -80,9 +80,9 @@ public sealed class ScriptedChatClient : IChatClient
 
 public class AnthropicAgentTests
 {
-    private const string ApiKey = "sk-ant-test-key-1234";
+    internal const string ApiKey = "sk-ant-test-key-1234";
 
-    private static Task<AgentTestContext<TestableAnthropicAgent>> StartAsync(Action<TestableAnthropicAgent>? configure = null) =>
+    internal static Task<AgentTestContext<TestableAnthropicAgent>> StartAsync(Action<TestableAnthropicAgent>? configure = null) =>
         AgentTestContext<TestableAnthropicAgent>.StartAsync(
             services => new TestableAnthropicAgent(services),
             agent =>
@@ -92,9 +92,9 @@ public class AnthropicAgentTests
                 configure?.Invoke(agent);
             });
 
-    private static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.SessionSuffix);
+    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.SessionSuffix);
 
-    private static ChatResponseUpdate Usage(long inputTokens) =>
+    internal static ChatResponseUpdate Usage(long inputTokens) =>
         new(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = 10 })]);
 
     [Fact]
@@ -311,214 +311,6 @@ public class AnthropicAgentTests
         Assert.Equal(2, chat.Count);
         Assert.Contains("Background findings", chat[1].Text);
         Assert.DoesNotContain(chat, message => message.Text.Contains("Trigger:", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task WhenTheInputExceedsTheHistoryBudget_ThenTheOlderHalfIsSummarizedAndPersisted()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent =>
-        {
-            agent.HistoryTokenBudget = 1000;
-            agent.MaxTokens = 20000;
-        });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-
-        // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        var options = Assert.Single(test.Agent.Client.SummaryOptions);
-        Assert.Equal("claude-sonnet-5", options!.ModelId);
-        Assert.Equal(4096, options.MaxOutputTokens);
-        Assert.Equal(ReasoningEffort.Low, options.Reasoning?.Effort);
-        var session = await File.ReadAllTextAsync(SessionPath(test));
-        Assert.Contains("\"summary\":\"summary\"", session);
-        Assert.DoesNotContain("\"first\"", session);
-        Assert.Equal("Hello again", test.Agent.Timeline.Entries[^1].Text);
-        Assert.Equal(5000, test.Agent.Timeline.Entries[^1].Usage!.InputTokens);
-    }
-
-    [Fact]
-    public async Task WhenTheHistoryIsSummarized_ThenTheAnswerIsAlreadyInTheTimelineAndTheAgentIsNotBusy()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent => agent.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        string? lastEntryWhileSummarizing = null;
-        bool? isBusyWhileSummarizing = null;
-        test.Agent.Client.Summarize = () =>
-        {
-            lastEntryWhileSummarizing = test.Agent.Timeline.Entries[^1].Text;
-            isBusyWhileSummarizing = test.Agent.IsBusy;
-            return "summary";
-        };
-
-        // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Equal("Hello again", lastEntryWhileSummarizing);
-        Assert.False(isBusyWhileSummarizing);
-        Assert.Contains("\"summary\":\"summary\"", await File.ReadAllTextAsync(SessionPath(test)));
-    }
-
-    [Fact]
-    public async Task WhenSummarizingTakesLongerThanTheTurnTimeout_ThenTheSummaryIsStillSaved()
-    {
-        // Arrange
-        var time = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        await using var test = await AgentTestContext<TestableAnthropicAgent>.StartAsync(
-            services => new TestableAnthropicAgent(services),
-            agent =>
-            {
-                agent.ApiKey = ApiKey;
-                agent.Model = "claude-sonnet-5";
-                agent.HistoryTokenBudget = 1000;
-                agent.TurnTimeout = TimeSpan.FromMinutes(5);
-            },
-            timeProvider: time);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        test.Agent.Client.Summarize = () =>
-        {
-            time.Advance(TimeSpan.FromMinutes(10));
-            return "summary";
-        };
-
-        // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Equal("Hello again", test.Agent.Timeline.Entries[^1].Text);
-        Assert.Contains("\"summary\":\"summary\"", await File.ReadAllTextAsync(SessionPath(test)));
-    }
-
-    [Fact]
-    public async Task WhenTheHistoryWasSummarized_ThenTheNextTurnReportsTheUsageOfTheSummary()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent => agent.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        test.Agent.Client.SummaryUsage = new UsageDetails { InputTokenCount = 300, OutputTokenCount = 40 };
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-
-        // Act
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Single(test.Agent.Client.SummaryOptions);
-        var entries = test.Agent.Timeline.Entries.Where(entry => entry.Kind == AgentTimelineEntryKind.Assistant).ToList();
-        Assert.Equal(5000, entries[^2].Usage!.InputTokens);
-        Assert.Equal(5300, entries[^1].Usage!.InputTokens);
-        Assert.Equal(50, entries[^1].Usage!.OutputTokens);
-    }
-
-    [Fact]
-    public async Task WhenACompactionCouldNotGetBelowTheBudget_ThenTheNextTurnDoesNotSummarizeAgain()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent =>
-        {
-            agent.HistoryTokenBudget = 1000;
-            agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello"), Usage(5000)];
-        });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-
-        // Act
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Single(test.Agent.Client.SummaryOptions);
-        Assert.Equal("Hello", test.Agent.Timeline.Entries[^1].Text);
-    }
-
-    [Fact]
-    public async Task WhenTheMessageIsCancelledAfterItsAnswer_ThenTheSummaryIsStillSaved()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent => agent.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        using var cancellation = new CancellationTokenSource();
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        test.Agent.Client.Summarize = () =>
-        {
-            cancellation.Cancel();
-            return "summary";
-        };
-
-        // Act
-        await test.Agent.SendMessageAsync("second", cancellation.Token);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Single(test.Agent.Client.SummaryOptions);
-        Assert.Equal("Hello again", test.Agent.Timeline.Entries[^1].Text);
-        Assert.Contains("\"summary\":\"summary\"", await File.ReadAllTextAsync(SessionPath(test)));
-    }
-
-    [Fact]
-    public async Task WhenTheAgentStopsWhileSummarizing_ThenTheAnswerReachesTheTimelineAndTheHistoryIsKept()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent => agent.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        var summarizing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        test.ReleaseOnDispose(release);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        test.Agent.Client.Summarize = () =>
-        {
-            summarizing.TrySetResult();
-            release.Task.Wait();
-            return "summary";
-        };
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await summarizing.Task.WaitAsync(TestTimeouts.Default);
-
-        // Act
-        var stop = test.StopAgentAsync();
-        release.SetResult();
-        await stop;
-
-        // Assert
-        Assert.Equal("Hello again", test.Agent.Timeline.Entries[^1].Text);
-        var session = await File.ReadAllTextAsync(SessionPath(test));
-        Assert.DoesNotContain("\"summary\":\"summary\"", session);
-        Assert.Contains("\"second\"", session);
-    }
-
-    [Fact]
-    public async Task WhenSummarizingFails_ThenTheTurnSucceedsTheHistoryIsKeptAndTheNextTurnDoesNotSummarizeAgain()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent => agent.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        test.Agent.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
-        test.Agent.Client.Summarize = () => throw new HttpRequestException("summary failed");
-
-        // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
-        await test.Agent.WaitForTurnGateAsync();
-
-        // Assert
-        Assert.Single(test.Agent.Client.SummaryOptions);
-        Assert.Equal(
-            [AgentTimelineEntryKind.Assistant, AgentTimelineEntryKind.Assistant],
-            test.Agent.Timeline.Entries.Where(entry => entry.Text == "Hello again").Select(entry => entry.Kind));
-        var session = await File.ReadAllTextAsync(SessionPath(test));
-        Assert.Contains("\"first\"", session);
-        Assert.Contains("\"second\"", session);
     }
 
     [Theory]
