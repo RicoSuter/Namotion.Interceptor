@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using HomeBlaze.Abstractions.Inputs;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Tests.Testing;
@@ -26,8 +27,9 @@ public class ShellyBluButtonTests
     private ShellyBluButton CreateButton(string? macAddress = MacAddress, string? encryptionKey = null) =>
         new(_time, NullLogger<ShellyBluButton>.Instance) { MacAddress = macAddress, EncryptionKey = encryptionKey };
 
-    private ShellyBluetoothAdvertisement Advertisement(byte[] serviceData, ShellyDevice? gateway = null, string macAddress = MacAddress, int signalStrength = -60) =>
-        new(macAddress, signalStrength, "SBBT-002C", serviceData, gateway ?? _garage, _time.GetUtcNow());
+    private ShellyBluetoothAdvertisement Advertisement(
+        byte[] serviceData, ShellyDevice? gateway = null, string macAddress = MacAddress, int signalStrength = -60, DateTimeOffset? receivedAt = null) =>
+        new(macAddress, signalStrength, "SBBT-002C", serviceData, gateway ?? _garage, receivedAt ?? _time.GetUtcNow());
 
     private static byte[] Encrypted(uint counter, params byte[] objects) =>
         BTHomeTestPackets.Encrypt(Key, MacAddressBytes, BTHomeTestPackets.Encrypted, counter, objects);
@@ -531,15 +533,384 @@ public class ShellyBluButtonTests
     }
 
     [Theory]
-    [InlineData("Front door", "Front door")]
-    [InlineData("", "BLU button 7C:C6:B6:12:34:56")]
-    public void WhenTheButtonHasANameOrNot_ThenTheTitleFollows(string name, string expectedTitle)
+    [InlineData("Front door", MacAddress, "Front door")]
+    [InlineData("", MacAddress, "BLU button 7C:C6:B6:12:34:56")]
+    [InlineData("", "7cc6b6123456", "BLU button 7C:C6:B6:12:34:56")]
+    [InlineData("", "7C:C6", "BLU button 7C:C6")]
+    [InlineData("", null, "Shelly BLU button")]
+    public void WhenTheButtonHasANameOrNot_ThenTheTitleFollows(string name, string? macAddress, string expectedTitle)
     {
         // Arrange & Act
-        var button = CreateButton();
+        var button = CreateButton(macAddress);
         button.Name = name;
 
         // Assert
         Assert.Equal(expectedTitle, button.Title);
+    }
+
+    [Fact]
+    public void WhenASlowGatewayDeliversAnAcceptedCounterLate_ThenItIsDroppedSilently()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        var press = Encrypted(10, 0x3A, 0x01);
+        button.ReceiveAdvertisement(Advertisement(press, _garage));
+        button.ReceiveAdvertisement(Advertisement(Encrypted(11, 0x3A, 0x02), _garage));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(press, _kitchen));
+
+        // Assert
+        Assert.Equal(new[] { 1, 2 }, events.Select(item => item.PressCount));
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Fact]
+    public void WhenASlowGatewayDeliversACounterThatWasNotAcceptedYet_ThenItIsPublished()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(11, 0x3A, 0x02), _garage));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(Encrypted(10, 0x3A, 0x01), _kitchen));
+
+        // Assert
+        Assert.Equal(new[] { 2, 1 }, events.Select(item => item.PressCount));
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Fact]
+    public void WhenACounterIs32BelowTheLastAccepted_ThenItIsAcceptedAnd33BelowIsRejected()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(100, 0x3A, 0x01)));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(Encrypted(68, 0x3A, 0x02)));
+        var statusAfterWithinWindow = button.StatusMessage;
+        button.ReceiveAdvertisement(Advertisement(Encrypted(67, 0x3A, 0x03)));
+
+        // Assert
+        Assert.Null(statusAfterWithinWindow);
+        Assert.Equal(new[] { 1, 2 }, events.Select(item => item.PressCount));
+        Assert.Equal("Counter older than the last accepted one, apply the configuration again if the button was reset", button.StatusMessage);
+    }
+
+    [Fact]
+    public void WhenAnAcceptedEncryptedPacketIsReplayedMuchLater_ThenItIsStillDropped()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        var press = Encrypted(10, 0x3A, 0x01);
+        button.ReceiveAdvertisement(Advertisement(press));
+        button.ReceiveAdvertisement(Advertisement(Encrypted(11, 0x3A, 0x02)));
+
+        // Act
+        _time.Advance(TimeSpan.FromHours(1));
+        button.ReceiveAdvertisement(Advertisement(press));
+        button.ReceiveAdvertisement(Advertisement(Encrypted(11, 0x3A, 0x02)));
+
+        // Assert
+        Assert.Equal(new[] { 1, 2 }, events.Select(item => item.PressCount));
+    }
+
+    [Fact]
+    public void WhenHoldReleaseArrivesAfterTheTimeoutEndedTheHold_ThenItIsIgnored()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x81)));
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.Down, ButtonState.LongRelease }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
+    public void WhenHoldReleaseArrivesAfterATimeoutAndAnotherPress_ThenALongReleaseIsPublished()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+        _time.Advance(ShellyBluButton.HoldTimeout);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(3, 0x3A, 0x81)));
+
+        // Assert
+        Assert.Equal(
+            new[] { ButtonState.Down, ButtonState.LongRelease, ButtonState.Release, ButtonState.LongRelease },
+            events.Select(item => item.ButtonState));
+    }
+
+    [Fact]
+    public void WhenTheHoldPressRepeats_ThenTheTimeoutCountsFromTheLastHoldPress()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+        _time.Advance(TimeSpan.FromSeconds(50));
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x80)));
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(10));
+        var statesAt60Seconds = events.Select(item => item.ButtonState).ToArray();
+        _time.Advance(TimeSpan.FromSeconds(49));
+        var statesAt109Seconds = events.Select(item => item.ButtonState).ToArray();
+        _time.Advance(TimeSpan.FromSeconds(1));
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.Down }, statesAt60Seconds);
+        Assert.Equal(new[] { ButtonState.Down }, statesAt109Seconds);
+        Assert.Equal(new[] { ButtonState.Down, ButtonState.LongRelease }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
+    public void WhenTheTimerOfAnEndedHoldStillFires_ThenTheNextHoldEndsAtItsOwnTimeout()
+    {
+        // Arrange
+        var time = new NonDisposingTimeProvider(_time);
+        var button = new ShellyBluButton(time, NullLogger<ShellyBluButton>.Instance) { MacAddress = MacAddress };
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+        _time.Advance(TimeSpan.FromSeconds(10));
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x81)));
+        _time.Advance(TimeSpan.FromSeconds(20));
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(3, 0x3A, 0x80)));
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(30));
+        var statesAfterTheStaleTimer = events.Select(item => item.ButtonState).ToArray();
+        _time.Advance(TimeSpan.FromSeconds(30));
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.Down, ButtonState.LongRelease, ButtonState.Down }, statesAfterTheStaleTimer);
+        Assert.Equal(
+            new[] { ButtonState.Down, ButtonState.LongRelease, ButtonState.Down, ButtonState.LongRelease },
+            events.Select(item => item.ButtonState));
+    }
+
+    [Fact]
+    public void WhenASubscriberThrowsOnTheTimeoutLongRelease_ThenTheExceptionIsLoggedAndTheButtonIsReleased()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var button = new ShellyBluButton(_time, logger) { MacAddress = MacAddress };
+        button.Subscribe(published =>
+        {
+            if (published.ButtonState == ButtonState.LongRelease)
+                throw new InvalidOperationException("Subscriber failed");
+        });
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+
+        // Act
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Exception is InvalidOperationException);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Null(button.PressCount);
+    }
+
+    [Fact]
+    public void WhenASubscriberThrowsOnTheDown_ThenTheHoldStillTimesOut()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = new List<ButtonEvent>();
+        button.Subscribe(published =>
+        {
+            events.Add(published);
+            if (published.ButtonState == ButtonState.Down)
+                throw new InvalidOperationException("Subscriber failed");
+        });
+
+        // Act
+        var exception = Xunit.Record.Exception(() => button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80))));
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(new[] { ButtonState.Down, ButtonState.LongRelease }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    [Fact]
+    public void WhenAPacketIsAccepted_ThenTimestampAndLastUpdatedAreTheReceiveTime()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        var receivedAt = _time.GetUtcNow().AddSeconds(-5);
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x01), receivedAt: receivedAt));
+
+        // Assert
+        Assert.Equal(receivedAt, Assert.Single(events).Timestamp);
+        Assert.Equal(receivedAt, button.LastUpdated);
+    }
+
+    [Fact]
+    public void WhenAHoldEnds_ThenPressCountIsOneDuringTheLongReleaseEvent()
+    {
+        // Arrange
+        var button = CreateButton();
+        var pressCountsDuringLongRelease = new List<int?>();
+        button.Subscribe(published =>
+        {
+            if (published.ButtonState == ButtonState.LongRelease)
+                pressCountsDuringLongRelease.Add(button.PressCount);
+        });
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x81)));
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(3, 0x3A, 0x80)));
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.Equal(new int?[] { 1, 1 }, pressCountsDuringLongRelease);
+        Assert.Null(button.PressCount);
+    }
+
+    [Fact]
+    public void WhenAPacketWithOneButtonFollowsATwoButtonPacket_ThenTheStatusIsCleared()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x01, 0x3A, 0x00)));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+
+        // Assert
+        Assert.Single(events);
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Fact]
+    public void WhenAnEncryptedPacketFollowsARejectedUnencryptedOne_ThenTheStatusIsCleared()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(Encrypted(1, 0x3A, 0x01)));
+
+        // Assert
+        Assert.Single(events);
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Fact]
+    public void WhenAPacketIsRejected_ThenBatteryLastUpdatedAndLastGatewayStay()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(10, 0x01, 0x5A, 0x3A, 0x01), _garage));
+        var acceptedAt = button.LastUpdated;
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x01, 0x32, 0x3A, 0x01), _kitchen, signalStrength: -80));
+
+        // Assert
+        Assert.NotNull(button.StatusMessage);
+        Assert.Equal(0.9m, button.BatteryLevel);
+        Assert.Equal(acceptedAt, button.LastUpdated);
+        Assert.Equal("Garage", button.LastGateway);
+        Assert.Equal(-60, button.SignalStrength);
+    }
+
+    [Fact]
+    public async Task WhenTheMacAddressChangesDuringAHold_ThenTheHoldEndsSilently()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(BTHomeTestPackets.Plain(1, 0x3A, 0x80)));
+        button.MacAddress = "7c:c6:b6:12:34:56";
+
+        // Act
+        await button.ApplyConfigurationAsync(CancellationToken.None);
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.Down }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Null(button.PressCount);
+    }
+
+    [Fact]
+    public void WhenTheKeyChangesDuringAHold_ThenTheHoldEndsSilently()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(1, 0x3A, 0x80)));
+        button.EncryptionKey = EncryptionKey.ToUpperInvariant();
+
+        // Act
+        _ = button.NormalizedMacAddress;
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.Down }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+    }
+
+    /// <summary>A time provider whose timers keep running after Dispose, like a timer whose callback was already queued.</summary>
+    private sealed class NonDisposingTimeProvider(FakeTimeProvider inner) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            new NonDisposingTimer(inner.CreateTimer(callback, state, dueTime, period));
+
+        private sealed class NonDisposingTimer(ITimer timer) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class RecordingLogger : ILogger<ShellyBluButton>
+    {
+        public ConcurrentQueue<(LogLevel Level, Exception? Exception)> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Enqueue((logLevel, exception));
     }
 }

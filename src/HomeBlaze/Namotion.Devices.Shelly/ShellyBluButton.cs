@@ -17,7 +17,8 @@ namespace Namotion.Devices.Shelly;
 /// forward. A press, double and triple press is a <see cref="ButtonStateValue.Release"/> with press count 1 to 3, a long,
 /// long double and long triple press a <see cref="ButtonStateValue.LongRelease"/> with 1 to 3, and a hold a
 /// <see cref="ButtonStateValue.Down"/> that ends with a <see cref="ButtonStateValue.LongRelease"/> with press count 1 at
-/// the hold release, at the next press, or 60 seconds after the hold press without a hold release.
+/// the hold release, at the next press, or 60 seconds after the last hold press without a hold release. A hold release
+/// after such a timeout, with no other button event since, is ignored.
 /// </summary>
 [Category("Switches")]
 [Description("Shelly BLU button (Bluetooth LE) whose broadcasts Shelly devices with the Bluetooth relay forward")]
@@ -38,6 +39,10 @@ public partial class ShellyBluButton :
 
     internal static readonly TimeSpan PacketIdWindow = TimeSpan.FromSeconds(60);
 
+    // How far below the last accepted counter a counter that was never accepted is still accepted, for the copies a
+    // slower gateway delivers late.
+    internal const int CounterWindow = 32;
+
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ShellyBluButton> _logger;
     private readonly Subject<ButtonEvent> _events = new();
@@ -47,18 +52,25 @@ public partial class ShellyBluButton :
     // after the lock is released could overtake the event of a later packet.
     private readonly Lock _lock = new();
 
-    // Indexed by packet id: when that id was last accepted, or null.
-    private readonly DateTimeOffset?[] _packetIdAcceptedAt = new DateTimeOffset?[256];
+    // Indexed by packet id: the TimeProvider timestamp when that id was last accepted, or 0 when never.
+    private readonly long[] _packetIdAcceptedAt = new long[256];
 
     // Replaced as a whole under _lock and read without it, so a reader sees a MAC address together with its key. Its
     // AesCcm is only used under _lock, so replacing it may dispose the previous one.
     private ParsedConfiguration? _configuration;
 
     private uint? _lastAcceptedCounter;
+
+    // Bit i is set when the counter i below _lastAcceptedCounter was accepted. Whether a counter was ever accepted, not
+    // when, so that a recorded packet cannot be replayed once a time window passed.
+    private ulong _acceptedCounters;
+
     private ITimer? _holdTimer;
     private int _holdGeneration;
+    private bool _isHoldEndedByTimeout;
     private bool _isDisposed;
 
+    /// <summary>Gets or sets the display name; the title shows the MAC address while it is empty.</summary>
     [Configuration]
     public partial string Name { get; set; }
 
@@ -99,13 +111,17 @@ public partial class ShellyBluButton :
     [State(Position = 950)]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
 
-    /// <summary>Gets why the configuration is invalid or why the last broadcast was dropped, or null; cleared by the next accepted broadcast.</summary>
+    /// <summary>
+    /// Gets why the configuration is invalid or why the last broadcast was dropped, or null. Cleared by the next accepted
+    /// broadcast, and cleared or replaced when the configuration is applied or changes.
+    /// </summary>
     [State]
     public partial string? StatusMessage { get; internal set; }
 
     /// <inheritdoc />
     [Derived]
     public string? Title => !string.IsNullOrWhiteSpace(Name) ? Name :
+        ShellyBluetoothAddress.TryNormalize(MacAddress, out var macAddress) ? $"BLU button {macAddress}" :
         !string.IsNullOrWhiteSpace(MacAddress) ? $"BLU button {MacAddress}" : "Shelly BLU button";
 
     /// <inheritdoc />
@@ -168,7 +184,9 @@ public partial class ShellyBluButton :
                     Reject("Decryption failed, check the encryption key");
                     return;
                 default:
-                    _logger.LogDebug("Shelly BLU button {MacAddress} ignored a broadcast ({Status})", configuration.MacAddress, status);
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                        _logger.LogDebug("Shelly BLU button {MacAddress} ignored a broadcast ({Status})", configuration.MacAddress, status);
+
                     return;
             }
 
@@ -241,6 +259,7 @@ public partial class ShellyBluButton :
     // Called under _lock.
     private ParsedConfiguration ApplyConfigurationLocked(string? macAddress, string? encryptionKey)
     {
+        var previousConfiguration = _configuration;
         var configuration = ParsedConfiguration.Create(macAddress, encryptionKey);
         if (_isDisposed)
         {
@@ -248,10 +267,14 @@ public partial class ShellyBluButton :
             configuration.Aes?.Dispose();
         }
 
-        _configuration?.Aes?.Dispose();
+        previousConfiguration?.Aes?.Dispose();
         Volatile.Write(ref _configuration, configuration);
 
+        if (previousConfiguration is not null && !previousConfiguration.Matches(macAddress, encryptionKey))
+            EndHoldSilently();
+
         _lastAcceptedCounter = null;
+        _acceptedCounters = 0;
         Array.Clear(_packetIdAcceptedAt);
         StatusMessage = configuration.ErrorMessage;
         return configuration;
@@ -260,7 +283,9 @@ public partial class ShellyBluButton :
     // Called under _lock.
     private void Reject(string message)
     {
-        _logger.LogDebug("Shelly BLU button {MacAddress} dropped a broadcast: {Message}", MacAddress, message);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("Shelly BLU button {MacAddress} dropped a broadcast: {Message}", _configuration?.MacAddress ?? MacAddress, message);
+
         StatusMessage = message;
     }
 
@@ -269,23 +294,42 @@ public partial class ShellyBluButton :
     {
         if (packet.Counter is { } counter)
         {
-            if (_lastAcceptedCounter is { } lastAcceptedCounter && counter <= lastAcceptedCounter)
+            if (_lastAcceptedCounter is not { } lastAcceptedCounter)
             {
-                if (counter < lastAcceptedCounter)
-                    Reject("Counter older than the last accepted one, apply the configuration again if the button was reset");
+                _lastAcceptedCounter = counter;
+                _acceptedCounters = 1;
+                return true;
+            }
 
+            if (counter > lastAcceptedCounter)
+            {
+                var advance = counter - lastAcceptedCounter;
+                _acceptedCounters = advance >= 64 ? 1 : (_acceptedCounters << (int)advance) | 1;
+                _lastAcceptedCounter = counter;
+                return true;
+            }
+
+            var distance = lastAcceptedCounter - counter;
+            if (distance > CounterWindow)
+            {
+                Reject("Counter older than the last accepted one, apply the configuration again if the button was reset");
                 return false;
             }
 
-            _lastAcceptedCounter = counter;
+            var bit = 1UL << (int)distance;
+            if ((_acceptedCounters & bit) != 0)
+                return false;
+
+            _acceptedCounters |= bit;
             return true;
         }
 
         if (packet.PacketId is { } packetId)
         {
             // A window rather than the last id, so copies that several gateways deliver out of order are dropped too.
-            var now = _timeProvider.GetUtcNow();
-            if (_packetIdAcceptedAt[packetId] is { } acceptedAt && now - acceptedAt < PacketIdWindow)
+            var now = _timeProvider.GetTimestamp();
+            var acceptedAt = _packetIdAcceptedAt[packetId];
+            if (acceptedAt != 0 && _timeProvider.GetElapsedTime(acceptedAt, now) < PacketIdWindow)
                 return false;
 
             _packetIdAcceptedAt[packetId] = now;
@@ -303,13 +347,7 @@ public partial class ShellyBluButton :
         SignalStrength = advertisement.SignalStrength;
         LastGateway = advertisement.GatewayDevice.Title;
         LastUpdated = advertisement.ReceivedAt;
-        StatusMessage = null;
-
-        if (packet.ButtonEvents.Length > 1)
-        {
-            StatusMessage = "Devices with more than one button are not supported yet";
-            return;
-        }
+        StatusMessage = packet.ButtonEvents.Length > 1 ? "Devices with more than one button are not supported yet" : null;
 
         if (packet.ButtonEvents.Length == 1)
             ApplyButtonEvent(packet.ButtonEvents[0], advertisement.ReceivedAt);
@@ -321,23 +359,34 @@ public partial class ShellyBluButton :
         switch (buttonEvent)
         {
             case 0x01 or 0x02 or 0x03:
+                _isHoldEndedByTimeout = false;
                 EndHoldIfOpen(timestamp);
                 SetAndEmit(ButtonStateValue.Release, buttonEvent, timestamp);
                 ResetToNone();
                 break;
             case 0x04 or 0x05 or 0x06:
+                _isHoldEndedByTimeout = false;
                 EndHoldIfOpen(timestamp);
                 SetAndEmit(ButtonStateValue.LongRelease, buttonEvent - 0x03, timestamp);
                 ResetToNone();
                 break;
             // Older BLU firmware sends 0xFE for the hold press.
             case 0x80 or 0xFE:
+                _isHoldEndedByTimeout = false;
+                // Armed before the Down is published, so a throwing subscriber cannot leave the button held.
+                StartHoldTimer();
                 if (!IsHeld)
                     SetAndEmit(ButtonStateValue.Down, null, timestamp);
 
-                StartHoldTimer();
                 break;
             case 0x81:
+                if (_isHoldEndedByTimeout)
+                {
+                    // The timeout already published this hold's LongRelease.
+                    _isHoldEndedByTimeout = false;
+                    break;
+                }
+
                 // Also without an open hold: its hold press may have been lost.
                 EndHold(timestamp);
                 break;
@@ -356,11 +405,32 @@ public partial class ShellyBluButton :
     // Called under _lock.
     private void EndHold(DateTimeOffset timestamp)
     {
+        StopHoldTimer();
+        try
+        {
+            SetAndEmit(ButtonStateValue.LongRelease, 1, timestamp);
+        }
+        finally
+        {
+            ResetToNone();
+        }
+    }
+
+    // Called under _lock.
+    private void EndHoldSilently()
+    {
+        StopHoldTimer();
+        _isHoldEndedByTimeout = false;
+        if (IsHeld)
+            ResetToNone();
+    }
+
+    // Called under _lock.
+    private void StopHoldTimer()
+    {
         _holdTimer?.Dispose();
         _holdTimer = null;
         _holdGeneration++;
-        SetAndEmit(ButtonStateValue.LongRelease, 1, timestamp);
-        ResetToNone();
     }
 
     // Called under _lock.
@@ -375,8 +445,19 @@ public partial class ShellyBluButton :
     {
         lock (_lock)
         {
-            if (!_isDisposed && (int)state! == _holdGeneration && IsHeld)
+            if (_isDisposed || (int)state! != _holdGeneration || !IsHeld)
+                return;
+
+            _isHoldEndedByTimeout = true;
+            try
+            {
                 EndHold(_timeProvider.GetUtcNow());
+            }
+            catch (Exception exception)
+            {
+                // An exception thrown on the timer thread would end the process.
+                _logger.LogWarning(exception, "Shelly BLU button {MacAddress} failed to publish the end of a hold", _configuration?.MacAddress ?? MacAddress);
+            }
         }
     }
 
