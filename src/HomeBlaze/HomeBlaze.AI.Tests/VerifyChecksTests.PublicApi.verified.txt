@@ -381,6 +381,41 @@ namespace HomeBlaze.AI.Agents.ClaudeCli
         protected override System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
     }
 }
+namespace HomeBlaze.AI.Agents.OpenAi
+{
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("AI agent using an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local serv" +
+        "er such as Ollama.")]
+    public class OpenAiAgent : HomeBlaze.AI.Agents.ChatClientAgentBase, Namotion.Interceptor.IInterceptorSubject
+    {
+        public const string DefaultEndpoint = "https://api.openai.com/v1";
+        public OpenAiAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.OpenAi.OpenAiAgent> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.AI.Agents.OpenAi.OpenAiApi Api { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Endpoint { get; set; }
+        protected virtual System.Net.Http.HttpClient HttpClient { get; }
+        protected override string ProviderName { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
+        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.Agents.OpenAi.OpenAiApi api, string model) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
+        protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) { }
+        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
+        protected override void ReadProviderConfiguration() { }
+        protected override string Redact(string message) { }
+        public static bool IsValidEndpoint(string? endpoint) { }
+    }
+    public enum OpenAiApi
+    {
+        ChatCompletions = 0,
+        Responses = 1,
+    }
+}
 namespace HomeBlaze.AI.Mcp
 {
     public class HomeBlazeMarkdownSearchToolProvider : Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider
