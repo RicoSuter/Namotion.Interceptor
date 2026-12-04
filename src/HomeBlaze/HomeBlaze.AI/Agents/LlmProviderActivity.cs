@@ -7,9 +7,9 @@ namespace HomeBlaze.AI.Agents;
 /// </summary>
 /// <remarks>
 /// The members are thread-safe. The callbacks run under a lock, one at a time and in the order of the changes, so the
-/// last published values are the current ones; they must only publish the values, not block or call back into this
-/// instance. When they write intercepted properties, the synchronous change subscribers of those properties run under
-/// the lock as well and must neither block nor call back into the provider.
+/// last published values are the current ones; they must only publish the values. They, and the synchronous change
+/// subscribers of the intercepted properties they write, which run under the lock as well, must not block or call back
+/// into this instance.
 /// </remarks>
 public sealed class LlmProviderActivity
 {

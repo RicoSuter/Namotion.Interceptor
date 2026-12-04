@@ -136,6 +136,7 @@ public abstract class ChatClientBackend : IAgentBackend
         var answer = new AgentAnswerText();
         var tokens = new StreamedTokens();
         IChatClient innerClient;
+        AgentUsage? turnUsage;
         try
         {
             innerClient = GetChatClient(model);
@@ -171,11 +172,19 @@ public abstract class ChatClientBackend : IAgentBackend
         finally
         {
             // Also when the turn fails or is cancelled: the model calls it streamed are billed.
-            RecordUsage(ToAgentUsage(tokens.Usage));
+            turnUsage = ToAgentUsage(tokens.Usage);
+            try
+            {
+                RecordUsage(turnUsage);
+            }
+            catch (Exception exception)
+            {
+                // A failing subscriber of the provider's counters must not replace the outcome of the turn.
+                Context.Logger.LogWarning(exception, "The token usage of agent {Agent} could not be recorded.", Context.Title);
+            }
         }
 
         var response = updates.ToChatResponse();
-        var turnUsage = ToAgentUsage(tokens.Usage);
 
         // Text written before a tool call is streamed but is not the answer, which must start with the quiet marker of
         // a background run, for example.

@@ -3,13 +3,10 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents;
@@ -20,13 +17,7 @@ public class AgentSettingsExposureTests
     public void WhenAgentsAndProvidersAreInTheGraph_ThenNoneOfTheirConfigurationPropertiesIsReachableThroughTheMcpPathProvider()
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
+        var context = AgentTestContext.CreateContext();
         var root = new AgentTestRoot(context);
         var services = AgentTestContext.CreateServices(root);
         root.Children = new Dictionary<string, IInterceptorSubject>
