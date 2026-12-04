@@ -23,7 +23,7 @@ public class ClaudeCliAgentTests
             },
             Endpoint);
 
-    private static string SessionPath(AgentTestContext<ClaudeCliAgent> test) => test.GetDataFilePath(AgentStorage.SessionSuffix);
+    private static string SessionPath(AgentTestContext<ClaudeCliAgent> test) => test.GetDataFilePath(AgentStorage.LegacySessionSuffix);
 
     private static string[] GetTurnFiles(AgentTestContext<ClaudeCliAgent> test)
     {

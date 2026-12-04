@@ -92,7 +92,7 @@ public class AnthropicAgentTests
                 configure?.Invoke(agent);
             });
 
-    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.SessionSuffix);
+    internal static string SessionPath(AgentTestContext<TestableAnthropicAgent> test) => test.GetDataFilePath(AgentStorage.LegacySessionSuffix);
 
     internal static ChatResponseUpdate Usage(long inputTokens) =>
         new(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = 10 })]);

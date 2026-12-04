@@ -4,6 +4,17 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.AI.Agents
 {
+    public sealed class AgentBackendContext
+    {
+        public Microsoft.Extensions.Logging.ILogger Logger { get; }
+        public HomeBlaze.AI.Agents.AgentServices Services { get; }
+        public string? Title { get; }
+        public string WorkingDirectory { get; }
+        public System.Threading.Tasks.Task AppendDividerAsync(string text) { }
+        public System.Threading.Tasks.Task<T?> ReadSessionAsync<T>(System.Func<string, T?> parse, System.Threading.CancellationToken cancellationToken)
+            where T :  class { }
+        public System.Threading.Tasks.Task WriteSessionAsync(string? content, System.Threading.CancellationToken cancellationToken) { }
+    }
     public sealed class AgentBackendTool : System.IEquatable<HomeBlaze.AI.Agents.AgentBackendTool>
     {
         public AgentBackendTool(string Name, string Summary, bool LoadsWebContent) { }
@@ -185,7 +196,9 @@ namespace HomeBlaze.AI.Agents
         public System.Collections.Generic.IReadOnlyList<string> BackendTools { get; init; }
         public HomeBlaze.AI.Agents.AgentEffort? Effort { get; init; }
         public HomeBlaze.AI.Agents.AgentTurnKind Kind { get; init; }
+        public int MaxToolCallsPerTurn { get; init; }
         public string? Model { get; init; }
+        public int ModelRoundLimit { get; init; }
         public string SystemPrompt { get; init; }
         public HomeBlaze.AI.Agents.AgentToolSet Tools { get; init; }
         public string UserMessage { get; init; }
@@ -240,6 +253,12 @@ namespace HomeBlaze.AI.Agents
         protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
         protected static string RedactSecret(string message, string? secret) { }
     }
+    public interface IAgentBackend
+    {
+        System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken);
+    }
     public interface IAgentEndpointAddress
     {
         System.Uri? GetAgentEndpoint();
@@ -247,6 +266,15 @@ namespace HomeBlaze.AI.Agents
     public interface IAgentToolSource
     {
         System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly);
+    }
+    public interface ILlmProvider
+    {
+        string? Model { get; }
+        bool RequiresModel { get; }
+        string SessionKind { get; }
+        System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        event System.Action? ConfigurationChanged;
+        System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken);
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public abstract class LlmAgentBase : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged

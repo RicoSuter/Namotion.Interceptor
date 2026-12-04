@@ -190,7 +190,7 @@ internal sealed class AgentTestContext<TAgent> : IAsyncDisposable
         return test;
     }
 
-    /// <summary>The path of the agent's data file with the given suffix, such as <see cref="AgentStorage.SessionSuffix"/>.</summary>
+    /// <summary>The path of the agent's data file with the given suffix, such as <see cref="AgentStorage.LegacySessionSuffix"/>.</summary>
     public string GetDataFilePath(string suffix) => Path.Combine(DataDirectory, "Agents", AgentStorage.GetName("/" + _agentName) + suffix);
 
     /// <summary>Opens the given gates when the context is disposed, before it stops the agent.</summary>

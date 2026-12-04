@@ -253,7 +253,7 @@ public class OpenAiAgentTests
 
         // Assert
         Assert.Contains("opaque-reasoning", test.Agent.Handler.Requests[1].Body);
-        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.SessionSuffix)));
+        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.LegacySessionSuffix)));
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public class OpenAiAgentTests
         Assert.Equal(hasEffort ? "low" : null, effort);
         Assert.False(summary.TryGetProperty("stream", out var stream) && stream.GetBoolean());
         Assert.Equal(isStoreDisabled, summary.TryGetProperty("store", out var store) && !store.GetBoolean());
-        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.SessionSuffix)));
+        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.LegacySessionSuffix)));
     }
 
     [Fact]

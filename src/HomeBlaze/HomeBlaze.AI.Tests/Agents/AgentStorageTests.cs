@@ -48,4 +48,100 @@ public class AgentStorageTests
         // Assert
         Assert.NotEqual(firstName, secondName);
     }
+
+    [Theory]
+    [InlineData("chat-history", ".session.chat-history.json")]
+    [InlineData("claude-cli", ".session.claude-cli.json")]
+    public void WhenGettingTheSessionSuffixOfAKind_ThenTheKindIsInTheFileName(string kind, string expected)
+    {
+        // Act
+        var suffix = AgentStorage.GetSessionSuffix(kind);
+
+        // Assert
+        Assert.Equal(expected, suffix);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Chat")]
+    [InlineData("chat.history")]
+    [InlineData("chat/history")]
+    public void WhenTheSessionKindIsInvalid_ThenGettingItsSuffixThrows(string kind)
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => AgentStorage.GetSessionSuffix(kind));
+    }
+
+    [Fact]
+    public void WhenDeletingOtherSessionFiles_ThenOnlyTheKeptKindRemainsAndDeletedKindsAreReported()
+    {
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("agent-sessions").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "Agent.session.chat-history.json"), "{}");
+            File.WriteAllText(Path.Combine(directory, "Agent.session.claude-cli.json"), "{}");
+            File.WriteAllText(Path.Combine(directory, "Agent.session.json"), "{}");
+            File.WriteAllText(Path.Combine(directory, "Other.session.claude-cli.json"), "{}");
+
+            // Act
+            var deletedOtherKind = AgentStorage.DeleteOtherSessionFiles(directory, "Agent", keptKind: "chat-history");
+
+            // Assert
+            Assert.True(deletedOtherKind);
+            Assert.True(File.Exists(Path.Combine(directory, "Agent.session.chat-history.json")));
+            Assert.False(File.Exists(Path.Combine(directory, "Agent.session.claude-cli.json")));
+            Assert.False(File.Exists(Path.Combine(directory, "Agent.session.json")));
+            Assert.True(File.Exists(Path.Combine(directory, "Other.session.claude-cli.json")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WhenOnlyALegacySessionFileExists_ThenItIsDeletedWithoutReportingAnotherKind()
+    {
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("agent-sessions").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "Agent.session.json"), "{}");
+
+            // Act
+            var deletedOtherKind = AgentStorage.DeleteOtherSessionFiles(directory, "Agent", keptKind: "chat-history");
+
+            // Assert
+            Assert.False(deletedOtherKind);
+            Assert.False(File.Exists(Path.Combine(directory, "Agent.session.json")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WhenTheKeptKindIsNull_ThenEverySessionFileOfTheAgentIsDeleted()
+    {
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("agent-sessions").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "Agent.session.chat-history.json"), "{}");
+            File.WriteAllText(Path.Combine(directory, "Agent.session.json"), "{}");
+
+            // Act
+            var deletedOtherKind = AgentStorage.DeleteOtherSessionFiles(directory, "Agent", keptKind: null);
+
+            // Assert
+            Assert.True(deletedOtherKind);
+            Assert.Empty(Directory.GetFiles(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

@@ -304,7 +304,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     /// </summary>
     protected Task<T?> ReadSessionAsync<T>(Func<string, T?> parse, CancellationToken cancellationToken)
         where T : class =>
-        AgentStorage.TryReadJsonDataFileAsync(GetStoragePath(AgentStorage.SessionSuffix), parse, "a new session starts", _logger, this, cancellationToken);
+        AgentStorage.TryReadJsonDataFileAsync(GetStoragePath(AgentStorage.LegacySessionSuffix), parse, "a new session starts", _logger, this, cancellationToken);
 
     /// <summary>
     /// Writes the backend's session file atomically; null deletes it. Write failures are logged, not thrown, so the
@@ -312,7 +312,7 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     /// </summary>
     protected Task WriteSessionAsync(string? content, CancellationToken cancellationToken) =>
         AgentStorage.TryWriteDataFileAsync(
-            GetStoragePath(AgentStorage.SessionSuffix), content, "after a restart the agent may resume the previous session", _logger, this, cancellationToken);
+            GetStoragePath(AgentStorage.LegacySessionSuffix), content, "after a restart the agent may resume the previous session", _logger, this, cancellationToken);
 
     /// <summary>Appends a divider, for example when a backend session had to be restarted.</summary>
     protected Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
