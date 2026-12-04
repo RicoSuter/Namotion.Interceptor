@@ -527,7 +527,8 @@ public class LlmAgentTests
             return new AgentTurnResult("[quiet] ok", null, null);
         });
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler, so the run already wrote its status, which would otherwise replace the waiting message.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         using var cancellation = new CancellationTokenSource();
         var chat = test.Agent.SendMessageAsync("Hello", cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StatusMessage == LlmAgent.WaitingStatusMessage);
@@ -661,7 +662,8 @@ public class LlmAgentTests
         });
         test.ReleaseOnDispose(release);
         var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler that ignores cancellation: IsBusy is set before the request reaches the handler, so the handler may not hold the turn yet.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
 
         // Act
         stop = test.StopAgentAsync();
@@ -766,7 +768,8 @@ public class LlmAgentTests
         });
         test.ReleaseOnDispose(release);
         var chat = test.Agent.SendMessageAsync("Hello", CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler that ignores cancellation: IsBusy is set before the request reaches the handler, so the handler may not hold the turn yet.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         await StopWithoutWaitingAsync(test.Agent);
         test.Agent.Dispose();
 
@@ -858,7 +861,8 @@ public class LlmAgentTests
         });
         test.ReleaseOnDispose(release);
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler that ignores cancellation: IsBusy is set before the request reaches the handler, so the handler may not hold the turn yet.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         var staleRun = test.Agent.ExecuteTask!;
         await StopWithoutWaitingAsync(test.Agent);
 
@@ -892,7 +896,8 @@ public class LlmAgentTests
         });
         test.ReleaseOnDispose(release);
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler that ignores cancellation: IsBusy is set before the request reaches the handler, so the handler may not hold the turn yet.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         var staleRun = test.Agent.ExecuteTask!;
         await StopWithoutWaitingAsync(test.Agent);
 
@@ -1204,7 +1209,7 @@ public class LlmAgentTests
             return await WaitForCancellationAsync(request, progress, cancellationToken);
         });
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1 && test.Provider.Requests[0].Tools.Calls.Count == 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.GetRequests() is [{ Tools.Calls.Count: 1 }]);
 
         // Act
         await test.StopAgentAsync();
@@ -1246,7 +1251,7 @@ public class LlmAgentTests
         });
         using var cancellation = new CancellationTokenSource();
         var chat = test.Agent.SendMessageAsync("Hello", cancellation.Token);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1 && test.Provider.Requests[0].Tools.Calls.Count == 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.GetRequests() is [{ Tools.Calls.Count: 1 }]);
 
         // Act
         await cancellation.CancelAsync();

@@ -238,7 +238,8 @@ public class LlmAgentBackendTests
         });
         test.ReleaseOnDispose(release);
         test.Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.IsBusy);
+        // In the handler that ignores cancellation: IsBusy is set before the request reaches the handler, so the handler may not hold the turn yet.
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
         var staleRun = test.Agent.ExecuteTask!;
         await StopWithoutWaitingAsync(test.Agent);
         await ((IHostedService)test.Agent).StartAsync(CancellationToken.None);

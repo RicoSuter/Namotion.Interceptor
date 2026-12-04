@@ -56,6 +56,15 @@ internal partial class FakeProvider : ILlmProvider
 
     public List<AgentTurnRequest> Requests { get; } = [];
 
+    /// <summary>A copy of <see cref="Requests"/>, safe to read while a turn adds one: List.Add raises Count before it stores the item.</summary>
+    public AgentTurnRequest[] GetRequests()
+    {
+        lock (Requests)
+        {
+            return [.. Requests];
+        }
+    }
+
     public int ResetCount { get; set; }
 
     public int CreatedBackendCount { get; private set; }
