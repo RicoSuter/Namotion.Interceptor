@@ -18,7 +18,8 @@ namespace Namotion.Devices.Shelly;
 /// long double and long triple press a <see cref="ButtonStateValue.LongRelease"/> with 1 to 3, and a hold a
 /// <see cref="ButtonStateValue.Down"/> that ends with a <see cref="ButtonStateValue.LongRelease"/> with press count 1 at
 /// the hold release, at the next press, or 60 seconds after the last hold press without a hold release. A hold release
-/// after such a timeout, with no other button event since, is ignored.
+/// after such a timeout, with no other button event since, is ignored, and so is a hold press in an encrypted broadcast
+/// that arrives after a later one, so that a late copy cannot open a hold after its release.
 /// </summary>
 [Category("Switches")]
 [Description("Shelly BLU button (Bluetooth LE) whose broadcasts Shelly devices with the Bluetooth relay forward")]
@@ -42,6 +43,11 @@ public partial class ShellyBluButton :
     // How far below the last accepted counter a counter that was never accepted is still accepted, for the copies a
     // slower gateway delivers late.
     internal const int CounterWindow = 32;
+
+    private const byte HoldPress = 0x80;
+
+    // Older BLU firmware sends this for the hold press.
+    private const byte LegacyHoldPress = 0xFE;
 
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ShellyBluButton> _logger;
@@ -197,10 +203,10 @@ public partial class ShellyBluButton :
                 return;
             }
 
-            if (!IsNew(packet))
+            if (!IsNew(packet, out var isLate))
                 return;
 
-            Apply(packet, advertisement);
+            Apply(packet, advertisement, isLate);
         }
     }
 
@@ -290,8 +296,9 @@ public partial class ShellyBluButton :
     }
 
     // Called under _lock, only for a packet that was decrypted and parsed, so a bad packet never blocks a good one.
-    private bool IsNew(BTHomePacket packet)
+    private bool IsNew(BTHomePacket packet, out bool isLate)
     {
+        isLate = false;
         if (packet.Counter is { } counter)
         {
             if (_lastAcceptedCounter is not { } lastAcceptedCounter)
@@ -321,6 +328,7 @@ public partial class ShellyBluButton :
                 return false;
 
             _acceptedCounters |= bit;
+            isLate = true;
             return true;
         }
 
@@ -339,7 +347,7 @@ public partial class ShellyBluButton :
     }
 
     // Called under _lock.
-    private void Apply(BTHomePacket packet, ShellyBluetoothAdvertisement advertisement)
+    private void Apply(BTHomePacket packet, ShellyBluetoothAdvertisement advertisement, bool isLate)
     {
         if (packet.BatteryPercent is { } batteryPercent)
             BatteryLevel = Math.Min(batteryPercent, (byte)100) / 100m;
@@ -349,8 +357,14 @@ public partial class ShellyBluButton :
         LastUpdated = advertisement.ReceivedAt;
         StatusMessage = packet.ButtonEvents.Length > 1 ? "Devices with more than one button are not supported yet" : null;
 
-        if (packet.ButtonEvents.Length == 1)
-            ApplyButtonEvent(packet.ButtonEvents[0], advertisement.ReceivedAt);
+        if (packet.ButtonEvents.Length != 1)
+            return;
+
+        var buttonEvent = packet.ButtonEvents[0];
+        if (isLate && buttonEvent is HoldPress or LegacyHoldPress)
+            return;
+
+        ApplyButtonEvent(buttonEvent, advertisement.ReceivedAt);
     }
 
     // Called under _lock.
@@ -370,8 +384,7 @@ public partial class ShellyBluButton :
                 SetAndEmit(ButtonStateValue.LongRelease, buttonEvent - 0x03, timestamp);
                 ResetToNone();
                 break;
-            // Older BLU firmware sends 0xFE for the hold press.
-            case 0x80 or 0xFE:
+            case HoldPress or LegacyHoldPress:
                 _isHoldEndedByTimeout = false;
                 // Armed before the Down is published, so a throwing subscriber cannot leave the button held.
                 StartHoldTimer();

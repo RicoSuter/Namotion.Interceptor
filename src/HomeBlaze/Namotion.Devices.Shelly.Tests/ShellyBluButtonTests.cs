@@ -602,6 +602,48 @@ public class ShellyBluButtonTests
     }
 
     [Fact]
+    public void WhenTheCounterJumpsByMoreThanTheMask_ThenALowerCounterInTheWindowIsAcceptedAndACopyIsDropped()
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        var jump = Encrypted(100, 0x3A, 0x02);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(10, 0x3A, 0x01)));
+        button.ReceiveAdvertisement(Advertisement(jump));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(Encrypted(80, 0x3A, 0x03)));
+        button.ReceiveAdvertisement(Advertisement(jump));
+
+        // Assert
+        Assert.Equal(new[] { 1, 2, 3 }, events.Select(item => item.PressCount));
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Theory]
+    [InlineData(0x80)]
+    [InlineData(0xFE)]
+    public void WhenAHoldPressArrivesAfterItsRelease_ThenNoHoldIsOpenedButItsBatteryApplies(int holdPress)
+    {
+        // Arrange
+        var button = CreateButton(encryptionKey: EncryptionKey);
+        var events = Record(button);
+        button.ReceiveAdvertisement(Advertisement(Encrypted(11, 0x01, 0x5A, 0x3A, 0x81), _garage));
+
+        // Act
+        button.ReceiveAdvertisement(Advertisement(Encrypted(10, 0x01, 0x50, 0x3A, (byte)holdPress), _kitchen, signalStrength: -75));
+        _time.Advance(ShellyBluButton.HoldTimeout);
+
+        // Assert
+        Assert.Equal(new[] { ButtonState.LongRelease }, events.Select(item => item.ButtonState));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Equal(0.8m, button.BatteryLevel);
+        Assert.Equal(-75, button.SignalStrength);
+        Assert.Equal("Kitchen", button.LastGateway);
+        Assert.Null(button.StatusMessage);
+    }
+
+    [Fact]
     public void WhenAnAcceptedEncryptedPacketIsReplayedMuchLater_ThenItIsStillDropped()
     {
         // Arrange
