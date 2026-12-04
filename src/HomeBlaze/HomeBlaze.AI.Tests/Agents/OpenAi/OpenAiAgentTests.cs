@@ -559,6 +559,7 @@ public class OpenAiAgentTests
     [InlineData(typeof(TaskCanceledException), 0, 1)]
     [InlineData(typeof(TaskCanceledException), 1, 2)]
     [InlineData(typeof(TimeoutException), 0, 1)]
+    [InlineData(typeof(TimeoutException), 1, 1)]
     public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries, int expectedRequests)
     {
         // Arrange

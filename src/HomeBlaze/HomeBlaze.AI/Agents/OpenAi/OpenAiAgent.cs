@@ -184,7 +184,7 @@ public partial class OpenAiAgent : ChatClientAgentBase
         }
 
         // Configuration: the same request fails again until the model or the effort changes.
-        if (_turnSettings.Api == OpenAiApi.Responses && ContainsIgnoringCase(message, "encrypted content"))
+        if (_turnSettings.Api == OpenAiApi.Responses && ContainsIgnoringCase(message, "encrypted content") && ContainsIgnoringCase(message, "not supported"))
         {
             return Failure(
                 AgentFailureKind.Configuration,
