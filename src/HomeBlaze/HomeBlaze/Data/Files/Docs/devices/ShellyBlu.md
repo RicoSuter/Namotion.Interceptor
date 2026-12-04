@@ -11,13 +11,13 @@ A Shelly BLU button, such as the BLU Button Tough 1 (`SBBT-002C`), is a battery 
 
 Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them to the Shelly Cloud. With `IsBluetoothRelayEnabled` on, a [Shelly device](Shelly.md#bluetooth-relay-for-blu-devices-optional) runs the script `HomeBlaze Bluetooth relay`, which forwards every BTHome broadcast it hears, unchanged, over the WebSocket that HomeBlaze already holds. The button subject decrypts and parses the broadcast and removes the duplicates. Every Shelly with the relay hears every button in range, so a button works anywhere in the house, and turning the relay on for more Shelly devices extends the range.
 
-## Setup
+## Setup and Discovery
 
 1. Update the Shelly that should relay (the gateway) to firmware 1.5.0 or newer, and turn on Bluetooth in its settings.
 2. Add the gateway to HomeBlaze without a password (managed scripts are refused on a device with a password) and tick "Manage the Bluetooth relay script on this device (BLU devices)" in its edit dialog. Its `BluetoothRelayScript` shows `Running` after the next poll.
 3. Press the button once, so that the gateway hears it.
 4. Open the create dialog, pick Shelly BLU button and open the Discover page. It finishes at once and lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, with the strongest signal and the gateway that heard it. It does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Pick the button: its MAC address and model name are filled in.
-5. Save. The next press shows in `ButtonState` and as a `ButtonEvent`.
+5. Save. The next press shows as a `ButtonEvent` and in `LastUpdated` (`ButtonState` returns to `None` right away).
 
 Without the Discover page, enter the MAC address that the Shelly app shows, with colons, hyphens or no separators, in any case.
 
@@ -75,10 +75,10 @@ Every gateway in range forwards each broadcast, and a BLU device repeats each br
 ## Limitations
 
 - BLU devices with more than one button publish no events; `StatusMessage` says "Devices with more than one button are not supported yet".
-- BLU sensors (H&T, door/window, motion) are ignored, and the Discover page does not list them.
+- BLU sensors are not supported. The Discover page lists a sensor only when it encrypts its broadcasts or sends a button event, and adding one as a button shows no presses.
 - The built-in BTHome components (`bthomedevice`) of Gen2 Pro, Gen3 and Gen4 devices are not read.
 - A press while the WebSocket of every gateway in range is disconnected is lost, because the devices do not buffer the events.
-- Managed scripts are not supported on a device with a password. A relay installed by hand from [bluetooth-relay.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/bluetooth-relay.js) on such a device still works, since its WebSocket is authenticated.
+- Managed scripts are not supported on a device with a password. A relay installed by hand from [bluetooth-relay.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/bluetooth-relay.js) on such a device is expected to work, since its WebSocket is authenticated; not verified on a device.
 - The counters of an encrypted button are not stored, see [Encryption](#encryption).
 
 ## Troubleshooting

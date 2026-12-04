@@ -117,7 +117,7 @@
             <MudText>Phase netted energy script: @script.State</MudText>
             @if (!string.IsNullOrEmpty(script.StatusMessage))
             {
-                <MudAlert Severity="@(script.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@script.StatusMessage</MudAlert>
+                <MudAlert Severity="@GetSeverity(script.State)" Class="mt-2">@script.StatusMessage</MudAlert>
             }
         }
         @if (DeviceSubject?.BluetoothRelayScript is { } relayScript)
@@ -125,7 +125,7 @@
             <MudText>Bluetooth relay script: @relayScript.State</MudText>
             @if (!string.IsNullOrEmpty(relayScript.StatusMessage))
             {
-                <MudAlert Severity="@(relayScript.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@relayScript.StatusMessage</MudAlert>
+                <MudAlert Severity="@GetSeverity(relayScript.State)" Class="mt-2">@relayScript.StatusMessage</MudAlert>
             }
         }
     }
@@ -175,6 +175,13 @@
         (true, _) => "Leave empty to keep the current password",
         (false, true) => "Enter the password again: the host address has changed, so saving removes the current password",
         _ => "Leave empty when the device has no password"
+    };
+
+    private static Severity GetSeverity(ShellyScriptState state) => state switch
+    {
+        ShellyScriptState.Failed => Severity.Error,
+        ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning,
+        _ => Severity.Info
     };
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress);

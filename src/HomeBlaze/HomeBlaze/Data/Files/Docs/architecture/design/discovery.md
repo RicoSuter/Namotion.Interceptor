@@ -58,6 +58,7 @@ One scan runs at a time across the app, because HomeBlaze has no login and every
 
 - SSDP uses Rssdp and searches every IPv4 adapter.
 - mDNS is a minimal implementation of our own, without a package or reflection. It sends legacy unicast queries from an ephemeral port, so devices answer straight back and HomeBlaze does not bind port 5353, which Avahi holds on most Linux hosts.
+- There is no Bluetooth listener on the host. Shelly BLU buttons are found through the Shelly devices that relay their broadcasts (see [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery)), so that discovery reads what those devices recently heard and completes at once.
 - UDP is our own as well. A broadcast goes to the subnet broadcast address of each adapter, because a limited broadcast to `255.255.255.255` leaves only on the default route on Linux. A listener binds its port with address reuse. Sharing the port depends on the platform: Linux shares it only with other listeners that use address reuse, while on Windows address reuse binds over a listener that does not demand exclusive use.
 
 Any host on the network can answer, so what one query can make HomeBlaze hold or do is capped:
