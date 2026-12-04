@@ -14,7 +14,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Model;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace Namotion.Devices.Shelly;
 
@@ -54,6 +56,9 @@ public partial class ShellyDevice : BackgroundService,
 
     // The WebSocket receive loop only; ExecuteAsync runs one at a time.
     private bool _isBluetoothDeliveryFailing;
+
+    // Replaced as a whole, so a reader sees a list with the structure version it was built at.
+    private BluButtonList? _bluButtons;
 
     private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
 
@@ -300,6 +305,30 @@ public partial class ShellyDevice : BackgroundService,
         _recentBluetoothDevices.GetSnapshot(TimeProvider.GetUtcNow());
 
     /// <summary>
+    /// Gets the <see cref="ShellyBluButton"/> subjects in the registry of this device's context, rebuilt only after a
+    /// structural change of the registry, or none without a registry.
+    /// </summary>
+    internal ShellyBluButton[] GetBluButtons()
+    {
+        var registry = ((IInterceptorSubject)this).Context.TryGetService<ISubjectRegistry>();
+        if (registry is null)
+            return [];
+
+        var structureVersion = registry.StructureVersion;
+        var cached = Volatile.Read(ref _bluButtons);
+        if (cached is not null && cached.StructureVersion == structureVersion)
+            return cached.Buttons;
+
+        var buttons = registry.KnownSubjects.Keys.OfType<ShellyBluButton>().ToArray();
+
+        // While a structural change is in progress (an odd version), the list may miss part of it, so it is not kept.
+        if ((structureVersion & 1) == 0)
+            Volatile.Write(ref _bluButtons, new BluButtonList(structureVersion, buttons));
+
+        return buttons;
+    }
+
+    /// <summary>
     /// Applies the data of a <see cref="BluetoothEventName"/> event: records the sender among the recent Bluetooth devices
     /// and publishes the broadcast. Malformed data is logged at debug and dropped.
     /// </summary>
@@ -353,6 +382,20 @@ public partial class ShellyDevice : BackgroundService,
             try
             {
                 observer.OnNext(advertisement);
+            }
+            catch (Exception exception)
+            {
+                failure ??= exception;
+            }
+        }
+
+        foreach (var button in GetBluButtons())
+        {
+            try
+            {
+                // The parsed MAC address follows a reconfigured button, which changes no structure.
+                if (button.NormalizedMacAddress == advertisement.MacAddress)
+                    button.ReceiveAdvertisement(advertisement);
             }
             catch (Exception exception)
             {
@@ -1481,4 +1524,6 @@ public partial class ShellyDevice : BackgroundService,
         public string? GetUnsupportedMessage(ShellyDevice device, ShellyAuthentication authentication) =>
             getUnsupportedMessage(device, authentication);
     }
+
+    private sealed record BluButtonList(long StructureVersion, ShellyBluButton[] Buttons);
 }
