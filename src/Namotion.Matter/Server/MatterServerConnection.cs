@@ -120,7 +120,8 @@ internal sealed class MatterServerConnection : IAsyncDisposable
             }
             catch (Exception exception) when (exception is OperationCanceledException or WebSocketException && _disposeCancellation.IsCancellationRequested)
             {
-                throw new ObjectDisposedException(nameof(MatterServerController));
+                // A connection that was lost before it was disposed fails with that loss, also when the disposal ends the wait.
+                throw MatterServerPendingRequests.CreateClosedException(_connectionError);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
