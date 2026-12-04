@@ -207,12 +207,54 @@ Create an agent (category AI) in the subject browser and choose its provider. Co
 
 ## Migrating from 0.11
 
-The three agent types of 0.11, one per backend, no longer load, and their files show as an unknown type until replaced. There is no automatic migration:
+Version 0.11 had one agent type per backend. Their files carry one of these `$type` values, no longer load, and show as an unknown type until replaced. There is no automatic migration:
 
-1. Create a provider for each connection, see [Providers](#providers), and enter its API key or CLI path. A setting that was on the agent moves to the provider: `CliPath`, `FallbackModel`, `ApiKey`, `Endpoint`, `Api`, `MaxTokens` and `HistoryTokenBudget`. Put the former `Model` of the agent on the provider as its default model, or keep it on the agent.
-2. Recreate each agent at the same path as an `LlmAgent` with `ProviderPath` set, and copy its instructions, models, effort, triggers and allowed tools. Memory, timeline and run count are stored by the agent's path, so they are kept.
-3. The old chat session is not continued: the first turn deletes the old session file and the chat starts anew.
-4. Agents that need different token limits get providers of their own, because the limits moved from the agent to the provider.
+| Old `$type` | Provider to create |
+|---|---|
+| `HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent` | `HomeBlaze.AI.ClaudeCli.ClaudeCliProvider` |
+| `HomeBlaze.AI.Agents.Anthropic.AnthropicAgent` | `HomeBlaze.AI.Anthropic.AnthropicProvider` |
+| `HomeBlaze.AI.Agents.OpenAi.OpenAiAgent` | `HomeBlaze.AI.OpenAi.OpenAiProvider` |
+
+1. Create a provider for each connection, see [Providers](#providers). These settings of the old file move to the provider: `apiKey`, `endpoint`, `api`, `maxTokens`, `historyTokenBudget`, `cliPath` and `fallbackModel`. The `model` of the old file can go to the provider as its default model or stay on the agent. Every other setting stays on the agent: `name`, `instructions`, `model`, `effort`, `backgroundModel`, `backgroundEffort`, `watchPaths`, `pollInterval`, `minRunInterval`, `allowedTools`, `turnTimeout` and `maxToolCallsPerTurn`.
+2. Replace each agent file, at the same path, with an `LlmAgent` that has `providerPath` set and the settings that stay.
+3. Memory, timeline and run count are stored by the agent's path, so they stay when the agent is recreated at the same path. The old chat session is not continued: the first turn deletes the old session file and the chat starts anew.
+4. `maxTokens` and `historyTokenBudget` now apply to every agent of a provider, so an agent that needs other values gets a provider of its own.
+
+An Anthropic agent before:
+
+```json
+{
+  "$type": "HomeBlaze.AI.Agents.Anthropic.AnthropicAgent",
+  "name": "Temperature Monitor",
+  "instructions": "You monitor the temperature sensors.",
+  "model": "claude-sonnet-5",
+  "apiKey": "sk-ant-...",
+  "maxTokens": 8000,
+  "watchPaths": ["/Sensors"]
+}
+```
+
+After, as the agent at the same path plus a new file `Providers/Anthropic.json`:
+
+```json
+{
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
+  "name": "Temperature Monitor",
+  "providerPath": "/Providers/Anthropic",
+  "instructions": "You monitor the temperature sensors.",
+  "model": "claude-sonnet-5",
+  "watchPaths": ["/Sensors"]
+}
+```
+
+```json
+{
+  "$type": "HomeBlaze.AI.Anthropic.AnthropicProvider",
+  "name": "Anthropic",
+  "apiKey": "sk-ant-...",
+  "maxTokens": 8000
+}
+```
 
 ---
 
