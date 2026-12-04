@@ -271,6 +271,44 @@ public class LlmAgentConcurrencyTests
     }
 
     [Fact]
+    public async Task WhenATurnEndsWhileAChatWaits_ThenTheWaitingMessageStaysUntilTheChatLeaves()
+    {
+        // Arrange
+        var releaseTurn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseUpkeep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            provider.Handler = async (_, _, cancellationToken) =>
+            {
+                await releaseTurn.Task.WaitAsync(cancellationToken);
+                return new AgentTurnResult("Answer", null, null);
+            };
+            provider.ChatTurnCompletedHandler = _ => releaseUpkeep.Task;
+        });
+        test.ReleaseOnDispose(releaseTurn, releaseUpkeep);
+        var first = test.Agent.SendMessageAsync("First", CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Provider.Requests.Count == 1);
+        using var cancellation = new CancellationTokenSource();
+        var second = test.Agent.SendMessageAsync("Second", cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StatusMessage == LlmAgent.WaitingStatusMessage);
+
+        // Act: the first turn ends and its upkeep keeps holding the gate, so the second message still waits.
+        releaseTurn.SetResult();
+        await first;
+
+        // Assert
+        Assert.False(test.Agent.IsBusy);
+        Assert.Equal(ServiceStatus.Running, test.Agent.Status);
+        Assert.Equal(LlmAgent.WaitingStatusMessage, test.Agent.StatusMessage);
+
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        Assert.Equal(ServiceStatus.Running, test.Agent.Status);
+        Assert.Equal("Idle", test.Agent.StatusMessage);
+        Assert.Single(test.Provider.Requests);
+    }
+
+    [Fact]
     public async Task WhenAnAgentWithoutStorageRestarts_ThenItKeepsItsTimelineAndMemoryInstances()
     {
         // Arrange

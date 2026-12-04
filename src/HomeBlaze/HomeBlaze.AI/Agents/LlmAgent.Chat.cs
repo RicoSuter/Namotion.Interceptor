@@ -187,41 +187,27 @@ public partial class LlmAgent
 
     private async Task<bool> WaitForGateForChatAsync(CancellationToken cancellationToken)
     {
-        string? replacedStatusMessage = null;
-        var showsWaitingMessage = false;
         lock (_stateLock)
         {
-            if (_scheduler is not null)
-            {
-                replacedStatusMessage = StatusMessage;
-                StatusMessage = WaitingStatusMessage;
-                showsWaitingMessage = true;
-            }
+            ChangeWaitingChatCount(1);
         }
 
         try
         {
             await _turnGate.WaitAsync(cancellationToken);
-            if (IsStillWantedAfterEntering(cancellationToken))
-            {
-                return true;
-            }
+            return IsStillWantedAfterEntering(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // The waiting message is removed below.
+            return false;
         }
-
-        lock (_stateLock)
+        finally
         {
-            // Only undone while still shown: the background run may have replaced it meanwhile.
-            if (showsWaitingMessage && _scheduler is not null && StatusMessage == WaitingStatusMessage)
+            lock (_stateLock)
             {
-                StatusMessage = replacedStatusMessage;
+                ChangeWaitingChatCount(-1);
             }
         }
-
-        return false;
     }
 
     // A stop waits for the gate only once, so a chat that enters after it sees its cancelled token and must not run.

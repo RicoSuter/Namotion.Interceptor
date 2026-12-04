@@ -32,7 +32,10 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// <summary>The status message while a background run runs.</summary>
     public const string BackgroundRunStatusMessage = "Running";
 
-    /// <summary>The status message while a chat message waits for a background run or the previous chat turn to end.</summary>
+    /// <summary>
+    /// The status message of a running agent while a chat message waits for a background run or the previous chat turn
+    /// to end; it replaces the message of the turn until no chat waits anymore.
+    /// </summary>
     public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
 
     /// <summary>The message of the exception thrown when a chat message is sent while the agent is not running.</summary>
@@ -53,7 +56,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private readonly StringBuilder _streamingText = new();
 
     // Guards _scheduler, _lifetime, _runGeneration, the configuration error, the configuration versions, the
-    // pending idle report and every status write of a started agent, so a turn that ends after the agent stopped
+    // pending idle report, the waiting chats and every status write, so a turn that ends after the agent stopped
     // cannot report it as running. A non-null _scheduler means started. Status and StatusMessage are intercepted
     // property writes, so change subscribers run while this lock is held and must neither block nor call back into
     // the agent synchronously.
@@ -64,6 +67,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private int _configurationVersion;
     private int _turnConfigurationVersion;
     private bool _isIdleReportPending;
+    private int _waitingChatCount;
+    private string? _statusMessageWithoutWaitingChat;
     private string[] _normalizedWatchPaths = [];
     private volatile string? _configurationError;
     private string? _storageDirectory;
@@ -247,8 +252,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             var previousPauseReason = scheduler.PauseReason;
             if (!TryApplyIntervals(scheduler))
             {
-                Status = ServiceStatus.Error;
-                StatusMessage = _configurationError;
+                WriteStatus(ServiceStatus.Error, _configurationError);
             }
             else if (hadConfigurationError || !string.Equals(previousPauseReason, scheduler.PauseReason, StringComparison.Ordinal))
             {
@@ -291,8 +295,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             // run publishes its own, the agent is not started, so chat, manual runs and idle reports are refused.
             _scheduler = null;
             _lifetime = null;
-            Status = ServiceStatus.Starting;
-            StatusMessage = null;
+            WriteStatus(ServiceStatus.Starting, null);
         }
 
         // Cancelled when this method ends for any reason; chat turns link to it so they end with the agent.
@@ -350,8 +353,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             {
                 _scheduler = null;
                 _lifetime = null;
-                Status = finalStatus;
-                StatusMessage = finalStatusMessage;
+                WriteStatus(finalStatus, finalStatusMessage);
             }
         }
     }
@@ -592,14 +594,12 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
             if (_configurationError is { } configurationError)
             {
-                Status = ServiceStatus.Error;
-                StatusMessage = configurationError;
+                WriteStatus(ServiceStatus.Error, configurationError);
                 return;
             }
 
             var pauseReason = scheduler.PauseReason;
-            Status = pauseReason is null ? ServiceStatus.Running : ServiceStatus.Unavailable;
-            StatusMessage = pauseReason ?? IdleStatusMessage;
+            WriteStatus(pauseReason is null ? ServiceStatus.Running : ServiceStatus.Unavailable, pauseReason ?? IdleStatusMessage);
         }
     }
 
@@ -609,11 +609,34 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         {
             if (_scheduler is not null)
             {
-                Status = status;
-                StatusMessage = statusMessage;
+                WriteStatus(status, statusMessage);
             }
         }
     }
+
+    /// <summary>
+    /// Writes the status; the caller holds <see cref="_stateLock"/>. While a chat waits for the turn gate, a running
+    /// agent shows <see cref="WaitingStatusMessage"/> instead of <paramref name="statusMessage"/>, which shows once no
+    /// chat waits anymore.
+    /// </summary>
+    private void WriteStatus(ServiceStatus status, string? statusMessage)
+    {
+        _statusMessageWithoutWaitingChat = statusMessage;
+        Status = status;
+        UpdateWaitingStatusMessage();
+    }
+
+    /// <summary>Adds <paramref name="delta"/> to the waiting chats; the caller holds <see cref="_stateLock"/>.</summary>
+    private void ChangeWaitingChatCount(int delta)
+    {
+        _waitingChatCount += delta;
+        UpdateWaitingStatusMessage();
+    }
+
+    private void UpdateWaitingStatusMessage() =>
+        StatusMessage = Status == ServiceStatus.Running && _waitingChatCount > 0
+            ? WaitingStatusMessage
+            : _statusMessageWithoutWaitingChat;
 
     private async Task AppendAsync(AgentTimelineEntry entry)
     {
