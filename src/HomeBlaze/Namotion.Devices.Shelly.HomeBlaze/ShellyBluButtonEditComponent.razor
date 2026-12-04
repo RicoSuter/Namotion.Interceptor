@@ -1,0 +1,203 @@
+@using System.Globalization
+@using Namotion.Interceptor
+@using global::HomeBlaze.Abstractions.Discovery
+
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ShellyBluButton))]
+@implements ISubjectEditComponent
+@implements ISubjectDiscoveryComponent
+
+<MudForm>
+    <MudTextField @bind-Value="_name"
+                  Label="Name"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged" />
+
+    <MudTextField @bind-Value="_macAddress"
+                  Label="MAC address"
+                  Required="true"
+                  RequiredError="MAC address is required"
+                  HelperText="Six hex bytes such as 7C:C6:B6:12:34:56, with or without separators"
+                  Error="@(!string.IsNullOrWhiteSpace(_macAddress) && !IsMacAddress(_macAddress))"
+                  ErrorText="Not a MAC address of six hex bytes"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged"
+                  Class="mt-4" />
+
+    <MudTextField @bind-Value="_encryptionKey"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Encryption key (optional)"
+                  InputType="InputType.Password"
+                  UserAttributes="_secretAttributes"
+                  HelperText="@EncryptionKeyHelperText"
+                  Error="@(!string.IsNullOrWhiteSpace(_encryptionKey) && !IsEncryptionKey(_encryptionKey))"
+                  ErrorText="The key has 32 hex characters"
+                  Disabled="@_removeEncryptionKey"
+                  Immediate="true"
+                  Class="mt-4" />
+
+    @if (HasStoredEncryptionKey)
+    {
+        <MudSwitch T="bool"
+                   @bind-Value="_removeEncryptionKey"
+                   @bind-Value:after="OnFieldChanged"
+                   Label="Remove the stored encryption key"
+                   Color="Color.Primary"
+                   Class="mt-2" />
+    }
+
+    @if (_isDiscoveredEncrypted)
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-2">
+            This button sends encrypted broadcasts. Enter its encryption key, which the Shelly app shows where encryption is turned on.
+        </MudAlert>
+    }
+
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        A Shelly device with the Bluetooth relay turned on must be in range of the button. HomeBlaze does not show a stored
+        encryption key again.
+    </MudText>
+
+    @if (!IsCreating && Button is not null)
+    {
+        <MudDivider Class="my-4" />
+
+        <MudText Typo="Typo.subtitle2" Class="mb-2">Current State</MudText>
+        <MudText>Last seen: @(Button.LastUpdated?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "never")</MudText>
+        @if (Button.LastGateway != null)
+        {
+            <MudText>Last gateway: @Button.LastGateway</MudText>
+        }
+        @if (Button.SignalStrength != null)
+        {
+            <MudText>Signal: @Button.SignalStrength dBm</MudText>
+        }
+        @if (Button.BatteryLevel is { } batteryLevel)
+        {
+            <MudText>Battery: @batteryLevel.ToString("P0", CultureInfo.CurrentCulture)</MudText>
+        }
+        @if (!string.IsNullOrEmpty(Button.StatusMessage))
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">@Button.StatusMessage</MudAlert>
+        }
+    }
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    [Parameter]
+    public IDiscoveryResult? DiscoveryResult { get; set; }
+
+    private ShellyBluButton? Button => Subject as ShellyBluButton;
+
+    private string _name = string.Empty;
+    private string? _macAddress;
+    private string? _encryptionKey;
+    private bool _removeEncryptionKey;
+    private bool _isDiscoveredEncrypted;
+
+    private string _originalName = string.Empty;
+    private string? _originalMacAddress;
+
+    // Keeps the browser from autofilling a stored password.
+    private readonly Dictionary<string, object?> _secretAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private bool HasStoredEncryptionKey => !string.IsNullOrEmpty(Button?.EncryptionKey);
+
+    private string EncryptionKeyHelperText =>
+        _removeEncryptionKey ? "Saving removes the current key" :
+        HasStoredEncryptionKey ? "Leave empty to keep the current key" :
+        "Only needed when encryption is turned on in the Shelly app";
+
+    public bool IsValid => IsMacAddress(_macAddress) &&
+                           (string.IsNullOrWhiteSpace(_encryptionKey) || IsEncryptionKey(_encryptionKey));
+
+    public bool IsDirty => _name != _originalName ||
+                           _macAddress != _originalMacAddress ||
+                           !string.IsNullOrEmpty(_encryptionKey) ||
+                           _removeEncryptionKey;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (Button != null)
+        {
+            _name = Button.Name;
+            _macAddress = Button.MacAddress;
+
+            _originalName = _name;
+            _originalMacAddress = _macAddress;
+
+            // A device picked on the Discover page fills in the form; the originals stay, so the values count as unsaved.
+            if (IsCreating && DiscoveryResult is ShellyDiscoveredBluDevice discovered)
+            {
+                _macAddress = discovered.MacAddress;
+                if (string.IsNullOrWhiteSpace(_name) && discovered.ModelName is not null)
+                {
+                    _name = discovered.ModelName;
+                }
+
+                _isDiscoveredEncrypted = discovered.IsEncrypted;
+            }
+        }
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Button != null && IsValid)
+        {
+            Button.Name = _name;
+            Button.MacAddress = _macAddress?.Trim();
+
+            if (_removeEncryptionKey)
+            {
+                Button.EncryptionKey = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(_encryptionKey))
+            {
+                Button.EncryptionKey = _encryptionKey.Trim();
+            }
+
+            _encryptionKey = null;
+            _removeEncryptionKey = false;
+            _originalName = _name;
+            _originalMacAddress = _macAddress;
+
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // The rules of ShellyBluetoothAddress, which is internal to the device library: twelve hex digits, or six hex bytes
+    // with a colon or hyphen between every two.
+    private static bool IsMacAddress(string? value)
+    {
+        var text = value?.Trim() ?? string.Empty;
+        if (text.Length == 12)
+        {
+            return text.All(char.IsAsciiHexDigit);
+        }
+
+        return text.Length == 17 &&
+               text.Select((character, index) => index % 3 == 2 ? character is ':' or '-' : char.IsAsciiHexDigit(character)).All(isValid => isValid);
+    }
+
+    private static bool IsEncryptionKey(string value)
+    {
+        var key = value.Trim();
+        return key.Length == 32 && key.All(char.IsAsciiHexDigit);
+    }
+}

@@ -66,6 +66,16 @@
         Turning this off deletes the script; the counters it published stay on the device and stop changing.
     </MudText>
 
+    <MudCheckBox @bind-Value="_isBluetoothRelayEnabled"
+                 @bind-Value:after="OnFieldChanged"
+                 Label="Manage the Bluetooth relay script on this device (BLU devices)"
+                 Class="mt-4" />
+    <MudText Typo="Typo.caption" Class="ml-2">
+        HomeBlaze creates, updates and runs the script 'HomeBlaze Bluetooth relay' on the device, which forwards the
+        Bluetooth broadcasts of BLU devices. Requires firmware 1.5.0 or newer and Bluetooth turned on in the device
+        settings. Turning this off deletes the script.
+    </MudText>
+
     @if (!IsCreating)
     {
         <MudDivider Class="my-4" />
@@ -110,6 +120,14 @@
                 <MudAlert Severity="@(script.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@script.StatusMessage</MudAlert>
             }
         }
+        @if (DeviceSubject?.BluetoothRelayScript is { } relayScript)
+        {
+            <MudText>Bluetooth relay script: @relayScript.State</MudText>
+            @if (!string.IsNullOrEmpty(relayScript.StatusMessage))
+            {
+                <MudAlert Severity="@(relayScript.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@relayScript.StatusMessage</MudAlert>
+            }
+        }
     }
 </MudForm>
 
@@ -132,12 +150,14 @@
     private int _pollingIntervalSeconds = 15;
     private int _retryIntervalSeconds = 30;
     private bool _isPhaseNettedEnergyScriptEnabled;
+    private bool _isBluetoothRelayEnabled;
 
     private string _originalName = string.Empty;
     private string? _originalHostAddress;
     private int _originalPollingIntervalSeconds = 15;
     private int _originalRetryIntervalSeconds = 30;
     private bool _originalIsPhaseNettedEnergyScriptEnabled;
+    private bool _originalIsBluetoothRelayEnabled;
 
     // Keeps the browser from autofilling another stored password.
     private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
@@ -164,7 +184,8 @@
                            IsPasswordRemoved ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds ||
-                           _isPhaseNettedEnergyScriptEnabled != _originalIsPhaseNettedEnergyScriptEnabled;
+                           _isPhaseNettedEnergyScriptEnabled != _originalIsPhaseNettedEnergyScriptEnabled ||
+                           _isBluetoothRelayEnabled != _originalIsBluetoothRelayEnabled;
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -178,12 +199,14 @@
             _pollingIntervalSeconds = (int)DeviceSubject.PollingInterval.TotalSeconds;
             _retryIntervalSeconds = (int)DeviceSubject.RetryInterval.TotalSeconds;
             _isPhaseNettedEnergyScriptEnabled = DeviceSubject.IsPhaseNettedEnergyScriptEnabled;
+            _isBluetoothRelayEnabled = DeviceSubject.IsBluetoothRelayEnabled;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
             _originalIsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
+            _originalIsBluetoothRelayEnabled = _isBluetoothRelayEnabled;
 
             // A device picked on the Discover page fills in the form; the originals stay, so the values count as unsaved.
             if (IsCreating && DiscoveryResult is ShellyDiscoveredDevice discovered)
@@ -231,12 +254,14 @@
             DeviceSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             DeviceSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
             DeviceSubject.IsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
+            DeviceSubject.IsBluetoothRelayEnabled = _isBluetoothRelayEnabled;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
             _originalIsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
+            _originalIsBluetoothRelayEnabled = _isBluetoothRelayEnabled;
 
             IsDirtyChanged?.Invoke(false);
         }
