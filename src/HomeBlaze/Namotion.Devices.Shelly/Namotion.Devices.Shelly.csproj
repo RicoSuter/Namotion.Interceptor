@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Scripts\phase-netted-energy.js" LogicalName="Shelly/phase-netted-energy.js" />
+    <EmbeddedResource Include="Scripts\bluetooth-relay.js" LogicalName="Shelly/bluetooth-relay.js" />
   </ItemGroup>
 
   <ItemGroup>

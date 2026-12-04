@@ -23,6 +23,25 @@ public class ShellyScriptDefinitionTests
     }
 
     [Fact]
+    public void WhenBluetoothRelayDefinitionLoads_ThenUploadedCodeIsManagedHeaderFollowedByShippedScript()
+    {
+        // Arrange & Act
+        var definition = ShellyScriptDefinition.BluetoothRelay;
+        var lines = definition.UploadedCode.Split('\n');
+
+        // Assert
+        Assert.Equal("HomeBlaze Bluetooth relay", definition.Name);
+        Assert.Equal(
+            "// Managed by HomeBlaze (Bluetooth relay). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.",
+            definition.ManagedHeader);
+        Assert.Equal(definition.ManagedHeader, lines[0]);
+        Assert.StartsWith(definition.HandInstalledMarker, lines[1]);
+        Assert.Contains($"\"{ShellyDevice.BluetoothEventName}\"", definition.UploadedCode);
+        Assert.Contains("\"fcd2\"", definition.UploadedCode);
+        Assert.DoesNotContain('\r', definition.UploadedCode);
+    }
+
+    [Fact]
     public void WhenCodeHasWindowsLineEndings_ThenUploadedCodeUsesLineFeeds()
     {
         // Arrange & Act

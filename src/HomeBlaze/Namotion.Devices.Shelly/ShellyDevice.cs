@@ -17,7 +17,7 @@ using Namotion.Interceptor.Attributes;
 namespace Namotion.Devices.Shelly;
 
 [Category("Switches")]
-[Description("Shelly Gen2 device with dynamic component discovery (switches, covers, energy meters, inputs, temperature sensors, phase netted energy counters)")]
+[Description("Shelly Gen2 device with dynamic component discovery (switches, covers, energy meters, inputs, temperature sensors, phase netted energy counters) and a Bluetooth relay for BLU devices")]
 [DisplayName("Shelly device")]
 [SubjectIcon("Hub")]
 [InterceptorSubject]
@@ -44,6 +44,11 @@ public partial class ShellyDevice : BackgroundService,
     private readonly ConcurrentDictionary<string, int> _commandNumbers = new();
     private readonly ShellyVirtualEnergyCounters _virtualEnergyCounters = new();
 
+    private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
+
+    /// <summary>The event name of the Bluetooth relay script, see <c>Scripts/bluetooth-relay.js</c>.</summary>
+    internal const string BluetoothEventName = "homeblaze_bthome";
+
     private string? _ethernetIpAddress;
     private string? _wifiIpAddress;
     private int? _wifiSignalStrength;
@@ -55,6 +60,7 @@ public partial class ShellyDevice : BackgroundService,
 
     // Guarded by _updateLock: set by parsing, read by the synchronization.
     private bool _hasEnergyData;
+    private bool _hasBluetooth;
     
     [Configuration]
     public partial string Name { get; set; }
@@ -74,6 +80,10 @@ public partial class ShellyDevice : BackgroundService,
     [Configuration]
     [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
     public partial bool IsPhaseNettedEnergyScriptEnabled { get; set; }
+
+    [Configuration]
+    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze Bluetooth relay' on this device, which forwards Bluetooth broadcasts of BLU devices. Turning this off deletes the script.")]
+    public partial bool IsBluetoothRelayEnabled { get; set; }
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
@@ -124,6 +134,10 @@ public partial class ShellyDevice : BackgroundService,
     /// <summary>Gets the managed phase netted energy script while <see cref="IsPhaseNettedEnergyScriptEnabled"/> is on, otherwise null.</summary>
     [State]
     public partial ShellyScript? PhaseNettedEnergyScript { get; internal set; }
+
+    /// <summary>Gets the managed Bluetooth relay script while <see cref="IsBluetoothRelayEnabled"/> is on, otherwise null.</summary>
+    [State]
+    public partial ShellyScript? BluetoothRelayScript { get; internal set; }
 
     [State(Position = 402)]
     [Category("Device")]
@@ -204,6 +218,7 @@ public partial class ShellyDevice : BackgroundService,
         PollingInterval = TimeSpan.FromSeconds(15);
         RetryInterval = TimeSpan.FromSeconds(30);
         IsPhaseNettedEnergyScriptEnabled = false;
+        IsBluetoothRelayEnabled = false;
 
         IsConnected = false;
         IsWebSocketConnected = false;
@@ -218,6 +233,7 @@ public partial class ShellyDevice : BackgroundService,
         TemperatureSensors = [];
         EnergyMeter = null;
         PhaseNettedEnergyScript = null;
+        BluetoothRelayScript = null;
         Uptime = null;
         IpAddress = null;
         IsWireless = null;
@@ -871,6 +887,11 @@ public partial class ShellyDevice : BackgroundService,
                         (scripts ??= []).Add((index, scriptStatus));
                     break;
 
+                // Only a device with Bluetooth reports the ble component.
+                case "ble":
+                    _hasBluetooth = true;
+                    break;
+
                 case "sys":
                     var sysStatus = property.Value.Deserialize<ShellySysStatus>();
                     if (sysStatus != null)
@@ -1211,6 +1232,7 @@ public partial class ShellyDevice : BackgroundService,
             Uptime = null;
             _virtualEnergyCounters.Reset();
             _hasEnergyData = false;
+            _hasBluetooth = false;
             ResetManagedScripts();
 
             _ethernetIpAddress = null;
@@ -1265,8 +1287,29 @@ public partial class ShellyDevice : BackgroundService,
             static (device, script) => device.PhaseNettedEnergyScript = script,
             static (device, _) => device._hasEnergyData
                 ? null
-                : "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)")
+                : "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)"),
+        new ManagedScript(
+            ShellyScriptDefinition.BluetoothRelay,
+            "Bluetooth relay script",
+            static device => device.IsBluetoothRelayEnabled,
+            static device => device.BluetoothRelayScript,
+            static (device, script) => device.BluetoothRelayScript = script,
+            static (device, authentication) => GetBluetoothRelayUnsupportedMessage(device._hasBluetooth, authentication.FirmwareVersion))
     ];
+
+    /// <summary>
+    /// Gets why a device cannot run the Bluetooth relay script, or null when it can.
+    /// </summary>
+    /// <param name="hasBluetooth">Whether the full status had a <c>ble</c> component.</param>
+    /// <param name="firmwareVersion">The firmware version as the connection parsed it, or null when unknown.</param>
+    internal static string? GetBluetoothRelayUnsupportedMessage(bool hasBluetooth, Version? firmwareVersion)
+    {
+        if (!hasBluetooth)
+            return "The device has no Bluetooth";
+        if (firmwareVersion is null)
+            return "The firmware version is unknown";
+        return firmwareVersion < BluetoothRelayMinimumFirmwareVersion ? "Requires firmware 1.5.0 or newer" : null;
+    }
 
     /// <summary>
     /// A managed script with its setting, subject and support check, and its synchronization state on the current connection.

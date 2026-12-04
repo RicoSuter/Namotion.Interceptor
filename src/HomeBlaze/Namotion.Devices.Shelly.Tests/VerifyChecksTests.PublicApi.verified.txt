@@ -84,13 +84,16 @@ namespace Namotion.Devices.Shelly
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("Switches")]
     [System.ComponentModel.Description("Shelly Gen2 device with dynamic component discovery (switches, covers, energy met" +
-        "ers, inputs, temperature sensors, phase netted energy counters)")]
+        "ers, inputs, temperature sensors, phase netted energy counters) and a Bluetooth " +
+        "relay for BLU devices")]
     [System.ComponentModel.DisplayName("Shelly device")]
     public class ShellyDevice : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public ShellyDevice(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Shelly.ShellyDevice> logger) { }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? AvailableSoftwareUpdate { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Shelly.ShellyScript? BluetoothRelayScript { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public Namotion.Devices.Shelly.ShellyCover[] Covers { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
@@ -116,6 +119,11 @@ namespace Namotion.Devices.Shelly
         public Namotion.Devices.Shelly.ShellyInput[] Inputs { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? IpAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze Bluetooth relay\' on thi" +
+            "s device, which forwards Bluetooth broadcasts of BLU devices. Turning this off d" +
+            "eletes the script.")]
+        public bool IsBluetoothRelayEnabled { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsConnected { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

@@ -13,6 +13,12 @@ internal sealed class ShellyScriptDefinition
         LoadResource("Shelly/phase-netted-energy.js"),
         "// Phase netted energy counters for the Shelly Pro 3EM");
 
+    public static ShellyScriptDefinition BluetoothRelay { get; } = new(
+        "HomeBlaze Bluetooth relay",
+        "Bluetooth relay",
+        LoadResource("Shelly/bluetooth-relay.js"),
+        "// HomeBlaze Bluetooth relay");
+
     public ShellyScriptDefinition(string name, string description, string code, string handInstalledMarker)
     {
         var managedHeader = $"// Managed by HomeBlaze ({description}). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.";
