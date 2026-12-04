@@ -1,8 +1,7 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 public class ClaudeCliFailureTests
 {

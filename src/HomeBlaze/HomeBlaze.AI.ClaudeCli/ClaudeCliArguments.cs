@@ -1,9 +1,10 @@
+using HomeBlaze.AI.Agents;
 using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>
 /// The settings of one CLI invocation.

@@ -1,6 +1,7 @@
+using HomeBlaze.AI.Agents;
 using System.Globalization;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>
 /// Classifies failed CLI runs.

@@ -1,10 +1,9 @@
 using System.Text.Json;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using Xunit;
-using static HomeBlaze.AI.Tests.Agents.ClaudeCli.FakeClaudeCli;
+using static HomeBlaze.AI.ClaudeCli.Tests.FakeClaudeCli;
 
-namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 public class ClaudeCliArgumentsTests
 {

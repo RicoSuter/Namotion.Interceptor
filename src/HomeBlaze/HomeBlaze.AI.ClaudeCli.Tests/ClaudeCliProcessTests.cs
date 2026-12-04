@@ -1,10 +1,9 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 public class ClaudeCliProcessTests
 {

@@ -3,7 +3,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Services.Lifecycle;
@@ -35,7 +34,6 @@ public class AgentSettingsExposureTests
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance),
-            ["Cli"] = new ClaudeCliProvider(),
             ["Api"] = new AnthropicProvider(),
             ["OpenAi"] = new OpenAiProvider()
         };
@@ -52,7 +50,6 @@ public class AgentSettingsExposureTests
         // Assert
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/AllowedTools");
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/ProviderPath");
-        Assert.Contains(configurationProperties, entry => entry.Path == "/Cli/CliPath");
         Assert.Contains(configurationProperties, entry => entry.Path == "/Api/ApiKey");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/Endpoint");
         Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/ApiKey");

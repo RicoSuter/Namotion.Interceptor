@@ -1,11 +1,10 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 /// <summary>
 /// Runs two turns against the real, logged-in Claude CLI, the second resuming the session of the first, which spends a

@@ -1,5 +1,5 @@
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliProvider",
+  "$type": "HomeBlaze.AI.ClaudeCli.ClaudeCliProvider",
   "name": "Scroll Agent CLI",
   "cliPath": "claude-not-configured"
 }

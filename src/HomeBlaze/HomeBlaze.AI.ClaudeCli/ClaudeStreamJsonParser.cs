@@ -1,6 +1,7 @@
+using HomeBlaze.AI.Agents;
 using System.Text.Json;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>An event of the Claude CLI stream-json output that agents use.</summary>
 internal abstract record ClaudeStreamEvent;

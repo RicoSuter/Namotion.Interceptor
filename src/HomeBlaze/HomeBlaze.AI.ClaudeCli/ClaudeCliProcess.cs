@@ -1,9 +1,10 @@
+using HomeBlaze.AI.Agents;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>One CLI invocation.</summary>
 /// <param name="FileName">Path or name of the CLI executable.</param>

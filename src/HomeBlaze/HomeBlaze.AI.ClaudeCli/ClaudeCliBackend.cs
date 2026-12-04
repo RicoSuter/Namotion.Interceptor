@@ -1,7 +1,8 @@
+using HomeBlaze.AI.Agents;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>
 /// The session of one agent with the <c>claude</c> CLI; it reads the CLI path, the fallback model and the default model
@@ -27,7 +28,7 @@ public sealed class ClaudeCliBackend : IAgentBackend
     public async Task LoadSessionAsync(CancellationToken cancellationToken)
     {
         _sessionId = await _context.ReadSessionAsync(
-            json => JsonSerializer.Deserialize(json, AgentJsonContext.Default.ClaudeCliSessionFile)?.SessionId, cancellationToken);
+            json => JsonSerializer.Deserialize(json, ClaudeCliJsonContext.Default.ClaudeCliSessionFile)?.SessionId, cancellationToken);
     }
 
     public async Task ResetSessionAsync(CancellationToken cancellationToken)
@@ -118,7 +119,7 @@ public sealed class ClaudeCliBackend : IAgentBackend
 
         _sessionId = sessionId;
         await _context.WriteSessionAsync(
-            JsonSerializer.Serialize(new ClaudeCliSessionFile(sessionId), AgentJsonContext.Default.ClaudeCliSessionFile),
+            JsonSerializer.Serialize(new ClaudeCliSessionFile(sessionId), ClaudeCliJsonContext.Default.ClaudeCliSessionFile),
             cancellationToken);
     }
 

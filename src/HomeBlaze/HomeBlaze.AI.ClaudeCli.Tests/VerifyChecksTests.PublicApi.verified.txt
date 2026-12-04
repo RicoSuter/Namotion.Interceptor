@@ -1,0 +1,47 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.AI.ClaudeCli.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.AI.ClaudeCli
+{
+    public sealed class ClaudeCliBackend : HomeBlaze.AI.Agents.IAgentBackend
+    {
+        public ClaudeCliBackend(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("LLM provider running on your Claude subscription through the locally installed cl" +
+        "aude CLI.")]
+    public class ClaudeCliProvider : HomeBlaze.AI.Agents.ILlmProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public ClaudeCliProvider() { }
+        public ClaudeCliProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string CliPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? FallbackModel { get; set; }
+        public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Model { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Name { get; set; }
+        public bool RequiresModel { get; }
+        public string SessionKind { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.Action? ConfigurationChanged;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}

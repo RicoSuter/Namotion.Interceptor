@@ -1,9 +1,10 @@
+using HomeBlaze.AI.Agents;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.AI.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli;
 
 /// <summary>
 /// The Claude subscription of the user HomeBlaze runs as, through the locally installed and logged-in <c>claude</c>

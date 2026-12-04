@@ -1,13 +1,12 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.ClaudeCli;
+namespace HomeBlaze.AI.ClaudeCli.Tests;
 
 public class ClaudeStreamJsonParserTests
 {
     private static IReadOnlyList<ClaudeStreamEvent> ParseFixture(string name) =>
-        File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Agents", "ClaudeCli", "Fixtures", name))
+        File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", name))
             .Select(ClaudeStreamJsonParser.Parse)
             .OfType<ClaudeStreamEvent>()
             .ToList();

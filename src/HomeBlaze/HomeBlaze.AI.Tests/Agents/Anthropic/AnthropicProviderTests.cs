@@ -4,7 +4,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
-using HomeBlaze.AI.Tests.Agents.ClaudeCli;
+using HomeBlaze.AI.Tests;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Testing;

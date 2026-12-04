@@ -1,5 +1,5 @@
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliProvider",
+  "$type": "HomeBlaze.AI.ClaudeCli.ClaudeCliProvider",
   "name": "Claude CLI",
   "model": "sonnet"
 }

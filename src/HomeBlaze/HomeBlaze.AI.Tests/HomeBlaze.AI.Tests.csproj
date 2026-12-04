@@ -31,7 +31,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="Agents\ClaudeCli\Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

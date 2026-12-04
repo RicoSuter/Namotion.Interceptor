@@ -1,0 +1,40 @@
+using HomeBlaze.Abstractions;
+using HomeBlaze.AI.Agents;
+using HomeBlaze.AI.Mcp;
+using HomeBlaze.Services.Lifecycle;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
+
+namespace HomeBlaze.AI.ClaudeCli.Tests;
+
+public class ClaudeCliProviderSettingsTests
+{
+    [Fact]
+    public void WhenTheProviderIsInTheGraph_ThenTheCliPathIsAConfigurationPropertyHiddenFromMcp()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(
+                () => new PropertyAttributeInitializer(),
+                handler => handler is PropertyAttributeInitializer);
+        var root = new AgentTestRoot(context);
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Cli"] = new ClaudeCliProvider() };
+        var pathProvider = new StateAttributePathProvider();
+        var registeredRoot = root.TryGetRegisteredSubject()!;
+
+        // Act
+        var cliPath = registeredRoot.Properties.Single(property => property.Name == nameof(AgentTestRoot.Children))
+            .Children.Single().Subject.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == nameof(ClaudeCliProvider.CliPath));
+
+        // Assert
+        Assert.NotNull(cliPath.TryGetAttribute(KnownAttributes.Configuration));
+        Assert.False(pathProvider.IsPropertyIncluded(cliPath));
+        Assert.Null(pathProvider.TryGetPropertyFromPath(registeredRoot, "/Cli/CliPath"));
+    }
+}
