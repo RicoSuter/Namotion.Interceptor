@@ -262,7 +262,7 @@ namespace HomeBlaze.AI.Agents
         protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
         protected static string RedactSecret(string message, string? secret) { }
     }
-    public sealed class ChatClientTurnSettings : System.IEquatable<HomeBlaze.AI.Agents.ChatClientTurnSettings>
+    public readonly struct ChatClientTurnSettings : System.IEquatable<HomeBlaze.AI.Agents.ChatClientTurnSettings>
     {
         public ChatClientTurnSettings(string? DefaultModel, int MaxTokens, int HistoryTokenBudget) { }
         public string? DefaultModel { get; init; }

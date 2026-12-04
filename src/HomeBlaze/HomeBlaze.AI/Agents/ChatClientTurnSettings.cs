@@ -4,4 +4,4 @@ namespace HomeBlaze.AI.Agents;
 /// <param name="DefaultModel">The provider's model for turns whose agent sets none.</param>
 /// <param name="MaxTokens">Output token limit per model request, including thinking.</param>
 /// <param name="HistoryTokenBudget">Input tokens of a chat request above which older messages are summarized; zero or less never.</param>
-public sealed record ChatClientTurnSettings(string? DefaultModel, int MaxTokens, int HistoryTokenBudget);
+public readonly record struct ChatClientTurnSettings(string? DefaultModel, int MaxTokens, int HistoryTokenBudget);

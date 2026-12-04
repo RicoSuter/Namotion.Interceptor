@@ -903,10 +903,12 @@ public class LlmAgentBaseTests
         await ((IHostedService)test.Agent).StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.Status == ServiceStatus.Starting);
         var chat = await Assert.ThrowsAsync<InvalidOperationException>(() => test.Agent.SendMessageAsync("hello", CancellationToken.None));
+        test.Agent.RunNow();
 
-        // Assert: the stale turn still holds the turn gate, so the restart has not started.
+        // Assert: the stale turn still holds the turn gate, so the restart has not started and runs nothing.
         Assert.Equal(LlmAgentBase.NotRunningText, chat.Message);
         Assert.Equal(ServiceStatus.Starting, test.Agent.Status);
+        Assert.Single(test.Agent.Requests);
         Assert.DoesNotContain(test.Agent.Timeline.Entries, entry => entry.Kind == AgentTimelineEntryKind.User);
 
         release.SetResult();

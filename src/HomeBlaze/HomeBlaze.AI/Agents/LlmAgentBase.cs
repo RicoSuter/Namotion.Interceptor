@@ -263,10 +263,10 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
     }
 
     /// <summary>
-    /// The model rounds a turn may take: <see cref="MaxToolCallsPerTurn"/> plus a fixed margin, so a turn whose tool
+    /// The model rounds a turn may take: its tool-call <paramref name="budget"/> plus a fixed margin, so a turn whose tool
     /// budget ran out still has rounds to read the rejected calls and answer.
     /// </summary>
-    private int GetModelRoundLimit() => (int)Math.Min((long)Math.Max(MaxToolCallsPerTurn, 0) + ExtraModelRounds, int.MaxValue);
+    private static int GetModelRoundLimit(int budget) => (int)Math.Min((long)Math.Max(budget, 0) + ExtraModelRounds, int.MaxValue);
 
     /// <summary>Appends a divider, for example when a backend session had to be restarted.</summary>
     private Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry
@@ -319,12 +319,17 @@ public abstract partial class LlmAgentBase : BackgroundService, IConfigurable, I
         await _turnGate.WaitAsync(CancellationToken.None);
         try
         {
+            bool isNewestRun;
             lock (_stateLock)
             {
-                if (generation == _runGeneration)
-                {
-                    DropBackend();
-                }
+                isNewestRun = generation == _runGeneration;
+            }
+
+            // Outside the state lock, so a provider's event accessor never runs under it. A run that starts meanwhile
+            // creates its backend only under the gate held here, so the check need not hold while dropping.
+            if (isNewestRun)
+            {
+                DropBackend();
             }
         }
         finally

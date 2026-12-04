@@ -72,6 +72,9 @@ public sealed class AgentToolSet
         Tools = [];
     }
 
+    /// <summary>The calls of the turn that count against its budget before further calls return an error.</summary>
+    internal int MaxToolCalls => _maxToolCalls;
+
     /// <summary>The wrapped tools.</summary>
     public IReadOnlyList<McpToolInfo> Tools { get; private set; }
 

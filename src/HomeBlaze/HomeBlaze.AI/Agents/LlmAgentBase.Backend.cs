@@ -14,7 +14,7 @@ public abstract partial class LlmAgentBase
     /// <exception cref="AgentTurnException">No provider can be used, with kind <see cref="AgentFailureKind.Configuration"/>.</exception>
     private protected abstract ILlmProvider ResolveProvider();
 
-    /// <summary>Resolves the provider of a turn; a failure drops the held backend first.</summary>
+    /// <summary>Resolves the provider of a turn; drops the held backend when no provider can be used.</summary>
     private ILlmProvider ResolveTurnProvider()
     {
         try

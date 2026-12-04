@@ -56,6 +56,7 @@ public abstract class ChatClientBackend : IAgentBackend
     /// Reads and validates the provider settings at the start of each turn. The other hooks of that turn use the values
     /// it read, so a change during the turn applies to the next one.
     /// </summary>
+    /// <returns>The settings of the turn.</returns>
     /// <exception cref="AgentTurnException">A setting is missing or invalid, with kind <see cref="AgentFailureKind.Configuration"/>.</exception>
     protected abstract ChatClientTurnSettings ReadProviderConfiguration();
 

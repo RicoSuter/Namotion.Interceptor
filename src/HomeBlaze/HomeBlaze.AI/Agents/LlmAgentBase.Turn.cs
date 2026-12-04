@@ -89,8 +89,8 @@ public abstract partial class LlmAgentBase
             tools)
         {
             BackendTools = backendTools.ConvertAll(tool => tool.Name),
-            MaxToolCallsPerTurn = MaxToolCallsPerTurn,
-            ModelRoundLimit = GetModelRoundLimit()
+            MaxToolCallsPerTurn = tools.MaxToolCalls,
+            ModelRoundLimit = GetModelRoundLimit(tools.MaxToolCalls)
         };
     }
 

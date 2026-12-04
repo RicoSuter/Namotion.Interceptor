@@ -225,7 +225,7 @@ public class LlmAgentBackendTests
     }
 
     [Fact]
-    public async Task WhenARunOutlivesItsStop_ThenItDoesNotDropTheNewerRunsBackend()
+    public async Task WhenARunOutlivesItsStop_ThenTheRestartedAgentKeepsItsBackend()
     {
         // Arrange
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
