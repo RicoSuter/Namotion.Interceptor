@@ -53,14 +53,16 @@ internal sealed class FakeZWaveStick : IZWaveTransport
 
     /// <summary>
     /// Chooses how a request frame is acknowledged, when no acknowledgement is queued; null for the default of
-    /// <see cref="AcknowledgesFrames"/>. Called under the stick's lock, so it must not call members of the stick that take it.
+    /// <see cref="AcknowledgesFrames"/>. Called under the stick's lock. <see cref="SendToHost"/> and <see cref="SendFrame"/>
+    /// work from it, as the lock is reentrant, but push their bytes ahead of this request's own ACK.
     /// </summary>
     public Func<DataFrame, FakeAcknowledgement?>? AcknowledgementHandler { get; set; }
 
     /// <summary>
     /// Answers each acknowledged request frame: the returned frames are sent to the host in order after the ACK, in place
     /// of the fixed response of the function. Returning null falls back to the fixed response. Called under the stick's
-    /// lock, so it must not call members of the stick that take it.
+    /// lock. <see cref="SendToHost"/> and <see cref="SendFrame"/> work from it, as the lock is reentrant, but push their
+    /// bytes ahead of this request's own ACK.
     /// </summary>
     public Func<DataFrame, IReadOnlyList<byte[]>?>? RequestHandler { get; set; }
 
@@ -157,7 +159,16 @@ internal sealed class FakeZWaveStick : IZWaveTransport
         return driver;
     }
 
-    public void SendToHost(params byte[] bytes) => GetStream().Push(bytes);
+    /// <summary>
+    /// Pushes bytes to the host after any replies the stick is pushing for a request it handles.
+    /// </summary>
+    public void SendToHost(params byte[] bytes)
+    {
+        lock (_lock)
+        {
+            GetStream().Push(bytes);
+        }
+    }
 
     public void SendFrame(FrameType type, byte function, params byte[] payload) =>
         SendToHost(FrameEncoder.Encode(type, function, payload));
@@ -178,8 +189,9 @@ internal sealed class FakeZWaveStick : IZWaveTransport
     {
         var replies = new List<byte[]>();
 
-        // The replies are pushed under the lock, so that a test that sees a received frame also knows its ACK and response
-        // are on the line before anything the test sends itself, such as a callback.
+        // The replies are pushed under the lock, which SendToHost takes as well, so that a test that sees a received frame,
+        // or that a request handler signaled, knows its ACK and response are on the line before anything the test sends
+        // itself, such as a callback.
         lock (_lock)
         {
             _parser.Append(bytes);
