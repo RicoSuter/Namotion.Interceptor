@@ -29,6 +29,51 @@ public class AnthropicProviderStateTests
     }
 
     [Fact]
+    public async Task WhenATurnHasTwoModelRequests_ThenTheProviderAndTheAgentCountEachOnce()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.AllowedTools = ["get_property"];
+            provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
+                ? [new ChatResponseUpdate(ChatRole.Assistant, "It is 21.5."), Usage(200)]
+                : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(300, test.Provider.InputTokenCount);
+        Assert.Equal(20, test.Provider.OutputTokenCount);
+        var usage = test.Agent.Timeline.Entries[^1].Usage;
+        Assert.NotNull(usage);
+        Assert.Equal(300, usage.InputTokens);
+        Assert.Equal(20, usage.OutputTokens);
+    }
+
+    [Fact]
+    public async Task WhenATurnFailsAfterAModelRequest_ThenTheProviderCountsItsTokens()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, provider) =>
+        {
+            agent.AllowedTools = ["get_property"];
+            provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
+                ? throw new InvalidOperationException("The connection was reset.")
+                : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(AgentTimelineEntryKind.Error, test.Agent.Timeline.Entries[^1].Kind);
+        Assert.Equal(100, test.Provider.InputTokenCount);
+        Assert.Equal(10, test.Provider.OutputTokenCount);
+    }
+
+    [Fact]
     public async Task WhenTheHistoryIsSummarized_ThenTheProviderCountsTheSummaryOnce()
     {
         // Arrange

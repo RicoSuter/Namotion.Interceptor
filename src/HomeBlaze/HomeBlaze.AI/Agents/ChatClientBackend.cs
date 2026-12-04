@@ -92,10 +92,10 @@ public abstract class ChatClientBackend : IAgentBackend
     protected abstract string Redact(string message);
 
     /// <summary>
-    /// Records the tokens of one model call on the provider, once per call: a turn, also one that ends without an answer,
-    /// or a history summary. It runs on the thread of the turn and must not block.
+    /// Records the tokens of one model call on the provider, once per call: a turn, also one that fails or ends without
+    /// an answer, or a history summary. Null records nothing. It runs on the thread of the turn and must not block.
     /// </summary>
-    protected abstract void RecordUsage(AgentUsage usage);
+    protected abstract void RecordUsage(AgentUsage? usage);
 
     /// <summary>Creates a turn failure whose message has passed through <see cref="Redact"/>.</summary>
     protected AgentTurnException Failure(AgentFailureKind kind, string message, Exception exception) =>
@@ -134,8 +134,7 @@ public abstract class ChatClientBackend : IAgentBackend
 
         var updates = new List<ChatResponseUpdate>();
         var answer = new AgentAnswerText();
-        long? firstRequestInputTokens = null;
-        long lastRequestInputTokens = 0;
+        var tokens = new StreamedTokens();
         IChatClient innerClient;
         try
         {
@@ -155,7 +154,7 @@ public abstract class ChatClientBackend : IAgentBackend
             await foreach (var update in client.GetStreamingResponseAsync(messages, options, cancellationToken))
             {
                 updates.Add(update);
-                TrackRequestInputTokens(update, ref firstRequestInputTokens, ref lastRequestInputTokens);
+                tokens.Track(update);
                 AppendAnswerText(answer, update, progress);
             }
         }
@@ -169,13 +168,14 @@ public abstract class ChatClientBackend : IAgentBackend
         {
             throw failure;
         }
+        finally
+        {
+            // Also when the turn fails or is cancelled: the model calls it streamed are billed.
+            RecordUsage(ToAgentUsage(tokens.Usage));
+        }
 
         var response = updates.ToChatResponse();
-        var turnUsage = ToAgentUsage(response.Usage);
-        if (turnUsage is not null)
-        {
-            RecordUsage(turnUsage);
-        }
+        var turnUsage = ToAgentUsage(tokens.Usage);
 
         // Text written before a tool call is streamed but is not the answer, which must start with the quiet marker of
         // a background run, for example.
@@ -190,7 +190,7 @@ public abstract class ChatClientBackend : IAgentBackend
             _history.Append(new ChatMessage(ChatRole.User, request.UserMessage), response.Messages);
             await SaveHistoryAsync();
             _pendingCompaction = new PendingCompaction(
-                innerClient, model, maxTokens, historyTokenBudget, firstRequestInputTokens ?? 0, lastRequestInputTokens, request.Effort);
+                innerClient, model, maxTokens, historyTokenBudget, tokens.FirstRequestInputTokens ?? 0, tokens.LastRequestInputTokens, request.Effort);
         }
 
         // A summary runs after its turn is recorded, so its usage is reported with the next turn.
@@ -271,20 +271,6 @@ public abstract class ChatClientBackend : IAgentBackend
         }
     }
 
-    private static void TrackRequestInputTokens(ChatResponseUpdate update, ref long? firstRequestInputTokens, ref long lastRequestInputTokens)
-    {
-        foreach (var content in update.Contents)
-        {
-            // One usage per model request: the first shows the context this turn started from, the last the
-            // context the next turn starts from. Their sum, as in the response usage, says neither.
-            if (content is UsageContent usageContent)
-            {
-                lastRequestInputTokens = usageContent.Details.InputTokenCount ?? 0;
-                firstRequestInputTokens ??= lastRequestInputTokens;
-            }
-        }
-    }
-
     private static void ThrowIfNotAnswered(ChatFinishReason? finishReason, int maxTokens)
     {
         if (finishReason == ChatFinishReason.ContentFilter)
@@ -343,11 +329,7 @@ public abstract class ChatClientBackend : IAgentBackend
 
             // The provider counts the summary now; the agent gets its usage with the next turn.
             var summaryUsage = ToAgentUsage(compaction.Usage);
-            if (summaryUsage is not null)
-            {
-                RecordUsage(summaryUsage);
-            }
-
+            RecordUsage(summaryUsage);
             _unreportedUsage = Add(_unreportedUsage, summaryUsage);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -497,6 +479,32 @@ public abstract class ChatClientBackend : IAgentBackend
         MeasuredFloor,
 
         FailedSummaryFloor
+    }
+
+    // The usage of the model requests of a turn, summed as they stream in.
+    private sealed class StreamedTokens
+    {
+        public UsageDetails? Usage { get; private set; }
+
+        public long? FirstRequestInputTokens { get; private set; }
+
+        public long LastRequestInputTokens { get; private set; }
+
+        public void Track(ChatResponseUpdate update)
+        {
+            foreach (var content in update.Contents)
+            {
+                // One usage per model request: the first shows the context this turn started from, the last the
+                // context the next turn starts from. Their sum says neither.
+                if (content is UsageContent usageContent)
+                {
+                    LastRequestInputTokens = usageContent.Details.InputTokenCount ?? 0;
+                    FirstRequestInputTokens ??= LastRequestInputTokens;
+                    Usage ??= new UsageDetails();
+                    Usage.Add(usageContent.Details);
+                }
+            }
+        }
     }
 
     private readonly record struct PendingCompaction(

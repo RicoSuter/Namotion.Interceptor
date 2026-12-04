@@ -126,7 +126,7 @@ internal class OpenAiBackend : ChatClientBackend
 
     protected override string Redact(string message) => RedactSecret(message, _turnSettings.ApiKey);
 
-    protected override void RecordUsage(AgentUsage usage) => _provider.RecordUsage(usage);
+    protected override void RecordUsage(AgentUsage? usage) => _provider.RecordUsage(usage);
 
     private AgentTurnException ClassifyStatus(ClientResultException exception)
     {

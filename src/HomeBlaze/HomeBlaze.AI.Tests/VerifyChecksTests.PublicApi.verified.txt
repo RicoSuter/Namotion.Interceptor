@@ -265,7 +265,7 @@ namespace HomeBlaze.AI.Agents
         public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
         protected abstract HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration();
-        protected abstract void RecordUsage(HomeBlaze.AI.Agents.AgentUsage usage);
+        protected abstract void RecordUsage(HomeBlaze.AI.Agents.AgentUsage? usage);
         protected abstract string Redact(string message);
         public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
