@@ -33,18 +33,34 @@ An agent is a JSON file in the `Files` storage, for example `Files/Agents/Energy
 
 ## Choosing a backend
 
-Both agent types offer the same features and differ only in how they reach the model.
+All agent types offer the same features and differ in how they reach the model; only the Claude agents offer the web tools.
 
-| | `ClaudeCliAgent` | `AnthropicAgent` |
-|---|---|---|
-| Account | The Claude subscription of the user HomeBlaze runs as | An Anthropic API key |
-| Cost | Counts against the subscription's usage limits | Billed per token |
-| Requires | The `claude` CLI (Claude Code) installed and logged in as the HomeBlaze user | Network access to the Anthropic API |
-| Runs | Where you can install the CLI; not in the official container image, see [Docker](#docker) | Anywhere, including the container image |
-| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in the agent's JSON file |
-| Model | Optional, the CLI default otherwise; aliases such as `opus`, `sonnet` or `haiku` work | Required, a model id such as `claude-sonnet-5` |
+| | `ClaudeCliAgent` | `AnthropicAgent` | `OpenAiAgent` |
+|---|---|---|---|
+| Account | The Claude subscription of the user HomeBlaze runs as | An Anthropic API key | An OpenAI or Azure API key, or none for a local server |
+| Cost | Counts against the subscription's usage limits | Billed per token | Billed per token, or free on your own hardware |
+| Requires | The `claude` CLI (Claude Code) installed and logged in as the HomeBlaze user | Network access to the Anthropic API | Network access to the endpoint |
+| Runs | Where you can install the CLI; not in the official container image, see [Docker](#docker) | Anywhere, including the container image | Anywhere, including the container image |
+| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file |
+| Model | Optional, the CLI default otherwise; aliases such as `opus`, `sonnet` or `haiku` work | Required, a model id such as `claude-sonnet-5` | Required: a model id, the deployment name on Azure, or a local model such as `qwen3.5:9b` |
 
 The `AnthropicAgent` sends its requests, with the API key, to `ANTHROPIC_BASE_URL` when that variable is set, for example to a proxy. Local Anthropic profiles, such as `~/.config/anthropic`, never apply to it.
+
+### OpenAI-compatible endpoints
+
+The `OpenAiAgent` speaks the OpenAI API to the URL in `Endpoint`:
+
+| Endpoint | `Endpoint` | `ApiKey` | `Model` |
+|---|---|---|---|
+| OpenAI | empty | An OpenAI API key | A model id |
+| Azure AI Foundry | `https://<resource>.openai.azure.com/openai/v1/` | The key of the resource | The deployment name |
+| Ollama on the same machine | `http://localhost:11434/v1` | empty | A pulled model, such as `qwen3.5:9b` |
+| llama.cpp `llama-server`, vLLM, LM Studio | The server's `/v1` URL | As the server requires | The served model |
+
+- **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it. It is meant for reasoning models: a model without reasoning rejects its requests, so use `ChatCompletions` for it. Its .NET client is a preview. Requests store nothing at the provider.
+- **Changing the endpoint** in the edit form removes the stored key unless you enter a new one, so a key is never sent to an endpoint it was not entered for.
+- **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` and `MaxTokens` so that together they stay below that context, for example `20000` and `8000`, because the default `MaxTokens` of `16000` with a budget of `20000` can exceed 32k.
+- **From the container**, `localhost` is the container itself: use the host's address, and let the server listen on it, for Ollama with `OLLAMA_HOST=0.0.0.0`. Ollama has no authentication, so do not expose it beyond your network.
 
 ---
 
@@ -85,7 +101,7 @@ The CLI always runs on the subscription login:
 
 ## Creating an agent
 
-Create a `ClaudeCliAgent` or `AnthropicAgent` (category AI) in the subject browser, see [Subjects](subjects.md). Creating an agent and changing its settings, including its `Roles`, require a full administrator, see [Administration](authorization.md#administration). Configuration changes apply to the next turn; a running turn keeps the settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
+Create a `ClaudeCliAgent`, `AnthropicAgent` or `OpenAiAgent` (category AI) in the subject browser, see [Subjects](subjects.md). Creating an agent and changing its settings, including its `Roles`, require a full administrator, see [Administration](authorization.md#administration). Configuration changes apply to the next turn; a running turn keeps the settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
 
 ```json
 {
@@ -113,6 +129,18 @@ Create a `ClaudeCliAgent` or `AnthropicAgent` (category AI) in the subject brows
 }
 ```
 
+```json
+{
+  "$type": "HomeBlaze.AI.Agents.OpenAi.OpenAiAgent",
+  "name": "Local Assistant",
+  "instructions": "You answer questions about the devices of this installation. Be concise.",
+  "endpoint": "http://localhost:11434/v1",
+  "model": "qwen3.5:9b",
+  "maxTokens": 8000,
+  "historyTokenBudget": 20000
+}
+```
+
 ---
 
 ## Settings
@@ -123,7 +151,7 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 |---|---|---|
 | `Name` | type name | The title of the agent |
 | `Instructions` | none | What the installation is, the agent's role, what it watches for and how it reacts. Part of every system prompt |
-| `Model` | CLI default; required for API | The model of chat turns, and of background runs unless `BackgroundModel` is set |
+| `Model` | CLI default; required for the API agents | The model of chat turns, and of background runs unless `BackgroundModel` is set |
 | `Effort` | model default | `Low`, `Medium`, `High`, `ExtraHigh` or `Max` |
 | `BackgroundModel` | `Model` | The model of background runs |
 | `BackgroundEffort` | `Effort` | The effort of background runs |
@@ -136,13 +164,15 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 | `CliPath` | `claude` | CLI only. The executable; a bare name is resolved through `PATH` |
 | `FallbackModel` | none | CLI only. Used when the main model is overloaded |
-| `ApiKey` | required | API only. Secret: hidden in the property panel, masked in the edit form, where an empty field keeps the stored key |
-| `MaxTokens` | `16000` | API only. Output token limit per model request, thinking included; at least 256 in the edit form |
-| `HistoryTokenBudget` | `100000` | API only. Above this many input tokens per chat request, older messages are summarized; `0` never summarizes |
+| `ApiKey` | required for Anthropic | API agents only. Secret: hidden in the property panel, masked in the edit form, where an empty field keeps the stored key; for the `OpenAiAgent` only while `Endpoint` stays the same, because changing the endpoint removes the stored key |
+| `MaxTokens` | `16000` | API agents only. Output token limit per model request, thinking included; at least 256 in the edit form |
+| `HistoryTokenBudget` | `100000` | API agents only. Above this many input tokens per chat request, older messages are summarized; `0` never summarizes |
+| `Endpoint` | OpenAI | OpenAI agent only. The base URL of the API, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
+| `Api` | `ChatCompletions` | OpenAI agent only. `ChatCompletions` or `Responses` |
 
-- **Effort** goes to the CLI as `--effort` and to the API as `output_config.effort`. On the API it turns on adaptive thinking, whose tokens count against `MaxTokens`.
+- **Effort** goes to the CLI as `--effort`, to the Anthropic API as `output_config.effort`, and to OpenAI-compatible endpoints as `reasoning_effort` on Chat Completions and `reasoning.effort` on Responses, where `ExtraHigh` and `Max` both send the highest level. On the Anthropic API it turns on adaptive thinking, whose tokens count against `MaxTokens`. Leave it empty for a model without reasoning, which OpenAI rejects it for.
 - **Tool calls** beyond `MaxToolCallsPerTurn` return an error and the model answers with what it has. `update_memory` does not count.
-- **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an `AnthropicAgent` offers no tools, so the model answers; a `ClaudeCliAgent` turn that runs out of rounds fails.
+- **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an API agent offers no tools, so the model answers; a `ClaudeCliAgent` turn that runs out of rounds fails.
 
 State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `Last Analysis` (newest background result that was not quiet), `Last Activity` (start of the newest turn), `Last Background Run`, `Background Runs` and, for CLI agents, the subscription usage of the last five hours and seven days. Agents and `/mcp` clients cannot read them, see [System Rules](authorization.md#system-rules). `Last Analysis` holds a finding, so like the conversation it is shown, in the property panel, widgets, page expressions and history alike, only to people who may chat with the agent, and so are the operations `New Conversation` and `Run Now`, which feed the shared conversation, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
@@ -178,7 +208,7 @@ Both share the instructions, memory and timeline, but not the conversation.
 - **Chat** is one ongoing conversation per agent. Each message carries the findings that are not quiet since the agent's last reply.
 - **New conversation** asks for confirmation, then discards the conversation and adds a divider. Memory and timeline stay.
 - **`ClaudeCliAgent`** resumes a CLI session per message. If the CLI lost it, a new one starts with a "Session restarted" divider.
-- **`AnthropicAgent`** keeps the messages itself. Above `HistoryTokenBudget`, one extra model call after the reply summarizes the older part, aiming at half the budget; the next message waits for it and counts its tokens.
+- **`AnthropicAgent`** and **`OpenAiAgent`** keep the messages themselves. Above `HistoryTokenBudget`, one extra model call after the reply summarizes the older part, aiming at half the budget; the next message waits for it and counts its tokens.
 - **System prompt**: a preamble on the graph and the rules, the background or chat section, your `Instructions`, then the memory. The preamble names no kind of installation, so say in `Instructions` what the installation is and what the agent is for.
 
 ---
@@ -215,7 +245,7 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 - **On another page**: an agent has a page of its own and no widget, so its chat cannot be placed on another page. Link to its page instead, which opens at `/pages` and the path of the agent, such as `[Ask Claude](/pages/Agents/Claude)` for the agent stored as `Agents/Claude.json`; [Routes](paths.md#routes) has the scheme.
 - The run count on the Activity tab also includes older runs and survives restarts and new conversations.
 - Enter sends and Shift+Enter adds a line; on touch devices Enter adds a line and the button sends.
-- While a background run or an `AnthropicAgent` summary holds the agent, the status shows Waiting and your message is answered after it.
+- While a background run or the summary of an API agent holds the agent, the status shows Waiting and your message is answered after it.
 - A message to an agent that is stopped or still starting is rejected and stays in the input.
 - **Who may open it**: the chat, the timeline, the activity and the memory are shown only to people who hold every role of the agent, or are full administrators, and whose roles with deny rules the agent holds as well, because everyone who chats shares one conversation and one memory. Others see "You can chat with this agent only if you hold its roles. Missing: ..." and the roles they lack, or "You can chat with this agent only if it holds your roles with deny rules, ..." and the roles the agent lacks. Give the person those roles, or the agent, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
@@ -330,7 +360,7 @@ Before you allow page changes:
 - **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Do not combine them with `invoke_operation`, `set_property` or the page tools unless you accept that risk; a read-only agent can at worst report something wrong.
 - **Privacy and local network**: a web request tells the site or search provider what the agent looked up. A `ClaudeCliAgent` with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
 - **Recent logs**: an agent or external MCP client whose roles run queries, `reader` included, reads the recent logs of the host system with `Get Recent Logs`. Its entries are not filtered by roles, so they can show values the roles otherwise hide; deny `execute` on `GetRecentLogs` for agents that must not read them, see [Known Limits](authorization.md#known-limits).
-- **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). An `AnthropicAgent`'s API key is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
+- **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of an API agent is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
 - **Audit**: every tool call is recorded in the timeline with previews of its arguments and result.
 - **CLI isolation**: see [How a turn runs the CLI](#how-a-turn-runs-the-cli).
 
@@ -356,7 +386,7 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 |---|---|
 | `<name>.timeline.jsonl` | The timeline, newest 500 entries; tool arguments and results as previews of up to 2000 characters |
 | `<name>.memory.json` | The memory entries |
-| `<name>.session.json` | The chat session: the CLI session id, or the messages and summary of an `AnthropicAgent` |
+| `<name>.session.json` | The chat session: the CLI session id, or the messages and summary of an API agent |
 | `<name>.stats.json` | The run count and last activity; without it, the count starts at 0 |
 | `<name>.workdir/` | The working directory of the CLI |
 
@@ -392,3 +422,13 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 | ... is not permitted. The access policy does not allow it. | The agent's roles do not allow the call. Give it a role that does, see [Authorization](authorization.md). `CreateMarkdownFile` is never allowed to an agent |
 | You can chat with this agent only if you hold its roles. | The person lacks a role of the agent. Give them the roles named in the message, or ask a full administrator, see [Authorization](authorization.md#who-may-chat-with-an-agent) |
 | You can chat with this agent only if it holds your roles with deny rules, ... | The person holds a role with deny rules that the agent lacks, so the agent could do what the role denies them. Give the agent the role named in the message, see [Roles With Deny Rules](authorization.md#roles-with-deny-rules) |
+| Set the endpoint of the agent to an http or https URL, or leave it empty for OpenAI. | Fix `Endpoint`, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
+| The endpoint ... could not be reached | The server is not running or not reachable from HomeBlaze; from the container, use the host's address instead of `localhost` |
+| The endpoint requires an API key. | Enter the key of the endpoint in the edit form |
+| The endpoint rejected the API key. | Enter a valid key; changing the endpoint removes the stored one |
+| The endpoint did not find the model or deployment | Use a model the server has, the deployment name on Azure, or check the `/v1` part of the endpoint |
+| The deployment does not support the Responses API | Set `Api` to `ChatCompletions` |
+| The model does not support the Responses API options of the agent | The model has no reasoning; set `Api` to `ChatCompletions` |
+| The model does not support tool calls | Choose a model that supports tools; a local model needs one trained for them |
+| The model does not support the effort setting | Set `Effort` to its default (empty), because the model has no reasoning |
+| The rate limit or quota of the endpoint is reached: ... | A limit of the endpoint or key; automatic runs back off, see [Failures and pauses](#failures-and-pauses) |

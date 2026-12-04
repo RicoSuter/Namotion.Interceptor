@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Agents.ClaudeCli;
+using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.Authorization;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
@@ -226,6 +227,7 @@ public class AgentFindingsPermissionsTests
     [InlineData(nameof(PermissionsTestAgent))]
     [InlineData(nameof(ClaudeCliAgent))]
     [InlineData(nameof(AnthropicAgent))]
+    [InlineData(nameof(OpenAiAgent))]
     public async Task WhenEnumeratingTheMembersOfAnAgent_ThenEachIsRoleScopedOrExplicitlySharedWithAllReaders(string agentType)
     {
         // Arrange
@@ -246,7 +248,8 @@ public class AgentFindingsPermissionsTests
             nameof(agent.SupportedBackendTools), nameof(IRoleScopedSubject.ScopeRoles), nameof(agent.IsStorageLoaded),
             "WorkingDirectory", "Services",
             nameof(ClaudeCliAgent.CliPath), nameof(ClaudeCliAgent.FallbackModel),
-            nameof(AnthropicAgent.ApiKey), nameof(AnthropicAgent.MaxTokens), nameof(AnthropicAgent.HistoryTokenBudget), "HttpClient"
+            nameof(ChatClientAgentBase.MaxTokens), nameof(ChatClientAgentBase.HistoryTokenBudget), "ProviderName",
+            nameof(AnthropicAgent.ApiKey), nameof(OpenAiAgent.Endpoint), nameof(OpenAiAgent.Api), "HttpClient"
         ];
 
         // The attributes that describe a member, not its value.
@@ -269,6 +272,7 @@ public class AgentFindingsPermissionsTests
     {
         nameof(ClaudeCliAgent) => new ClaudeCliAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<ClaudeCliAgent>.Instance),
         nameof(AnthropicAgent) => new AnthropicAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<AnthropicAgent>.Instance),
+        nameof(OpenAiAgent) => new OpenAiAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<OpenAiAgent>.Instance),
         _ => new PermissionsTestAgent(graph.AuthorizationService)
     };
 
