@@ -151,7 +151,9 @@ public enum StateUnit
     WattPerSquareMeter,     // 850 W/m² (irradiance)
     DecibelMilliwatt,       // -75 dBm (received signal strength)
     KilometerPerHour,       // 87 km/h (vehicle speed)
-    Bar                     // 2.9 bar (tire pressure)
+    Bar,                    // 2.9 bar (tire pressure)
+    PartsPerMillion,        // 612 ppm (carbon dioxide)
+    MicrogramPerCubicMeter  // 12.5 µg/m³ (particulate matter)
 }
 ```
 
@@ -517,6 +519,7 @@ public partial class Motor
 | `Icon` | MudBlazor icon name | `"Speed"`, `"Stop"` |
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
+| `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
 | `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**
@@ -528,11 +531,15 @@ public partial class Motor
 - Operations with `RequiresConfirmation = true` show a confirmation dialog first and cannot be called through MCP, see [AI Agents](../administration/ai-agents.md#tools-and-permissions). Use it for operations a person must decide on, such as unlocking, rebooting or installing code
 - Confirmation is inherited: an implementation of an interface operation or an override of a base class operation that requires confirmation requires it too, also with its own `[Operation]`, and a `[Query]` in its place becomes an operation that requires confirmation
 - Do not require confirmation for safety actions such as an emergency stop; agents must be able to call them
-- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` still decides whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
+- Operations with `RequiresUserInterface = true` run from the UI as usual, but MCP and agents neither list nor call them, and automations neither offer nor call them, such as **Create** of a storage and its folders, which opens the create dialog. The requirement is inherited like confirmation
+- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
 
-**Where a method is offered:**
+**Browsable:**
 
-A method is offered everywhere by default; `[ExcludeFrom]` keeps it out of the user interface or away from agents, see [Excluding Subjects and Methods](#excluding-subjects-and-methods).
+`[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
+
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
 - `string`, `int`, `long`, `double`, `float`, `decimal`, `bool`
@@ -609,7 +616,7 @@ public void SetTargetSpeed(int speed) { /* ... */ }
 ```
 
 - Categories are ordered by the lowest `Position` of their state properties. Categories with only methods come last, and names break ties.
-- A `[Category]` on an interface member applies to the class member that implements it. One on the class member wins, and `[Category("")]` there removes the category. The shared interfaces in `HomeBlaze.Abstractions` carry "Device", "Network", "Light", "Playback", "Volume", "Track", "Lock", "Door", "Charging", "Climate" and "Vehicle" this way.
+- A `[Category]` on an interface member applies to the class member that implements it. One on the class member wins, and `[Category("")]` there removes the category. The shared interfaces in `HomeBlaze.Abstractions` carry "Device", "Network", "Light", "Playback", "Volume", "Track", "Lock", "Door", "Charging", "Climate", "Vehicle" and "Pairing" this way.
 - Names are case-sensitive. .NET shows "Default" as "Misc", "Config" as "Configurations", "DragDrop" as "Drag Drop" and "WindowStyle" as "Window Style".
 
 ## Background Services
@@ -934,8 +941,8 @@ Core platform interfaces and attributes:
 | Messaging | `IEvent`, `ICommand`, `IMessageBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState` |
-| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles |
-| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera |
+| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
+| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
 Subjects implement these interfaces to declare their capabilities. For example, a Zigbee temperature sensor plugin would implement `ITemperatureSensor`, and a Philips Hue light plugin would implement `ILightbulb` (which composes `ISwitchDevice`, `IBrightnessController`, `IColorController`).
 
@@ -1108,39 +1115,6 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 | `CanSelectSubject` | `Func<IInterceptorSubject, bool>?` | `null` | Which subjects can be picked. Typed text is not checked |
 
 ---
-
-### Excluding Subjects and Methods
-
-`[ExcludeFrom(ExclusionTarget)]` on a subject class keeps the subjects of that type, and of the types derived from it, out of the given targets, and on an `[Operation]` or `[Query]` it does the same for the method:
-
-```csharp
-using HomeBlaze.Abstractions.Attributes;
-
-[InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.All)]
-public partial class HtmlSegment
-{
-    // Internal implementation detail, not user-facing
-}
-```
-
-Use this for internal subjects that are part of a parent subject's implementation but have no meaning to end users or AI agents (e.g., parsed HTML segments, render expressions).
-
-| Target | A subject type is not | A method is not |
-|--------|-----------------------|-----------------|
-| `UserInterface` | listed or counted as a child in the browser, offered by the path picker, or walked by the navigation | shown as a button, or offered by the path picker and the widget pickers |
-| `Agents` | listed by MCP `browse`, `search` and `list_types` and by the built-in agents | listed by `list_methods` and `$methods`, or run by `invoke_query`, `invoke_operation`, the Markdown tools and the built-in agents |
-| `All` | any of the above, also for targets added later | any of the above, also for targets added later |
-
-Exclusion decides where a subject or a method is offered, and is no access control: an agent still reaches a subject of a type excluded from agents by its explicit path and calls its methods, and a path to a method excluded from the user interface that a person types into a widget, such as an operation button, still runs it. Code checks a subject with the extension `IsExcludedFrom(target)`, a type with `ExcludeFromAttribute.IsExcluded(type, target)`, and lists the methods for a target with `GetAllMethods(target)`.
-
-Use `UserInterface` on a method that gives an agent what a person does through other controls, as a folder does for the order that people change by dragging:
-
-```csharp
-[Query(Title = "Get Order", Description = "Gets the names of the children in the order in which they are shown.")]
-[ExcludeFrom(ExclusionTarget.UserInterface)]
-public string[] GetOrder() => ChildOrdering.GetShownNames(this);
-```
 
 ### Page Layout Types
 

@@ -45,7 +45,7 @@ public class SubjectSetupDialogTests
 
     internal static ILocator Dialog(IPage page) => page.Locator("[data-testid='create-subject-dialog']");
 
-    private static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
+    internal static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
 
     private static ILocator SearchInput(IPage page) => page.GetByPlaceholder("Search types");
 
@@ -64,9 +64,11 @@ public class SubjectSetupDialogTests
         return Dialog(page).Locator(".mud-input-helper-text").Filter(new() { HasText = text });
     }
 
-    private async Task OpenSubjectBrowserAsync(IPage page)
+    private Task OpenSubjectBrowserAsync(IPage page) => OpenSubjectBrowserAsync(_fixture, page);
+
+    private static async Task OpenSubjectBrowserAsync(PlaywrightFixture fixture, IPage page)
     {
-        await page.GotoAsync($"{_fixture.ServerAddress}");
+        await page.GotoAsync($"{fixture.ServerAddress}");
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         // Prerendered links are already clickable, but navigating then can race the old page's hydration.
@@ -75,16 +77,21 @@ public class SubjectSetupDialogTests
         var browserLink = page.GetByRole(AriaRole.Link, new() { Name = "Browser" });
         await Assertions.Expect(browserLink).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         await browserLink.ClickAsync();
-        await _fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
+        await fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
 
         // The URL changes before the browser has built its panes, and the pane's Create operation is
         // what the dialog is opened from, so that button is the condition the next step depends on.
         await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
     }
 
-    private async Task OpenDialogAsync(IPage page)
+    private Task OpenDialogAsync(IPage page) => OpenDialogAsync(_fixture, page);
+
+    /// <summary>
+    /// Opens the create dialog from the subject browser and waits until it lists the types.
+    /// </summary>
+    internal static async Task OpenDialogAsync(PlaywrightFixture fixture, IPage page)
     {
-        await OpenSubjectBrowserAsync(page);
+        await OpenSubjectBrowserAsync(fixture, page);
         await PaneCreateButton(page).ClickAsync();
 
         // The dialog frame appears before its content, so the first type row is the condition to hold for.

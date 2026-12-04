@@ -103,6 +103,13 @@
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec.Tests/Namotion.Devices.SunSpec.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp/Namotion.Devices.Upnp.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp.Tests/Namotion.Devices.Upnp.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.ZWave/Namotion.ZWave.csproj" />
+    <Project Path="HomeBlaze/Namotion.ZWave.Generator/Namotion.ZWave.Generator.csproj" />
+    <Project Path="HomeBlaze/Namotion.ZWave.Probe/Namotion.ZWave.Probe.csproj" />
+    <Project Path="HomeBlaze/Namotion.ZWave.Tests/Namotion.ZWave.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.ZWave/Namotion.Devices.ZWave.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.ZWave.Tests/Namotion.Devices.ZWave.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.ZWave.HomeBlaze/Namotion.Devices.ZWave.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox/Namotion.Devices.FritzBox.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.Tests/Namotion.Devices.FritzBox.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze.csproj" />

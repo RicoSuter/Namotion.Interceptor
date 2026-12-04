@@ -1,0 +1,59 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveHub))]
+@implements ISubjectComponent
+
+<MudPaper Class="pa-4" data-testid="zwave-hub-widget">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Filled.Hub" Class="mr-2" />
+            <MudText Typo="Typo.h6">@(Hub?.Title ?? "Z-Wave hub")</MudText>
+            <MudSpacer />
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                     Color="@(Hub?.IsConnected == true ? Color.Success : Color.Error)">
+                @(Hub?.IsConnected == true ? "Connected" : "Disconnected")
+            </MudChip>
+        </MudStack>
+
+        @if (Hub is not null)
+        {
+            <MudDivider />
+            <MudText Typo="Typo.overline">Devices</MudText>
+            <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+                <ZWaveFigure Label="Alive" Text="@Hub.AliveDeviceCount.ToString()" />
+                <ZWaveFigure Label="Awake" Text="@Hub.AwakeDeviceCount.ToString()" />
+                <ZWaveFigure Label="Asleep" Text="@Hub.AsleepDeviceCount.ToString()" />
+                <ZWaveFigure Label="Dead" Text="@Hub.DeadDeviceCount.ToString()" />
+                @if (Hub.UnknownStatusDeviceCount > 0)
+                {
+                    <ZWaveFigure Label="Unknown" Text="@Hub.UnknownStatusDeviceCount.ToString()" />
+                }
+            </MudStack>
+            <MudText Typo="Typo.overline">Interview</MudText>
+            <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+                <ZWaveFigure Label="Complete" Text="@Hub.CompleteInterviewCount.ToString()" />
+                <ZWaveFigure Label="In progress" Text="@Hub.InterviewInProgressCount.ToString()" />
+                <ZWaveFigure Label="Given up" Text="@Hub.GivenUpInterviewCount.ToString()" />
+            </MudStack>
+
+            @if (Hub.StatusMessage is { } statusMessage)
+            {
+                <MudAlert Severity="@(Hub.Status == global::HomeBlaze.Abstractions.ServiceStatus.Error ? Severity.Error : Severity.Warning)" Dense="true">@statusMessage</MudAlert>
+            }
+
+            @if (Hub.LifelineMissingDeviceCount > 0)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">
+                    @(Hub.LifelineMissingDeviceCount == 1
+                        ? "1 device sends no updates on its own, because its lifeline misses the controller."
+                        : $"{Hub.LifelineMissingDeviceCount} devices send no updates on their own, because their lifelines miss the controller.")
+                </MudAlert>
+            }
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private ZWaveHub? Hub => Subject as ZWaveHub;
+}

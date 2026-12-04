@@ -1,0 +1,128 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveDevice))]
+@implements ISubjectComponent
+
+<MudPaper Class="pa-4" data-testid="zwave-device-widget">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
+            <MudText Typo="Typo.h6">@(Device?.Title ?? "Z-Wave device")</MudText>
+            <MudSpacer />
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@Status.Color">@Status.Text</MudChip>
+        </MudStack>
+
+        @if (Device is not null)
+        {
+            <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
+                @foreach (var powerSwitch in Device.Switches.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Switch", powerSwitch)" Text="@FormatOnOff(powerSwitch.IsOn)" />
+                }
+                @foreach (var dimmer in Device.Dimmers.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Dimmer", dimmer)" Text="@(dimmer.IsOn == false ? "Off" : FormatPercent(dimmer.Brightness))" />
+                }
+                @foreach (var shutter in Device.RollerShutters.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Roller shutter", shutter)" Text="@(shutter.Position is null ? "-" : $"{FormatPercent(shutter.Position)} closed")" />
+                }
+                @foreach (var meter in Device.Meters.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Power", meter)" Text="@Format(meter.MeasuredPower, "W")" />
+                }
+                @foreach (var sensor in Device.TemperatureSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Temperature", sensor)" Text="@Format(sensor.Temperature, "°C")" />
+                }
+                @foreach (var sensor in Device.HumiditySensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Humidity", sensor)" Text="@FormatPercent(sensor.Humidity)" />
+                }
+                @foreach (var sensor in Device.LightSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Illuminance", sensor)" Text="@Format(sensor.Illuminance, "lx")" />
+                }
+                @foreach (var sensor in Device.DoorSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Door", sensor)" Text="@(sensor.DoorState?.ToString() ?? "-")" />
+                }
+                @foreach (var sensor in Device.PresenceSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Presence", sensor)" Text="@FormatDetected(sensor.IsPresent)" />
+                }
+                @foreach (var sensor in Device.WaterLeakSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Water leak", sensor)" Text="@FormatDetected(sensor.IsLeakDetected)" IsAlarm="@(sensor.IsLeakDetected == true)" />
+                }
+                @foreach (var sensor in Device.SmokeSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Smoke", sensor)" Text="@FormatDetected(sensor.IsSmokeDetected)" IsAlarm="@(sensor.IsSmokeDetected == true)" />
+                }
+                @foreach (var sensor in Device.CarbonMonoxideSensors.Values)
+                {
+                    <ZWaveFigure Label="@GetLabel("Carbon monoxide", sensor)" Text="@FormatDetected(sensor.IsCarbonMonoxideDetected)" IsAlarm="@(sensor.IsCarbonMonoxideDetected == true)" />
+                }
+                @if (Device.Tamper is { } tamper)
+                {
+                    <ZWaveFigure Label="Tamper" Text="@FormatDetected(tamper.IsTampered)" IsAlarm="@(tamper.IsTampered == true)" />
+                }
+                @if (Device.Battery is { } battery)
+                {
+                    <ZWaveFigure Label="Battery" Text="@FormatBattery(battery)" />
+                }
+            </MudStack>
+
+            @if (Device.IsLifelineMissing == true)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
+            }
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private ZWaveDevice? Device => Subject as ZWaveDevice;
+
+    private (string Text, Color Color) Status => Device switch
+    {
+        // The last known status of a device that answers says nothing while the stick is disconnected.
+        { IsConnected: false, Status: ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep } => ("Disconnected", Color.Error),
+        { Status: ZWaveNodeStatus.Alive } => ("Alive", Color.Success),
+        { Status: ZWaveNodeStatus.Awake } => ("Awake", Color.Success),
+        { Status: ZWaveNodeStatus.Asleep } => ("Asleep", Color.Info),
+        { Status: ZWaveNodeStatus.Dead } => ("Dead", Color.Error),
+        _ => ("Unknown", Color.Default)
+    };
+
+    private static string GetLabel(string name, ZWaveComponent component) => component.Endpoint == 0 ? name : $"{name} {component.Endpoint}";
+
+    private static string FormatOnOff(bool? isOn) => isOn switch
+    {
+        true => "On",
+        false => "Off",
+        null => "-"
+    };
+
+    private static string FormatDetected(bool? isDetected) => isDetected switch
+    {
+        true => "Detected",
+        false => "Clear",
+        null => "-"
+    };
+
+    private static string FormatPercent(decimal? fraction) => fraction is { } value ? value.ToString("P0", CultureInfo.CurrentCulture) : "-";
+
+    private static string FormatBattery(ZWaveBattery battery)
+    {
+        if (battery.BatteryLevel is not null)
+        {
+            return FormatPercent(battery.BatteryLevel);
+        }
+
+        return battery.IsBatteryLow == true ? "Low" : "-";
+    }
+
+    private static string Format(decimal? value, string unit) => value is null ? "-" : $"{value.Value.ToString("F1", CultureInfo.CurrentCulture)} {unit}";
+}

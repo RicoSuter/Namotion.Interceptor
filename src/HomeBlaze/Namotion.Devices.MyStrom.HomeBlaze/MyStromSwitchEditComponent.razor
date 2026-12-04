@@ -19,6 +19,53 @@
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
 
+    <MudTextField @bind-Value="_apiToken"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="API Token (optional)"
+                  InputType="InputType.Password"
+                  UserAttributes="_apiTokenAttributes"
+                  HelperText="@ApiTokenHelperText"
+                  Disabled="@IsApiTokenRemoved"
+                  Immediate="true"
+                  Class="mt-4" />
+
+    @if (IsApiTokenKept)
+    {
+        <MudSwitch T="bool"
+                   @bind-Value="_removeApiToken"
+                   @bind-Value:after="OnFieldChanged"
+                   Label="Remove the stored API token"
+                   Color="Color.Primary"
+                   Class="mt-2" />
+    }
+
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        To protect the switch, choose a long, random token, different for each switch, and set it on the switch first:
+        open its web interface at its IP address in a browser, choose Advanced in its menu, keep Enable REST API checked,
+        enter the token under Token (optional) and save (labels may vary by firmware). The Password field on the start
+        page is for the WiFi network, not the token. Then enter the same token here and save. HomeBlaze shows an error
+        while the two tokens differ, or while a token is set here but the switch does not require one.
+    </MudText>
+
+    <MudText Typo="Typo.caption" Class="d-block mt-2">
+        Before you set the token on the switch, keep a copy of it in a safe place, because HomeBlaze does not show it
+        again, and check the other settings of the switch. Once the token is set, the web interface and Open Web UI may
+        no longer be accessible. The myStrom API documentation does not say how to change or remove the token then.
+    </MudText>
+
+    @if (MyStromSwitch.GetWebInterfaceAddress(_ipAddress) is { } webInterfaceAddress)
+    {
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.OpenInNew"
+                   Href="@webInterfaceAddress.AbsoluteUri"
+                   Target="_blank"
+                   Rel="noopener noreferrer"
+                   Size="Size.Small">
+            Open Web UI
+        </MudButton>
+    }
+
     <MudSwitch T="bool"
                Value="_allowTurnOff"
                ValueChanged="OnAllowTurnOffChanged"
@@ -77,6 +124,8 @@
 
     private string _name = string.Empty;
     private string? _ipAddress;
+    private string? _apiToken;
+    private bool _removeApiToken;
     private bool _allowTurnOff = true;
     private int _pollingIntervalSeconds = 15;
     private int _retryIntervalSeconds = 30;
@@ -87,9 +136,30 @@
     private int _originalPollingIntervalSeconds = 15;
     private int _originalRetryIntervalSeconds = 30;
 
+    // Keeps the browser from autofilling a stored password into the token.
+    private readonly Dictionary<string, object?> _apiTokenAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private bool HasStoredApiToken => !string.IsNullOrWhiteSpace(SwitchSubject?.ApiToken);
+
+    // The stored token is kept only for the host it was stored with, so that it is never sent to another host.
+    private bool IsApiTokenKept => HasStoredApiToken &&
+                                   string.Equals(_ipAddress?.Trim(), SwitchSubject?.HostAddress?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private bool IsApiTokenRemoved => IsApiTokenKept && _removeApiToken;
+
+    private string ApiTokenHelperText => (IsApiTokenKept, HasStoredApiToken) switch
+    {
+        _ when IsApiTokenRemoved => "Saving removes the current token",
+        (true, _) => "Leave empty to keep the current token",
+        (false, true) => "Enter the token again: the IP address has changed, so saving removes the current token",
+        _ => "Leave empty when the switch has no token"
+    };
+
     public bool IsValid => !string.IsNullOrWhiteSpace(_ipAddress);
     public bool IsDirty => _name != _originalName ||
                            _ipAddress != _originalIpAddress ||
+                           !string.IsNullOrWhiteSpace(_apiToken) ||
+                           IsApiTokenRemoved ||
                            _allowTurnOff != _originalAllowTurnOff ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
@@ -137,8 +207,27 @@
     {
         if (SwitchSubject != null && IsValid)
         {
+            // Read before the token is removed, which changes IsApiTokenRemoved.
+            var apiToken = IsApiTokenRemoved ? null : _apiToken?.Trim();
+            _ipAddress = _ipAddress?.Trim();
+
             SwitchSubject.Name = _name;
+
+            // Removed before the host address changes: a poll in between must not send the token to the new host.
+            if (!IsApiTokenKept || _removeApiToken)
+            {
+                SwitchSubject.ApiToken = null;
+            }
+
             SwitchSubject.HostAddress = _ipAddress;
+            if (!string.IsNullOrEmpty(apiToken))
+            {
+                SwitchSubject.ApiToken = apiToken;
+            }
+
+            _apiToken = null;
+            _removeApiToken = false;
+
             SwitchSubject.AllowTurnOff = _allowTurnOff;
             SwitchSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             SwitchSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
