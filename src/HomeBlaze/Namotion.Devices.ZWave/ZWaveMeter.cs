@@ -10,7 +10,7 @@ namespace Namotion.Devices.ZWave;
 /// <summary>
 /// The electric meter of an endpoint: W is the measured power, the last imported W minus the last exported W (negative
 /// when the endpoint exports), where a W report other than 0 in one direction sets the other direction to 0; and kWh
-/// the imported or exported energy in Wh. The meter's other scales are generic entries of the device's sensors.
+/// the imported or exported energy in Wh. The meter's other scales are entries of the device's values.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveMeter : ZWaveComponent, IPowerMeter, ITitleProvider, IIconProvider

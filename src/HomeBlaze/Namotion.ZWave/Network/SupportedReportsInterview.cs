@@ -11,7 +11,8 @@ internal static class SupportedReportsInterview
 {
     /// <summary>
     /// Returns the capability reports of a command class of the endpoint: its supported report and, for Multilevel Sensor
-    /// and Notification, the report of each supported type; none for a command class without a static part.
+    /// and Notification, the report of each supported type, for Thermostat Setpoint, Color Switch and Humidity Control
+    /// Setpoint those of <see cref="KeyedValueReads"/>; none for a command class without a static part.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
     /// <exception cref="ZWaveTransmitException">The node did not acknowledge a command.</exception>
@@ -28,7 +29,7 @@ internal static class SupportedReportsInterview
         ZWaveCommandClassId.Notification => InterviewNotificationAsync(endpoint, cancellationToken),
         ZWaveCommandClassId.SensorAlarm => GetSupportedAsync<SensorAlarmSupportedReport>(endpoint, new SensorAlarmSupportedGet(), cancellationToken),
         ZWaveCommandClassId.CentralScene => GetSupportedAsync<CentralSceneSupportedReport>(endpoint, new CentralSceneSupportedGet(), cancellationToken),
-        _ => Task.FromResult(ImmutableArray<IZWaveCommand>.Empty)
+        _ => KeyedValueReads.InterviewAsync(endpoint, commandClass, cancellationToken) ?? Task.FromResult(ImmutableArray<IZWaveCommand>.Empty)
     };
 
     // Then the supported scales of each supported sensor type this library defines, up to the limit.
@@ -84,8 +85,14 @@ internal static class SupportedReportsInterview
         return builder.ToImmutable();
     }
 
-    // Empty when the endpoint's version has no such Get or the report is missing.
-    private static async Task<ImmutableArray<IZWaveCommand>> GetSupportedAsync<TReport>(ZWaveEndpoint endpoint, IZWaveCommand request, CancellationToken cancellationToken)
+    /// <summary>Gets the supported report; empty when the endpoint's version has no such Get or the report is missing.</summary>
+    /// <exception cref="ZWaveTimeoutException">The controller did not answer in time.</exception>
+    /// <exception cref="ZWaveTransmitException">The node did not acknowledge a command.</exception>
+    /// <exception cref="ZWaveControllerException">The controller rejected a request.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
+    /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
+    /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
+    public static async Task<ImmutableArray<IZWaveCommand>> GetSupportedAsync<TReport>(ZWaveEndpoint endpoint, IZWaveCommand request, CancellationToken cancellationToken)
         where TReport : class, IZWaveCommand<TReport>
     {
         if (CommandEncoding.GetInterviewVersion(endpoint, TReport.CommandClassId) < TReport.MinimumVersion)

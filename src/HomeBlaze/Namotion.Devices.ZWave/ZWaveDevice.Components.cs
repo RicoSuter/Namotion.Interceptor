@@ -78,13 +78,17 @@ public partial class ZWaveDevice
     [State]
     public partial Dictionary<string, ZWaveNotification> Notifications { get; internal set; }
 
-    /// <summary>Gets the measurements without a contract, by <c>"{endpoint}-{type}"</c>, such as <c>"0-Voltage"</c>.</summary>
+    /// <summary>
+    /// Gets the readings without a contract, by <c>"{endpoint}-{name}"</c>, such as <c>"0-Voltage"</c> or
+    /// <c>"0-ThermostatSetpoint-Heating1-Value-Scale0"</c>.
+    /// </summary>
     [State]
-    public partial Dictionary<string, ZWaveSensor> Sensors { get; internal set; }
+    public partial Dictionary<string, ZWaveValue> Values { get; internal set; }
 
     /// <summary>
     /// Creates the planned components that are missing and removes the ones the facts no longer contain, unless they come
-    /// from reports of a report-defined command class. Runs only when the node's interview is complete.
+    /// from reports of a report-defined command class or are values of reports without a typed mapping. Runs only when the
+    /// node's interview is complete.
     /// </summary>
     internal void ReconcileComponents()
     {

@@ -99,7 +99,7 @@ internal static class ZWaveComponentPlanner
             {
                 var target = ZWaveSensorMapping.ClassifyMultilevel(sensorType, scale, hasRainRate);
                 view.Add(target == ZWaveSensorTarget.Generic
-                    ? new(ZWaveComponentKind.Sensor, endpoint.Index, Name: ZWaveSensorMapping.GetMultilevelName(sensorType))
+                    ? new(ZWaveComponentKind.Value, endpoint.Index, Name: ZWaveSensorMapping.GetMultilevelName(sensorType))
                     : new(ZWaveSensorMapping.GetKind(target), endpoint.Index), commandClass);
             }
         }
@@ -135,7 +135,7 @@ internal static class ZWaveComponentPlanner
         foreach (var scale in supported.GetSupportedScales())
         {
             view.Add(ZWaveSensorMapping.ClassifyMeter(supported.MeterType, scale) == ZWaveMeterTarget.Generic
-                ? new(ZWaveComponentKind.Sensor, view.Endpoint.Index, Name: ZWaveSensorMapping.GetMeterName(supported.MeterType, scale))
+                ? new(ZWaveComponentKind.Value, view.Endpoint.Index, Name: ZWaveSensorMapping.GetMeterName(supported.MeterType, scale))
                 : new(ZWaveComponentKind.Meter, view.Endpoint.Index), commandClass);
         }
     }
@@ -219,7 +219,7 @@ internal static class ZWaveComponentPlanner
         {
             view.Add(ZWaveNotificationMapping.GetBinarySensorKind(sensorType) is { } kind
                 ? StateKey(kind, view.Endpoint.Index)
-                : new(ZWaveComponentKind.Sensor, view.Endpoint.Index, Name: ZWaveNotificationMapping.GetBinarySensorName(sensorType)), commandClass);
+                : new(ZWaveComponentKind.Value, view.Endpoint.Index, Name: ZWaveNotificationMapping.GetBinarySensorName(sensorType)), commandClass);
         }
     }
 

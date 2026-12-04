@@ -102,6 +102,32 @@ public class ZWaveHubConnectionTests
     }
 
     [Fact]
+    public async Task WhenAThermostatIsReadAndTheStickReconnects_ThenItsModeEntryIsKeptAndReadAgain()
+    {
+        // Arrange
+        var simulator = new SimulatedController(TestNodes.Thermostat(23));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        // An entry is added before its value is applied, so the wait is for the value.
+        var entry = await WaitForAsync(hub, 23, device => device.Values.GetValueOrDefault("0-ThermostatMode-Mode") is { Text: not null } candidate ? candidate : null);
+        var device = hub.Devices[23];
+        var textBeforeReconnect = entry.Text;
+
+        // Act
+        simulator.Stick.Disconnect();
+        await AsyncTestHelpers.WaitUntilAsync(() => !hub.IsConnected);
+        simulator.Nodes[23].On<ThermostatModeGet>(_ => new ThermostatModeReport { Mode = ThermostatModeMode.Cool });
+        await simulator.Time.WaitForTimerAsync(ZWaveHub.InitialReconnectDelay);
+        simulator.Time.Advance(ZWaveHub.InitialReconnectDelay);
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.IsConnected && entry is { Value: 2m, Text: "Cool" }, () => $"{entry.Value} {entry.Text}");
+
+        // Assert
+        Assert.Equal("Heat", textBeforeReconnect);
+        Assert.Same(device, hub.Devices[23]);
+        Assert.Same(entry, device.Values["0-ThermostatMode-Mode"]);
+    }
+
+    [Fact]
     public async Task WhenTheHubRestartsWithItsNodeCache_ThenTheDeviceIsRestoredWithoutAnInterview()
     {
         // Arrange
@@ -1095,7 +1121,7 @@ public class ZWaveHubConnectionTests
 
         // The refresh of the current values follows the complete interview. Its idle report, the last one before the tamper
         // report, creates this entry, so the hold cannot take that report instead.
-        var device = await WaitForAsync(hub, 41, device => device.Sensors.GetValueOrDefault("0-BinarySensor")?.LastUpdated is null ? null : device);
+        var device = await WaitForAsync(hub, 41, device => device.Values.GetValueOrDefault("0-BinarySensor")?.LastUpdated is null ? null : device);
 
         // The device disposes its button after its tamper sensor, so the button's completion shows both are disposed.
         var isDeviceDisposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -61,6 +61,20 @@ internal static class SimulatedNodes
             .AnswersVersions(new() { [ZWaveCommandClassId.ZWavePlusInfo] = 2, [ZWaveCommandClassId.SwitchBinary] = 1, [ZWaveCommandClassId.Association] = 2, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 2));
 
     /// <summary>
+    /// A thermostat: Battery v1 (87 %), Thermostat Setpoint in the given version with the given supported bit mask, whose
+    /// Get answers 21.5 °C for the answered setpoint types and nothing for the others, Manufacturer Specific v2 and Version v2.
+    /// </summary>
+    public static SimulatedNode Thermostat(byte nodeId, byte thermostatSetpointVersion, byte[] supportedBitMask, params ThermostatSetpointSetpointType[] answeredTypes) =>
+        new SimulatedNode(nodeId, ListeningSwitchProtocolInfo, ZWaveCommandClassId.Battery, ZWaveCommandClassId.ThermostatSetpoint, ZWaveCommandClassId.ManufacturerSpecific, ZWaveCommandClassId.Version)
+            .On<BatteryGet>(_ => new BatteryReport { BatteryLevel = 87 })
+            .On<ThermostatSetpointSupportedGet>(_ => new ThermostatSetpointSupportedReport { BitMask = supportedBitMask })
+            .On<ThermostatSetpointGet>(get => answeredTypes.Contains(get.SetpointType)
+                ? new ThermostatSetpointReport { SetpointType = get.SetpointType, Scale = 0, Precision = 1, Value = new byte[] { 0x00, 0xD7 } }
+                : null)
+            .On<ManufacturerSpecificGet>(_ => new ManufacturerSpecificReport { ManufacturerId = 0x0086, ProductTypeId = 0x0001, ProductId = 0x005A })
+            .AnswersVersions(new() { [ZWaveCommandClassId.Battery] = 1, [ZWaveCommandClassId.ThermostatSetpoint] = thermostatSetpointVersion, [ZWaveCommandClassId.ManufacturerSpecific] = 2, [ZWaveCommandClassId.Version] = 2 }, firmware: (1, 0));
+
+    /// <summary>
     /// A double switch: Multi Channel v4 with two individual endpoints that each have Binary Switch v1, on a root with
     /// Manufacturer Specific v2 and Version v2.
     /// </summary>

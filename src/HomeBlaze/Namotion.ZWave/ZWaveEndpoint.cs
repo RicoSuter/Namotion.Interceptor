@@ -47,8 +47,10 @@ public sealed class ZWaveEndpoint
     /// <summary>
     /// The reports of the endpoint's static interview: on the root the Manufacturer Specific and Version Report, and per
     /// command class its supported report (sensor types and scales, meter scales, notification types and events, binary
-    /// sensor and sensor alarm types, multilevel switch type, supported scenes) and the Wake Up interval and capabilities.
-    /// Empty until the interview read them.
+    /// sensor and sensor alarm types, multilevel switch type, supported scenes, thermostat and humidity setpoint types,
+    /// color components) and the Wake Up interval and capabilities. For Thermostat Setpoint versions 1 and 2 the stored
+    /// supported report holds, in interpretation A of its bit mask, the setpoint types the node confirmed. Empty until the
+    /// interview read them.
     /// </summary>
     public ImmutableArray<IZWaveCommand> CapabilityReports => _state.CapabilityReports;
 

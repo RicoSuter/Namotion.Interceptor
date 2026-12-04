@@ -88,7 +88,7 @@ public sealed partial record BasicGet : IZWaveCommand<BasicGet>
 /// <summary>
 /// Basic Report (BASIC_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record BasicReport : IZWaveCommand<BasicReport>
+public sealed partial record BasicReport : IZWaveCommand<BasicReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Basic;
@@ -153,4 +153,17 @@ public sealed partial record BasicReport : IZWaveCommand<BasicReport>
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "Basic";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Basic";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "CurrentValue", Label = "Current Value", Number = CurrentValue },
+        new() { Id = "TargetValue", Label = "Target Value", Number = TargetValue },
+    ];
 }

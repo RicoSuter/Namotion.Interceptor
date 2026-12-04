@@ -164,7 +164,7 @@ public sealed partial record SwitchBinaryGet : IZWaveCommand<SwitchBinaryGet>
 /// <summary>
 /// Switch Binary Report (SWITCH_BINARY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryReport>
+public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchBinary;
@@ -229,4 +229,44 @@ public sealed partial record SwitchBinaryReport : IZWaveCommand<SwitchBinaryRepo
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchBinary";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch Binary";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "CurrentValue", Label = "Current Value", Number = (byte)CurrentValue, Text = ZWaveEnumLabels.Get(CurrentValue)?.Label, TextId = ZWaveEnumLabels.Get(CurrentValue)?.Id },
+        new() { Id = "TargetValue", Label = "Target Value", Number = (byte?)TargetValue, Text = ZWaveEnumLabels.Get(TargetValue)?.Label, TextId = ZWaveEnumLabels.Get(TargetValue)?.Id },
+    ];
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a SwitchBinaryCurrentValue value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(SwitchBinaryCurrentValue? value) => value switch
+    {
+        SwitchBinaryCurrentValue.Off => ("Off (0%)", "Off"),
+        SwitchBinaryCurrentValue.Unknown => ("Unknown", "Unknown"),
+        SwitchBinaryCurrentValue.On => ("On (100%)", "On"),
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label and member name of a SwitchBinaryTargetValue value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(SwitchBinaryTargetValue? value) => value switch
+    {
+        SwitchBinaryTargetValue.Off => ("Off (0%)", "Off"),
+        SwitchBinaryTargetValue.On => ("On (100%)", "On"),
+        _ => null
+    };
 }
