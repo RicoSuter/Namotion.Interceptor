@@ -75,7 +75,10 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
     /// <inheritdoc />
     public event Action? ConfigurationChanged;
 
-    /// <summary>Returns whether <paramref name="endpoint"/> is empty or an absolute <c>http</c> or <c>https</c> URL.</summary>
+    /// <summary>
+    /// Returns whether <paramref name="endpoint"/> is empty or an absolute <c>http</c> or <c>https</c> URL without user
+    /// info and query, which could carry credentials into requests, logs and status messages.
+    /// </summary>
     public static bool IsValidEndpoint(string? endpoint) => ParseEndpoint(endpoint) is not null;
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
@@ -95,7 +98,10 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
     /// <summary>Creates the backend of one agent; tests substitute it.</summary>
     protected virtual OpenAiBackend CreateBackend(AgentBackendContext context) => new(this, context);
 
-    /// <summary>The endpoint of <paramref name="endpoint"/>: <see cref="DefaultEndpoint"/> when empty, null when invalid.</summary>
+    /// <summary>
+    /// The endpoint of <paramref name="endpoint"/>: <see cref="DefaultEndpoint"/> when empty, null when invalid, see
+    /// <see cref="IsValidEndpoint"/>.
+    /// </summary>
     internal static Uri? ParseEndpoint(string? endpoint)
     {
         if (string.IsNullOrWhiteSpace(endpoint))
@@ -103,9 +109,12 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
             return DefaultEndpointUri;
         }
 
-        return Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-            ? uri
-            : null;
+        if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            return null;
+        }
+
+        return uri.UserInfo.Length == 0 && uri.Query.Length == 0 ? uri : null;
     }
 }

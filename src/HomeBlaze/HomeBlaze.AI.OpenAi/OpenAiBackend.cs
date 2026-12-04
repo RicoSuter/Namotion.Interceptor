@@ -78,7 +78,7 @@ public class OpenAiBackend : ChatClientBackend
         while (!string.Equals(endpointText, _provider.Endpoint, StringComparison.Ordinal));
 
         var endpoint = OpenAiProvider.ParseEndpoint(endpointText) ?? throw new AgentTurnException(
-            AgentFailureKind.Configuration, "Set the endpoint of the provider to an http or https URL, or leave it empty for OpenAI.");
+            AgentFailureKind.Configuration, "Set the endpoint of the provider to an http or https URL without credentials or query, or leave it empty for OpenAI.");
         _turnSettings = new TurnSettings(endpoint, string.IsNullOrWhiteSpace(apiKey) ? null : apiKey.Trim(), _provider.Api);
         return new ChatClientTurnSettings(_provider.Model, _provider.MaxTokens, _provider.HistoryTokenBudget);
     }

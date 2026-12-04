@@ -117,6 +117,8 @@ public class OpenAiProviderTests
     [InlineData("localhost:11434/v1")]
     [InlineData("ftp://example.com/v1")]
     [InlineData("not a url")]
+    [InlineData("https://user:secret@proxy.example.com/v1")]
+    [InlineData("https://proxy.example.com/v1?api-key=secret")]
     public async Task WhenTheEndpointIsInvalid_ThenTheAgentIsUnavailable(string endpoint)
     {
         // Arrange
@@ -128,6 +130,7 @@ public class OpenAiProviderTests
 
         // Assert
         Assert.Contains("endpoint", test.Agent.StatusMessage);
+        Assert.DoesNotContain("secret", test.Agent.StatusMessage);
         Assert.Empty(test.Provider.Handler.Requests);
     }
 
@@ -186,7 +189,10 @@ public class OpenAiProviderTests
     [InlineData("http://localhost:11434/v1", true)]
     [InlineData("localhost:11434/v1", false)]
     [InlineData("ftp://example.com/v1", false)]
-    public void WhenAnEndpointIsChecked_ThenOnlyAbsoluteHttpUrlsOrEmptyAreValid(string? endpoint, bool expected)
+    [InlineData("https://user:secret@proxy.example.com/v1", false)]
+    [InlineData("https://user@proxy.example.com/v1", false)]
+    [InlineData("https://proxy.example.com/v1?api-key=secret", false)]
+    public void WhenAnEndpointIsChecked_ThenOnlyAbsoluteHttpUrlsWithoutCredentialsOrQueryOrEmptyAreValid(string? endpoint, bool expected)
     {
         // Act
         var isValid = OpenAiProvider.IsValidEndpoint(endpoint);
