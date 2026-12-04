@@ -194,6 +194,39 @@ public class ShellyDeviceScriptTests
     }
 
     [Fact]
+    public async Task WhenScriptIsSynchronized_ThenTheNextSyncLeavesIt()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await SynchronizeAsync(device, fake);
+        var script = Assert.Single(fake.Scripts);
+        script.IsRunning = false;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.False(script.IsRunning);
+        Assert.Single(fake.Calls, call => call == "Script.List");
+    }
+
+    [Fact]
+    public async Task WhenSettingChangesAfterSync_ThenSynchronizationIsDueAgain()
+    {
+        // Arrange
+        var device = CreateDevice();
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+        device.IsPhaseNettedEnergyScriptEnabled = false;
+
+        // Act
+        device.UpdateScriptSubjects();
+
+        // Assert
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
     public async Task WhenRemoveFails_ThenFailureIsLoggedAsDebugAndRetried()
     {
         // Arrange
@@ -217,6 +250,7 @@ public class ShellyDeviceScriptTests
         // Arrange
         var logger = new RecordingLogger();
         var device = CreateDevice(isEnabled: false, logger: logger);
+        device.RetryInterval = TimeSpan.Zero;
         var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method is "Script.Delete" or "Script.Start" };
         fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, isRunning: false);
         await SynchronizeAsync(device, fake);

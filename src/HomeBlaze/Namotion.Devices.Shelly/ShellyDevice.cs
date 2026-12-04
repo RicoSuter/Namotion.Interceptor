@@ -51,13 +51,10 @@ public partial class ShellyDevice : BackgroundService,
     private ShellyAuthentication? _authentication;
     private bool _isVirtualEnergyCounterReadFailing;
 
-    // Polling loop only.
-    private bool _isScriptSynchronizationFailing;
+    private readonly ManagedScript[] _managedScripts = CreateManagedScripts();
 
     // Guarded by _updateLock: set by parsing, read by the synchronization.
     private bool _hasEnergyData;
-    private bool _areScriptsSynchronized;
-    private DateTimeOffset _nextScriptSynchronization;
     
     [Configuration]
     public partial string Name { get; set; }
@@ -270,16 +267,23 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <summary>
-    /// Creates or removes the managed script subjects to match the settings.
+    /// Creates or removes the managed script subjects to match the settings; a script whose subject changed is due for
+    /// synchronization again.
     /// </summary>
     internal void UpdateScriptSubjects()
     {
         lock (_updateLock)
         {
-            if (IsPhaseNettedEnergyScriptEnabled)
-                PhaseNettedEnergyScript ??= new ShellyScript("Phase netted energy script");
-            else
-                PhaseNettedEnergyScript = null;
+            foreach (var managedScript in _managedScripts)
+            {
+                var isEnabled = managedScript.IsEnabled(this);
+                if (isEnabled == (managedScript.GetSubject(this) != null))
+                    continue;
+
+                managedScript.SetSubject(this, isEnabled ? new ShellyScript(managedScript.Title) : null);
+                managedScript.IsSynchronized = false;
+                managedScript.NextSynchronization = DateTimeOffset.MinValue;
+            }
         }
     }
 
@@ -289,7 +293,14 @@ public partial class ShellyDevice : BackgroundService,
         {
             lock (_updateLock)
             {
-                return !_areScriptsSynchronized && DateTimeOffset.UtcNow >= _nextScriptSynchronization;
+                var now = DateTimeOffset.UtcNow;
+                foreach (var managedScript in _managedScripts)
+                {
+                    if (!managedScript.IsSynchronized && now >= managedScript.NextSynchronization)
+                        return true;
+                }
+
+                return false;
             }
         }
     }
@@ -380,9 +391,7 @@ public partial class ShellyDevice : BackgroundService,
 
                 lock (_updateLock)
                 {
-                    _areScriptsSynchronized = false;
-                    _nextScriptSynchronization = DateTimeOffset.MinValue;
-                    PhaseNettedEnergyScript?.Reset();
+                    ResetManagedScripts();
                 }
 
                 // Start WebSocket as parallel task alongside polling
@@ -463,7 +472,7 @@ public partial class ShellyDevice : BackgroundService,
                 {
                     lock (_updateLock)
                     {
-                        PhaseNettedEnergyScript?.Reset();
+                        ResetManagedScripts();
                     }
 
                     return true;
@@ -626,102 +635,162 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <summary>
-    /// Installs the managed scripts that have a subject and removes the others, so a setting written without
-    /// <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/> runs at the next
-    /// apply or reconnect. Never throws except on cancellation, so a failing synchronization does not disconnect. A
-    /// failure is retried after <see cref="RetryInterval"/>. With a password, no request is sent and an installed script
-    /// is reported as <see cref="ShellyScriptState.Unsupported"/>.
+    /// Synchronizes the managed scripts that are due: installs those that have a subject and removes the others, so a
+    /// setting written without <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/>
+    /// runs at the next apply or reconnect. A script is synchronized once per connection, and a failed one is retried
+    /// after <see cref="RetryInterval"/> without the others. Never throws except on cancellation, so a failing
+    /// synchronization does not disconnect. With a password, no request is sent and an enabled script is reported as
+    /// <see cref="ShellyScriptState.Unsupported"/>.
     /// </summary>
     /// <param name="client">The HTTP client of the connection.</param>
-    /// <param name="authentication">The authentication of the connection, which provides the host and the password.</param>
+    /// <param name="authentication">The authentication of the connection, which provides the host, the password and the firmware version.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     internal async Task SynchronizeScriptsAsync(
         HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
-        bool isSupported;
-        ShellyScript? script;
+        var installs = new List<(ManagedScript ManagedScript, ShellyScript Subject)>();
+        var removals = new List<ManagedScript>();
         lock (_updateLock)
         {
-            isSupported = _hasEnergyData;
-            script = PhaseNettedEnergyScript;
-        }
-
-        // The digest authentication only covers short GET requests, not the JSON bodies of POST /rpc.
-        if (authentication.HasPassword)
-        {
-            lock (_updateLock)
+            var now = DateTimeOffset.UtcNow;
+            foreach (var managedScript in _managedScripts)
             {
-                script?.ApplySyncResult(new ShellyScriptSyncResult(
-                    ShellyScriptState.Unsupported, null, "Managed scripts are not supported on a device with a password yet"));
-                _areScriptsSynchronized = true;
-            }
+                if (managedScript.IsSynchronized || now < managedScript.NextSynchronization)
+                    continue;
 
-            _isScriptSynchronizationFailing = false;
-            return;
+                var subject = managedScript.GetSubject(this);
+                if (authentication.HasPassword)
+                {
+                    // The digest authentication only covers short GET requests, not the JSON bodies of POST /rpc.
+                    subject?.ApplySyncResult(new ShellyScriptSyncResult(
+                        ShellyScriptState.Unsupported, null, "Managed scripts are not supported on a device with a password yet"));
+                    managedScript.IsSynchronized = true;
+                    managedScript.IsFailing = false;
+                }
+                else if (subject == null)
+                {
+                    removals.Add(managedScript);
+                }
+                else if (managedScript.GetUnsupportedMessage(this, authentication) is { } unsupportedMessage)
+                {
+                    subject.ApplySyncResult(new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, unsupportedMessage));
+                    managedScript.IsSynchronized = true;
+                    managedScript.IsFailing = false;
+                }
+                else
+                {
+                    installs.Add((managedScript, subject));
+                }
+            }
         }
+
+        if (installs.Count == 0 && removals.Count == 0)
+            return;
 
         // A connection only starts with a host address.
         var rpc = new ShellyRpcClient(client, authentication.HostAddress!);
+        IReadOnlyList<ShellyDeviceScript>? scripts;
         try
         {
-            var definition = ShellyScriptDefinition.PhaseNettedEnergy;
-            if (script != null)
+            scripts = await ShellyScriptSynchronizer.ListAsync(rpc, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            foreach (var (managedScript, subject) in installs)
             {
-                var result = await ShellyScriptSynchronizer.InstallAsync(rpc, definition, isSupported, cancellationToken);
-
-                // One lock section, so a full status parsed in between cannot have its missing-script reset overwritten.
                 lock (_updateLock)
                 {
-                    script.ApplySyncResult(result);
-                    if (result.State != ShellyScriptState.Failed)
-                        _areScriptsSynchronized = true;
+                    subject.ApplySyncFailure(exception.Message);
                 }
 
-                if (result.State == ShellyScriptState.Failed)
-                {
-                    OnScriptSynchronizationFailed(null, result.Message, isInstalling: true);
-                    return;
-                }
+                OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
             }
-            else
+
+            foreach (var managedScript in removals)
+                OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: false);
+
+            return;
+        }
+
+        // Removals run last: the scripts are listed once, so an install after a removal would read a deleted script.
+        foreach (var (managedScript, subject) in installs)
+            await InstallScriptAsync(rpc, managedScript, subject, scripts, cancellationToken);
+
+        foreach (var managedScript in removals)
+            await RemoveScriptAsync(rpc, managedScript, scripts, cancellationToken);
+    }
+
+    private async Task InstallScriptAsync(
+        ShellyRpcClient rpc, ManagedScript managedScript, ShellyScript subject, IReadOnlyList<ShellyDeviceScript>? scripts,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await ShellyScriptSynchronizer.InstallAsync(rpc, managedScript.Definition, scripts, cancellationToken);
+
+            // One lock section, so a full status parsed in between cannot have its missing-script reset overwritten.
+            lock (_updateLock)
             {
-                await ShellyScriptSynchronizer.RemoveAsync(rpc, definition, cancellationToken);
-                lock (_updateLock)
-                {
-                    _areScriptsSynchronized = true;
-                }
+                subject.ApplySyncResult(result);
+                if (result.State != ShellyScriptState.Failed)
+                    managedScript.IsSynchronized = true;
             }
 
-            _isScriptSynchronizationFailing = false;
+            if (result.State == ShellyScriptState.Failed)
+            {
+                OnScriptSynchronizationFailed(managedScript, null, result.Message, isInstalling: true);
+                return;
+            }
+
+            managedScript.IsFailing = false;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             lock (_updateLock)
             {
-                script?.ApplySyncFailure(exception.Message);
+                subject.ApplySyncFailure(exception.Message);
             }
 
-            OnScriptSynchronizationFailed(exception, exception.Message, isInstalling: script != null);
+            OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
         }
     }
 
-    private void OnScriptSynchronizationFailed(Exception? exception, string? message, bool isInstalling)
+    private async Task RemoveScriptAsync(
+        ShellyRpcClient rpc, ManagedScript managedScript, IReadOnlyList<ShellyDeviceScript>? scripts, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ShellyScriptSynchronizer.RemoveAsync(rpc, managedScript.Definition, scripts, cancellationToken);
+            lock (_updateLock)
+            {
+                managedScript.IsSynchronized = true;
+            }
+
+            managedScript.IsFailing = false;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: false);
+        }
+    }
+
+    private void OnScriptSynchronizationFailed(ManagedScript managedScript, Exception? exception, string? message, bool isInstalling)
     {
         lock (_updateLock)
         {
-            _nextScriptSynchronization = DateTimeOffset.UtcNow + RetryInterval;
+            managedScript.NextSynchronization = DateTimeOffset.UtcNow + RetryInterval;
         }
 
         // A failed removal is always debug, so a device that never had the feature on gets no new warnings, and it does
         // not count for the streak. Only the first install failure of a streak is a warning, so a persistent failure
         // does not log one per retry.
-        var logLevel = isInstalling && !_isScriptSynchronizationFailing ? LogLevel.Warning : LogLevel.Debug;
+        var logLevel = isInstalling && !managedScript.IsFailing ? LogLevel.Warning : LogLevel.Debug;
         _logger.Log(logLevel, exception,
-            "Shelly device {HostAddress} script synchronization failed ({Message}), retrying after {RetryInterval}",
-            HostAddress, message, RetryInterval);
+            "Shelly device {HostAddress} synchronization of the script '{ScriptName}' failed ({Message}), retrying after {RetryInterval}",
+            HostAddress, managedScript.Definition.Name, message, RetryInterval);
 
         if (isInstalling)
-            _isScriptSynchronizationFailing = true;
+            managedScript.IsFailing = true;
     }
 
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
@@ -1070,30 +1139,35 @@ public partial class ShellyDevice : BackgroundService,
 
     private void UpdateScriptStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
     {
-        var script = PhaseNettedEnergyScript;
-        if (script?.ScriptId is not { } scriptId ||
-            script.State is not (ShellyScriptState.Running or ShellyScriptState.Stopped))
+        foreach (var managedScript in _managedScripts)
         {
-            return;
-        }
-
-        if (scriptData != null)
-        {
-            foreach (var (index, status) in scriptData)
+            var script = managedScript.GetSubject(this);
+            if (script?.ScriptId is not { } scriptId ||
+                script.State is not (ShellyScriptState.Running or ShellyScriptState.Stopped))
             {
-                if (index == scriptId)
+                continue;
+            }
+
+            var isFound = false;
+            if (scriptData != null)
+            {
+                foreach (var (index, status) in scriptData)
                 {
-                    script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
-                    return;
+                    if (index == scriptId)
+                    {
+                        script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
+                        isFound = true;
+                        break;
+                    }
                 }
             }
-        }
 
-        if (!isPartialUpdate)
-        {
-            script.MarkMissing();
-            _areScriptsSynchronized = false;
-            _nextScriptSynchronization = DateTimeOffset.UtcNow + RetryInterval;
+            if (!isFound && !isPartialUpdate)
+            {
+                script.MarkMissing();
+                managedScript.IsSynchronized = false;
+                managedScript.NextSynchronization = DateTimeOffset.UtcNow + RetryInterval;
+            }
         }
     }
 
@@ -1137,7 +1211,7 @@ public partial class ShellyDevice : BackgroundService,
             Uptime = null;
             _virtualEnergyCounters.Reset();
             _hasEnergyData = false;
-            PhaseNettedEnergyScript?.Reset();
+            ResetManagedScripts();
 
             _ethernetIpAddress = null;
             _wifiIpAddress = null;
@@ -1168,5 +1242,65 @@ public partial class ShellyDevice : BackgroundService,
         catch (SemaphoreFullException) { }
 
         return Task.CompletedTask;
+    }
+
+    // Called under _updateLock.
+    private void ResetManagedScripts()
+    {
+        foreach (var managedScript in _managedScripts)
+        {
+            managedScript.IsSynchronized = false;
+            managedScript.NextSynchronization = DateTimeOffset.MinValue;
+            managedScript.GetSubject(this)?.Reset();
+        }
+    }
+
+    private static ManagedScript[] CreateManagedScripts() =>
+    [
+        new ManagedScript(
+            ShellyScriptDefinition.PhaseNettedEnergy,
+            "Phase netted energy script",
+            static device => device.IsPhaseNettedEnergyScriptEnabled,
+            static device => device.PhaseNettedEnergyScript,
+            static (device, script) => device.PhaseNettedEnergyScript = script,
+            static (device, _) => device._hasEnergyData
+                ? null
+                : "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)")
+    ];
+
+    /// <summary>
+    /// A managed script with its setting, subject and support check, and its synchronization state on the current connection.
+    /// </summary>
+    private sealed class ManagedScript(
+        ShellyScriptDefinition definition,
+        string title,
+        Func<ShellyDevice, bool> isEnabled,
+        Func<ShellyDevice, ShellyScript?> getSubject,
+        Action<ShellyDevice, ShellyScript?> setSubject,
+        Func<ShellyDevice, ShellyAuthentication, string?> getUnsupportedMessage)
+    {
+        public ShellyScriptDefinition Definition { get; } = definition;
+
+        /// <summary>Gets the title of the script subject.</summary>
+        public string Title { get; } = title;
+
+        // Guarded by _updateLock.
+        public bool IsSynchronized { get; set; }
+
+        // Guarded by _updateLock.
+        public DateTimeOffset NextSynchronization { get; set; }
+
+        // Polling loop only: whether the last install failed, so the next failure is logged at debug.
+        public bool IsFailing { get; set; }
+
+        public bool IsEnabled(ShellyDevice device) => isEnabled(device);
+
+        public ShellyScript? GetSubject(ShellyDevice device) => getSubject(device);
+
+        public void SetSubject(ShellyDevice device, ShellyScript? subject) => setSubject(device, subject);
+
+        /// <summary>Gets why the device cannot run the script, or null when it can. Called under _updateLock.</summary>
+        public string? GetUnsupportedMessage(ShellyDevice device, ShellyAuthentication authentication) =>
+            getUnsupportedMessage(device, authentication);
     }
 }

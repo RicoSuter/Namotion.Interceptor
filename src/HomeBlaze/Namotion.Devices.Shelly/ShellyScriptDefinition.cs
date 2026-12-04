@@ -11,10 +11,9 @@ internal sealed class ShellyScriptDefinition
         "HomeBlaze phase netted energy",
         "phase netted energy",
         LoadResource("Shelly/phase-netted-energy.js"),
-        "// Phase netted energy counters for the Shelly Pro 3EM",
-        "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)");
+        "// Phase netted energy counters for the Shelly Pro 3EM");
 
-    public ShellyScriptDefinition(string name, string description, string code, string handInstalledMarker, string unsupportedMessage)
+    public ShellyScriptDefinition(string name, string description, string code, string handInstalledMarker)
     {
         var managedHeader = $"// Managed by HomeBlaze ({description}). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.";
 
@@ -32,7 +31,6 @@ internal sealed class ShellyScriptDefinition
         Name = name;
         ManagedHeader = managedHeader;
         HandInstalledMarker = handInstalledMarker;
-        UnsupportedMessage = unsupportedMessage;
         UploadedCode = managedHeader + "\n" + normalizedCode;
     }
 
@@ -50,9 +48,6 @@ internal sealed class ShellyScriptDefinition
 
     /// <summary>Gets the start of the first line of a hand-installed copy of the shipped code.</summary>
     public string HandInstalledMarker { get; }
-
-    /// <summary>Gets the message shown when the device does not support this script.</summary>
-    public string UnsupportedMessage { get; }
 
     private static string LoadResource(string logicalName)
     {

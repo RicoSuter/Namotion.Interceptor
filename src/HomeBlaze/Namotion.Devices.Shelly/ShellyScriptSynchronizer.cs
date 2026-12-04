@@ -11,7 +11,9 @@ namespace Namotion.Devices.Shelly;
 /// A script is HomeBlaze's when it has the definition's name and its first line is the definition's
 /// <see cref="ShellyScriptDefinition.ManagedHeader"/>, or its code is empty (a create interrupted before the first
 /// upload). A copy is any other script whose first line is that header or starts with the hand-installed marker.
-/// All other scripts, including those of other definitions, are never changed.
+/// All other scripts, including those of other definitions, are never changed. The scripts are listed once per
+/// synchronization with <see cref="ListAsync"/> and passed to every definition; the list does not follow the changes a
+/// definition makes.
 /// </remarks>
 internal static class ShellyScriptSynchronizer
 {
@@ -20,21 +22,52 @@ internal static class ShellyScriptSynchronizer
     private const int ReadPageSize = 2048;
 
     /// <summary>
+    /// Lists the scripts on the device.
+    /// </summary>
+    /// <returns>The scripts, or null when the firmware of the device has no scripts.</returns>
+    /// <exception cref="ShellyRpcException">The call failed.</exception>
+    /// <exception cref="HttpRequestException">The device could not be reached.</exception>
+    public static async Task<IReadOnlyList<ShellyDeviceScript>?> ListAsync(ShellyRpcClient rpc, CancellationToken cancellationToken)
+    {
+        JsonElement result;
+        try
+        {
+            result = await rpc.CallAsync("Script.List", null, cancellationToken);
+        }
+        catch (ShellyRpcException exception) when (exception.IsMethodNotFound)
+        {
+            return null;
+        }
+
+        var scripts = new List<ShellyDeviceScript>();
+        foreach (var script in result.GetProperty("scripts").EnumerateArray())
+        {
+            scripts.Add(new ShellyDeviceScript(
+                script.GetProperty("id").GetInt32(),
+                script.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()! : string.Empty,
+                script.TryGetProperty("enable", out var enable) && enable.ValueKind == JsonValueKind.True,
+                script.TryGetProperty("running", out var running) && running.ValueKind == JsonValueKind.True));
+        }
+
+        return scripts;
+    }
+
+    /// <summary>
     /// Makes sure exactly one HomeBlaze script with the current code exists, runs on startup and runs.
     /// </summary>
+    /// <param name="rpc">The RPC client of the device.</param>
+    /// <param name="definition">The script to install.</param>
+    /// <param name="scripts">The scripts that <see cref="ListAsync"/> returned in this synchronization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ShellyRpcException">An RPC call failed.</exception>
     /// <exception cref="HttpRequestException">The device could not be reached.</exception>
     public static async Task<ShellyScriptSyncResult> InstallAsync(
-        ShellyRpcClient rpc, ShellyScriptDefinition definition, bool isSupported, CancellationToken cancellationToken)
+        ShellyRpcClient rpc, ShellyScriptDefinition definition, IReadOnlyList<ShellyDeviceScript>? scripts, CancellationToken cancellationToken)
     {
-        if (!isSupported)
-            return new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, definition.UnsupportedMessage);
-
-        var scripts = await TryListAsync(rpc, cancellationToken);
         if (scripts == null)
             return new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, "The firmware of this device does not support scripts");
 
-        var candidates = new List<(DeviceScript Script, bool IsCopy)>();
+        var candidates = new List<(ShellyDeviceScript Script, bool IsCopy)>();
         foreach (var script in scripts)
         {
             var kind = await ClassifyAsync(rpc, definition, script, cancellationToken);
@@ -97,11 +130,15 @@ internal static class ShellyScriptSynchronizer
     /// <summary>
     /// Stops and deletes the HomeBlaze scripts of the definition; copies and other scripts are not touched.
     /// </summary>
+    /// <param name="rpc">The RPC client of the device.</param>
+    /// <param name="definition">The script to remove.</param>
+    /// <param name="scripts">The scripts that <see cref="ListAsync"/> returned in this synchronization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <exception cref="ShellyRpcException">An RPC call failed.</exception>
     /// <exception cref="HttpRequestException">The device could not be reached.</exception>
-    public static async Task RemoveAsync(ShellyRpcClient rpc, ShellyScriptDefinition definition, CancellationToken cancellationToken)
+    public static async Task RemoveAsync(
+        ShellyRpcClient rpc, ShellyScriptDefinition definition, IReadOnlyList<ShellyDeviceScript>? scripts, CancellationToken cancellationToken)
     {
-        var scripts = await TryListAsync(rpc, cancellationToken);
         if (scripts == null)
             return;
 
@@ -117,33 +154,8 @@ internal static class ShellyScriptSynchronizer
         }
     }
 
-    private static async Task<List<DeviceScript>?> TryListAsync(ShellyRpcClient rpc, CancellationToken cancellationToken)
-    {
-        JsonElement result;
-        try
-        {
-            result = await rpc.CallAsync("Script.List", null, cancellationToken);
-        }
-        catch (ShellyRpcException exception) when (exception.IsMethodNotFound)
-        {
-            return null;
-        }
-
-        var scripts = new List<DeviceScript>();
-        foreach (var script in result.GetProperty("scripts").EnumerateArray())
-        {
-            scripts.Add(new DeviceScript(
-                script.GetProperty("id").GetInt32(),
-                script.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()! : string.Empty,
-                script.TryGetProperty("enable", out var enable) && enable.ValueKind == JsonValueKind.True,
-                script.TryGetProperty("running", out var running) && running.ValueKind == JsonValueKind.True));
-        }
-
-        return scripts;
-    }
-
     private static async Task<ScriptKind> ClassifyAsync(
-        ShellyRpcClient rpc, ShellyScriptDefinition definition, DeviceScript script, CancellationToken cancellationToken)
+        ShellyRpcClient rpc, ShellyScriptDefinition definition, ShellyDeviceScript script, CancellationToken cancellationToken)
     {
         // One more than the longest prefix compared, so a first line that only starts with the header does not match it.
         var headLength = Math.Max(definition.ManagedHeader.Length, Encoding.UTF8.GetByteCount(definition.HandInstalledMarker)) + 1;
@@ -244,6 +256,4 @@ internal static class ShellyScriptSynchronizer
         ForeignWithHomeBlazeName,
         Foreign
     }
-
-    private sealed record DeviceScript(int Id, string Name, bool IsEnabled, bool IsRunning);
 }
