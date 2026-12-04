@@ -138,6 +138,7 @@ public class OpenAiProviderTests
     [InlineData("not a url")]
     [InlineData("https://user:secret@proxy.example.com/v1")]
     [InlineData("https://proxy.example.com/v1?api-key=secret")]
+    [InlineData("https://proxy.example.com/v1#api-key=secret")]
     public async Task WhenTheEndpointIsInvalid_ThenTheAgentIsUnavailable(string endpoint)
     {
         // Arrange
@@ -211,7 +212,8 @@ public class OpenAiProviderTests
     [InlineData("https://user:secret@proxy.example.com/v1", false)]
     [InlineData("https://user@proxy.example.com/v1", false)]
     [InlineData("https://proxy.example.com/v1?api-key=secret", false)]
-    public void WhenAnEndpointIsChecked_ThenOnlyAbsoluteHttpUrlsWithoutCredentialsOrQueryOrEmptyAreValid(string? endpoint, bool expected)
+    [InlineData("https://proxy.example.com/v1#api-key=secret", false)]
+    public void WhenAnEndpointIsChecked_ThenOnlyAbsoluteHttpUrlsWithoutCredentialsQueryOrFragmentOrEmptyAreValid(string? endpoint, bool expected)
     {
         // Act
         var isValid = OpenAiProvider.IsValidEndpoint(endpoint);

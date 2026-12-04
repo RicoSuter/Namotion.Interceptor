@@ -138,7 +138,7 @@
     }
 
     private static string? ValidateEndpoint(string? endpoint) =>
-        OpenAiProvider.IsValidEndpoint(endpoint) ? null : "Use an http or https URL without credentials or query, or leave empty for OpenAI";
+        OpenAiProvider.IsValidEndpoint(endpoint) ? null : "Use an http or https URL without credentials, query or fragment, or leave empty for OpenAI";
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

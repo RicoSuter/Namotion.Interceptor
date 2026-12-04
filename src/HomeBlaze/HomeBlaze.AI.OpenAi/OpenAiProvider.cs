@@ -109,7 +109,7 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
 
     /// <summary>
     /// Returns whether <paramref name="endpoint"/> is empty or an absolute <c>http</c> or <c>https</c> URL without user
-    /// info and query, which could carry credentials into requests, logs and status messages.
+    /// info, query and fragment, which could carry credentials into requests, logs and status messages.
     /// </summary>
     public static bool IsValidEndpoint(string? endpoint) => ParseEndpoint(endpoint) is not null;
 
@@ -150,6 +150,6 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
             return null;
         }
 
-        return uri.UserInfo.Length == 0 && uri.Query.Length == 0 ? uri : null;
+        return uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri : null;
     }
 }

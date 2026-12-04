@@ -57,7 +57,7 @@ The OpenAI provider speaks the OpenAI API to the URL in `Endpoint`:
 | Ollama on the same machine | `http://localhost:11434/v1` | empty | A pulled model, such as `qwen3.5:9b` |
 | llama.cpp `llama-server`, vLLM, LM Studio | The server's `/v1` URL | As the server requires | The served model |
 
-The key belongs in `ApiKey`, never in the URL: an `Endpoint` with credentials, such as `https://user:key@proxy/v1`, or with a query is rejected.
+The key belongs in `ApiKey`, never in the URL: an `Endpoint` with credentials, such as `https://user:key@proxy/v1`, or with a query or fragment is rejected.
 
 - **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it. It is meant for reasoning models: a model without reasoning rejects its requests, so use `ChatCompletions` for it. Its .NET client is a preview. Requests store nothing at the provider.
 - **Changing the endpoint** in the edit form removes the stored key unless you enter a new one, so a key is never sent to an endpoint it was not entered for.
@@ -538,7 +538,7 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 | The request is too long for the model | Start a new conversation, or lower `HistoryTokenBudget` of the provider |
 | The agent is not running. | The agent is stopped or still starting. Check the status and the log |
 | Invalid configuration: ... | An interval is out of range, such as a poll interval above 365 days. Correct it in the edit form |
-| Set the endpoint of the provider to an http or https URL without credentials or query, or leave it empty for OpenAI. | Fix `Endpoint` of the provider, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
+| Set the endpoint of the provider to an http or https URL without credentials, query or fragment, or leave it empty for OpenAI. | Fix `Endpoint` of the provider, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
 | The endpoint ... could not be reached | The server is not running or not reachable from HomeBlaze; from the container, use the host's address instead of `localhost` |
 | The endpoint requires an API key. | Enter the key of the endpoint in the edit form |
 | The endpoint rejected the API key. | Enter a valid key; changing the endpoint removes the stored one |
