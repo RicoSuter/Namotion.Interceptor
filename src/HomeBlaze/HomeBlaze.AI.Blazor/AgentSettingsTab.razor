@@ -93,8 +93,17 @@
             @if (Agent is AnthropicAgent anthropicAgent)
             {
                 @SettingRow("API key", string.IsNullOrWhiteSpace(anthropicAgent.ApiKey) ? "not set" : "set")
-                @SettingRow("Max output tokens", anthropicAgent.MaxTokens.ToString())
-                @SettingRow("History token budget", anthropicAgent.HistoryTokenBudget > 0 ? anthropicAgent.HistoryTokenBudget.ToString() : "never summarize")
+            }
+            @if (Agent is OpenAiAgent openAiAgent)
+            {
+                @SettingRow("Endpoint", string.IsNullOrWhiteSpace(openAiAgent.Endpoint) ? "OpenAI" : openAiAgent.Endpoint)
+                @SettingRow("API", OpenAiApiLabels.Format(openAiAgent.Api))
+                @SettingRow("API key", string.IsNullOrWhiteSpace(openAiAgent.ApiKey) ? "not set" : "set")
+            }
+            @if (Agent is ChatClientAgentBase chatClientAgent)
+            {
+                @SettingRow("Max output tokens", chatClientAgent.MaxTokens.ToString())
+                @SettingRow("History token budget", chatClientAgent.HistoryTokenBudget > 0 ? chatClientAgent.HistoryTokenBudget.ToString() : "never summarize")
             }
         </MudGrid>
     </section>

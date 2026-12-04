@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ClaudeCliAgent))]
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(AnthropicAgent))]
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(OpenAiAgent))]
 @implements ISubjectEditComponent
 @inherits PermissionsComponentBase
 
@@ -149,7 +150,29 @@
             @* The stored key is never loaded into the form; an empty field keeps it. *@
             <MudTextField T="string" Label="API key" @bind-Value="_apiKey" @bind-Value:after="OnChanged" InputType="InputType.Password" Immediate="true"
                           HelperText="@(_hasStoredApiKey ? "A key is stored. Leave empty to keep it." : "Required.")" autocomplete="new-password" />
-            <MudGrid Spacing="2">
+        }
+
+        @if (Agent is OpenAiAgent)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-6">OpenAI-compatible API</MudText>
+            <MudTextField T="string" Label="Endpoint" @bind-Value="_endpoint" @bind-Value:after="OnChanged" Immediate="true"
+                          HelperText="Empty: OpenAI. Azure: https://<resource>.openai.azure.com/openai/v1/. Ollama: http://localhost:11434/v1."
+                          Validation="@(new Func<string?, string?>(ValidateEndpoint))" />
+            @* The stored key is never loaded into the form; an empty field keeps it, unless the endpoint changed. *@
+            <MudTextField T="string" Label="API key" @bind-Value="_apiKey" @bind-Value:after="OnChanged" InputType="InputType.Password" Immediate="true"
+                          HelperText="@OpenAiApiKeyHelperText" autocomplete="new-password" />
+            <MudSelect T="OpenAiApi" Label="API" @bind-Value="_api" @bind-Value:after="OnChanged" ToStringFunc="@(api => OpenAiApiLabels.Format(api))"
+                       HelperText="Chat Completions works with every endpoint. Responses keeps the reasoning of OpenAI and Azure reasoning models between tool calls.">
+                @foreach (var api in OpenAiApiLabels.Values)
+                {
+                    <MudSelectItem T="OpenAiApi" Value="@api">@OpenAiApiLabels.Format(api)</MudSelectItem>
+                }
+            </MudSelect>
+        }
+
+        @if (Agent is ChatClientAgentBase)
+        {
+            <MudGrid Spacing="2" Class="mt-2">
                 <MudItem xs="12" sm="6">
                     <MudNumericField T="int" Label="Max output tokens" @bind-Value="_maxTokens" @bind-Value:after="OnChanged" Min="MinimumMaxTokens"
                                      HelperText="Per model request, including thinking." />
@@ -188,6 +211,9 @@
     private string? _fallbackModel;
     private string? _apiKey;
     private bool _hasStoredApiKey;
+    private string? _endpoint;
+    private string? _storedEndpoint;
+    private OpenAiApi _api;
     private int _maxTokens;
     private int _historyTokenBudget;
     private bool _isDirty;
@@ -214,18 +240,35 @@
         _maxToolCalls > 0 &&
         _roles.Count > 0 &&
         (Agent is not ClaudeCliAgent || !string.IsNullOrWhiteSpace(_cliPath)) &&
-        (Agent is not AnthropicAgent ||
-            ((_hasStoredApiKey || !string.IsNullOrWhiteSpace(_apiKey)) && !string.IsNullOrWhiteSpace(_model) && _maxTokens >= MinimumMaxTokens && _historyTokenBudget >= 0));
+        (Agent is not ChatClientAgentBase ||
+            (!string.IsNullOrWhiteSpace(_model) && _maxTokens >= MinimumMaxTokens && _historyTokenBudget >= 0)) &&
+        (Agent is not AnthropicAgent || _hasStoredApiKey || !string.IsNullOrWhiteSpace(_apiKey)) &&
+        (Agent is not OpenAiAgent || OpenAiAgent.IsValidEndpoint(_endpoint));
 
     private LlmAgentBase? Agent => Subject as LlmAgentBase;
 
     // Saving writes every setting of the agent.
     private bool IsReadOnly => Agent is not { } agent || !Permissions.CanAdministerConfiguration(agent);
 
-    // Registered only for the CLI and the Anthropic agent.
-    private string ModelHelperText => Agent is AnthropicAgent
-        ? "Required. A model id such as claude-sonnet-5."
-        : "Empty: CLI default. Aliases such as opus, sonnet or haiku work.";
+    private string ModelHelperText => Agent switch
+    {
+        AnthropicAgent => "Required. A model id such as claude-sonnet-5.",
+        OpenAiAgent => "Required. A model id, the deployment name on Azure, or a local model such as qwen3.5:9b.",
+        _ => "Empty: CLI default. Aliases such as opus, sonnet or haiku work."
+    };
+
+    // A stored key is only sent to the endpoint it was entered for.
+    private bool IsEndpointChanged => NullIfBlank(_endpoint) != _storedEndpoint;
+
+    private string OpenAiApiKeyHelperText => (_hasStoredApiKey, IsEndpointChanged) switch
+    {
+        (true, false) => "A key is stored. Leave empty to keep it.",
+        (true, true) => "The stored key is removed because the endpoint changed. Enter the key for the new endpoint, or leave empty for none.",
+        _ => "Empty for servers that need none, such as Ollama."
+    };
+
+    private static string? ValidateEndpoint(string? endpoint) =>
+        OpenAiAgent.IsValidEndpoint(endpoint) ? null : "Use an http or https URL, or leave empty for OpenAI";
 
     protected override void OnInitialized()
     {
@@ -258,11 +301,23 @@
             _fallbackModel = cliAgent.FallbackModel;
         }
 
+        if (agent is ChatClientAgentBase chatClientAgent)
+        {
+            _maxTokens = chatClientAgent.MaxTokens;
+            _historyTokenBudget = chatClientAgent.HistoryTokenBudget;
+        }
+
         if (agent is AnthropicAgent anthropicAgent)
         {
             _hasStoredApiKey = !string.IsNullOrWhiteSpace(anthropicAgent.ApiKey);
-            _maxTokens = anthropicAgent.MaxTokens;
-            _historyTokenBudget = anthropicAgent.HistoryTokenBudget;
+        }
+
+        if (agent is OpenAiAgent openAiAgent)
+        {
+            _hasStoredApiKey = !string.IsNullOrWhiteSpace(openAiAgent.ApiKey);
+            _storedEndpoint = NullIfBlank(openAiAgent.Endpoint);
+            _endpoint = _storedEndpoint;
+            _api = openAiAgent.Api;
         }
 
         _wasValid = IsValid;
@@ -307,22 +362,51 @@
             cliAgent.FallbackModel = NullIfBlank(_fallbackModel);
         }
 
-        if (agent is AnthropicAgent anthropicAgent)
+        if (agent is ChatClientAgentBase chatClientAgent)
         {
-            if (!string.IsNullOrWhiteSpace(_apiKey))
-            {
-                anthropicAgent.ApiKey = _apiKey.Trim();
-                _apiKey = null;
-                _hasStoredApiKey = true;
-            }
+            chatClientAgent.MaxTokens = _maxTokens;
+            chatClientAgent.HistoryTokenBudget = _historyTokenBudget;
+        }
 
-            anthropicAgent.MaxTokens = _maxTokens;
-            anthropicAgent.HistoryTokenBudget = _historyTokenBudget;
+        if (agent is AnthropicAgent anthropicAgent && !string.IsNullOrWhiteSpace(_apiKey))
+        {
+            anthropicAgent.ApiKey = _apiKey.Trim();
+            _apiKey = null;
+            _hasStoredApiKey = true;
+        }
+
+        if (agent is OpenAiAgent openAiAgent)
+        {
+            SaveOpenAiConnection(openAiAgent);
         }
 
         _isDirty = false;
         IsDirtyChanged?.Invoke(false);
         return Task.CompletedTask;
+    }
+
+    private void SaveOpenAiConnection(OpenAiAgent agent)
+    {
+        // Compared with the agent's current endpoint, so an older form cannot keep a key for another endpoint. Cleared to
+        // empty, not null: null writes back the reference of a key missing from the secret store. The key is cleared
+        // before the endpoint changes and the new key is written last.
+        var endpoint = NullIfBlank(_endpoint);
+        if (endpoint != NullIfBlank(agent.Endpoint))
+        {
+            agent.ApiKey = string.Empty;
+            _hasStoredApiKey = false;
+        }
+
+        agent.Endpoint = endpoint;
+        _storedEndpoint = endpoint;
+        if (!string.IsNullOrWhiteSpace(_apiKey))
+        {
+            agent.ApiKey = _apiKey.Trim();
+            _apiKey = null;
+            _hasStoredApiKey = true;
+        }
+
+        agent.Api = _api;
     }
 
     private bool HasPageTool => AgentToolSet.HasMarkdownTool(_allowedTools);
