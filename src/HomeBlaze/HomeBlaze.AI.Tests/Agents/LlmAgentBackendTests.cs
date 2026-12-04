@@ -378,6 +378,46 @@ public class LlmAgentBackendTests
     }
 
     [Fact]
+    public async Task WhenTheProviderChangesToAnotherKindWithoutASessionFile_ThenTheNextTurnClearsTheUsage()
+    {
+        // Arrange: background runs write no session file.
+        await using var test = await StartAsync((_, provider) => provider.Handler = (_, _, _) => Task.FromResult(
+            new AgentTurnResult("[quiet] ok", null, new AgentRateLimit("allowed", 0.5, null, 0.25, null))));
+        await test.RunNowAndWaitAsync();
+        Assert.Equal(0.5, test.Agent.FiveHourUsage);
+        var other = new FakeProvider { SessionKind = "other" };
+
+        // Act
+        test.Root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = test.Agent, ["Provider"] = other };
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Null(test.Agent.FiveHourUsage);
+        Assert.Null(test.Agent.SevenDayUsage);
+        Assert.DoesNotContain(test.Agent.Timeline.Entries, entry => entry is { Text: "Provider changed" });
+    }
+
+    [Fact]
+    public async Task WhenCreatingTheBackendFails_ThenTheAgentIsNotSubscribedToTheProvider()
+    {
+        // Arrange
+        bool? subscribedWhileCreating = null;
+        await using var test = await StartAsync((_, provider) => provider.CreatingBackendHandler = (_, _) =>
+        {
+            subscribedWhileCreating = provider.HasConfigurationChangedHandler;
+            throw new InvalidOperationException("The session could not be loaded.");
+        });
+
+        // Act
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
+
+        // Assert
+        Assert.True(subscribedWhileCreating);
+        Assert.False(test.Provider.HasConfigurationChangedHandler);
+    }
+
+    [Fact]
     public async Task WhenTheProviderPathStopsResolving_ThenTheAgentUnsubscribesFromTheOldProvider()
     {
         // Arrange

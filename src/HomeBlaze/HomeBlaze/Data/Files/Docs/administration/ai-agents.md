@@ -201,7 +201,7 @@ Create an agent (category AI) in the subject browser and choose its provider. Co
 - `ProviderPath` is the absolute path of the provider, such as `/Providers/ClaudeCli` for the file `Providers/ClaudeCli.json`. The edit form offers the providers to choose from.
 - **Renaming or moving a provider is not followed.** The agent's turns fail with "No provider at /Providers/ClaudeCli." and back off until you set its path again. A provider that loads later or is renamed back at the old path is picked up by the next retry.
 - **An empty path** fails with "Set the provider of the agent." and pauses until you save the configuration. An agent can be saved without a provider, so you can create the provider afterwards.
-- **Switching providers**: change `ProviderPath` and the next turn runs on the new one. Between providers of the same session kind, the Anthropic and OpenAI providers, the chat continues. Switching to or from the Claude CLI provider starts a new conversation with a "Provider changed" divider and clears the shown subscription usage; memory, timeline and run count stay. Model ids may not exist on the other provider, so check `Model` and `BackgroundModel` of the agent.
+- **Switching providers**: change `ProviderPath` and the next turn runs on the new one. Between providers of the same session kind, the Anthropic and OpenAI providers, the chat continues. Switching to or from the Claude CLI provider starts a new conversation, with a "Provider changed" divider when there was one, and clears the shown subscription usage; memory, timeline and run count stay. Model ids may not exist on the other provider, so check `Model` and `BackgroundModel` of the agent.
 
 ---
 

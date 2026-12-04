@@ -11,6 +11,9 @@ public partial class LlmAgent
     private IAgentBackend? _backend;
     private ILlmProvider? _backendProvider;
 
+    // The session kind of the newest backend; kept when the backend is dropped, like the usage it reported.
+    private string? _previousSessionKind;
+
     /// <summary>The provider <see cref="ProviderPath"/> resolves to now, null when none.</summary>
     public ILlmProvider? GetProvider()
     {
@@ -72,19 +75,39 @@ public partial class LlmAgent
         DropBackend();
         var sessionKind = provider.SessionKind;
         var sessionSuffix = AgentStorage.GetSessionSuffix(sessionKind);
-        if (_storageDirectory is not null && AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, sessionKind))
+        var deletedOtherKind = _storageDirectory is not null &&
+            AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, sessionKind);
+        if (deletedOtherKind)
         {
             await AppendDividerAsync(ProviderChangedText);
+        }
+
+        // A background-only agent, or one after New Conversation, has no session file that tells of the kind change.
+        if (deletedOtherKind || (_previousSessionKind is not null && _previousSessionKind != sessionKind))
+        {
             FiveHourUsage = null;
             SevenDayUsage = null;
         }
 
+        _previousSessionKind = sessionKind;
         var context = new AgentBackendContext(
             this, _services, _logger, () => GetStoragePath(sessionSuffix), () => WorkingDirectory, () => Title, AppendDividerAsync);
-        var created = await provider.CreateBackendAsync(context, cancellationToken);
+
+        // Subscribed before the backend loads, so a configuration change meanwhile counts for the failure rule.
+        provider.ConfigurationChanged += OnProviderConfigurationChanged;
+        IAgentBackend created;
+        try
+        {
+            created = await provider.CreateBackendAsync(context, cancellationToken);
+        }
+        catch
+        {
+            provider.ConfigurationChanged -= OnProviderConfigurationChanged;
+            throw;
+        }
+
         _backend = created;
         _backendProvider = provider;
-        provider.ConfigurationChanged += OnProviderConfigurationChanged;
         return created;
     }
 
