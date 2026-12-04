@@ -1,4 +1,3 @@
-using HomeBlaze.AI.Agents;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -6,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Anthropic.Core;
 using Anthropic.Models.Messages;
+using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 
 namespace HomeBlaze.AI.Anthropic;

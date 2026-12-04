@@ -1,5 +1,5 @@
-using HomeBlaze.AI.Agents;
 using System.Text.Json;
+using HomeBlaze.AI.Agents;
 
 namespace HomeBlaze.AI.ClaudeCli;
 

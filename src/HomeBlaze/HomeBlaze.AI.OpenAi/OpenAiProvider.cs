@@ -1,7 +1,7 @@
-using HomeBlaze.AI.Agents;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.AI.Agents;
 using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.AI.OpenAi;

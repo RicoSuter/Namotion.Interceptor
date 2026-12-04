@@ -1,5 +1,5 @@
-using HomeBlaze.AI.Agents;
 using Anthropic.Models.Messages;
+using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 

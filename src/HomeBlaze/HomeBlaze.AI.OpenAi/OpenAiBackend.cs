@@ -1,6 +1,6 @@
-using HomeBlaze.AI.Agents;
 using System.ClientModel;
 using System.ClientModel.Primitives;
+using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 using OpenAI;

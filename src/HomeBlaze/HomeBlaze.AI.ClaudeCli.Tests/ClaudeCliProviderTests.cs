@@ -1,6 +1,6 @@
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
-using System.Text.Json;
 using Namotion.Interceptor.Testing;
 using Xunit;
 using static HomeBlaze.AI.ClaudeCli.Tests.FakeClaudeCli;
