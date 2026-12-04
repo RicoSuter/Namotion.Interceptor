@@ -279,6 +279,7 @@ public class AutomationPageTests
         // Assert - the other automation gets a page of its own, which starts on its overview.
         var automationPage = page.GetByTestId("automation-page");
         await Assertions.Expect(automationPage.GetByRole(AriaRole.Heading, new() { Name = "Washer" })).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Overview" })).ToHaveAttributeAsync("aria-selected", "true");
         await OpenRunsTabAsync(page);
         await Assertions.Expect(page.GetByTestId("automation-no-runs")).ToBeVisibleAsync(new() { Timeout = Timeout });
         Assert.Equal(0, await page.GetByTestId("automation-run").CountAsync());
