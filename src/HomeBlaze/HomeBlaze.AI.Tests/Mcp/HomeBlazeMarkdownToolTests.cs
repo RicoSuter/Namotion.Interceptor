@@ -61,7 +61,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     [Theory]
     [InlineData("edit_markdown", "ReplaceText")]
     [InlineData("write_markdown", "ReplaceContent")]
-    public async Task WhenAnOperatorRewritesPageText_ThenTheOperationIsRefusedAndNothingIsWritten(string toolName, string operationName)
+    public async Task WhenAnAgentHasTheDefaultRoleOperator_ThenThePageTextToolsAreRefusedAndNothingIsWritten(string toolName, string operationName)
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
@@ -301,6 +301,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     private static Dictionary<string, McpToolInfo> CreateTools(
         IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy? accessPolicy = null)
     {
+        // An agent that changes pages holds agent, as operator does not allow the page text operations.
         var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, accessPolicy ?? TestAccessPolicies.Agent(root));
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
