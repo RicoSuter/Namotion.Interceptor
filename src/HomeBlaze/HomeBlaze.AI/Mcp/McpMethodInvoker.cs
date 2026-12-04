@@ -90,8 +90,8 @@ internal sealed class McpMethodInvoker
     /// so a page expression over a property that does not resolve through the readable resolution of the tools, because it
     /// or a property on its path is not readable or a subject on its path is hidden, renders empty, and one over a
     /// readable property renders the value the tools return, after the value transformations of the configuration. An
-    /// operation that takes <see cref="IUserPermissions"/> gets those permissions with the writes the policy allows, so
-    /// that it checks what it changes, such as SetMetadata.
+    /// operation that takes <see cref="IUserPermissions"/> gets permissions that write only the metadata the policy allows
+    /// and read only what the tools list, so that it checks what it changes, such as SetMetadata.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
