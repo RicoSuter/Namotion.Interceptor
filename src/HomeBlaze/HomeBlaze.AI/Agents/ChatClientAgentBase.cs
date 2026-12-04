@@ -80,8 +80,11 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
     /// <summary>Creates the options of the model requests of a turn.</summary>
     protected abstract ChatOptions CreateChatOptions(string model, int maxOutputTokens, AgentEffort? effort, IReadOnlyList<McpToolInfo> tools);
 
-    /// <summary>Creates the options of the request that summarizes the chat history; the default asks for low reasoning effort.</summary>
-    protected virtual ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) => new()
+    /// <summary>
+    /// Creates the options of the request that summarizes the chat history; the default always asks for low reasoning
+    /// effort. <paramref name="effort"/> is the effort of the turn that triggered the compaction, null when it had none.
+    /// </summary>
+    protected virtual ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, AgentEffort? effort) => new()
     {
         ModelId = model,
         MaxOutputTokens = maxOutputTokens,
@@ -188,7 +191,7 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
         {
             _history.Append(new ChatMessage(ChatRole.User, request.UserMessage), response.Messages);
             await SaveHistoryAsync();
-            _pendingCompaction = new PendingCompaction(innerClient, model, maxTokens, firstRequestInputTokens ?? 0, lastRequestInputTokens);
+            _pendingCompaction = new PendingCompaction(innerClient, model, maxTokens, firstRequestInputTokens ?? 0, lastRequestInputTokens, request.Effort);
         }
 
         // A summary runs after its turn is recorded, so its usage is reported with the next turn.
@@ -300,7 +303,7 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S6667", Justification = "The cancellation is an expected stop, and the failure is logged with its redacted message only because the exception text can echo the API key.")]
     private async Task CompactHistoryIfNeededAsync(PendingCompaction pending, CancellationToken cancellationToken)
     {
-        var (client, model, maxTokens, firstRequestInputTokens, lastRequestInputTokens) = pending;
+        var (client, model, maxTokens, firstRequestInputTokens, lastRequestInputTokens, effort) = pending;
         long budget = HistoryTokenBudget;
         if (budget <= 0)
         {
@@ -335,7 +338,7 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
         {
             var compaction = await _history.CompactAsync(
                 client,
-                CreateSummaryOptions(model, Math.Min(maxTokens, SummaryMaxOutputTokens)),
+                CreateSummaryOptions(model, Math.Min(maxTokens, SummaryMaxOutputTokens), effort),
                 keepFraction,
                 cancellationToken: cancellationToken);
             outcome = compaction.Outcome;
@@ -491,5 +494,5 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
     }
 
     private readonly record struct PendingCompaction(
-        IChatClient Client, string Model, int MaxTokens, long FirstRequestInputTokens, long LastRequestInputTokens);
+        IChatClient Client, string Model, int MaxTokens, long FirstRequestInputTokens, long LastRequestInputTokens, AgentEffort? Effort);
 }

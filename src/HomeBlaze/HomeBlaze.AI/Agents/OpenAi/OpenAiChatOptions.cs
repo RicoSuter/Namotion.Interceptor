@@ -27,10 +27,19 @@ internal static class OpenAiChatOptions
         return api == OpenAiApi.Responses ? OpenAiResponses.WithStatelessRequests(options) : options;
     }
 
-    /// <summary>Creates the options of the request that summarizes the chat history, without a reasoning effort.</summary>
-    public static ChatOptions CreateSummary(OpenAiApi api, string model, int maxOutputTokens)
+    /// <summary>
+    /// Creates the options of the request that summarizes the chat history. A turn with an effort ran on a reasoning
+    /// model, so the summary asks for low effort to leave room for the text; without one it sends none, because OpenAI
+    /// rejects an effort for models without reasoning.
+    /// </summary>
+    public static ChatOptions CreateSummary(OpenAiApi api, string model, int maxOutputTokens, AgentEffort? effort)
     {
-        var options = new ChatOptions { ModelId = model, MaxOutputTokens = maxOutputTokens };
+        var options = new ChatOptions
+        {
+            ModelId = model,
+            MaxOutputTokens = maxOutputTokens,
+            Reasoning = effort is null ? null : new ReasoningOptions { Effort = ReasoningEffort.Low }
+        };
         return api == OpenAiApi.Responses ? OpenAiResponses.WithStatelessRequests(options) : options;
     }
 }

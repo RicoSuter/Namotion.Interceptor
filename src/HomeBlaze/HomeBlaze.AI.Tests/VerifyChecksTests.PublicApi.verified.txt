@@ -228,7 +228,7 @@ namespace HomeBlaze.AI.Agents
         protected static System.Net.Http.HttpClient SharedHttpClient { get; }
         protected abstract HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception);
         protected abstract Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools);
-        protected virtual Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) { }
+        protected virtual Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
         protected override sealed System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
         protected HomeBlaze.AI.Agents.AgentTurnException Failure(HomeBlaze.AI.Agents.AgentFailureKind kind, string message, System.Exception exception) { }
         protected abstract Microsoft.Extensions.AI.IChatClient GetChatClient(string model);
@@ -404,7 +404,7 @@ namespace HomeBlaze.AI.Agents.OpenAi
         protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.Agents.OpenAi.OpenAiApi api, string model) { }
         protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
         protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
-        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
         protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
         protected override void ReadProviderConfiguration() { }
         protected override string Redact(string message) { }

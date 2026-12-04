@@ -56,7 +56,7 @@ The `OpenAiAgent` speaks the OpenAI API to the URL in `Endpoint`:
 | Ollama on the same machine | `http://localhost:11434/v1` | empty | A pulled model, such as `qwen3.5:9b` |
 | llama.cpp `llama-server`, vLLM, LM Studio | The server's `/v1` URL | As the server requires | The served model |
 
-- **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it; its .NET client is a preview. Requests store nothing at the provider.
+- **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it. It is meant for reasoning models: a model without reasoning rejects its requests, so use `ChatCompletions` for it. Its .NET client is a preview. Requests store nothing at the provider.
 - **Changing the endpoint** in the edit form removes the stored key unless you enter a new one, so a key is never sent to an endpoint it was not entered for.
 - **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` and `MaxTokens` so that together they stay below that context, for example `20000` and `8000`, because the default `MaxTokens` of `16000` with a budget of `20000` can exceed 32k.
 - **From the container**, `localhost` is the container itself: use the host's address, and let the server listen on it, for Ollama with `OLLAMA_HOST=0.0.0.0`. Ollama has no authentication, so do not expose it beyond your network.
@@ -418,6 +418,7 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 | The endpoint rejected the API key. | Enter a valid key; changing the endpoint removes the stored one |
 | The endpoint did not find the model or deployment | Use a model the server has, the deployment name on Azure, or check the `/v1` part of the endpoint |
 | The deployment does not support the Responses API | Set `Api` to `ChatCompletions` |
+| The model does not support the Responses API options of the agent | The model has no reasoning; set `Api` to `ChatCompletions` |
 | The model does not support tool calls | Choose a model that supports tools; a local model needs one trained for them |
 | The model does not support the effort setting | Set `Effort` to its default (empty), because the model has no reasoning |
 | The rate limit or quota of the endpoint is reached: ... | A limit of the endpoint or key; automatic runs back off, see [Failures and pauses](#failures-and-pauses) |

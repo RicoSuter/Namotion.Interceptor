@@ -134,8 +134,8 @@ public partial class OpenAiAgent : ChatClientAgentBase
     protected override ChatOptions CreateChatOptions(string model, int maxOutputTokens, AgentEffort? effort, IReadOnlyList<McpToolInfo> tools) =>
         OpenAiChatOptions.Create(_turnSettings.Api, model, maxOutputTokens, effort, tools);
 
-    protected override ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) =>
-        OpenAiChatOptions.CreateSummary(_turnSettings.Api, model, maxOutputTokens);
+    protected override ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, AgentEffort? effort) =>
+        OpenAiChatOptions.CreateSummary(_turnSettings.Api, model, maxOutputTokens, effort);
 
     protected override AgentTurnException? ClassifyException(Exception exception) => exception switch
     {
@@ -184,6 +184,14 @@ public partial class OpenAiAgent : ChatClientAgentBase
         }
 
         // Configuration: the same request fails again until the model or the effort changes.
+        if (_turnSettings.Api == OpenAiApi.Responses && ContainsIgnoringCase(message, "encrypted content"))
+        {
+            return Failure(
+                AgentFailureKind.Configuration,
+                $"The model does not support the Responses API options of the agent: {description}. Set the API of the agent to Chat Completions.",
+                exception);
+        }
+
         if (ContainsIgnoringCase(message, "does not support tools"))
         {
             return Failure(

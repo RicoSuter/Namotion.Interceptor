@@ -316,15 +316,18 @@ public class OpenAiAgentTests
     }
 
     [Theory]
-    [InlineData(OpenAiApi.ChatCompletions, false)]
-    [InlineData(OpenAiApi.Responses, true)]
-    public async Task WhenTheInputExceedsTheHistoryBudget_ThenTheSummaryRequestHasNoEffortAndIsSaved(OpenAiApi api, bool isStoreDisabled)
+    [InlineData(OpenAiApi.ChatCompletions, false, true)]
+    [InlineData(OpenAiApi.Responses, true, true)]
+    [InlineData(OpenAiApi.ChatCompletions, false, false)]
+    [InlineData(OpenAiApi.Responses, true, false)]
+    public async Task WhenTheInputExceedsTheHistoryBudget_ThenTheSummaryRequestHasLowEffortOnlyWithAnEffortAndIsSaved(
+        OpenAiApi api, bool isStoreDisabled, bool hasEffort)
     {
         // Arrange - the first turn has nothing to summarize yet, so the second turn's summary is the third request.
         await using var test = await StartAsync(agent =>
         {
             agent.Api = api;
-            agent.Effort = AgentEffort.High;
+            agent.Effort = hasEffort ? AgentEffort.High : null;
             agent.HistoryTokenBudget = 50;
             agent.Handler = api == OpenAiApi.Responses
                 ? OpenAiStubHandler.Sequence(
@@ -345,8 +348,20 @@ public class OpenAiAgentTests
         // Assert
         Assert.Equal(3, test.Agent.Handler.Requests.Count);
         var summary = Body(test.Agent.Handler.Requests[2]);
-        Assert.False(summary.TryGetProperty("reasoning_effort", out _));
-        Assert.False(summary.TryGetProperty("reasoning", out _));
+        string? effort = null;
+        if (api == OpenAiApi.Responses)
+        {
+            if (summary.TryGetProperty("reasoning", out var reasoning) && reasoning.TryGetProperty("effort", out var nested))
+            {
+                effort = nested.GetString();
+            }
+        }
+        else if (summary.TryGetProperty("reasoning_effort", out var flat))
+        {
+            effort = flat.GetString();
+        }
+
+        Assert.Equal(hasEffort ? "low" : null, effort);
         Assert.False(summary.TryGetProperty("stream", out var stream) && stream.GetBoolean());
         Assert.Equal(isStoreDisabled, summary.TryGetProperty("store", out var store) && !store.GetBoolean());
         Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.SessionSuffix)));
@@ -448,6 +463,26 @@ public class OpenAiAgentTests
     }
 
     [Fact]
+    public async Task WhenAResponsesModelDoesNotSupportEncryptedContent_ThenTheErrorPointsToChatCompletions()
+    {
+        // Arrange
+        await using var test = await StartAsync(agent =>
+        {
+            agent.Api = OpenAiApi.Responses;
+            agent.Handler = OpenAiStubHandler.Error(
+                HttpStatusCode.BadRequest, OpenAiStubHandler.ErrorBody("Encrypted content is not supported with this model."));
+        });
+
+        // Act
+        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+
+        // Assert
+        Assert.Contains("does not support the Responses API options", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Contains("Set the API of the agent to Chat Completions", test.Agent.Timeline.Entries[^1].Text);
+        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+    }
+
+    [Fact]
     public async Task WhenAChatCompletionsDeploymentReportsAnUnsupportedModel_ThenTheFailureIsTransient()
     {
         // Arrange
@@ -521,11 +556,10 @@ public class OpenAiAgentTests
     }
 
     [Theory]
-    [InlineData(typeof(TaskCanceledException), 0)]
-    [InlineData(typeof(TaskCanceledException), 1)]
-    [InlineData(typeof(TimeoutException), 0)]
-    [InlineData(typeof(TimeoutException), 1)]
-    public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries)
+    [InlineData(typeof(TaskCanceledException), 0, 1)]
+    [InlineData(typeof(TaskCanceledException), 1, 2)]
+    [InlineData(typeof(TimeoutException), 0, 1)]
+    public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries, int expectedRequests)
     {
         // Arrange
         await using var test = await StartAsync(agent =>
@@ -540,6 +574,7 @@ public class OpenAiAgentTests
         // Assert
         Assert.Equal("The OpenAI-compatible API did not answer in time.", test.Agent.Timeline.Entries[^1].Text);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+        Assert.Equal(expectedRequests, test.Agent.Handler.Requests.Count);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ public class OpenAiChatOptionsTests
     {
         // Act
         var options = OpenAiChatOptions.Create(OpenAiApi.ChatCompletions, "gpt-test", 2000, null, []);
-        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.ChatCompletions, "gpt-test", 1000);
+        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.ChatCompletions, "gpt-test", 1000, null);
 
         // Assert
         Assert.Null(options.RawRepresentationFactory);
@@ -52,7 +52,7 @@ public class OpenAiChatOptionsTests
     {
         // Act
         var options = OpenAiChatOptions.Create(OpenAiApi.Responses, "gpt-test", 2000, null, []);
-        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.Responses, "gpt-test", 1000);
+        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.Responses, "gpt-test", 1000, null);
 
         // Assert
         Assert.NotNull(options.RawRepresentationFactory);
@@ -60,14 +60,24 @@ public class OpenAiChatOptionsTests
     }
 
     [Fact]
-    public void WhenTheSummaryOptionsAreCreated_ThenTheySendNoReasoningEffort()
+    public void WhenTheSummaryOptionsAreCreatedWithoutAnEffort_ThenTheySendNoReasoningEffort()
     {
         // Act
-        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.ChatCompletions, "gpt-test", 1000);
+        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.ChatCompletions, "gpt-test", 1000, null);
 
         // Assert
         Assert.Null(summary.Reasoning);
         Assert.Equal("gpt-test", summary.ModelId);
         Assert.Equal(1000, summary.MaxOutputTokens);
+    }
+
+    [Fact]
+    public void WhenTheSummaryOptionsAreCreatedWithAnEffort_ThenTheySendLowEffort()
+    {
+        // Act
+        var summary = OpenAiChatOptions.CreateSummary(OpenAiApi.ChatCompletions, "gpt-test", 1000, AgentEffort.High);
+
+        // Assert
+        Assert.Equal(ReasoningEffort.Low, summary.Reasoning?.Effort);
     }
 }
