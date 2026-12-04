@@ -338,7 +338,7 @@ Adding and removing devices also has these limits:
 
 ### The hub cannot open the serial port
 
-On Linux the user that runs HomeBlaze needs access to the port, usually through the `dialout` group: `sudo usermod -aG dialout <user>`, then log in again. In Docker, the compose file gives the container the USB serial ports, see [Installation](../administration/installation.md#hardware-and-discovery). Another program that holds the port, such as another Z-Wave controller software, also blocks it.
+On Linux the user that runs HomeBlaze needs access to the port, usually through the `dialout` group: `sudo usermod -aG dialout <user>`, then log in again. In Docker, uncomment the lines of the compose file for USB serial sticks, see [Installation](../administration/installation.md#hardware-and-discovery); `Operation not permitted` then means that the major number of the port is missing from `device_cgroup_rules`. Another program that holds the port, such as another Z-Wave controller software, also blocks it.
 
 ### The port changed after replugging
 
