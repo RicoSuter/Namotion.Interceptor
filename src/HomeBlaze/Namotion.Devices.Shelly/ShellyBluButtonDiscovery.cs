@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Discovery;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -7,41 +6,20 @@ namespace Namotion.Devices.Shelly;
 
 /// <summary>
 /// Finds the Shelly BLU devices with a button, and the encrypted ones, that the Shelly devices in the registry heard in
-/// the last 10 minutes through their Bluetooth relay. A scan reads the lists again every second until it is canceled,
-/// so a button pressed during the scan is found. Without a registry it finds nothing.
+/// the last 10 minutes through their Bluetooth relay, and completes at once. Without a registry it finds nothing.
 /// </summary>
-public sealed class ShellyBluButtonDiscovery(IInterceptorSubjectContext context, TimeProvider timeProvider)
+public sealed class ShellyBluButtonDiscovery(IInterceptorSubjectContext context)
     : SubjectDiscovery<ShellyBluButton, ShellyDiscoveredBluDevice>
 {
-    internal static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(1);
-
     /// <inheritdoc />
-    protected override async IAsyncEnumerable<ShellyDiscoveredBluDevice> DiscoverAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    protected override IAsyncEnumerable<ShellyDiscoveredBluDevice> DiscoverAsync(CancellationToken cancellationToken)
     {
         var registry = context.TryGetService<ISubjectRegistry>();
         if (registry is null)
-            yield break;
+            return AsyncEnumerable.Empty<ShellyDiscoveredBluDevice>();
 
         var gateways = registry.KnownSubjects.Keys.OfType<ShellyDevice>().ToArray();
-        var yieldedMacAddresses = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
-        {
-            foreach (var device in GetDevices(gateways))
-            {
-                if (yieldedMacAddresses.Add(device.MacAddress))
-                    yield return device;
-            }
-
-            try
-            {
-                await Task.Delay(ReadInterval, timeProvider, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                yield break;
-            }
-        }
+        return GetDevices(gateways).ToAsyncEnumerable();
     }
 
     /// <summary>

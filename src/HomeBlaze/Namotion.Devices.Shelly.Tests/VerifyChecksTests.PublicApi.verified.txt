@@ -52,9 +52,8 @@ namespace Namotion.Devices.Shelly
     }
     public sealed class ShellyBluButtonDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Shelly.ShellyBluButton, Namotion.Devices.Shelly.ShellyDiscoveredBluDevice>
     {
-        public ShellyBluButtonDiscovery(Namotion.Interceptor.IInterceptorSubjectContext context, System.TimeProvider timeProvider) { }
-        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.Shelly.ShellyBluButtonDiscovery.<DiscoverAsync>d__4))]
-        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Shelly.ShellyDiscoveredBluDevice> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+        public ShellyBluButtonDiscovery(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Shelly.ShellyDiscoveredBluDevice> DiscoverAsync(System.Threading.CancellationToken cancellationToken) { }
     }
     public sealed class ShellyBluetoothAdvertisement
     {

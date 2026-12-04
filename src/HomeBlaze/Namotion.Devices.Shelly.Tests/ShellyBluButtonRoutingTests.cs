@@ -5,6 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -78,6 +79,26 @@ public class ShellyBluButtonRoutingTests
         // Assert
         Assert.Single(first);
         Assert.Same(first, second);
+    }
+
+    [Fact]
+    public void WhenAStructuralChangeIsInProgress_ThenTheButtonListIsNotCached()
+    {
+        // Arrange
+        var button = CreateButton(isAttached: false);
+        var registry = new InProgressRegistry(button);
+        var gateway = CreateGateway(isAttached: false);
+        ((IInterceptorSubject)gateway).Context.AddFallbackContext(
+            InterceptorSubjectContext.Create().WithService<ISubjectRegistry>(() => registry));
+
+        // Act
+        var first = gateway.GetBluButtons();
+        var second = gateway.GetBluButtons();
+
+        // Assert
+        Assert.Same(button, Assert.Single(first));
+        Assert.Same(button, Assert.Single(second));
+        Assert.NotSame(first, second);
     }
 
     [Fact]
@@ -186,5 +207,15 @@ public class ShellyBluButtonRoutingTests
 
         // Assert
         Assert.Single(events);
+    }
+
+    private sealed class InProgressRegistry(IInterceptorSubject subject) : ISubjectRegistry
+    {
+        public IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> KnownSubjects { get; } =
+            new Dictionary<IInterceptorSubject, RegisteredSubject> { [subject] = new RegisteredSubject(subject) };
+
+        public long StructureVersion => 1;
+
+        public RegisteredSubject? TryGetRegisteredSubject(IInterceptorSubject subject) => KnownSubjects.GetValueOrDefault(subject);
     }
 }

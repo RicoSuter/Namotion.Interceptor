@@ -81,59 +81,62 @@ public class ShellyBluButtonDiscoveryTests
     }
 
     [Fact]
-    public async Task WhenAButtonIsHeardDuringTheScan_ThenItIsFoundAfterTheNextRead()
+    public async Task WhenAScanRuns_ThenItYieldsTheRecentDevicesAndCompletesWithoutWaiting()
     {
         // Arrange
-        var gateway = CreateGateway("Garage");
-        Hear(gateway, ButtonAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01));
-        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(_context, _time);
-        using var cancellation = new CancellationTokenSource();
-        await using var enumerator = discovery.DiscoverAsync(cancellation.Token).GetAsyncEnumerator(cancellation.Token);
-        Assert.True(await enumerator.MoveNextAsync());
-        var first = enumerator.Current;
+        var garage = CreateGateway("Garage");
+        var kitchen = CreateGateway("Kitchen");
+        Hear(garage, ButtonAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01), signalStrength: -80);
+        Hear(kitchen, ButtonAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01), signalStrength: -55);
+        Hear(kitchen, EncryptedAddress, Convert.FromHexString("4511223344556677889900AABB"));
+        Hear(kitchen, SensorAddress, BTHomeTestPackets.Plain(1, 0x01, 0x64, 0x02, 0xCA, 0x09), name: "SBHT-003C");
+        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(_context);
 
         // Act
-        var next = enumerator.MoveNextAsync();
-        Hear(gateway, ButtonAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01));
-        Hear(gateway, EncryptedAddress, Convert.FromHexString("4511223344556677889900AABB"));
-        _time.Advance(ShellyBluButtonDiscovery.ReadInterval);
+        var scan = CollectAsync(discovery);
 
         // Assert
-        Assert.True(await next);
-        Assert.Equal(ButtonAddress, first.Key);
-        Assert.Equal(EncryptedAddress, enumerator.Current.Key);
+        Assert.True(scan.IsCompletedSuccessfully);
+        var results = await scan;
+        Assert.Equal(new[] { ButtonAddress, EncryptedAddress }, results.Select(result => result.Key));
+        Assert.Equal("Kitchen", ((ShellyDiscoveredBluDevice)results[0]).GatewayTitle);
     }
 
     [Fact]
-    public async Task WhenTheContextHasNoRegistry_ThenNothingIsFound()
+    public async Task WhenTheRegistryHasNoShellyDevice_ThenTheScanCompletesWithNothing()
     {
         // Arrange
-        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(InterceptorSubjectContext.Create(), _time);
+        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(_context);
 
         // Act
+        var scan = CollectAsync(discovery);
+
+        // Assert
+        Assert.True(scan.IsCompletedSuccessfully);
+        Assert.Empty(await scan);
+    }
+
+    [Fact]
+    public async Task WhenTheContextHasNoRegistry_ThenTheScanCompletesWithNothing()
+    {
+        // Arrange
+        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(InterceptorSubjectContext.Create());
+
+        // Act
+        var scan = CollectAsync(discovery);
+
+        // Assert
+        Assert.True(scan.IsCompletedSuccessfully);
+        Assert.Empty(await scan);
+    }
+
+    private static async Task<List<IDiscoveryResult>> CollectAsync(ISubjectDiscovery discovery)
+    {
         var results = new List<IDiscoveryResult>();
         await foreach (var result in discovery.DiscoverAsync(CancellationToken.None))
             results.Add(result);
 
-        // Assert
-        Assert.Empty(results);
-    }
-
-    [Fact]
-    public async Task WhenTheScanIsCanceled_ThenTheEnumerationEnds()
-    {
-        // Arrange
-        CreateGateway("Garage");
-        ISubjectDiscovery discovery = new ShellyBluButtonDiscovery(_context, _time);
-        using var cancellation = new CancellationTokenSource();
-        await using var enumerator = discovery.DiscoverAsync(cancellation.Token).GetAsyncEnumerator(cancellation.Token);
-        var next = enumerator.MoveNextAsync();
-
-        // Act
-        await cancellation.CancelAsync();
-
-        // Assert
-        Assert.False(await next);
+        return results;
     }
 
     [Theory]

@@ -329,8 +329,9 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <summary>
-    /// Applies the data of a <see cref="BluetoothEventName"/> event: records the sender among the recent Bluetooth devices
-    /// and publishes the broadcast. Malformed data is logged at debug and dropped.
+    /// Applies the data of a <see cref="BluetoothEventName"/> event: records the sender among the recent Bluetooth devices,
+    /// publishes the broadcast and routes it to the <see cref="ShellyBluButton"/> subjects in the registry with its MAC
+    /// address. Malformed data is logged at debug and dropped.
     /// </summary>
     internal void ReceiveBluetoothEvent(JsonElement data)
     {
