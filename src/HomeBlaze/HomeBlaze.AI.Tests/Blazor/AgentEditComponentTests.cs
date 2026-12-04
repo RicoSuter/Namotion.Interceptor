@@ -106,7 +106,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         component.Instance.IsValidChanged += value => isValid = value;
 
         // Act
-        await component.Find("[data-testid='agent-edit-role-agent'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
+        await component.Find("[data-testid='agent-edit-role-operator'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
@@ -114,7 +114,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.False(component.Instance.IsValid);
         Assert.True(component.Instance.IsDirty);
         Assert.Contains("Select at least one role", component.Find("[data-testid='agent-edit-roles']").TextContent);
-        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
     }
 
     private static AgentTestRoot CreateRootWithUnusableRole()
