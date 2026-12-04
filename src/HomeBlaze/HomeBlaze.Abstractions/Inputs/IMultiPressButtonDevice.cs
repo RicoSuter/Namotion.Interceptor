@@ -12,8 +12,11 @@ namespace HomeBlaze.Abstractions.Inputs;
 public interface IMultiPressButtonDevice : IButtonDevice
 {
     /// <summary>
-    /// The number of presses of a quick sequence, set together with the final <see cref="Inputs.ButtonState.Release"/> of
-    /// the sequence and null in every other state.
+    /// The number of presses of the gesture that a <see cref="Inputs.ButtonState.Release"/> or
+    /// <see cref="Inputs.ButtonState.LongRelease"/> ends, set together with that state and null in every other state. A
+    /// hold (<see cref="Inputs.ButtonState.Down"/>, possibly <see cref="Inputs.ButtonState.Repeat"/>, then
+    /// <see cref="Inputs.ButtonState.LongRelease"/>) is one press, so its <see cref="Inputs.ButtonState.LongRelease"/>
+    /// reports 1; a long double press reports 2.
     /// </summary>
     /// <remarks>
     /// When the protocol signals the end of a sequence (such as Matter MultiPressComplete, Z-Wave Central Scene or
