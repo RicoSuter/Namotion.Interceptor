@@ -11,7 +11,8 @@ services:
       - "4840:4840"   # OPC UA server subject
     volumes:
       - ./data:/data  # Root.json, Files/, History/, OpcUa/, DataProtection-Keys/; filled with defaults on first start, Files/Docs is replaced on every start
-      - /dev:/dev  # USB serial sticks, such as a Z-Wave stick, with the device_cgroup_rules below: every stick shows under /dev/serial/by-id, also one plugged in later
+      # - /dev:/dev  # USB serial sticks such as a Z-Wave stick, with dev-pts, tmpfs and device_cgroup_rules below: every stick shows under /dev/serial/by-id, including one plugged in later
+      # - dev-pts:/dev/pts  # own terminals instead of the host's
       # - /sys/class/gpio:/sys/class/gpio  # GPIO of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4, with /dev/gpiomem below: pin changes go through sysfs
       # - /sys/devices/platform/soc:/sys/devices/platform/soc
     environment:
@@ -19,9 +20,11 @@ services:
       McpServer__Enabled: "true"
       McpServer__ReadOnly: "true"  # set to "false" to let MCP clients write values
       ConnectionStrings__seq: http://seq:5341
-    device_cgroup_rules:  # the devices of /dev that the container may open
-      - "c 166:* rmw"  # USB serial ports /dev/ttyACM*, such as most Z-Wave sticks
-      - "c 188:* rmw"  # USB serial adapters /dev/ttyUSB*
+    # tmpfs:
+    #   - /dev/shm  # own shared memory instead of the host's, with the /dev volume above
+    # device_cgroup_rules:  # devices of the /dev volume the container may open in addition to Docker's defaults; rootless Podman rejects this
+    #   - "c 166:* rmw"  # USB serial ports /dev/ttyACM*, such as most Z-Wave sticks
+    #   - "c 188:* rmw"  # USB serial adapters /dev/ttyUSB*
     # devices:
     #   - /dev/gpiomem  # GPIO of a Raspberry Pi 3, 4, 400, Zero 2 W or Compute Module 3 or 4, with the two /sys volumes above; Pi 5 is not supported in the container (needs libgpiod)
 
@@ -86,3 +89,5 @@ services:
 
 volumes:
   seq-data:
+  # dev-pts:  # with the /dev volume of homeblaze
+  #   driver_opts: { type: devpts, device: devpts, o: "newinstance,ptmxmode=0666,mode=0620,gid=5" }
