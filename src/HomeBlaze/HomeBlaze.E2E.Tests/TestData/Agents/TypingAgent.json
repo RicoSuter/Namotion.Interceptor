@@ -1,5 +1,5 @@
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Typing Agent",
-  "providerPath": "/Providers/TypingAgentCli"
+  "providerPath": "/Services/TypingAgentCli"
 }

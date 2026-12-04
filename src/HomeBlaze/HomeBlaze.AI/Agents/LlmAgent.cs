@@ -92,7 +92,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [Configuration]
     public partial string? Name { get; set; }
 
-    /// <summary>The path of the agent's provider, such as <c>/Providers/ClaudeCli</c>.</summary>
+    /// <summary>The path of the agent's provider, such as <c>/Services/ClaudeCli</c>.</summary>
     [Configuration]
     [SubjectPath(typeof(ILlmProvider))]
     public partial string? ProviderPath { get; set; }

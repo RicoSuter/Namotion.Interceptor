@@ -27,7 +27,7 @@ public class AgentPageTests
     private const string TypingAgentPath = "Agents/TypingAgent";
     private const string ResultAgentPath = "Agents/ResultAgent";
     private const string DiagramAgentPath = "Agents/DiagramAgent";
-    private const string TestAgentProviderPath = "/Providers/TestAgentCli";
+    private const string TestAgentProviderPath = "/Services/TestAgentCli";
     private const int PageLoadTimeout = 30000;
     private const int ReplyTimeout = 30000;
 
@@ -406,13 +406,13 @@ public class AgentPageTests
             var provider = dialog.GetByLabel("Provider", new() { Exact = true });
 
             // Act
-            await provider.FillAsync("/Providers/ResultAgentCli");
+            await provider.FillAsync("/Services/ResultAgentCli");
             await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Result Agent CLI");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
             await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
 
             // Assert
-            Assert.Equal("/Providers/ResultAgentCli", stored.Subject.ProviderPath);
+            Assert.Equal("/Services/ResultAgentCli", stored.Subject.ProviderPath);
             var page = dialog.Page;
             await page.GotoAsync($"{_fixture.ServerAddress}pages/{stored.Name}");
             // The timeline is shown once the page is interactive, after which a click on a tab arrives.
@@ -420,7 +420,7 @@ public class AgentPageTests
             await page.GetByRole(AriaRole.Tab, new() { Name = "Settings", Exact = true }).ClickAsync();
             var link = page.GetByTestId("agent-settings-provider-link");
             await Assertions.Expect(link).ToHaveTextAsync("Result Agent CLI", new() { Timeout = PageLoadTimeout });
-            await Assertions.Expect(link).ToHaveAttributeAsync("href", "/browser/Providers/ResultAgentCli");
+            await Assertions.Expect(link).ToHaveAttributeAsync("href", "/browser/Services/ResultAgentCli");
         }
         finally
         {

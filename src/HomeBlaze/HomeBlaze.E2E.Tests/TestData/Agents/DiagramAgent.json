@@ -1,5 +1,5 @@
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Diagram Agent",
-  "providerPath": "/Providers/DiagramAgentCli"
+  "providerPath": "/Services/DiagramAgentCli"
 }

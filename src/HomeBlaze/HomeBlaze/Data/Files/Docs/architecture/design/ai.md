@@ -126,7 +126,7 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 
 ### Built-in Agents [Implemented]
 
-`LlmAgent` is a sealed `[InterceptorSubject]` and `BackgroundService` that owns triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. It references an `ILlmProvider` subject by `ProviderPath`, a canonical absolute path such as `/Providers/ClaudeCli`. There is no agent framework.
+`LlmAgent` is a sealed `[InterceptorSubject]` and `BackgroundService` that owns triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. It references an `ILlmProvider` subject by `ProviderPath`, a canonical absolute path such as `/Services/ClaudeCli`. There is no agent framework.
 
 **Provider and backend.**
 

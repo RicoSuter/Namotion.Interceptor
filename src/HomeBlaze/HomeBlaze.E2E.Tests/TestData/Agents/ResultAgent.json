@@ -1,5 +1,5 @@
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Result Agent",
-  "providerPath": "/Providers/ResultAgentCli"
+  "providerPath": "/Services/ResultAgentCli"
 }

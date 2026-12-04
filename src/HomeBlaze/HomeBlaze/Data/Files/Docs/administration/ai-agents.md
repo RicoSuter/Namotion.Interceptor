@@ -12,7 +12,7 @@ Built-in AI agents are subjects that watch parts of the graph, run in the backgr
 ## Quick start
 
 1. Install Claude Code for the user HomeBlaze runs as and run `claude` once as that user to log in, see [Setting up the Claude CLI](#setting-up-the-claude-cli).
-2. Create a Claude CLI provider in the subject browser, for example at `Providers/ClaudeCli`, see [Providers](#providers).
+2. Create a Claude CLI provider in the subject browser, for example at `Services/ClaudeCli`, see [Providers](#providers).
 3. Create an agent and choose that provider. The defaults only allow reading tools and start no background runs.
 4. Open the agent's page and ask it something in the chat.
 5. Add `WatchPaths` or a `PollInterval` for background runs, and allow `invoke_operation` so the agent can send notifications.
@@ -21,7 +21,7 @@ Built-in AI agents are subjects that watch parts of the graph, run in the backgr
 
 ## Overview
 
-An agent is a JSON file in the `Files` storage, for example `Files/Agents/EnergyAdvisor.json`, created and edited in the subject browser. It references a provider, a second file such as `Files/Providers/ClaudeCli.json`, that holds the connection to the model. Every agent:
+An agent is a JSON file in the `Files` storage, for example `Files/Agents/EnergyAdvisor.json`, created and edited in the subject browser. It references a provider, a second file such as `Files/Services/ClaudeCli.json`, that holds the connection to the model. Every agent:
 
 - runs **background runs** on a poll interval, when a watched value changes, or on **Run now**,
 - answers **chat** messages on its page,
@@ -103,7 +103,7 @@ The CLI always runs on the subscription login:
 
 ## Providers
 
-Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in a `Providers` folder. The provider is the only place that holds a key or CLI path. Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
+Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in the `Services` folder. The provider is the only place that holds a key or CLI path. Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
 
 ```json
 {
@@ -184,7 +184,7 @@ Create an agent (category AI) in the subject browser and choose its provider. As
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Energy Advisor",
-  "providerPath": "/Providers/ClaudeCli",
+  "providerPath": "/Services/ClaudeCli",
   "instructions": "You watch the PV system, battery and wallbox. Send me a notification when the battery stays below 10 % for more than an hour.",
   "model": "opus",
   "backgroundModel": "haiku",
@@ -199,7 +199,7 @@ Create an agent (category AI) in the subject browser and choose its provider. As
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Temperature Monitor",
-  "providerPath": "/Providers/Anthropic",
+  "providerPath": "/Services/Anthropic",
   "instructions": "You monitor the temperature sensors and tell me when a reading exceeds 80 °C.",
   "watchPaths": ["/Sensors"],
   "minRunInterval": "00:05:00"
@@ -208,8 +208,8 @@ Create an agent (category AI) in the subject browser and choose its provider. As
 
 ### Provider path
 
-- `ProviderPath` is the absolute path of the provider, such as `/Providers/ClaudeCli` for the file `Providers/ClaudeCli.json`. The edit form offers the providers to choose from.
-- **Renaming or moving a provider is not followed.** The agent's turns fail with "No provider at /Providers/ClaudeCli." and back off until you set its path again. A provider that loads later or is renamed back at the old path is picked up by the next retry.
+- `ProviderPath` is the absolute path of the provider, such as `/Services/ClaudeCli` for the file `Services/ClaudeCli.json`. The edit form offers the providers to choose from.
+- **Renaming or moving a provider is not followed.** The agent's turns fail with "No provider at /Services/ClaudeCli." and back off until you set its path again. A provider that loads later or is renamed back at the old path is picked up by the next retry.
 - **An empty path** fails with "Set the provider of the agent." and pauses until you save the configuration. An agent can be saved without a provider, so you can create the provider afterwards.
 - **Switching providers**: change `ProviderPath` and the next turn runs on the new one. Between providers of the same session kind, the Anthropic and OpenAI providers, the chat continues. Switching to or from the Claude CLI provider starts a new conversation, with a "Provider changed" divider when there was one, and clears the shown subscription usage; memory, timeline and run count stay. Model ids may not exist on the other provider, so check `Model` and `BackgroundModel` of the agent.
 
@@ -244,13 +244,13 @@ An Anthropic agent before:
 }
 ```
 
-After, as the agent at the same path plus a new file `Providers/Anthropic.json`:
+After, as the agent at the same path plus a new file `Services/Anthropic.json`:
 
 ```json
 {
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Temperature Monitor",
-  "providerPath": "/Providers/Anthropic",
+  "providerPath": "/Services/Anthropic",
   "instructions": "You monitor the temperature sensors.",
   "model": "claude-sonnet-5",
   "watchPaths": ["/Sensors"]
