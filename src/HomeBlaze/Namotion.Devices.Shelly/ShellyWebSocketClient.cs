@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -224,11 +225,22 @@ internal sealed class ShellyWebSocketClient
                 entry.TryGetProperty("event", out var eventName) && eventName.ValueKind == JsonValueKind.String &&
                 eventName.ValueEquals(ShellyDevice.BluetoothEventName) &&
                 entry.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String &&
-                component.GetString()!.StartsWith("script:", StringComparison.Ordinal) &&
+                IsScriptComponent(component) &&
                 entry.TryGetProperty("data", out var data))
             {
                 _device.ReceiveBluetoothEvent(data);
             }
         }
+    }
+
+    private static bool IsScriptComponent(JsonElement component)
+    {
+        // The raw value includes the opening quote. Compared without allocating a string; only an escaped character, which a
+        // device does not send, needs the unescaped value.
+        var rawValue = JsonMarshal.GetRawUtf8Value(component);
+        if (rawValue.StartsWith("\"script:"u8))
+            return true;
+
+        return rawValue.Contains((byte)'\\') && component.GetString()!.StartsWith("script:", StringComparison.Ordinal);
     }
 }

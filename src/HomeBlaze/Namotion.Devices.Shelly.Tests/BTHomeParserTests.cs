@@ -316,4 +316,39 @@ public class BTHomeParserTests
         Assert.Equal(BTHomeParseStatus.Parsed, status);
         Assert.Equal(Enumerable.Range(0, 50).Select(index => (byte)index), packet.ButtonEvents);
     }
+
+    [Theory]
+    [InlineData("4400013A01", true)]
+    [InlineData("4002CA093A01", true)]
+    [InlineData("4053023A3A3A01", true)]
+    [InlineData("440001016402CA09", false)]
+    [InlineData("4053023A3A", false)]
+    [InlineData("40FF3A01", false)]
+    [InlineData("403A", false)]
+    [InlineData("4511223344556677889900AABB", false)]
+    [InlineData("203A01", false)]
+    [InlineData("", false)]
+    public void WhenCheckingForAButtonObject_ThenOnlyAnUnencryptedVersion2ObjectCounts(string serviceDataHex, bool expected)
+    {
+        // Act
+        var containsButton = BTHomeParser.ContainsButtonObject(Convert.FromHexString(serviceDataHex));
+
+        // Assert
+        Assert.Equal(expected, containsButton);
+    }
+
+    [Theory]
+    [InlineData("4511223344556677889900AABB", true)]
+    [InlineData("41", true)]
+    [InlineData("4400013A01", false)]
+    [InlineData("2111223344556677889900AABB", false)]
+    [InlineData("", false)]
+    public void WhenCheckingForEncryption_ThenOnlyAVersion2PacketWithTheFlagCounts(string serviceDataHex, bool expected)
+    {
+        // Act
+        var isEncrypted = BTHomeParser.IsEncrypted(Convert.FromHexString(serviceDataHex));
+
+        // Assert
+        Assert.Equal(expected, isEncrypted);
+    }
 }

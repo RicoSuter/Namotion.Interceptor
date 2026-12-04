@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -209,5 +210,93 @@ public class ShellyDeviceBluetoothTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => new ShellyBluetoothAdvertisement("7C:C6", -60, null, Array.Empty<byte>(), gateway, _time.GetUtcNow()));
+    }
+
+    [Fact]
+    public void WhenADeliveryFailsAgainAfterASuccessfulOne_ThenTheNewFailureIsAWarningAgain()
+    {
+        // Arrange
+        var gateway = CreateGateway();
+        var isFailing = true;
+        using var subscription = gateway.Subscribe(_ =>
+        {
+            if (isFailing)
+                throw new InvalidOperationException("Subscriber failed");
+        });
+
+        // Act
+        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        isFailing = false;
+        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+        isFailing = true;
+        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(3, 0x3A, 0x01)));
+
+        // Assert
+        Assert.Equal(2, _logger.Entries.Count(entry => entry.Level == LogLevel.Warning));
+        Assert.DoesNotContain(_logger.Entries, entry => entry.Level == LogLevel.Debug);
+    }
+
+    [Theory]
+    [InlineData("""{ "method": "NotifyEvent", "params": [ 1 ] }""")]
+    [InlineData("""{ "method": "NotifyEvent", "params": { "events": { "component": "script:1" } } }""")]
+    [InlineData("""{ "method": "NotifyEvent", "params": { "events": [ 1, "script:1", null, [ ] ] } }""")]
+    [InlineData("""{ "method": "NotifyEvent", "params": { "events": [ { "component": 1, "event": "homeblaze_bthome", "data": { } } ] } }""")]
+    [InlineData("""{ "method": "NotifyEvent", "params": { "events": [ { "component": "script:1", "event": 1, "data": { } } ] } }""")]
+    [InlineData("""{ "method": 7, "params": { "events": [ ] } }""")]
+    public void WhenTheEventEnvelopeIsMalformed_ThenNothingIsDeliveredOrLoggedAsAWarning(string message)
+    {
+        // Arrange
+        var gateway = CreateGateway();
+        var advertisements = new List<ShellyBluetoothAdvertisement>();
+        using var subscription = gateway.Subscribe(advertisements.Add);
+
+        // Act
+        var response = new ShellyWebSocketClient(gateway, _logger).HandleMessage(Encoding.UTF8.GetBytes(message));
+
+        // Assert
+        Assert.Null(response);
+        Assert.Empty(advertisements);
+        Assert.DoesNotContain(_logger.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public void WhenANotificationMixesRelayAndOtherEvents_ThenOnlyTheRelayEventsAreDelivered()
+    {
+        // Arrange
+        var gateway = CreateGateway();
+        var advertisements = new List<ShellyBluetoothAdvertisement>();
+        using var subscription = gateway.Subscribe(advertisements.Add);
+
+        // Act
+        Send(gateway, ShellyBluetoothEvents.NotificationWithEvents(
+            ShellyBluetoothEvents.Event(ShellyBluetoothEvents.Data("7C:C6:B6:12:34:01", BTHomeTestPackets.Plain(1, 0x3A, 0x01)), component: "script:3"),
+            ShellyBluetoothEvents.Event(new JsonObject { ["state"] = true }, component: "input:0", eventName: "single_push"),
+            ShellyBluetoothEvents.Event(ShellyBluetoothEvents.Data("7C:C6:B6:12:34:02", BTHomeTestPackets.Plain(1, 0x3A, 0x01)), component: "ble"),
+            ShellyBluetoothEvents.Event(ShellyBluetoothEvents.Data("7C:C6:B6:12:34:03", BTHomeTestPackets.Plain(1, 0x3A, 0x01)), component: "script:1", eventName: "other"),
+            ShellyBluetoothEvents.Event(ShellyBluetoothEvents.Data("7C:C6:B6:12:34:04", BTHomeTestPackets.Plain(1, 0x3A, 0x01)), component: "script:5")));
+
+        // Assert
+        Assert.Equal(["7C:C6:B6:12:34:01", "7C:C6:B6:12:34:04"], advertisements.Select(advertisement => advertisement.MacAddress));
+    }
+
+    [Theory]
+    [InlineData("""\u0073cript:3""", true)]
+    [InlineData("""script\u003A3""", true)]
+    [InlineData("""\u0073crip""", false)]
+    [InlineData("""scrip\u0074""", false)]
+    public void WhenTheComponentIsJsonEscaped_ThenItIsReadAsItsUnescapedValue(string escapedComponent, bool isDelivered)
+    {
+        // Arrange
+        var gateway = CreateGateway();
+        var advertisements = new List<ShellyBluetoothAdvertisement>();
+        using var subscription = gateway.Subscribe(advertisements.Add);
+        var data = ShellyBluetoothEvents.Data(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)).ToJsonString();
+        var message = $$"""{ "method": "NotifyEvent", "params": { "events": [ { "component": "{{escapedComponent}}", "event": "homeblaze_bthome", "data": {{data}} } ] } }""";
+
+        // Act
+        Send(gateway, Encoding.UTF8.GetBytes(message));
+
+        // Assert
+        Assert.Equal(isDelivered ? 1 : 0, advertisements.Count);
     }
 }

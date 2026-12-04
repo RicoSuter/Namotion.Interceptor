@@ -14,8 +14,11 @@ internal sealed class ShellyRecentBluetoothDevices
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
     /// <summary>Records a broadcast and drops the entries older than <see cref="MaximumAge"/> and beyond <see cref="MaximumCount"/>.</summary>
-    public void Record(ShellyBluetoothAdvertisement advertisement, bool isEncrypted, bool hasButton)
+    public void Record(ShellyBluetoothAdvertisement advertisement)
     {
+        var serviceData = advertisement.ServiceData.Span;
+        var isEncrypted = BTHomeParser.IsEncrypted(serviceData);
+
         lock (_lock)
         {
             if (!_entries.TryGetValue(advertisement.MacAddress, out var entry))
@@ -27,7 +30,7 @@ internal sealed class ShellyRecentBluetoothDevices
             entry.Name = advertisement.Name ?? entry.Name;
             entry.SignalStrength = advertisement.SignalStrength;
             entry.IsEncrypted = isEncrypted;
-            entry.HasButton |= hasButton;
+            entry.HasButton = entry.HasButton || BTHomeParser.ContainsButtonObject(serviceData);
             entry.LastHeard = advertisement.ReceivedAt;
 
             Prune(advertisement.ReceivedAt);

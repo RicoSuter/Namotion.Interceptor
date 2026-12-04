@@ -26,7 +26,21 @@ internal static class ShellyBluetoothEvents
     }
 
     /// <summary>Returns a <c>NotifyEvent</c> message with one event, as UTF-8 JSON.</summary>
-    public static byte[] Notification(JsonNode data, string component = "script:7", string eventName = ShellyDevice.BluetoothEventName)
+    public static byte[] Notification(JsonNode data, string component = "script:7", string eventName = ShellyDevice.BluetoothEventName) =>
+        NotificationWithEvents(Event(data, component, eventName));
+
+    /// <summary>Returns one entry of the <c>events</c> array of a <c>NotifyEvent</c> message.</summary>
+    public static JsonObject Event(JsonNode data, string component = "script:7", string eventName = ShellyDevice.BluetoothEventName) => new()
+    {
+        ["component"] = component,
+        ["id"] = 7,
+        ["event"] = eventName,
+        ["data"] = data,
+        ["ts"] = 1733300000.12
+    };
+
+    /// <summary>Returns a <c>NotifyEvent</c> message with the given events, as UTF-8 JSON.</summary>
+    public static byte[] NotificationWithEvents(params JsonObject[] events)
     {
         var message = new JsonObject
         {
@@ -36,14 +50,7 @@ internal static class ShellyBluetoothEvents
             ["params"] = new JsonObject
             {
                 ["ts"] = 1733300000.12,
-                ["events"] = new JsonArray(new JsonObject
-                {
-                    ["component"] = component,
-                    ["id"] = 7,
-                    ["event"] = eventName,
-                    ["data"] = data,
-                    ["ts"] = 1733300000.12
-                })
+                ["events"] = new JsonArray(events)
             }
         };
 

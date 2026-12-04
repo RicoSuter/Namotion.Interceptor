@@ -52,7 +52,7 @@ public partial class ShellyDevice : BackgroundService,
     private readonly Lock _advertisementObserversLock = new();
     private IObserver<ShellyBluetoothAdvertisement>[] _advertisementObservers = [];
 
-    // WebSocket thread only.
+    // The WebSocket receive loop only; ExecuteAsync runs one at a time.
     private bool _isBluetoothDeliveryFailing;
 
     private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
@@ -271,7 +271,8 @@ public partial class ShellyDevice : BackgroundService,
 
     /// <summary>
     /// Subscribes to every Bluetooth broadcast that this device relays, published on the thread of its WebSocket. An
-    /// observer must not block. An observer that throws does not keep the broadcast from the others.
+    /// observer must not block. An observer that throws does not keep the broadcast from the others. The sequence never
+    /// completes. A broadcast that is being delivered while the subscription is disposed may still arrive once.
     /// </summary>
     public IDisposable Subscribe(IObserver<ShellyBluetoothAdvertisement> observer)
     {
@@ -306,11 +307,13 @@ public partial class ShellyDevice : BackgroundService,
     {
         if (!TryReadBluetoothAdvertisement(data, out var advertisement))
         {
-            _logger.LogDebug("Shelly device {HostAddress} sent a malformed Bluetooth event: {Data}", HostAddress, data.GetRawText());
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Shelly device {HostAddress} sent a malformed Bluetooth event: {Data}", HostAddress, data.GetRawText());
+
             return;
         }
 
-        RecordBluetoothDevice(advertisement);
+        _recentBluetoothDevices.Record(advertisement);
         DeliverBluetoothAdvertisement(advertisement);
     }
 
@@ -342,18 +345,6 @@ public partial class ShellyDevice : BackgroundService,
         return true;
     }
 
-    private void RecordBluetoothDevice(ShellyBluetoothAdvertisement advertisement)
-    {
-        var serviceData = advertisement.ServiceData.Span;
-        var isVersion2 = !serviceData.IsEmpty && BTHomeParser.GetVersion(serviceData[0]) == 2;
-        var isEncrypted = isVersion2 && (serviceData[0] & BTHomeParser.EncryptionFlag) != 0;
-        var hasButton = isVersion2 && !isEncrypted &&
-            BTHomeParser.TryParse(serviceData, default, null, out var packet) == BTHomeParseStatus.Parsed &&
-            packet.ButtonEvents.Length > 0;
-
-        _recentBluetoothDevices.Record(advertisement, isEncrypted, hasButton);
-    }
-
     private void DeliverBluetoothAdvertisement(ShellyBluetoothAdvertisement advertisement)
     {
         Exception? failure = null;
@@ -372,7 +363,8 @@ public partial class ShellyDevice : BackgroundService,
         ReportBluetoothDelivery(advertisement, failure);
     }
 
-    // WebSocket thread only. Only the first failure of a streak is a warning, so a broken receiver does not log one per broadcast.
+    // The WebSocket receive loop only; ExecuteAsync runs one at a time. Only the first failure of a streak is a warning, so a
+    // broken receiver does not log one per broadcast.
     private void ReportBluetoothDelivery(ShellyBluetoothAdvertisement advertisement, Exception? failure)
     {
         if (failure is null)

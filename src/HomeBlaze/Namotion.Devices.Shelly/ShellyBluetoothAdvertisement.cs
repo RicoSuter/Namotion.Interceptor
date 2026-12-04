@@ -3,7 +3,8 @@ namespace Namotion.Devices.Shelly;
 /// <summary>
 /// A Bluetooth LE broadcast with BTHome service data that a Shelly device relayed to HomeBlaze.
 /// </summary>
-// A class rather than a record: record equality would compare ServiceData by reference.
+// A class rather than a record: record equality would compare ServiceData by reference. Deliberately not an IEvent, so
+// that per-broadcast traffic is not offered as an automation event.
 public sealed class ShellyBluetoothAdvertisement
 {
     /// <summary>

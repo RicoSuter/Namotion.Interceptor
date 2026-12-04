@@ -117,6 +117,32 @@ internal static class BTHomeParser
         }
     }
 
+    /// <summary>Gets whether service data is BTHome v2 with the encryption flag set.</summary>
+    /// <param name="serviceData">The service data, device information byte first.</param>
+    public static bool IsEncrypted(ReadOnlySpan<byte> serviceData) =>
+        !serviceData.IsEmpty && GetVersion(serviceData[0]) == SupportedVersion && (serviceData[0] & EncryptionFlag) != 0;
+
+    /// <summary>
+    /// Gets whether unencrypted BTHome v2 service data has a button object, without allocating. Encrypted data, another
+    /// version and a button object after an unknown or truncated object count as none.
+    /// </summary>
+    /// <param name="serviceData">The service data, device information byte first.</param>
+    public static bool ContainsButtonObject(ReadOnlySpan<byte> serviceData)
+    {
+        if (serviceData.IsEmpty || GetVersion(serviceData[0]) != SupportedVersion || (serviceData[0] & EncryptionFlag) != 0)
+            return false;
+
+        var objects = serviceData[1..];
+        var offset = 0;
+        while (TryReadObject(objects, ref offset, out var objectId, out _))
+        {
+            if (objectId == ButtonObjectId)
+                return true;
+        }
+
+        return false;
+    }
+
     private static BTHomePacket ParseObjects(byte deviceInformation, ReadOnlySpan<byte> objects, uint? counter)
     {
         byte? packetId = null;
@@ -125,40 +151,20 @@ internal static class BTHomeParser
         var buttonEventCount = 0;
 
         var offset = 0;
-        while (offset < objects.Length)
+        while (TryReadObject(objects, ref offset, out var objectId, out var dataOffset))
         {
-            var objectId = objects[offset++];
-            int length;
-            if (objectId is TextObjectId or RawObjectId)
-            {
-                if (offset >= objects.Length)
-                    break;
-
-                length = 1 + objects[offset];
-            }
-            else if (!TryGetFixedLength(objectId, out length))
-            {
-                // The length of an unknown object is unknown, so nothing after it can be read.
-                break;
-            }
-
-            if (offset + length > objects.Length)
-                break;
-
             switch (objectId)
             {
                 case PacketIdObjectId:
-                    packetId = objects[offset];
+                    packetId = objects[dataOffset];
                     break;
                 case BatteryObjectId:
-                    batteryPercent = objects[offset];
+                    batteryPercent = objects[dataOffset];
                     break;
                 case ButtonObjectId:
-                    buttonEvents[buttonEventCount++] = objects[offset];
+                    buttonEvents[buttonEventCount++] = objects[dataOffset];
                     break;
             }
-
-            offset += length;
         }
 
         return new BTHomePacket(
@@ -167,6 +173,41 @@ internal static class BTHomeParser
             counter,
             batteryPercent,
             buttonEventCount == 0 ? [] : buttonEvents[..buttonEventCount].ToArray());
+    }
+
+    /// <summary>
+    /// Reads the object at <paramref name="offset"/> and moves the offset past it.
+    /// </summary>
+    /// <returns>False at the end, or at an unknown or truncated object, whose length is unknown, so nothing after it can be read.</returns>
+    private static bool TryReadObject(ReadOnlySpan<byte> objects, ref int offset, out byte objectId, out int dataOffset)
+    {
+        objectId = 0;
+        dataOffset = 0;
+        if (offset >= objects.Length)
+            return false;
+
+        var id = objects[offset];
+        var position = offset + 1;
+        int length;
+        if (id is TextObjectId or RawObjectId)
+        {
+            if (position >= objects.Length)
+                return false;
+
+            length = 1 + objects[position];
+        }
+        else if (!TryGetFixedLength(id, out length))
+        {
+            return false;
+        }
+
+        if (position + length > objects.Length)
+            return false;
+
+        objectId = id;
+        dataOffset = position;
+        offset = position + length;
+        return true;
     }
 
     private static bool TryGetFixedLength(byte objectId, out int length)
