@@ -317,9 +317,10 @@ public class ThreadBorderRouterTests
     [InlineData(false, "refused")]
     public async Task WhenTheBorderRouterIsUnreachable_ThenTheHintNamesTheFirmwareWithoutClaimingToKnow(bool useMissingSocket, string reason)
     {
-        // Arrange: a socket path that exists on every system's temporary folder, or a closed port
+        // Arrange: a missing socket in the temporary folder, whose name stays short because macOS limits socket paths to
+        // 104 bytes and its temporary folder is long; or a closed port
         var url = useMissingSocket
-            ? MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"no-such-border-router-{Guid.NewGuid():N}.sock")).ToString()
+            ? MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"nobr-{Guid.NewGuid():N}"[..13] + ".sock")).ToString()
             : "http://127.0.0.1:1";
 
         // Act

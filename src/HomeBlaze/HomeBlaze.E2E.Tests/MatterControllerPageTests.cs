@@ -233,7 +233,7 @@ public class MatterControllerPageTests
     {
         // Arrange
         await using var server = await StartServerAsync([]);
-        var missingSocket = MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"no-such-border-router-{Guid.NewGuid():N}.sock"));
+        var missingSocket = MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"nobr-{Guid.NewGuid():N}"[..13] + ".sock"));
         var (name, controller) = await AddControllerAsync(server, missingSocket.ToString());
         try
         {
