@@ -55,18 +55,15 @@ public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconPro
     [State("History token budget", Position = 4)]
     public partial int HistoryTokenBudget { get; set; }
 
-    /// <summary>
-    /// The number of agents that hold a session on the provider: those that ran a turn on it since they started, until
-    /// they stop or run a turn on another provider.
-    /// </summary>
+    /// <summary>The number of agents that hold a backend from the provider, see <see cref="LlmProviderActivity"/>.</summary>
     [State("Agents with a session", Position = 10)]
     public partial int ActiveAgentCount { get; private set; }
 
-    /// <summary>The input tokens, including cache reads and writes, of the model calls of all agents since the provider was created.</summary>
+    /// <summary>The input tokens of the model calls on the provider since it was created, see <see cref="LlmProviderActivity.RecordUsage"/>.</summary>
     [State("Input tokens (since start)", IsCumulative = true, Position = 11)]
     public partial long InputTokenCount { get; private set; }
 
-    /// <summary>The output tokens of the model calls of all agents since the provider was created.</summary>
+    /// <summary>The output tokens of the model calls on the provider since it was created.</summary>
     [State("Output tokens (since start)", IsCumulative = true, Position = 12)]
     public partial long OutputTokenCount { get; private set; }
 
@@ -97,7 +94,7 @@ public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconPro
         return Task.CompletedTask;
     }
 
-    /// <summary>Adds the tokens of a model call of one of its backends to the counters.</summary>
+    /// <inheritdoc cref="LlmProviderActivity.RecordUsage"/>
     internal void RecordUsage(AgentUsage? usage) => _activity.RecordUsage(usage);
 
     /// <inheritdoc />
