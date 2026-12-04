@@ -288,6 +288,8 @@ public partial class ShellyDevice : BackgroundService,
     /// </summary>
     internal void UpdateScriptSubjects()
     {
+        // Runs only on the ExecuteAsync loop, which also runs the synchronization, so a subject never changes while a
+        // synchronization runs. A caller on another thread would let a finishing sync mark a changed script as synchronized.
         lock (_updateLock)
         {
             foreach (var managedScript in _managedScripts)
@@ -705,38 +707,39 @@ public partial class ShellyDevice : BackgroundService,
 
         // A connection only starts with a host address.
         var rpc = new ShellyRpcClient(client, authentication.HostAddress!);
-        IReadOnlyList<ShellyDeviceScript>? scripts;
+        IReadOnlyList<ShellyDeviceScript>? scripts = null;
+        Exception? failure = null;
         try
         {
             scripts = await ShellyScriptSynchronizer.ListAsync(rpc, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            foreach (var (managedScript, subject) in installs)
-            {
-                lock (_updateLock)
-                {
-                    subject.ApplySyncFailure(exception.Message);
-                }
-
-                OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
-            }
-
-            foreach (var managedScript in removals)
-                OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: false);
-
-            return;
+            failure = exception;
         }
 
+        // After a failed list or a transport failure, the remaining scripts fail without a request, so an unreachable
+        // device costs one timeout per sync and not one per script.
         // Removals run last: the scripts are listed once, so an install after a removal would read a deleted script.
         foreach (var (managedScript, subject) in installs)
-            await InstallScriptAsync(rpc, managedScript, subject, scripts, cancellationToken);
+        {
+            if (failure is null)
+                failure = await InstallScriptAsync(rpc, managedScript, subject, scripts, cancellationToken);
+            else
+                OnInstallFailed(managedScript, subject, failure);
+        }
 
         foreach (var managedScript in removals)
-            await RemoveScriptAsync(rpc, managedScript, scripts, cancellationToken);
+        {
+            if (failure is null)
+                failure = await RemoveScriptAsync(rpc, managedScript, scripts, cancellationToken);
+            else
+                OnScriptSynchronizationFailed(managedScript, failure, failure.Message, isInstalling: false);
+        }
     }
 
-    private async Task InstallScriptAsync(
+    /// <returns>The exception of a transport failure, or null.</returns>
+    private async Task<Exception?> InstallScriptAsync(
         ShellyRpcClient rpc, ManagedScript managedScript, ShellyScript subject, IReadOnlyList<ShellyDeviceScript>? scripts,
         CancellationToken cancellationToken)
     {
@@ -753,25 +756,21 @@ public partial class ShellyDevice : BackgroundService,
             }
 
             if (result.State == ShellyScriptState.Failed)
-            {
                 OnScriptSynchronizationFailed(managedScript, null, result.Message, isInstalling: true);
-                return;
-            }
+            else
+                managedScript.IsFailing = false;
 
-            managedScript.IsFailing = false;
+            return null;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            lock (_updateLock)
-            {
-                subject.ApplySyncFailure(exception.Message);
-            }
-
-            OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
+            OnInstallFailed(managedScript, subject, exception);
+            return IsTransportFailure(exception) ? exception : null;
         }
     }
 
-    private async Task RemoveScriptAsync(
+    /// <returns>The exception of a transport failure, or null.</returns>
+    private async Task<Exception?> RemoveScriptAsync(
         ShellyRpcClient rpc, ManagedScript managedScript, IReadOnlyList<ShellyDeviceScript>? scripts, CancellationToken cancellationToken)
     {
         try
@@ -783,11 +782,27 @@ public partial class ShellyDevice : BackgroundService,
             }
 
             managedScript.IsFailing = false;
+            return null;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: false);
+            return IsTransportFailure(exception) ? exception : null;
         }
+    }
+
+    // The caller's filter already excludes a canceled stopping token, so a cancellation here is an HttpClient timeout.
+    private static bool IsTransportFailure(Exception exception) =>
+        exception is HttpRequestException or OperationCanceledException;
+
+    private void OnInstallFailed(ManagedScript managedScript, ShellyScript subject, Exception exception)
+    {
+        lock (_updateLock)
+        {
+            subject.ApplySyncFailure(exception.Message);
+        }
+
+        OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
     }
 
     private void OnScriptSynchronizationFailed(ManagedScript managedScript, Exception? exception, string? message, bool isInstalling)

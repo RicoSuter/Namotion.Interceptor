@@ -6,7 +6,8 @@
 let BTHOME_SERVICE = "fcd2";
 let EVENT_NAME = "homeblaze_bthome";
 
-// The Shelly documentation names the scanner functions in upper camel case, newer firmware in lower camel case.
+// The current Shelly documentation names the scanner functions in lower camel case (start, subscribe, isRunning);
+// older firmware and examples use upper camel case, hence the fallback.
 function subscribeScanner(callback) {
   if (typeof BLE.Scanner.subscribe === "function") {
     BLE.Scanner.subscribe(callback);
@@ -33,7 +34,8 @@ function startScan() {
 
 function onScan(event, result) {
   if (event === BLE.Scanner.SCAN_STOP) {
-    startScan();
+    // Delayed, so a scan that keeps stopping does not restart in a tight loop.
+    Timer.set(1000, false, startScan);
     return;
   }
 
