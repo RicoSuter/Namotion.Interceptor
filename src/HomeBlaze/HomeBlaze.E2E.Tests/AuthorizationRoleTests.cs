@@ -244,6 +244,10 @@ public class AuthorizationRoleTests
                 agent.Roles = originalRoles;
                 await File.WriteAllTextAsync(agentFilePath, originalAgentFile);
 
+                // Applied now: the pass the write asked for runs up to seconds later, in a later test, and gives the
+                // agent the configuration of its file again, such as the CLI path a chat test pointed it at.
+                await _fixture.ReconcileStorageAsync();
+
                 // Refused while an agent names the role, so after the agent got its roles back.
                 foreach (var name in new[] { RoleName, RenamedRoleName })
                 {
