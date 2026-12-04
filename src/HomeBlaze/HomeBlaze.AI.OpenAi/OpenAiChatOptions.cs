@@ -1,7 +1,8 @@
+using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 
-namespace HomeBlaze.AI.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi;
 
 /// <summary>
 /// Builds the chat options of an <see cref="OpenAiBackend"/>.

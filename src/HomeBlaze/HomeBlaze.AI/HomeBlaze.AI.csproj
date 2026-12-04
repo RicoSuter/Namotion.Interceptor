@@ -4,6 +4,7 @@
         <InternalsVisibleTo Include="HomeBlaze.AI.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.AI.ClaudeCli.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.AI.Anthropic.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.AI.OpenAi.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
     </ItemGroup>
 
@@ -14,7 +15,6 @@
     <ItemGroup>
         <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
         <PackageReference Include="Microsoft.Extensions.AI" />
-        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
         <PackageReference Include="ModelContextProtocol.AspNetCore" />
     </ItemGroup>
 

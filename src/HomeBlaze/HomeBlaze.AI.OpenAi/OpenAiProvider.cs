@@ -1,9 +1,10 @@
+using HomeBlaze.AI.Agents;
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.AI.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi;
 
 /// <summary>
 /// A connection to an OpenAI-compatible API, such as OpenAI, Azure AI Foundry or a local server.

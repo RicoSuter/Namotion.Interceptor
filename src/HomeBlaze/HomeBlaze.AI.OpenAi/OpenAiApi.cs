@@ -1,4 +1,4 @@
-namespace HomeBlaze.AI.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi;
 
 /// <summary>
 /// The API an <see cref="OpenAiBackend"/> calls.

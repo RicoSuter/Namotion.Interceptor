@@ -1,9 +1,8 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.OpenAi;
 using Microsoft.Extensions.AI;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi.Tests;
 
 public class OpenAiChatOptionsTests
 {

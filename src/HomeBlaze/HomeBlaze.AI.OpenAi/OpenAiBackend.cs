@@ -1,10 +1,11 @@
+using HomeBlaze.AI.Agents;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Mcp;
 using OpenAI;
 
-namespace HomeBlaze.AI.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi;
 
 /// <summary>
 /// The session of one agent with an OpenAI-compatible API; it reads its settings from the provider at each turn.

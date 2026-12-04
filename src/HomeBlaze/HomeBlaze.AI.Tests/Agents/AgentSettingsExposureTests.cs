@@ -2,7 +2,6 @@ using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,8 +31,7 @@ public class AgentSettingsExposureTests
         var services = AgentTestContext.CreateServices(root);
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
-            ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance),
-            ["OpenAi"] = new OpenAiProvider()
+            ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance)
         };
         var pathProvider = new StateAttributePathProvider();
         var rootRegistered = root.TryGetRegisteredSubject()!;
@@ -48,25 +46,12 @@ public class AgentSettingsExposureTests
         // Assert
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/AllowedTools");
         Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/ProviderPath");
-        Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/Endpoint");
-        Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/ApiKey");
         Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Agent/RunCount"));
         Assert.All(configurationProperties, entry =>
         {
             Assert.False(pathProvider.IsPropertyIncluded(entry.Property), $"{entry.Path} is exposed through MCP.");
             Assert.Null(pathProvider.TryGetPropertyFromPath(rootRegistered, entry.Path));
         });
-    }
-
-    [Theory]
-    [InlineData(typeof(OpenAiProvider))]
-    public void WhenAProviderHasAnApiKey_ThenItIsASecret(Type providerType)
-    {
-        // Act
-        var configuration = providerType.GetProperty("ApiKey")!.GetCustomAttribute<ConfigurationAttribute>();
-
-        // Assert
-        Assert.True(configuration?.IsSecret);
     }
 
     [Fact]

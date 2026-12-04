@@ -171,6 +171,7 @@ typeProvider
     .AddAssembly(typeof(LlmAgent).Assembly)                                                 // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                 // HomeBlaze.AI.ClaudeCli
     .AddAssembly(typeof(HomeBlaze.AI.Anthropic.AnthropicProvider).Assembly)                 // HomeBlaze.AI.Anthropic
+    .AddAssembly(typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly)                       // HomeBlaze.AI.OpenAi
     .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly);                           // HomeBlaze.AI.Blazor
 
 // Register HomeBlaze.Plugins subject types

@@ -1,9 +1,8 @@
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.OpenAi;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace HomeBlaze.AI.Tests.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi.Tests;
 
 /// <summary>
 /// Runs one turn against a real OpenAI-compatible endpoint, which may spend a small amount of API credits.

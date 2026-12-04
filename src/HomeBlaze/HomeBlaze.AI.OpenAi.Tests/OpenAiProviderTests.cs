@@ -3,13 +3,12 @@ using System.Net;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.OpenAi;
 using Microsoft.Extensions.AI;
 using Namotion.Interceptor.Testing;
 using OpenAI;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi.Tests;
 
 // A plain subclass: no intercepted properties of its own.
 public class TestableOpenAiProvider : OpenAiProvider

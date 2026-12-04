@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi.Tests;
 
 /// <summary>A request the OpenAI client sent, with its URL, Authorization header and body.</summary>
 internal sealed record OpenAiCapturedRequest(Uri? RequestUri, string? Authorization, string Body);

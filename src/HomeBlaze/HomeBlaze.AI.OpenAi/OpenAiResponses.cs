@@ -7,7 +7,7 @@ using Microsoft.Extensions.AI;
 using OpenAI;
 using OpenAI.Responses;
 
-namespace HomeBlaze.AI.Agents.OpenAi;
+namespace HomeBlaze.AI.OpenAi;
 
 /// <summary>
 /// The Responses API parts of an <see cref="OpenAiBackend"/>.
