@@ -1,14 +1,9 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
-using HomeBlaze.Services.Lifecycle;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.AI.OpenAi.Tests;
 
@@ -18,15 +13,7 @@ public class OpenAiProviderSettingsTests
     public void WhenTheProviderIsInTheGraph_ThenTheApiKeyIsAConfigurationPropertyHiddenFromMcp()
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        var root = new AgentTestRoot(context);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["OpenAi"] = new OpenAiProvider() };
+        var root = AgentTestContext.CreateRoot("OpenAi", new OpenAiProvider());
         var pathProvider = new StateAttributePathProvider();
         var registeredRoot = root.TryGetRegisteredSubject()!;
 
@@ -48,15 +35,7 @@ public class OpenAiProviderSettingsTests
     public void WhenTheProviderIsInTheGraph_ThenOnlyItsNonSecretSettingsAndCountersAreState()
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        var root = new AgentTestRoot(context);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["OpenAi"] = new OpenAiProvider() };
+        var root = AgentTestContext.CreateRoot("OpenAi", new OpenAiProvider());
 
         // Act
         var stateProperties = root.Children["OpenAi"].TryGetRegisteredSubject()!.Properties
@@ -77,6 +56,5 @@ public class OpenAiProviderSettingsTests
             nameof(OpenAiProvider.OutputTokenCount)
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), stateProperties);
-        Assert.DoesNotContain(stateProperties, name => name is nameof(OpenAiProvider.ApiKey) or nameof(OpenAiProvider.Endpoint));
     }
 }

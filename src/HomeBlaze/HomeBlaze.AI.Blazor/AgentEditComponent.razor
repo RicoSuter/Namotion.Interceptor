@@ -9,7 +9,6 @@
 @if (Agent is not null)
 {
     <MudForm>
-        @* The fixed height keeps the dialog from resizing between tabs; the panels scroll instead. *@
         <div class="agent-edit">
             <MudTabs Elevation="0" KeepPanelsAlive="true" MinimumTabWidth="0" Class="agent-edit-tabs" TabPanelsClass="agent-edit-panels">
                 @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@

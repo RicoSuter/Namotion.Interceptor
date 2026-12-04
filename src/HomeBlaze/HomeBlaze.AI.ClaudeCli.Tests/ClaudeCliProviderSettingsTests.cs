@@ -1,12 +1,7 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
-using HomeBlaze.Services.Lifecycle;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.AI.ClaudeCli.Tests;
 
@@ -16,15 +11,7 @@ public class ClaudeCliProviderSettingsTests
     public void WhenTheProviderIsInTheGraph_ThenTheCliPathIsAConfigurationPropertyHiddenFromMcp()
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        var root = new AgentTestRoot(context);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["Cli"] = new ClaudeCliProvider() };
+        var root = AgentTestContext.CreateRoot("Cli", new ClaudeCliProvider());
         var pathProvider = new StateAttributePathProvider();
         var registeredRoot = root.TryGetRegisteredSubject()!;
 
@@ -42,15 +29,7 @@ public class ClaudeCliProviderSettingsTests
     public void WhenTheProviderIsInTheGraph_ThenOnlyItsNonSecretSettingsAndCountersAreState()
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-        var root = new AgentTestRoot(context);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["Cli"] = new ClaudeCliProvider() };
+        var root = AgentTestContext.CreateRoot("Cli", new ClaudeCliProvider());
 
         // Act
         var stateProperties = root.Children["Cli"].TryGetRegisteredSubject()!.Properties
@@ -69,6 +48,5 @@ public class ClaudeCliProviderSettingsTests
             nameof(ClaudeCliProvider.OutputTokenCount)
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), stateProperties);
-        Assert.DoesNotContain(stateProperties, name => name is nameof(ClaudeCliProvider.CliPath));
     }
 }

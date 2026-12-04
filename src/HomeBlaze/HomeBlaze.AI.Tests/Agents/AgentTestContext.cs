@@ -157,6 +157,24 @@ internal static class AgentTestContext
     /// <summary>The path of the provider that <see cref="StartAsync{TProvider}"/> attaches.</summary>
     public const string ProviderPath = "/Provider";
 
+    /// <summary>Creates a context with property tracking, the registry, the lifecycle and the property attributes.</summary>
+    public static IInterceptorSubjectContext CreateContext() =>
+        InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(
+                () => new PropertyAttributeInitializer(),
+                handler => handler is PropertyAttributeInitializer);
+
+    /// <summary>Creates a root on a new <see cref="CreateContext"/> with <paramref name="child"/> attached under <paramref name="name"/>.</summary>
+    public static AgentTestRoot CreateRoot(string name, IInterceptorSubject child)
+    {
+        var root = new AgentTestRoot(CreateContext());
+        root.Children = new Dictionary<string, IInterceptorSubject> { [name] = child };
+        return root;
+    }
+
     /// <summary>
     /// Creates the agent services for a graph whose tools read from <paramref name="root"/>, or come from
     /// <paramref name="toolSource"/> when set.
@@ -247,14 +265,7 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         TProvider provider, Action<LlmAgent>? configure, TimeProvider? timeProvider, AgentTestOptions options)
     {
         var dataDirectory = Directory.CreateTempSubdirectory("agent-test").FullName;
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-
+        var context = AgentTestContext.CreateContext();
         var root = new AgentTestRoot(context);
         context.AddService(new SubjectPathResolver(context, () => root));
         if (options.HasDataDirectory)
