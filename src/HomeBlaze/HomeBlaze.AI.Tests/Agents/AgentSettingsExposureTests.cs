@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.Anthropic;
 using HomeBlaze.AI.Agents.ClaudeCli;
+using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,7 +33,8 @@ public class AgentSettingsExposureTests
         root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Cli"] = new ClaudeCliAgent(services, NullLogger<ClaudeCliAgent>.Instance),
-            ["Api"] = new AnthropicAgent(services, NullLogger<AnthropicAgent>.Instance)
+            ["Api"] = new AnthropicAgent(services, NullLogger<AnthropicAgent>.Instance),
+            ["OpenAi"] = new OpenAiAgent(services, NullLogger<OpenAiAgent>.Instance)
         };
         var pathProvider = new StateAttributePathProvider();
         var rootRegistered = root.TryGetRegisteredSubject()!;
@@ -47,6 +49,8 @@ public class AgentSettingsExposureTests
         // Assert
         Assert.Contains(configurationProperties, entry => entry.Path == "/Cli/AllowedTools");
         Assert.Contains(configurationProperties, entry => entry.Path == "/Api/Instructions");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/Endpoint");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/OpenAi/ApiKey");
         Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Cli/RunCount"));
         Assert.All(configurationProperties, entry =>
         {
