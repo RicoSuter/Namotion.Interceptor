@@ -10,8 +10,8 @@ internal static class OpenAiChatOptions
 {
     /// <summary>
     /// Creates the options of the model requests of a turn. <paramref name="maxOutputTokens"/> is sent as
-    /// <c>max_completion_tokens</c> or <c>max_output_tokens</c>, an effort as <c>reasoning_effort</c>, and Responses
-    /// requests store nothing at the provider.
+    /// <c>max_completion_tokens</c> or <c>max_output_tokens</c>, an effort as <c>reasoning_effort</c> or
+    /// <c>reasoning.effort</c>, and Responses requests store nothing at the provider.
     /// </summary>
     public static ChatOptions Create(OpenAiApi api, string model, int maxOutputTokens, AgentEffort? effort, IReadOnlyList<McpToolInfo> tools)
     {
@@ -28,7 +28,7 @@ internal static class OpenAiChatOptions
             Tools = aiTools
         };
 
-        // Without an effort nothing is sent: OpenAI rejects reasoning_effort for models without reasoning.
+        // Without an effort nothing is sent: OpenAI rejects an effort for models without reasoning.
         if (effort is { } value)
         {
             options.Reasoning = new ReasoningOptions

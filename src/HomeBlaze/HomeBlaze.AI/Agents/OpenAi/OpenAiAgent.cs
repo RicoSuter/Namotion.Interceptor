@@ -25,10 +25,13 @@ public partial class OpenAiAgent : ChatClientAgentBase
     // Sent when no key is set: the SDK requires a credential, and servers that need none ignore it.
     private const string PlaceholderApiKey = "no-key";
 
+    // Bounds the clients of models that were configured once and are no longer used.
+    private const int MaxCachedChatClients = 4;
+
     private static readonly Uri DefaultEndpointUri = new(DefaultEndpoint);
 
     // Only read and written while the base class holds the turn gate. One client per API and model, so chat and
-    // background turns with different models keep theirs; cleared when the endpoint or key changes.
+    // background turns with different models keep theirs; cleared when the endpoint or key changes, or when full.
     private readonly Dictionary<(OpenAiApi Api, string Model), IChatClient> _chatClients = [];
     private TurnSettings _turnSettings = new(DefaultEndpointUri, null, OpenAiApi.ChatCompletions);
     private (Uri Endpoint, string? ApiKey)? _chatClientsConnection;
@@ -90,7 +93,8 @@ public partial class OpenAiAgent : ChatClientAgentBase
     protected override void ReadProviderConfiguration()
     {
         // The edit form clears the key before it writes a new endpoint and writes the new key last. Reading the endpoint
-        // before and after the key, until both reads agree, never pairs a key with an endpoint it was not entered for.
+        // before and after the key, until both reads agree, pairs a key with the wrong endpoint only if two saves happen
+        // during a single read.
         string? endpointText;
         string? apiKey;
         do
@@ -117,6 +121,11 @@ public partial class OpenAiAgent : ChatClientAgentBase
         var key = (_turnSettings.Api, model);
         if (!_chatClients.TryGetValue(key, out var client))
         {
+            if (_chatClients.Count >= MaxCachedChatClients)
+            {
+                _chatClients.Clear();
+            }
+
             client = CreateChatClient(_turnSettings.Endpoint, _turnSettings.ApiKey ?? PlaceholderApiKey, _turnSettings.Api, model);
             _chatClients[key] = client;
         }
@@ -142,7 +151,7 @@ public partial class OpenAiAgent : ChatClientAgentBase
                 failure),
             ClientResultException result => ClassifyStatus(result),
             IOException => Failure(AgentFailureKind.Transient, "The endpoint failed while answering: " + failure.Message, failure),
-            // A turn that is cancelled stops before the retries; this is the network timeout of every attempt.
+            // The base class handles a cancelled turn; this is the network timeout of an attempt.
             OperationCanceledException or TimeoutException => Failure(
                 AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", failure),
             _ => null

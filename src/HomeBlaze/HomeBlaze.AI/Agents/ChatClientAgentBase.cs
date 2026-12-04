@@ -162,6 +162,12 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
                 AppendAnswerText(answer, update, progress);
             }
         }
+        catch (AggregateException exception) when (IsWrappedCancellation(exception, cancellationToken))
+        {
+            // A retry policy that collected an earlier failure wraps the cancellation; the base class only treats an
+            // OperationCanceledException of a cancelled turn as a cancellation.
+            throw new OperationCanceledException("The turn was cancelled.", exception, cancellationToken);
+        }
         catch (Exception exception) when (Classify(exception, cancellationToken) is { } classification)
         {
             if (classification.IsUnexpected)
@@ -222,6 +228,9 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
 
         return (model, maxTokens);
     }
+
+    private static bool IsWrappedCancellation(AggregateException exception, CancellationToken cancellationToken) =>
+        cancellationToken.IsCancellationRequested && exception.InnerExceptions.Any(inner => inner is OperationCanceledException);
 
     private (AgentTurnException Failure, bool IsUnexpected)? Classify(Exception exception, CancellationToken cancellationToken)
     {
