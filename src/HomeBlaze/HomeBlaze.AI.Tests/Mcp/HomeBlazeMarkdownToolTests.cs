@@ -178,28 +178,6 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenAnOperationFilterRefusesTheOperation_ThenTheToolsRefuseItToo()
-    {
-        // Arrange
-        var (root, _, services) = await CreateGraphAsync();
-        var invoker = new McpMethodInvoker(
-            () => root,
-            new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = AllowAllMcpAccessPolicy.Instance },
-            services, NullLogger.Instance, operationFilter: (_, method, _, _) => $"{method.PropertyName} is refused.");
-        var provider = new HomeBlazeMarkdownToolProvider(invoker);
-        var tools = provider.GetTools().ToDictionary(tool => tool.Name);
-
-        // Act
-        var edit = await CallAsync(tools["edit_markdown"], new { path = NotesPath, old_text = "cold", new_text = "warm" });
-        var write = await CallAsync(tools["write_markdown"], new { path = NotesPath, content = "# Rewritten" });
-
-        // Assert
-        Assert.Equal("ReplaceText is refused.", edit.GetProperty("error").GetString());
-        Assert.Equal("ReplaceContent is refused.", write.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", ReadFile("Notes.md"));
-    }
-
-    [Fact]
     public async Task WhenAnAgentDoesNotAllowTheMarkdownTools_ThenItsToolSetLeavesThemOut()
     {
         // Arrange

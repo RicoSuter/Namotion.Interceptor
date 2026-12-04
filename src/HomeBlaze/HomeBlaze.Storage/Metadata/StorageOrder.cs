@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Text.Json;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Storage.Metadata;
 
@@ -45,17 +47,36 @@ internal static class StorageOrder
 
     /// <summary>
     /// Gets why the order in the values is refused, or null when the values have none or it is valid: the names of an
-    /// order are children of the folder, each given once, which also bounds the size of the order.
+    /// order are children of the folder, see <see cref="GetChildren"/>, each given once, which also bounds the size of the
+    /// order.
     /// </summary>
     /// <remarks>Reads the names as strings, so the values must have been accepted by <see cref="StorageMetadataWriter"/>.</remarks>
-    public static string? GetError(IInterceptorSubject folder, JsonElement values)
+    public static string? GetError(IInterceptorSubject folder, JsonElement values, IUserPermissions? permissions)
     {
         if (!values.TryGetProperty(MetadataKeys.Order, out var order) || order.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
 
-        return GetNamesError(order.EnumerateArray().Select(static item => item.GetString()!), ChildOrdering.GetShownNames(folder));
+        return GetNamesError(order.EnumerateArray().Select(static item => item.GetString()!), GetChildren(folder, permissions));
+    }
+
+    /// <summary>
+    /// Gets the names of the children of the folder that <paramref name="permissions"/> show, or of every child without
+    /// permissions, so that an order naming a hidden child is refused, and named, as one naming no child.
+    /// </summary>
+    public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions? permissions)
+    {
+        var names = ChildOrdering.GetShownNames(folder);
+        if (permissions is null)
+        {
+            return names;
+        }
+
+        var shownNames = folder.TryGetRegisteredSubject() is { } registered
+            ? StorageMetadataMethods.GetShownChildNames(permissions, registered)
+            : [];
+        return names.Where(shownNames.Contains);
     }
 
     /// <summary>

@@ -811,7 +811,7 @@ public class HomeBlazeMcpToolProviderTests
             AccessPolicy = accessPolicy ?? AllowAllMcpAccessPolicy.Instance
         };
         var invoker = new McpMethodInvoker(
-            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, operationFilter: null);
+            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance);
         configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker));
         return (room, new McpToolFactory(room, configuration));
     }

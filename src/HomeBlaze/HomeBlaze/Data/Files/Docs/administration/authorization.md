@@ -107,7 +107,7 @@ One rule protects the installation, for user operations and changes of roles ali
 
 ### Names
 
-User names and role names, of the built-in and of custom ones, use lowercase letters `a-z`, digits `0-9`, `.`, `-` and `_`, start with a letter or a digit and have 1 to 64 characters, such as `rico`, `kids-room` or `light.operator`. Another name is refused with "The user name is not valid." or "The role name is not valid." followed by "Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.". Names compare exactly, so `Reader` is not the role `reader`; an agent or a role that names a name that does not exist reports it as not defined. The built-in roles are `reader`, `operator` and `everything`, the built-in users `anonymous` and `mcp`, and the seeded administrator is `admin`. Only signing in lowercases the typed user name.
+User names and role names, of the built-in and of custom ones, use lowercase letters `a-z`, digits `0-9`, `.`, `-` and `_`, start with a letter or a digit and have 1 to 64 characters, such as `rico`, `kids-room` or `light.operator`. Another name is refused with "The user name is not valid." or "The role name is not valid." followed by "Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.". Names compare exactly, so `Reader` is not the role `reader`; an agent or a role that names a name that does not exist reports it as not defined. The built-in roles are `reader`, `operator`, `agent` and `everything`, the built-in users `anonymous` and `mcp`, and the seeded administrator is `admin`. Only signing in lowercases the typed user name.
 
 ### Display Names
 
@@ -283,7 +283,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 
 The rules are edited on three tabs:
 
-- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that cannot be used, shows as a red chip with the reason as its tooltip, which removes like any other chip. Below it, under "Built-in roles", `reader`, `operator` and `everything` are described in one line each, with the note that the system rules apply to every role.
+- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that cannot be used, shows as a red chip with the reason as its tooltip, which removes like any other chip. Below it, under "Built-in roles", `reader`, `operator`, `agent` and `everything` are described in one line each, with the note that the system rules apply to every role.
 - **"Allow"**: a card per rule whose matches are allowed.
 - **"Deny"**: a card per rule whose matches are denied, whichever role allowed them.
 
@@ -544,7 +544,7 @@ The two built-in users are principals without a password. Only a full administra
 - **Requests with the key**: clients send `POST` to `/mcp` with JSON. Any other method on `/mcp` gets 405 with `Allow: POST`, so a client that opens the optional event stream of MCP with `GET` works without it. Another content type gets 415, and a path below `/mcp` gets 404. A `POST` with the key that also carries the session cookie of a person who must change their password gets 403.
 - **Origin**: `/mcp` answers 403 to every request that carries an `Origin` header, with or without the key and including a preflight of a browser, so that no web page in a browser can use it with the roles of `mcp`, also one whose host name points to the server (DNS rebinding) and that therefore sends the origin of the server. MCP clients that do not run in a browser send no `Origin` header and pass, so a client that runs in a browser must connect through a proxy that drops the header.
 - **HTTPS redirection**: outside Development, when an HTTPS port is configured, a request over plain HTTP is redirected to HTTPS before any of these answers (401, 403, 404, 405 and 415).
-- **Metadata**: as for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and the metadata of a property or subject that the tools do not list as a missing one. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of a type that is not browsable, gives "No subject at '...' in this storage."
+- **Metadata**: as for agents, `SetMetadata` refuses values that are no JSON object, and the metadata of a property or subject that the tools do not list as a missing one. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of a type that is not browsable, gives "No subject at '...' in this storage."
 
 ### Connecting MCP Clients
 

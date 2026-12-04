@@ -856,27 +856,19 @@ public partial class FluentStorageContainer :
     /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
-    public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
-
-    /// <summary>
-    /// Gets the message with which an order write, of <c>SetOrder</c> or of the order in the metadata of a folder,
-    /// refuses <paramref name="names"/> when the folder has <paramref name="children"/>, or null when it accepts them,
-    /// so that a caller that hides children refuses them alike: as if the hidden ones did not exist.
-    /// </summary>
-    public static string? GetOrderNamesError(IEnumerable<string> names, IEnumerable<string> children)
-        => StorageOrder.GetNamesError(names, children);
+    internal static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
 
     /// <summary>
     /// Gets the message with which a metadata write refuses a property that the subject does not have, so that a
     /// caller that hides a property refuses it alike.
     /// </summary>
-    public static string GetNoPropertyMessage(string propertyName) => $"The subject has no property {NameList.Format([propertyName])}.";
+    internal static string GetNoPropertyMessage(string propertyName) => $"The subject has no property {NameList.Format([propertyName])}.";
 
     /// <summary>
     /// Sets metadata of a subject in this storage, or of one of its properties, for agents: see
     /// <see cref="SetMetadataAsync(IInterceptorSubject, string?, JsonElement, CancellationToken)"/>. A subject that a
     /// storage inside this one holds is written by that storage. The caller must be shown the subject, may read the
-    /// property it names, and may write the metadata, see <see cref="MetadataWriteAccess.GetRefusal"/>; an order in the
+    /// property it names, and may write the metadata, see <see cref="MetadataWriteAccess.CanWrite"/>; an order in the
     /// metadata of a folder may name only the children the caller is shown.
     /// </summary>
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>

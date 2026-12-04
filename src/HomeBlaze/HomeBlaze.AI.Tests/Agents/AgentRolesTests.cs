@@ -704,7 +704,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenTheyWriteWhatThePolicyAllows()
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenTheyWriteTheMetadataThePolicyAllows()
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -722,9 +722,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Assert
         Assert.Contains("\"success\":true", result);
         Assert.NotNull(permissions);
-        Assert.True(permissions.CanWrite(temperature));
-        Assert.False(permissions.CanWrite(humidity));
         Assert.True(permissions.CanWriteMetadata(graph.Storage.TryGetRegisteredSubject()!, null));
+        Assert.False(permissions.CanRead(humidity));
+        Assert.False(permissions.CanWrite(temperature));
         Assert.False(permissions.CanInvoke(temperature));
         Assert.False(permissions.CanAdminister(temperature));
         Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));

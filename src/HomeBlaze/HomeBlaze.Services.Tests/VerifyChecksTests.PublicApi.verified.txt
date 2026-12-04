@@ -709,14 +709,6 @@ namespace HomeBlaze.Services.Metadata
     public static class MetadataWriteAccess
     {
         public static bool CanWrite(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public static HomeBlaze.Services.Metadata.MetadataWriteRefusal? GetRefusal(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject target, string? propertyName) { }
-        public static System.Collections.Generic.HashSet<string> GetShownChildNames(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject container) { }
-    }
-    public enum MetadataWriteRefusal
-    {
-        SubjectNotShown = 0,
-        PropertyNotReadable = 1,
-        NotWritable = 2,
     }
     public sealed class ResolvedMetadataLink : System.IEquatable<HomeBlaze.Services.Metadata.ResolvedMetadataLink>
     {
