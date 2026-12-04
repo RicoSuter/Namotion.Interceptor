@@ -215,6 +215,31 @@ namespace HomeBlaze.AI.Agents
         public long InputTokens { get; init; }
         public long OutputTokens { get; init; }
     }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public abstract class ChatClientAgentBase : HomeBlaze.AI.Agents.LlmAgentBase, Namotion.Interceptor.IInterceptorSubject
+    {
+        protected ChatClientAgentBase(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger logger, System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool>? supportedBackendTools = null) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int HistoryTokenBudget { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int MaxTokens { get; set; }
+        protected abstract string ProviderName { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected static System.Net.Http.HttpClient SharedHttpClient { get; }
+        protected abstract HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception);
+        protected abstract Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools);
+        protected virtual Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
+        protected override sealed System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
+        protected HomeBlaze.AI.Agents.AgentTurnException Failure(HomeBlaze.AI.Agents.AgentFailureKind kind, string message, System.Exception exception) { }
+        protected abstract Microsoft.Extensions.AI.IChatClient GetChatClient(string model);
+        protected override sealed System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected override sealed System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected abstract void ReadProviderConfiguration();
+        protected abstract string Redact(string message);
+        protected override sealed System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
+        protected static string RedactSecret(string message, string? secret) { }
+    }
     public interface IAgentEndpointAddress
     {
         System.Uri? GetAgentEndpoint();
@@ -320,22 +345,21 @@ namespace HomeBlaze.AI.Agents.Anthropic
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("AI agent using the Anthropic API with an API key.")]
-    public class AnthropicAgent : HomeBlaze.AI.Agents.LlmAgentBase, Namotion.Interceptor.IInterceptorSubject
+    public class AnthropicAgent : HomeBlaze.AI.Agents.ChatClientAgentBase, Namotion.Interceptor.IInterceptorSubject
     {
         public AnthropicAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.Anthropic.AnthropicAgent> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? ApiKey { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public int HistoryTokenBudget { get; set; }
         protected virtual System.Net.Http.HttpClient HttpClient { get; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public int MaxTokens { get; set; }
+        protected override string ProviderName { get; }
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
         protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(string apiKey) { }
-        protected override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
-        protected override System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected override System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected override System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
+        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
+        protected override void ReadProviderConfiguration() { }
+        protected override string Redact(string message) { }
+        protected override Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
     }
 }
 namespace HomeBlaze.AI.Agents.ClaudeCli
@@ -355,6 +379,41 @@ namespace HomeBlaze.AI.Agents.ClaudeCli
         protected override System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
         protected override System.Threading.Tasks.Task OnStartingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected override System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
+    }
+}
+namespace HomeBlaze.AI.Agents.OpenAi
+{
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("AI")]
+    [System.ComponentModel.Description("AI agent using an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local serv" +
+        "er such as Ollama.")]
+    public class OpenAiAgent : HomeBlaze.AI.Agents.ChatClientAgentBase, Namotion.Interceptor.IInterceptorSubject
+    {
+        public const string DefaultEndpoint = "https://api.openai.com/v1";
+        public OpenAiAgent(HomeBlaze.AI.Agents.AgentServices services, Microsoft.Extensions.Logging.ILogger<HomeBlaze.AI.Agents.OpenAi.OpenAiAgent> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public HomeBlaze.AI.Agents.OpenAi.OpenAiApi Api { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Endpoint { get; set; }
+        protected virtual System.Net.Http.HttpClient HttpClient { get; }
+        protected override string ProviderName { get; }
+        public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
+        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.Agents.OpenAi.OpenAiApi api, string model) { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
+        protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
+        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
+        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
+        protected override void ReadProviderConfiguration() { }
+        protected override string Redact(string message) { }
+        public static bool IsValidEndpoint(string? endpoint) { }
+    }
+    public enum OpenAiApi
+    {
+        ChatCompletions = 0,
+        Responses = 1,
     }
 }
 namespace HomeBlaze.AI.Mcp
