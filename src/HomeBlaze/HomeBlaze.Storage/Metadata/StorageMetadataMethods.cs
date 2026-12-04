@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -75,11 +76,8 @@ internal static class StorageMetadataMethods
     /// order in which they are shown: none when they do not allow to read the member that holds the children, else each
     /// child they show, see <see cref="IUserPermissions.CanShow"/>.
     /// </summary>
-    public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions)
-    {
-        var shownNames = container.TryGetRegisteredSubject() is { } registered ? GetShownChildNames(permissions, registered) : [];
-        return shownNames.Count == 0 ? [] : Array.FindAll(ChildOrdering.GetShownNames(container), shownNames.Contains);
-    }
+    public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
+        [.. StorageOrder.GetChildren(container, permissions)];
 
     /// <summary>
     /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show: none when
@@ -93,10 +91,9 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Throws a <see cref="StorageRefusedException"/> when <paramref name="permissions"/> may not set metadata of
     /// <paramref name="subject"/>, found at <paramref name="path"/>, or of its property <paramref name="propertyName"/>:
-    /// a subject they do not show, and a property they may not read, is refused as a missing one, and metadata they may
-    /// not write, see <see cref="MetadataWriteAccess.CanWrite"/>, is refused. Null permissions refuse every write.
-    /// Metadata that no store keeps, or that the subject cannot have, is left to the write, which refuses it with its own
-    /// reason.
+    /// a subject they do not show, and a property they may not read, is refused as a missing one; metadata that no store
+    /// keeps is refused as the write refuses it; and metadata they may not write, see
+    /// <see cref="MetadataWriteAccess.CanWrite"/>, is refused. Null permissions refuse every write.
     /// </summary>
     public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions? permissions)
     {
@@ -111,19 +108,26 @@ internal static class StorageMetadataMethods
             throw new StorageRefusedException(FluentStorageContainer.GetNoSubjectMessage(path));
         }
 
-        // Metadata that no store keeps is refused by the write, for a hidden property as for a missing one.
-        if (subject.FindMetadataStore()?.CanStoreMetadata(subject) != true ||
-            (propertyName is not null && subject is FluentStorageContainer or VirtualFolder))
+        // Before the property, so that a hidden property and a missing one are refused alike.
+        if (subject is FluentStorageContainer or VirtualFolder)
         {
-            return;
+            if (propertyName is not null)
+            {
+                throw new StorageRefusedException(StorageMetadataStore.FolderPropertyMessage);
+            }
+        }
+        else if (subject.FindMetadataStore()?.CanStoreMetadata(subject) != true)
+        {
+            throw new StorageRefusedException(StorageMetadataStore.NoMetadataMessage);
         }
 
-        if (propertyName is not null && target.TryGetProperty(propertyName) is { IsAttribute: false } property && !permissions.CanRead(property))
+        if (propertyName is not null &&
+            (propertyName == KnownAttributes.Metadata || target.TryGetProperty(propertyName) is not { IsAttribute: false } property || !permissions.CanRead(property)))
         {
             throw new StorageRefusedException(FluentStorageContainer.GetNoPropertyMessage(propertyName));
         }
 
-        if (!MetadataWriteAccess.CanWrite(permissions, target, propertyName) && MetadataValues.CanHaveMetadata(target, propertyName))
+        if (!MetadataWriteAccess.CanWrite(permissions, target, propertyName))
         {
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }

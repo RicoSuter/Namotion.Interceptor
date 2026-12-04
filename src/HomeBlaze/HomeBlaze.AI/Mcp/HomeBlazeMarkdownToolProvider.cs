@@ -10,7 +10,7 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Provides edit_markdown and write_markdown, which call the operations ReplaceText and ReplaceContent of a Markdown file
-/// through the same path as invoke_operation, so its argument checks, operation filter and confirmation rule apply.
+/// through the same path as invoke_operation, so its argument checks and confirmation rule apply.
 /// </summary>
 public class HomeBlazeMarkdownToolProvider : IMcpToolProvider
 {
@@ -72,7 +72,7 @@ public class HomeBlazeMarkdownToolProvider : IMcpToolProvider
 
     private readonly McpMethodInvoker _invoker;
 
-    /// <param name="invoker">Resolves the subjects and invokes their operations, with the operation filter of invoke_operation.</param>
+    /// <param name="invoker">Resolves the subjects and invokes their operations, as invoke_operation does.</param>
     internal HomeBlazeMarkdownToolProvider(McpMethodInvoker invoker)
     {
         _invoker = invoker;

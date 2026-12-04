@@ -238,7 +238,31 @@ public class AgentOperationAccessTests
             CancellationToken.None));
 
         // Assert
-        Assert.StartsWith("values must be a JSON object", result.GetProperty("error").GetString());
+        Assert.Equal(ValuesMessage, result.GetProperty("error").GetString());
+    }
+
+    private const string ValuesMessage = "values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.";
+
+    [Theory]
+    [InlineData("""{ "path": "Thing", "values": ["x"] }""", ValuesMessage)]
+    [InlineData("""{ "path": "Thing", "values": null }""", ValuesMessage)]
+    [InlineData("""{ "path": null, "values": { "navTitle": "x" } }""", "path must be a string: the path of the subject below this storage, empty for the storage itself.")]
+    public async Task WhenAnAgentSetsMetadataWithArgumentsOfAnotherShape_ThenItIsToldWhy(string parameters, string expectedError)
+    {
+        // Arrange
+        var (root, _, services) = CreateGraph();
+        var storage = CreateStorage(services);
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
+        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = new AgentTestRoot() };
+        var invokeOperation = CreateTools(services, root, isAgent: true)["invoke_operation"];
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Storage", method = "SetMetadata", parameters = JsonElement.Parse(parameters) }),
+            CancellationToken.None));
+
+        // Assert
+        Assert.Equal(expectedError, result.GetProperty("error").GetString());
     }
 
     [Fact]

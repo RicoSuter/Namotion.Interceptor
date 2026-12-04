@@ -740,9 +740,9 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var noValues = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetMetadataAsync("Docs", null, default, UnrestrictedPermissions.Instance, CancellationToken.None));
 
         // Assert
-        Assert.Contains("path", nullPath.GetProperty("error").GetString());
-        Assert.Contains("JSON object", noObject.GetProperty("error").GetString());
-        Assert.Equal("values", noValues.ParamName);
+        Assert.Equal("path must be a string: the path of the subject below this storage, empty for the storage itself.", nullPath.GetProperty("error").GetString());
+        Assert.Equal("values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.", noObject.GetProperty("error").GetString());
+        Assert.Equal("values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.", noValues.Message);
     }
 
     [Fact]

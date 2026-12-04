@@ -20,6 +20,13 @@ internal sealed class StorageMetadataStore
     // The characters of a path in a metadata file, which a property with metadata cannot have in its name.
     private static readonly SearchValues<char> PathCharacters = SearchValues.Create("/\\[]'");
 
+    /// <summary>The refusal of metadata of a property of a folder or of the root of a storage.</summary>
+    public const string FolderPropertyMessage = "A folder and the root of a storage have metadata of their own, but their properties have none.";
+
+    /// <summary>The refusal of metadata of a subject that no storage keeps the metadata of.</summary>
+    public const string NoMetadataMessage =
+        "Only a storage, its folders, the subjects of its JSON files and the subjects and properties inside them have metadata.";
+
     private readonly FluentStorageContainer _storage;
     private readonly ILogger? _logger;
 
@@ -49,17 +56,21 @@ internal sealed class StorageMetadataStore
     public Task SetMetadataAsync(string path, string? property, JsonElement values, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         // An agent can send null for any argument.
-        ArgumentNullException.ThrowIfNull(path);
+        if (path is null)
+        {
+            throw new StorageRefusedException("path must be a string: the path of the subject below this storage, empty for the storage itself.");
+        }
+
         if (values.ValueKind != JsonValueKind.Object)
         {
-            throw new ArgumentException("values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.", nameof(values));
+            throw new StorageRefusedException(StorageMetadataWriter.ValuesMessage);
         }
 
         var subject = MetadataSearch.ResolvePath(_storage, path)
             ?? throw new ArgumentException(FluentStorageContainer.GetNoSubjectMessage(path));
         StorageMetadataMethods.ThrowIfRefused(subject, path, property, permissions);
         var store = subject.FindMetadataStore() as FluentStorageContainer
-            ?? throw new ArgumentException("The subject is in no storage.", nameof(path));
+            ?? throw new StorageRefusedException("The subject is in no storage.");
         var copy = values.Clone();
         return store.MetadataStore.WriteMetadataAsync(subject, property, () => copy, permissions, cancellationToken);
     }
@@ -115,7 +126,7 @@ internal sealed class StorageMetadataStore
         {
             return propertyName is null
                 ? new StorageMetadataTarget(StorageMetadataPath.GetFolderFilePath(GetFolderPath(connection, subject)), null, null, IsContainer: true)
-                : throw new StorageRefusedException("A folder and the root of a storage have metadata of their own, but their properties have none.");
+                : throw new StorageRefusedException(FolderPropertyMessage);
         }
 
         if (subject.TryGetRegisteredSubject() is not { } registered ||
@@ -123,8 +134,7 @@ internal sealed class StorageMetadataStore
             !connection.Index.TryGetEntry(storedSubject.Subject, out var entry) ||
             entry is not { IsPlaced: true, HasSidecar: true, Subject: not IMetadataStore })
         {
-            throw new StorageRefusedException(
-                "Only a storage, its folders, the subjects of its JSON files and the subjects and properties inside them have metadata.");
+            throw new StorageRefusedException(NoMetadataMessage);
         }
 
         if (propertyName is not null && (propertyName == KnownAttributes.Metadata || registered.TryGetProperty(propertyName) is not { IsAttribute: false }))
