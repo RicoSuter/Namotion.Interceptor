@@ -144,4 +144,23 @@ public class AgentStorageTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact]
+    public void WhenTheSessionFilesCannotBeListed_ThenNothingIsThrownAndNoDeletionIsReported()
+    {
+        // Arrange: a name with a separator makes the listing search a subdirectory that does not exist.
+        var directory = Directory.CreateTempSubdirectory("agent-sessions").FullName;
+        try
+        {
+            // Act
+            var deletedOtherKind = AgentStorage.DeleteOtherSessionFiles(directory, Path.Combine("Missing", "Agent"), keptKind: null);
+
+            // Assert
+            Assert.False(deletedOtherKind);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

@@ -169,21 +169,28 @@ internal static class AgentStorage
 
         var deletedOtherKind = false;
         var prefix = storageName + SessionPrefix;
-        foreach (var path in Directory.EnumerateFiles(directory, prefix + "*" + JsonExtension))
+        try
         {
-            var fileName = Path.GetFileName(path);
-            if (!fileName.StartsWith(prefix, StringComparison.Ordinal))
+            foreach (var path in Directory.EnumerateFiles(directory, prefix + "*" + JsonExtension))
             {
-                continue;
-            }
+                var fileName = Path.GetFileName(path);
+                if (!fileName.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
-            var kind = fileName[prefix.Length..^JsonExtension.Length];
-            if (!IsValidSessionKind(kind) || kind == keptKind)
-            {
-                continue;
-            }
+                var kind = fileName[prefix.Length..^JsonExtension.Length];
+                if (!IsValidSessionKind(kind) || kind == keptKind)
+                {
+                    continue;
+                }
 
-            deletedOtherKind |= TryDelete(path);
+                deletedOtherKind |= TryDelete(path);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The directory went away or cannot be listed; the files that were not reached stay for the next call.
         }
 
         TryDelete(Path.Combine(directory, storageName + LegacySessionSuffix));
