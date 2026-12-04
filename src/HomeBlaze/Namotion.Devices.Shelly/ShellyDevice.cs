@@ -393,7 +393,7 @@ public partial class ShellyDevice : BackgroundService,
                 bool isPollFailed;
                 try
                 {
-                    isPollFailed = await RunPollingLoopAsync(client, hostAddress, stoppingToken);
+                    isPollFailed = await RunPollingLoopAsync(client, authentication, stoppingToken);
                 }
                 finally
                 {
@@ -434,7 +434,7 @@ public partial class ShellyDevice : BackgroundService,
     /// Polls until a poll fails, the configuration changes, or the service stops. After a 429, it waits and polls again.
     /// </summary>
     /// <returns><c>true</c> when a poll failed and the caller must wait before it connects again.</returns>
-    private async Task<bool> RunPollingLoopAsync(HttpClient client, string hostAddress, CancellationToken stoppingToken)
+    private async Task<bool> RunPollingLoopAsync(HttpClient client, ShellyAuthentication authentication, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -450,7 +450,7 @@ public partial class ShellyDevice : BackgroundService,
                 StatusMessage = null;
 
                 if (IsScriptSynchronizationDue)
-                    await SynchronizeScriptsAsync(client, hostAddress, stoppingToken);
+                    await SynchronizeScriptsAsync(client, authentication, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -629,9 +629,14 @@ public partial class ShellyDevice : BackgroundService,
     /// Installs the managed scripts that have a subject and removes the others, so a setting written without
     /// <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/> runs at the next
     /// apply or reconnect. Never throws except on cancellation, so a failing synchronization does not disconnect. A
-    /// failure is retried after <see cref="RetryInterval"/>.
+    /// failure is retried after <see cref="RetryInterval"/>. With a password, no request is sent and an installed script
+    /// is reported as <see cref="ShellyScriptState.Unsupported"/>.
     /// </summary>
-    internal async Task SynchronizeScriptsAsync(HttpClient client, string hostAddress, CancellationToken cancellationToken)
+    /// <param name="client">The HTTP client of the connection.</param>
+    /// <param name="authentication">The authentication of the connection, which provides the host and the password.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    internal async Task SynchronizeScriptsAsync(
+        HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
         bool isSupported;
         ShellyScript? script;
@@ -641,7 +646,22 @@ public partial class ShellyDevice : BackgroundService,
             script = PhaseNettedEnergyScript;
         }
 
-        var rpc = new ShellyRpcClient(client, hostAddress);
+        // The digest authentication only covers short GET requests, not the JSON bodies of POST /rpc.
+        if (authentication.HasPassword)
+        {
+            lock (_updateLock)
+            {
+                script?.ApplySyncResult(new ShellyScriptSyncResult(
+                    ShellyScriptState.Unsupported, null, "Managed scripts are not supported on a device with a password yet"));
+                _areScriptsSynchronized = true;
+            }
+
+            _isScriptSynchronizationFailing = false;
+            return;
+        }
+
+        // A connection only starts with a host address.
+        var rpc = new ShellyRpcClient(client, authentication.HostAddress!);
         try
         {
             var definition = ShellyScriptDefinition.PhaseNettedEnergy;

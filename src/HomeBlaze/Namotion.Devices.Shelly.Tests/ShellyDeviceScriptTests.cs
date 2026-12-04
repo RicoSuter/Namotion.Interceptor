@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Shelly.Authentication;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -22,10 +23,11 @@ public class ShellyDeviceScriptTests
         return device;
     }
 
-    private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake)
+    private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake, string? password = null)
     {
         using var client = fake.CreateClient();
-        await device.SynchronizeScriptsAsync(client, "shelly.test", CancellationToken.None);
+        var authentication = new ShellyAuthentication("shelly.test", password, TimeProvider.System);
+        await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
     }
 
     private static JsonElement Json(string json) => JsonSerializer.Deserialize<JsonElement>(json);
@@ -85,6 +87,42 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript!.State);
         Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasPassword_ThenScriptIsUnsupportedWithoutRequests()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake, password: "secret");
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal("Managed scripts are not supported on a device with a password yet", device.PhaseNettedEnergyScript.StatusMessage);
+        Assert.Null(device.PhaseNettedEnergyScript.ScriptId);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasPasswordAndSettingIsOff_ThenNoRequestIsSent()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false);
+        var fake = new FakeShellyScriptDevice();
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+
+        // Act
+        await SynchronizeAsync(device, fake, password: "secret");
+
+        // Assert
+        Assert.Null(device.PhaseNettedEnergyScript);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Empty(fake.Calls);
+        Assert.Single(fake.Scripts);
     }
 
     [Fact]
