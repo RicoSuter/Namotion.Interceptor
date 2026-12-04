@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -32,17 +33,19 @@ internal static class AgentOrderAccess
         => new OrderTransformation(configuration, rootSubjectProvider);
 
     /// <summary>
-    /// Gets why SetOrder of a folder or of the root of a storage is refused, or null when it is not: the access policy
-    /// must allow to write the metadata of the folder, and every name must be a child that the tools list.
+    /// Gets why SetOrder of a folder or of the root of a storage is refused, or null when it is not:
+    /// <paramref name="permissions"/> must allow to write the metadata of the folder, see
+    /// <see cref="MetadataWriteAccess.CanWrite"/>, and every name must be a child that the tools list.
     /// </summary>
     /// <param name="folder">The folder or storage.</param>
     /// <param name="arguments">The input arguments of SetOrder, empty when they could not be read.</param>
     /// <param name="configuration">The configuration of the tools.</param>
+    /// <param name="permissions">The permissions the operation gets.</param>
     /// <param name="root">The root of the tools.</param>
     public static string? GetSetOrderError(
-        RegisteredSubject folder, object?[] arguments, McpServerConfiguration configuration, IInterceptorSubject root)
+        RegisteredSubject folder, object?[] arguments, McpServerConfiguration configuration, IUserPermissions permissions, IInterceptorSubject root)
     {
-        if (!AgentMetadataAccess.CanWriteMetadata(folder, null, configuration))
+        if (!MetadataWriteAccess.CanWrite(permissions, folder, null))
         {
             return AgentMetadataAccess.GetNotWritableMessage(GetToolPath(folder, configuration, root), null);
         }

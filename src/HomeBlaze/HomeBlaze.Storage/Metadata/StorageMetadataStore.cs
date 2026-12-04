@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;
@@ -41,10 +42,11 @@ internal sealed class StorageMetadataStore
     }
 
     /// <summary>
-    /// Sets metadata of the subject at a path relative to the storage, through the store that keeps it, for agents: see
-    /// <see cref="FluentStorageContainer.SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>.
+    /// Sets metadata of the subject at a path relative to the storage, through the store that keeps it, when
+    /// <paramref name="permissions"/> allow it: see
+    /// <see cref="FluentStorageContainer.SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>.
     /// </summary>
-    public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
+    public Task SetMetadataAsync(string path, string? property, JsonElement values, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         // An agent can send null for any argument.
         ArgumentNullException.ThrowIfNull(path);
@@ -55,6 +57,7 @@ internal sealed class StorageMetadataStore
 
         var subject = MetadataSearch.ResolvePath(_storage, path)
             ?? throw new ArgumentException(FluentStorageContainer.GetNoSubjectMessage(path));
+        StorageMetadataMethods.ThrowIfRefused(subject, path, property, values, permissions);
         var store = subject.FindMetadataStore()
             ?? throw new ArgumentException("The subject is in no storage.", nameof(path));
         return store.SetMetadataAsync(subject, property, values, cancellationToken);

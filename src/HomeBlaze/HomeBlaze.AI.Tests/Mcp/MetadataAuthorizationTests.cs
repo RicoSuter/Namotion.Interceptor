@@ -176,10 +176,11 @@ public class MetadataAuthorizationTests
         }
 
         var configuration = new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = new MembersOnlyAccessPolicy() };
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(subject.Subject, canWrite: true);
 
         // Act
-        var canWrite = AgentMetadataAccess.CanWriteMetadata(subject, null, configuration);
-        var canWriteProperty = AgentMetadataAccess.CanWriteMetadata(subject, PropertyName, configuration);
+        var canWrite = MetadataWriteAccess.CanWrite(permissions, subject, null);
+        var canWriteProperty = MetadataWriteAccess.CanWrite(permissions, subject, PropertyName);
 
         // Assert
         Assert.False(canWrite);

@@ -3,6 +3,7 @@ using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
 
@@ -83,6 +84,30 @@ public class ActionExecutorTests
         // Assert
         Assert.Equal("/Blinds/Open is disabled", result.Message);
         Assert.Equal(0, _graph.Blinds.OpenCount);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenItGetsThoseOfTheRolesOfTheAutomation()
+    {
+        // Arrange
+        var executor = CreateExecutor();
+        var position = _graph.Blinds.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestBlinds.Position))!;
+
+        // Act
+        var everything = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
+        var everythingPermissions = _graph.Blinds.InspectedPermissions;
+        var custom = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope([BuiltInRoles.OperatorName]), CancellationToken.None);
+        var operatorPermissions = _graph.Blinds.InspectedPermissions;
+
+        // Assert
+        Assert.True(everything.IsSuccess, everything.Message);
+        Assert.True(custom.IsSuccess, custom.Message);
+        Assert.IsType<AutomationPermissions>(everythingPermissions);
+        Assert.NotSame(everythingPermissions, operatorPermissions);
+        Assert.NotNull(operatorPermissions);
+        Assert.True(operatorPermissions.CanWrite(position));
+        Assert.False(operatorPermissions.CanAdminister(position));
+        Assert.False(operatorPermissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
     }
 
     [Fact]

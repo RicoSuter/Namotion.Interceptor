@@ -11,7 +11,7 @@ namespace HomeBlaze.Storage.Metadata;
 
 /// <summary>
 /// The methods that agents read and change metadata with: their descriptions, the queries for a reader's permissions,
-/// and the conversion of a refusal into the error an agent is told.
+/// the checks of a writer's permissions, and the conversion of a refusal into the error an agent is told.
 /// </summary>
 internal static class StorageMetadataMethods
 {
@@ -76,15 +76,97 @@ internal static class StorageMetadataMethods
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions)
     {
-        if (container.TryGetRegisteredSubject() is not { } registered ||
-            registered.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children ||
-            !permissions.CanRead(children))
+        if (container.TryGetRegisteredSubject() is not { } registered)
         {
             return [];
         }
 
-        var shownNames = ChildOrdering.GetListedNames(registered, permissions, static (permissions, _, child) => permissions.CanShow(child.Subject));
-        return Array.FindAll(ChildOrdering.GetShownNames(container), shownNames.Contains);
+        var shownNames = MetadataWriteAccess.GetShownChildNames(permissions, registered);
+        return shownNames.Count == 0 ? [] : Array.FindAll(ChildOrdering.GetShownNames(container), shownNames.Contains);
+    }
+
+    /// <summary>
+    /// Throws a <see cref="StorageRefusedException"/> when <paramref name="permissions"/> may not set
+    /// <paramref name="values"/> as metadata of <paramref name="subject"/>, found at <paramref name="path"/>, or of its
+    /// property <paramref name="propertyName"/>, see <see cref="MetadataWriteAccess.GetRefusal"/>, or when the order in
+    /// the values names a child they are not shown. A subject they are not shown, and a property they may not read, is
+    /// refused as a missing one. Null permissions refuse every write.
+    /// </summary>
+    public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, JsonElement values, IUserPermissions? permissions)
+    {
+        if (permissions is null || subject.TryGetRegisteredSubject() is not { } target)
+        {
+            throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
+        }
+
+        switch (MetadataWriteAccess.GetRefusal(permissions, target, propertyName))
+        {
+            case MetadataWriteRefusal.SubjectNotShown:
+                throw new StorageRefusedException(FluentStorageContainer.GetNoSubjectMessage(path));
+            case MetadataWriteRefusal.PropertyNotReadable:
+                throw new StorageRefusedException(FluentStorageContainer.GetNoPropertyMessage(propertyName!));
+            case MetadataWriteRefusal.NotWritable:
+                throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
+        }
+
+        if (propertyName is null && subject is IMetadataContainer && TryGetOrderNames(values) is { } names &&
+            FluentStorageContainer.GetOrderNamesError(names, MetadataWriteAccess.GetShownChildNames(permissions, target)) is { } orderError)
+        {
+            throw new StorageRefusedException(orderError);
+        }
+    }
+
+    /// <summary>
+    /// Sets the order of the children of <paramref name="folder"/>, a folder or the root of a storage, when
+    /// <paramref name="permissions"/> allow to write its metadata and show each of <paramref name="names"/>, see
+    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>. Null permissions refuse every write.
+    /// </summary>
+    /// <exception cref="StorageRefusedException">The write is refused; the message says why.</exception>
+    public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions? permissions, CancellationToken cancellationToken)
+    {
+        if (permissions is null ||
+            folder.TryGetRegisteredSubject() is not { } registered ||
+            !MetadataWriteAccess.CanWrite(permissions, registered, null))
+        {
+            throw new StorageRefusedException("The order of the children is not writable, as the metadata of the folder is not.");
+        }
+
+        // Names of another shape are refused by the write.
+        if (names is not null && Array.TrueForAll(names, static name => name is not null) &&
+            FluentStorageContainer.GetOrderNamesError(names, MetadataWriteAccess.GetShownChildNames(permissions, registered)) is { } error)
+        {
+            throw new StorageRefusedException(error);
+        }
+
+        return MetadataStoreExtensions.SetOrderAsync(folder, names!, cancellationToken);
+    }
+
+    private static string GetNotWritableMessage(string path, string? propertyName) => propertyName is null
+        ? $"Metadata of {NameList.Format([path])} is not writable."
+        : $"Metadata of property {NameList.Format([propertyName])} of {NameList.Format([path])} is not writable.";
+
+    // The names of an order of strings in the values, or null when they have none, which the write checks itself.
+    private static List<string>? TryGetOrderNames(JsonElement values)
+    {
+        if (values.ValueKind != JsonValueKind.Object ||
+            !values.TryGetProperty(MetadataKeys.Order, out var order) ||
+            order.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var names = new List<string>(order.GetArrayLength());
+        foreach (var item in order.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            names.Add(item.GetString()!);
+        }
+
+        return names;
     }
 
     /// <summary>

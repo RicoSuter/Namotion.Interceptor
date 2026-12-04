@@ -86,7 +86,8 @@ internal static class HomeBlazeMcpConfigurationFactory
             configuration,
             serviceProvider,
             serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>(),
-            (subject, method, arguments) => AgentMetadataAccess.GetOperationError(subject, method, arguments, configuration, rootSubjectProvider()));
+            (subject, method, arguments, permissions) =>
+                AgentMetadataAccess.GetOperationError(subject, method, arguments, configuration, permissions, rootSubjectProvider()));
         configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));

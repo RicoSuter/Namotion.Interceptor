@@ -848,12 +848,12 @@ public partial class FluentStorageContainer :
 
     /// <summary>
     /// The name of the method with which agents set metadata,
-    /// <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>.
+    /// <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>.
     /// </summary>
     public const string SetMetadataMethodName = "SetMetadata";
 
     /// <summary>
-    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>
+    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
     public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
@@ -875,19 +875,24 @@ public partial class FluentStorageContainer :
     /// <summary>
     /// Sets metadata of a subject in this storage, or of one of its properties, for agents: see
     /// <see cref="SetMetadataAsync(IInterceptorSubject, string?, JsonElement, CancellationToken)"/>. A subject that a
-    /// storage inside this one holds is written by that storage.
+    /// storage inside this one holds is written by that storage. The caller must be shown the subject, may read the
+    /// property it names, and may write the metadata, see <see cref="MetadataWriteAccess.GetRefusal"/>; an order in the
+    /// metadata of a folder may name only the children the caller is shown.
     /// </summary>
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>
     /// <param name="property">The name of a property of the subject, or null for the subject.</param>
     /// <param name="values">A JSON object.</param>
+    /// <param name="permissions">The permissions of the caller; null refuses every write.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">
-    /// The path is null or leads to no subject, the values are no JSON object, or the write is refused; the message says why.
+    /// The path is null or leads to no subject the caller is shown, the values are no JSON object, or the write is
+    /// refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
     [Browsable(false)]
-    public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
-        => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, cancellationToken));
+    public Task SetMetadataAsync(
+        string path, string? property, JsonElement values, [FromServices] IUserPermissions? permissions, CancellationToken cancellationToken)
+        => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, permissions, cancellationToken));
 
     /// <summary>
     /// Finds the subjects and properties in this storage whose metadata the reader may read and, as the reader is shown
@@ -899,7 +904,7 @@ public partial class FluentStorageContainer :
     /// <param name="path">The path of a subject relative to this storage that the matches are at or below, or null.</param>
     /// <param name="permissions">The permissions of the reader; null finds nothing.</param>
     /// <returns>
-    /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>
+    /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
@@ -922,13 +927,17 @@ public partial class FluentStorageContainer :
 
     /// <summary>
     /// Sets the order of the children of this storage, for agents: see
-    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>. The caller must be allowed to write the metadata of this
+    /// storage, and each name must be a child the caller is shown.
     /// </summary>
+    /// <param name="names">The names of the children to show first.</param>
+    /// <param name="permissions">The permissions of the caller; null refuses every write.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
     [Browsable(false)]
-    public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
-        => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
+    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions? permissions, CancellationToken cancellationToken)
+        => StorageMetadataMethods.RunAsync(() => StorageMetadataMethods.SetOrderAsync(this, names, permissions, cancellationToken));
 
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this storage.
