@@ -7,7 +7,7 @@ navTitle: AI Agent Tests
 
 The tests of the [AI agents](../administration/ai-agents.md) live in `HomeBlaze.AI.Tests`, and the agent page is covered end to end in `HomeBlaze.E2E.Tests`. They run all backends against fakes: a fake `claude` script that replays recorded stream-json output, and a fake chat client or HTTP handler in place of the Anthropic and OpenAI APIs. The fake CLI is a shell script, so the tests that start it run only on Linux and macOS.
 
-Three opt-in integration tests run one real turn each and are skipped otherwise, because they spend the Claude subscription or API credits, or need a model server. Both are in the `Integration` category:
+Three opt-in integration tests run one real turn each and are skipped otherwise, because they spend the Claude subscription or API credits, or need a model server. All three are in the `Integration` category:
 
 | Test | Runs when |
 |---|---|

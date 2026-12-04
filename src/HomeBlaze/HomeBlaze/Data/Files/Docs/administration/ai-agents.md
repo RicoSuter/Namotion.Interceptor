@@ -40,7 +40,7 @@ All agent types offer the same features and differ in how they reach the model; 
 | Cost | Counts against the subscription's usage limits | Billed per token | Billed per token, or free on your own hardware |
 | Requires | The `claude` CLI (Claude Code) installed and logged in as the HomeBlaze user | Network access to the Anthropic API | Network access to the endpoint |
 | Runs | Where you can install the CLI; not in the official container image, see [Docker](#docker) | Anywhere, including the container image | Anywhere, including the container image |
-| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in the agent's JSON file | The API key, stored in the agent's JSON file |
+| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file |
 | Model | Optional, the CLI default otherwise; aliases such as `opus`, `sonnet` or `haiku` work | Required, a model id such as `claude-sonnet-5` | Required: a model id, the deployment name on Azure, or a local model such as `qwen3.5:9b` |
 
 The `AnthropicAgent` sends its requests, with the API key, to `ANTHROPIC_BASE_URL` when that variable is set, for example to a proxy. Local Anthropic profiles, such as `~/.config/anthropic`, never apply to it.
@@ -58,7 +58,7 @@ The `OpenAiAgent` speaks the OpenAI API to the URL in `Endpoint`:
 
 - **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it; its .NET client is a preview. Requests store nothing at the provider.
 - **Changing the endpoint** in the edit form removes the stored key unless you enter a new one, so a key is never sent to an endpoint it was not entered for.
-- **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` below that context, for example `20000`.
+- **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` and `MaxTokens` so that together they stay below that context, for example `20000` and `8000`, because the default `MaxTokens` of `16000` with a budget of `20000` can exceed 32k.
 - **From the container**, `localhost` is the container itself: use the host's address, and let the server listen on it, for Ollama with `OLLAMA_HOST=0.0.0.0`. Ollama has no authentication, so do not expose it beyond your network.
 
 ---
@@ -135,6 +135,7 @@ Create a `ClaudeCliAgent`, `AnthropicAgent` or `OpenAiAgent` (category AI) in th
   "instructions": "You answer questions about the devices of this installation. Be concise.",
   "endpoint": "http://localhost:11434/v1",
   "model": "qwen3.5:9b",
+  "maxTokens": 8000,
   "historyTokenBudget": 20000
 }
 ```
@@ -161,13 +162,13 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 | `CliPath` | `claude` | CLI only. The executable; a bare name is resolved through `PATH` |
 | `FallbackModel` | none | CLI only. Used when the main model is overloaded |
-| `ApiKey` | required for Anthropic | API agents only. Secret: hidden in the property panel, masked in the edit form, where an empty field keeps the stored key |
+| `ApiKey` | required for Anthropic | API agents only. Secret: hidden in the property panel, masked in the edit form, where an empty field keeps the stored key; for the `OpenAiAgent` only while `Endpoint` stays the same, because changing the endpoint removes the stored key |
 | `MaxTokens` | `16000` | API agents only. Output token limit per model request, thinking included; at least 256 in the edit form |
 | `HistoryTokenBudget` | `100000` | API agents only. Above this many input tokens per chat request, older messages are summarized; `0` never summarizes |
 | `Endpoint` | OpenAI | OpenAI agent only. The base URL of the API, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
 | `Api` | `ChatCompletions` | OpenAI agent only. `ChatCompletions` or `Responses` |
 
-- **Effort** goes to the CLI as `--effort`, to the Anthropic API as `output_config.effort`, and to OpenAI-compatible endpoints as `reasoning_effort`, where `ExtraHigh` and `Max` both send the highest level. On the Anthropic API it turns on adaptive thinking, whose tokens count against `MaxTokens`. Leave it empty for a model without reasoning, which OpenAI rejects it for.
+- **Effort** goes to the CLI as `--effort`, to the Anthropic API as `output_config.effort`, and to OpenAI-compatible endpoints as `reasoning_effort` on Chat Completions and `reasoning.effort` on Responses, where `ExtraHigh` and `Max` both send the highest level. On the Anthropic API it turns on adaptive thinking, whose tokens count against `MaxTokens`. Leave it empty for a model without reasoning, which OpenAI rejects it for.
 - **Tool calls** beyond `MaxToolCallsPerTurn` return an error and the model answers with what it has. `update_memory` does not count.
 - **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an API agent offers no tools, so the model answers; a `ClaudeCliAgent` turn that runs out of rounds fails.
 
