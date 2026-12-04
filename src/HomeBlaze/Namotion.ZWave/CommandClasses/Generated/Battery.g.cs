@@ -63,7 +63,7 @@ public sealed partial record BatteryGet : IZWaveCommand<BatteryGet>
 /// <summary>
 /// Battery Report (BATTERY_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
+public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Battery;
@@ -172,6 +172,26 @@ public sealed partial record BatteryReport : IZWaveCommand<BatteryReport>
         if (version >= 3 && LowTemperatureStatus is null) throw ZWaveEncoding.MissingParameter(nameof(BatteryReport), nameof(LowTemperatureStatus));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Flag(Disconnected.GetValueOrDefault(), 0x01) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(LowTemperatureStatus.GetValueOrDefault(), 0x02))));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "Battery";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Battery";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "BatteryLevel", Label = "Battery Level", Number = BatteryLevel },
+        new() { Id = "ReplaceRecharge", Label = "Replace/recharge", Number = ReplaceRecharge },
+        new() { Id = "LowFluid", Label = "Low fluid", Number = ZWaveReportValues.Number(LowFluid) },
+        new() { Id = "Overheating", Label = "Overheating", Number = ZWaveReportValues.Number(Overheating) },
+        new() { Id = "BackupBattery", Label = "Backup battery", Number = ZWaveReportValues.Number(BackupBattery) },
+        new() { Id = "Rechargeable", Label = "Rechargeable", Number = ZWaveReportValues.Number(Rechargeable) },
+        new() { Id = "ChargingStatus", Label = "Charging Status", Number = (byte?)ChargingStatus, Text = ZWaveEnumLabels.Get(ChargingStatus)?.Label, TextId = ZWaveEnumLabels.Get(ChargingStatus)?.Id },
+        new() { Id = "Disconnected", Label = "Disconnected", Number = ZWaveReportValues.Number(Disconnected) },
+        new() { Id = "LowTemperatureStatus", Label = "Low Temperature Status", Number = ZWaveReportValues.Number(LowTemperatureStatus) },
+    ];
 }
 
 /// <summary>
@@ -209,7 +229,7 @@ public sealed partial record BatteryHealthGet : IZWaveCommand<BatteryHealthGet>
 /// <summary>
 /// Battery Health Report (BATTERY_HEALTH_REPORT, command class version 2 and later).
 /// </summary>
-public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthReport>
+public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Battery;
@@ -271,6 +291,19 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         ZWaveEncoding.WriteBytes(buffer, BatteryTemperature.Span);
     }
 
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "BatteryHealth";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Battery Health";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "MaximumCapacity", Label = "Maximum Capacity", Number = MaximumCapacity },
+        new() { Id = "BatteryTemperature", Label = "Battery Temperature", Number = ZWaveReportValues.DecodeNumber(BatteryTemperature, Precision), Scale = (int?)Scale },
+    ];
+
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
     /// </summary>
@@ -291,4 +324,21 @@ public sealed partial record BatteryHealthReport : IZWaveCommand<BatteryHealthRe
         ZWaveEquality.AddBytes(ref hash, BatteryTemperature);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a BatteryChargingStatus value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(BatteryChargingStatus? value) => value switch
+    {
+        BatteryChargingStatus.Discharging => ("Discharging", "Discharging"),
+        BatteryChargingStatus.Charging => ("Charging", "Charging"),
+        BatteryChargingStatus.Maintaining => ("Maintaining", "Maintaining"),
+        _ => null
+    };
 }

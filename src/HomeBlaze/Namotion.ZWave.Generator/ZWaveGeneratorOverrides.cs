@@ -5,7 +5,8 @@ using System.Text.Json.Serialization;
 namespace Namotion.ZWave.Generator;
 
 /// <summary>
-/// Generation choices that zwave.xml cannot express: excluded command classes, opaque commands and conditional parameters.
+/// Generation choices that zwave.xml cannot express: excluded command classes, opaque commands, conditional parameters,
+/// the command classes and reports that carry no values, corrected keys of value reports and named values of byte parameters.
 /// </summary>
 internal sealed class ZWaveGeneratorOverrides
 {
@@ -18,6 +19,18 @@ internal sealed class ZWaveGeneratorOverrides
     [JsonPropertyName("conditionalParameters")]
     public IReadOnlyList<ConditionalParameterOverride> ConditionalParameters { get; init; } = [];
 
+    [JsonPropertyName("valueReportExcludedCommandClasses")]
+    public IReadOnlyList<string> ValueReportExcludedCommandClasses { get; init; } = [];
+
+    [JsonPropertyName("valueReportKeys")]
+    public IReadOnlyList<ValueReportKeysOverride> ValueReportKeys { get; init; } = [];
+
+    [JsonPropertyName("valueReportExcludedCommands")]
+    public IReadOnlyList<ValueReportExcludedCommandOverride> ValueReportExcludedCommands { get; init; } = [];
+
+    [JsonPropertyName("namedValues")]
+    public IReadOnlyList<NamedValuesOverride> NamedValues { get; init; } = [];
+
     public static ZWaveGeneratorOverrides Load()
     {
         using var stream = typeof(ZWaveGeneratorOverrides).Assembly.GetManifestResourceStream("ZWave/overrides.json")
@@ -26,7 +39,10 @@ internal sealed class ZWaveGeneratorOverrides
         return Parse(reader.ReadToEnd());
     }
 
-    /// <exception cref="InvalidDataException">The JSON is invalid, has an unknown key or a null list or entry.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The JSON is invalid, has an unknown key, a null list or entry, empty value report keys, or named values that are empty
+    /// or more than a byte holds.
+    /// </exception>
     public static ZWaveGeneratorOverrides Parse(string json)
     {
         ZWaveGeneratorOverrides? overrides;
@@ -47,6 +63,28 @@ internal sealed class ZWaveGeneratorOverrides
         ThrowIfMissingOrNull(overrides.ExcludedCommandClasses, "excludedCommandClasses");
         ThrowIfMissingOrNull(overrides.OpaqueCommands, "opaqueCommands");
         ThrowIfMissingOrNull(overrides.ConditionalParameters, "conditionalParameters");
+        ThrowIfMissingOrNull(overrides.ValueReportExcludedCommandClasses, "valueReportExcludedCommandClasses");
+        ThrowIfMissingOrNull(overrides.ValueReportKeys, "valueReportKeys");
+        foreach (var entry in overrides.ValueReportKeys)
+        {
+            ThrowIfMissingOrNull(entry.Keys, $"keys of {entry.CommandClass} {entry.Command}");
+            if (entry.Keys.Count == 0)
+            {
+                throw new InvalidDataException($"The list 'keys of {entry.CommandClass} {entry.Command}' in overrides.json is empty.");
+            }
+        }
+
+        ThrowIfMissingOrNull(overrides.ValueReportExcludedCommands, "valueReportExcludedCommands");
+        ThrowIfMissingOrNull(overrides.NamedValues, "namedValues");
+        foreach (var entry in overrides.NamedValues)
+        {
+            ThrowIfMissingOrNull(entry.Values, $"values of {entry.CommandClass} '{entry.Parameter}'");
+            if (entry.Values.Count is 0 or > byte.MaxValue + 1)
+            {
+                throw new InvalidDataException($"The list 'values of {entry.CommandClass} '{entry.Parameter}'' in overrides.json must have 1 to 256 values.");
+            }
+        }
+
         return overrides;
     }
 
@@ -103,6 +141,48 @@ internal sealed class ConditionalParameterOverride
            && mask != 0
             ? mask
             : throw new InvalidDataException($"The mask '{Mask}' of {CommandClass} {Command} '{Parameter}' in overrides.json must be a nonzero hexadecimal byte such as 0x80.");
+}
+
+/// <summary>
+/// The keys of a value report where the rule of the matching Get gives the wrong ones: the zwave.xml labels of its values
+/// that identify the instance the other values belong to.
+/// </summary>
+internal sealed class ValueReportKeysOverride
+{
+    [JsonPropertyName("commandClass")]
+    public required string CommandClass { get; init; }
+
+    [JsonPropertyName("command")]
+    public required string Command { get; init; }
+
+    [JsonPropertyName("keys")]
+    public required IReadOnlyList<string> Keys { get; init; }
+}
+
+/// <summary>A report that carries no values although its command class does.</summary>
+internal sealed class ValueReportExcludedCommandOverride
+{
+    [JsonPropertyName("commandClass")]
+    public required string CommandClass { get; init; }
+
+    [JsonPropertyName("command")]
+    public required string Command { get; init; }
+}
+
+/// <summary>
+/// The names of the values of the byte parameters of a name in every command of a command class, which zwave.xml gives
+/// no named values: the value of each name is its index.
+/// </summary>
+internal sealed class NamedValuesOverride
+{
+    [JsonPropertyName("commandClass")]
+    public required string CommandClass { get; init; }
+
+    [JsonPropertyName("parameter")]
+    public required string Parameter { get; init; }
+
+    [JsonPropertyName("values")]
+    public required IReadOnlyList<string> Values { get; init; }
 }
 
 [JsonSourceGenerationOptions(AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectNullableAnnotations = true)]

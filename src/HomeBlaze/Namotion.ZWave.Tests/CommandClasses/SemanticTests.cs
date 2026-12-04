@@ -18,6 +18,19 @@ public class SemanticTests
         Assert.Equal("°F", fahrenheit.ScaleDefinition!.Unit);
     }
 
+    [Theory]
+    [InlineData(0x01, "Percentage", "%")]
+    [InlineData(0x09, "Absolute", "g/m³")]
+    public void WhenAHumidityControlSetpointReports_ThenItsScaleHasItsUnit(byte precisionScaleSize, string label, string unit)
+    {
+        // Act
+        var report = Decode<HumidityControlSetpointReport>(0x64, 0x03, 0x01, precisionScaleSize, 0x2D);
+
+        // Assert
+        Assert.Equal(label, report.ScaleDefinition!.Label);
+        Assert.Equal(unit, report.ScaleDefinition.Unit);
+    }
+
     [Fact]
     public void WhenAMeterReports_ThenTheValuePreviousValueAndScaleAreRead()
     {
@@ -242,6 +255,54 @@ public class SemanticTests
         Assert.Equal<int>([0, 2, 7, 8], meter.GetSupportedScales());
         Assert.Equal<byte>([2, 8], binarySensors.GetSupportedSensorTypes());
         Assert.Equal<byte>([0, 2], alarms.GetSupportedSensorTypes());
+    }
+
+    [Fact]
+    public void WhenAThermostatSetpointSupportedReportSetsBits_ThenInterpretationAReadsBitsThreeToElevenAsTheTypesSevenToFifteen()
+    {
+        // Act
+        var report = Decode<ThermostatSetpointSupportedReport>(0x43, 0x05, 0x8F, 0x08);
+
+        // Assert
+        Assert.Equal<ThermostatSetpointSetpointType>(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating, ThermostatSetpointSetpointType.FullPower],
+            report.GetSupportedSetpointTypes());
+        Assert.Equal<ThermostatSetpointSetpointType>(
+            [ThermostatSetpointSetpointType.Heating1, ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.EnergySaveHeating],
+            report.GetSupportedSetpointTypesOfInterpretationB());
+    }
+
+    [Fact]
+    public void WhenCreatingAThermostatSetpointSupportedReport_ThenItSetsTheBitsOfInterpretationA()
+    {
+        // Act
+        var report = ThermostatSetpointSupportedReport.Create([ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.FullPower]);
+
+        // Assert
+        Assert.Equal(new byte[] { 0x0C, 0x08 }, report.BitMask.ToArray());
+        Assert.Equal<ThermostatSetpointSetpointType>([ThermostatSetpointSetpointType.Cooling1, ThermostatSetpointSetpointType.Furnace, ThermostatSetpointSetpointType.FullPower], report.GetSupportedSetpointTypes());
+    }
+
+    [Fact]
+    public void WhenAColorSwitchSupportedReportSetsBits_ThenBitNOfTheFirstByteIsComponentN()
+    {
+        // Act
+        var report = Decode<SwitchColorSupportedReport>(0x33, 0x02, 0x1C, 0x01);
+
+        // Assert
+        Assert.Equal<SwitchColorColorComponentId>(
+            [SwitchColorColorComponentId.Red, SwitchColorColorComponentId.Green, SwitchColorColorComponentId.Blue, SwitchColorColorComponentId.Index],
+            report.GetSupportedColorComponents());
+    }
+
+    [Fact]
+    public void WhenAHumidityControlSetpointSupportedReportSetsBits_ThenBitNIsTypeNWithoutBitZero()
+    {
+        // Act
+        var report = Decode<HumidityControlSetpointSupportedReport>(0x64, 0x05, 0x0B);
+
+        // Assert
+        Assert.Equal<HumidityControlSetpointSetpointType>([HumidityControlSetpointSetpointType.Humidifier, HumidityControlSetpointSetpointType.Auto], report.GetSupportedSetpointTypes());
     }
 
     [Fact]

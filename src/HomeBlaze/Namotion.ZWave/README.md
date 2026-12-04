@@ -127,6 +127,13 @@ controller.CommandReceived += (_, args) =>
         case NotificationReport report:
             Console.WriteLine($"{source}: {report.TypeDefinition?.Name} {report.EventDefinition?.Label}");
             break;
+        case IZWaveValueReport report:
+            foreach (var value in report.GetValues())
+            {
+                Console.WriteLine($"{source}: {report.Label} {value.Label} {value.Text ?? value.Number?.ToString()} {value.Unit}");
+            }
+
+            break;
         case UnknownCommand unknown:
             Console.WriteLine($"{source}: {unknown.CommandClass} 0x{unknown.Command:X2} not decoded ({unknown.Reason})");
             break;
@@ -209,7 +216,7 @@ Each attempt continues after the last completed stage. A failed attempt is retri
 
 `ZWaveNode.InterviewOutcome` says where the interview stands in this connection: `NotStarted`, `InProgress` (also while a listening node waits for its turn), `WaitingForNode` (a sleeping node until it wakes up, a dead node until it is alive), `Complete` or `GivenUp`. `InterviewStageChanged` and `InterviewOutcomeChanged` report each change.
 
-`ZWaveNode.ReinterviewAsync` discards the node's facts and interviews it from the start, for example after a firmware update. `ZWaveNode.RefreshValuesAsync` reads the current values again: Basic where it stands for the state, the switch levels, the battery, the sensors, the meters, the sensor alarms and the notification states, per endpoint. The reports arrive as `CommandReceived`. For a sleeping node, the requests wait for its wake-up and the node is kept awake until they are done.
+`ZWaveNode.ReinterviewAsync` discards the node's facts and interviews it from the start, for example after a firmware update. `ZWaveNode.RefreshValuesAsync` reads the current values again, as the interview does once per connection: first the typed values of every endpoint, such as the switch levels, sensors and meters, then each supported setpoint and color component and the parameterless Gets of the other command classes whose reports carry values. Its XML docs give the details. Indicator, whose Get has an optional parameter, and Battery Health are not read.
 
 ### Interview gate
 
@@ -270,7 +277,11 @@ var parameter = await root.Configuration.GetAsync(parameter: 3);
 Console.WriteLine($"Parameter 3 is {parameter.Value}.");
 ```
 
-The records implement `IZWaveCommand<TSelf>` with `TryDecode`, `CommandClassId`, `CommandId` and `MinimumVersion`, and `EncodePayload` writes the layout of a given version. `ZWaveCommandDecoder.Decode` never throws: a command without a definition, or one its definition rejects, becomes an `UnknownCommand` with the reason `Unknown`, `Malformed` or `Unsupported`. Some records have helpers, such as `Value` and `ScaleDefinition` on sensor and meter reports, `IsOn` and `CurrentLevel` on switch reports, `Level` and `IsLow` on Battery Report, `IsIdle` and `EventDefinition` on Notification Report, and `ConfigurationSet.Create`. `ZWaveSensorTypes`, `ZWaveMeterTypes` and `ZWaveNotificationTypes` list the types with their scales, units, states and events.
+The records implement `IZWaveCommand<TSelf>` with `TryDecode`, `CommandClassId`, `CommandId` and `MinimumVersion`, and `EncodePayload` writes the layout of a given version. `ZWaveCommandDecoder.Decode` never throws: a command without a definition, or one its definition rejects, becomes an `UnknownCommand` with the reason `Unknown`, `Malformed` or `Unsupported`. Some records have helpers, such as `Value` and `ScaleDefinition` on sensor and meter reports, `IsOn` and `CurrentLevel` on switch reports, `Level` and `IsLow` on Battery Report, `IsIdle` and `EventDefinition` on Notification Report, `ScaleDefinition` on the Thermostat Setpoint and Humidity Control Setpoint reports, `GetSupportedSetpointTypes` on their supported reports, `GetSupportedColorComponents` on Color Switch Supported Report, and `ConfigurationSet.Create`. `ZWaveSensorTypes`, `ZWaveMeterTypes` and `ZWaveNotificationTypes` list the types with their scales, units, states and events.
+
+The records of the reports that carry readings implement `IZWaveValueReport`, so a consumer can show the values of a command class it has no typed support for. `Id` and `Label` name the report and `GetValues()` returns its labeled values, as the XML docs of `IZWaveValueReport` and `ZWaveReportValue` describe. The keys of a report are the fields that its Get names, or those that the overrides name.
+
+Left out are the management, transport, network, credential, schedule, log and configuration command classes, Prepayment, Tariff and Rate Table Monitor, Basic Tariff Info and Thermostat Setback, whose values need hand-written support, every report with `_SUPPORTED_` in its name, the capability reports, the log reports (`_LOG_REPORT`, `_LOGGING_REPORT`), the configuration reports (`_CONFIGURATION_REPORT`, `_CONFIG_REPORT`), the Protection EC and Protection Timeout reports, and the reports without a value besides their keys. Fields named Duration, an encoded transition time, are no values.
 
 ### Multi Channel, Supervision and CRC-16
 
@@ -454,6 +465,7 @@ Interview failures don't throw: they are logged as Warnings and show in `Intervi
 - **Associations:** only the lifeline of Z-Wave Plus nodes is managed. Other groups need the generated Association commands.
 - **Supervision** is answered but not used for outgoing commands, so a command completes on the node's acknowledgement.
 - **One request in flight per node,** and a Get holds the node's queue until its report or `ReportTimeout`. The listening nodes are interviewed one at a time.
+- **Generic values** (`IZWaveValueReport`) are read only. Byte blocks other than decimals and repeated groups are left out. A byte whose named values zwave.xml writes as bit flags, such as Indicator 0x00 "off", shows only its number. The labels are those of zwave.xml and can read technically.
 - **Device database:** product descriptions only, no configuration parameter definitions.
 - **Controllers:** the tests replay the recorded startup of an Aeotec Z-Stick Gen5 (500 series). Other controllers are not covered by tests.
 - **Not a NuGet package,** see [Installation](#installation).
@@ -533,7 +545,7 @@ The XML documentation of each type is the reference; this lists the main entry p
 | `SerialTransport`, `TcpTransport`, `IZWaveTransport` | `Namotion.ZWave.Transport` | `OpenAsync` |
 | `JsonFileNodeCache`, `IZWaveNodeCache`, `ZWaveNetworkSnapshot` | `Namotion.ZWave.NodeCache` | `LoadAsync`, `SaveAsync` |
 | `ZWaveCommandClassApi` and the typed APIs | `Namotion.ZWave.CommandClasses` | `IsSupported`, `Version`, the Get and Set methods |
-| `IZWaveCommand`, `IZWaveCommand<TSelf>`, the generated records, `UnknownCommand` | `Namotion.ZWave.CommandClasses` | `EncodePayload`, `TryDecode`, the `Encode` extension |
+| `IZWaveCommand`, `IZWaveCommand<TSelf>`, `IZWaveValueReport`, `ZWaveReportValue`, the generated records, `UnknownCommand` | `Namotion.ZWave.CommandClasses` | `EncodePayload`, `TryDecode`, the `Encode` extension, `Id`, `Label`, `GetValues` |
 | `ZWaveCommandDecoder`, `ZWaveEncapsulation`, `ZWaveReceivedCommand` | `Namotion.ZWave.CommandClasses` | `Decode`, `Encode`, `CreateSupervisionAnswers` |
 | `ZWaveCommandClasses`, `ZWaveSensorTypes`, `ZWaveMeterTypes`, `ZWaveNotificationTypes` | `Namotion.ZWave.CommandClasses` | `GetLatestVersion`, `All`, `Get` |
 | `ZWaveDeviceDatabase`, `ZWaveDeviceDescription` | `Namotion.ZWave.DeviceDatabase` | `TryFind`, `GetManufacturerName` |

@@ -67,7 +67,7 @@ public sealed partial record IrrigationSystemInfoGet : IZWaveCommand<IrrigationS
 /// <summary>
 /// Irrigation System Info Report (IRRIGATION_SYSTEM_INFO_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<IrrigationSystemInfoReport>
+public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<IrrigationSystemInfoReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Irrigation;
@@ -130,6 +130,21 @@ public sealed partial record IrrigationSystemInfoReport : IZWaveCommand<Irrigati
         ZWaveEncoding.WriteByte(buffer, TotalNumberOfValveTables);
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field(ValveTableMaxSize, 0x0F, 0, nameof(ValveTableMaxSize)));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "IrrigationSystemInfo";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Irrigation System Info";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "MainValve", Label = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
+        new() { Id = "TotalNumberOfValves", Label = "Total Number of Valves", Number = TotalNumberOfValves },
+        new() { Id = "TotalNumberOfValveTables", Label = "Total Number of Valve Tables", Number = TotalNumberOfValveTables },
+        new() { Id = "ValveTableMaxSize", Label = "Valve Table Max Size", Number = ValveTableMaxSize },
+    ];
 }
 
 /// <summary>
@@ -167,7 +182,7 @@ public sealed partial record IrrigationSystemStatusGet : IZWaveCommand<Irrigatio
 /// <summary>
 /// Irrigation System Status Report (IRRIGATION_SYSTEM_STATUS_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<IrrigationSystemStatusReport>
+public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<IrrigationSystemStatusReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Irrigation;
@@ -290,6 +305,24 @@ public sealed partial record IrrigationSystemStatusReport : IZWaveCommand<Irriga
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Flag(MainValve, 0x01));
         ZWaveEncoding.WriteByte(buffer, ValveId);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "IrrigationSystemStatus";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Irrigation System Status";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "SystemVoltage", Label = "System Voltage", Number = SystemVoltage },
+        new() { Id = "SensorStatus", Label = "Sensor Status", Number = (byte)SensorStatus, Text = ZWaveEnumLabels.Get(SensorStatus)?.Label, TextId = ZWaveEnumLabels.Get(SensorStatus)?.Id },
+        new() { Id = "FlowValue", Label = "Flow Value", Number = ZWaveReportValues.DecodeNumber(FlowValue, FlowPrecision), Scale = (int?)FlowScale },
+        new() { Id = "PressureValue", Label = "Pressure Value", Number = ZWaveReportValues.DecodeNumber(PressureValue, PressurePrecision), Scale = (int?)PressureScale },
+        new() { Id = "ShutoffDuration", Label = "Shutoff Duration", Number = ShutoffDuration },
+        new() { Id = "MainValve", Label = "Main Valve", Number = ZWaveReportValues.Number(MainValve) },
+        new() { Id = "ValveId", Label = "Valve ID", Number = ValveId },
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -666,7 +699,7 @@ public sealed partial record IrrigationValveInfoGet : IZWaveCommand<IrrigationVa
 /// <summary>
 /// Irrigation Valve Info Report (IRRIGATION_VALVE_INFO_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record IrrigationValveInfoReport : IZWaveCommand<IrrigationValveInfoReport>
+public sealed partial record IrrigationValveInfoReport : IZWaveCommand<IrrigationValveInfoReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Irrigation;
@@ -735,6 +768,21 @@ public sealed partial record IrrigationValveInfoReport : IZWaveCommand<Irrigatio
         ZWaveEncoding.WriteByte(buffer, NominalCurrent);
         ZWaveEncoding.WriteFixed(buffer, ValveErrorStatus.Span, 1, nameof(ValveErrorStatus));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "IrrigationValveInfo";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Irrigation Valve Info";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "Main", Label = "Main", Number = ZWaveReportValues.Number(Main), IsKey = true },
+        new() { Id = "Connected", Label = "Connected", Number = ZWaveReportValues.Number(Connected) },
+        new() { Id = "ValveId", Label = "Valve ID", Number = ValveId, IsKey = true },
+        new() { Id = "NominalCurrent", Label = "Nominal Current", Number = NominalCurrent },
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -1635,4 +1683,22 @@ public sealed partial record IrrigationSystemShutoff : IZWaveCommand<IrrigationS
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(IrrigationSystemShutoff));
         ZWaveEncoding.WriteByte(buffer, Duration);
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a IrrigationSensorStatus value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(IrrigationSensorStatus? value) => value switch
+    {
+        IrrigationSensorStatus.FlowSensorDetected => ("Flow Sensor Detected", "FlowSensorDetected"),
+        IrrigationSensorStatus.PressureSensorDetected => ("Pressure Sensor Detected", "PressureSensorDetected"),
+        IrrigationSensorStatus.RainSensorDetected => ("Rain Sensor Detected", "RainSensorDetected"),
+        IrrigationSensorStatus.MoistureSensorDetected => ("Moisture Sensor Detected", "MoistureSensorDetected"),
+        _ => null
+    };
 }

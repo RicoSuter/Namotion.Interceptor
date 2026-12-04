@@ -5,7 +5,7 @@ icon: Hub
 
 # Z-Wave
 
-Connects to a Z-Wave network through a USB stick on this machine or through a stick behind a network bridge such as ser2net. One `ZWaveHub` owns the connection and shows every node of the stick's network as a `ZWaveDevice`, with one child subject per capability: switches, dimmers, roller shutters, meters, sensors, alarms, buttons, battery and tamper. Z-Wave devices describe themselves, so the hub builds the subjects from what the interview of each device finds, keeps them current from the commands the devices send, and turns operations such as turning a switch on into Z-Wave commands.
+Connects to a Z-Wave network through a USB stick on this machine or through a stick behind a network bridge such as ser2net. One `ZWaveHub` owns the connection and shows every node of the stick's network as a `ZWaveDevice`, with one child subject per capability: switches, dimmers, roller shutters, meters, sensors, alarms, buttons, battery, tamper and the values of other command classes, such as thermostat setpoints. Z-Wave devices describe themselves, so the hub builds the subjects from what the interview of each device finds, keeps them current from the commands the devices send, and turns operations such as turning a switch on into Z-Wave commands.
 
 ## Supported Devices
 
@@ -227,7 +227,7 @@ When a device has endpoints, the device itself (endpoint 0) gets components only
 
 ### Meters (`Meters`, `ZWaveMeter`)
 
-`IPowerMeter`, from electric Meter reports. `MeasuredPower` in W is the last import power minus the last export power, where a power report other than 0 in one direction sets the other direction to 0, so a meter that reports only the active direction shows no stale value of the other. `TotalImportedEnergy` and `TotalExportedEnergy` are in Wh. Other meter types and scales, such as voltage, current or gas, go to `Sensors`.
+`IPowerMeter`, from electric Meter reports. `MeasuredPower` in W is the last import power minus the last export power, where a power report other than 0 in one direction sets the other direction to 0, so a meter that reports only the active direction shows no stale value of the other. `TotalImportedEnergy` and `TotalExportedEnergy` are in Wh. Other meter types and scales, such as voltage, current or gas, go to `Values`.
 
 ### Measurements
 
@@ -272,15 +272,30 @@ An idle notification of the state, or of the whole notification type, clears mot
 
 A held key without a further Key Held Down within 400 ms (60 seconds when the device uses Slow Refresh) ends with `LongRelease`, so a lost release does not leave the button held. A press while a hold is open first ends the hold. A notification with the same sequence number as the last one is a retransmission and is dropped. `ButtonEvent.DeviceId` is `zwave/{nodeId}/buttons/{scene}`.
 
-### Generic Notifications and Sensors
+### Generic Notifications and Values
 
 A notification also updates the entry of its type in `Notifications` (`ZWaveNotification` with `NotificationType`, `Event`, `EventLabel` and `Status`), when the entry exists or its report is allowed to create it. This includes the version 1 alarms and the Sensor Alarm types without a component. The key is `"{endpoint}-{Type}"`, such as `"0-AccessControl"`, `"0-Alarm{type}"` for a version 1 alarm and `"0-SensorAlarm{type}"`.
 
-Measurements without a contract go to `Sensors` (`ZWaveSensor` with `SensorType`, `Value` and `Unit`). A Multilevel Sensor entry is named after its sensor type, such as `"0-Voltage"` (an unknown type is `"0-Type{n}"`), a meter entry after the meter type and quantity, such as `"0-ElectricVoltage"`, and a Binary Sensor entry `"0-Binary{Type}"` with the value 1 or 0.
+Readings without a contract go to `Values` (`ZWaveValue` with `Label`, `Value`, `Text` and `Unit`). A Multilevel Sensor entry is named after its sensor type, such as `"0-Voltage"` (an unknown type is `"0-Type{n}"`), a meter entry after the meter type and quantity, such as `"0-ElectricVoltage"`, and a Binary Sensor entry `"0-Binary{Type}"` with the value 1 or 0. These entries show the Sensors icon.
+
+### Values of Other Command Classes
+
+Every other report that carries readings, such as Thermostat Setpoint, Thermostat Mode or Protection, adds an entry with the Tune icon to `Values` for each of its values except its keys, the fields that tell instances apart. The refresh reads the reports whose Get needs no parameter and each supported thermostat setpoint, humidity setpoint and color component; any other value appears once the device reports it. The device's own reports keep the values current. An entry is named `"{endpoint}-{name}"`, where the name joins these parts with `-`:
+
+- the report's id, its type name in the Z-Wave library without "Report", such as `ThermostatSetpoint` or `SwitchColor`,
+- the id of the named value of each key, such as the setpoint type `Heating1` or the color component `Red`, or its number when the value has no name,
+- the field's id, such as `Value` or `CurrentValue`,
+- `Scale{n}` for a decimal with a scale, so that °C and °F never share an entry.
+
+For example `"0-ThermostatSetpoint-Heating1-Value-Scale0"` holds 21.5 in °C, `"0-ThermostatMode-Mode"` holds 1 with the text `Heat`, `"0-SwitchColor-Red-CurrentValue"` the level of red, and `"0-HumidityControlSetpoint-Humidifier-Value-Scale0"` the humidifier setpoint in %. The ids are names of the Z-Wave library's types and members, which change only with a breaking change of the library. `Label`, also the title, joins the labels of the Z-Wave definitions: the report's, the label or number of each key's value, the field's when the report has more than one value, and for a decimal with a scale its unit in parentheses, or `scale {n}` when the unit is unknown, such as `Thermostat Setpoint Heating 1 (°C)` or `Color Switch Red Current Value`. `Value` is the number, 1 or 0 for a flag, `Text` the label of a named value, and `Unit` the unit of a decimal. The subject browser shows the entries as children of the device, with their history; the device widget does not.
+
+An entry appears with the first report after the interview of the device is complete, and stays when the device is interviewed again or the stick reconnects. Readings that the Z-Wave library leaves out of its generic values, such as those of configuration, schedules or tariffs, get no entry.
 
 ## Interview and Node Cache
 
 The hub interviews each device once: its protocol information, manufacturer, versions, command classes, endpoints and what each command class supports. These static facts are kept in `ZWave/NodeCache/` of the data folder, keyed by home ID, so that after a restart the hub only reads the current values. Readings are not cached and are null until the device reports or the refresh reads them. Components are created when the interview of a device is complete; capabilities whose supported values the device cannot report (older command class versions) get their component from the first report, also from one that only clears an alarm. The exception is an idle notification for the whole Home Security type: it does not say whether the device detects motion or tampering, so it clears the presence and tamper components that exist and creates none.
+
+After an update of HomeBlaze, devices keep their components and are not interviewed again, and the thermostat setpoint types, humidity setpoint types or color components that their saved data lacks are read at the next refresh, such as the one after the hub connects.
 
 A sleeping device is interviewed and refreshed when it wakes up, which can take hours for some devices; press its button to wake it up sooner. The interview of a device that does not answer is given up after five attempts and shows as given up; the next connect or **Interview Again** starts it again.
 
@@ -300,6 +315,8 @@ These features are not supported yet and may follow later:
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
+- **Values of other command classes are read only.** Setting them needs typed support.
+- **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
 
 Adding and removing devices also has these limits:
 
@@ -321,7 +338,7 @@ Adding and removing devices also has these limits:
 
 ### The hub cannot open the serial port
 
-On Linux the user that runs HomeBlaze needs access to the port, usually through the `dialout` group: `sudo usermod -aG dialout <user>`, then log in again. In a container, pass the device through. Another program that holds the port, such as another Z-Wave controller software, also blocks it.
+On Linux the user that runs HomeBlaze needs access to the port, usually through the `dialout` group: `sudo usermod -aG dialout <user>`, then log in again. In Docker, uncomment the lines of the compose file for USB serial sticks, see [Installation](../administration/installation.md#hardware-and-discovery); `Operation not permitted` then means that the major number of the port is missing from `device_cgroup_rules`, and `Permission denied` on an SELinux host means the label. Another program that holds the port, such as another Z-Wave controller software, also blocks it.
 
 ### The port changed after replugging
 
