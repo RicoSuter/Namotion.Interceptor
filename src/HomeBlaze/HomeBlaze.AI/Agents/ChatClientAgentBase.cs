@@ -26,6 +26,7 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
     private ChatHistory _history = new();
     private bool _isMeasuringCompaction;
     private long _compactionFloor;
+    private bool _isCompactionFloorMeasured;
     private PendingCompaction? _pendingCompaction;
     private AgentUsage? _unreportedUsage;
 
@@ -310,12 +311,22 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
         if (_isMeasuringCompaction)
         {
             // The first request after a compaction shows what it achieved. When it stayed over the budget, for example
-            // because the system prompt and tools alone exceed it, summarizing again only pays off after real growth.
+            // because the system prompt and tools alone exceed it, summarizing again only pays off after real growth or
+            // once much of the history can be summarized, such as a large exchange the compaction had to keep.
             _isMeasuringCompaction = false;
             _compactionFloor = firstRequestInputTokens > budget ? firstRequestInputTokens + budget / 2 : 0;
+            _isCompactionFloorMeasured = true;
         }
 
-        if (lastRequestInputTokens <= Math.Max(budget, _compactionFloor))
+        if (lastRequestInputTokens <= budget)
+        {
+            return;
+        }
+
+        // Aims at half the budget, so that a few turns fit before the next compaction. The estimate below uses the same
+        // share, so it counts what this compaction would summarize, not the most any split could.
+        var keepFraction = Math.Clamp(budget / 2.0 / lastRequestInputTokens, 0, 0.5);
+        if (IsHeldBackByCompactionFloor(lastRequestInputTokens, budget, keepFraction))
         {
             return;
         }
@@ -326,8 +337,7 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
             var compaction = await _history.CompactAsync(
                 client,
                 CreateSummaryOptions(model, Math.Min(maxTokens, SummaryMaxOutputTokens)),
-                // Aims at half the budget, so that a few turns fit before the next compaction.
-                keepFraction: Math.Clamp(budget / 2.0 / lastRequestInputTokens, 0, 0.5),
+                keepFraction,
                 cancellationToken: cancellationToken);
             outcome = compaction.Outcome;
             _unreportedUsage = Add(_unreportedUsage, ToAgentUsage(compaction.Usage));
@@ -356,15 +366,28 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
             case ChatHistoryCompactionOutcome.SummaryIncomplete:
                 // A failing summary would otherwise cost a model call on every turn; retried after real growth.
                 _compactionFloor = lastRequestInputTokens + budget / 2;
+                _isCompactionFloorMeasured = false;
                 _logger.LogWarning("The chat history of agent {Agent} was not summarized; it is retried once the chat has grown.", Title);
                 break;
         }
+    }
+
+    private bool IsHeldBackByCompactionFloor(long lastRequestInputTokens, long budget, double keepFraction)
+    {
+        if (lastRequestInputTokens > _compactionFloor)
+        {
+            return false;
+        }
+
+        // A failed summary waits for growth; a measured floor gives way once much of the history can be summarized.
+        return !_isCompactionFloorMeasured || _history.EstimateSummarizableTokens(keepFraction) < budget / 2;
     }
 
     private void ResetCompactionState()
     {
         _isMeasuringCompaction = false;
         _compactionFloor = 0;
+        _isCompactionFloorMeasured = false;
         _pendingCompaction = null;
     }
 

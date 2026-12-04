@@ -44,6 +44,9 @@ internal sealed class ChatHistory
     // FunctionResultContent.Exception is not serialized, but the client sends is_error from it.
     private const string IsErrorPropertyName = "isError";
 
+    // Under-estimates JSON, which tokenizes denser than prose, so a decision on the estimate stays conservative.
+    private const int CharactersPerToken = 4;
+
     private const string SummarizerInstructions =
         "Summarize this conversation between an operator and an agent. Keep facts, decisions, open questions and values the agent may need later. Be concise.";
 
@@ -109,7 +112,7 @@ internal sealed class ChatHistory
     public async Task<ChatHistoryCompaction> CompactAsync(
         IChatClient client, ChatOptions? options = null, double keepFraction = 0.5, CancellationToken cancellationToken = default)
     {
-        var split = FindSplit(keepFraction);
+        var split = FindSplit(keepFraction, out _);
         if (split <= 0)
         {
             return new ChatHistoryCompaction(ChatHistoryCompactionOutcome.NothingToCompact, Usage: null);
@@ -141,6 +144,18 @@ internal sealed class ChatHistory
         Summary = summary;
         _messages.RemoveRange(0, split);
         return new ChatHistoryCompaction(ChatHistoryCompactionOutcome.Compacted, response.Usage);
+    }
+
+    /// <summary>
+    /// Estimates the tokens of the messages that <see cref="CompactAsync"/> with the same
+    /// <paramref name="keepFraction"/> would summarize, or zero when it would summarize nothing. The current summary
+    /// is not counted, because compacting replaces it rather than removes it.
+    /// </summary>
+    /// <param name="keepFraction">The share of the history, by estimated size, to keep unsummarized.</param>
+    public long EstimateSummarizableTokens(double keepFraction)
+    {
+        FindSplit(keepFraction, out var summarizableLength);
+        return summarizableLength / CharactersPerToken;
     }
 
     /// <summary>Serializes the summary and messages for the session file.</summary>
@@ -293,7 +308,7 @@ internal sealed class ChatHistory
         }
     }
 
-    private int FindSplit(double keepFraction)
+    private int FindSplit(double keepFraction, out long summarizableLength)
     {
         var lengths = new long[_messages.Count];
         long total = 0;
@@ -305,8 +320,10 @@ internal sealed class ChatHistory
 
         var keepLimit = double.Clamp(keepFraction, 0, 1) * total;
         var lastPlainUserMessage = 0;
+        long lastExchangeLength = 0;
         long tail = 0;
         var split = 0;
+        long keptLength = 0;
         for (var index = _messages.Count - 1; index > 0; index--)
         {
             tail += lengths[index];
@@ -315,17 +332,26 @@ internal sealed class ChatHistory
                 if (lastPlainUserMessage == 0)
                 {
                     lastPlainUserMessage = index;
+                    lastExchangeLength = tail;
                 }
 
                 if (tail <= keepLimit)
                 {
                     split = index;
+                    keptLength = tail;
                 }
             }
         }
 
-        // At least the last exchange stays, even when it alone is larger than the share to keep.
-        return split > 0 ? split : lastPlainUserMessage;
+        if (split == 0)
+        {
+            // At least the last exchange stays, even when it alone is larger than the share to keep.
+            split = lastPlainUserMessage;
+            keptLength = lastExchangeLength;
+        }
+
+        summarizableLength = split > 0 ? total - keptLength : 0;
+        return split;
     }
 
     private static long EstimateLength(ChatMessage message)

@@ -28,6 +28,19 @@ public class ChatHistoryTests
         return history;
     }
 
+    private static ChatHistory CreateTextHistory(params string[] questionsAndAnswers)
+    {
+        var history = new ChatHistory();
+        for (var index = 0; index < questionsAndAnswers.Length; index += 2)
+        {
+            history.Append(
+                new ChatMessage(ChatRole.User, questionsAndAnswers[index]),
+                [new ChatMessage(ChatRole.Assistant, questionsAndAnswers[index + 1])]);
+        }
+
+        return history;
+    }
+
     // A summary only enters a history through compaction or a restored session.
     private static ChatHistory WithSummary(ChatHistory history, string summary)
     {
@@ -254,6 +267,67 @@ public class ChatHistoryTests
         Assert.Null(summarizer.LastOptions);
         Assert.Equal(string.Empty, summarizer.LastPrompt);
         Assert.Equal(4, history.Messages.Count);
+    }
+
+    [Fact]
+    public void WhenAnOlderToolResultIsLarge_ThenTheSummarizableTokensCountItAtFourCharactersPerToken()
+    {
+        // Arrange
+        var history = new ChatHistory();
+        history.Append(new ChatMessage(ChatRole.User, "q"),
+        [
+            new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call", "browse", new Dictionary<string, object?> { ["path"] = "/" })]),
+            new ChatMessage(ChatRole.Tool, [new FunctionResultContent("call", new string('x', 8000))]),
+            new ChatMessage(ChatRole.Assistant, "a")
+        ]);
+        history.Append(new ChatMessage(ChatRole.User, "q2"), [new ChatMessage(ChatRole.Assistant, "a2")]);
+
+        // Act
+        var tokens = history.EstimateSummarizableTokens(keepFraction: 0.5);
+
+        // Assert
+        // The result and "a", plus "q" and the call, which are a few characters.
+        Assert.InRange(tokens, 8001 / 4, 8100 / 4);
+    }
+
+    [Fact]
+    public void WhenTheLastExchangeIsLarge_ThenOnlyTheOlderExchangesAreSummarizable()
+    {
+        // Arrange
+        var history = CreateTextHistory("question 0", "answer 0", "question 1", new string('x', 4000));
+
+        // Act
+        var tokens = history.EstimateSummarizableTokens(keepFraction: 0.5);
+
+        // Assert
+        Assert.Equal("question 0answer 0".Length / 4, tokens);
+    }
+
+    [Fact]
+    public void WhenTheKeepShareCoversSeveralExchanges_ThenOnlyTheExchangesBeforeThemAreSummarizable()
+    {
+        // Arrange
+        var history = CreateTextHistory(
+            "question 0", new string('x', 4000), "question 1", "answer 1", "question 2", "answer 2", "question 3", "answer 3");
+
+        // Act
+        var tokens = history.EstimateSummarizableTokens(keepFraction: 0.5);
+
+        // Assert
+        Assert.Equal(("question 0".Length + 4000) / 4, tokens);
+    }
+
+    [Fact]
+    public void WhenTheHistoryHoldsOneExchange_ThenNothingIsSummarizableEvenWithASummary()
+    {
+        // Arrange
+        var history = WithSummary(CreateHistory(1), new string('s', 4000));
+
+        // Act
+        var tokens = history.EstimateSummarizableTokens(keepFraction: 0.5);
+
+        // Assert
+        Assert.Equal(0, tokens);
     }
 
     [Fact]
