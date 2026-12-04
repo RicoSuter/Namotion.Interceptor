@@ -176,6 +176,8 @@ namespace HomeBlaze.AI.Agents
         public static readonly System.Collections.Generic.IReadOnlyList<string> DefaultAllowedTools;
         public static readonly System.Collections.Generic.IReadOnlyList<string> StateChangingTools;
         public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentToolCall> Calls { get; }
+        public int MaxToolCalls { get; }
+        public int ModelRoundLimit { get; }
         public System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> Tools { get; }
         public void RecordBackendCall(string name, string arguments, string result, bool isError) { }
         public static bool CanEditPageLayout(System.Collections.Generic.IReadOnlyCollection<string> allowedTools) { }
@@ -212,9 +214,7 @@ namespace HomeBlaze.AI.Agents
         public System.Collections.Generic.IReadOnlyList<string> BackendTools { get; init; }
         public HomeBlaze.AI.Agents.AgentEffort? Effort { get; init; }
         public HomeBlaze.AI.Agents.AgentTurnKind Kind { get; init; }
-        public int MaxToolCallsPerTurn { get; init; }
         public string? Model { get; init; }
-        public int ModelRoundLimit { get; init; }
         public string SystemPrompt { get; init; }
         public HomeBlaze.AI.Agents.AgentToolSet Tools { get; init; }
         public string UserMessage { get; init; }

@@ -88,9 +88,7 @@ public partial class LlmAgent
             isBackground ? BackgroundEffort ?? Effort : Effort,
             tools)
         {
-            BackendTools = backendTools.ConvertAll(tool => tool.Name),
-            MaxToolCallsPerTurn = tools.MaxToolCalls,
-            ModelRoundLimit = GetModelRoundLimit(tools.MaxToolCalls)
+            BackendTools = backendTools.ConvertAll(tool => tool.Name)
         };
     }
 

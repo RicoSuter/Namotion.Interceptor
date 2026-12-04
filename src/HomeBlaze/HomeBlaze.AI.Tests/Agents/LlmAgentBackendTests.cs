@@ -189,8 +189,8 @@ public class LlmAgentBackendTests
 
         // Assert
         var request = Assert.Single(test.Provider.Requests);
-        Assert.Equal(7, request.MaxToolCallsPerTurn);
-        Assert.Equal(17, request.ModelRoundLimit);
+        Assert.Equal(7, request.Tools.MaxToolCalls);
+        Assert.Equal(17, request.Tools.ModelRoundLimit);
     }
 
     [Fact]

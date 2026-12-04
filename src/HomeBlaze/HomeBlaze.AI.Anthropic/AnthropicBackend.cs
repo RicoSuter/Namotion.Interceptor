@@ -69,7 +69,7 @@ public class AnthropicBackend : ChatClientBackend
 
     protected override IChatClient WrapChatClient(IChatClient innerClient, AgentTurnRequest request) =>
         request.BackendTools.Count > 0
-            ? new AnthropicServerToolClient(innerClient, request.Tools, request.BackendTools, request.MaxToolCallsPerTurn)
+            ? new AnthropicServerToolClient(innerClient, request.Tools, request.BackendTools)
             : innerClient;
 
     protected override AgentTurnException? ClassifyException(Exception exception) => exception switch

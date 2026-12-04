@@ -142,7 +142,7 @@ public abstract class ChatClientBackend : IAgentBackend
             // model that ignores those errors, because its last iteration drops the tools, and a request whose tools
             // change mid-turn invalidates the reasoning the API expects back. Neither client is disposed: that would
             // dispose the reused inner client.
-            var iterationLimit = request.ModelRoundLimit;
+            var iterationLimit = request.Tools.ModelRoundLimit;
             var client = new FunctionInvokingChatClient(WrapChatClient(innerClient, request))
             {
                 MaximumIterationsPerRequest = iterationLimit,

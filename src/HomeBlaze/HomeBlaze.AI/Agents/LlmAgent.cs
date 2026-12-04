@@ -44,7 +44,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// <summary>The longest <see cref="TurnTimeout"/> that applies; a longer one means no limit.</summary>
     public static readonly TimeSpan MaximumTurnTimeout = TimeSpan.FromMilliseconds(int.MaxValue);
 
-    private const int ExtraModelRounds = 10;
     private static readonly TimeSpan ChangeBufferTime = TimeSpan.FromMilliseconds(100);
 
     private readonly AgentServices _services;
@@ -270,12 +269,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
         return Task.CompletedTask;
     }
-
-    /// <summary>
-    /// The model rounds a turn may take: its tool-call <paramref name="budget"/> plus a fixed margin, so a turn whose tool
-    /// budget ran out still has rounds to read the rejected calls and answer.
-    /// </summary>
-    private static int GetModelRoundLimit(int budget) => (int)Math.Min((long)Math.Max(budget, 0) + ExtraModelRounds, int.MaxValue);
 
     /// <summary>Appends a divider, for example when a backend session had to be restarted.</summary>
     private Task AppendDividerAsync(string text) => AppendAsync(new AgentTimelineEntry

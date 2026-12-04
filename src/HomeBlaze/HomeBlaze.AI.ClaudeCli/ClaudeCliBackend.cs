@@ -55,7 +55,7 @@ public sealed class ClaudeCliBackend : IAgentBackend
         var turnId = Guid.NewGuid().ToString("N");
         var systemPromptPath = Path.Combine(workingDirectory, ".system-prompt-" + turnId + ".md");
         var mcpConfigurationPath = Path.Combine(workingDirectory, ".mcp-" + turnId + ".json");
-        var maxTurns = request.ModelRoundLimit;
+        var maxTurns = request.Tools.ModelRoundLimit;
         try
         {
             await OwnerOnlyFile.WriteAsync(systemPromptPath, request.SystemPrompt, cancellationToken);

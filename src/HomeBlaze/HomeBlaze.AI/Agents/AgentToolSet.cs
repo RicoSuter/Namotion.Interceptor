@@ -40,6 +40,7 @@ public sealed class AgentToolSet
         [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName];
 
     private const int PreviewLength = 2000;
+    private const int ExtraModelRounds = 10;
 
     /// <summary>The error a call of a closed tool set returns.</summary>
     internal const string ClosedMessage = "The turn has ended; the tool was not run.";
@@ -72,8 +73,17 @@ public sealed class AgentToolSet
         Tools = [];
     }
 
-    /// <summary>The calls of the turn that count against its budget before further calls return an error.</summary>
-    internal int MaxToolCalls => _maxToolCalls;
+    /// <summary>
+    /// The calls of the turn, <see cref="LlmAgent.MaxToolCallsPerTurn"/>, that count against its budget before further
+    /// calls return an error.
+    /// </summary>
+    public int MaxToolCalls => _maxToolCalls;
+
+    /// <summary>
+    /// The model rounds the turn may take: <see cref="MaxToolCalls"/>, at least zero, plus a fixed margin, so a turn whose
+    /// budget ran out still has rounds to read the rejected calls and answer.
+    /// </summary>
+    public int ModelRoundLimit => (int)Math.Min((long)Math.Max(_maxToolCalls, 0) + ExtraModelRounds, int.MaxValue);
 
     /// <summary>The wrapped tools.</summary>
     public IReadOnlyList<McpToolInfo> Tools { get; private set; }

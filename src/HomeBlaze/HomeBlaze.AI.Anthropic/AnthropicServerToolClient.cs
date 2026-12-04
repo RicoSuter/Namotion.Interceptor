@@ -29,18 +29,18 @@ internal sealed class AnthropicServerToolClient : DelegatingChatClient
 
     private readonly AgentToolSet _tools;
     private readonly IReadOnlyList<string> _backendTools;
-    private readonly int _maxBackendToolUses;
 
     /// <param name="innerClient">The Anthropic client.</param>
-    /// <param name="tools">The tool set of the turn, which records the server tool calls against its budget.</param>
+    /// <param name="tools">
+    /// The tool set of the turn, which records the server tool calls against its budget; its
+    /// <see cref="AgentToolSet.MaxToolCalls"/> is the use limit of each server tool per request.
+    /// </param>
     /// <param name="backendTools">The backend tools of the turn.</param>
-    /// <param name="maxBackendToolUses">The use limit of each server tool per request.</param>
-    public AnthropicServerToolClient(IChatClient innerClient, AgentToolSet tools, IReadOnlyList<string> backendTools, int maxBackendToolUses)
+    public AnthropicServerToolClient(IChatClient innerClient, AgentToolSet tools, IReadOnlyList<string> backendTools)
         : base(innerClient)
     {
         _tools = tools;
         _backendTools = backendTools;
-        _maxBackendToolUses = maxBackendToolUses;
     }
 
     public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -54,7 +54,7 @@ internal sealed class AnthropicServerToolClient : DelegatingChatClient
         // across turns instead of following the remaining budget.
         var requestOptions = options is null
             ? null
-            : AnthropicChatOptions.WithBackendToolUses(options, _backendTools, _maxBackendToolUses);
+            : AnthropicChatOptions.WithBackendToolUses(options, _backendTools, _tools.MaxToolCalls);
         // Also when a request throws or the caller stops early, so that a web call already made shows in the turn.
         try
         {
