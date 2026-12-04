@@ -331,9 +331,24 @@ public class LlmAgentBackendTests
 
         // Act
         var provider = test.Agent.GetProvider();
+        var providerOfPath = test.Agent.GetProvider(providerPath);
 
         // Assert
         Assert.Equal(expectsProvider ? test.Provider : null, provider);
+        Assert.Equal(expectsProvider ? test.Provider : null, providerOfPath);
+    }
+
+    [Fact]
+    public async Task WhenAPathBeingEditedIsResolved_ThenSurroundingWhitespaceIsIgnoredAsWhenItIsSaved()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = null);
+
+        // Act
+        var provider = test.Agent.GetProvider(" " + AgentTestContext.ProviderPath + " ");
+
+        // Assert
+        Assert.Same(test.Provider, provider);
     }
 
     [Fact]

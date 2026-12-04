@@ -28,7 +28,7 @@ public partial class LlmAgent
         CancellationTokenSource? turnCancellation = null;
         try
         {
-            var provider = ResolveTurnProvider();
+            var provider = ResolveProvider();
             var backend = await GetBackendAsync(provider, cancellationToken);
             var request = CreateTurnRequest(kind, message, allowedTools, tools, provider);
 

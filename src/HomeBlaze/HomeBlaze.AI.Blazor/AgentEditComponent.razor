@@ -313,7 +313,7 @@
     private void OnProviderPathChanged(string? path)
     {
         _providerPath = path;
-        var provider = ResolveProvider(path);
+        var provider = Agent?.GetProvider(path);
         if (!ReferenceEquals(provider, _selectedProvider))
         {
             _selectedProvider = provider;
@@ -322,12 +322,6 @@
 
         OnChanged();
     }
-
-    // Resolved as the agent resolves its provider at the start of a turn.
-    private ILlmProvider? ResolveProvider(string? path) =>
-        string.IsNullOrWhiteSpace(path)
-            ? null
-            : Subject?.Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(path.Trim(), PathStyle.Canonical) as ILlmProvider;
 
     private void ToggleTool(string name, bool isAllowed)
     {

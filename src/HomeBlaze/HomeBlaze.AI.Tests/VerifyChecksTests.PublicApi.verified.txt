@@ -380,6 +380,7 @@ namespace HomeBlaze.AI.Agents
         public System.TimeSpan GetEffectiveMinRunInterval() { }
         public System.TimeSpan? GetEffectiveTurnTimeout() { }
         public HomeBlaze.AI.Agents.ILlmProvider? GetProvider() { }
+        public HomeBlaze.AI.Agents.ILlmProvider? GetProvider(string? path) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="RestartAlt", Position=2, RequiresConfirmation=true, Title="New Conversation")]
         public System.Threading.Tasks.Task NewConversationAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Position=1, Title="Run Now")]

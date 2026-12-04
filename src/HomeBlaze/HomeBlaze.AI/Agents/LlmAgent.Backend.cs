@@ -15,14 +15,18 @@ public partial class LlmAgent
     private string? _previousSessionKind;
 
     /// <summary>The provider <see cref="ProviderPath"/> resolves to now, null when none.</summary>
-    public ILlmProvider? GetProvider()
-    {
-        var path = ProviderPath;
-        return string.IsNullOrWhiteSpace(path) ? null : ResolveSubject(path) as ILlmProvider;
-    }
+    public ILlmProvider? GetProvider() => GetProvider(ProviderPath);
 
     /// <summary>
-    /// Returns the provider of the next turn; called under the turn gate at the start of each turn.
+    /// The provider that <paramref name="path"/>, such as a provider path being edited, resolves to now, as a turn
+    /// resolves <see cref="ProviderPath"/>; null when none.
+    /// </summary>
+    public ILlmProvider? GetProvider(string? path) =>
+        string.IsNullOrWhiteSpace(path) ? null : ResolveSubject(path) as ILlmProvider;
+
+    /// <summary>
+    /// Returns the provider of the next turn, or drops the held backend and throws when none can be used; called under
+    /// the turn gate at the start of each turn.
     /// </summary>
     /// <exception cref="AgentTurnException">
     /// No provider can be used: a configuration failure for an empty path, else a transient one, because a provider can
@@ -31,35 +35,29 @@ public partial class LlmAgent
     private ILlmProvider ResolveProvider()
     {
         var path = ProviderPath;
+        AgentTurnException failure;
         if (string.IsNullOrWhiteSpace(path))
         {
-            throw new AgentTurnException(AgentFailureKind.Configuration, "Set the provider of the agent.");
+            failure = new AgentTurnException(AgentFailureKind.Configuration, "Set the provider of the agent.");
+        }
+        else
+        {
+            var subject = ResolveSubject(path);
+            if (subject is ILlmProvider provider)
+            {
+                return provider;
+            }
+
+            failure = new AgentTurnException(
+                AgentFailureKind.Transient, subject is null ? $"No provider at {path}." : $"{path} is not an LLM provider.");
         }
 
-        return ResolveSubject(path) switch
-        {
-            null => throw new AgentTurnException(AgentFailureKind.Transient, $"No provider at {path}."),
-            ILlmProvider provider => provider,
-            _ => throw new AgentTurnException(AgentFailureKind.Transient, $"{path} is not an LLM provider.")
-        };
+        DropBackend();
+        throw failure;
     }
 
     private IInterceptorSubject? ResolveSubject(string path) =>
-        ((IInterceptorSubject)this).Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(path, PathStyle.Canonical);
-
-    /// <summary>Resolves the provider of a turn; drops the held backend when no provider can be used.</summary>
-    private ILlmProvider ResolveTurnProvider()
-    {
-        try
-        {
-            return ResolveProvider();
-        }
-        catch (AgentTurnException)
-        {
-            DropBackend();
-            throw;
-        }
-    }
+        ((IInterceptorSubject)this).Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(path.Trim(), PathStyle.Canonical);
 
     /// <summary>
     /// Returns the backend for <paramref name="provider"/>: the held one when it came from the same instance, else a new
