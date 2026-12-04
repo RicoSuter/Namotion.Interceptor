@@ -4,7 +4,7 @@ using Namotion.Interceptor.Mcp;
 namespace HomeBlaze.AI.Agents.OpenAi;
 
 /// <summary>
-/// Builds the chat options of an <c>OpenAiAgent</c>.
+/// Builds the chat options of an <see cref="OpenAiAgent"/>.
 /// </summary>
 internal static class OpenAiChatOptions
 {

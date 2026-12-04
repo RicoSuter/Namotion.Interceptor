@@ -10,7 +10,7 @@ using OpenAI.Responses;
 namespace HomeBlaze.AI.Agents.OpenAi;
 
 /// <summary>
-/// The Responses API parts of an <c>OpenAiAgent</c>.
+/// The Responses API parts of an <see cref="OpenAiAgent"/>.
 /// </summary>
 internal static class OpenAiResponses
 {

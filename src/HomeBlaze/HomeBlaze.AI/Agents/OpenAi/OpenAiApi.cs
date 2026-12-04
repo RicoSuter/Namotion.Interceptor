@@ -1,7 +1,7 @@
 namespace HomeBlaze.AI.Agents.OpenAi;
 
 /// <summary>
-/// The API an <c>OpenAiAgent</c> calls.
+/// The API an <see cref="OpenAiAgent"/> calls.
 /// </summary>
 public enum OpenAiApi
 {
