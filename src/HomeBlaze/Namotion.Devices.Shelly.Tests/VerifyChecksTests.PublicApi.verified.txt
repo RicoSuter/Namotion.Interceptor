@@ -3,6 +3,16 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace Namotion.Devices.Shelly
 {
+    public sealed class ShellyBluetoothAdvertisement
+    {
+        public ShellyBluetoothAdvertisement(string macAddress, int signalStrength, string? name, System.ReadOnlyMemory<byte> serviceData, Namotion.Devices.Shelly.ShellyDevice gatewayDevice, System.DateTimeOffset receivedAt) { }
+        public Namotion.Devices.Shelly.ShellyDevice GatewayDevice { get; }
+        public string MacAddress { get; }
+        public string? Name { get; }
+        public System.DateTimeOffset ReceivedAt { get; }
+        public System.ReadOnlyMemory<byte> ServiceData { get; }
+        public int SignalStrength { get; }
+    }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class ShellyCover : HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.Covers.IPositionController, HomeBlaze.Abstractions.Devices.Covers.IPositionState, HomeBlaze.Abstractions.Devices.Covers.IRollerShutter, HomeBlaze.Abstractions.Devices.Covers.IRollerShutterController, HomeBlaze.Abstractions.Devices.Covers.IRollerShutterState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalCurrentSensor, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IElectricalVoltageSensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
@@ -87,7 +97,7 @@ namespace Namotion.Devices.Shelly
         "ers, inputs, temperature sensors, phase netted energy counters) and a Bluetooth " +
         "relay for BLU devices")]
     [System.ComponentModel.DisplayName("Shelly device")]
-    public class ShellyDevice : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class ShellyDevice : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged, System.IObservable<Namotion.Devices.Shelly.ShellyBluetoothAdvertisement>
     {
         public ShellyDevice(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Shelly.ShellyDevice> logger) { }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -192,6 +202,7 @@ namespace Namotion.Devices.Shelly
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public System.IDisposable Subscribe(System.IObserver<Namotion.Devices.Shelly.ShellyBluetoothAdvertisement> observer) { }
     }
     public sealed class ShellyDeviceDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Shelly.ShellyDevice, Namotion.Devices.Shelly.ShellyDiscoveredDevice>
     {
