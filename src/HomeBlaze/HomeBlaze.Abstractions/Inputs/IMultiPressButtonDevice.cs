@@ -19,8 +19,9 @@ public interface IMultiPressButtonDevice : IButtonDevice
     /// reports 1; a long double press reports 2.
     /// </summary>
     /// <remarks>
-    /// When the protocol signals the end of a sequence (such as Matter MultiPressComplete, Z-Wave Central Scene or
-    /// zigbee2mqtt actions), only the final count is reported. Only a device whose protocol reports each press before it
+    /// When the protocol signals the end of a gesture (such as Matter MultiPressComplete, Z-Wave Central Scene or
+    /// zigbee2mqtt actions), only the final count is reported, with the <see cref="Inputs.ButtonState.Release"/> or
+    /// <see cref="Inputs.ButtonState.LongRelease"/> that ends it. Only a device whose protocol reports each press before it
     /// knows that the sequence ended (such as Hue) may report the earlier presses as their own
     /// <see cref="Inputs.ButtonState.Release"/> with a lower count, so a consumer that tells a single from a double press
     /// reacts to the highest count.
