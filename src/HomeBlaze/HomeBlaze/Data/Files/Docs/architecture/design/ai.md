@@ -14,14 +14,14 @@ HomeBlaze treats AI as a first-class concern with two complementary modes: **bui
 
 ### Two Agent Modes
 
-**Built-in agents** are `[InterceptorSubject]` classes inside the HomeBlaze process, visible in the knowledge graph with their state, configuration and activity. `ClaudeCliAgent` runs on the Claude subscription through the local `claude` CLI, `AnthropicAgent` on the Anthropic API with an API key.
+**Built-in agents** are `[InterceptorSubject]` classes inside the HomeBlaze process, visible in the knowledge graph with their state, configuration and activity. `ClaudeCliAgent` runs on the Claude subscription through the local `claude` CLI, `AnthropicAgent` on the Anthropic API with an API key, and `OpenAiAgent` on any OpenAI-compatible API: OpenAI, Azure AI Foundry or a local server.
 
 **External agents** connect via the MCP server with the standard protocol and see the same tools: Claude, ChatGPT, custom copilots or any MCP client.
 
 | Aspect | Built-in Agent | External Agent (MCP) |
 |--------|---------------|---------------------|
 | Runtime | In-process subject | Remote MCP client |
-| Tool access | `AIFunction` calls in-process (`AnthropicAgent`), or the per-turn MCP route `/mcp/agents` (`ClaudeCliAgent`); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
+| Tool access | `AIFunction` calls in-process (`AnthropicAgent`, `OpenAiAgent`), or the per-turn MCP route `/mcp/agents` (`ClaudeCliAgent`); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
 | LLM configuration | On the agent: model and effort per mode, plus the API key or the CLI path | Client-side |
 | Visibility | Visible as subject in knowledge graph | Not visible in graph |
 | Interaction | Background runs (poll, debounced change under watch paths, Run now) plus a chat | Pull only (push TBD, depends on MCP evolution) |
@@ -131,15 +131,26 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 
 ### Built-in Agents [Implemented]
 
-`LlmAgentBase` is an abstract `[InterceptorSubject]` and `BackgroundService` that owns everything both backends share: configuration, triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. A backend only implements `ExecuteTurnAsync`, which runs one turn, and `ResetSessionAsync`, which discards its chat session. There is no provider subject and no agent framework.
+`LlmAgentBase` is an abstract `[InterceptorSubject]` and `BackgroundService` that owns everything the backends share: configuration, triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. A backend only implements `ExecuteTurnAsync`, which runs one turn, and `ResetSessionAsync`, which discards its chat session. There is no provider subject and no agent framework.
 
-**`AnthropicAgent`** runs the tool loop in-process:
+**`ChatClientAgentBase`** runs the tool loop in-process for the API agents:
 
-- The Anthropic SDK's `IChatClient` wrapped in `FunctionInvokingChatClient`, with the turn's tools as `AIFunction`s.
+- The provider's `IChatClient` wrapped in `FunctionInvokingChatClient`, with the turn's tools as `AIFunction`s.
 - It keeps the chat history itself, persisted as a session file, and summarizes older messages with one extra model call when a chat request exceeds `HistoryTokenBudget` input tokens.
 - The summary runs in `OnChatTurnCompletedAsync`, after the answer is recorded and `SendMessageAsync` has returned, still under the turn gate and outside the turn timeout, so the next turn waits for it and reports its usage.
+- A provider implements a few hooks: it reads and validates its settings at the start of a turn, creates and caches its client, builds the request options, optionally wraps the client for the turn, maps its exceptions to failure kinds and redacts its key. Cancellation and unknown exceptions are handled in the base.
+
+**`AnthropicAgent`** adds the Anthropic specifics:
+
 - The web server tools get a constant `max_uses` of `MaxToolCallsPerTurn`, so the tools at the start of the cached prefix stay the same within a turn; their calls still count against the turn's tool-call budget.
 - Requests enable automatic prompt caching. The `Max` effort, which `ReasoningOptions` cannot express, is set through the raw request parameters.
+
+**`OpenAiAgent`** uses the official OpenAI SDK through `Microsoft.Extensions.AI.OpenAI`:
+
+- `Endpoint` selects OpenAI, an Azure v1 endpoint or a local server; `ApiKey` is optional because local servers need none.
+- `Api` selects Chat Completions, which every compatible server offers, or Responses, which passes the reasoning of reasoning models between tool rounds. Responses requests store nothing at the provider and ask for the encrypted reasoning. The SDK marks its Responses client experimental, so its use is confined to one file.
+- A Chat Completions client is bound to a model, so clients are cached per endpoint, key, API and model.
+- A changed endpoint in the edit form removes the stored key, so a key only reaches the endpoint it was entered for.
 
 **`ClaudeCliAgent`** lets Claude Code run the tool loop:
 
@@ -175,13 +186,14 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 - **Microsoft Agent Framework**: the first plan composed `ChatClientAgent` inside `LlmAgentBase`. It was dropped because `FunctionInvokingChatClient` already runs the tool loop for the API backend, and wrapping the CLI, which runs its own loop, as an `IChatClient` would fight it.
 - **Provider subjects**: models were to be resolved through `ILlmProvider` subjects (Anthropic, OpenAI, Ollama) referenced by path. A separate provider only pays off once several agents share credentials, so it moved to the evolution path.
 - **Subscription login**: a Claude subscription can only be used through Claude Code, so HomeBlaze runs the user's own installed and logged-in CLI and never handles the login.
+- **One agent with a provider setting**: Anthropic and OpenAI-compatible endpoints differ in settings (server web tools, the `Max` effort, an optional key), so each has its own agent type over a shared base instead.
 - **Notification-only operations**: the plan restricted `invoke_operation` to notification channels; per-agent tool permissions replaced that.
 
 ## Evolution Path
 
 | Stage | Description |
 |-------|-------------|
-| Stage 1 [Implemented] | `LlmAgentBase` with `ClaudeCliAgent` and `AnthropicAgent`. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
+| Stage 1 [Implemented] | `LlmAgentBase` with `ClaudeCliAgent`, `AnthropicAgent` and `OpenAiAgent`. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
 | Stage 2 | Shared provider subject for credentials, declarative trigger filters (for example "temperature > 80"), agent-to-agent calls with recursion limits |
 | Stage 3 | Per-agent roles that scope the tools to subjects [Implemented], see [Security](security.md#graph-authorization-in-progress), and an approval workflow for operations that require confirmation |
 
