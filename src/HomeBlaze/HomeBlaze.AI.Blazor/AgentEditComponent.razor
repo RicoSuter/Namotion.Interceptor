@@ -1,3 +1,6 @@
+@using global::HomeBlaze.Components.Inputs
+@using Namotion.Interceptor.Registry.Abstractions
+
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(LlmAgent))]
 @implements ISubjectEditComponent
 
@@ -11,10 +14,34 @@
         <MudTextField T="string" Label="Instructions" @bind-Value="_instructions" @bind-Value:after="OnChanged" Lines="6" Immediate="true"
                       HelperText="What the agent watches for and how it should react." Class="mt-4" />
 
+        <div class="mt-4" data-testid="agent-edit-provider">
+            <SubjectPathField Value="@_providerPath" ValueChanged="@OnProviderPathChanged" Label="Provider"
+                              Placeholder="e.g., /Providers/ClaudeCli" CanSelectSubject="@IsProvider" CanSelectProperty="@NoProperty" />
+        </div>
+        @if (_selectedProvider is null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block" data-testid="agent-edit-provider-warning">
+                @(string.IsNullOrWhiteSpace(_providerPath)
+                    ? "No provider selected. Add a provider subject, such as a Claude CLI or OpenAI provider, and select it here."
+                    : $"No provider at {_providerPath}.")
+            </MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" data-testid="agent-edit-provider-title">@SelectedProviderTitle</MudText>
+            @if (HasSessionKindChange && (!string.IsNullOrWhiteSpace(_model) || !string.IsNullOrWhiteSpace(_backgroundModel)))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block" data-testid="agent-edit-model-warning">
+                    The model ids may not exist on the new provider.
+                </MudText>
+            }
+        }
+
         <MudText Typo="Typo.subtitle2" Class="mt-6">Models</MudText>
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="6">
-                <MudTextField T="string" Label="Model" @bind-Value="_model" @bind-Value:after="OnChanged" Immediate="true" HelperText="@ModelHelperText" />
+                <MudTextField T="string" Label="Model" @bind-Value="_model" @bind-Value:after="OnChanged" Immediate="true" HelperText="@ModelHelperText"
+                              Error="@IsModelMissing" ErrorText="@ModelHelperText" data-testid="agent-edit-model" />
             </MudItem>
             <MudItem xs="12" sm="6">
                 <MudSelect T="AgentEffort?" Label="Effort" @bind-Value="_effort" @bind-Value:after="OnChanged"
@@ -118,7 +145,13 @@
 
     private static readonly AgentEffort?[] EffortValues = [null, .. Enum.GetValues<AgentEffort>().Cast<AgentEffort?>()];
 
+    private static readonly Func<IInterceptorSubject, bool> IsProvider = subject => subject is ILlmProvider;
+    private static readonly Func<RegisteredSubjectProperty, bool> NoProperty = _ => false;
+
     private string? _name;
+    private string? _providerPath;
+    private ILlmProvider? _selectedProvider;
+    private string? _storedSessionKind;
     private string? _instructions;
     private string? _model;
     private AgentEffort? _effort;
@@ -152,11 +185,19 @@
         ValidateOptionalTimeSpan(_pollInterval) is null &&
         AgentTimeSpanInput.TryParse(_minRunInterval, out _) &&
         AgentTimeSpanInput.TryParseTurnTimeout(_turnTimeout, out _) &&
-        _maxToolCalls > 0;
+        _maxToolCalls > 0 &&
+        !IsModelMissing;
 
     private LlmAgent? Agent => Subject as LlmAgent;
 
-    private static string ModelHelperText => "Empty: the provider's default model.";
+    private string? SelectedProviderTitle => (_selectedProvider as ITitleProvider)?.Title;
+
+    private string ModelHelperText => AgentModelHelpText.Format(_selectedProvider, SelectedProviderTitle);
+
+    // An empty or unresolved provider path stays valid, so that the provider can be created after the agent.
+    private bool IsModelMissing => AgentModelHelpText.IsModelMissing(_selectedProvider, _model);
+
+    private bool HasSessionKindChange => _storedSessionKind is not null && _selectedProvider?.SessionKind != _storedSessionKind;
 
     protected override void OnInitialized()
     {
@@ -166,6 +207,9 @@
         }
 
         _name = agent.Name;
+        _providerPath = agent.ProviderPath;
+        _selectedProvider = agent.GetProvider();
+        _storedSessionKind = _selectedProvider?.SessionKind;
         _instructions = agent.Instructions;
         _model = agent.Model;
         _effort = agent.Effort;
@@ -177,7 +221,7 @@
         // The form writes no limit as 00:00:00.
         _turnTimeout = AgentTimeSpanInput.Format(agent.GetEffectiveTurnTimeout() ?? TimeSpan.Zero);
         _allowedTools = new HashSet<string>(agent.AllowedTools, StringComparer.Ordinal);
-        _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, agent.GetProvider()?.SupportedBackendTools ?? []);
+        _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, _selectedProvider?.SupportedBackendTools);
         _maxToolCalls = agent.MaxToolCallsPerTurn;
         _wasValid = IsValid;
     }
@@ -190,6 +234,7 @@
         }
 
         agent.Name = NullIfBlank(_name);
+        agent.ProviderPath = NullIfBlank(_providerPath);
         agent.Instructions = NullIfBlank(_instructions);
         agent.Model = NullIfBlank(_model);
         agent.Effort = _effort;
@@ -214,6 +259,25 @@
     }
 
     private bool HasPageTool => AgentToolSet.HasMarkdownTool(_allowedTools);
+
+    private void OnProviderPathChanged(string? path)
+    {
+        _providerPath = path;
+        var provider = ResolveProvider(path);
+        if (!ReferenceEquals(provider, _selectedProvider))
+        {
+            _selectedProvider = provider;
+            _toolOptions = AgentToolOptions.Create(ToolSource, _allowedTools, provider?.SupportedBackendTools);
+        }
+
+        OnChanged();
+    }
+
+    // Resolved as the agent resolves its provider at the start of a turn.
+    private ILlmProvider? ResolveProvider(string? path) =>
+        string.IsNullOrWhiteSpace(path)
+            ? null
+            : Subject?.Context.TryGetService<ISubjectPathResolver>()?.ResolveSubject(path.Trim(), PathStyle.Canonical) as ILlmProvider;
 
     private void ToggleTool(string name, bool isAllowed)
     {

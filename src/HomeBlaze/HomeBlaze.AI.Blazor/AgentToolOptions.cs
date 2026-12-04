@@ -9,7 +9,7 @@ namespace HomeBlaze.AI.Blazor;
 /// </summary>
 /// <param name="Name">The tool name stored in <see cref="LlmAgent.AllowedTools"/>.</param>
 /// <param name="Description">A short summary for known tools, else the tool description; null when unknown.</param>
-/// <param name="IsOffered">Whether the installation currently offers the tool.</param>
+/// <param name="IsOffered">Whether the installation or, for a backend tool, the selected provider currently offers the tool.</param>
 /// <param name="CanChangeState">Whether the tool can change state: devices, notifications or pages.</param>
 /// <param name="LoadsWebContent">Whether the tool is a backend tool that brings untrusted web content into the turn.</param>
 /// <param name="ChangesPages">Whether the tool changes Markdown pages and documents rather than devices.</param>
@@ -59,7 +59,7 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// Lists the tools of <paramref name="toolSource"/>, or <see cref="FallbackToolNames"/> when listing fails, followed
-    /// by the backend tools of the agent's provider.
+    /// by the backend tools of the selected provider.
     /// </summary>
     public static IReadOnlyList<AgentToolOption> Create(
         IAgentToolSource toolSource, IEnumerable<string> allowedTools, IReadOnlyList<AgentBackendTool>? backendTools = null)
@@ -79,13 +79,13 @@ internal static class AgentToolOptions
 
     /// <summary>
     /// Creates a toggle per offered tool, read-only tools first, with the permission to edit page layout right after the
-    /// Markdown tools when one is offered, then a toggle per backend tool of the agent's provider,
+    /// Markdown tools when one is offered, then a toggle per backend tool of the selected provider,
     /// followed by a toggle per allowed name that is not offered, so it can be turned off. update_memory is excluded
     /// because it is always available. Known tools are described by a short summary instead of their tool description.
     /// </summary>
     /// <param name="offeredTools">The offered tools, null to use <see cref="FallbackToolNames"/>.</param>
     /// <param name="allowedTools">The configured allowed tool names.</param>
-    /// <param name="backendTools">The backend tools the agent's provider supports.</param>
+    /// <param name="backendTools">The backend tools the selected provider supports, null or empty for none.</param>
     public static IReadOnlyList<AgentToolOption> Create(
         IReadOnlyList<McpToolInfo>? offeredTools, IEnumerable<string> allowedTools, IReadOnlyList<AgentBackendTool>? backendTools = null)
     {
@@ -138,8 +138,11 @@ internal static class AgentToolOptions
     private static AgentToolOption CreateNotOfferedOption(string name)
     {
         var isPageLayout = name == AgentToolSet.EditPageLayoutPermission;
+        var description = AgentBackendTool.WebTools.Any(tool => tool.Name == name)
+            ? "Not offered by the provider."
+            : "Not offered by this installation.";
         return new AgentToolOption(
-            name, "Not offered by this installation.", IsOffered: false, isPageLayout || CanChangeState(name),
+            name, description, IsOffered: false, isPageLayout || CanChangeState(name),
             ChangesPages: PageTools.Contains(name), ChangesPageLayout: isPageLayout);
     }
 

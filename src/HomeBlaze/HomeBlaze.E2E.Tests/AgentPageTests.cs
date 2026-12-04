@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.ClaudeCli;
+using HomeBlaze.AI.OpenAi;
 using HomeBlaze.AI.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
@@ -24,6 +25,7 @@ public class AgentPageTests
     private const string TypingAgentPath = "Agents/TypingAgent";
     private const string ResultAgentPath = "Agents/ResultAgent";
     private const string DiagramAgentPath = "Agents/DiagramAgent";
+    private const string TestAgentProviderPath = "/Providers/TestAgentCli";
     private const int PageLoadTimeout = 30000;
     private const int ReplyTimeout = 30000;
 
@@ -391,6 +393,101 @@ public class AgentPageTests
     }
 
     [Fact]
+    public async Task WhenChoosingAProviderInTheAgentDialog_ThenTheProviderPathIsSavedAndLinkedInTheSettings()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent => agent.ProviderPath = TestAgentProviderPath);
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var provider = dialog.GetByLabel("Provider", new() { Exact = true });
+
+            // Act
+            await provider.FillAsync("/Providers/ResultAgentCli");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Result Agent CLI");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            Assert.Equal("/Providers/ResultAgentCli", stored.Subject.ProviderPath);
+            var page = dialog.Page;
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/{stored.Name}");
+            // The timeline is shown once the page is interactive, after which a click on a tab arrives.
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByRole(AriaRole.Tab, new() { Name = "Settings", Exact = true }).ClickAsync();
+            var link = page.GetByTestId("agent-settings-provider-link");
+            await Assertions.Expect(link).ToHaveTextAsync("Result Agent CLI", new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(link).ToHaveAttributeAsync("href", "/browser/Providers/ResultAgentCli");
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheProviderOffersNoWebTools_ThenTheWebToolsAreShownAsNotOffered()
+    {
+        // Arrange
+        await using var openAiProvider = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider => provider.Name = "Test OpenAI");
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent =>
+        {
+            agent.ProviderPath = TestAgentProviderPath;
+            agent.Model = "sonnet";
+            agent.AllowedTools = ["browse", "web_search"];
+        });
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
+            await Assertions.Expect(webSearch).ToContainTextAsync("Searches the web.");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+            // Act
+            await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
+
+            // Assert
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Test OpenAI");
+            await Assertions.Expect(webSearch).ToContainTextAsync("Not offered by the provider.");
+            await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveTextAsync("The model ids may not exist on the new provider.");
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheProviderRequiresAModelAndHasNone_ThenTheAgentDialogCannotBeSaved()
+    {
+        // Arrange
+        await using var openAiProvider = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider => provider.Name = "Test OpenAI");
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent => agent.ProviderPath = TestAgentProviderPath);
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+            await Assertions.Expect(dialog).ToContainTextAsync("Empty: the default of Test Agent CLI.");
+
+            // Act
+            await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
+
+            // Assert
+            await Assertions.Expect(dialog).ToContainTextAsync("Required: Test OpenAI has no default model.");
+            await Assertions.Expect(save).ToBeDisabledAsync();
+
+            await dialog.GetByLabel("Model", new() { Exact = true }).FillAsync("gpt-5");
+            await Assertions.Expect(save).ToBeEnabledAsync();
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
     public async Task WhenSendingWithEnterAfterScrollingUpInALongTimeline_ThenTheMessageAndReplyShowAtTheBottom()
     {
         if (OperatingSystem.IsWindows())
@@ -613,6 +710,17 @@ public class AgentPageTests
         return page.GetByRole(AriaRole.Dialog);
     }
 
+    /// <summary>
+    /// Opens the edit dialog of an agent and waits until its form shows the provider path of the agent, after which the
+    /// form handles input.
+    /// </summary>
+    private async Task<ILocator> OpenAgentEditDialogAsync(string path, string providerPath)
+    {
+        var dialog = await OpenEditDialogAsync(path);
+        await Assertions.Expect(dialog.GetByLabel("Provider", new() { Exact = true })).ToHaveValueAsync(providerPath, new() { Timeout = PageLoadTimeout });
+        return dialog;
+    }
+
     private static Task<bool> IsInViewAsync(ILocator row) =>
         row.EvaluateAsync<bool>(
             "row => { const view = row.closest('[data-testid=agent-timeline]').getBoundingClientRect(); " +
@@ -724,6 +832,10 @@ public class AgentPageTests
             Directory.Delete(scriptDirectory, recursive: true);
         }
     }
+
+    /// <summary>Deletes the data files of an agent that a test stored, see <see cref="DeleteAgentData(SubjectPathResolver, LlmAgent)"/>.</summary>
+    private void DeleteAgentData(LlmAgent agent) =>
+        DeleteAgentData(_fixture.ServerServices.GetRequiredService<SubjectPathResolver>(), agent);
 
     /// <summary>The Claude CLI provider of a seeded agent, whose CLI path the test may change.</summary>
     private static ClaudeCliProvider GetCliProvider(LlmAgent agent) => Assert.IsType<ClaudeCliProvider>(agent.GetProvider());

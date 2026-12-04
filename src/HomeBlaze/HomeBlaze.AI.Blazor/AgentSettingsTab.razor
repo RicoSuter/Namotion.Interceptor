@@ -1,4 +1,6 @@
 @* Read-only sections; the edit dialog changes them. On phones each label sits above its value. *@
+@using global::HomeBlaze.Services.Navigation
+
 <div style="max-width: 56rem;" data-testid="agent-settings">
     <section class="mb-5">
         <MudText Typo="Typo.subtitle1" Class="mb-1" Style="font-weight: 500;">Instructions</MudText>
@@ -65,7 +67,22 @@
     <section class="mb-5">
         <MudText Typo="Typo.subtitle1" Class="mb-1" Style="font-weight: 500;">Connection</MudText>
         <MudGrid Spacing="0">
-            @SettingRow("Provider", string.IsNullOrWhiteSpace(Agent.ProviderPath) ? "not set" : Agent.ProviderPath)
+            @SettingRow("Provider", @<text>
+                @{
+                    var (title, url) = GetProviderLink();
+                }
+                @if (url is not null)
+                {
+                    <MudLink Href="@url" Typo="Typo.body2" data-testid="agent-settings-provider-link">@(title ?? Agent.ProviderPath)</MudLink>
+                }
+                else
+                {
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" data-testid="agent-settings-provider-missing">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                        <span>@(string.IsNullOrWhiteSpace(Agent.ProviderPath) ? "not set" : $"{Agent.ProviderPath} (no provider at this path)")</span>
+                    </MudStack>
+                }
+            </text>)
         </MudGrid>
     </section>
 
@@ -75,6 +92,18 @@
 @code {
     [Parameter, EditorRequired]
     public LlmAgent Agent { get; set; } = null!;
+
+    // The title and browser page of the provider, both null when the path resolves to none.
+    private (string? Title, string? Url) GetProviderLink()
+    {
+        if (Agent.GetProvider() is not IInterceptorSubject provider)
+        {
+            return (null, null);
+        }
+
+        var routePath = ((IInterceptorSubject)Agent).Context.TryGetService<ISubjectPathResolver>()?.GetPath(provider, PathStyle.Route);
+        return ((provider as ITitleProvider)?.Title, routePath is null ? null : BrowserUrls.FromRoutePath(routePath));
+    }
 
     private static RenderFragment SettingRow(string label, string value) => SettingRow(label, @<text>@value</text>);
 
