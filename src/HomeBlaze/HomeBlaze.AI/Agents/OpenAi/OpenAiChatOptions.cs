@@ -15,34 +15,14 @@ internal static class OpenAiChatOptions
     /// </summary>
     public static ChatOptions Create(OpenAiApi api, string model, int maxOutputTokens, AgentEffort? effort, IReadOnlyList<McpToolInfo> tools)
     {
-        var aiTools = new List<AITool>(tools.Count);
-        foreach (var tool in tools)
-        {
-            aiTools.Add(tool.ToAIFunction());
-        }
-
         var options = new ChatOptions
         {
             ModelId = model,
             MaxOutputTokens = maxOutputTokens,
-            Tools = aiTools
+            Tools = ChatOptionsMapping.ToAITools(tools),
+            // Null without an effort, so nothing is sent: OpenAI rejects an effort for models without reasoning.
+            Reasoning = ChatOptionsMapping.ToReasoning(effort)
         };
-
-        // Without an effort nothing is sent: OpenAI rejects an effort for models without reasoning.
-        if (effort is { } value)
-        {
-            options.Reasoning = new ReasoningOptions
-            {
-                Effort = value switch
-                {
-                    AgentEffort.Low => ReasoningEffort.Low,
-                    AgentEffort.Medium => ReasoningEffort.Medium,
-                    AgentEffort.High => ReasoningEffort.High,
-                    AgentEffort.ExtraHigh or AgentEffort.Max => ReasoningEffort.ExtraHigh,
-                    _ => throw new ArgumentOutOfRangeException(nameof(effort), effort, null)
-                }
-            };
-        }
 
         return api == OpenAiApi.Responses ? OpenAiResponses.WithStatelessRequests(options) : options;
     }

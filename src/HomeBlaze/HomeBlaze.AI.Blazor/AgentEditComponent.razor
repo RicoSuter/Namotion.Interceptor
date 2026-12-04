@@ -354,10 +354,9 @@
 
     private void SaveOpenAiConnection(OpenAiAgent agent)
     {
-        // Compared with the agent's endpoint now, not the one this form opened with, so a save from an older form never
-        // keeps a key entered for another endpoint. The key is cleared before the endpoint changes and the new key is
-        // written last; the agent reads the endpoint around the key, so a turn never pairs them wrongly. Cleared to empty,
-        // not null: null writes back the reference of a key that is missing from the secret store.
+        // Compared with the agent's current endpoint, so an older form cannot keep a key for another endpoint. Cleared to
+        // empty, not null: null writes back the reference of a key missing from the secret store. The key is cleared
+        // before the endpoint changes and the new key is written last.
         var endpoint = NullIfBlank(_endpoint);
         if (endpoint != NullIfBlank(agent.Endpoint))
         {

@@ -30,11 +30,11 @@ public partial class OpenAiAgent : ChatClientAgentBase
 
     private static readonly Uri DefaultEndpointUri = new(DefaultEndpoint);
 
-    // Only read and written while the base class holds the turn gate. One client per API and model, so chat and
-    // background turns with different models keep theirs; cleared when the endpoint or key changes, or when full.
-    private readonly Dictionary<(OpenAiApi Api, string Model), IChatClient> _chatClients = [];
+    // Only read and written while the base class holds the turn gate. One client per model, so chat and background
+    // turns with different models keep theirs; cleared when the turn settings change, or when full.
+    private readonly Dictionary<string, IChatClient> _chatClients = [];
     private TurnSettings _turnSettings = new(DefaultEndpointUri, null, OpenAiApi.ChatCompletions);
-    private (Uri Endpoint, string? ApiKey)? _chatClientsConnection;
+    private TurnSettings? _chatClientsSettings;
 
     public OpenAiAgent(AgentServices services, ILogger<OpenAiAgent> logger)
         : base(services, logger)
@@ -111,15 +111,13 @@ public partial class OpenAiAgent : ChatClientAgentBase
 
     protected override IChatClient GetChatClient(string model)
     {
-        var connection = (_turnSettings.Endpoint, _turnSettings.ApiKey);
-        if (_chatClientsConnection != connection)
+        if (_chatClientsSettings != _turnSettings)
         {
             _chatClients.Clear();
-            _chatClientsConnection = connection;
+            _chatClientsSettings = _turnSettings;
         }
 
-        var key = (_turnSettings.Api, model);
-        if (!_chatClients.TryGetValue(key, out var client))
+        if (!_chatClients.TryGetValue(model, out var client))
         {
             if (_chatClients.Count >= MaxCachedChatClients)
             {
@@ -127,7 +125,7 @@ public partial class OpenAiAgent : ChatClientAgentBase
             }
 
             client = CreateChatClient(_turnSettings.Endpoint, _turnSettings.ApiKey ?? PlaceholderApiKey, _turnSettings.Api, model);
-            _chatClients[key] = client;
+            _chatClients[model] = client;
         }
 
         return client;
@@ -139,24 +137,18 @@ public partial class OpenAiAgent : ChatClientAgentBase
     protected override ChatOptions CreateSummaryOptions(string model, int maxOutputTokens) =>
         OpenAiChatOptions.CreateSummary(_turnSettings.Api, model, maxOutputTokens);
 
-    protected override AgentTurnException? ClassifyException(Exception exception)
+    protected override AgentTurnException? ClassifyException(Exception exception) => exception switch
     {
-        // Once its retries are exhausted, the SDK throws the exceptions of all attempts; the last one decides.
-        var failure = exception is AggregateException { InnerExceptions.Count: > 0 } aggregate ? aggregate.InnerExceptions[^1] : exception;
-        return failure switch
-        {
-            ClientResultException { Status: 0 } unreachable => Failure(
-                AgentFailureKind.Transient,
-                $"The endpoint {_turnSettings.Endpoint} could not be reached: {(unreachable.InnerException ?? unreachable).Message}",
-                failure),
-            ClientResultException result => ClassifyStatus(result),
-            IOException => Failure(AgentFailureKind.Transient, "The endpoint failed while answering: " + failure.Message, failure),
-            // The base class handles a cancelled turn; this is the network timeout of an attempt.
-            OperationCanceledException or TimeoutException => Failure(
-                AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", failure),
-            _ => null
-        };
-    }
+        ClientResultException { Status: 0 } unreachable => Failure(
+            AgentFailureKind.Transient,
+            $"The endpoint {_turnSettings.Endpoint} could not be reached: {(unreachable.InnerException ?? unreachable).Message}",
+            exception),
+        ClientResultException result => ClassifyStatus(result),
+        IOException => Failure(AgentFailureKind.Transient, "The endpoint failed while answering: " + exception.Message, exception),
+        // A timeout reported as such rather than as a cancellation.
+        TimeoutException => Failure(AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", exception),
+        _ => null
+    };
 
     protected override string Redact(string message) => RedactSecret(message, _turnSettings.ApiKey);
 
@@ -165,7 +157,7 @@ public partial class OpenAiAgent : ChatClientAgentBase
         var body = TryReadBody(exception);
         var message = ApiErrorBody.TryGetMessage(body);
         var description = message is null ? $"status code {exception.Status}" : $"{message} ({exception.Status})";
-        return exception.Status switch
+        var failure = exception.Status switch
         {
             400 => ClassifyBadRequest(exception, body, message, description),
             401 when _turnSettings.ApiKey is null => Failure(AgentFailureKind.Configuration, "The endpoint requires an API key.", exception),
@@ -176,11 +168,12 @@ public partial class OpenAiAgent : ChatClientAgentBase
                 $"The endpoint did not find the model or deployment: {description}. Check the model and the endpoint path.",
                 exception),
             429 => Failure(AgentFailureKind.UsageLimit, "The rate limit or quota of the endpoint is reached: " + description, exception),
-            _ => Failure(AgentFailureKind.Transient, "The endpoint failed: " + description, exception)
+            _ => null
         };
+        return failure ?? Failure(AgentFailureKind.Transient, "The endpoint failed: " + description, exception);
     }
 
-    private AgentTurnException ClassifyBadRequest(ClientResultException exception, string? body, string? message, string description)
+    private AgentTurnException? ClassifyBadRequest(ClientResultException exception, string? body, string? message, string description)
     {
         if (_turnSettings.Api == OpenAiApi.Responses && ContainsIgnoringCase(message, "Model not supported"))
         {
@@ -216,7 +209,7 @@ public partial class OpenAiAgent : ChatClientAgentBase
                 exception);
         }
 
-        return Failure(AgentFailureKind.Transient, "The endpoint failed: " + description, exception);
+        return null;
     }
 
     // Chat Completions names the parameter reasoning_effort, Responses reasoning.effort.

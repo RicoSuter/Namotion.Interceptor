@@ -8,7 +8,7 @@ namespace HomeBlaze.AI.Blazor;
 internal static class OpenAiApiLabels
 {
     /// <summary>The values in the order the edit form offers them.</summary>
-    public static readonly OpenAiApi[] Values = [OpenAiApi.ChatCompletions, OpenAiApi.Responses];
+    public static readonly OpenAiApi[] Values = Enum.GetValues<OpenAiApi>();
 
     /// <summary>Returns the label of an API.</summary>
     public static string Format(OpenAiApi api) => api switch

@@ -24,9 +24,8 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
 
     // Only read and written while the base class holds the turn gate.
     private ChatHistory _history = new();
-    private bool _isMeasuringCompaction;
+    private CompactionBrake _compactionBrake;
     private long _compactionFloor;
-    private bool _isCompactionFloorMeasured;
     private PendingCompaction? _pendingCompaction;
     private AgentUsage? _unreportedUsage;
 
@@ -95,7 +94,8 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
 
     /// <summary>
     /// Maps a provider exception to a turn failure created with <see cref="Failure"/>, or returns null for an exception
-    /// the provider does not know, which the base class logs and reports as transient.
+    /// the provider does not know, which the base class logs and reports as transient. It is never called with an
+    /// <see cref="OperationCanceledException"/>, and of an <see cref="AggregateException"/> it gets the last inner exception.
     /// </summary>
     protected abstract AgentTurnException? ClassifyException(Exception exception);
 
@@ -169,14 +169,9 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
             // OperationCanceledException of a cancelled turn as a cancellation.
             throw new OperationCanceledException("The turn was cancelled.", exception, cancellationToken);
         }
-        catch (Exception exception) when (Classify(exception, cancellationToken) is { } classification)
+        catch (Exception exception) when (Classify(exception, cancellationToken) is { } failure)
         {
-            if (classification.IsUnexpected)
-            {
-                LogUnexpectedFailure(exception);
-            }
-
-            throw classification.Failure;
+            throw failure;
         }
 
         var response = updates.ToChatResponse();
@@ -233,25 +228,29 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
     private static bool IsWrappedCancellation(AggregateException exception, CancellationToken cancellationToken) =>
         cancellationToken.IsCancellationRequested && exception.InnerExceptions.Any(inner => inner is OperationCanceledException);
 
-    private (AgentTurnException Failure, bool IsUnexpected)? Classify(Exception exception, CancellationToken cancellationToken)
+    private AgentTurnException? Classify(Exception exception, CancellationToken cancellationToken)
     {
         if (exception is AgentTurnException || (exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             return null;
         }
 
-        if (exception is OperationCanceledException)
+        // Once its retries are exhausted, an SDK throws the exceptions of all attempts; the last one decides.
+        var lastException = exception is AggregateException { InnerExceptions.Count: > 0 } aggregate ? aggregate.InnerExceptions[^1] : exception;
+        if (lastException is OperationCanceledException)
         {
-            return (Failure(AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", exception), false);
+            return Failure(AgentFailureKind.Transient, $"The {ProviderName} API did not answer in time.", lastException);
         }
 
-        if (ClassifyException(exception) is { } failure)
+        if (ClassifyException(lastException) is { } failure)
         {
-            return (failure, false);
+            return failure;
         }
+
+        LogUnexpectedFailure(exception);
 
         // Redacted like the others: the base class would show and log the message as it is.
-        return (Failure(AgentFailureKind.Transient, $"The {ProviderName} client failed: " + exception.Message, exception), true);
+        return Failure(AgentFailureKind.Transient, $"The {ProviderName} client failed: " + exception.Message, exception);
     }
 
     // Text after a tool call or tool result, of a graph tool or a server tool, starts a new segment of the answer.
@@ -308,14 +307,14 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
             return;
         }
 
-        if (_isMeasuringCompaction)
+        if (_compactionBrake == CompactionBrake.Measuring)
         {
             // The first request after a compaction shows what it achieved. When it stayed over the budget, for example
             // because the system prompt and tools alone exceed it, summarizing again only pays off after real growth or
             // once much of the history can be summarized, such as a large exchange the compaction had to keep.
-            _isMeasuringCompaction = false;
-            _compactionFloor = firstRequestInputTokens > budget ? firstRequestInputTokens + budget / 2 : 0;
-            _isCompactionFloorMeasured = true;
+            (_compactionBrake, _compactionFloor) = firstRequestInputTokens > budget
+                ? (CompactionBrake.MeasuredFloor, firstRequestInputTokens + budget / 2)
+                : (CompactionBrake.None, 0);
         }
 
         if (lastRequestInputTokens <= budget)
@@ -360,34 +359,30 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
         switch (outcome)
         {
             case ChatHistoryCompactionOutcome.Compacted:
-                _isMeasuringCompaction = true;
+                _compactionBrake = CompactionBrake.Measuring;
                 await SaveHistoryAsync();
                 break;
             case ChatHistoryCompactionOutcome.SummaryIncomplete:
                 // A failing summary would otherwise cost a model call on every turn; retried after real growth.
+                _compactionBrake = CompactionBrake.FailedSummaryFloor;
                 _compactionFloor = lastRequestInputTokens + budget / 2;
-                _isCompactionFloorMeasured = false;
                 _logger.LogWarning("The chat history of agent {Agent} was not summarized; it is retried once the chat has grown.", Title);
                 break;
         }
     }
 
-    private bool IsHeldBackByCompactionFloor(long lastRequestInputTokens, long budget, double keepFraction)
+    private bool IsHeldBackByCompactionFloor(long lastRequestInputTokens, long budget, double keepFraction) => _compactionBrake switch
     {
-        if (lastRequestInputTokens > _compactionFloor)
-        {
-            return false;
-        }
-
-        // A failed summary waits for growth; a measured floor gives way once much of the history can be summarized.
-        return !_isCompactionFloorMeasured || _history.EstimateSummarizableTokens(keepFraction) < budget / 2;
-    }
+        // A measured floor gives way once much of the history can be summarized; a failed summary waits for growth.
+        CompactionBrake.MeasuredFloor => lastRequestInputTokens <= _compactionFloor && _history.EstimateSummarizableTokens(keepFraction) < budget / 2,
+        CompactionBrake.FailedSummaryFloor => lastRequestInputTokens <= _compactionFloor,
+        _ => false
+    };
 
     private void ResetCompactionState()
     {
-        _isMeasuringCompaction = false;
+        _compactionBrake = CompactionBrake.None;
         _compactionFloor = 0;
-        _isCompactionFloorMeasured = false;
         _pendingCompaction = null;
     }
 
@@ -480,6 +475,19 @@ public abstract partial class ChatClientAgentBase : LlmAgentBase
         {
             pending.Enqueue(inner);
         }
+    }
+
+    // Whether, and how, _compactionFloor holds back the next compaction.
+    private enum CompactionBrake
+    {
+        None,
+
+        // A compaction just ran; the first request after it sets the floor.
+        Measuring,
+
+        MeasuredFloor,
+
+        FailedSummaryFloor
     }
 
     private readonly record struct PendingCompaction(

@@ -21,8 +21,7 @@ internal sealed class OpenAiStubHandler : HttpMessageHandler
     public List<OpenAiCapturedRequest> Requests { get; } = [];
 
     /// <summary>Answers each request with the next event stream.</summary>
-    public static OpenAiStubHandler Streams(params string[] streams) =>
-        new(streams.Select(stream => (Func<HttpResponseMessage>)(() => EventStream(stream))).ToArray());
+    public static OpenAiStubHandler Streams(params string[] streams) => Sequence(streams.Select(Sse).ToArray());
 
     /// <summary>Answers each request with the next response, built with <see cref="Sse"/> or <see cref="Json"/>.</summary>
     public static OpenAiStubHandler Sequence(params Func<HttpResponseMessage>[] responses) => new(responses);
@@ -216,7 +215,7 @@ internal sealed class OpenAiStubHandler : HttpMessageHandler
             }
         });
 
-    private class NonSeekableStream(Stream inner) : Stream
+    private sealed class NonSeekableStream(Stream inner) : Stream
     {
         public override bool CanRead => true;
 
@@ -258,14 +257,38 @@ internal sealed class OpenAiStubHandler : HttpMessageHandler
         }
     }
 
-    private sealed class BreakingStream(byte[] prefix) : NonSeekableStream(new MemoryStream(prefix))
+    private sealed class BreakingStream(byte[] prefix) : Stream
     {
         private int _position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
 
         public override int Read(byte[] buffer, int offset, int count) => ReadPrefix(buffer.AsSpan(offset, count));
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             ValueTask.FromResult(ReadPrefix(buffer.Span));
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         private int ReadPrefix(Span<byte> buffer)
         {

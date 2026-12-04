@@ -274,36 +274,26 @@ public class OpenAiAgentTests
         Assert.Contains("second message", body);
     }
 
-    [Fact]
-    public async Task WhenTheEndpointChanges_ThenANewClientSendsToTheNewEndpoint()
+    [Theory]
+    [InlineData(LocalEndpoint, ApiKey, LocalEndpoint + "/chat/completions", "Bearer " + ApiKey)]
+    [InlineData(null, "sk-openai-other-key", "https://api.openai.com/v1/chat/completions", "Bearer sk-openai-other-key")]
+    public async Task WhenTheEndpointOrKeyChanges_ThenANewClientSendsWithTheNewSettings(
+        string? endpoint, string apiKey, string expectedUri, string expectedAuthorization)
     {
         // Arrange
         await using var test = await StartAsync();
         await test.Agent.SendMessageAsync("first", CancellationToken.None);
 
         // Act
-        test.Agent.Endpoint = LocalEndpoint;
+        test.Agent.Endpoint = endpoint;
+        test.Agent.ApiKey = apiKey;
         await test.Agent.SendMessageAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, test.Agent.CreatedClientCount);
-        Assert.Equal(LocalEndpoint + "/chat/completions", test.Agent.Handler.Requests[^1].RequestUri?.ToString());
-    }
-
-    [Fact]
-    public async Task WhenTheKeyChanges_ThenANewClientSendsTheNewKey()
-    {
-        // Arrange
-        await using var test = await StartAsync();
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-
-        // Act
-        test.Agent.ApiKey = "sk-openai-other-key";
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-
-        // Assert
-        Assert.Equal(2, test.Agent.CreatedClientCount);
-        Assert.Equal("Bearer sk-openai-other-key", test.Agent.Handler.Requests[^1].Authorization);
+        var request = test.Agent.Handler.Requests[^1];
+        Assert.Equal(expectedUri, request.RequestUri?.ToString());
+        Assert.Equal(expectedAuthorization, request.Authorization);
     }
 
     [Fact]
@@ -326,9 +316,9 @@ public class OpenAiAgentTests
     }
 
     [Theory]
-    [InlineData(OpenAiApi.ChatCompletions)]
-    [InlineData(OpenAiApi.Responses)]
-    public async Task WhenTheInputExceedsTheHistoryBudget_ThenTheSummaryRequestHasNoEffortAndIsSaved(OpenAiApi api)
+    [InlineData(OpenAiApi.ChatCompletions, false)]
+    [InlineData(OpenAiApi.Responses, true)]
+    public async Task WhenTheInputExceedsTheHistoryBudget_ThenTheSummaryRequestHasNoEffortAndIsSaved(OpenAiApi api, bool isStoreDisabled)
     {
         // Arrange - the first turn has nothing to summarize yet, so the second turn's summary is the third request.
         await using var test = await StartAsync(agent =>
@@ -358,11 +348,7 @@ public class OpenAiAgentTests
         Assert.False(summary.TryGetProperty("reasoning_effort", out _));
         Assert.False(summary.TryGetProperty("reasoning", out _));
         Assert.False(summary.TryGetProperty("stream", out var stream) && stream.GetBoolean());
-        if (api == OpenAiApi.Responses)
-        {
-            Assert.False(summary.GetProperty("store").GetBoolean());
-        }
-
+        Assert.Equal(isStoreDisabled, summary.TryGetProperty("store", out var store) && !store.GetBoolean());
         Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.SessionSuffix)));
     }
 
@@ -534,30 +520,19 @@ public class OpenAiAgentTests
         Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
     }
 
-    [Fact]
-    public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime()
+    [Theory]
+    [InlineData(typeof(TaskCanceledException), 0)]
+    [InlineData(typeof(TaskCanceledException), 1)]
+    [InlineData(typeof(TimeoutException), 0)]
+    [InlineData(typeof(TimeoutException), 1)]
+    public async Task WhenTheEndpointTimesOutOnEveryAttempt_ThenTheTurnDidNotAnswerInTime(Type exceptionType, int maxRetries)
     {
         // Arrange
         await using var test = await StartAsync(agent =>
         {
-            agent.MaxRetries = 1;
-            agent.Handler = OpenAiStubHandler.Throws(new TaskCanceledException("The request timed out."));
+            agent.MaxRetries = maxRetries;
+            agent.Handler = OpenAiStubHandler.Throws((Exception)Activator.CreateInstance(exceptionType, "The request timed out.")!);
         });
-
-        // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
-
-        // Assert
-        Assert.Equal("The OpenAI-compatible API did not answer in time.", test.Agent.Timeline.Entries[^1].Text);
-        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
-    }
-
-    [Fact]
-    public async Task WhenTheClientThrowsATimeout_ThenTheTurnDidNotAnswerInTime()
-    {
-        // Arrange
-        await using var test = await StartAsync(agent =>
-            agent.Handler = OpenAiStubHandler.Throws(new TimeoutException("The operation has timed out.")));
 
         // Act
         await test.Agent.SendMessageAsync("hello", CancellationToken.None);
