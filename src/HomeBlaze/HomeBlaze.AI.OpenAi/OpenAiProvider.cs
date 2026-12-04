@@ -96,7 +96,7 @@ public partial class OpenAiProvider : IConfigurable, ITitleProvider, IIconProvid
     }
 
     /// <summary>Creates the backend of one agent; tests substitute it.</summary>
-    protected virtual OpenAiBackend CreateBackend(AgentBackendContext context) => new(this, context);
+    internal virtual OpenAiBackend CreateBackend(AgentBackendContext context) => new(this, context);
 
     /// <summary>
     /// The endpoint of <paramref name="endpoint"/>: <see cref="DefaultEndpoint"/> when empty, null when invalid, see

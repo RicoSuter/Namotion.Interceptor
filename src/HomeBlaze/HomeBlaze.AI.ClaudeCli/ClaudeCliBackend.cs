@@ -8,7 +8,7 @@ namespace HomeBlaze.AI.ClaudeCli;
 /// The session of one agent with the <c>claude</c> CLI; it reads the CLI path, the fallback model and the default model
 /// from the provider at each turn.
 /// </summary>
-public sealed class ClaudeCliBackend : IAgentBackend
+internal sealed class ClaudeCliBackend : IAgentBackend
 {
     private readonly ClaudeCliProvider _provider;
     private readonly AgentBackendContext _context;

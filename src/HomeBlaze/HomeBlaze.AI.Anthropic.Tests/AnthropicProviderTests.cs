@@ -12,7 +12,7 @@ using Xunit;
 namespace HomeBlaze.AI.Anthropic.Tests;
 
 // A plain subclass: no intercepted properties of its own.
-public class TestableAnthropicProvider : AnthropicProvider
+internal class TestableAnthropicProvider : AnthropicProvider
 {
     public ScriptedChatClient Client { get; } = new();
 
@@ -21,15 +21,15 @@ public class TestableAnthropicProvider : AnthropicProvider
 
     public int CreatedClientCount { get; set; }
 
-    protected override AnthropicBackend CreateBackend(AgentBackendContext context) => new TestableAnthropicBackend(this, context);
+    internal override AnthropicBackend CreateBackend(AgentBackendContext context) => new TestableAnthropicBackend(this, context);
 }
 
-public class TestableAnthropicBackend(TestableAnthropicProvider provider, AgentBackendContext context) : AnthropicBackend(provider, context)
+internal class TestableAnthropicBackend(TestableAnthropicProvider provider, AgentBackendContext context) : AnthropicBackend(provider, context)
 {
-    protected override HttpClient HttpClient =>
+    internal override HttpClient HttpClient =>
         provider.HttpHandler is { } handler ? new HttpClient(handler, disposeHandler: false) : base.HttpClient;
 
-    protected override IChatClient CreateChatClient(string apiKey)
+    internal override IChatClient CreateChatClient(string apiKey)
     {
         provider.CreatedClientCount++;
         return provider.HttpHandler is null ? provider.Client : base.CreateChatClient(apiKey);

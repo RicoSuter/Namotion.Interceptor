@@ -10,7 +10,7 @@ namespace HomeBlaze.AI.OpenAi;
 /// <summary>
 /// The session of one agent with an OpenAI-compatible API; it reads its settings from the provider at each turn.
 /// </summary>
-public class OpenAiBackend : ChatClientBackend
+internal class OpenAiBackend : ChatClientBackend
 {
     // Sent when no key is set: the SDK requires a credential, and servers that need none ignore it.
     private const string PlaceholderApiKey = "no-key";
@@ -33,12 +33,12 @@ public class OpenAiBackend : ChatClientBackend
     }
 
     /// <summary>The HTTP client that sends the API requests; it is not disposed by the backend.</summary>
-    protected virtual HttpClient HttpClient => SharedHttpClient;
+    internal virtual HttpClient HttpClient => SharedHttpClient;
 
     protected override string ProviderName => "OpenAI-compatible";
 
     /// <summary>Creates the options of a new client; the caller sets the endpoint.</summary>
-    protected virtual OpenAIClientOptions CreateClientOptions() => new()
+    internal virtual OpenAIClientOptions CreateClientOptions() => new()
     {
         Transport = new HttpClientPipelineTransport(HttpClient),
         // Between bytes of a response: a local server can take minutes to load a model before its first byte.
@@ -53,7 +53,7 @@ public class OpenAiBackend : ChatClientBackend
     /// <param name="apiKey">The API key, never empty.</param>
     /// <param name="api">The API.</param>
     /// <param name="model">The model; a Chat Completions client is bound to it.</param>
-    protected virtual IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
+    internal virtual IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
     {
         var options = CreateClientOptions();
         options.Endpoint = endpoint;

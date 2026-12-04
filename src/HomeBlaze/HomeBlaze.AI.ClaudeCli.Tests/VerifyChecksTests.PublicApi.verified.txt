@@ -3,14 +3,6 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.AI.ClaudeCli
 {
-    public sealed class ClaudeCliBackend : HomeBlaze.AI.Agents.IAgentBackend
-    {
-        public ClaudeCliBackend(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
-        public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.AgentTurnResult> ExecuteTurnAsync(HomeBlaze.AI.Agents.AgentTurnRequest request, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate> progress, System.Threading.CancellationToken cancellationToken) { }
-        public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
-        public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
-        public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
-    }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("LLM provider running on your Claude subscription through the locally installed cl" +

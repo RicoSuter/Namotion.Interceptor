@@ -75,5 +75,5 @@ public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconPro
     }
 
     /// <summary>Creates the backend of one agent; tests substitute it.</summary>
-    protected virtual AnthropicBackend CreateBackend(AgentBackendContext context) => new(this, context);
+    internal virtual AnthropicBackend CreateBackend(AgentBackendContext context) => new(this, context);
 }

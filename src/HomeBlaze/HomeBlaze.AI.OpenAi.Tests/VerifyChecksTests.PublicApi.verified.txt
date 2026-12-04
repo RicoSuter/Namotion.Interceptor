@@ -8,20 +8,6 @@ namespace HomeBlaze.AI.OpenAi
         ChatCompletions = 0,
         Responses = 1,
     }
-    public class OpenAiBackend : HomeBlaze.AI.Agents.ChatClientBackend
-    {
-        public OpenAiBackend(HomeBlaze.AI.OpenAi.OpenAiProvider provider, HomeBlaze.AI.Agents.AgentBackendContext context) { }
-        protected virtual System.Net.Http.HttpClient HttpClient { get; }
-        protected override string ProviderName { get; }
-        protected override HomeBlaze.AI.Agents.AgentTurnException? ClassifyException(System.Exception exception) { }
-        protected virtual Microsoft.Extensions.AI.IChatClient CreateChatClient(System.Uri endpoint, string apiKey, HomeBlaze.AI.OpenAi.OpenAiApi api, string model) { }
-        protected override Microsoft.Extensions.AI.ChatOptions CreateChatOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> tools) { }
-        protected virtual OpenAI.OpenAIClientOptions CreateClientOptions() { }
-        protected override Microsoft.Extensions.AI.ChatOptions CreateSummaryOptions(string model, int maxOutputTokens, HomeBlaze.AI.Agents.AgentEffort? effort) { }
-        protected override Microsoft.Extensions.AI.IChatClient GetChatClient(string model) { }
-        protected override HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration() { }
-        protected override string Redact(string message) { }
-    }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("LLM provider for an OpenAI-compatible API: OpenAI, Azure AI Foundry or a local se" +
@@ -55,7 +41,6 @@ namespace HomeBlaze.AI.OpenAi
         public event System.Action? ConfigurationChanged;
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
-        protected virtual HomeBlaze.AI.OpenAi.OpenAiBackend CreateBackend(HomeBlaze.AI.Agents.AgentBackendContext context) { }
         public System.Threading.Tasks.Task<HomeBlaze.AI.Agents.IAgentBackend> CreateBackendAsync(HomeBlaze.AI.Agents.AgentBackendContext context, System.Threading.CancellationToken cancellationToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

@@ -8,7 +8,7 @@ using Namotion.Interceptor.Mcp;
 namespace HomeBlaze.AI.Anthropic;
 
 /// <summary>The session of one agent with the Anthropic API; it reads its settings from the provider at each turn.</summary>
-public class AnthropicBackend : ChatClientBackend
+internal class AnthropicBackend : ChatClientBackend
 {
     private readonly AnthropicProvider _provider;
 
@@ -24,7 +24,7 @@ public class AnthropicBackend : ChatClientBackend
     }
 
     /// <summary>The HTTP client that sends the API requests; it is not disposed by the backend.</summary>
-    protected virtual HttpClient HttpClient => SharedHttpClient;
+    internal virtual HttpClient HttpClient => SharedHttpClient;
 
     protected override string ProviderName => "Anthropic";
 
@@ -33,7 +33,7 @@ public class AnthropicBackend : ChatClientBackend
     /// Every request sets its model and output token limit in its options.
     /// </summary>
     /// <param name="apiKey">The API key, never empty.</param>
-    protected virtual IChatClient CreateChatClient(string apiKey) =>
+    internal virtual IChatClient CreateChatClient(string apiKey) =>
         // Options rather than an initializer: the parameterless constructor first resolves credentials, and a local
         // Anthropic profile would set the base URL that then receives the key. AuthToken is null, as the options would
         // otherwise read ANTHROPIC_AUTH_TOKEN and send it as Authorization. ANTHROPIC_BASE_URL and

@@ -11,7 +11,7 @@ using Xunit;
 namespace HomeBlaze.AI.OpenAi.Tests;
 
 // A plain subclass: no intercepted properties of its own.
-public class TestableOpenAiProvider : OpenAiProvider
+internal class TestableOpenAiProvider : OpenAiProvider
 {
     internal OpenAiStubHandler Handler { get; set; } = OpenAiStubHandler.Streams(OpenAiStubHandler.ChatText("Hello world"));
 
@@ -20,21 +20,21 @@ public class TestableOpenAiProvider : OpenAiProvider
 
     public int CreatedClientCount { get; set; }
 
-    protected override OpenAiBackend CreateBackend(AgentBackendContext context) => new TestableOpenAiBackend(this, context);
+    internal override OpenAiBackend CreateBackend(AgentBackendContext context) => new TestableOpenAiBackend(this, context);
 }
 
-public class TestableOpenAiBackend(TestableOpenAiProvider provider, AgentBackendContext context) : OpenAiBackend(provider, context)
+internal class TestableOpenAiBackend(TestableOpenAiProvider provider, AgentBackendContext context) : OpenAiBackend(provider, context)
 {
-    protected override HttpClient HttpClient => new(provider.Handler, disposeHandler: false);
+    internal override HttpClient HttpClient => new(provider.Handler, disposeHandler: false);
 
-    protected override OpenAIClientOptions CreateClientOptions()
+    internal override OpenAIClientOptions CreateClientOptions()
     {
         var options = base.CreateClientOptions();
         options.RetryPolicy = new ImmediateRetryPolicy(provider.MaxRetries);
         return options;
     }
 
-    protected override IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
+    internal override IChatClient CreateChatClient(Uri endpoint, string apiKey, OpenAiApi api, string model)
     {
         provider.CreatedClientCount++;
         return base.CreateChatClient(endpoint, apiKey, api, model);
