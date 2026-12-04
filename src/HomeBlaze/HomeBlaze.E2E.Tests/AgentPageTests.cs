@@ -8,6 +8,7 @@ using HomeBlaze.AI.Agents.OpenAi;
 using HomeBlaze.AI.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
+using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -425,6 +426,86 @@ public class AgentPageTests
         using var json = JsonDocument.Parse(file);
         Assert.Equal("http://127.0.0.1:10/v1", json.RootElement.GetProperty("endpoint").GetString());
         Assert.DoesNotContain("sk-new-key", file);
+        Assert.DoesNotContain("sk-old-key", file);
+    }
+
+    [Fact]
+    public async Task WhenTheEndpointChangesWithoutANewKey_ThenAKeyReferenceMissingFromTheSecretStoreIsDropped()
+    {
+        // Arrange - a reference to a key that the secret store lacks, as after a lost secret store, so the agent has no
+        // key but its file keeps the reference.
+        var root = (FluentStorageContainer)_fixture.ServerServices.GetRequiredService<RootManager>().Root!;
+        var name = $"OpenAiAgent{Guid.NewGuid():N}";
+        var fileName = $"{name}.json";
+        var json = $$"""
+            { "$type": "{{typeof(OpenAiAgent).FullName}}", "name": "OpenAI agent", "model": "test-model", "endpoint": "http://127.0.0.1:9/v1", "apiKey": "$secret:{{Guid.NewGuid():N}}" }
+            """;
+        try
+        {
+            await root.WriteBlobAsync(fileName, System.Text.Encoding.UTF8.GetBytes(json), CancellationToken.None);
+            await _fixture.ReconcileStorageAsync();
+            var agent = (OpenAiAgent)root.Children.Single(pair => pair.Key == name || pair.Key == fileName).Value;
+            Assert.Null(agent.ApiKey);
+
+            var dialog = await OpenEditDialogAsync(name);
+            var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+            await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+
+            // Act
+            await endpoint.FillAsync("http://127.0.0.1:10/v1");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            Assert.Equal("http://127.0.0.1:10/v1", agent.Endpoint);
+            Assert.True(string.IsNullOrEmpty(agent.ApiKey));
+            var file = await _fixture.ReadFileAsync(_fixture.GetPagePath(fileName));
+            using var written = JsonDocument.Parse(file);
+            Assert.Equal("http://127.0.0.1:10/v1", written.RootElement.GetProperty("endpoint").GetString());
+            if (written.RootElement.TryGetProperty("apiKey", out var apiKey))
+            {
+                Assert.True(string.IsNullOrEmpty(apiKey.GetString()));
+            }
+
+            Assert.DoesNotContain("$secret:", file);
+        }
+        finally
+        {
+            await _fixture.DeleteStoredSubjectByNameAsync(name);
+            if (File.Exists(_fixture.GetPagePath(fileName)))
+            {
+                await root.DeleteBlobAsync(fileName, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhenAnotherFieldOfAnOpenAiAgentChangesWithoutANewKey_ThenTheStoredKeyIsKept()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiAgent>(agent =>
+        {
+            agent.Name = "OpenAI agent";
+            agent.Model = "test-model";
+            agent.Endpoint = "http://127.0.0.1:9/v1";
+            agent.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var nameField = dialog.GetByLabel("Name", new() { Exact = true });
+        await Assertions.Expect(nameField).ToHaveValueAsync("OpenAI agent", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await nameField.FillAsync("Renamed OpenAI agent");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("Renamed OpenAI agent", stored.Subject.Name);
+        Assert.Equal("http://127.0.0.1:9/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-old-key", stored.Subject.ApiKey);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        Assert.Contains("$secret:", file);
         Assert.DoesNotContain("sk-old-key", file);
     }
 

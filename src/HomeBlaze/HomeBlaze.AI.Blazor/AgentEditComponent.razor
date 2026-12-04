@@ -356,11 +356,12 @@
     {
         // Compared with the agent's endpoint now, not the one this form opened with, so a save from an older form never
         // keeps a key entered for another endpoint. The key is cleared before the endpoint changes and the new key is
-        // written last; the agent reads the endpoint around the key, so a turn never pairs them wrongly.
+        // written last; the agent reads the endpoint around the key, so a turn never pairs them wrongly. Cleared to empty,
+        // not null: null writes back the reference of a key that is missing from the secret store.
         var endpoint = NullIfBlank(_endpoint);
         if (endpoint != NullIfBlank(agent.Endpoint))
         {
-            agent.ApiKey = null;
+            agent.ApiKey = string.Empty;
             _hasStoredApiKey = false;
         }
 
