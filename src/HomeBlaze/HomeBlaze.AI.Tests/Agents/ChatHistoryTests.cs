@@ -2,13 +2,13 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Anthropic;
-using HomeBlaze.AI.Agents.Anthropic;
+using HomeBlaze.AI.Agents;
 using Microsoft.Extensions.AI;
 using Xunit;
 
-namespace HomeBlaze.AI.Tests.Agents.Anthropic;
+namespace HomeBlaze.AI.Tests.Agents;
 
-public class AnthropicHistoryTests
+public class ChatHistoryTests
 {
     private static IEnumerable<ChatMessage> ToolExchange(int index, string answer = "answer ") =>
     [
@@ -17,9 +17,9 @@ public class AnthropicHistoryTests
         new ChatMessage(ChatRole.Assistant, answer + index)
     ];
 
-    private static AnthropicHistory CreateHistory(int turns, Func<int, string>? answer = null)
+    private static ChatHistory CreateHistory(int turns, Func<int, string>? answer = null)
     {
-        var history = new AnthropicHistory();
+        var history = new ChatHistory();
         for (var index = 0; index < turns; index++)
         {
             history.Append(new ChatMessage(ChatRole.User, "question " + index), ToolExchange(index, answer?.Invoke(index) ?? "answer "));
@@ -29,11 +29,11 @@ public class AnthropicHistoryTests
     }
 
     // A summary only enters a history through compaction or a restored session.
-    private static AnthropicHistory WithSummary(AnthropicHistory history, string summary)
+    private static ChatHistory WithSummary(ChatHistory history, string summary)
     {
         var json = JsonNode.Parse(history.Serialize())!;
         json["summary"] = summary;
-        return AnthropicHistory.Deserialize(json.ToJsonString());
+        return ChatHistory.Deserialize(json.ToJsonString());
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class AnthropicHistoryTests
     public void WhenAppendingAResponseWithReasoning_ThenTheReasoningIsNotKept()
     {
         // Arrange
-        var history = new AnthropicHistory();
+        var history = new ChatHistory();
 
         // Act
         history.Append(new ChatMessage(ChatRole.User, "question"),
@@ -84,7 +84,7 @@ public class AnthropicHistoryTests
     public async Task WhenRestored_ThenTheRequestMessagesAreTheSameAsBefore()
     {
         // Arrange
-        var history = new AnthropicHistory();
+        var history = new ChatHistory();
         history.Append(new ChatMessage(ChatRole.User, "Grüße, how warm is it?"),
         [
             new ChatMessage(ChatRole.Assistant,
@@ -103,7 +103,7 @@ public class AnthropicHistoryTests
         ]);
 
         // Act
-        var restored = AnthropicHistory.Deserialize(history.Serialize());
+        var restored = ChatHistory.Deserialize(history.Serialize());
         var original = await CaptureRequestMessagesAsync(history);
         var afterRestore = await CaptureRequestMessagesAsync(restored);
 
@@ -128,7 +128,7 @@ public class AnthropicHistoryTests
     public void WhenSerialized_ThenNonAsciiTextIsNotEscaped()
     {
         // Arrange
-        var history = new AnthropicHistory();
+        var history = new ChatHistory();
         history.Append(new ChatMessage(ChatRole.User, "Grüße"), [new ChatMessage(ChatRole.Assistant, "Hallo")]);
 
         // Act
@@ -150,7 +150,7 @@ public class AnthropicHistoryTests
         var outcome = await history.CompactAsync(summarizer, options, cancellationToken: CancellationToken.None);
 
         // Assert
-        Assert.Equal(AnthropicCompactionOutcome.Compacted, outcome.Outcome);
+        Assert.Equal(ChatHistoryCompactionOutcome.Compacted, outcome.Outcome);
         Assert.Equal("summary of 0 and 1", history.Summary);
         Assert.Equal("question 2", history.Messages[0].Text);
         Assert.Equal(8, history.Messages.Count);
@@ -220,7 +220,7 @@ public class AnthropicHistoryTests
         var outcome = await history.CompactAsync(summarizer, cancellationToken: CancellationToken.None);
 
         // Assert
-        Assert.Equal(AnthropicCompactionOutcome.SummaryIncomplete, outcome.Outcome);
+        Assert.Equal(ChatHistoryCompactionOutcome.SummaryIncomplete, outcome.Outcome);
         Assert.Null(history.Summary);
         Assert.Equal(16, history.Messages.Count);
     }
@@ -249,7 +249,7 @@ public class AnthropicHistoryTests
         var outcome = await history.CompactAsync(summarizer, cancellationToken: CancellationToken.None);
 
         // Assert
-        Assert.Equal(AnthropicCompactionOutcome.NothingToCompact, outcome.Outcome);
+        Assert.Equal(ChatHistoryCompactionOutcome.NothingToCompact, outcome.Outcome);
         Assert.Null(outcome.Usage);
         Assert.Null(summarizer.LastOptions);
         Assert.Equal(string.Empty, summarizer.LastPrompt);
@@ -263,7 +263,7 @@ public class AnthropicHistoryTests
         var history = WithSummary(CreateHistory(1), "earlier");
 
         // Act
-        var restored = AnthropicHistory.Deserialize(history.Serialize());
+        var restored = ChatHistory.Deserialize(history.Serialize());
 
         // Assert
         Assert.Equal("earlier", restored.Summary);
@@ -286,7 +286,7 @@ public class AnthropicHistoryTests
         var json = CreateHistory(1).Serialize().Replace("\"messages\":[", "\"messages\":[null,", StringComparison.Ordinal);
 
         // Act
-        var restored = AnthropicHistory.Deserialize(json);
+        var restored = ChatHistory.Deserialize(json);
 
         // Assert
         Assert.Equal(4, restored.Messages.Count);
@@ -297,8 +297,8 @@ public class AnthropicHistoryTests
     public void WhenTheContentIsNotAHistory_ThenDeserializeThrowsAJsonException()
     {
         // Act & Assert
-        Assert.ThrowsAny<JsonException>(() => AnthropicHistory.Deserialize("[1, 2]"));
-        Assert.ThrowsAny<JsonException>(() => AnthropicHistory.Deserialize("{ broken"));
+        Assert.ThrowsAny<JsonException>(() => ChatHistory.Deserialize("[1, 2]"));
+        Assert.ThrowsAny<JsonException>(() => ChatHistory.Deserialize("{ broken"));
     }
 
     [Theory]
@@ -312,10 +312,10 @@ public class AnthropicHistoryTests
         json = json.Replace("\"role\":\"user\"", "\"role\":" + role, StringComparison.Ordinal);
 
         // Act & Assert
-        Assert.ThrowsAny<JsonException>(() => AnthropicHistory.Deserialize(json));
+        Assert.ThrowsAny<JsonException>(() => ChatHistory.Deserialize(json));
     }
 
-    private static async Task<string> CaptureRequestMessagesAsync(AnthropicHistory history)
+    private static async Task<string> CaptureRequestMessagesAsync(ChatHistory history)
     {
         var handler = new CapturingHandler();
         var client = new AnthropicClient { ApiKey = "test-key", HttpClient = new HttpClient(handler), MaxRetries = 0 }

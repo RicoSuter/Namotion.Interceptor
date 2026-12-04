@@ -41,7 +41,7 @@ public partial class AnthropicAgent : LlmAgentBase
     private readonly ILogger<AnthropicAgent> _logger;
 
     // Only read and written while the base class holds the turn gate.
-    private AnthropicHistory _history = new();
+    private ChatHistory _history = new();
     private IChatClient? _chatClient;
     private string? _chatClientApiKey;
     private bool _isMeasuringCompaction;
@@ -90,12 +90,12 @@ public partial class AnthropicAgent : LlmAgentBase
     protected override async Task OnStartingAsync(CancellationToken cancellationToken)
     {
         ResetCompactionState();
-        _history = await ReadSessionAsync(AnthropicHistory.Deserialize, cancellationToken) ?? new AnthropicHistory();
+        _history = await ReadSessionAsync(ChatHistory.Deserialize, cancellationToken) ?? new ChatHistory();
     }
 
     protected override async Task ResetSessionAsync(CancellationToken cancellationToken)
     {
-        _history = new AnthropicHistory();
+        _history = new ChatHistory();
         ResetCompactionState();
         await WriteSessionAsync(null, cancellationToken);
     }
@@ -286,7 +286,7 @@ public partial class AnthropicAgent : LlmAgentBase
             return;
         }
 
-        AnthropicCompactionOutcome outcome;
+        ChatHistoryCompactionOutcome outcome;
         try
         {
             var compaction = await _history.CompactAsync(
@@ -316,16 +316,16 @@ public partial class AnthropicAgent : LlmAgentBase
             _logger.LogWarning(
                 "The chat history of agent {Agent} could not be summarized: {Message}",
                 Title, Redact(exception.Message, apiKey));
-            outcome = AnthropicCompactionOutcome.SummaryIncomplete;
+            outcome = ChatHistoryCompactionOutcome.SummaryIncomplete;
         }
 
         switch (outcome)
         {
-            case AnthropicCompactionOutcome.Compacted:
+            case ChatHistoryCompactionOutcome.Compacted:
                 _isMeasuringCompaction = true;
                 await SaveHistoryAsync();
                 break;
-            case AnthropicCompactionOutcome.SummaryIncomplete:
+            case ChatHistoryCompactionOutcome.SummaryIncomplete:
                 // A failing summary would otherwise cost a model call on every turn; retried after real growth.
                 _compactionFloor = lastRequestInputTokens + budget / 2;
                 _logger.LogWarning("The chat history of agent {Agent} was not summarized; it is retried once the chat has grown.", Title);

@@ -3,19 +3,19 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
 
-namespace HomeBlaze.AI.Agents.Anthropic;
+namespace HomeBlaze.AI.Agents;
 
 /// <summary>
-/// The result of <see cref="AnthropicHistory.CompactAsync"/>.
+/// The result of <see cref="ChatHistory.CompactAsync"/>.
 /// </summary>
 /// <param name="Outcome">Whether the history was compacted.</param>
 /// <param name="Usage">The usage of the summarizing call, or null when no call was made or it reported none.</param>
-internal readonly record struct AnthropicCompaction(AnthropicCompactionOutcome Outcome, UsageDetails? Usage);
+internal readonly record struct ChatHistoryCompaction(ChatHistoryCompactionOutcome Outcome, UsageDetails? Usage);
 
 /// <summary>
-/// Whether <see cref="AnthropicHistory.CompactAsync"/> compacted the history.
+/// Whether <see cref="ChatHistory.CompactAsync"/> compacted the history.
 /// </summary>
-internal enum AnthropicCompactionOutcome
+internal enum ChatHistoryCompactionOutcome
 {
     /// <summary>The older messages were replaced by a new summary.</summary>
     Compacted,
@@ -28,13 +28,14 @@ internal enum AnthropicCompactionOutcome
 }
 
 /// <summary>
-/// The chat session of an Anthropic agent: the messages since the last compaction plus a summary of everything older.
+/// The chat session of a <c>ChatClientAgentBase</c>: the messages since the last compaction plus a summary of
+/// everything older.
 /// </summary>
 /// <remarks>
 /// Not thread-safe; the owning agent uses it from one turn at a time. Stored messages are normalized so that a
 /// restored history sends the same request bytes as the original, which keeps the prompt cache valid.
 /// </remarks>
-internal sealed class AnthropicHistory
+internal sealed class ChatHistory
 {
     private const int ToolResultPreviewLength = 500;
     private const string SummaryPropertyName = "summary";
@@ -47,7 +48,7 @@ internal sealed class AnthropicHistory
         "Summarize this conversation between an operator and an agent. Keep facts, decisions, open questions and values the agent may need later. Be concise.";
 
     // The source-generated contracts of Microsoft.Extensions.AI cover messages, their content types and the tool
-    // values the Anthropic client itself serializes, so persisting and describing them needs no further metadata.
+    // values the clients themselves serialize, so persisting and describing them needs no further metadata.
     private static readonly JsonTypeInfo<IList<ChatMessage>> MessagesTypeInfo =
         (JsonTypeInfo<IList<ChatMessage>>)AIJsonUtilities.DefaultOptions.GetTypeInfo(typeof(IList<ChatMessage>));
 
@@ -105,13 +106,13 @@ internal sealed class AnthropicHistory
     /// <param name="options">The options of the summarizing call, for example its model and output token limit.</param>
     /// <param name="keepFraction">The share of the history, by estimated size, to keep unsummarized.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    public async Task<AnthropicCompaction> CompactAsync(
+    public async Task<ChatHistoryCompaction> CompactAsync(
         IChatClient client, ChatOptions? options = null, double keepFraction = 0.5, CancellationToken cancellationToken = default)
     {
         var split = FindSplit(keepFraction);
         if (split <= 0)
         {
-            return new AnthropicCompaction(AnthropicCompactionOutcome.NothingToCompact, Usage: null);
+            return new ChatHistoryCompaction(ChatHistoryCompactionOutcome.NothingToCompact, Usage: null);
         }
 
         var transcript = new StringBuilder();
@@ -134,12 +135,12 @@ internal sealed class AnthropicHistory
         var summary = response.Text;
         if (string.IsNullOrWhiteSpace(summary) || response.FinishReason == ChatFinishReason.Length)
         {
-            return new AnthropicCompaction(AnthropicCompactionOutcome.SummaryIncomplete, response.Usage);
+            return new ChatHistoryCompaction(ChatHistoryCompactionOutcome.SummaryIncomplete, response.Usage);
         }
 
         Summary = summary;
         _messages.RemoveRange(0, split);
-        return new AnthropicCompaction(AnthropicCompactionOutcome.Compacted, response.Usage);
+        return new ChatHistoryCompaction(ChatHistoryCompactionOutcome.Compacted, response.Usage);
     }
 
     /// <summary>Serializes the summary and messages for the session file.</summary>
@@ -160,7 +161,7 @@ internal sealed class AnthropicHistory
 
     /// <summary>Restores a history written by <see cref="Serialize"/>.</summary>
     /// <exception cref="JsonException">The content is not a valid history.</exception>
-    public static AnthropicHistory Deserialize(string json)
+    public static ChatHistory Deserialize(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -169,7 +170,7 @@ internal sealed class AnthropicHistory
             throw new JsonException("The history must be a JSON object.");
         }
 
-        var history = new AnthropicHistory();
+        var history = new ChatHistory();
         if (root.TryGetProperty(SummaryPropertyName, out var summary) && summary.ValueKind == JsonValueKind.String)
         {
             history.Summary = summary.GetString();
