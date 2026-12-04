@@ -302,7 +302,7 @@ State properties, in the property panel and readable by MCP clients: `Status`, `
 A background run starts when the **poll interval** elapses, when a **watched value changes**, or on **Run now**.
 
 - A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph.
-- Changes are collected for 100 milliseconds before they request a run. Properties of agents never trigger one, so agents cannot keep starting each other.
+- Changes are collected for 100 milliseconds before they request a run. Properties of agents and LLM providers never trigger one, so agents cannot keep starting each other, and an agent whose watch path covers its provider is not started again by the token counters of its own turns.
 - Runs never overlap, also not with chat turns. Requests during a run combine into one follow-up run.
 - Automatic runs wait until `MinRunInterval` has passed since the previous run started, so a value that keeps changing starts at most one run per interval.
 - **Run now** ignores the interval, the backoff and the pauses.

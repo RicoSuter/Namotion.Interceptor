@@ -23,9 +23,10 @@ public partial class LlmAgent
 
     private bool IsWatchCandidate(PropertyReference property)
     {
-        // Agents never trigger on agent state: two agents watching each other's busy and status
-        // properties would otherwise keep triggering each other.
-        if (Volatile.Read(ref _normalizedWatchPaths).Length == 0 || property.Subject is LlmAgent)
+        // Agents never trigger on agent or provider state: two agents watching each other's busy and status
+        // properties would otherwise keep triggering each other, and an agent watching its provider would trigger
+        // itself through the token counters of its own turns.
+        if (Volatile.Read(ref _normalizedWatchPaths).Length == 0 || property.Subject is LlmAgent or ILlmProvider)
         {
             return false;
         }

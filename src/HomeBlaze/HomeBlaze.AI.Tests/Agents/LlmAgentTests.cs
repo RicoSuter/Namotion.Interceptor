@@ -224,6 +224,27 @@ public class LlmAgentTests
     }
 
     [Fact]
+    public async Task WhenTheStateOfAProviderInAWatchedPathChanges_ThenNoRunIsTriggeredButAWatchedChangeStillIs()
+    {
+        // Arrange
+        var logger = new RecordingLogger<LlmAgent>();
+        await using var test = await AgentTestContext.StartAsync(
+            agent => agent.WatchPaths = ["/"],
+            options: new() { Logger = logger });
+
+        // Act
+        test.Provider.InputTokenCount = 1000;
+        test.Root.Humidity = 50;
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.RunCount == 1);
+
+        // Assert
+        // Changes are evaluated in order, so once the later watched change has caused a run, the earlier provider
+        // change has been evaluated too.
+        var runRequests = GetChangeRunRequests(logger);
+        Assert.Contains("Humidity", Assert.Single(runRequests));
+    }
+
+    [Fact]
     public async Task WhenAChatMessageFollowsAFinding_ThenTheFindingIsPrependedAndTheReplyRecorded()
     {
         // Arrange

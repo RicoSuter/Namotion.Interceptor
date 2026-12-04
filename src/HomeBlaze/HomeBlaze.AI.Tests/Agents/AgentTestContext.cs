@@ -49,6 +49,10 @@ internal partial class FakeProvider : ILlmProvider
 
     public bool RequiresModel { get; set; }
 
+    /// <summary>A state counter like the token counters of a real provider.</summary>
+    [State]
+    public partial long InputTokenCount { get; set; }
+
     public event Action? ConfigurationChanged;
 
     public Func<AgentTurnRequest, IProgress<AgentTurnUpdate>, CancellationToken, Task<AgentTurnResult>> Handler { get; set; } =
