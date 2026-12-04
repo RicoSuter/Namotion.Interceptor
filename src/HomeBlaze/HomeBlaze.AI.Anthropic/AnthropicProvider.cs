@@ -16,10 +16,19 @@ namespace HomeBlaze.AI.Anthropic;
 [InterceptorSubject]
 public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconProvider, ILlmProvider
 {
+    private readonly LlmProviderActivity _activity;
+
     public AnthropicProvider()
     {
         MaxTokens = 16000;
         HistoryTokenBudget = 100_000;
+        _activity = new LlmProviderActivity(
+            count => ActiveAgentCount = count,
+            (inputTokens, outputTokens) =>
+            {
+                InputTokenCount = inputTokens;
+                OutputTokenCount = outputTokens;
+            });
     }
 
     [Configuration]
@@ -31,17 +40,35 @@ public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconPro
 
     /// <summary>The model of agents that set none.</summary>
     [Configuration]
+    [State("Default model", Position = 1)]
     public partial string? Model { get; set; }
 
     /// <summary>Output token limit per model request, including thinking tokens.</summary>
     [Configuration]
+    [State("Max output tokens", Position = 3)]
     public partial int MaxTokens { get; set; }
 
     /// <summary>
     /// Input tokens of a chat request above which older chat messages are summarized; zero or less never summarizes.
     /// </summary>
     [Configuration]
+    [State("History token budget", Position = 4)]
     public partial int HistoryTokenBudget { get; set; }
+
+    /// <summary>
+    /// The number of agents that hold a session on the provider: those that ran a turn on it since they started, until
+    /// they stop or run a turn on another provider.
+    /// </summary>
+    [State("Agents with a session", Position = 10)]
+    public partial int ActiveAgentCount { get; private set; }
+
+    /// <summary>The input tokens, including cache reads and writes, of the model calls of all agents since the provider was created.</summary>
+    [State("Input tokens (since start)", IsCumulative = true, Position = 11)]
+    public partial long InputTokenCount { get; private set; }
+
+    /// <summary>The output tokens of the model calls of all agents since the provider was created.</summary>
+    [State("Output tokens (since start)", IsCumulative = true, Position = 12)]
+    public partial long OutputTokenCount { get; private set; }
 
     [Derived]
     public string? Title => Name ?? "Anthropic";
@@ -58,13 +85,20 @@ public partial class AnthropicProvider : IConfigurable, ITitleProvider, IIconPro
     public bool RequiresModel => true;
 
     /// <inheritdoc />
-    public event Action? ConfigurationChanged;
+    public event Action? ConfigurationChanged
+    {
+        add => _activity.AddConfigurationChangedHandler(value);
+        remove => _activity.RemoveConfigurationChangedHandler(value);
+    }
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        ConfigurationChanged?.Invoke();
+        _activity.RaiseConfigurationChanged();
         return Task.CompletedTask;
     }
+
+    /// <summary>Adds the tokens of a model call of one of its backends to the counters.</summary>
+    internal void RecordUsage(AgentUsage? usage) => _activity.RecordUsage(usage);
 
     /// <inheritdoc />
     public async Task<IAgentBackend> CreateBackendAsync(AgentBackendContext context, CancellationToken cancellationToken)

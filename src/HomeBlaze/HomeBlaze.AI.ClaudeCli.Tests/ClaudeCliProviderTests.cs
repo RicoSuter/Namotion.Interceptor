@@ -49,6 +49,26 @@ public class ClaudeCliProviderTests
     }
 
     [UnixFact]
+    public async Task WhenTwoTurnsRun_ThenTheTokenCountersOfTheProviderHoldBothAndTheAgentIsCountedUntilItStops()
+    {
+        // Arrange
+        using var cli = FakeClaudeCli.Create("success.jsonl");
+        await using var test = await StartAsync(cli);
+
+        // Act
+        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        var countWhileRunning = test.Provider.ActiveAgentCount;
+        await test.StopAgentAsync();
+
+        // Assert: each result has 382 input, 20 cache read, 10 cache creation and 85 output tokens.
+        Assert.Equal(824, test.Provider.InputTokenCount);
+        Assert.Equal(170, test.Provider.OutputTokenCount);
+        Assert.Equal(1, countWhileRunning);
+        Assert.Equal(0, test.Provider.ActiveAgentCount);
+    }
+
+    [UnixFact]
     public async Task WhenAChatAnswerHasTextAroundAToolCall_ThenTheEntryKeepsTheWholeStreamedAnswer()
     {
         // Arrange

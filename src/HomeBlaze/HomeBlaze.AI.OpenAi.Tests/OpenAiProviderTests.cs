@@ -94,6 +94,25 @@ public class OpenAiProviderTests
     }
 
     [Fact]
+    public async Task WhenTwoTurnsRun_ThenTheTokenCountersOfTheProviderHoldBoth()
+    {
+        // Arrange
+        await using var test = await StartAsync((_, provider) =>
+            provider.Handler = OpenAiStubHandler.Streams(
+                OpenAiStubHandler.ChatText("first answer", inputTokens: 100, cachedTokens: 40),
+                OpenAiStubHandler.ChatText("second answer", inputTokens: 200)));
+
+        // Act
+        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(300, test.Provider.InputTokenCount);
+        Assert.Equal(10, test.Provider.OutputTokenCount);
+        Assert.Equal(1, test.Provider.ActiveAgentCount);
+    }
+
+    [Fact]
     public async Task WhenNoApiKeyIsSet_ThenThePlaceholderIsSentAndTheTurnSucceeds()
     {
         // Arrange

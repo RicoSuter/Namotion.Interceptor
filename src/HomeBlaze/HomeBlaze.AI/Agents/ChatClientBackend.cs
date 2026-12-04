@@ -91,6 +91,12 @@ public abstract class ChatClientBackend : IAgentBackend
     /// <summary>Removes the secrets of the current turn, such as the API key, from a message.</summary>
     protected abstract string Redact(string message);
 
+    /// <summary>
+    /// Records the tokens of one model call on the provider, once per call: a turn, also one that ends without an answer,
+    /// or a history summary. It runs on the thread of the turn and must not block.
+    /// </summary>
+    protected abstract void RecordUsage(AgentUsage usage);
+
     /// <summary>Creates a turn failure whose message has passed through <see cref="Redact"/>.</summary>
     protected AgentTurnException Failure(AgentFailureKind kind, string message, Exception exception) =>
         new(kind, Redact(message), innerException: exception);
@@ -165,6 +171,11 @@ public abstract class ChatClientBackend : IAgentBackend
         }
 
         var response = updates.ToChatResponse();
+        var turnUsage = ToAgentUsage(response.Usage);
+        if (turnUsage is not null)
+        {
+            RecordUsage(turnUsage);
+        }
 
         // Text written before a tool call is streamed but is not the answer, which must start with the quiet marker of
         // a background run, for example.
@@ -183,7 +194,7 @@ public abstract class ChatClientBackend : IAgentBackend
         }
 
         // A summary runs after its turn is recorded, so its usage is reported with the next turn.
-        var usage = Add(ToAgentUsage(response.Usage), _unreportedUsage);
+        var usage = Add(turnUsage, _unreportedUsage);
         _unreportedUsage = null;
         return new AgentTurnResult(answer.Text ?? string.Empty, usage, RateLimit: null) { FinalText = finalText };
     }
@@ -329,7 +340,15 @@ public abstract class ChatClientBackend : IAgentBackend
                 keepFraction,
                 cancellationToken: cancellationToken);
             outcome = compaction.Outcome;
-            _unreportedUsage = Add(_unreportedUsage, ToAgentUsage(compaction.Usage));
+
+            // The provider counts the summary now; the agent gets its usage with the next turn.
+            var summaryUsage = ToAgentUsage(compaction.Usage);
+            if (summaryUsage is not null)
+            {
+                RecordUsage(summaryUsage);
+            }
+
+            _unreportedUsage = Add(_unreportedUsage, summaryUsage);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

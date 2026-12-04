@@ -265,6 +265,7 @@ namespace HomeBlaze.AI.Agents
         public System.Threading.Tasks.Task LoadSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task OnChatTurnCompletedAsync(System.Threading.CancellationToken cancellationToken) { }
         protected abstract HomeBlaze.AI.Agents.ChatClientTurnSettings ReadProviderConfiguration();
+        protected abstract void RecordUsage(HomeBlaze.AI.Agents.AgentUsage usage);
         protected abstract string Redact(string message);
         public System.Threading.Tasks.Task ResetSessionAsync(System.Threading.CancellationToken cancellationToken) { }
         protected virtual Microsoft.Extensions.AI.IChatClient WrapChatClient(Microsoft.Extensions.AI.IChatClient innerClient, HomeBlaze.AI.Agents.AgentTurnRequest request) { }
@@ -386,6 +387,14 @@ namespace HomeBlaze.AI.Agents
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Position=1, Title="Run Now")]
         public void RunNow() { }
         public System.Threading.Tasks.Task SendMessageAsync(string text, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class LlmProviderActivity
+    {
+        public LlmProviderActivity(System.Action<int> publishHandlerCount, System.Action<long, long> publishTokenCounts) { }
+        public void AddConfigurationChangedHandler(System.Action? handler) { }
+        public void RaiseConfigurationChanged() { }
+        public void RecordUsage(HomeBlaze.AI.Agents.AgentUsage? usage) { }
+        public void RemoveConfigurationChangedHandler(System.Action? handler) { }
     }
 }
 namespace HomeBlaze.AI.Mcp

@@ -40,4 +40,39 @@ public class AnthropicProviderSettingsTests
         Assert.False(pathProvider.IsPropertyIncluded(apiKey));
         Assert.Null(pathProvider.TryGetPropertyFromPath(registeredRoot, "/Api/ApiKey"));
     }
+
+    [Fact]
+    public void WhenTheProviderIsInTheGraph_ThenOnlyItsNonSecretSettingsAndCountersAreState()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(
+                () => new PropertyAttributeInitializer(),
+                handler => handler is PropertyAttributeInitializer);
+        var root = new AgentTestRoot(context);
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Api"] = new AnthropicProvider() };
+
+        // Act
+        var stateProperties = root.Children["Api"].TryGetRegisteredSubject()!.Properties
+            .Where(property => property.TryGetAttribute(KnownAttributes.State) is not null)
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        // Assert
+        string[] expected =
+        [
+            nameof(AnthropicProvider.ActiveAgentCount),
+            nameof(AnthropicProvider.HistoryTokenBudget),
+            nameof(AnthropicProvider.InputTokenCount),
+            nameof(AnthropicProvider.MaxTokens),
+            nameof(AnthropicProvider.Model),
+            nameof(AnthropicProvider.OutputTokenCount)
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), stateProperties);
+        Assert.DoesNotContain(stateProperties, name => name is nameof(AnthropicProvider.ApiKey));
+    }
 }

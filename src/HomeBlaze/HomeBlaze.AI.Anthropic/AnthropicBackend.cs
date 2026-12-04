@@ -84,6 +84,8 @@ internal class AnthropicBackend : ChatClientBackend
 
     protected override string Redact(string message) => RedactSecret(message, _turnApiKey);
 
+    protected override void RecordUsage(AgentUsage usage) => _provider.RecordUsage(usage);
+
     private AgentTurnException ClassifyApiException(AnthropicApiException exception)
     {
         return exception switch

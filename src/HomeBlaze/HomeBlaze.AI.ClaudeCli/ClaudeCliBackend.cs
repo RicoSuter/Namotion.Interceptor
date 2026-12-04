@@ -121,7 +121,8 @@ internal sealed class ClaudeCliBackend : IAgentBackend
             cancellationToken);
     }
 
-    private Task<ClaudeCliRunResult> RunCliAsync(
+    // Records the usage of every run on the provider, also of one that fails, such as at the turn limit.
+    private async Task<ClaudeCliRunResult> RunCliAsync(
         string cliPath,
         string workingDirectory,
         AgentTurnRequest request,
@@ -131,7 +132,10 @@ internal sealed class ClaudeCliBackend : IAgentBackend
     {
         var invocation = new ClaudeCliInvocation(cliPath, ClaudeCliArguments.Build(options), workingDirectory, request.UserMessage);
         // Built-in tool calls are recorded only when backend tools are allowed; the CLI gets no other built-in tool.
-        return ClaudeCliProcess.RunAsync(invocation, progress, request.BackendTools.Count > 0 ? request.Tools : null, _context.Logger, cancellationToken);
+        var result = await ClaudeCliProcess.RunAsync(
+            invocation, progress, request.BackendTools.Count > 0 ? request.Tools : null, _context.Logger, cancellationToken);
+        _provider.RecordUsage(result.Result?.Usage);
+        return result;
     }
 
     private void DeleteTurnFile(string path)

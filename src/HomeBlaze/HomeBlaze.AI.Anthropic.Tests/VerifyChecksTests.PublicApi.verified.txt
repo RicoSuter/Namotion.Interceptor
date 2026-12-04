@@ -10,17 +10,26 @@ namespace HomeBlaze.AI.Anthropic
     {
         public AnthropicProvider() { }
         public AnthropicProvider(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.State("Agents with a session", Position=10)]
+        public int ActiveAgentCount { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? ApiKey { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.State("History token budget", Position=4)]
         public int HistoryTokenBudget { get; set; }
         public string? IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Input tokens (since start)", IsCumulative=true, Position=11)]
+        public long InputTokenCount { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.State("Max output tokens", Position=3)]
         public int MaxTokens { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        [HomeBlaze.Abstractions.Attributes.State("Default model", Position=1)]
         public string? Model { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State("Output tokens (since start)", IsCumulative=true, Position=12)]
+        public long OutputTokenCount { get; }
         public bool RequiresModel { get; }
         public string SessionKind { get; }
         public System.Collections.Generic.IReadOnlyList<HomeBlaze.AI.Agents.AgentBackendTool> SupportedBackendTools { get; }

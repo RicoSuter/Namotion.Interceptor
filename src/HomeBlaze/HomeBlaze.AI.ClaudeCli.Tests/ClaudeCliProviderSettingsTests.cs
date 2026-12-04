@@ -37,4 +37,38 @@ public class ClaudeCliProviderSettingsTests
         Assert.False(pathProvider.IsPropertyIncluded(cliPath));
         Assert.Null(pathProvider.TryGetPropertyFromPath(registeredRoot, "/Cli/CliPath"));
     }
+
+    [Fact]
+    public void WhenTheProviderIsInTheGraph_ThenOnlyItsNonSecretSettingsAndCountersAreState()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<IPropertyLifecycleHandler>(
+                () => new PropertyAttributeInitializer(),
+                handler => handler is PropertyAttributeInitializer);
+        var root = new AgentTestRoot(context);
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Cli"] = new ClaudeCliProvider() };
+
+        // Act
+        var stateProperties = root.Children["Cli"].TryGetRegisteredSubject()!.Properties
+            .Where(property => property.TryGetAttribute(KnownAttributes.State) is not null)
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        // Assert
+        string[] expected =
+        [
+            nameof(ClaudeCliProvider.ActiveAgentCount),
+            nameof(ClaudeCliProvider.FallbackModel),
+            nameof(ClaudeCliProvider.InputTokenCount),
+            nameof(ClaudeCliProvider.Model),
+            nameof(ClaudeCliProvider.OutputTokenCount)
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), stateProperties);
+        Assert.DoesNotContain(stateProperties, name => name is nameof(ClaudeCliProvider.CliPath));
+    }
 }

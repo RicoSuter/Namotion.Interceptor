@@ -166,6 +166,14 @@ Create a provider in the subject browser (category AI), see [Subjects](subjects.
 
 `MaxTokens` and `HistoryTokenBudget` apply to every agent that uses the provider. An agent that needs other values uses a provider of its own.
 
+### The provider page
+
+The page of a provider, and the read tools of agents, show its state:
+
+- **Settings**: the default model, the API (OpenAI provider), the output token limit and the history token budget (Anthropic and OpenAI providers), and the fallback model (Claude CLI provider). The API key, the endpoint and the CLI path are not shown.
+- **Agents with a session**: the number of agents that ran a turn on the provider since they started and still use it. An agent leaves the count when it stops or runs a turn on another provider; an agent whose provider path changed stays counted until its next turn.
+- **Input tokens (since start)** and **Output tokens (since start)**: the tokens of all turns and history summaries that ran on the provider, input tokens including cache reads and writes, as in the Tokens column of the Activity tab. They are kept in memory only and start at 0 when HomeBlaze starts.
+
 ---
 
 ## Creating an agent
