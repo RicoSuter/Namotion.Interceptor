@@ -17,8 +17,6 @@ public abstract class ChatClientBackend : IAgentBackend
 {
     private const int SummaryMaxOutputTokens = 4096;
 
-    private readonly ILogger _logger;
-
     // The agent calls the members of a backend under its turn gate, never concurrently.
     private ChatHistory _history = new();
     private CompactionBrake _compactionBrake;
@@ -29,7 +27,6 @@ public abstract class ChatClientBackend : IAgentBackend
     protected ChatClientBackend(AgentBackendContext context)
     {
         Context = context;
-        _logger = context.Logger;
     }
 
     /// <summary>What the backend gets from its agent.</summary>
@@ -337,13 +334,13 @@ public abstract class ChatClientBackend : IAgentBackend
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The answer is already in the timeline; the history is summarized after a later turn.
-            _logger.LogInformation("Summarizing the chat history of agent {Agent} was cancelled.", Context.Title);
+            Context.Logger.LogInformation("Summarizing the chat history of agent {Agent} was cancelled.", Context.Title);
             return;
         }
         catch (Exception exception)
         {
             // The turn already has its answer; the history stays as it was.
-            _logger.LogWarning(
+            Context.Logger.LogWarning(
                 "The chat history of agent {Agent} could not be summarized: {Message}",
                 Context.Title, Redact(exception.Message));
             outcome = ChatHistoryCompactionOutcome.SummaryIncomplete;
@@ -359,7 +356,7 @@ public abstract class ChatClientBackend : IAgentBackend
                 // A failing summary would otherwise cost a model call on every turn; retried after real growth.
                 _compactionBrake = CompactionBrake.FailedSummaryFloor;
                 _compactionFloor = lastRequestInputTokens + budget / 2;
-                _logger.LogWarning("The chat history of agent {Agent} was not summarized; it is retried once the chat has grown.", Context.Title);
+                Context.Logger.LogWarning("The chat history of agent {Agent} was not summarized; it is retried once the chat has grown.", Context.Title);
                 break;
         }
     }
@@ -388,7 +385,7 @@ public abstract class ChatClientBackend : IAgentBackend
         }
         catch (Exception exception) when (exception is NotSupportedException or JsonException or InvalidOperationException)
         {
-            _logger.LogWarning(exception, "The chat history of agent {Agent} could not be serialized.", Context.Title);
+            Context.Logger.LogWarning(exception, "The chat history of agent {Agent} could not be serialized.", Context.Title);
             return;
         }
 
@@ -427,7 +424,7 @@ public abstract class ChatClientBackend : IAgentBackend
     private void LogUnexpectedFailure(Exception exception)
     {
         // Without the exception object, whose messages a log sink would write as they are; stack traces hold no key.
-        _logger.LogError(
+        Context.Logger.LogError(
             "The {Provider} client of agent {Agent} failed unexpectedly with {ExceptionType}: {Message}{InnerExceptions}{NewLine}{StackTrace}",
             ProviderName, Context.Title, exception.GetType().FullName, Redact(exception.Message), DescribeInnerExceptions(exception),
             Environment.NewLine, exception.StackTrace);

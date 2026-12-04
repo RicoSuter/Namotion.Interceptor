@@ -8,7 +8,6 @@
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.AI.Anthropic\HomeBlaze.AI.Anthropic.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI.Blazor\HomeBlaze.AI.Blazor.csproj" />
-        <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
         <PackageReference Include="MudBlazor" />
         <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
     </ItemGroup>

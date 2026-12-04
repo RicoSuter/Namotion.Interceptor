@@ -12,7 +12,6 @@ internal sealed class ClaudeCliBackend : IAgentBackend
 {
     private readonly ClaudeCliProvider _provider;
     private readonly AgentBackendContext _context;
-    private readonly ILogger _logger;
 
     // The agent calls the members of a backend under its turn gate, never concurrently.
     private string? _sessionId;
@@ -21,7 +20,6 @@ internal sealed class ClaudeCliBackend : IAgentBackend
     {
         _provider = provider;
         _context = context;
-        _logger = context.Logger;
     }
 
     /// <summary>Loads the session id from the session file; a missing or damaged file starts a new session.</summary>
@@ -133,7 +131,7 @@ internal sealed class ClaudeCliBackend : IAgentBackend
     {
         var invocation = new ClaudeCliInvocation(cliPath, ClaudeCliArguments.Build(options), workingDirectory, request.UserMessage);
         // Built-in tool calls are recorded only when backend tools are allowed; the CLI gets no other built-in tool.
-        return ClaudeCliProcess.RunAsync(invocation, progress, request.BackendTools.Count > 0 ? request.Tools : null, _logger, cancellationToken);
+        return ClaudeCliProcess.RunAsync(invocation, progress, request.BackendTools.Count > 0 ? request.Tools : null, _context.Logger, cancellationToken);
     }
 
     private void DeleteTurnFile(string path)
@@ -145,7 +143,7 @@ internal sealed class ClaudeCliBackend : IAgentBackend
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Must not replace the turn's outcome; the file is owner-only and the token in it is revoked when the turn ends.
-            _logger.LogWarning(exception, "The turn file {Path} of agent {Agent} could not be deleted.", path, _context.Title);
+            _context.Logger.LogWarning(exception, "The turn file {Path} of agent {Agent} could not be deleted.", path, _context.Title);
         }
     }
 }
