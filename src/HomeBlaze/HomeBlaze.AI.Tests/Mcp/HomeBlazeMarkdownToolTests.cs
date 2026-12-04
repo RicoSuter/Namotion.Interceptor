@@ -185,7 +185,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         var invoker = new McpMethodInvoker(
             () => root,
             new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = AllowAllMcpAccessPolicy.Instance },
-            services, NullLogger.Instance, operationFilter: (_, method, _) => $"{method.PropertyName} is refused.");
+            services, NullLogger.Instance, operationFilter: (_, method, _, _) => $"{method.PropertyName} is refused.");
         var provider = new HomeBlazeMarkdownToolProvider(invoker);
         var tools = provider.GetTools().ToDictionary(tool => tool.Name);
 

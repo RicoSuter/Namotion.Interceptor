@@ -16,14 +16,12 @@ namespace HomeBlaze.Components.Metadata;
 public static class MetadataPermissions
 {
     /// <summary>
-    /// Gets whether the viewer may write the metadata of the subject, or of its property <paramref name="propertyName"/>;
-    /// false when there can be no such metadata, see <see cref="MetadataValues.CanHaveMetadata"/>. Adds nothing, as the
-    /// write itself adds missing metadata.
+    /// Gets whether the viewer may write the metadata of the subject, or of its property <paramref name="propertyName"/>,
+    /// as the operations that write metadata decide, see <see cref="MetadataWriteAccess.CanWrite"/>; false when there can
+    /// be no such metadata. Adds nothing, as the write itself adds missing metadata.
     /// </summary>
     public static bool CanWriteMetadata(this IUserPermissions permissions, IInterceptorSubject subject, string? propertyName) =>
-        subject.TryGetRegisteredSubject() is { } registered &&
-        MetadataValues.CanHaveMetadata(registered, propertyName) &&
-        permissions.CanWriteMetadata(registered, propertyName);
+        subject.TryGetRegisteredSubject() is { } registered && MetadataWriteAccess.CanWrite(permissions, registered, propertyName);
 
     /// <summary>
     /// Gets the metadata of the subject when the viewer may read the member that holds it; null without any or otherwise.

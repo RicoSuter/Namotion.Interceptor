@@ -18,7 +18,7 @@ namespace HomeBlaze.AI.Mcp;
 /// Resolves the subject of an MCP tool and calls a query or operation method of it: checks the method kind, the
 /// confirmation or user interface it requires, the access policy and the operation filter, converts the arguments, invokes the
 /// method and turns the outcome into the tool result. invoke_query, invoke_operation and the Markdown tools share it, so it
-/// is where a method gets the permissions of its reader, for the queries of every client, agents and external clients alike.
+/// is where a method gets the permissions of its caller, for every client, agents and external clients alike.
 /// </summary>
 internal sealed class McpMethodInvoker
 {
@@ -26,9 +26,8 @@ internal sealed class McpMethodInvoker
     private readonly McpServerConfiguration _configuration;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger _logger;
-    private readonly Func<RegisteredSubject, MethodMetadata, object?[], string?>? _operationFilter;
+    private readonly Func<RegisteredSubject, MethodMetadata, object?[], IUserPermissions, string?>? _operationFilter;
     private readonly McpPageReadAccess _pageReadAccess;
-    private readonly ReaderServiceProvider _operationServices;
 
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
     /// <param name="configuration">
@@ -37,13 +36,16 @@ internal sealed class McpMethodInvoker
     /// </param>
     /// <param name="serviceProvider">Resolves the services that the methods take, except <see cref="IUserPermissions"/>.</param>
     /// <param name="logger">Logs failed calls.</param>
-    /// <param name="operationFilter">Gets why a call of an operation with the given arguments is refused, or null when it is not.</param>
+    /// <param name="operationFilter">
+    /// Gets why a call of an operation with the given arguments and the permissions the operation gets is refused, or null
+    /// when it is not.
+    /// </param>
     public McpMethodInvoker(
         Func<IInterceptorSubject> rootSubjectProvider,
         McpServerConfiguration configuration,
         IServiceProvider serviceProvider,
         ILogger logger,
-        Func<RegisteredSubject, MethodMetadata, object?[], string?>? operationFilter)
+        Func<RegisteredSubject, MethodMetadata, object?[], IUserPermissions, string?>? operationFilter)
     {
         _rootSubjectProvider = rootSubjectProvider;
         _configuration = configuration;
@@ -51,7 +53,6 @@ internal sealed class McpMethodInvoker
         _logger = logger;
         _operationFilter = operationFilter;
         _pageReadAccess = McpPageReadAccess.Create(configuration);
-        _operationServices = new ReaderServiceProvider(serviceProvider, DenyAllPermissions.Instance);
     }
 
     /// <summary>
@@ -96,7 +97,8 @@ internal sealed class McpMethodInvoker
     /// so a page expression over a property that does not resolve through the readable resolution of the tools, because it
     /// or a property on its path is not readable or a subject on its path is hidden, renders empty, and one over a
     /// readable property renders the value the tools return, after the value transformations of the configuration. An
-    /// operation gets <see cref="DenyAllPermissions"/>.
+    /// operation that takes <see cref="IUserPermissions"/> gets those permissions with the writes the policy allows, so
+    /// that it checks what it changes, such as SetMetadata.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -121,7 +123,9 @@ internal sealed class McpMethodInvoker
         // agent that a path names, and reported only after them.
         var inputParameters = method.Parameters.Where(parameter => parameter.RequiresInput).ToArray();
         var (arguments, argumentError) = ReadArguments(argumentsElement, inputParameters);
-        var callError = GetCallError(subject, methodProperty, methodName, method, arguments ?? []) ?? argumentError;
+        // One instance for the refusals and the call, so that both decide with the same answers.
+        var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), canWrite: method.Kind == MethodKind.Operation);
+        var callError = GetCallError(subject, methodProperty, methodName, method, arguments ?? [], permissions) ?? argumentError;
         if (callError is not null)
         {
             return new { error = callError };
@@ -129,11 +133,7 @@ internal sealed class McpMethodInvoker
 
         try
         {
-            // Only a query reads for the caller. An operation changes state, and what it reads is not shown to the caller.
-            var services = method.Kind == MethodKind.Query
-                ? new ReaderServiceProvider(_serviceProvider, _pageReadAccess.CreatePermissions(_rootSubjectProvider()))
-                : _operationServices;
-            var result = await method.InvokeAsync(arguments, services, cancellationToken);
+            var result = await method.InvokeAsync(arguments, new ReaderServiceProvider(_serviceProvider, permissions), cancellationToken);
 
             result = MethodResultLimit.Apply(result);
             return result is not null ? new { success = true, result } : new { success = true };
@@ -168,7 +168,12 @@ internal sealed class McpMethodInvoker
     // The arguments are empty when they could not be read. Confirmation and a user interface come before execute, which
     // the system rules deny on every method requiring confirmation, so the client is told the actual reason.
     private string? GetCallError(
-        RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method, object?[] arguments)
+        RegisteredSubject subject,
+        RegisteredSubjectProperty methodProperty,
+        string methodName,
+        MethodMetadata method,
+        object?[] arguments,
+        IUserPermissions permissions)
     {
         if (method.RequiresConfirmation)
         {
@@ -185,7 +190,7 @@ internal sealed class McpMethodInvoker
             return GetNotPermittedMessage(methodName, method.Kind);
         }
 
-        if (method.Kind == MethodKind.Operation && _operationFilter?.Invoke(subject, method, arguments) is { } filterError)
+        if (method.Kind == MethodKind.Operation && _operationFilter?.Invoke(subject, method, arguments, permissions) is { } filterError)
         {
             return filterError;
         }
@@ -284,7 +289,7 @@ internal sealed class McpMethodInvoker
             ? "The method takes no parameters."
             : $"Expected parameters: {string.Join(", ", inputParameters.Select(parameter => parameter.Name))}.";
 
-    // The services of the application, with the permissions of the reader in place of those of the application's scope.
+    // The services of the application, with the permissions of the caller in place of those of the application's scope.
     private sealed class ReaderServiceProvider(IServiceProvider inner, IUserPermissions permissions) : IServiceProvider
     {
         public object? GetService(Type serviceType) =>

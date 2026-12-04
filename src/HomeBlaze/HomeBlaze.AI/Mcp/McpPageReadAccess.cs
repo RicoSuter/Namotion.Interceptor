@@ -13,14 +13,16 @@ using Namotion.Interceptor.Registry.Paths;
 namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
-/// The permissions of the reader of a query, such as a page, under the access policy of a tool configuration: a property
+/// The permissions of the caller of a method under the access policy of a tool configuration, such as the reader of a
+/// page that a query evaluates or the writer of the metadata that an operation sets: a property
 /// may be read when its path from the root resolves back to it through the readable resolution of the tools, so every
 /// property on the path must be readable and every subject it passes readable as well, as for get_property. Unlike the
 /// tools, every member is named on a path, so that an expression may read a member the tools do not list, such as a
 /// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it. A subject
 /// is shown when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
 /// configuration is neither readable nor shown. A readable value is shown as the tools return it, after the value
-/// transformations of the configuration.
+/// transformations of the configuration. The permissions of an operation write what the policy allows to write; those of
+/// a query write nothing.
 /// </summary>
 internal sealed class McpPageReadAccess
 {
@@ -49,9 +51,21 @@ internal sealed class McpPageReadAccess
 
     /// <summary>
     /// Gets the permissions for one invocation from <paramref name="root"/>, which cache their answers per member and
-    /// subject and may be asked concurrently. They only read: they never write, run or administer, and hold no role.
+    /// subject and may be asked concurrently. They never run or administer and hold no role.
     /// </summary>
-    public IUserPermissions CreatePermissions(IInterceptorSubject root) => new Permissions(this, root);
+    /// <param name="root">The root of the tools.</param>
+    /// <param name="canWrite">
+    /// Whether they write what the access policy allows to write, as the caller of an operation does; false for the
+    /// reader of a query, who writes nothing.
+    /// </param>
+    public IUserPermissions CreatePermissions(IInterceptorSubject root, bool canWrite) => new Permissions(this, root, canWrite);
+
+    // Writable when the tools would write it: readable, and the policy allows to write it.
+    private bool CanWrite(RegisteredSubjectProperty member, IInterceptorSubject root) =>
+        _configuration.IsAllowed(member, McpAccessActions.Write) && CanRead(member, root);
+
+    private bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        _configuration.AccessPolicy is IMcpMetadataAccessPolicy policy && policy.CanWriteMetadata(subject, propertyName);
 
     private bool CanRead(RegisteredSubjectProperty property, IInterceptorSubject root)
     {
@@ -110,10 +124,11 @@ internal sealed class McpPageReadAccess
     // The value the tools return for the member, so that a page shows no more than get_property.
     private object? GetValue(RegisteredSubjectProperty member) => _configuration.ApplyValueTransformations(member, member.GetValue());
 
-    private sealed class Permissions(McpPageReadAccess access, IInterceptorSubject root) : IUserPermissions
+    private sealed class Permissions(McpPageReadAccess access, IInterceptorSubject root, bool canWrite) : IUserPermissions
     {
         private readonly McpPageReadAccess _access = access;
         private readonly IInterceptorSubject _root = root;
+        private readonly bool _canWrite = canWrite;
         private readonly Dictionary<RegisteredSubjectProperty, bool> _canRead = [];
         private readonly Dictionary<RegisteredSubject, bool> _canShow = [];
         private readonly Lock _lock = new();
@@ -137,10 +152,11 @@ internal sealed class McpPageReadAccess
 
         public object? GetValue(RegisteredSubjectProperty member) => _access.GetValue(member);
 
-        // A query only reads, so its reader neither writes nor runs anything, whatever the policy allows.
-        public bool CanWrite(RegisteredSubjectProperty member) => false;
+        // A query only reads, so its reader writes nothing, whatever the policy allows. Nobody runs a method through these.
+        public bool CanWrite(RegisteredSubjectProperty member) => _canWrite && _access.CanWrite(member, _root);
 
-        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
+        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+            _canWrite && _access.CanWriteMetadata(subject, propertyName);
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
