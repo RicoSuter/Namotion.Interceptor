@@ -13,6 +13,7 @@
         <PackageReference Include="Anthropic" />
         <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
         <PackageReference Include="Microsoft.Extensions.AI" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
         <PackageReference Include="ModelContextProtocol.AspNetCore" />
     </ItemGroup>
 
