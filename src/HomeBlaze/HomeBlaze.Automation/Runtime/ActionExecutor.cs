@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -42,7 +43,8 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            await operation.Method.InvokeAsync(operation.Arguments, serviceProvider, linked.Token).WaitAsync(abandon.Token);
+            var services = new ActionServiceProvider(serviceProvider, new AutomationPermissions(operation.Permissions.Policy));
+            await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
         catch (OperationCanceledException) when (abandon.IsCancellationRequested)
@@ -123,9 +125,10 @@ internal sealed class ActionExecutor(
         }
 
         // Refused before the roles are asked: what an automation never does, and a disabled operation.
+        var permissions = GetPermissions(scope);
         error = AutomationTargets.CheckOperationNever(path, method) ??
             (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
-            AutomationTargets.GetDenial(path, property, GetPermissions(scope), isWrite: false);
+            AutomationTargets.GetDenial(path, property, permissions, isWrite: false);
         if (error is not null)
         {
             return false;
@@ -137,7 +140,7 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        operation = new PreparedOperation(method, arguments, $"{path}({binder.Display})");
+        operation = new PreparedOperation(method, arguments, $"{path}({binder.Display})", permissions);
         return true;
     }
 
@@ -171,7 +174,15 @@ internal sealed class ActionExecutor(
     // Asked for every action, so that a changed custom role applies to the next action of a run.
     private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
 
-    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
+    // The permissions the call was allowed with, which the operation gets as well.
+    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, AuthorizationResult Permissions);
+
+    // The services of the automation, with its permissions in place of those of the application's scope.
+    private sealed class ActionServiceProvider(IServiceProvider? inner, IUserPermissions permissions) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IUserPermissions) ? permissions : inner?.GetService(serviceType);
+    }
 
     private sealed record PreparedWrite(RegisteredSubjectProperty Property, object? Value, string Description);
 }
