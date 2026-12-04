@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -14,7 +15,7 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// The metadata that the tools let their clients change: SetMetadata changes only metadata of a subject or property that
-/// the tools list and that the access policy allows to write.
+/// the tools list and that the permissions of the call allow to write, see <see cref="MetadataWriteAccess"/>.
 /// </summary>
 internal static class AgentMetadataAccess
 {
@@ -24,12 +25,23 @@ internal static class AgentMetadataAccess
     /// see <see cref="GetSetMetadataError"/> and <see cref="AgentOrderAccess.GetMetadataOrderError"/>, and SetOrder, see
     /// <see cref="AgentOrderAccess.GetSetOrderError"/>. Other operations are not refused.
     /// </summary>
+    /// <param name="subject">The subject of the operation.</param>
+    /// <param name="method">The operation.</param>
+    /// <param name="arguments">The input arguments, empty when they could not be read.</param>
+    /// <param name="configuration">The configuration of the tools.</param>
+    /// <param name="permissions">The permissions the operation gets.</param>
+    /// <param name="root">The root of the tools.</param>
     public static string? GetOperationError(
-        RegisteredSubject subject, MethodMetadata method, object?[] arguments, McpServerConfiguration configuration, IInterceptorSubject root)
+        RegisteredSubject subject,
+        MethodMetadata method,
+        object?[] arguments,
+        McpServerConfiguration configuration,
+        IUserPermissions permissions,
+        IInterceptorSubject root)
     {
         if (method.PropertyName == AgentOrderAccess.SetOrderMethodName && subject.Subject is IMetadataContainer)
         {
-            return AgentOrderAccess.GetSetOrderError(subject, arguments, configuration, root);
+            return AgentOrderAccess.GetSetOrderError(subject, arguments, configuration, permissions, root);
         }
 
         if (method.PropertyName != FluentStorageContainer.SetMetadataMethodName || subject.Subject is not IMetadataStore)
@@ -45,7 +57,7 @@ internal static class AgentMetadataAccess
         }
 
         var propertyName = arguments[1] as string;
-        return GetSetMetadataError(subject, path, propertyName, configuration) ??
+        return GetSetMetadataError(subject, path, propertyName, configuration, permissions) ??
             (propertyName is null && MetadataSearch.ResolvePath(subject.Subject, path) is { } target
                 ? AgentOrderAccess.GetMetadataOrderError(target, values, configuration, root)
                 : null);
@@ -54,11 +66,11 @@ internal static class AgentMetadataAccess
     /// <summary>
     /// Gets why SetMetadata of the storage may not set the metadata at <paramref name="path"/>, or null when it may. The
     /// target is resolved as the tools resolve a path, so that a subject or property the tools do not list, because of an
-    /// excluded type, the path provider or the access policy, is refused as a missing one; then the access policy must
-    /// allow to write its metadata member.
+    /// excluded type, the path provider or the access policy, is refused as a missing one; then
+    /// <paramref name="permissions"/> must allow to write its metadata member, see <see cref="MetadataWriteAccess.CanWrite"/>.
     /// </summary>
     public static string? GetSetMetadataError(
-        RegisteredSubject storage, string path, string? propertyName, McpServerConfiguration configuration)
+        RegisteredSubject storage, string path, string? propertyName, McpServerConfiguration configuration, IUserPermissions permissions)
     {
         if (TryGetListedTarget(storage, path, configuration) is not { } target)
         {
@@ -73,7 +85,7 @@ internal static class AgentMetadataAccess
         // A folder and the root of a storage have no metadata of properties, which the method refuses.
         return propertyName is not null && target.Subject is FluentStorageContainer or VirtualFolder
             ? null
-            : GetWriteError(target, path, propertyName, configuration);
+            : GetWriteError(target, path, propertyName, permissions);
     }
 
     /// <summary>The refusal of SetMetadata for metadata that the access policy does not allow to write.</summary>
@@ -81,11 +93,11 @@ internal static class AgentMetadataAccess
         ? $"Metadata of '{path}' is not writable. The access policy does not allow it."
         : $"Metadata of property '{propertyName}' of '{path}' is not writable. The access policy does not allow it.";
 
-    private static string? GetWriteError(RegisteredSubject target, string path, string? propertyName, McpServerConfiguration configuration)
+    private static string? GetWriteError(RegisteredSubject target, string path, string? propertyName, IUserPermissions permissions)
     {
         if (MetadataValues.CanHaveMetadata(target, propertyName))
         {
-            return CanWriteMetadata(target, propertyName, configuration) ? null : GetNotWritableMessage(path, propertyName);
+            return MetadataWriteAccess.CanWrite(permissions, target, propertyName) ? null : GetNotWritableMessage(path, propertyName);
         }
 
         // The property cannot have metadata, which the method refuses, or the subject attached again since it was
@@ -94,16 +106,6 @@ internal static class AgentMetadataAccess
             ? null
             : GetNotWritableMessage(path, propertyName);
     }
-
-    /// <summary>
-    /// Gets whether the subject, or its property <paramref name="propertyName"/>, can have metadata and the access policy
-    /// of <paramref name="configuration"/> allows to write it, see <see cref="IMcpMetadataAccessPolicy"/>. Adds nothing,
-    /// as the write itself adds missing metadata.
-    /// </summary>
-    internal static bool CanWriteMetadata(RegisteredSubject subject, string? propertyName, McpServerConfiguration configuration)
-        => MetadataValues.CanHaveMetadata(subject, propertyName) &&
-            configuration.AccessPolicy is IMcpMetadataAccessPolicy policy &&
-            policy.CanWriteMetadata(subject, propertyName);
 
     /// <summary>
     /// Gets whether the metadata path of <paramref name="path"/> and <paramref name="propertyName"/>, see

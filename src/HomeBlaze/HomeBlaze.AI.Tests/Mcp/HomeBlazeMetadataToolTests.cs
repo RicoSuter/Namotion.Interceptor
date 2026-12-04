@@ -319,8 +319,8 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var (tools, storage) = await CreateToolsAsync();
 
         // Act
-        await storage.SetMetadataAsync("Docs/Pump.json", null, JsonElement.Parse("""{ "navTitle": null }"""), CancellationToken.None);
-        await storage.SetMetadataAsync("Docs/Pump.json", "FileSize", JsonElement.Parse("""{ "comment": null }"""), CancellationToken.None);
+        await storage.SetMetadataAsync("Docs/Pump.json", null, JsonElement.Parse("""{ "navTitle": null }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Docs/Pump.json", "FileSize", JsonElement.Parse("""{ "comment": null }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
         var browseResult = await CallAsync(tools["browse"], new
         {
             path = "/Storage/Docs/Pump.json", depth = 0, includeProperties = true, includeAttributes = true, format = "json"
@@ -560,6 +560,103 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_directory.FullName, ".metadata.json")));
     }
 
+    private static readonly AuthorizationRole NoFolderMetadataRole = new()
+    {
+        Name = "no-folder-metadata",
+        Includes = [BuiltInRoles.OperatorName],
+        Deny = [new PermissionRule { Types = [typeof(VirtualFolder).FullName!], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }]
+    };
+
+    [Fact]
+    public async Task WhenAPersonWhoseRoleDeniesFolderMetadataCallsTheOperationsByPath_ThenTheyRefuseAndWriteNothing()
+    {
+        // Arrange
+        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
+        var (_, storage) = await CreateToolsAsync();
+        var permissions = PolicyTestPermissions.ForPerson(NoFolderMetadataRole.Name, GetRoot(storage), NoFolderMetadataRole);
+        var docs = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
+
+        // Act
+        var setMetadata = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["Docs", null, JsonElement.Parse("""{ "title": "Documentation" }""")]);
+        var setOrder = await InvokeAsync(permissions, docs, "SetOrder", [new[] { "Pump.json" }]);
+
+        // Assert
+        Assert.True(permissions.CanInvoke(storage.TryGetRegisteredSubject()!.TryGetProperty(FluentStorageContainer.SetMetadataMethodName)!));
+        Assert.Equal("Metadata of 'Docs' is not writable.", setMetadata.Exception?.Message);
+        Assert.Equal("The order of the children is not writable, as the metadata of the folder is not.", setOrder.Exception?.Message);
+        Assert.Equal("Docs", docs.Title);
+        Assert.False(File.Exists(Path.Combine(_directory.FullName, "Docs", ".metadata.json")));
+    }
+
+    [Fact]
+    public async Task WhenAPersonTargetsASubjectTheyAreNotShown_ThenSetMetadataRefusesItAsMissing()
+    {
+        // Arrange
+        WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
+        var (_, storage) = await CreateToolsAsync();
+        var permissions = PolicyTestPermissions.ForPerson(HiddenSecretRole.Name, GetRoot(storage), HiddenSecretRole);
+
+        // Act
+        var result = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["Secret/Valve.json", null, JsonElement.Parse("""{ "navTitle": "Valve" }""")]);
+
+        // Assert
+        Assert.Equal(FluentStorageContainer.GetNoSubjectMessage("Secret/Valve.json"), result.Exception?.Message);
+        Assert.False(File.Exists(Path.Combine(_directory.FullName, "Secret", "Valve.json.metadata.json")));
+    }
+
+    [Fact]
+    public async Task WhenAPersonOrdersAFolderByAChildTheyAreNotShown_ThenSetOrderAndTheOrderOfSetMetadataAreRefused()
+    {
+        // Arrange
+        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
+        WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
+        var (_, storage) = await CreateToolsAsync();
+        var permissions = PolicyTestPermissions.ForPerson(HiddenSecretRole.Name, GetRoot(storage), HiddenSecretRole);
+        var expected = FluentStorageContainer.GetOrderNamesError(["Secret", "Docs"], ["Docs"]);
+
+        // Act
+        var setOrder = await InvokeAsync(permissions, storage, "SetOrder", [new[] { "Secret", "Docs" }]);
+        var setMetadata = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["", null, JsonElement.Parse("""{ "order": ["Secret", "Docs"] }""")]);
+
+        // Assert
+        Assert.Equal(expected, setOrder.Exception?.Message);
+        Assert.Equal(expected, setMetadata.Exception?.Message);
+        Assert.False(File.Exists(Path.Combine(_directory.FullName, ".metadata.json")));
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorPersonCallsTheOperationsOnMetadataTheyMayWrite_ThenTheyWrite()
+    {
+        // Arrange
+        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
+        WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
+        var (_, storage) = await CreateToolsAsync();
+        var permissions = PolicyTestPermissions.ForPerson(BuiltInRoles.OperatorName, GetRoot(storage));
+        var docs = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
+
+        // Act
+        var setMetadata = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["Docs", null, JsonElement.Parse("""{ "title": "Documentation" }""")]);
+        var setOrder = await InvokeAsync(permissions, storage, "SetOrder", [new[] { "Secret", "Docs" }]);
+
+        // Assert
+        Assert.Equal(PermittedOperationOutcome.Completed, setMetadata.Outcome);
+        Assert.Equal(PermittedOperationOutcome.Completed, setOrder.Outcome);
+        Assert.Equal("Documentation", docs.Title);
+        Assert.Equal(["Secret", "Docs"], ChildOrdering.GetShownNames(storage));
+    }
+
+    // Runs the operation as a person does through a button or a typed path: the services give the person's permissions.
+    private static Task<PermittedOperationResult> InvokeAsync(IUserPermissions permissions, IInterceptorSubject subject, string methodName, object?[] parameters) =>
+        permissions.TryInvokeAsync(subject, methodName, parameters, new PermissionServices(permissions), CancellationToken.None);
+
+    private static IInterceptorSubject GetRoot(FluentStorageContainer storage) =>
+        storage.TryGetRegisteredSubject()!.Parents[0].Property.Parent.Subject;
+
+    private sealed class PermissionServices(IUserPermissions permissions) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == typeof(IUserPermissions) ? permissions : null;
+    }
+
     private static readonly AuthorizationRole HiddenSecretRole = new()
     {
         Name = "NoSecret",
@@ -640,7 +737,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         {
             path = "/Storage", method = "SetMetadata", parameters = new { path = "Docs", values = new[] { "Docs" } }
         });
-        var noValues = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetMetadataAsync("Docs", null, default, CancellationToken.None));
+        var noValues = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetMetadataAsync("Docs", null, default, UnrestrictedPermissions.Instance, CancellationToken.None));
 
         // Assert
         Assert.Contains("path", nullPath.GetProperty("error").GetString());

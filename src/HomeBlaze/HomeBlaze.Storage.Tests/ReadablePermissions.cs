@@ -4,13 +4,14 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Storage.Tests;
 
 /// <summary>
-/// Reads and shows what the predicates allow, everything by default, and shows the values getValue returns. Allows
-/// nothing else.
+/// Reads and shows what the predicates allow, everything by default, shows the values getValue returns, and writes the
+/// metadata canWriteMetadata allows, none by default. Allows nothing else.
 /// </summary>
 internal sealed class ReadablePermissions(
     Func<RegisteredSubjectProperty, bool>? canRead = null,
     Func<RegisteredSubject, bool>? canShow = null,
-    Func<RegisteredSubjectProperty, object?>? getValue = null) : IUserPermissions
+    Func<RegisteredSubjectProperty, object?>? getValue = null,
+    Func<RegisteredSubject, string?, bool>? canWriteMetadata = null) : IUserPermissions
 {
     public event Action? Changed
     {
@@ -24,7 +25,7 @@ internal sealed class ReadablePermissions(
 
     public bool CanWrite(RegisteredSubjectProperty member) => false;
 
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => false;
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => canWriteMetadata?.Invoke(subject, propertyName) ?? false;
 
     public bool CanInvoke(RegisteredSubjectProperty member) => false;
 

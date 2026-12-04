@@ -39,17 +39,17 @@ public sealed class AgentRolesTests : IAsyncLifetime
     private readonly List<IAsyncDisposable> _disposables = [];
 
     [Fact]
-    public void WhenAnAgentIsCreated_ThenItsRoleIsAgent()
+    public void WhenAnAgentIsCreated_ThenItsRolesAreOperator()
     {
         // Act
         var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
 
         // Assert
-        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
     }
 
     [Fact]
-    public void WhenTheRolesAreSetToNull_ThenTheyAreAgent()
+    public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
     {
         // Arrange
         var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
@@ -58,7 +58,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         agent.Roles = null!;
 
         // Assert
-        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
     }
 
     [Fact]
@@ -544,7 +544,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await agent.SendMessageAsync("Read the notes.", CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
         Assert.Equal("Device: [Pump]", evaluated?.Trim());
     }
 
@@ -634,6 +634,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var results = new List<string>();
         var agent = new FakeAgent(graph.AgentServices)
         {
+            Roles = [BuiltInRoles.AgentName],
             AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission],
             Handler = async (request, _, cancellationToken) =>
             {
@@ -703,13 +704,16 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnOperationTakesThePermissionsOfItsReader_ThenTheyDenyEverything()
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenTheyWriteWhatThePolicyAllows()
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
+        var root = graph.Root.TryGetRegisteredSubject()!;
+        var humidity = root.TryGetProperty(nameof(AgentTestRoot.Humidity))!;
+        var temperature = root.TryGetProperty(nameof(AgentTestRoot.Temperature))!;
         IUserPermissions? permissions = null;
         AddMethod(graph, "Heat", MethodKind.Operation, resolved => permissions = (IUserPermissions?)resolved[0]);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(BuiltInRoles.OperatorName, graph.Root));
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("no-humidity", graph.Root, CreateNoHumidityRole()));
 
         // Act
         var result = JsonSerializer.Serialize(await tools[HomeBlazeMcpToolProvider.InvokeOperationToolName].Handler(
@@ -717,7 +721,13 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         Assert.Contains("\"success\":true", result);
-        Assert.Same(DenyAllPermissions.Instance, permissions);
+        Assert.NotNull(permissions);
+        Assert.True(permissions.CanWrite(temperature));
+        Assert.False(permissions.CanWrite(humidity));
+        Assert.True(permissions.CanWriteMetadata(graph.Storage.TryGetRegisteredSubject()!, null));
+        Assert.False(permissions.CanInvoke(temperature));
+        Assert.False(permissions.CanAdminister(temperature));
+        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
     }
 
     [Fact]
