@@ -52,4 +52,11 @@ public class ShellyBluetoothAddressTests
         Assert.True(isValid);
         Assert.Equal(Convert.FromHexString("5448E68F80A5"), bytes);
     }
+
+    [Fact]
+    public void WhenFormatGetsNotSixBytes_ThenItThrows()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => ShellyBluetoothAddress.Format(new byte[5]));
+    }
 }

@@ -28,13 +28,13 @@ internal static class BTHomeParser
     private const byte RawObjectId = 0x54;
 
     // The data length of each object id from 0x00 to 0x67, or 0 for an id without a fixed length (unused ids, command
-    // 0x3B, dimmer 0x3C, text 0x53, raw 0x54), from https://bthome.io/format/.
+    // 0x3B, text 0x53, raw 0x54), from https://bthome.io/format/.
     private static ReadOnlySpan<byte> FixedLengths =>
     [
         1, 1, 2, 2, 3, 3, 2, 2, 2, 1, 3, 3, 2, 2, 2, 1, // 0x00 to 0x0F
         1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, // 0x10 to 0x1F
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, // 0x20 to 0x2F
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 4, 2, // 0x30 to 0x3F
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 2, 4, 2, // 0x30 to 0x3F
         2, 2, 3, 2, 2, 2, 1, 2, 2, 2, 2, 3, 4, 4, 4, 4, // 0x40 to 0x4F
         4, 2, 2, 0, 0, 4, 2, 1, 1, 1, 2, 4, 4, 2, 2, 2, // 0x50 to 0x5F
         1, 2, 4, 4, 1, 1, 2, 1                          // 0x60 to 0x67

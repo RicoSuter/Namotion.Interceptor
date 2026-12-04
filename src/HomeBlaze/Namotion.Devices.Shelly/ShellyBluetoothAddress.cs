@@ -62,6 +62,9 @@ internal static class ShellyBluetoothAddress
     /// <summary>Formats six bytes in upper case with colons.</summary>
     public static string Format(ReadOnlySpan<byte> bytes)
     {
+        if (bytes.Length != ByteLength)
+            throw new ArgumentException("A MAC address has six bytes.", nameof(bytes));
+
         Span<char> text = stackalloc char[ByteLength * 3 - 1];
         for (var index = 0; index < ByteLength; index++)
         {
