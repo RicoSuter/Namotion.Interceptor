@@ -214,7 +214,7 @@ public sealed partial record ThermostatSetpointGet : IZWaveCommand<ThermostatSet
 /// <summary>
 /// Thermostat Setpoint Report (THERMOSTAT_SETPOINT_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatSetpointReport : IZWaveCommand<ThermostatSetpointReport>
+public sealed partial record ThermostatSetpointReport : IZWaveCommand<ThermostatSetpointReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatSetpoint;
@@ -274,6 +274,28 @@ public sealed partial record ThermostatSetpointReport : IZWaveCommand<Thermostat
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field(Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatSetpoint";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Setpoint";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        if (SetpointType is ThermostatSetpointSetpointType.NotSupported or ThermostatSetpointSetpointType.NotSupported1 or ThermostatSetpointSetpointType.NotSupported2 or ThermostatSetpointSetpointType.NotSupported3 or ThermostatSetpointSetpointType.NotSupported4)
+        {
+            return [];
+        }
+
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType)?.Label, TextId = ZWaveEnumLabels.Get(SetpointType)?.Id, IsKey = true },
+            new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
+        ];
     }
 
     /// <summary>
@@ -546,4 +568,29 @@ public sealed partial record ThermostatSetpointCapabilitiesReport : IZWaveComman
         ZWaveEquality.AddBytes(ref hash, MaxValue);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a ThermostatSetpointSetpointType value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(ThermostatSetpointSetpointType? value) => value switch
+    {
+        ThermostatSetpointSetpointType.Heating1 => ("Heating 1", "Heating1"),
+        ThermostatSetpointSetpointType.Cooling1 => ("Cooling 1", "Cooling1"),
+        ThermostatSetpointSetpointType.Furnace => ("Furnace", "Furnace"),
+        ThermostatSetpointSetpointType.DryAir => ("Dry Air", "DryAir"),
+        ThermostatSetpointSetpointType.MoistAir => ("Moist Air", "MoistAir"),
+        ThermostatSetpointSetpointType.AutoChangeover => ("Auto changeover", "AutoChangeover"),
+        ThermostatSetpointSetpointType.EnergySaveHeating => ("Energy Save Heating", "EnergySaveHeating"),
+        ThermostatSetpointSetpointType.EnergySaveCooling => ("Energy Save Cooling", "EnergySaveCooling"),
+        ThermostatSetpointSetpointType.AwayHeating => ("Away Heating", "AwayHeating"),
+        ThermostatSetpointSetpointType.AwayCooling => ("Away Cooling", "AwayCooling"),
+        ThermostatSetpointSetpointType.FullPower => ("Full Power", "FullPower"),
+        _ => null
+    };
 }

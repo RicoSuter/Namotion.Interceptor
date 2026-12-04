@@ -77,15 +77,15 @@ public enum HumidityControlSetpointSetpointType : byte
     /// <summary>
     /// Humidifier
     /// </summary>
-    Humidifier = 0x00,
+    Humidifier = 0x01,
     /// <summary>
     /// Dehumidifier
     /// </summary>
-    Dehumidifier = 0x01,
+    Dehumidifier = 0x02,
     /// <summary>
     /// Auto
     /// </summary>
-    Auto = 0x02,
+    Auto = 0x03,
 }
 
 /// <summary>
@@ -222,7 +222,7 @@ public sealed partial record HumidityControlSetpointGet : IZWaveCommand<Humidity
 /// <summary>
 /// Humidity Control Setpoint Report (HUMIDITY_CONTROL_SETPOINT_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record HumidityControlSetpointReport : IZWaveCommand<HumidityControlSetpointReport>
+public sealed partial record HumidityControlSetpointReport : IZWaveCommand<HumidityControlSetpointReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.HumidityControlSetpoint;
@@ -282,6 +282,28 @@ public sealed partial record HumidityControlSetpointReport : IZWaveCommand<Humid
         ZWaveEncoding.WriteByte(buffer, ZWaveEncoding.Field((int)SetpointType, 0x0F, 0, nameof(SetpointType)));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field(Value.Length, 0x07, 0, "Size") | ZWaveEncoding.Field((int)Scale, 0x18, 3, nameof(Scale)) | ZWaveEncoding.Field(Precision, 0xE0, 5, nameof(Precision))));
         ZWaveEncoding.WriteBytes(buffer, Value.Span);
+    }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "HumidityControlSetpoint";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Humidity Control Setpoint";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues()
+    {
+        if (SetpointType is (HumidityControlSetpointSetpointType)0)
+        {
+            return [];
+        }
+
+        var unit = ScaleDefinition?.Unit;
+        return
+        [
+            new() { Id = "SetpointType", Label = "Setpoint Type", Number = (byte)SetpointType, Text = ZWaveEnumLabels.Get(SetpointType)?.Label, TextId = ZWaveEnumLabels.Get(SetpointType)?.Id, IsKey = true },
+            new() { Id = "Value", Label = "Value", Number = ZWaveReportValues.DecodeNumber(Value, Precision), Unit = unit, Scale = (int?)Scale },
+        ];
     }
 
     /// <summary>
@@ -642,4 +664,21 @@ public sealed partial record HumidityControlSetpointCapabilitiesReport : IZWaveC
         ZWaveEquality.AddBytes(ref hash, MaximumValue);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a HumidityControlSetpointSetpointType value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(HumidityControlSetpointSetpointType? value) => value switch
+    {
+        HumidityControlSetpointSetpointType.Humidifier => ("Humidifier", "Humidifier"),
+        HumidityControlSetpointSetpointType.Dehumidifier => ("Dehumidifier", "Dehumidifier"),
+        HumidityControlSetpointSetpointType.Auto => ("Auto", "Auto"),
+        _ => null
+    };
 }

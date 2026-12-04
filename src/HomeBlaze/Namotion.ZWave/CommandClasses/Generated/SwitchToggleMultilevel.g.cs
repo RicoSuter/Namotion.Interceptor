@@ -76,7 +76,7 @@ public sealed partial record SwitchToggleMultilevelGet : IZWaveCommand<SwitchTog
 /// <summary>
 /// Switch Toggle Multilevel Report (SWITCH_TOGGLE_MULTILEVEL_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record SwitchToggleMultilevelReport : IZWaveCommand<SwitchToggleMultilevelReport>
+public sealed partial record SwitchToggleMultilevelReport : IZWaveCommand<SwitchToggleMultilevelReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.SwitchToggleMultilevel;
@@ -115,6 +115,18 @@ public sealed partial record SwitchToggleMultilevelReport : IZWaveCommand<Switch
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(SwitchToggleMultilevelReport));
         ZWaveEncoding.WriteByte(buffer, Value);
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "SwitchToggleMultilevel";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Switch Toggle Multilevel";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "Value", Label = "Value", Number = Value },
+    ];
 }
 
 /// <summary>

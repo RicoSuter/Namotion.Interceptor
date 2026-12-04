@@ -231,7 +231,7 @@ public sealed partial record DoorLockOperationGet : IZWaveCommand<DoorLockOperat
 /// <summary>
 /// Door Lock Operation Report (DOOR_LOCK_OPERATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOperationReport>
+public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOperationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.DoorLock;
@@ -334,6 +334,24 @@ public sealed partial record DoorLockOperationReport : IZWaveCommand<DoorLockOpe
         if (Duration is null) return;
         ZWaveEncoding.WriteByte(buffer, (byte)Duration.GetValueOrDefault());
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "DoorLockOperation";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Door Lock Operation";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "CurrentDoorLockMode", Label = "Current Door Lock Mode", Number = (byte)CurrentDoorLockMode, Text = ZWaveEnumLabels.Get(CurrentDoorLockMode)?.Label, TextId = ZWaveEnumLabels.Get(CurrentDoorLockMode)?.Id },
+        new() { Id = "InsideDoorHandlesMode", Label = "Inside Door Handles Mode", Number = InsideDoorHandlesMode },
+        new() { Id = "OutsideDoorHandlesMode", Label = "Outside Door Handles Mode", Number = OutsideDoorHandlesMode },
+        new() { Id = "DoorCondition", Label = "Door Condition", Number = DoorCondition },
+        new() { Id = "RemainingLockTimeMinutes", Label = "Remaining Lock Time Minutes", Number = RemainingLockTimeMinutes },
+        new() { Id = "RemainingLockTimeSeconds", Label = "Remaining Lock Time Seconds", Number = RemainingLockTimeSeconds },
+        new() { Id = "TargetDoorLockMode", Label = "Target Door Lock Mode", Number = (byte?)TargetDoorLockMode, Text = ZWaveEnumLabels.Get(TargetDoorLockMode)?.Label, TextId = ZWaveEnumLabels.Get(TargetDoorLockMode)?.Id },
+    ];
 }
 
 /// <summary>
@@ -777,4 +795,42 @@ public sealed partial record DoorLockCapabilitiesReport : IZWaveCommand<DoorLock
         hash.Add(Ars);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a DoorLockCurrentDoorLockMode value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(DoorLockCurrentDoorLockMode? value) => value switch
+    {
+        DoorLockCurrentDoorLockMode.DoorUnsecured => ("Door Unsecured", "DoorUnsecured"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredWithTimeout => ("Door Unsecured with timeout", "DoorUnsecuredWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandles => ("Door Unsecured for inside Door Handles", "DoorUnsecuredForInsideDoorHandles"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => ("Door Unsecured for inside Door Handles with timeout", "DoorUnsecuredForInsideDoorHandlesWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandles => ("Door Unsecured for outside Door Handles", "DoorUnsecuredForOutsideDoorHandles"),
+        DoorLockCurrentDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => ("Door Unsecured for outside Door Handles with timeout", "DoorUnsecuredForOutsideDoorHandlesWithTimeout"),
+        DoorLockCurrentDoorLockMode.DoorModeUnknown => ("Door Mode Unknown", "DoorModeUnknown"),
+        DoorLockCurrentDoorLockMode.DoorSecured => ("Door Secured", "DoorSecured"),
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label and member name of a DoorLockTargetDoorLockMode value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(DoorLockTargetDoorLockMode? value) => value switch
+    {
+        DoorLockTargetDoorLockMode.DoorUnsecured => ("Door Unsecured", "DoorUnsecured"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredWithTimeout => ("Door Unsecured with timeout", "DoorUnsecuredWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandles => ("Door Unsecured for inside Door Handles", "DoorUnsecuredForInsideDoorHandles"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForInsideDoorHandlesWithTimeout => ("Door Unsecured for inside Door Handles with timeout", "DoorUnsecuredForInsideDoorHandlesWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandles => ("Door Unsecured for outside Door Handles", "DoorUnsecuredForOutsideDoorHandles"),
+        DoorLockTargetDoorLockMode.DoorUnsecuredForOutsideDoorHandlesWithTimeout => ("Door Unsecured for outside Door Handles with timeout", "DoorUnsecuredForOutsideDoorHandlesWithTimeout"),
+        DoorLockTargetDoorLockMode.DoorModeUnknown => ("Door Mode Unknown", "DoorModeUnknown"),
+        DoorLockTargetDoorLockMode.DoorSecured => ("Door Secured", "DoorSecured"),
+        _ => null
+    };
 }

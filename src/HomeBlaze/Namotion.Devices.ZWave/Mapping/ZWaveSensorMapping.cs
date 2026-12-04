@@ -78,7 +78,7 @@ internal static class ZWaveSensorMapping
         ZWaveSensorTarget.Illuminance => ZWaveComponentKind.LightSensor,
         ZWaveSensorTarget.RainRate or ZWaveSensorTarget.TotalRain => ZWaveComponentKind.RainSensor,
         ZWaveSensorTarget.CarbonDioxide => ZWaveComponentKind.CarbonDioxideSensor,
-        _ => ZWaveComponentKind.Sensor
+        _ => ZWaveComponentKind.Value
     };
 
     /// <summary>Gets the name of a generic Multilevel Sensor entry: the generated member, or <c>Type{n}</c>.</summary>

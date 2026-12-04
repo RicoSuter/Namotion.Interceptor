@@ -316,7 +316,7 @@ public sealed partial record NotificationGet : IZWaveCommand<NotificationGet>
 /// <summary>
 /// Notification Report (NOTIFICATION_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record NotificationReport : IZWaveCommand<NotificationReport>
+public sealed partial record NotificationReport : IZWaveCommand<NotificationReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.Notification;
@@ -458,6 +458,24 @@ public sealed partial record NotificationReport : IZWaveCommand<NotificationRepo
         }
         else if (SequenceNumber is not null) throw ZWaveEncoding.UnexpectedParameter(nameof(NotificationReport), "SequenceNumber");
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "Notification";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Notification";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "V1AlarmType", Label = "V1 Alarm Type", Number = V1AlarmType, IsKey = true },
+        new() { Id = "V1AlarmLevel", Label = "V1 Alarm Level", Number = V1AlarmLevel },
+        new() { Id = "NotificationStatus", Label = "Notification Status", Number = (byte?)NotificationStatus, Text = ZWaveEnumLabels.Get(NotificationStatus)?.Label, TextId = ZWaveEnumLabels.Get(NotificationStatus)?.Id },
+        new() { Id = "NotificationType", Label = "Notification Type", Number = (byte?)NotificationType, Text = ZWaveEnumLabels.Get(NotificationType)?.Label, TextId = ZWaveEnumLabels.Get(NotificationType)?.Id, IsKey = true },
+        new() { Id = "Event", Label = "Event", Number = Event },
+        new() { Id = "Sequence", Label = "Sequence", Number = ZWaveReportValues.Number(Sequence) },
+        new() { Id = "SequenceNumber", Label = "Sequence Number", Number = SequenceNumber },
+    ];
 
     /// <summary>
     /// Gets whether the other record has the same values; bytes and entries compare by content.
@@ -640,4 +658,52 @@ public sealed partial record NotificationSupportedReport : IZWaveCommand<Notific
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a NotificationStatus value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(NotificationStatus? value) => value switch
+    {
+        NotificationStatus.Off => ("Off", "Off"),
+        NotificationStatus.NoPendingNotifications => ("No pending notifications", "NoPendingNotifications"),
+        NotificationStatus.On => ("On", "On"),
+        _ => null
+    };
+
+    /// <summary>
+    /// Gets the label and member name of a NotificationType value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(NotificationType? value) => value switch
+    {
+        NotificationType.Smoke => ("Smoke", "Smoke"),
+        NotificationType.Co => ("CO", "Co"),
+        NotificationType.Co2 => ("CO2", "Co2"),
+        NotificationType.Heat => ("Heat", "Heat"),
+        NotificationType.Water => ("Water", "Water"),
+        NotificationType.AccessControl => ("Access Control", "AccessControl"),
+        NotificationType.HomeSecurity => ("Home Security", "HomeSecurity"),
+        NotificationType.PowerManagement => ("Power Management", "PowerManagement"),
+        NotificationType.System => ("System", "System"),
+        NotificationType.Emergency => ("Emergency", "Emergency"),
+        NotificationType.Clock => ("Clock", "Clock"),
+        NotificationType.Appliance => ("Appliance", "Appliance"),
+        NotificationType.HomeHealth => ("Home Health", "HomeHealth"),
+        NotificationType.Siren => ("Siren", "Siren"),
+        NotificationType.WaterValve => ("Water Valve", "WaterValve"),
+        NotificationType.WeatherAlarm => ("Weather Alarm", "WeatherAlarm"),
+        NotificationType.Irrigation => ("Irrigation", "Irrigation"),
+        NotificationType.GasAlarm => ("Gas Alarm", "GasAlarm"),
+        NotificationType.PestControl => ("Pest Control", "PestControl"),
+        NotificationType.LightSensor => ("Light sensor", "LightSensor"),
+        NotificationType.WaterQualityMonitoring => ("Water Quality Monitoring", "WaterQualityMonitoring"),
+        NotificationType.HomeMonitoring => ("Home monitoring", "HomeMonitoring"),
+        NotificationType.First => ("First", "First"),
+        _ => null
+    };
 }

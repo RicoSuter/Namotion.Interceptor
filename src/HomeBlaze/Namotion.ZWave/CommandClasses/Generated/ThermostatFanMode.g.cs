@@ -165,7 +165,7 @@ public sealed partial record ThermostatFanModeGet : IZWaveCommand<ThermostatFanM
 /// <summary>
 /// Thermostat Fan Mode Report (THERMOSTAT_FAN_MODE_REPORT, command class version 1 and later).
 /// </summary>
-public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatFanModeReport>
+public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatFanModeReport>, IZWaveValueReport
 {
     /// <inheritdoc />
     public static ZWaveCommandClassId CommandClassId => ZWaveCommandClassId.ThermostatFanMode;
@@ -210,6 +210,19 @@ public sealed partial record ThermostatFanModeReport : IZWaveCommand<ThermostatF
         ZWaveEncoding.ThrowIfVersionUnsupported(version, MinimumVersion, nameof(ThermostatFanModeReport));
         ZWaveEncoding.WriteByte(buffer, (byte)(ZWaveEncoding.Field((int)FanMode, 0x0F, 0, nameof(FanMode)) | (version < 3 ? (byte)0 : ZWaveEncoding.Flag(Off, 0x80))));
     }
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Id => "ThermostatFanMode";
+
+    /// <inheritdoc />
+    string IZWaveValueReport.Label => "Thermostat Fan Mode";
+
+    /// <inheritdoc />
+    public ImmutableArray<ZWaveReportValue> GetValues() =>
+    [
+        new() { Id = "FanMode", Label = "Fan Mode", Number = (byte)FanMode, Text = ZWaveEnumLabels.Get(FanMode)?.Label, TextId = ZWaveEnumLabels.Get(FanMode)?.Id },
+        new() { Id = "Off", Label = "Off", Number = ZWaveReportValues.Number(Off) },
+    ];
 }
 
 /// <summary>
@@ -301,4 +314,30 @@ public sealed partial record ThermostatFanModeSupportedReport : IZWaveCommand<Th
         ZWaveEquality.AddBytes(ref hash, BitMask);
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+/// The zwave.xml labels and the member names of the enum values that value reports give as text.
+/// </summary>
+internal static partial class ZWaveEnumLabels
+{
+    /// <summary>
+    /// Gets the label and member name of a ThermostatFanModeFanMode value, or null for a value without a label.
+    /// </summary>
+    public static (string Label, string Id)? Get(ThermostatFanModeFanMode? value) => value switch
+    {
+        ThermostatFanModeFanMode.AutoLow => ("Auto Low", "AutoLow"),
+        ThermostatFanModeFanMode.Low => ("Low", "Low"),
+        ThermostatFanModeFanMode.AutoHigh => ("Auto High", "AutoHigh"),
+        ThermostatFanModeFanMode.High => ("High", "High"),
+        ThermostatFanModeFanMode.AutoMedium => ("Auto Medium", "AutoMedium"),
+        ThermostatFanModeFanMode.Medium => ("Medium", "Medium"),
+        ThermostatFanModeFanMode.Circulation => ("Circulation", "Circulation"),
+        ThermostatFanModeFanMode.Humidity => ("Humidity", "Humidity"),
+        ThermostatFanModeFanMode.LeftRight => ("Left Right", "LeftRight"),
+        ThermostatFanModeFanMode.UpDown => ("Up Down", "UpDown"),
+        ThermostatFanModeFanMode.Quiet => ("Quiet", "Quiet"),
+        ThermostatFanModeFanMode.ExternalCirculation => ("External Circulation", "ExternalCirculation"),
+        _ => null
+    };
 }
