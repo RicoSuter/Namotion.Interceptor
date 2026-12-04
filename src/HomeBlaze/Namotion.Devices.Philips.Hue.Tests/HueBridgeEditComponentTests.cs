@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
@@ -32,7 +33,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         var isDirtyBefore = rendered.Instance.IsDirty;
 
         // Act
-        rendered.Find("input[type=text]").Input("001788fffe999999");
+        await rendered.Find("input[type=text]").InputAsync(new ChangeEventArgs { Value = "001788fffe999999" });
         await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
@@ -53,7 +54,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         var rendered = RenderForm(bridge);
 
         // Act
-        rendered.Find("input[type=password]").Input("new-secret");
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-secret" });
         var isDirty = rendered.Instance.IsDirty;
         await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
         rendered.Render();
@@ -75,9 +76,9 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         var isValidWithout = rendered.Instance.IsValid;
 
         // Act
-        rendered.Find("input[type=password]").Input("   ");
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "   " });
         var isValidWithSpaces = rendered.Instance.IsValid;
-        rendered.Find("input[type=password]").Input("new-secret");
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-secret" });
         var isValidWithKey = rendered.Instance.IsValid;
         await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
 
