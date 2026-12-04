@@ -50,6 +50,12 @@ namespace Namotion.Devices.Shelly
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Inputs.ButtonEvent> observer) { }
     }
+    public sealed class ShellyBluButtonDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.Shelly.ShellyBluButton, Namotion.Devices.Shelly.ShellyDiscoveredBluDevice>
+    {
+        public ShellyBluButtonDiscovery(Namotion.Interceptor.IInterceptorSubjectContext context, System.TimeProvider timeProvider) { }
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.Shelly.ShellyBluButtonDiscovery.<DiscoverAsync>d__4))]
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Shelly.ShellyDiscoveredBluDevice> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
     public sealed class ShellyBluetoothAdvertisement
     {
         public ShellyBluetoothAdvertisement(string macAddress, int signalStrength, string? name, System.ReadOnlyMemory<byte> serviceData, Namotion.Devices.Shelly.ShellyDevice gatewayDevice, System.DateTimeOffset receivedAt) { }
@@ -256,6 +262,19 @@ namespace Namotion.Devices.Shelly
         public ShellyDeviceDiscovery(HomeBlaze.Abstractions.Discovery.IMulticastDnsBrowser multicastDnsBrowser) { }
         [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.Shelly.ShellyDeviceDiscovery.<DiscoverAsync>d__4))]
         protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.Shelly.ShellyDiscoveredDevice> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class ShellyDiscoveredBluDevice : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.Shelly.ShellyBluButton>, System.IEquatable<Namotion.Devices.Shelly.ShellyDiscoveredBluDevice>
+    {
+        public ShellyDiscoveredBluDevice(string MacAddress, string? ModelName, int SignalStrength, string? GatewayTitle, bool IsEncrypted) { }
+        public string? Detail { get; }
+        public string DisplayName { get; }
+        public string? GatewayTitle { get; init; }
+        public bool IsEncrypted { get; init; }
+        public string Key { get; }
+        public string MacAddress { get; init; }
+        public string? ModelName { get; init; }
+        public int SignalStrength { get; init; }
+        public bool Matches(Namotion.Devices.Shelly.ShellyBluButton subject) { }
     }
     public sealed class ShellyDiscoveredDevice : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.Shelly.ShellyDevice>, System.IEquatable<Namotion.Devices.Shelly.ShellyDiscoveredDevice>
     {
