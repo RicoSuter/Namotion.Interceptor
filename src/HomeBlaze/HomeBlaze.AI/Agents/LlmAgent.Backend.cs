@@ -21,7 +21,10 @@ public partial class LlmAgent
     /// <summary>
     /// Returns the provider of the next turn; called under the turn gate at the start of each turn.
     /// </summary>
-    /// <exception cref="AgentTurnException">No provider can be used, with kind <see cref="AgentFailureKind.Configuration"/>.</exception>
+    /// <exception cref="AgentTurnException">
+    /// No provider can be used: a configuration failure for an empty path, else a transient one, because a provider can
+    /// appear at the path later without any event reaching the agent, such as a file that loads after the agent.
+    /// </exception>
     private ILlmProvider ResolveProvider()
     {
         var path = ProviderPath;
@@ -32,9 +35,9 @@ public partial class LlmAgent
 
         return ResolveSubject(path) switch
         {
-            null => throw new AgentTurnException(AgentFailureKind.Configuration, $"No provider at {path}."),
+            null => throw new AgentTurnException(AgentFailureKind.Transient, $"No provider at {path}."),
             ILlmProvider provider => provider,
-            _ => throw new AgentTurnException(AgentFailureKind.Configuration, $"{path} is not an LLM provider.")
+            _ => throw new AgentTurnException(AgentFailureKind.Transient, $"{path} is not an LLM provider.")
         };
     }
 

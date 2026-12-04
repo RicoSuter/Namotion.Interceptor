@@ -336,6 +336,23 @@ public class AnthropicProviderTests
     }
 
     [Fact]
+    public async Task WhenTheMissingKeyIsSetOnTheProvider_ThenThePauseOfTheAgentIsLifted()
+    {
+        // Arrange
+        await using var test = await StartAsync((_, provider) => provider.ApiKey = null);
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+        Assert.Equal("Set the API key of the provider.", test.Agent.StatusMessage);
+
+        // Act
+        test.Provider.ApiKey = ApiKey;
+        await test.Provider.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
+    }
+
+    [Fact]
     public async Task WhenRunningInTheBackground_ThenNoHistoryIsKept()
     {
         // Arrange

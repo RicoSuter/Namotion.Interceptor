@@ -21,7 +21,7 @@ using Xunit.Abstractions;
 namespace HomeBlaze.AI.Tests.Agents;
 
 [InterceptorSubject]
-public partial class AgentTestRoot
+internal partial class AgentTestRoot
 {
     public AgentTestRoot()
     {
@@ -39,7 +39,7 @@ public partial class AgentTestRoot
 }
 
 [InterceptorSubject]
-public partial class FakeProvider : ILlmProvider
+internal partial class FakeProvider : ILlmProvider
 {
     public string SessionKind { get; set; } = "fake";
 
@@ -68,6 +68,9 @@ public partial class FakeProvider : ILlmProvider
 
     public void RaiseConfigurationChanged() => ConfigurationChanged?.Invoke();
 
+    /// <summary>Whether a handler is subscribed to <see cref="ConfigurationChanged"/>.</summary>
+    public bool HasConfigurationChangedHandler => ConfigurationChanged is not null;
+
     public async Task<IAgentBackend> CreateBackendAsync(AgentBackendContext context, CancellationToken cancellationToken)
     {
         CreatedBackendCount++;
@@ -80,7 +83,7 @@ public partial class FakeProvider : ILlmProvider
     }
 }
 
-public sealed class FakeBackend(FakeProvider provider) : IAgentBackend
+internal sealed class FakeBackend(FakeProvider provider) : IAgentBackend
 {
     public Task<AgentTurnResult> ExecuteTurnAsync(AgentTurnRequest request, IProgress<AgentTurnUpdate> progress, CancellationToken cancellationToken)
     {

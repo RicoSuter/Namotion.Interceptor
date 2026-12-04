@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Agents.OpenAi;
 using Microsoft.Extensions.AI;
+using Namotion.Interceptor.Testing;
 using OpenAI;
 using Xunit;
 
@@ -161,6 +162,22 @@ public class OpenAiProviderTests
         // Assert
         Assert.Equal("Set the model of the agent or a default model on its provider.", test.Agent.StatusMessage);
         Assert.Empty(test.Provider.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task WhenTheInvalidEndpointIsFixedOnTheProvider_ThenThePauseOfTheAgentIsLifted()
+    {
+        // Arrange: the key is optional, so an invalid endpoint is the configuration failure of this provider.
+        await using var test = await StartAsync((_, provider) => provider.Endpoint = "not a url");
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+
+        // Act
+        test.Provider.Endpoint = LocalEndpoint;
+        await test.Provider.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
     }
 
     [Theory]

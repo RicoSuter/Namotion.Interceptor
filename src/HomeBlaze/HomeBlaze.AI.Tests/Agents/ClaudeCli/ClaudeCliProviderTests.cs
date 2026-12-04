@@ -208,6 +208,23 @@ public class ClaudeCliProviderTests
         Assert.Null(ResumedSessionId(cli.Invocations[1]));
     }
 
+    [Fact]
+    public async Task WhenTheMissingCliPathIsSetOnTheProvider_ThenThePauseOfTheAgentIsLifted()
+    {
+        // Arrange
+        await using var test = await AgentTestContext.StartAsync(new ClaudeCliProvider { CliPath = "" }, options: new() { Endpoint = Endpoint });
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+        Assert.Equal("The Claude CLI path is not set.", test.Agent.StatusMessage);
+
+        // Act
+        test.Provider.CliPath = "claude";
+        await test.Provider.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent is { Status: ServiceStatus.Running, StatusMessage: "Idle" });
+    }
+
     [UnixFact]
     public async Task WhenTheAgentSetsNoModel_ThenTheCliGetsTheModelOfTheProvider()
     {

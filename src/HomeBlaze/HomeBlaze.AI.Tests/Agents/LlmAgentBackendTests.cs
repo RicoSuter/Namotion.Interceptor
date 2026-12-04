@@ -272,31 +272,50 @@ public class LlmAgentBackendTests
     }
 
     [Fact]
-    public async Task WhenNothingIsAtTheProviderPath_ThenTheTurnFailsWithThePath()
+    public async Task WhenNothingIsAtTheProviderPath_ThenTheTurnFailsTransientlyWithThePath()
     {
         // Arrange
         await using var test = await StartAsync((agent, _) => agent.ProviderPath = "/Missing");
 
         // Act
         test.Agent.RunNow();
-        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
 
         // Assert
         Assert.Equal("No provider at /Missing.", test.Agent.StatusMessage);
     }
 
     [Fact]
-    public async Task WhenTheProviderPathIsNotAProvider_ThenTheTurnFailsWithThePath()
+    public async Task WhenTheProviderPathIsNotAProvider_ThenTheTurnFailsTransientlyWithThePath()
     {
         // Arrange: the root is a subject but not a provider.
         await using var test = await StartAsync((agent, _) => agent.ProviderPath = "/");
 
         // Act
         test.Agent.RunNow();
-        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
 
         // Assert
         Assert.Equal("/ is not an LLM provider.", test.Agent.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenAProviderIsAttachedAtAPathThatDidNotResolve_ThenTheNextRunUsesIt()
+    {
+        // Arrange
+        await using var test = await StartAsync((agent, _) => agent.ProviderPath = "/Later");
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
+        var later = new FakeProvider();
+
+        // Act
+        test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Later"] = later };
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        Assert.Equal(1, later.CreatedBackendCount);
+        Assert.Single(later.Requests);
+        Assert.Equal(ServiceStatus.Running, test.Agent.Status);
     }
 
     [Theory]
@@ -363,16 +382,15 @@ public class LlmAgentBackendTests
         // Arrange
         await using var test = await StartAsync();
         await test.RunNowAndWaitAsync();
-        var oldProvider = test.Provider;
+        Assert.True(test.Provider.HasConfigurationChangedHandler);
         test.Agent.ProviderPath = "/Missing";
-        test.Agent.RunNow();
-        await test.WaitUntilTurnEndedAsync(ServiceStatus.Unavailable);
 
         // Act
-        oldProvider.RaiseConfigurationChanged();
+        test.Agent.RunNow();
+        await test.WaitUntilTurnEndedAsync(ServiceStatus.Error);
 
-        // Assert: the old provider's event no longer lifts the pause.
-        Assert.Equal(ServiceStatus.Unavailable, test.Agent.Status);
+        // Assert
+        Assert.False(test.Provider.HasConfigurationChangedHandler);
     }
 
     [Fact]
