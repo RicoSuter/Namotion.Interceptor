@@ -426,6 +426,7 @@ public class OpenAiAgentTests
     [Theory]
     [InlineData("Input too large.", "context_length_exceeded")]
     [InlineData("the prompt is longer than the context length currently available to the model", null)]
+    [InlineData("request (34827 tokens) exceeds the available context size (32768 tokens), try increasing it", null)]
     public async Task WhenThePromptIsTooLong_ThenTheErrorPointsToANewConversation(string message, string? code)
     {
         // Arrange

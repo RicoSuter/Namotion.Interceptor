@@ -223,9 +223,12 @@ public partial class OpenAiAgent : ChatClientAgentBase
     private static bool IsUnsupportedEffort(string? message) =>
         ContainsIgnoringCase(message, "reasoning_effort") || ContainsIgnoringCase(message, "reasoning.effort");
 
-    // OpenAI sends the code; Ollama only says so in the message.
+    // OpenAI sends the code; Ollama only says so in the message, as "context length" or, from its llama.cpp runner,
+    // "context size".
     private static bool IsContextLengthExceeded(string? body, string? message) =>
-        ApiErrorBody.TryGetCode(body) == "context_length_exceeded" || ContainsIgnoringCase(message, "context length");
+        ApiErrorBody.TryGetCode(body) == "context_length_exceeded" ||
+        ContainsIgnoringCase(message, "context length") ||
+        ContainsIgnoringCase(message, "context size");
 
     private static bool ContainsIgnoringCase(string? message, string value) =>
         message?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
