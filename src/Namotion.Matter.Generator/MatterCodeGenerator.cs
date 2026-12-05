@@ -4,7 +4,7 @@ namespace Namotion.Matter.Generator;
 public static class MatterCodeGenerator
 {
     /// <summary>The command that regenerates the checked-in files, run from the repository root.</summary>
-    public const string RegenerateCommand = "dotnet run --project src/Namotion.Matter.Generator -- src/Namotion.Matter/Clusters";
+    public const string RegenerateCommand = "dotnet run --project src/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters";
 
     /// <summary>Generates every file, keyed by file name, with "\n" line endings.</summary>
     public static IReadOnlyDictionary<string, string> Generate() => ClusterCodeWriter.Generate(DataModelLoader.LoadBuiltIn());

@@ -20,7 +20,7 @@ The controller ships in four pull requests:
 
 | Pull request | Content |
 |---|---|
-| 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, `docs/matter.md` |
+| 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, the library README |
 | 2. Code generator | `Namotion.Matter.Generator`, the vendored export of the matter.js model and the generated protocol types |
 | 3. Device library | `Namotion.Devices.Matter` with its subject generator, `Namotion.Devices.Matter.HomeBlaze`, tests, the `IsDiagnostic` state option, the `matter` compose profile and `Docs/devices/Matter.md` |
 | 4. Thread | The `thread` compose profile, `ThreadBorderRouterUrl`, Thread network creation and dataset sync, and the Thread part of the documentation |
@@ -37,15 +37,15 @@ The controller ships in four pull requests:
 
 | Project | Location | Content | Depends on |
 |---|---|---|---|
-| `Namotion.Matter` | `src/` | Public protocol API, generated protocol types, matterjs-server backend | nothing of this repository |
-| `Namotion.Matter.Generator` | `src/` | Console tool and data model loader generating the protocol types from the vendored export of the matter.js model; output is checked in | |
-| `Namotion.Matter.Tests` | `src/` | Protocol, value decoding and generator tests | |
+| `Namotion.Matter` | `src/HomeBlaze/` | Public protocol API, generated protocol types, matterjs-server backend | nothing of this repository |
+| `Namotion.Matter.Generator` | `src/HomeBlaze/` | Console tool and data model loader generating the protocol types from the vendored export of the matter.js model; output is checked in | |
+| `Namotion.Matter.Tests` | `src/HomeBlaze/` | Protocol, value decoding and generator tests | |
 | `Namotion.Devices.Matter` | `src/HomeBlaze/` | Controller, node and device subjects, generated cluster subjects, HomeBlaze interface mapping | `Namotion.Matter`, `HomeBlaze.Abstractions` |
 | `Namotion.Devices.Matter.Generator` | `src/HomeBlaze/` | Console tool generating the cluster subjects with the parser of `Namotion.Matter.Generator`; output is checked in | `Namotion.Matter.Generator` |
 | `Namotion.Devices.Matter.HomeBlaze` | `src/HomeBlaze/` | Widget, Edit and Page components | `Namotion.Devices.Matter`, `HomeBlaze.Components.Abstractions` |
 | `Namotion.Devices.Matter.Tests` | `src/HomeBlaze/` | Reconciliation, mapping, command, event and subject generator tests | |
 
-The cluster subjects carry HomeBlaze attributes (`[State]`, `[Operation]`), so their generator lives in `src/HomeBlaze`: code outside `src/HomeBlaze` never references HomeBlaze.
+The cluster subjects carry HomeBlaze attributes (`[State]`, `[Operation]`), so they come from their own generator, `Namotion.Devices.Matter.Generator`. `Namotion.Matter` and its generator and tests live in `src/HomeBlaze` beside the device library, like the Z-Wave library, but use no HomeBlaze types.
 
 All projects reference `SonarAnalyzer.CSharp`, are added to `src/Namotion.Interceptor.slnx`, and the subject and UI assemblies are referenced in `HomeBlaze.csproj` and registered in `Program.cs`.
 
@@ -261,7 +261,7 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 
 ## Documentation
 
-- `docs/matter.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
+- `src/HomeBlaze/Namotion.Matter/README.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
 - `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the diagnostic flag, the endpoint tree rules, generated operations with deny and confirm lists, automatic Thread setup), while library decisions live in `docs/design/`.
 - `building-subjects.md`: a sentence on diagnostic duplicates of device values (pull request 3).
 - `Data/Files/Devices/Matter.json`: a sample controller configuration.

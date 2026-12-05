@@ -18,7 +18,6 @@
   <Folder Name="/Connectors/">
     <Project Path="Namotion.Interceptor.ConnectorTester/Namotion.Interceptor.ConnectorTester.csproj" />
     <Project Path="Namotion.Interceptor.Modbus/Namotion.Interceptor.Modbus.csproj" />
-    <Project Path="Namotion.Matter/Namotion.Matter.csproj" />
     <Project Path="Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleClient/Namotion.Interceptor.Mqtt.SampleClient.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleServer/Namotion.Interceptor.Mqtt.SampleServer.csproj" />
@@ -105,6 +104,8 @@
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec.Tests/Namotion.Devices.SunSpec.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp/Namotion.Devices.Upnp.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp.Tests/Namotion.Devices.Upnp.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Matter/Namotion.Matter.csproj" />
+    <Project Path="HomeBlaze/Namotion.Matter.Tests/Namotion.Matter.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox/Namotion.Devices.FritzBox.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.Tests/Namotion.Devices.FritzBox.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze.csproj" />
@@ -164,7 +165,6 @@
     <Project Path="Namotion.Interceptor.Generator.Tests/Namotion.Interceptor.Generator.Tests.csproj" />
     <Project Path="Namotion.Interceptor.Hosting.Tests/Namotion.Interceptor.Hosting.Tests.csproj" />
     <Project Path="Namotion.Interceptor.Modbus.Tests/Namotion.Interceptor.Modbus.Tests.csproj" />
-    <Project Path="Namotion.Matter.Tests/Namotion.Matter.Tests.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.Tests/Namotion.Interceptor.Mqtt.Tests.csproj" />
     <Project Path="Namotion.Interceptor.OpcUa.Tests/Namotion.Interceptor.OpcUa.Tests.csproj" />
     <Project Path="Namotion.Interceptor.Expressions.Tests/Namotion.Interceptor.Expressions.Tests.csproj" />
