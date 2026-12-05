@@ -108,7 +108,7 @@ public partial class LlmAgent
             StoreRolesErrorIfNewer(computation, roles, rolesError);
         }
 
-        return new AuthorizationMcpAccessPolicy(() => _services.AuthorizationService.GetPolicy(Roles ?? []).Policy);
+        return new AuthorizationMcpAccessPolicy(() => _services.AuthorizationService.GetPolicy(Roles).Policy);
     }
 
     private AgentToolSet CreateToolSet(string[] allowedTools, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)

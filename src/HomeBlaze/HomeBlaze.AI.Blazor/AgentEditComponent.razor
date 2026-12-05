@@ -3,30 +3,17 @@
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(LlmAgent))]
 @implements ISubjectEditComponent
-@inherits PermissionsComponentBase
-
-@using HomeBlaze.Authorization.Abstractions
-@using HomeBlaze.Components
-@using HomeBlaze.Components.Abstractions.Access
 
 @inject IAgentToolSource ToolSource
 
 @if (Agent is not null)
 {
-    <MudForm Disabled="@IsReadOnly">
+    <MudForm>
         <div class="agent-edit">
             <MudTabs Elevation="0" KeepPanelsAlive="true" MinimumTabWidth="0" Class="agent-edit-tabs" TabPanelsClass="agent-edit-panels">
                 @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@
                 <MudTabPanel Text="General">
-                    <TabContent>
-                        <span class="d-inline-flex align-center gap-1" data-testid="agent-edit-tab-general">
-                            General
-                            @if (_roles.Count == 0)
-                            {
-                                <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Small" data-testid="agent-edit-tab-general-error" />
-                            }
-                        </span>
-                    </TabContent>
+                    <TabContent><span data-testid="agent-edit-tab-general">General</span></TabContent>
                     <ChildContent>
                         <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
                                       HelperText="Shown as the agent's title. Empty: Agent." />
@@ -258,9 +245,6 @@
 
     private LlmAgent? Agent => Subject as LlmAgent;
 
-    // Saving writes every setting of the agent.
-    private bool IsReadOnly => Agent is not { } agent || !Permissions.CanAdministerConfiguration(agent);
-
     private string? SelectedProviderTitle => (_selectedProvider as ITitleProvider)?.Title;
 
     private string ModelHelperText => AgentModelHelpText.Format(_selectedProvider, SelectedProviderTitle);
@@ -277,8 +261,6 @@
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
-
         if (Agent is not { } agent)
         {
             return;
@@ -306,18 +288,11 @@
         _wasValid = IsValid;
     }
 
-    /// <summary>Writes the settings of the form into the agent.</summary>
-    /// <exception cref="InvalidOperationException">The viewer may not administer the settings, which the host shows; nothing is written.</exception>
     public Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Agent is not { } agent || !IsValid)
         {
             return Task.CompletedTask;
-        }
-
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException(AccessDeniedTexts.Administer);
         }
 
         agent.Name = NullIfBlank(_name);

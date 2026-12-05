@@ -227,7 +227,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             if (scope is null || !ReferenceEquals(scope.Roles, roles))
             {
                 scope = new ScopeRolesOfRoles(
-                    roles, [.. (roles ?? []).Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal)]);
+                    roles, [.. roles.Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal)]);
                 _scopeRoles = scope;
             }
 
@@ -874,9 +874,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         }
     }
 
-    private sealed class ScopeRolesOfRoles(List<string>? roles, ImmutableArray<string> scopeRoles)
+    private sealed class ScopeRolesOfRoles(List<string> roles, ImmutableArray<string> scopeRoles)
     {
-        public List<string>? Roles { get; } = roles;
+        public List<string> Roles { get; } = roles;
 
         // Boxed once, so that the permissions recognize an immutable set and remember what they decided for it.
         public IReadOnlyCollection<string> ScopeRoles { get; } = scopeRoles;
