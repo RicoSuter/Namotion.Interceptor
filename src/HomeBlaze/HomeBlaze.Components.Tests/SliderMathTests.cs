@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Tests.Models;
 using Xunit;
@@ -35,7 +36,7 @@ public class SliderMathTests
     public void WhenSliderShowsNoNumberAndFindsNoRange_ThenItGetsThePlaceholderRangeAndNoError()
     {
         // Act
-        var isFound = SliderMath.TryGetRange(null, isNumber: false, null, null, out var range, out var error);
+        var isFound = SliderMath.TryGetRange(null, isNumber: false, null, null, UnrestrictedPermissions.Instance, out var range, out var error);
 
         // Assert
         Assert.True(isFound);
@@ -50,7 +51,7 @@ public class SliderMathTests
         var property = ControlTestContext.GetProperty(new ControlTargetSubject(ControlTestContext.Create()), nameof(ControlTargetSubject.Temperature));
 
         // Act
-        var isFound = SliderMath.TryGetRange(property, isNumber: true, null, null, out _, out var error);
+        var isFound = SliderMath.TryGetRange(property, isNumber: true, null, null, UnrestrictedPermissions.Instance, out _, out var error);
 
         // Assert
         Assert.False(isFound);
@@ -61,7 +62,7 @@ public class SliderMathTests
     public void WhenSliderShowsNoNumberAndItsRangeIsEmpty_ThenItIsTheRangeError()
     {
         // Act
-        var isFound = SliderMath.TryGetRange(null, isNumber: false, 0.8, 0.2, out _, out var error);
+        var isFound = SliderMath.TryGetRange(null, isNumber: false, 0.8, 0.2, UnrestrictedPermissions.Instance, out _, out var error);
 
         // Assert
         Assert.False(isFound);
@@ -72,7 +73,7 @@ public class SliderMathTests
     public void WhenSliderShowsNoNumberAndHasARange_ThenItKeepsThatRange()
     {
         // Act
-        var isFound = SliderMath.TryGetRange(null, isNumber: false, 0, 50, out var range, out _);
+        var isFound = SliderMath.TryGetRange(null, isNumber: false, 0, 50, UnrestrictedPermissions.Instance, out var range, out _);
 
         // Assert
         Assert.True(isFound);

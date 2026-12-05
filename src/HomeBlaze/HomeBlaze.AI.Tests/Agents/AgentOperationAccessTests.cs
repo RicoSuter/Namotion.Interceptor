@@ -238,16 +238,16 @@ public class AgentOperationAccessTests
             CancellationToken.None));
 
         // Assert
-        Assert.Equal(HomeBlazeMcpConfigurationFactory.SetMetadataArgumentsMessage, result.GetProperty("error").GetString());
+        Assert.Equal(ValuesMessage, result.GetProperty("error").GetString());
     }
 
+    private const string ValuesMessage = "values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.";
+
     [Theory]
-    [InlineData("""{ "path": "Thing", "values": ["x"] }""")]
-    [InlineData("""{ "path": "Thing", "values": null }""")]
-    [InlineData("""{ "path": "Thing", "values": "x" }""")]
-    [InlineData("""{ "values": { "navTitle": "x" } }""")]
-    [InlineData("""{ "path": null, "values": { "navTitle": "x" } }""")]
-    public async Task WhenAnAgentSetsMetadataWithArgumentsOfAnotherShape_ThenItIsRefusedBeforeTheMethodRuns(string parameters)
+    [InlineData("""{ "path": "Thing", "values": ["x"] }""", ValuesMessage)]
+    [InlineData("""{ "path": "Thing", "values": null }""", ValuesMessage)]
+    [InlineData("""{ "path": null, "values": { "navTitle": "x" } }""", "path must be a string: the path of the subject below this storage, empty for the storage itself.")]
+    public async Task WhenAnAgentSetsMetadataWithArgumentsOfAnotherShape_ThenItIsToldWhy(string parameters, string expectedError)
     {
         // Arrange
         var (root, _, services) = CreateGraph();
@@ -262,7 +262,7 @@ public class AgentOperationAccessTests
             CancellationToken.None));
 
         // Assert
-        Assert.Equal(HomeBlazeMcpConfigurationFactory.SetMetadataArgumentsMessage, result.GetProperty("error").GetString());
+        Assert.Equal(expectedError, result.GetProperty("error").GetString());
     }
 
     [Fact]
@@ -310,6 +310,7 @@ public class AgentOperationAccessTests
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton<IInterceptorSubjectContext>(context)
             .AddSingleton(new AuthorizationService(context, McpAuthorization.PathProvider, () => root))
+            .AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(BuiltInRoles.EverythingName))
             .BuildServiceProvider();
         return (root, agent, services);
     }
@@ -325,8 +326,8 @@ public class AgentOperationAccessTests
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, bool isAgent)
     {
         var configuration = isAgent
-            ? HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly: false, McpAuthorization.GetAccessPolicy(services.GetRequiredService<AuthorizationService>(), [BuiltInRoles.OperatorName]))
-            : McpBuilderExtensions.CreateServerConfiguration(services, () => root, isReadOnly: false);
+            ? HomeBlazeMcpConfigurationFactory.Create(services, () => root, McpAuthorization.GetAccessPolicy(services.GetRequiredService<AuthorizationService>(), [BuiltInRoles.OperatorName]))
+            : McpBuilderExtensions.CreateServerConfiguration(services, () => root);
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 }

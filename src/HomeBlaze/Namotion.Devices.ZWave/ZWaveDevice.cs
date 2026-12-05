@@ -304,7 +304,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the request ran, as it reconnected or stopped.</exception>
     /// <exception cref="TimeoutException">A sleeping node did not wake up within <see cref="WakeUpTimeout"/>.</exception>
     /// <exception cref="ZWaveException">The request failed in the SDK: <see cref="ZWaveConnectionException"/>, <see cref="ZWaveTransmitException"/> or <see cref="ZWaveTimeoutException"/>.</exception>
-    [Operation(Title = "Set Configuration Parameter", Description = "Sets a configuration parameter of the device, as its manual describes, to a signed value of 1, 2 or 4 bytes.", Icon = "Tune", Position = 4, RequiresConfirmation = true)]
+    [Operation(Title = "Set Configuration Parameter", Description = "Sets a configuration parameter of the device, as its manual describes, to a signed value of 1, 2 or 4 bytes.", Icon = "Tune", Position = 4, RequiresConfirmation = true, RequiresAdministration = true)]
     public Task SetConfigurationParameterAsync(int number, int value, int size, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(number, 0);
@@ -333,7 +333,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// The stick refused the removal or a check failed in the SDK. With <see cref="ZWaveNetworkOperationException"/>, the
     /// removal may still run, and the hub shows its result.
     /// </exception>
-    [Operation(Title = "Remove Failed Device", Description = ZWaveHubOperationText.RemoveFailedDescription, Icon = "DeleteForever", Position = 5, RequiresConfirmation = true)]
+    [Operation(Title = "Remove Failed Device", Description = ZWaveHubOperationText.RemoveFailedDescription, Icon = "DeleteForever", Position = 5, RequiresConfirmation = true, RequiresAdministration = true)]
     public async Task RemoveFailedDeviceAsync(CancellationToken cancellationToken)
     {
         // Only this controller is used from here on, so that the number can't mean another device.
@@ -352,6 +352,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// </summary>
     /// <returns>Whether the configuration was written; false when no configuration writer stored it.</returns>
     /// <exception cref="InvalidOperationException">The device is no longer part of the hub, or the stick belongs to another network than the configured one, whose configuration this device does not belong to.</exception>
+    [Operation(Title = "Edit", Description = "Saves the name of the device and whether it is hidden.", Icon = "Edit", RequiresAdministration = true, Purpose = OperationPurpose.Edit)]
     public Task<bool> UpdateConfigurationAsync(string? name, bool isHidden, CancellationToken cancellationToken) =>
         _hub.UpdateDeviceConfigurationAsync(this, new ZWaveDeviceConfiguration
         {

@@ -23,10 +23,6 @@ namespace HomeBlaze.Authorization;
 /// </remarks>
 public sealed class AuthorizationService : IDisposable
 {
-    /// <summary>The status of every <see cref="Authorization"/> and of their roles while several exist.</summary>
-    internal const string SeveralAuthorizationsStatus =
-        "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.";
-
     /// <summary>The error of every policy while the root of the graph is not loaded.</summary>
     internal const string GraphNotLoadedError = "The graph is not loaded yet.";
 
@@ -35,7 +31,6 @@ public sealed class AuthorizationService : IDisposable
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
-    private readonly GraphObserver _graphObserver;
     private readonly PrincipalRoleNames _principals = new();
     private readonly PathPatterns _pathPatterns;
 
@@ -47,11 +42,9 @@ public sealed class AuthorizationService : IDisposable
     // Incremented after a new snapshot is published and after a principal changed, see WriteStatuses.
     private long _statusVersion;
 
-    private AuthorizationSnapshot? _snapshot;
+    private readonly GraphObserver _graphObserver;
 
-    // The version and root of the last snapshot that read the roles, 0 before the first; guarded by _rebuildLock.
-    private long _builtVersion;
-    private IInterceptorSubject? _builtRoot;
+    private AuthorizationSnapshot? _snapshot;
 
     private int _isRefreshScheduled;
     private volatile bool _isDisposed;
@@ -94,7 +87,7 @@ public sealed class AuthorizationService : IDisposable
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatterns = new PathPatterns(rootProvider, pathProvider, _graphObserver);
+        _pathPatterns = new PathPatterns(_registry, rootProvider, pathProvider, _graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -103,8 +96,18 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Changes after every change of the graph that can change whether a subject is shown, see
+    /// <see cref="AuthorizationPolicy.IsVisible(RegisteredSubject)"/>, or whether a member is readable, as a path pattern
+    /// resolves differently: a subject attached or detached, a reference to a subject added or removed, a kept subject
+    /// moved to another key or position, a property or attribute added or removed, and a value of metadata, which decides
+    /// whether the paths spell an attribute of metadata. A decision about subjects or members made after reading it stays
+    /// valid while it is unchanged; read it before the graph.
+    /// </summary>
+    public long GraphVersion => _graphObserver.GraphVersion;
+
+    /// <summary>
     /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/>, a
-    /// <see cref="Role"/> or the root of the graph changed, so that <see cref="GetPolicy"/> may now give other results for the same names, for
+    /// <see cref="Role"/> or the root of the graph changed, so that <see cref="GetPolicy(IReadOnlyCollection{string})"/> may now give other results for the same names, for
     /// example to report that a role became known or unknown. Handlers must not throw; an exception is logged and skips the
     /// handlers after it.
     /// </summary>
@@ -112,7 +115,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
-    /// roles of the single <see cref="Authorization"/> subject, the system rules and the known actions. Results are cached
+    /// roles of the single <see cref="Authorization"/> subject, the system rules of agents and MCP clients (<see cref="PrincipalKind.NonHuman"/>) and the known actions. Results are cached
     /// per distinct set of names, ignoring order, until an <see cref="Authorization"/>, a <see cref="Role"/> or the root of
     /// the graph changes.
     /// </summary>
@@ -121,28 +124,34 @@ public sealed class AuthorizationService : IDisposable
     /// empty or unknown, a role does not compile, a named custom role cannot be used because of its name, a custom role is
     /// named while several <see cref="Authorization"/> subjects exist, or the root of the graph is not loaded.
     /// </returns>
-    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames)
+    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames) => GetPolicy(roleNames, PrincipalKind.NonHuman);
+
+    /// <summary>
+    /// Gets the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, compiled with the
+    /// system rules of that kind, see <see cref="SystemRules.For"/>; otherwise as <see cref="GetPolicy(IReadOnlyCollection{string})"/>.
+    /// </summary>
+    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
     {
         ArgumentNullException.ThrowIfNull(roleNames);
 
-        return GetSnapshot().GetPolicy(roleNames);
+        return GetSnapshot().GetPolicy(roleNames, kind);
     }
 
     /// <summary>
-    /// Gets the policy of a principal holding only <paramref name="editedRole"/>, compiled like <see cref="GetPolicy"/> with
-    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, or added when none
-    /// is saved. Neither policies nor statuses change.
+    /// Gets the policy of a principal of <paramref name="kind"/> holding only <paramref name="editedRole"/>, compiled like
+    /// <see cref="GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>, with <paramref name="editedRole"/> in place of
+    /// the saved custom role of the same name, or added when none is saved. Neither policies nor statuses change.
     /// </summary>
     /// <returns>
     /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the status the role would have once saved:
     /// why its name cannot be used, why custom roles are unavailable, or why it does not compile; or that the root of the
     /// graph is not loaded.
     /// </returns>
-    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole)
+    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole, PrincipalKind kind)
     {
         ArgumentNullException.ThrowIfNull(editedRole);
 
-        return GetSnapshot().Preview(editedRole);
+        return GetSnapshot().Preview(editedRole, kind);
     }
 
     /// <summary>
@@ -192,6 +201,24 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets whether a deny rule matches at least one existing member of the known subjects for an action that applies to
+    /// it, as <see cref="DenyRuleMatcher"/> tells, or null when the rule does not compile. A rule that matches none can
+    /// still deny the first write of metadata, whose member that write adds, see <see cref="MetadataAuthorization"/>. The
+    /// answer is cached per rule, compared by value, until the graph changes.
+    /// </summary>
+    public bool? DenyRuleMatchesAnyMember(PermissionRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+
+        return _pathPatterns.DenyRuleMatchesAnyMember(rule);
+    }
+
+    /// <summary>
+    /// The root of the graph that policies are compiled with, or null while it is not loaded.
+    /// </summary>
+    internal IInterceptorSubject? Root => _rootProvider();
+
+    /// <summary>
     /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show
     /// the paths of members as rules match them.
     /// </summary>
@@ -210,7 +237,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the names of the built-in roles, followed by those of the custom roles that names resolve to, ordered by name.
-    /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy"/> report the error.
+    /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy(IReadOnlyCollection{string})"/> report the error.
     /// The same instance is returned until the roles are compiled again, so that a caller can tell whether they were.
     /// </summary>
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
@@ -251,12 +278,15 @@ public sealed class AuthorizationService : IDisposable
 
     private void OnPropertyChanged(SubjectPropertyChange change)
     {
-        // The statuses this service writes are left out, so that writing them does not start another rebuild.
+        _graphObserver.OnPropertyChanged(change);
         var name = change.Property.Name;
+
+        // The statuses this service writes are left out, so that writing them does not start another rebuild, and so are
+        // the users, which no policy reads.
         var isRoleChange = change.Property.Subject switch
         {
             Role => name is not (nameof(Role.Status) or nameof(Role.Warning) or nameof(Role.UsedByAgents)),
-            Authorization => name is not nameof(Authorization.Status),
+            Authorization => name is not (nameof(Authorization.Status) or nameof(Authorization.Users)),
             _ => false
         };
 
@@ -305,7 +335,7 @@ public sealed class AuthorizationService : IDisposable
         }
     }
 
-    private AuthorizationSnapshot GetSnapshot() => GetSnapshot(out _);
+    internal AuthorizationSnapshot GetSnapshot() => GetSnapshot(out _);
 
     // hasWrittenStatuses tells whether this call built a snapshot, and so wrote the statuses after publishing it.
     private AuthorizationSnapshot GetSnapshot(out bool hasWrittenStatuses)
@@ -330,18 +360,13 @@ public sealed class AuthorizationService : IDisposable
             }
 
             // Built from the version read before the graph, so a change while building leaves it stale.
-            snapshot = BuildSnapshot(version, root);
+            var isFirst = snapshot is null;
+            snapshot = AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
             Volatile.Write(ref _snapshot, snapshot);
             Interlocked.Increment(ref _statusVersion);
-            if (snapshot.Version == version)
+            if (!isFirst)
             {
-                if (_builtVersion != 0 && (_builtVersion != version || !ReferenceEquals(_builtRoot, root)))
-                {
-                    ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
-                }
-
-                _builtVersion = version;
-                _builtRoot = root;
+                ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
             }
         }
 
@@ -349,31 +374,6 @@ public sealed class AuthorizationService : IDisposable
         WriteStatuses();
         hasWrittenStatuses = true;
         return snapshot;
-    }
-
-    // The caller holds _rebuildLock. The graph or a role list can change while it is read, by an editor or a reload, and
-    // its enumeration then throws. Read once more, and when that fails as well, the custom roles are unavailable until the
-    // next call, which reads them again because the snapshot is stale.
-    private AuthorizationSnapshot BuildSnapshot(long version, IInterceptorSubject? root)
-    {
-        try
-        {
-            return AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
-        }
-        catch (InvalidOperationException)
-        {
-            // Changed while it was read; read again.
-        }
-
-        try
-        {
-            return AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
-        }
-        catch (InvalidOperationException exception)
-        {
-            _logger?.LogWarning(exception, "The roles changed while they were read; custom roles are unavailable until they are read again.");
-            return AuthorizationSnapshot.CreateUnreadable(_pathProvider, root);
-        }
     }
 
     private void RaisePoliciesChanged()

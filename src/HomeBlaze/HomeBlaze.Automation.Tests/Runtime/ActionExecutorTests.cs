@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -34,6 +35,20 @@ public class ActionExecutorTests
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal("/Blinds/MoveTo(position: 40)", result.Message);
         Assert.Equal(40, _graph.Blinds.Position);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenItGetsThoseOfTheAutomation()
+    {
+        // Arrange
+        var executor = CreateExecutor();
+
+        // Act
+        var result = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Same(UnrestrictedPermissions.Instance, _graph.Blinds.InspectedPermissions);
     }
 
     [Fact]

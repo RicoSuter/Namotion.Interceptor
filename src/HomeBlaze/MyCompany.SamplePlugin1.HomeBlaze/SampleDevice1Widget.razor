@@ -1,56 +1,48 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SampleDevice1))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Device?.Name ?? "Sample Device")</MudText>
-        </MudStack>
-
-        <MudDivider />
-
-        @if (Device?.IsLowBattery == true)
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
-                Low battery warning
-            </MudAlert>
-        }
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Temperature</MudText>
-                <MudText Typo="Typo.h5">@(Device?.Temperature.ToString("F1") ?? "\u2014") °C</MudText>
+@if (Subject is SampleDevice1 device)
+{
+    // A value the roles hide is left out or renders as missing.
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Name, null) ?? "Sample Device")</MudText>
             </MudStack>
 
-            <MudStack>
-                <MudText Typo="Typo.caption">Humidity</MudText>
-                <MudText Typo="Typo.h5">@(Device?.Humidity.ToString("F1") ?? "\u2014") %</MudText>
+            <MudDivider />
+
+            @if (Permissions.Read(device, static device => device.IsLowBattery, false))
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                    Low battery warning
+                </MudAlert>
+            }
+
+            <MudStack Row="true" Spacing="4">
+                @Value("Temperature", Permissions.TryRead(device, static device => device.Temperature, out var shownTemperature) ? shownTemperature : null, "°C")
+                @Value("Humidity", Permissions.TryRead(device, static device => device.Humidity, out var shownHumidity) ? shownHumidity : null, "%")
+                @Value("Pressure", Permissions.TryRead(device, static device => device.Pressure, out var shownPressure) ? shownPressure : null, "hPa")
             </MudStack>
 
-            <MudStack>
-                <MudText Typo="Typo.caption">Pressure</MudText>
-                <MudText Typo="Typo.h5">@(Device?.Pressure.ToString("F1") ?? "\u2014") hPa</MudText>
+            <MudStack Row="true" Spacing="4">
+                @Value("Heat Index", Permissions.TryRead(device, static device => device.HeatIndex, out var shownHeatIndex) ? shownHeatIndex : null, "°C")
+                @Value("Battery", Permissions.TryRead(device, static device => device.BatteryLevel, out var shownBatteryLevel) ? shownBatteryLevel : null, "%")
             </MudStack>
         </MudStack>
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Heat Index</MudText>
-                <MudText Typo="Typo.h5">@(Device?.HeatIndex.ToString("F1") ?? "\u2014") °C</MudText>
-            </MudStack>
-
-            <MudStack>
-                <MudText Typo="Typo.caption">Battery</MudText>
-                <MudText Typo="Typo.h5">@(Device?.BatteryLevel.ToString("F1") ?? "\u2014") %</MudText>
-            </MudStack>
-        </MudStack>
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private SampleDevice1? Device => Subject as SampleDevice1;
+    private static RenderFragment Value(string caption, double? value, string unit) =>
+        @<MudStack>
+            <MudText Typo="Typo.caption">@caption</MudText>
+            <MudText Typo="Typo.h5">@(value?.ToString("F1") ?? "\u2014") @unit</MudText>
+        </MudStack>;
 }

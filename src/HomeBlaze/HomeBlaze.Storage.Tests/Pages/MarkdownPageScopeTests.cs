@@ -1,11 +1,13 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
@@ -172,7 +174,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Contains("Count: 7", evaluated);
@@ -195,7 +197,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Contains("Count: 7\n", evaluated);
@@ -215,7 +217,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
 
         // Assert
         Assert.Contains("Write `{{ leaf/Count }}` or only `{{` to show 7 here.", evaluated);
@@ -354,7 +356,7 @@ public class MarkdownPageScopeTests
         // Assert
         Assert.Same(page, reference.Resolved);
         Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", PathStyle.Canonical, reference));
-        Assert.Equal("Page", resolver.ResolveValue("../page.md/Title", PathStyle.Canonical, reference));
+        Assert.Equal("Page", resolver.ResolveSubject("../page.md", PathStyle.Canonical, reference)?.TryGetRegisteredProperty("Title")?.GetValue());
     }
 
     [Fact]
@@ -548,13 +550,13 @@ public class MarkdownPageScopeTests
         var expression = FindExpression(page.Children.Values, "/later.md/Title");
         var pathResolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var pathsVersionBefore = pathResolver.PathsVersion;
-        Assert.Equal(string.Empty, expression.GetText(timeZone: null));
+        Assert.Equal(string.Empty, expression.GetText(timeZone: null, UnrestrictedPermissions.Instance));
 
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
 
         // Assert: a render reads the version of the paths and then the text, see RenderExpression.Value.
         Assert.NotEqual(pathsVersionBefore, pathResolver.PathsVersion);
-        Assert.Equal("Later", expression.GetText(timeZone: null));
+        Assert.Equal("Later", expression.GetText(timeZone: null, UnrestrictedPermissions.Instance));
     }
 }

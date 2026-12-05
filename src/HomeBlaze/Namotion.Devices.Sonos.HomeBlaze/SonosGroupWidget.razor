@@ -1,44 +1,55 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SonosGroup))]
-@implements ISubjectComponent
-@inject ISnackbar Snackbar
+@inherits SonosWidgetBase
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SpeakerGroup" Class="mr-2" />
-            <MudText Typo="Typo.h6">@Group?.Title</MudText>
+@if (Subject is SonosGroup group)
+{
+    // A value the roles hide is left out. A room they hide, or whose name they hide, is not named, neither as a member nor
+    // in the title, which joins the names of the members.
+    var roomNames = Permissions.ReadSubjects(group, static group => group.Members)
+        .Select(member => Permissions.Read(member, static member => member.RoomName, null))
+        .Where(roomName => roomName is not null)
+        .ToList();
+    // Null only when the roles hide it: a speaker whose state is not known, such as an offline one, counts as not playing.
+    bool? isPlaying = Permissions.TryRead(group, static group => group.IsPlaying, out var reportedIsPlaying) ? reportedIsPlaying ?? false : null;
+    var trackTitle = Permissions.Read(group, static group => group.CurrentTrackTitle, null);
+    var trackArtist = Permissions.Read(group, static group => group.CurrentTrackArtist, null);
+    var sourceTitle = Permissions.Read(group, static group => group.SourceTitle, null);
+    var canTogglePlayback = CanRun(group, nameof(SonosGroup.TogglePlaybackAsync));
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.SpeakerGroup" Class="mr-2" />
+                <MudText Typo="Typo.h6">@string.Join(" + ", roomNames)</MudText>
+            </MudStack>
+
+            <MudStack Row="true" Spacing="1">
+                @foreach (var roomName in roomNames)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@roomName</MudChip>
+                }
+            </MudStack>
+
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.body1">@SonosTrackText.GetTitleOrState(trackTitle, sourceTitle, isPlaying)</MudText>
+                <MudText Typo="Typo.caption">@SonosTrackText.GetCaption(trackArtist, trackTitle, sourceTitle)</MudText>
+            </MudStack>
+
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIconButton Icon="@GetTogglePlaybackIcon(isPlaying)"
+                               Disabled="@(!Permissions.Read(group, static group => group.TogglePlayback_IsEnabled, true) || !canTogglePlayback)"
+                               title="@(canTogglePlayback ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-toggle-playback"
+                               OnClick="@(() => RunAsync(group, nameof(SonosGroup.TogglePlaybackAsync)))" />
+                @* The slider would show a hidden volume as zero. *@
+                @if (Permissions.CanReadShown(group, nameof(SonosGroup.Volume)))
+                {
+                    var canSetVolume = CanRun(group, nameof(SonosGroup.SetVolumeAsync));
+                    <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
+                               Disabled="@(!Permissions.Read(group, static group => group.SetVolume_IsEnabled, true) || !canSetVolume)"
+                               title="@(canSetVolume ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-volume"
+                               Value="@((int)((Permissions.Read(group, static group => group.Volume, null) ?? 0m) * 100m))"
+                               ValueChanged="@(value => RunAsync(group, nameof(SonosGroup.SetVolumeAsync), value / 100m))" />
+                }
+            </MudStack>
         </MudStack>
-
-        <MudStack Row="true" Spacing="1">
-            @foreach (var member in Group?.Members ?? [])
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@member.RoomName</MudChip>
-            }
-        </MudStack>
-
-        <MudStack Spacing="0">
-            <MudText Typo="Typo.body1">@SonosTrackText.GetTitleOrState(Group?.CurrentTrackTitle, Group?.SourceTitle, Group?.IsPlaying)</MudText>
-            <MudText Typo="Typo.caption">@SonosTrackText.GetCaption(Group?.CurrentTrackArtist, Group?.CurrentTrackTitle, Group?.SourceTitle)</MudText>
-        </MudStack>
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-            <MudIconButton Icon="@(Group?.IsPlaying == true ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)"
-                           Disabled="@(Group?.TogglePlayback_IsEnabled != true)"
-                           OnClick="@(() => RunAsync(group => group.TogglePlaybackAsync(CancellationToken.None)))" />
-            <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
-                       Disabled="@(Group?.SetVolume_IsEnabled != true)"
-                       Value="@((int)((Group?.Volume ?? 0m) * 100m))"
-                       ValueChanged="@(value => RunAsync(group => group.SetVolumeAsync(value / 100m, CancellationToken.None)))" />
-        </MudStack>
-    </MudStack>
-</MudPaper>
-
-@code {
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    private SonosGroup? Group => Subject as SonosGroup;
-
-    private Task RunAsync(Func<SonosGroup, Task> command) =>
-        Group is { } group ? SonosCommands.RunAsync(Snackbar, () => command(group)) : Task.CompletedTask;
+    </MudPaper>
 }

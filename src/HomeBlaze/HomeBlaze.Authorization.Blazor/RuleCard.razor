@@ -9,18 +9,18 @@
         <MudItem xs="12" md="6">
             <ChipListInput @ref="_paths" Label="Paths" Placeholder="Devices/Sonos/*" HelperText="Member paths from the root, without a leading /, as in Devices/**/Volume; * matches one segment, ** any depth, and **/TurnOn a member by name anywhere. One path at a time, as a path can contain commas."
                            Values="@_rule.Paths" ValuesChanged="@(values => ChangeAsync(_rule with { Paths = [.. values] }))"
-                           Validator="@ValidatePath" Warning="@WarnPath" Pick="@PickPathAsync" SplitsAtCommas="@PathsSplitAtCommas"
+                           Validator="@ValidatePath" Warning="@WarnPath" Pick="@PickPathAsync" SplitsAtCommas="false"
                            HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-paths" />
         </MudItem>
         <MudItem xs="12" md="6">
             <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces, by simple or full name, case-sensitive."
                            Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
-                           Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" SplitsAtCommas="@NamesSplitAtCommas" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
+                           Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
         </MudItem>
         <MudItem xs="12" md="6">
             <ChipListInput @ref="_tags" Label="Tags" HelperText="Tags a member must all carry."
                            Values="@_rule.Tags" ValuesChanged="@(values => ChangeAsync(_rule with { Tags = [.. values] }))"
-                           Suggestions="@TagSuggestions" Validator="@ValidateTag" SplitsAtCommas="@NamesSplitAtCommas" Comparer="@StringComparer.OrdinalIgnoreCase" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-tags" />
+                           Suggestions="@TagSuggestions" Validator="@ValidateTag" Comparer="@StringComparer.OrdinalIgnoreCase" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-tags" />
         </MudItem>
     </MudGrid>
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
@@ -29,15 +29,6 @@
         {
             <MudCheckBox T="bool" Label="@action.Name" Value="@_rule.Actions.Contains(action)" Color="Color.Primary" Dense="true"
                          ValueChanged="@((bool isChecked) => ToggleActionAsync(action, isChecked))" data-testid="@($"rule-action-{action.Name}")" />
-        }
-        @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
-        {
-            <MudTooltip Text="Unknown action">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                         Class="ma-0">
-                    @action.Name<ChipRemoveButton Value="@action.Name" OnRemove="@(() => ToggleActionAsync(action, false))" />
-                </MudChip>
-            </MudTooltip>
         }
         <MudSpacer />
         <MudButton StartIcon="@Icons.Material.Filled.Delete" Variant="Variant.Text" Color="Color.Error" OnClick="@OnRemove"
@@ -60,11 +51,6 @@
 </MudPaper>
 
 @code {
-    // How each field and IsValid treat commas: a name in a path can hold one, so Paths takes one path at a time, while
-    // the other selectors take several values separated by commas.
-    private const bool PathsSplitAtCommas = false;
-    private const bool NamesSplitAtCommas = true;
-
     private const string SeveralPathsHint =
         "Looks like several paths separated by a comma, which is part of a path here; add each path on its own.";
 
@@ -106,17 +92,6 @@
     public string? TestId { get; set; }
 
     /// <summary>
-    /// Gets whether a rule can be saved: it has at least one action, every action is known, every path pattern is valid,
-    /// every tag is one of <see cref="MemberTags"/> and no selector lists a value twice.
-    /// </summary>
-    internal static bool IsValid(PermissionRule rule, AuthorizationService authorizationService) =>
-        !rule.Actions.IsEmpty &&
-        rule.Actions.All(IsKnownAction) &&
-        ChipListInput.AreValid(rule.Paths, authorizationService.ValidatePathPattern, StringComparer.Ordinal, PathsSplitAtCommas) &&
-        ChipListInput.AreValid(rule.Types, ValidateTypeName, StringComparer.Ordinal, NamesSplitAtCommas) &&
-        ChipListInput.AreValid(rule.Tags, ValidateTag, StringComparer.OrdinalIgnoreCase, NamesSplitAtCommas);
-
-    /// <summary>
     /// Gets whether a selector field holds typed text that is invalid, which keeps the rule from being saved, as it is
     /// neither added nor dropped.
     /// </summary>
@@ -139,8 +114,6 @@
     }
 
     protected override void OnParametersSet() => _rule = Rule;
-
-    private static bool IsKnownAction(PermissionAction action) => AuthorizationActions.All.Contains(action);
 
     // Tags compare ignoring case; no member carries another tag, so a rule naming one would never match.
     private static string? ValidateTag(string tag)

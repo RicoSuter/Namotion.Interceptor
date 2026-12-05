@@ -1,7 +1,11 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Runs;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Runs;
 
@@ -25,6 +29,9 @@ public class RecentRunsTests
             ["started"] = started,
             ["finished"] = ran
         });
+
+        // Registered, as the runs of a rule are listed only for a viewer who may read its run members.
+        ((IInterceptorSubject)automation).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
         return (automation, ran);
     }
 
@@ -35,7 +42,7 @@ public class RecentRunsTests
         var (automation, _) = CreateAutomation();
 
         // Act
-        var result = await RecentRuns.LoadAsync(automation, new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), Now, CancellationToken.None);
+        var result = await RecentRuns.LoadAsync(automation, new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), UnrestrictedPermissions.Instance, Now, CancellationToken.None);
 
         // Assert
         Assert.False(result.HasHistory);
@@ -57,11 +64,26 @@ public class RecentRunsTests
         SetRunProperty(finished, nameof(AutomationRule.LastRunOutcome), AutomationRunOutcome.Succeeded);
         SetRunProperty(finished, nameof(AutomationRule.LastRunMessage), "Ran ChangeState(Idle)");
         var keyAfter = RecentRuns.GetKey(automation);
-        var result = await RecentRuns.LoadAsync(automation, new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), Now, CancellationToken.None);
+        var result = await RecentRuns.LoadAsync(automation, new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), UnrestrictedPermissions.Instance, Now, CancellationToken.None);
 
         // Assert
         Assert.NotEqual(keyBefore, keyAfter);
         Assert.Equal([new RunEntry(null, "Finished", AutomationRunOutcome.Succeeded, "Ran ChangeState(Idle)")], result.Runs.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayNotReadTheOutcomeOfARuleWithoutAHistoryStore_ThenItsLastRunIsNotListed()
+    {
+        // Arrange
+        var (automation, finished) = CreateAutomation();
+        var permissions = new TestUserPermissions();
+        permissions.CannotRead.Add(finished.TryGetRegisteredSubject()!.TryGetProperty(nameof(AutomationRule.LastRunOutcome))!);
+
+        // Act
+        var result = await RecentRuns.LoadAsync(automation, new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), permissions, Now, CancellationToken.None);
+
+        // Assert
+        Assert.Empty(result.Runs);
     }
 
     [Fact]

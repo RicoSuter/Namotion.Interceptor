@@ -1,20 +1,22 @@
 using System.ComponentModel;
+using System.Globalization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Internal;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// The custom roles of the installation, in one subject the operator creates, for example <c>Files/Authorization.json</c>.
-/// Built-in roles are not listed here. Only one may exist; with several, none is used.
+/// The roles and the users of the installation, in one subject the operator creates, for example
+/// <c>Files/Authorization.json</c>. Only one may exist; with several, none is used.
 /// </summary>
 [Category("System")]
-[Description("Custom roles that grant agents and MCP clients access to the subjects")]
+[Description("Roles and users that grant people, agents and MCP clients access to the subjects")]
 [DisplayName("Authorization")]
 [SubjectIcon("AdminPanelSettings")]
 [SingleInstance]
@@ -22,13 +24,20 @@ namespace HomeBlaze.Authorization;
 public partial class Authorization : IConfigurable, IIconProvider
 {
     /// <summary>
-    /// The custom roles by name, each reachable at the path of this subject followed by its name, see
-    /// <see cref="NameRules"/> for the names. The dictionary is replaced as a whole; it must not be changed after it is
-    /// assigned, as only an assignment gives principals a newly compiled policy.
+    /// The built-in roles, then the custom roles, by name, each reachable at the path of this subject followed by its name.
+    /// The custom roles are loaded from the authentication database and never saved with this subject; replaced as a
+    /// whole by <see cref="ReplaceRoles"/>.
     /// </summary>
-    [Configuration]
+    [State]
     [InlinePaths]
-    public partial IReadOnlyDictionary<string, Role> Roles { get; set; }
+    public partial IReadOnlyDictionary<string, Role> Roles { get; internal set; }
+
+    /// <summary>
+    /// The users by user name, including the built-in users. Loaded from the authentication database and
+    /// never saved with this subject; replaced as a whole by <see cref="ReplaceUsers"/>.
+    /// </summary>
+    [State]
+    public partial IReadOnlyDictionary<string, User> Users { get; internal set; }
 
     /// <summary>
     /// Why this subject is not used, or null.
@@ -41,38 +50,109 @@ public partial class Authorization : IConfigurable, IIconProvider
 
     public Authorization()
     {
-        Roles = new Dictionary<string, Role>(StringComparer.Ordinal);
+        Roles = CreateRoles([]);
+        Users = new Dictionary<string, User>(StringComparer.Ordinal);
         Status = null;
     }
 
     /// <summary>
-    /// Adds a custom role without rules under <paramref name="name"/>, trimmed, in a new <see cref="Roles"/> dictionary,
-    /// and writes the configuration.
+    /// Replaces the roles with the built-in roles followed by the custom <paramref name="roles"/>, building a
+    /// <see cref="Role"/> per entry, in one assignment. Called by the role store after a committed change; nothing else
+    /// changes the roles.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// The Authorization is not in the graph; the name is empty, cannot name a custom role (see
-    /// <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already; or
-    /// the configuration was not or could not be written, in which case the role stays added.
-    /// </exception>
-    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", Icon = "Add")]
-    public Task AddRoleAsync(string name, [FromServices] RootManager rootManager) => RoleEdits.AddAsync(this, name, rootManager);
+    public void ReplaceRoles(IReadOnlyCollection<AuthorizationRole> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        Roles = CreateRoles(roles);
+    }
+
+    // A custom role with the name of a built-in role, which the role store refuses, never replaces the built-in entry.
+    private static Dictionary<string, Role> CreateRoles(IReadOnlyCollection<AuthorizationRole> customRoles)
+    {
+        var roles = new Dictionary<string, Role>(BuiltInRoles.All.Length + customRoles.Count, StringComparer.Ordinal);
+        foreach (var role in BuiltInRoles.All)
+        {
+            roles[role.Name] = new Role
+            {
+                Includes = [.. role.Includes],
+                Allow = [.. role.Allow],
+                Deny = [.. role.Deny],
+                IsBuiltIn = true,
+                Description = BuiltInRoles.GetDescription(role.Name)
+            };
+        }
+
+        foreach (var role in customRoles)
+        {
+            roles.TryAdd(role.Name, new Role { Includes = [.. role.Includes], Allow = [.. role.Allow], Deny = [.. role.Deny] });
+        }
+
+        return roles;
+    }
 
     /// <summary>
-    /// Replaces <paramref name="role"/> by a new role with the given includes and rules under the same name in a new
-    /// <see cref="Roles"/> dictionary, without writing the configuration.
+    /// Replaces the users with <paramref name="users"/>, building a <see cref="User"/> per entry, in one assignment.
+    /// Called by the user store after a committed change; nothing else changes the users.
     /// </summary>
-    /// <returns>The new role, through which the next change is made.</returns>
+    public void ReplaceUsers(IReadOnlyCollection<UserSnapshot> users)
+    {
+        ArgumentNullException.ThrowIfNull(users);
+
+        var replaced = new Dictionary<string, User>(users.Count, StringComparer.Ordinal);
+        foreach (var user in users)
+        {
+            replaced[user.UserName] = new User
+            {
+                UserName = user.UserName,
+                DisplayName = user.DisplayName,
+                Email = user.Email,
+                Roles = [.. user.Roles],
+                IsLockedOut = user.IsLockedOut,
+                MustChangePassword = user.MustChangePassword,
+                LastLogin = user.LastLogin,
+                IsBuiltIn = user.IsBuiltIn,
+                HasKey = user.HasKey,
+                Warning = User.GetWarning(user)
+            };
+        }
+
+        Users = replaced;
+    }
+
+    /// <summary>
+    /// Adds a custom role without rules under <paramref name="name"/>, trimmed, through the <see cref="IRoleStore"/>.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// This subject does not hold <paramref name="role"/> any more, such as after another edit, a rename, a delete or a
-    /// reload of its file; or the role could not be used with them, such as for an include cycle. Nothing is changed then.
+    /// The Authorization is not in the graph, the name is empty, or the store refused the role, such as for a name that
+    /// cannot name a custom role (see <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already.
     /// </exception>
-    public Role EditRole(
-        Role role,
-        IReadOnlyList<string> includes,
-        IReadOnlyList<PermissionRule> allow,
-        IReadOnlyList<PermissionRule> deny,
-        AuthorizationService authorizationService) =>
-        RoleEdits.Edit(this, role, includes, allow, deny, authorizationService);
+    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", Icon = "Add", RequiresAdministration = true)]
+    public Task AddRoleAsync(string name, [FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
+        RoleEdits.AddAsync(this, name, roleStore, cancellationToken);
+
+    /// <summary>Adds a user holding <paramref name="roles"/> and returns their initial password.</summary>
+    [Operation(Title = "Add User", Description = "Adds a user with an initial password, shown next, with which they sign in once to choose their own. Only the roles you hold can be assigned.", Icon = "PersonAdd", RequiresAdministration = true)]
+    public async Task<OneTimeSecret> AddUserAsync(
+        [FromServices] IUserAdministration administration,
+        string userName,
+        string? email,
+        [OperationParameter(Editor = AuthorizationParameterEditors.RoleNames)] string[] roles,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(administration);
+        ArgumentNullException.ThrowIfNull(roles);
+
+        var result = await administration.AddUserAsync(userName, email, roles, cancellationToken);
+        User.ThrowIfRefused(result);
+        return CreateInitialPasswordSecret(userName.Trim(), result.InitialPassword!);
+    }
+
+    internal static OneTimeSecret CreateInitialPasswordSecret(string userName, string initialPassword) =>
+        new(
+            $"Initial password for {userName}",
+            string.Create(CultureInfo.InvariantCulture,
+                $"Pass this password on to {userName} in a safe way; it is shown only now. They sign in with their user name and this password within {UserChangeResult.InitialPasswordLifetime.TotalHours:0} hours and then must choose their own password."),
+            initialPassword);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

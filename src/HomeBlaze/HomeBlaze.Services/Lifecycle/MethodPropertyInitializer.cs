@@ -103,9 +103,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
         discoveredMethods.Add(method.Name);
 
-        var propertyName = method.Name.EndsWith("Async", StringComparison.Ordinal)
-            ? method.Name[..^5]
-            : method.Name;
+        var propertyName = MethodMetadata.GetPropertyName(method.Name);
 
         if (registeredSubject.TryGetProperty(propertyName)?.GetValue() is MethodMetadata)
         {
@@ -117,9 +115,9 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
         var metadata = new MethodMetadata(subject, method)
         {
-            // A query that implements or overrides an operation requiring confirmation or a user interface runs as that
-            // operation, so it cannot be invoked as a query either.
-            Kind = traits.RequiresConfirmation || traits.RequiresUserInterface ? MethodKind.Operation : kind,
+            // A query that implements or overrides an operation requiring confirmation, administration or a user interface
+            // runs as that operation, so it cannot be invoked as a query either.
+            Kind = traits.RequiresConfirmation || traits.RequiresAdministration || traits.RequiresUserInterface ? MethodKind.Operation : kind,
             PropertyName = propertyName,
             Title = attribute.Title ?? propertyName,
             Description = attribute.Description,
@@ -127,6 +125,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
             Position = attribute.Position,
             Category = traits.Category,
             RequiresConfirmation = traits.RequiresConfirmation,
+            RequiresAdministration = traits.RequiresAdministration,
             RequiresUserInterface = traits.RequiresUserInterface,
             Purpose = GetPurpose(operationAttribute, traits.Parameters),
             IsBrowsable = traits.IsBrowsable,
@@ -142,11 +141,11 @@ public class MethodPropertyInitializer : ILifecycleHandler
             [.. method.GetCustomAttributes<Attribute>()]);
     }
 
-    // The purpose maps to a control without an input dialog, so an operation that takes input has none.
+    // The Delete button runs its operation without an input dialog, so a delete operation that takes input has no purpose.
     private static OperationPurpose GetPurpose(OperationAttribute? attribute, MethodParameter[] parameters) =>
-        attribute is not null && !Array.Exists(parameters, parameter => parameter.RequiresInput)
-            ? attribute.Purpose
-            : OperationPurpose.None;
+        attribute is null ? OperationPurpose.None :
+        attribute.Purpose == OperationPurpose.Delete && Array.Exists(parameters, parameter => parameter.RequiresInput) ? OperationPurpose.None :
+        attribute.Purpose;
 
     private static void AddProvidedMethods(RegisteredSubject registeredSubject)
     {
@@ -178,7 +177,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
     /// The traits of a discovered method of one subject type.
     /// </summary>
     private readonly record struct MethodTraits(
-        string? Category, bool RequiresConfirmation, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
+        string? Category, bool RequiresConfirmation, bool RequiresAdministration, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
 
     /// <summary>The interface maps of a subject type and the traits of its methods, computed once per method.</summary>
     private sealed class SubjectTypeMethods
@@ -213,6 +212,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
             return new MethodTraits(
                 FindCategory(method, isInterfaceMethod, classMethod, implementedMethods),
                 Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresConfirmation),
+                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresAdministration),
                 Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresUserInterface),
                 CreateParameters(method),
                 isBrowsable);
@@ -241,7 +241,9 @@ public class MethodPropertyInitializer : ILifecycleHandler
                 {
                     Name = parameter.Name ?? $"arg{parameter.Position}",
                     Type = parameter.ParameterType,
-                    Unit = operationParameterAttribute?.Unit,
+                    Unit = operationParameterAttribute is { Unit: not StateUnit.Default } ? operationParameterAttribute.Unit : null,
+                    Editor = operationParameterAttribute?.Editor,
+                    InitialValueProperty = operationParameterAttribute?.InitialValueProperty,
                     IsFromServices = parameter.GetCustomAttribute<FromServicesAttribute>() != null,
                     IsRuntimeProvided = parameter.ParameterType == typeof(CancellationToken),
                     IsNullable = isNullable,

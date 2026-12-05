@@ -2,6 +2,7 @@
 @implements ISubjectComponent
 @implements IDisposable
 @using global::HomeBlaze.Components.Dialogs
+@using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Components.Metadata
 @using global::HomeBlaze.Services.Components
 @inject ITimeZoneDisplay TimeZone
@@ -10,6 +11,8 @@
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
 @inject TimeProvider TimeProvider
+@inject IServiceProvider ServiceProvider
+@inject IUserPermissions Permissions
 
 @if (Subject is Automation automation)
 {
@@ -36,7 +39,8 @@
             <div class="d-flex d-sm-none gap-2">
                 <MudTooltip Text="Reset state">
                     <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Variant="Variant.Outlined" aria-label="Reset state"
-                                   OnClick="@(() => ResetAsync(automation))" Style="width: 44px; height: 44px;" data-testid="automation-reset-icon" />
+                                   OnClick="@(() => ResetAsync(automation))" Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
+                                   Style="width: 44px; height: 44px;" data-testid="automation-reset-icon" />
                 </MudTooltip>
                 <MudTooltip Text="Edit">
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Variant="Variant.Outlined" Color="Color.Primary" aria-label="Edit"
@@ -45,6 +49,7 @@
             </div>
             <div class="d-none d-sm-flex gap-2 flex-shrink-0">
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="@(() => ResetAsync(automation))"
+                           Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
                            data-testid="automation-reset">Reset state</MudButton>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(automation))"
                            data-testid="automation-edit">Edit</MudButton>
@@ -89,7 +94,7 @@
 
     private readonly CancellationTokenSource _disposal = new();
     private readonly StateDiagramLayoutCache _layouts = new();
-    private readonly RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
+    private RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
     private RecentRunsResult? _recentRuns;
     // Kept here, as the tabs render only the content of the selected tab.
     private string? _selectedRunRuleName;
@@ -99,6 +104,28 @@
 
     [Parameter] public IInterceptorSubject? Subject { get; set; }
 
+    protected override void OnInitialized()
+    {
+        Permissions.Changed += OnPermissionsChanged;
+    }
+
+    // The runs are filtered by the permissions they were loaded with, so a change of the permissions drops them and the
+    // next render loads them again.
+    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        DropRuns();
+        StateHasChanged();
+    });
+
+    // Drops the runs, the pending reads and their schedule, so that the next render loads the runs at once.
+    private void DropRuns()
+    {
+        _recentRuns = null;
+        _loadedRunsKey = null;
+        _loadVersion++;
+        _reloads = new RunReloadSchedule(ReloadInterval, RetryWindow);
+    }
+
     // The page reads the run counts in its render, so a run or a saved configuration renders it again. The runs are read
     // at most once per interval, and once more after it while the history lags behind the counts, for a limited time after
     // the last change of the counts.
@@ -107,14 +134,16 @@
         if (Subject is Automation && _renderedRunsKey != _loadedRunsKey)
         {
             _loadedRunsKey = _renderedRunsKey;
-            if (_reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
+            var reloads = _reloads;
+            if (reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
             {
-                _ = LoadAfterAsync(delay);
+                _ = LoadAfterAsync(reloads, delay);
             }
         }
     }
 
-    private async Task LoadAfterAsync(TimeSpan delay)
+    // A read of a schedule that a change of the permissions replaced does nothing.
+    private async Task LoadAfterAsync(RunReloadSchedule reloads, TimeSpan delay)
     {
         var cancellationToken = _disposal.Token;
         try
@@ -124,16 +153,16 @@
                 await Task.Delay(delay, TimeProvider, cancellationToken);
             }
 
-            if (Subject is not Automation automation || cancellationToken.IsCancellationRequested)
+            if (!ReferenceEquals(reloads, _reloads) || Subject is not Automation automation || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            _reloads.Start(TimeProvider.GetUtcNow());
+            reloads.Start(TimeProvider.GetUtcNow());
 
             // A load that a newer one superseded leaves the runs alone, so a slow older query cannot replace newer runs.
             var version = ++_loadVersion;
-            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, TimeProvider.GetUtcNow(), cancellationToken);
+            var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, Permissions, TimeProvider.GetUtcNow(), cancellationToken);
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
@@ -142,9 +171,9 @@
             _recentRuns = recentRuns;
             StateHasChanged();
 
-            if (recentRuns.IsBehind && _reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
+            if (recentRuns.IsBehind && reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
             {
-                _ = LoadAfterAsync(retryDelay);
+                _ = LoadAfterAsync(reloads, retryDelay);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -157,15 +186,17 @@
     {
         var status = automation.Status;
         var isRunningRules = automation.IsRunningRules;
-        AutomationRuleTestResult result;
-        try
+        // A getter or a text of a device value that the test reads can throw, which comes back as a failure.
+        var invocation = await Permissions.TryInvokeAsync(rule, nameof(AutomationRule.TestNow), null, ServiceProvider, _disposal.Token);
+        if (invocation.Outcome == PermittedOperationOutcome.Denied)
         {
-            result = rule.TestNow();
+            Snackbar.Add("You may not test this rule.", Severity.Warning);
+            return;
         }
-        catch (Exception exception)
+
+        if (invocation.Result is not AutomationRuleTestResult result)
         {
-            // A getter or a text of a device value that the test reads can throw, which must not end the circuit.
-            Snackbar.Add($"Test now failed: {exception.Message}", Severity.Error);
+            Snackbar.Add($"Test now failed: {invocation.Exception?.Message}", Severity.Error);
             return;
         }
 
@@ -217,11 +248,12 @@
             return;
         }
 
-        try
+        var invocation = await Permissions.TryInvokeAsync(automation, nameof(Automation.ResetState), null, ServiceProvider, _disposal.Token);
+        if (invocation.Outcome == PermittedOperationOutcome.Denied)
         {
-            automation.ResetState();
+            Snackbar.Add("You may not reset the state of this automation.", Severity.Warning);
         }
-        catch (InvalidOperationException exception)
+        else if (invocation.Exception is { } exception)
         {
             Snackbar.Add(exception.Message, Severity.Error);
         }
@@ -232,6 +264,7 @@
 
     public void Dispose()
     {
+        Permissions.Changed -= OnPermissionsChanged;
         _disposal.Cancel();
         _disposal.Dispose();
     }

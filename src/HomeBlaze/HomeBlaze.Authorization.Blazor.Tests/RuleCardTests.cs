@@ -16,8 +16,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenAValidPatternIsEntered_ThenItIsAddedAsAChip()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -33,8 +32,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenAPathIsPicked_ThenItsPatternGoesIntoTheFieldAndTheAddButtonAddsItOnceEdited()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var dialogProvider = Render<MudDialogProvider>();
         var component = RenderEditor(role);
         var field = "[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths'] input";
@@ -42,7 +40,8 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Act: the click waits for the dialog to close.
         var browse = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths'] button[aria-label='Browse Paths']")
             .ClickAsync(new MouseEventArgs());
-        // The dialog renders only after the click handler yields, which a slow runner can delay.
+        // The dialog provider renders the dialog once the click handler yields, which can be after the click returned and
+        // which a slow runner can delay.
         await dialogProvider.WaitForAssertionAsync(
             () => Assert.Single(dialogProvider.FindComponents<SubjectPathPickerDialog>()), TestTimeouts.Default);
         var listsMembers = dialogProvider.FindComponent<SubjectPathPickerDialog>().Instance.ListsPropertiesWithoutState;
@@ -69,8 +68,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenTextIsTypedIntoAFieldWithSuggestionsAndAddIsClicked_ThenItIsAdded()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
 
@@ -85,8 +83,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenThePathFieldIsEmptyOrInvalid_ThenItsAddButtonIsDisabled()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var add = "[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-add']";
         var isDisabledWhenEmpty = component.Find(add).HasAttribute("disabled");
@@ -106,8 +103,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenAnInvalidPatternIsEntered_ThenItsErrorIsShownOnTheFieldAndItIsNotAdded()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -121,30 +117,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public void WhenALoadedPatternIsInvalid_ThenItIsShownAsAnErrorChipAndTheRoleIsInvalid()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["Devices/**", "/Garden"], Actions = [PermissionAction.Read] }];
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
-        Assert.DoesNotContain("mud-chip-color-error", chips[0].ClassName);
-        Assert.Contains("mud-chip-color-error", chips[1].ClassName);
-        var tooltip = Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>());
-        Assert.Equal("Path pattern '/Garden' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", tooltip.Instance.Text);
-        Assert.False(component.Instance.IsValid);
-    }
-
-    [Fact]
     public async Task WhenATagIsNotAMemberTag_ThenItIsRejected()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -152,7 +128,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.Contains(
-            "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, page-text.",
+            "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, administration, page-text.",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-tags"));
     }
@@ -161,8 +137,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenTheTypeFieldIsSearched_ThenItSuggestsTheKnownTypesAndTheTypedText()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var typeInput = component.FindComponents<ChipListInput>().Single(input => input.Instance.TestId == "rule-types");
         var search = typeInput.FindComponent<MudAutocomplete<string>>().Instance.SearchFunc!;
@@ -171,15 +146,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var suggestions = await search("o", CancellationToken.None)!;
 
         // Assert
-        Assert.Equal(["o", nameof(HomeBlaze.Abstractions.IConfigurable), nameof(HomeBlaze.Abstractions.IIconProvider), nameof(HomeBlaze.Abstractions.ITitleProvider), "Role", "TestRoot"], suggestions);
+        Assert.Equal(["o", nameof(HomeBlaze.Abstractions.IIconProvider), nameof(HomeBlaze.Abstractions.ITitleProvider), "Role", "TestRoot"], suggestions);
     }
 
     [Fact]
     public async Task WhenATypeSuggestionIsPicked_ThenItIsAdded()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var typeInput = component.FindComponents<ChipListInput>().Single(input => input.Instance.TestId == "rule-types");
         var autocomplete = typeInput.FindComponent<MudAutocomplete<string>>();
@@ -195,8 +169,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenValidTextIsTypedAndTheFieldLosesFocus_ThenItIsAddedAsAChip()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         var selector = "[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths'] input";
         await component.Find(selector).InputAsync(new ChangeEventArgs { Value = " Devices/** " });
@@ -214,8 +187,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenValidTextIsTypedButNotAdded_ThenSavingIncludesIt()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/*");
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
@@ -234,8 +206,8 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenInvalidTextIsTypedButNotAdded_ThenTheRoleIsInvalidUntilItIsCleared()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
+        var oldAllow = role.Allow;
         var component = RenderEditor(role);
         var validity = new List<bool>();
         component.Instance.IsValidChanged += validity.Add;
@@ -247,7 +219,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.False(component.Instance.IsValid);
-        Assert.Same(role, Graph.GetRole("kitchen"));
+        Assert.Same(oldAllow, role.Allow);
         Assert.Single(component.FindAll("[data-testid='role-edit-tab-allow-error']"));
 
         // Act
@@ -263,8 +235,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenInvalidTextIsTypedIntoADenyRule_ThenOnlyTheDenyTabShowsTheErrorMarkerUntilItIsCleared()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Deny = [new PermissionRule { Actions = [PermissionAction.Write] }];
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Actions = [PermissionAction.Write] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -287,13 +258,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenEverySelectorOfARuleIsEmpty_ThenTheCardWarnsThatItAppliesToEveryMember()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow =
+        var role = Graph.SetRole("kitchen", allow: 
         [
             new PermissionRule { Actions = [PermissionAction.Read] },
             new PermissionRule { Tags = [MemberTags.State], Actions = [PermissionAction.Write] }
-        ];
-        role.Deny = [new PermissionRule { Actions = [PermissionAction.Write] }];
+        ], deny: [new PermissionRule { Actions = [PermissionAction.Write] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -318,12 +287,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenTheOnlySelectorOfARuleIsAPathMatchingEveryMember_ThenTheCardWarnsThatItAppliesToEveryMember(string path)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow =
+        var role = Graph.SetRole("kitchen", allow:
         [
             new PermissionRule { Paths = [path], Actions = [PermissionAction.Read] },
             new PermissionRule { Paths = [path], Tags = [MemberTags.State], Actions = [PermissionAction.Write] }
-        ];
+        ]);
 
         // Act
         var component = RenderEditor(role);
@@ -337,8 +305,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenADenyPathNamesAPropertyHoldingASubject_ThenTheCardHintsThatItMatchesOnlyThatMember()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Deny = [new PermissionRule { Paths = ["Devices/Child", "Devices/Temperature", "Devices/*"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["Devices/Child", "Devices/Temperature", "Devices/*"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -350,12 +317,28 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Contains("mud-alert-text-warning", hint.ClassName);
     }
 
-    [Fact]
-    public void WhenAnAllowPathNamesAPropertyHoldingASubject_ThenTheCardHasNoHint()
+    [Theory]
+    [InlineData("deny", "Devices/Child/**")] // ends in a wildcard
+    [InlineData("deny", "Devices/Temperature")] // a value, below which is nothing
+    [InlineData("deny", "Devices")] // an entry, which the path warning covers
+    [InlineData("deny", "Devices/*/Child")] // an interior wildcard, matching several members
+    [InlineData("deny", "Devices/**/Child")] // an interior wildcard of any depth
+    [InlineData("deny", "Devices/Kitchn")] // a path that names nothing
+    [InlineData("deny", "Devices/Child/Start")] // a method
+    [InlineData("allow", "Devices/Child")] // an allow rule
+    public void WhenAPathHasNothingBelowItLeftOut_ThenTheCardHasNoHint(string section, string path)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["Devices/Child"], Actions = [PermissionAction.Read] }];
+        Role role;
+        var rules = new List<PermissionRule> { new() { Paths = [path], Actions = [PermissionAction.Read] } };
+        if (section == "deny")
+        {
+            role = Graph.SetRole("kitchen", deny: rules);
+        }
+        else
+        {
+            role = Graph.SetRole("kitchen", allow: rules);
+        }
 
         // Act
         var component = RenderEditor(role);
@@ -368,8 +351,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenATypedPathNamesAnEntry_ThenTheFieldWarnsAndTheAddedChipIsAWarningThatKeepsTheRoleValid()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -386,43 +368,40 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenALoadedSelectorListsAValueTwice_ThenTheLaterOneIsAnErrorChipUntilItIsRemoved()
+    public async Task WhenATypedPathCoversTheEntry_ThenTheFieldDoesNotWarn()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Tags = ["state", "STATE"], Actions = [PermissionAction.Read] }];
-
-        // Act
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
+        // Act
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**");
+
         // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
-        Assert.Equal(2, chips.Count);
-        Assert.DoesNotContain("mud-chip-color-error", chips[0].ClassName);
-        Assert.Contains("mud-chip-color-error", chips[1].ClassName);
-        var tagChips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags-chip']");
-        Assert.Contains("mud-chip-color-error", tagChips[1].ClassName);
-        Assert.All(component.FindComponent<RuleCard>().FindComponents<MudTooltip>(), tooltip => Assert.Equal("Listed twice.", tooltip.Instance.Text));
-        Assert.False(component.Instance.IsValid);
+        Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
+    }
+
+    [Fact]
+    public async Task WhenALoadedSelectorListsAValueTwice_ThenRemovingOneKeepsTheOther()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
 
         // Act
         await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-paths", 1);
-        await RemoveChipAsync(component, "role-edit-allow-rule-0", "rule-tags", 1);
 
         // Assert
         Assert.Equal(["**/TurnOn"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
-        Assert.Equal(["state"], component.Instance.GetEditedRole().Allow[0].Tags.ToArray());
-        Assert.True(component.Instance.IsValid);
     }
 
     [Theory]
     [InlineData("rule-types", "ILight, ISwitch", new[] { "ILight", "ISwitch" })]
-    [InlineData("rule-tags", "state, Secret", new[] { "state", "Secret" })]
+    [InlineData("rule-tags", "state, STATE, Secret", new[] { "state", "Secret" })]
     public async Task WhenTextWithCommasIsEntered_ThenEachPartIsAddedAsAChip(string input, string text, string[] expectedChips)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -437,8 +416,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenTextWithCommasHasAnInvalidPart_ThenNothingIsAddedAndThePartsErrorIsShown()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -455,8 +433,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenAPathWithACommaIsEntered_ThenItIsAddedAsOneChip()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -471,8 +448,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenPathsSeparatedByACommaAreTyped_ThenTheFieldWarnsToAddEachPathOnItsOwn()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -488,8 +464,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenPathsSeparatedByACommaAndASpaceAreEntered_ThenTheErrorSaysToAddEachPathOnItsOwn()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -506,8 +481,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenAPathWithACommaInANameIsTyped_ThenTheFieldDoesNotWarn()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -521,19 +495,17 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenALoadedPathHasAComma_ThenItIsValidAndSaved()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
+        Role role;
         var rule = new PermissionRule { Paths = ["Devices/Living room, left/**"], Actions = [PermissionAction.Read] };
-        role.Allow = [rule];
+        role = Graph.SetRole("kitchen", allow: [rule]);
         var component = RenderEditor(role);
 
         // Act: saving throws for an invalid role.
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        var chip = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-chip']");
-        Assert.DoesNotContain("mud-chip-color-error", chip.ClassName);
-        Assert.NotSame(role, Graph.GetRole("kitchen"));
-        Assert.Equal([rule], Graph.GetRole("kitchen").Allow);
+        Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
+        Assert.Equal([rule], role.Allow);
     }
 
     [Theory]
@@ -542,8 +514,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public async Task WhenANameWithWhitespaceIsEntered_ThenItIsRejected(string input, string text, string expectedError)
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -555,40 +526,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.False(component.Instance.IsValid);
     }
 
-    [Theory]
-    [InlineData("Types", "ILight,ISwitch", "Contains a comma, which separates values; remove it and add each part on its own.")]
-    [InlineData("Types", "I Light", "A type name contains no whitespace.")]
-    [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]
-    [InlineData("Tags", "state ", "Has leading or trailing whitespace.")]
-    public void WhenALoadedValueWouldBeRejected_ThenItIsAnErrorChipAndTheRoleIsInvalid(string selector, string value, string expectedError)
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        var rule = new PermissionRule { Actions = [PermissionAction.Read] };
-        role.Allow = [selector switch
-        {
-            "Types" => rule with { Types = [value] },
-            "Paths" => rule with { Paths = [value] },
-            _ => rule with { Tags = [value] }
-        }];
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chip = component.Find($"[data-testid='role-edit-allow-rule-0'] [data-testid='rule-{selector.ToLowerInvariant()}-chip']");
-        Assert.Contains("mud-chip-color-error", chip.ClassName);
-        var tooltip = Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>());
-        Assert.Equal(expectedError, tooltip.Instance.Text);
-        Assert.False(component.Instance.IsValid);
-    }
-
     [Fact]
     public void WhenATypeIsNotKnown_ThenItsChipWarnsWithoutMakingTheRoleInvalid()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "HomeBlaze.Authorization.Role", "Testroot"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "HomeBlaze.Authorization.Role", "Testroot"], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -607,8 +549,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenARuleCardIsShown_ThenItHasAFieldPerSelectorAndTheTypesSayTheyAreCaseSensitive()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -623,8 +564,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenARuleCardIsShown_ThenThePathsFieldGivesMemberPathExamplesAndEachTabSaysOnceHowToAdd()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -646,9 +586,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenRulesAreShown_ThenEachRemoveButtonNamesItsRule()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }, new PermissionRule { Actions = [PermissionAction.Write] }];
-        role.Deny = [new PermissionRule { Actions = [PermissionAction.Write] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }, new PermissionRule { Actions = [PermissionAction.Write] }], deny: [new PermissionRule { Actions = [PermissionAction.Write] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -657,47 +595,5 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Equal(
             ["Remove allow rule 1", "Remove allow rule 2", "Remove deny rule 1"],
             component.FindAll("[data-testid='rule-remove']").Select(button => button.GetAttribute("aria-label")));
-    }
-
-    [Fact]
-    public async Task WhenALoadedRuleHasAnUnknownAction_ThenItIsAnErrorChipAndTheRoleIsInvalidUntilItIsRemoved()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read, new PermissionAction("run")] }];
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var card = component.FindComponent<RuleCard>();
-        var chip = Assert.Single(card.FindComponents<MudChip<string>>());
-        Assert.Equal("run", chip.Find(".mud-chip-content").TextContent.Trim());
-        Assert.Contains("mud-chip-color-error", chip.Find(".mud-chip").ClassName);
-        Assert.Equal("Unknown action", Assert.Single(card.FindComponents<MudTooltip>()).Instance.Text);
-        Assert.False(component.Instance.IsValid);
-
-        // Act
-        await chip.Find(".mud-chip-close-button").ClickAsync(new MouseEventArgs());
-
-        // Assert
-        Assert.Equal([PermissionAction.Read], component.Instance.GetEditedRole().Allow[0].Actions.ToArray());
-        Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public void WhenLoadedTagsAreInAnotherCase_ThenTheyAreValid()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Tags = ["STATE", "Secret"], Actions = [PermissionAction.Read] }];
-
-        // Act
-        var component = RenderEditor(role);
-
-        // Assert
-        var chips = component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags-chip']");
-        Assert.All(chips, chip => Assert.DoesNotContain("mud-chip-color-error", chip.ClassName));
-        Assert.True(component.Instance.IsValid);
     }
 }

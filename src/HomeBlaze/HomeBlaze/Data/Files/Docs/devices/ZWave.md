@@ -129,7 +129,7 @@ Once the stick assigned a number to the device, the hub deletes the saved name, 
 
 **Battery devices** stay awake only for a short time after they were added. If such a device falls asleep too early, its `InterviewMessage` says so: wake it, usually by pressing its button, and the interview continues.
 
-Automations and agents that are allowed to use the hub's operations can start pairing. They can't start a removal, because it needs a confirmation.
+**Start Pairing** and **Start Removing Device** require administration, so only a full administrator starts them, and agents and `/mcp` clients can't. Automations can't start a removal, because it needs a confirmation.
 
 ### Removing a Device
 
@@ -193,7 +193,7 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
-**Remove Failed Device** removes a device that is lost or broken after a confirmation, see [Removing a Failed Device](#removing-a-failed-device).
+**Remove Failed Device** removes a device that is lost or broken after a confirmation, see [Removing a Failed Device](#removing-a-failed-device). It, **Set Configuration Parameter** and the edit dialog require administration, so only a full administrator uses them.
 
 The operations are in the pane of the device in the subject browser, and are available while the stick is connected. The edit dialog of a device has three tabs:
 

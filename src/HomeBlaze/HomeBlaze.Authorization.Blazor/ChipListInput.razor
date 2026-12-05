@@ -46,21 +46,12 @@
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="@($"{TestId}-any")">any</MudText>
         }
-        @* Not keyed by value, as a value from the file can be listed twice; the chips are matched by position. *@
+        @* Not keyed by value, as a stored value can be listed twice; the chips are matched by position. *@
         @for (var index = 0; index < Values.Count; index++)
         {
             var position = index;
             var value = Values[position];
-            if (GetValueError(Values, position, Validator, Comparer, SplitsAtCommas) is { } error)
-            {
-                <MudTooltip Text="@error">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
-            }
-            else if (Warning?.Invoke(value) is { } warning)
+            if (Warning?.Invoke(value) is { } warning)
             {
                 <MudTooltip Text="@warning">
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber"
@@ -120,23 +111,19 @@
     [Parameter]
     public IReadOnlyList<string>? Suggestions { get; set; }
 
-    /// <summary>
-    /// Gets why a text is invalid, or null. An invalid text is not added; an invalid value, or one listed twice, shows as a
-    /// red chip.
-    /// </summary>
+    /// <summary>Gets why a text is invalid, or null. An invalid text is not added.</summary>
     [Parameter]
     public Func<string, string?>? Validator { get; set; }
 
     /// <summary>
-    /// Gets why a valid value may be wrong, or null; such a value shows as a yellow chip and is still valid. In a plain
+    /// Gets why a value may be wrong, or null; such a value shows as a yellow chip and is still valid. In a plain
     /// text field, such typed text shows the warning below the field.
     /// </summary>
     [Parameter]
     public Func<string, string?>? Warning { get; set; }
 
     /// <summary>
-    /// Whether typed text is split at commas into several values, and a value with a comma is invalid; true by default.
-    /// When false, the whole text is one value.
+    /// Whether typed text is split at commas into several values; true by default. When false, the whole text is one value.
     /// </summary>
     [Parameter]
     public bool SplitsAtCommas { get; set; } = true;
@@ -164,53 +151,6 @@
     /// Gets whether the field holds text that the validator rejects, which is neither added nor dropped.
     /// </summary>
     internal bool HasInvalidText => _error is not null;
-
-    /// <summary>
-    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared with
-    /// <paramref name="comparer"/>, it holds a comma while <paramref name="splitsAtCommas"/>, it has leading or trailing
-    /// whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
-    /// </summary>
-    internal static string? GetValueError(
-        IReadOnlyList<string> values, int index, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
-    {
-        var value = values[index];
-        for (var other = 0; other < index; other++)
-        {
-            if (comparer.Equals(values[other], value))
-            {
-                return "Listed twice.";
-            }
-        }
-
-        if (splitsAtCommas && value.Contains(','))
-        {
-            return "Contains a comma, which separates values; remove it and add each part on its own.";
-        }
-
-        if (value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1])))
-        {
-            return "Has leading or trailing whitespace.";
-        }
-
-        return validator?.Invoke(value);
-    }
-
-    /// <summary>
-    /// Gets whether no value is invalid, see <see cref="GetValueError"/>.
-    /// </summary>
-    internal static bool AreValid(
-        IReadOnlyList<string> values, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
-    {
-        for (var index = 0; index < values.Count; index++)
-        {
-            if (GetValueError(values, index, validator, comparer, splitsAtCommas) is not null)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     private bool IsAddDisabled => string.IsNullOrWhiteSpace(_text) || _error is not null;
 

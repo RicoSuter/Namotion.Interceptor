@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(HueBridge))]
 @implements ISubjectEditComponent
+@inject IUserPermissions Permissions
 
 <MudForm>
     <MudTextField @bind-Value="_bridgeId" @bind-Value:after="OnFieldChanged"
@@ -15,10 +16,11 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_appKey" @bind-Value:after="OnFieldChanged"
-                  Label="App Key"
-                  Required="true"
+                  Label="@(_hasAppKey ? "App Key (leave empty to keep the current one)" : "App Key")"
+                  Required="@(!_hasAppKey)"
                   RequiredError="App Key is required"
                   InputType="InputType.Password"
+                  UserAttributes="_appKeyAttributes"
                   Immediate="true"
                   Class="mt-4" />
 
@@ -40,9 +42,9 @@
             @(BridgeSubject?.IsConnected == true ? "Connected" : "Disconnected")
         </MudChip>
     </MudStack>
-    <MudText Class="mt-1">Lights: @(BridgeSubject?.Lights?.Count ?? 0)</MudText>
-    <MudText>Rooms: @(BridgeSubject?.Rooms?.Count ?? 0)</MudText>
-    <MudText>Zones: @(BridgeSubject?.Zones?.Count ?? 0)</MudText>
+    <MudText Class="mt-1">Lights: @CountShown(BridgeSubject?.Lights?.Values)</MudText>
+    <MudText>Rooms: @CountShown(BridgeSubject?.Rooms?.Values)</MudText>
+    <MudText>Zones: @CountShown(BridgeSubject?.Zones?.Values)</MudText>
 </MudForm>
 
 @code {
@@ -52,34 +54,43 @@
     [Parameter]
     public bool IsCreating { get; set; }
 
+    // A light or group the roles hide is not counted.
+    private int CountShown(IEnumerable<IInterceptorSubject>? subjects) =>
+        subjects?.Count(subject => Permissions.CanShow(subject)) ?? 0;
+
     private HueBridge? BridgeSubject => Subject as HueBridge;
 
     private string? _bridgeId;
     private string? _hostAddress;
     private string? _appKey;
+    private bool _hasAppKey;
     private int _pollingIntervalSeconds = HueBridge.DefaultPollingIntervalSeconds;
     private int _retryIntervalSeconds = HueBridge.DefaultRetryIntervalSeconds;
 
     private string? _originalBridgeId;
     private string? _originalHostAddress;
-    private string? _originalAppKey;
     private int _originalPollingIntervalSeconds = HueBridge.DefaultPollingIntervalSeconds;
     private int _originalRetryIntervalSeconds = HueBridge.DefaultRetryIntervalSeconds;
+
+    // Keeps the browser from autofilling a stored password into the App Key.
+    private readonly Dictionary<string, object?> _appKeyAttributes = new() { ["autocomplete"] = "new-password" };
 
     private string? NormalizedHostAddress => string.IsNullOrWhiteSpace(_hostAddress) ? null : _hostAddress.Trim();
 
     private string? HostAddressError => HueBridge.ValidateHostAddress(_hostAddress);
 
-    public bool IsValid => !string.IsNullOrWhiteSpace(_appKey) &&
+    public bool IsValid => (_hasAppKey || IsAppKeyChanged) &&
                            HostAddressError is null &&
                            _pollingIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds;
 
     public bool IsDirty => _bridgeId != _originalBridgeId ||
                            NormalizedHostAddress != _originalHostAddress ||
-                           _appKey != _originalAppKey ||
+                           IsAppKeyChanged ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    private bool IsAppKeyChanged => !string.IsNullOrWhiteSpace(_appKey);
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -90,14 +101,13 @@
         {
             _bridgeId = BridgeSubject.BridgeId;
             _hostAddress = BridgeSubject.HostAddress;
-            _appKey = BridgeSubject.AppKey;
+            _hasAppKey = !string.IsNullOrWhiteSpace(BridgeSubject.AppKey);
             _pollingIntervalSeconds = LoadInterval(BridgeSubject.PollingInterval, HueBridge.DefaultPollingIntervalSeconds);
             _retryIntervalSeconds = LoadInterval(BridgeSubject.RetryInterval, HueBridge.DefaultRetryIntervalSeconds);
         }
 
         _originalBridgeId = _bridgeId;
         _originalHostAddress = NormalizedHostAddress;
-        _originalAppKey = _appKey;
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         _originalRetryIntervalSeconds = _retryIntervalSeconds;
     }
@@ -118,13 +128,19 @@
             _hostAddress = NormalizedHostAddress;
             BridgeSubject.BridgeId = _bridgeId;
             BridgeSubject.HostAddress = _hostAddress;
-            BridgeSubject.AppKey = _appKey;
+            if (IsAppKeyChanged)
+            {
+                BridgeSubject.AppKey = _appKey;
+                _hasAppKey = true;
+            }
+
+            // Emptied also when only spaces were typed, which change nothing.
+            _appKey = null;
             BridgeSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             BridgeSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
 
             _originalBridgeId = _bridgeId;
             _originalHostAddress = _hostAddress;
-            _originalAppKey = _appKey;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
 

@@ -17,23 +17,20 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
 {
     private readonly Lazy<(HashSet<Type> Concrete, HashSet<Type> Interfaces)> _typeCache;
     private readonly McpServerConfiguration _configuration;
-    private readonly bool _isReadOnly;
     private readonly Func<IInterceptorSubject, string?>? _getPageUrl;
 
     /// <param name="typeProviders">The providers of the types named in <c>$type</c> and <c>$interfaces</c>.</param>
     /// <param name="configuration">The configuration whose access policy decides which methods <c>$methods</c> lists and
     /// whether <c>$title</c> and <c>$icon</c> are given, when they are registered members: only those it allows to read.</param>
-    /// <param name="isReadOnly">Whether <c>$methods</c> leaves out operations.</param>
     /// <param name="getPageUrl">Gets the address of the page of a subject, such as <c>/pages/House/Haus.md</c>, or null
     /// for a subject without a page of its own; null for no addresses.</param>
     public HomeBlazeMcpSubjectEnricher(
         IEnumerable<IMcpTypeProvider> typeProviders,
         McpServerConfiguration configuration,
-        bool isReadOnly,
         Func<IInterceptorSubject, string?>? getPageUrl = null)
     {
+        ArgumentNullException.ThrowIfNull(configuration);
         _configuration = configuration;
-        _isReadOnly = isReadOnly;
         _getPageUrl = getPageUrl;
         _typeCache = new Lazy<(HashSet<Type>, HashSet<Type>)>(() =>
         {
@@ -118,8 +115,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
             metadata["$interfaces"] = interfaces;
         }
 
-        var methods = ToolMethods.Get(subject)
-            .Where(method => (!_isReadOnly || method.Kind == MethodKind.Query) && IsReadable(subject, method))
+        var methods = McpMethodInvoker.GetReadableMethods(subject, _configuration)
             .Select(method => method.PropertyName)
             .ToArray();
 
@@ -143,9 +139,6 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
             metadata["$icon"] = iconProvider.IconName;
         }
     }
-
-    private bool IsReadable(RegisteredSubject subject, MethodMetadata method)
-        => subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read);
 
     // A title or icon that is a registered member, such as a derived title, is shown only when the policy allows to read it.
     private bool IsReadable(RegisteredSubject subject, string memberName)

@@ -41,7 +41,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        PageText = 1 << 9
+        Administration = 1 << 9,
+        PageText = 1 << 10
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -149,7 +150,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         }
 
         var kind = IsPageText(member) ? Markers.PageText : Markers.Operation;
-        return method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        var markers = method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        return method.RequiresAdministration ? markers | Markers.Administration : markers;
     }
 
     // The attributes of the method are the reflection attributes of the member that holds it.

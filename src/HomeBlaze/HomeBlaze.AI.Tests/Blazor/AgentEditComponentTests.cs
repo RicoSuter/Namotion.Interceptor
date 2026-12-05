@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Xunit;
@@ -118,21 +119,36 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
     }
 
+    [Fact]
+    public async Task WhenAnAgentIsCreated_ThenTheFormIsEnabledAndSavingWritesItsSettings()
+    {
+        // Arrange: a new agent is not part of the graph yet, so it is not registered.
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
+        var component = RenderEditComponent(agent, isCreating: true);
+        var nameField = component.FindComponents<MudTextField<string>>()[0];
+
+        // Act
+        await component.InvokeAsync(() => nameField.Instance.ValueChanged.InvokeAsync("Watcher"));
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(component.FindComponent<MudForm>().Instance.Disabled);
+        Assert.Equal("Watcher", agent.Name);
+    }
+
     private static AgentTestRoot CreateRootWithUnusableRole()
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var authorization = new Authorization.Authorization();
+        authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen/lights" }]);
         return new AgentTestRoot(context)
         {
-            Children = new Dictionary<string, IInterceptorSubject>
-            {
-                ["Authorization"] = new Authorization.Authorization
-                {
-                    Roles = new Dictionary<string, Role> { ["kitchen/lights"] = new() }
-                }
-            }
+            Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = authorization }
         };
     }
 
-    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgent agent) =>
-        Render<AgentEditComponent>(parameters => parameters.Add(component => component.Subject, agent));
+    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgent agent, bool isCreating = false) =>
+        Render<AgentEditComponent>(parameters => parameters
+            .Add(component => component.Subject, agent)
+            .Add(component => component.IsCreating, isCreating));
 }

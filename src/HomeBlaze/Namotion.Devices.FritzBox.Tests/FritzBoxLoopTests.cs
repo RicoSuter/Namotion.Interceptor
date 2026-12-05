@@ -508,69 +508,22 @@ public class FritzBoxLoopTests
     [Theory]
     [InlineData(nameof(FritzBoxClient.BlockInternetAccessAsync))]
     [InlineData(nameof(FritzBoxClient.AllowInternetAccessAsync))]
-    public void WhenTheInternetAccessOfAClientIsChanged_ThenItRequiresConfirmation(string methodName)
+    public void WhenTheInternetAccessOfAClientIsChanged_ThenItRequiresConfirmationAndAdministration(string methodName)
     {
         // Act
         var attribute = typeof(FritzBoxClient).GetMethod(methodName)!.GetCustomAttribute<OperationAttribute>();
 
         // Assert
-        Assert.True(attribute?.RequiresConfirmation);
-    }
-
-    [Theory]
-    [InlineData(nameof(FritzBoxClient.BlockInternetAccessAsync), nameof(FritzBoxClient.BlockInternetAccess_IsEnabled))]
-    [InlineData(nameof(FritzBoxClient.AllowInternetAccessAsync), nameof(FritzBoxClient.AllowInternetAccess_IsEnabled))]
-    public void WhenAnInternetAccessOperationIsRegistered_ThenItsEnabledFlagNamesIt(string methodName, string flagName)
-    {
-        // Arrange
-        var operationName = methodName[..^"Async".Length];
-
-        // Act
-        var attribute = typeof(FritzBoxClient).GetProperty(flagName)!.GetCustomAttribute<PropertyAttributeAttribute>();
-
-        // Assert
         Assert.NotNull(attribute);
-        Assert.Equal(operationName, attribute.PropertyName);
-        Assert.Equal(KnownAttributes.IsEnabled, attribute.AttributeName);
-    }
-
-    [Fact]
-    public void WhenARouterIsCreated_ThenInternetAccessControlIsAvailableOnlyInDebugBuilds()
-    {
-        // Act
-        using var router = new FritzBox(NullLogger<FritzBox>.Instance);
-
-        // Assert
-#if DEBUG
-        Assert.True(router.IsInternetAccessControlAvailable);
-#else
-        Assert.False(router.IsInternetAccessControlAvailable);
-#endif
-    }
-
-    [Fact]
-    public async Task WhenInternetAccessControlIsUnavailable_ThenTheOperationsAreDisabledAndBlockingSendsNothing()
-    {
-        // Arrange
-        await using var fake = await FakeFritzBox.StartAsync();
-        var router = CreateRouter(fake, isInternetAccessControlAvailable: false);
-        await using var running = await RunAsync(router);
-        var laptop = await WaitForClientAsync(router, Snapshots.Laptop);
-
-        // Act & Assert
-        Assert.False(laptop.BlockInternetAccess_IsEnabled);
-        Assert.False(laptop.AllowInternetAccess_IsEnabled);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => laptop.BlockInternetAccessAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => laptop.AllowInternetAccessAsync(CancellationToken.None));
-        Assert.DoesNotContain("GetSpecificHostEntry", fake.Actions);
-        Assert.DoesNotContain("DisallowWANAccessByIP", fake.Actions);
+        Assert.True(attribute.RequiresConfirmation);
+        Assert.True(attribute.RequiresAdministration);
     }
 
     [Fact]
     public async Task WhenTheInternetAccessIsBlockedWithoutAConnection_ThenItThrows()
     {
         // Arrange
-        using var router = new FritzBox(NullLogger<FritzBox>.Instance) { IsInternetAccessControlAvailable = true };
+        using var router = new FritzBox(NullLogger<FritzBox>.Instance);
         var client = new FritzBoxClient(router, Snapshots.Laptop);
         client.Update(new HostEntry(Snapshots.Laptop, "192.168.178.20", true, "laptop", "802.11", 0, 144, false), null, null);
 
@@ -711,7 +664,7 @@ public class FritzBoxLoopTests
     }
 
     private static FritzBox CreateRouter(
-        FakeFritzBox fake, string? password = null, string? pin = null, ILogger<FritzBox>? logger = null, bool isInternetAccessControlAvailable = true) =>
+        FakeFritzBox fake, string? password = null, string? pin = null, ILogger<FritzBox>? logger = null) =>
         new(logger ?? NullLogger<FritzBox>.Instance)
         {
             HostAddress = "127.0.0.1",
@@ -721,8 +674,7 @@ public class FritzBoxLoopTests
             DescriptionPort = fake.HttpPort,
             MinimumInterval = TimeSpan.FromMilliseconds(50),
             PollingInterval = TimeSpan.FromMilliseconds(100),
-            RetryInterval = TimeSpan.FromMilliseconds(100),
-            IsInternetAccessControlAvailable = isInternetAccessControlAvailable
+            RetryInterval = TimeSpan.FromMilliseconds(100)
         };
 
     /// <summary>

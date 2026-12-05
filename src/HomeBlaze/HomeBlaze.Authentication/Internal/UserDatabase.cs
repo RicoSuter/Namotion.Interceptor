@@ -1,0 +1,233 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace HomeBlaze.Authentication.Internal;
+
+/// <summary>
+/// Reads and writes the users of the authentication database with Identity's scoped <see cref="UserManager{TUser}"/>,
+/// in a scope per call. A write runs in one transaction and an error rolls all of it back.
+/// </summary>
+internal static class UserDatabase
+{
+    /// <summary>Reads every user with the names of their roles, and the stored hash of the key of the built-in user <see cref="NameRules.McpUserName"/>.</summary>
+    public static async Task<UserState> LoadAsync(IServiceScopeFactory scopeFactory, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        var users = await context.Users.AsNoTracking().ToListAsync(cancellationToken);
+        var userRoles = await context.UserRoles.AsNoTracking()
+            .Join(context.Roles, userRole => userRole.RoleId, role => role.Id, (userRole, role) => new { userRole.UserId, role.Name })
+            .ToListAsync(cancellationToken);
+
+        var rolesByUser = userRoles
+            .Where(userRole => userRole.Name is not null)
+            .GroupBy(userRole => userRole.UserId)
+            .ToDictionary(group => group.Key, group => group.Select(userRole => userRole.Name!).Order(StringComparer.Ordinal).ToArray());
+
+        var entries = users
+            .Where(user => user.UserName is not null)
+            .Select(user => UserEntry.From(user, Array.AsReadOnly(rolesByUser.GetValueOrDefault(user.Id) ?? [])))
+            .ToList();
+
+        var mcpUserId = entries.FirstOrDefault(UserEntry.IsMcpUser)?.Id;
+        var mcpKeyHash = mcpUserId is null
+            ? null
+            : await context.UserTokens.AsNoTracking()
+                .Where(token => token.UserId == mcpUserId && token.LoginProvider == McpClientKey.TokenLoginProvider && token.Name == McpClientKey.TokenName)
+                .Select(token => token.Value)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        return new UserState(entries, mcpKeyHash);
+    }
+
+    /// <summary>
+    /// Gets <paramref name="user"/> as stored, with the roles it holds, after storing <paramref name="signInTime"/> as the
+    /// last sign-in when it is not null; a refused write is logged.
+    /// </summary>
+    /// <returns>The refreshed user, or null when the user no longer exists.</returns>
+    public static async Task<UserEntry?> RefreshUserAsync(
+        IServiceScopeFactory scopeFactory, UserEntry user, DateTimeOffset? signInTime, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await userManager.FindByIdAsync(user.Id) is not { } stored)
+        {
+            return null;
+        }
+
+        if (signInTime is not null)
+        {
+            var lastLogin = stored.LastLogin;
+            stored.LastLogin = signInTime;
+            if (IdentityStorage.GetError(await userManager.UpdateAsync(stored)) is { } error)
+            {
+                userManager.Logger.LogWarning("Could not store the last sign-in of user {UserId}: {Error}", user.Id, error);
+                stored.LastLogin = lastLogin;
+            }
+        }
+
+        return UserEntry.From(stored, user.Roles);
+    }
+
+    /// <summary>Adds a user holding <paramref name="roles"/>, which are normalized, with an initial password.</summary>
+    /// <returns>The user as written and their initial password, or why the database refused it.</returns>
+    public static Task<CommitResult> AddUserAsync(
+        IServiceScopeFactory scopeFactory, string userName, string? email, ReadOnlyCollection<string> roles, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        var user = new ApplicationUser { UserName = userName, Email = email };
+        var password = PrepareInitialPassword(user, timeProvider);
+        return CommitAsync(scopeFactory, async userManager =>
+        {
+            var error = IdentityStorage.GetError(await userManager.CreateAsync(user, password));
+            if (error is null && roles.Count > 0)
+            {
+                error = IdentityStorage.GetError(await userManager.AddToRolesAsync(user, roles));
+            }
+
+            return error is null ? new CommitResult(null, password, User: UserEntry.From(user, roles)) : new CommitResult(error);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies <paramref name="change"/> to <paramref name="target"/>. A reset, lock or unlock updates their security
+    /// stamp, which ends their sessions.
+    /// </summary>
+    /// <returns>
+    /// The user as written, null for a removal, and the initial password of a reset, or why the database refused the change.
+    /// </returns>
+    public static Task<CommitResult> ChangeUserAsync(
+        IServiceScopeFactory scopeFactory, UserEntry target, UserChange change, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+        CommitAsync(scopeFactory, async userManager =>
+        {
+            if (await userManager.FindByIdAsync(target.Id) is not { } user)
+            {
+                return new CommitResult("The user no longer exists.");
+            }
+
+            var roles = change.Roles ?? target.Roles;
+            var result = await ApplyAsync(userManager, user, change, roles, timeProvider);
+            return result.Error is not null || change.Action == UserAction.Remove ? result : result with { User = UserEntry.From(user, roles) };
+        }, cancellationToken);
+
+    /// <summary>Creates the key of the built-in user with <paramref name="userId"/>, replacing an earlier one, or removes it.</summary>
+    /// <returns>The created key, or why the database refused the change.</returns>
+    public static Task<CommitResult> SetMcpKeyAsync(IServiceScopeFactory scopeFactory, string userId, bool create, CancellationToken cancellationToken) =>
+        CommitAsync(scopeFactory, async userManager =>
+        {
+            if (await userManager.FindByIdAsync(userId) is not { } user)
+            {
+                return new CommitResult("The user no longer exists.");
+            }
+
+            var (key, error) = create ? await McpClientKey.CreateAsync(userManager, user) : (null, await McpClientKey.RevokeAsync(userManager, user));
+            return error is null ? new CommitResult(null, McpKey: key) : new CommitResult($"The key could not be stored: {error}");
+        }, cancellationToken);
+
+    private static async Task<CommitResult> ApplyAsync(
+        UserManager<ApplicationUser> userManager, ApplicationUser user, UserChange change, IReadOnlyCollection<string> roles, TimeProvider timeProvider) =>
+        change.Action switch
+        {
+            UserAction.Remove => new CommitResult(IdentityStorage.GetError(await userManager.DeleteAsync(user))),
+            UserAction.Reset => await ResetPasswordAsync(userManager, user, timeProvider),
+            UserAction.Lock => new CommitResult(await SetLockedAsync(userManager, user, true)),
+            UserAction.Unlock => new CommitResult(await SetLockedAsync(userManager, user, false)),
+            UserAction.SetDisplayName => new CommitResult(await SetDisplayNameAsync(userManager, user, change.DisplayName)),
+            _ => new CommitResult(await SetRolesAsync(userManager, user, roles))
+        };
+
+    private static async Task<CommitResult> CommitAsync(
+        IServiceScopeFactory scopeFactory, Func<UserManager<ApplicationUser>, Task<CommitResult>> steps, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var result = await steps(userManager);
+        if (result.Error is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
+    }
+
+    private static async Task<CommitResult> ResetPasswordAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, TimeProvider timeProvider)
+    {
+        user.AllowsEmptyPassword = false;
+        var password = PrepareInitialPassword(user, timeProvider);
+        // Replaced in one save, which renews the security stamp and so ends the sessions of the user: Identity adds a
+        // password only to a user without one.
+        user.PasswordHash = null;
+        var error = IdentityStorage.GetError(await userManager.AddPasswordAsync(user, password));
+        return error is null ? new CommitResult(null, password) : new CommitResult($"The initial password could not be stored: {error}");
+    }
+
+    // Creates a random initial password for the user, which expires and must be changed, without storing it.
+    private static string PrepareInitialPassword(ApplicationUser user, TimeProvider timeProvider)
+    {
+        user.InitialPasswordExpiry = timeProvider.GetUtcNow().Add(UserChangeResult.InitialPasswordLifetime);
+        return RandomNumberGenerator.GetHexString(20, lowercase: true);
+    }
+
+    private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
+    {
+        if (!await userManager.GetLockoutEnabledAsync(user) && IdentityStorage.GetError(await userManager.SetLockoutEnabledAsync(user, true)) is { } enableError)
+        {
+            return enableError;
+        }
+
+        var error = IdentityStorage.GetError(await userManager.SetLockoutEndDateAsync(user, isLocked ? ApplicationUser.AdministratorLockoutEnd : null));
+        if (error is null && !isLocked)
+        {
+            error = IdentityStorage.GetError(await userManager.ResetAccessFailedCountAsync(user));
+        }
+
+        return error ?? IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user));
+    }
+
+    // The stamp stays, so that open sessions keep going.
+    private static async Task<string?> SetDisplayNameAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, string? displayName)
+    {
+        user.DisplayName = displayName;
+        return IdentityStorage.GetError(await userManager.UpdateAsync(user));
+    }
+
+    private static async Task<string?> SetRolesAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, IReadOnlyCollection<string> roles)
+    {
+        var current = await userManager.GetRolesAsync(user);
+        var removed = current.Where(role => !roles.Contains(role, StringComparer.Ordinal)).ToArray();
+        var added = roles.Where(role => !current.Contains(role, StringComparer.Ordinal)).ToArray();
+        var error = removed.Length > 0 ? IdentityStorage.GetError(await userManager.RemoveFromRolesAsync(user, removed)) : null;
+        if (error is null && added.Length > 0)
+        {
+            error = IdentityStorage.GetError(await userManager.AddToRolesAsync(user, added));
+        }
+
+        // The stamp stays, so that open sessions keep going and take the new roles from the store at once.
+        return error;
+    }
+}
+
+/// <summary>The outcome of a write of <see cref="UserDatabase"/>.</summary>
+/// <param name="Error">Why the database refused the write; null when it was committed.</param>
+/// <param name="InitialPassword">The initial password the write created, or null.</param>
+/// <param name="McpKey">The key the write created, or null.</param>
+/// <param name="User">The added or changed user as written, or null.</param>
+internal readonly record struct CommitResult(string? Error, string? InitialPassword = null, string? McpKey = null, UserEntry? User = null)
+{
+    // The secrets never reach a log or a debugger display through ToString.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append(CultureInfo.InvariantCulture, $"Error = {Error}, HasInitialPassword = {InitialPassword is not null}, UserId = {User?.Id}, HasMcpKey = {McpKey is not null}");
+        return true;
+    }
+}

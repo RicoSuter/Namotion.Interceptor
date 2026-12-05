@@ -219,7 +219,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var pressTimestamp = DateTimeOffset.UtcNow;
@@ -240,7 +240,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var pressTimestamp = DateTimeOffset.UtcNow;
@@ -261,7 +261,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var pressTimestamp = DateTimeOffset.UtcNow;
@@ -282,7 +282,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var doublePressTimestamp = DateTimeOffset.UtcNow;
@@ -302,7 +302,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var firstReleaseTimestamp = DateTimeOffset.UtcNow;
@@ -321,7 +321,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         ReportFromEventStream(button, ButtonEvent.short_release, new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
@@ -342,7 +342,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var releaseTimestamp = DateTimeOffset.UtcNow;
@@ -360,7 +360,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var previousReleaseTimestamp = DateTimeOffset.UtcNow.AddHours(-1);
@@ -379,7 +379,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var previousReleaseTimestamp = DateTimeOffset.UtcNow.AddMinutes(-10);
@@ -399,7 +399,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
 
         var releaseTimestamp = DateTimeOffset.UtcNow;
@@ -419,7 +419,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         using var subscription = button.Subscribe(events.Add);
         button.Dispose();
 

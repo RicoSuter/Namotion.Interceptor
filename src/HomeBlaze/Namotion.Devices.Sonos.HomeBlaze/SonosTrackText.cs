@@ -10,10 +10,15 @@ internal static class SonosTrackText
 
     /// <summary>
     /// The title, or without one a text that follows the playback state: TV, line-in and untitled streams play
-    /// without a title.
+    /// without a title. Null when <paramref name="isPlaying"/> is null as well, as the roles hide it.
     /// </summary>
-    internal static string GetTitleOrState(string? trackTitle, string? sourceTitle, bool? isPlaying) =>
-        GetTitle(trackTitle, sourceTitle) ?? (isPlaying == true ? "Playing" : "Nothing playing");
+    internal static string? GetTitleOrState(string? trackTitle, string? sourceTitle, bool? isPlaying) =>
+        GetTitle(trackTitle, sourceTitle) ?? isPlaying switch
+        {
+            true => "Playing",
+            false => "Nothing playing",
+            null => null
+        };
 
     /// <summary>
     /// The artist and, below a track title, the station or playlist it plays from, skipping what is unknown or

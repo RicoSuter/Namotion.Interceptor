@@ -1,9 +1,11 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Services.Display
 @using global::HomeBlaze.Services.Metadata
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 @inject SubjectPathResolver PathResolver
 @inject MetadataLinkResolver LinkResolver
+@inject IUserPermissions Permissions
 
 @if (RecentRuns is not { } recentRuns)
 {
@@ -129,11 +131,12 @@ else
         }
     </text>;
 
-    // A subject that does not resolve, or has no address to open, shows the last segment of its path as text.
+    // A subject that does not resolve for the viewer, is not shown to them, or has no address to open, shows the last
+    // segment of its path as text.
     private RenderFragment RenderSubject(string subjectPath)
     {
-        var subject = PathResolver.ResolveSubject(subjectPath, PathStyle.Canonical);
-        var link = subject is not null ? LinkResolver.Resolve(subject, propertyName: null) : null;
+        var subject = PathResolver.ResolveShownSubject(subjectPath, PathStyle.Canonical, relativeTo: null, Permissions);
+        var link = subject is not null ? LinkResolver.Resolve(subject, propertyName: null, Permissions) : null;
         var title = subject?.GetTitle() ?? GetLastSegment(subjectPath);
         return link is { IsBroken: false }
             ? @<MudLink Href="@link.Href" title="@subjectPath" Typo="Typo.body2">@title</MudLink>

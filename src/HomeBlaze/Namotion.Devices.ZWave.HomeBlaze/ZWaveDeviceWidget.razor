@@ -1,77 +1,83 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ZWaveDevice))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 <MudPaper Class="pa-4" data-testid="zwave-device-widget">
     <MudStack Spacing="2">
         <MudStack Row="true" AlignItems="AlignItems.Center">
             <MudIcon Icon="@Icons.Material.Filled.Sensors" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Device?.Title ?? "Z-Wave device")</MudText>
+            <MudText Typo="Typo.h6">@(Permissions.Read(Device, static device => device.Title, null) ?? "Z-Wave device")</MudText>
             <MudSpacer />
             <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@Status.Color">@Status.Text</MudChip>
         </MudStack>
 
-        @if (Device is not null)
+        @if (Device is { } device)
         {
+            // A value the roles hide renders as missing, and a component they hide is left out.
             <MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap">
-                @foreach (var powerSwitch in Device.Switches.Values)
+                @foreach (var powerSwitch in Permissions.ReadSubjects(device, static device => device.Switches))
                 {
-                    <ZWaveFigure Label="@GetLabel("Switch", powerSwitch)" Text="@FormatOnOff(powerSwitch.IsOn)" />
+                    <ZWaveFigure Label="@GetLabel("Switch", powerSwitch)" Text="@FormatOnOff(Permissions.Read(powerSwitch, static powerSwitch => powerSwitch.IsOn, null))" />
                 }
-                @foreach (var dimmer in Device.Dimmers.Values)
+                @foreach (var dimmer in Permissions.ReadSubjects(device, static device => device.Dimmers))
                 {
-                    <ZWaveFigure Label="@GetLabel("Dimmer", dimmer)" Text="@(dimmer.IsOn == false ? "Off" : FormatPercent(dimmer.Brightness))" />
+                    <ZWaveFigure Label="@GetLabel("Dimmer", dimmer)" Text="@(Permissions.Read(dimmer, static dimmer => dimmer.IsOn, null) == false ? "Off" : FormatPercent(Permissions.Read(dimmer, static dimmer => dimmer.Brightness, null)))" />
                 }
-                @foreach (var shutter in Device.RollerShutters.Values)
+                @foreach (var shutter in Permissions.ReadSubjects(device, static device => device.RollerShutters))
                 {
-                    <ZWaveFigure Label="@GetLabel("Roller shutter", shutter)" Text="@(shutter.Position is null ? "-" : $"{FormatPercent(shutter.Position)} closed")" />
+                    <ZWaveFigure Label="@GetLabel("Roller shutter", shutter)" Text="@(Permissions.Read(shutter, static shutter => shutter.Position, null) is { } position ? $"{FormatPercent(position)} closed" : "-")" />
                 }
-                @foreach (var meter in Device.Meters.Values)
+                @foreach (var meter in Permissions.ReadSubjects(device, static device => device.Meters))
                 {
-                    <ZWaveFigure Label="@GetLabel("Power", meter)" Text="@Format(meter.MeasuredPower, "W")" />
+                    <ZWaveFigure Label="@GetLabel("Power", meter)" Text="@Format(Permissions.Read(meter, static meter => meter.MeasuredPower, null), "W")" />
                 }
-                @foreach (var sensor in Device.TemperatureSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.TemperatureSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Temperature", sensor)" Text="@Format(sensor.Temperature, "°C")" />
+                    <ZWaveFigure Label="@GetLabel("Temperature", sensor)" Text="@Format(Permissions.Read(sensor, static sensor => sensor.Temperature, null), "°C")" />
                 }
-                @foreach (var sensor in Device.HumiditySensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.HumiditySensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Humidity", sensor)" Text="@FormatPercent(sensor.Humidity)" />
+                    <ZWaveFigure Label="@GetLabel("Humidity", sensor)" Text="@FormatPercent(Permissions.Read(sensor, static sensor => sensor.Humidity, null))" />
                 }
-                @foreach (var sensor in Device.LightSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.LightSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Illuminance", sensor)" Text="@Format(sensor.Illuminance, "lx")" />
+                    <ZWaveFigure Label="@GetLabel("Illuminance", sensor)" Text="@Format(Permissions.Read(sensor, static sensor => sensor.Illuminance, null), "lx")" />
                 }
-                @foreach (var sensor in Device.DoorSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.DoorSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Door", sensor)" Text="@(sensor.DoorState?.ToString() ?? "-")" />
+                    <ZWaveFigure Label="@GetLabel("Door", sensor)" Text="@(Permissions.Read(sensor, static sensor => sensor.DoorState, null)?.ToString() ?? "-")" />
                 }
-                @foreach (var sensor in Device.PresenceSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.PresenceSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Presence", sensor)" Text="@FormatDetected(sensor.IsPresent)" />
+                    <ZWaveFigure Label="@GetLabel("Presence", sensor)" Text="@FormatDetected(Permissions.Read(sensor, static sensor => sensor.IsPresent, null))" />
                 }
-                @foreach (var sensor in Device.WaterLeakSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.WaterLeakSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Water leak", sensor)" Text="@FormatDetected(sensor.IsLeakDetected)" IsAlarm="@(sensor.IsLeakDetected == true)" />
+                    var leak = Permissions.Read(sensor, static sensor => sensor.IsLeakDetected, null);
+                    <ZWaveFigure Label="@GetLabel("Water leak", sensor)" Text="@FormatDetected(leak)" IsAlarm="@(leak == true)" />
                 }
-                @foreach (var sensor in Device.SmokeSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.SmokeSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Smoke", sensor)" Text="@FormatDetected(sensor.IsSmokeDetected)" IsAlarm="@(sensor.IsSmokeDetected == true)" />
+                    var smoke = Permissions.Read(sensor, static sensor => sensor.IsSmokeDetected, null);
+                    <ZWaveFigure Label="@GetLabel("Smoke", sensor)" Text="@FormatDetected(smoke)" IsAlarm="@(smoke == true)" />
                 }
-                @foreach (var sensor in Device.CarbonMonoxideSensors.Values)
+                @foreach (var sensor in Permissions.ReadSubjects(device, static device => device.CarbonMonoxideSensors))
                 {
-                    <ZWaveFigure Label="@GetLabel("Carbon monoxide", sensor)" Text="@FormatDetected(sensor.IsCarbonMonoxideDetected)" IsAlarm="@(sensor.IsCarbonMonoxideDetected == true)" />
+                    var carbonMonoxide = Permissions.Read(sensor, static sensor => sensor.IsCarbonMonoxideDetected, null);
+                    <ZWaveFigure Label="@GetLabel("Carbon monoxide", sensor)" Text="@FormatDetected(carbonMonoxide)" IsAlarm="@(carbonMonoxide == true)" />
                 }
-                @if (Device.Tamper is { } tamper)
+                @if (Permissions.Read(device, static device => device.Tamper, null) is { } tamper)
                 {
-                    <ZWaveFigure Label="Tamper" Text="@FormatDetected(tamper.IsTampered)" IsAlarm="@(tamper.IsTampered == true)" />
+                    var isTampered = Permissions.Read(tamper, static tamper => tamper.IsTampered, null);
+                    <ZWaveFigure Label="Tamper" Text="@FormatDetected(isTampered)" IsAlarm="@(isTampered == true)" />
                 }
-                @if (Device.Battery is { } battery)
+                @if (Permissions.Read(device, static device => device.Battery, null) is { } battery)
                 {
                     <ZWaveFigure Label="Battery" Text="@FormatBattery(battery)" />
                 }
             </MudStack>
 
-            @if (Device.IsLifelineMissing == true)
+            @if (Permissions.Read(device, static device => device.IsLifelineMissing, null) == true)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">The device's lifeline misses the controller, so it sends no updates on its own.</MudAlert>
             }
@@ -85,16 +91,18 @@
 
     private ZWaveDevice? Device => Subject as ZWaveDevice;
 
-    private (string Text, Color Color) Status => Device switch
-    {
-        // The last known status of a device that answers says nothing while the stick is disconnected.
-        { IsConnected: false, Status: ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep } => ("Disconnected", Color.Error),
-        { Status: ZWaveNodeStatus.Alive } => ("Alive", Color.Success),
-        { Status: ZWaveNodeStatus.Awake } => ("Awake", Color.Success),
-        { Status: ZWaveNodeStatus.Asleep } => ("Asleep", Color.Info),
-        { Status: ZWaveNodeStatus.Dead } => ("Dead", Color.Error),
-        _ => ("Unknown", Color.Default)
-    };
+    // A status the roles hide renders as unknown.
+    private (string Text, Color Color) Status =>
+        (Permissions.Read(Device, static device => device.IsConnected, (bool?)null), Permissions.Read(Device, static device => device.Status, null)) switch
+        {
+            // The last known status of a device that answers says nothing while the stick is disconnected.
+            (false, ZWaveNodeStatus.Alive or ZWaveNodeStatus.Awake or ZWaveNodeStatus.Asleep) => ("Disconnected", Color.Error),
+            (_, ZWaveNodeStatus.Alive) => ("Alive", Color.Success),
+            (_, ZWaveNodeStatus.Awake) => ("Awake", Color.Success),
+            (_, ZWaveNodeStatus.Asleep) => ("Asleep", Color.Info),
+            (_, ZWaveNodeStatus.Dead) => ("Dead", Color.Error),
+            _ => ("Unknown", Color.Default)
+        };
 
     private static string GetLabel(string name, ZWaveComponent component) => component.Endpoint == 0 ? name : $"{name} {component.Endpoint}";
 
@@ -114,14 +122,14 @@
 
     private static string FormatPercent(decimal? fraction) => fraction is { } value ? value.ToString("P0", CultureInfo.CurrentCulture) : "-";
 
-    private static string FormatBattery(ZWaveBattery battery)
+    private string FormatBattery(ZWaveBattery battery)
     {
-        if (battery.BatteryLevel is not null)
+        if (Permissions.Read(battery, static battery => battery.BatteryLevel, null) is { } level)
         {
-            return FormatPercent(battery.BatteryLevel);
+            return FormatPercent(level);
         }
 
-        return battery.IsBatteryLow == true ? "Low" : "-";
+        return Permissions.Read(battery, static battery => battery.IsBatteryLow, null) == true ? "Low" : "-";
     }
 
     private static string Format(decimal? value, string unit) => value is null ? "-" : $"{value.Value.ToString("F1", CultureInfo.CurrentCulture)} {unit}";

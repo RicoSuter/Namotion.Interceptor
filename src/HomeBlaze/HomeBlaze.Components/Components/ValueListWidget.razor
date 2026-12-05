@@ -15,7 +15,7 @@
     {
         var row = rows[index];
         var path = row.Path;
-        var reading = string.IsNullOrEmpty(path) ? null : ValueReader.Read(PathResolver, row, path, row.Map, TimeZone);
+        var reading = string.IsNullOrEmpty(path) ? null : ValueReader.Read(PathResolver, row, path, row.Map, TimeZone, Permissions);
         var icon = MudBlazorIconResolver.ResolveOrNull(reading?.Icon ?? row.Icon);
         items[index] = (path, reading, icon);
         anyIcon |= icon is not null;

@@ -1,4 +1,7 @@
 @using Microsoft.AspNetCore.WebUtilities
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Abstractions.Access
+@using HomeBlaze.Storage.Abstractions
 @using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.Services.Metadata
 @using Namotion.Interceptor.Registry.Attributes
@@ -12,6 +15,8 @@
 @inject IDialogService DialogService
 @inject PropertyRowLayoutService RowLayout
 @inject BrowserPreferences Preferences
+@inject IUserPermissions Permissions
+@inject ISnackbar Snackbar
 
 @implements IDisposable
 @implements IAsyncDisposable
@@ -143,9 +148,38 @@
         RowLayout.Load(Preferences.Get(BrowserPreferenceKeys.RowLayout));
         NavigationManager.LocationChanged += OnLocationChanged;
         RowLayout.OnChange += OnRowLayoutChanged;
+        Permissions.Changed += OnPermissionsChanged;
     }
 
     private void OnRowLayoutChanged() => InvokeAsync(StateHasChanged);
+
+    // The panes from the first one the viewer may no longer see close, as if their subjects were gone.
+    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        for (var index = 0; index < _panes.Count; index++)
+        {
+            if (!IsShown(_panes[index], index == 0 ? null : _panes[index - 1]))
+            {
+                RemovePanesFrom(index);
+                UpdateUrl();
+                break;
+            }
+        }
+
+        StateHasChanged();
+    });
+
+    // A pane the viewer may see: its subject is shown and, below the root, the member of the parent that holds it is
+    // readable, as a path through a member the viewer may not read leads nowhere.
+    private bool IsShown(SubjectPane pane, SubjectPane? parent) =>
+        Permissions.CanShow(pane.Subject) &&
+        (parent is null || pane.PropertyName is not { } propertyName ||
+         parent.Subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } property && Permissions.CanRead(property));
 
     private async Task SetRowLayoutAsync(PropertyRowLayout layout)
     {
@@ -301,7 +335,8 @@
     // Adds the panes that Path reaches to the empty list. Returns whether it reaches all of Path.
     private bool BuildPanesFromPath(List<SubjectPane> panes)
     {
-        if (Root == null) return false;
+        // A root the viewer may not see shows nothing, as if there were no root.
+        if (Root == null || !Permissions.CanShow(Root)) return false;
 
         // Get registry from root's context
         _subjectRegistry = RootContext?.GetService<ISubjectRegistry>();
@@ -334,19 +369,19 @@
             var registered = currentSubject.TryGetRegisteredSubject();
             var property = registered?.TryGetProperty(propertyName);
 
-            if (property is not { CanContainSubjects: true })
+            if (property is not { CanContainSubjects: true } || !Permissions.CanRead(property))
             {
                 // Try [InlinePaths] fallback
                 var inlinePathsPropertyName = InlinePathsAttribute.GetInlinePathsPropertyName(currentSubject.GetType());
                 if (inlinePathsPropertyName != null)
                 {
                     property = registered?.TryGetProperty(inlinePathsPropertyName);
-                    if (property is { CanContainSubjects: true })
+                    if (property is { CanContainSubjects: true } && Permissions.CanRead(property))
                     {
                         // This segment is actually a child key, not a property name
                         var childKey = propertyName;
                         var child = SubjectPathResolverExtensions.FindChildByIndex(property, childKey);
-                        if (child != null)
+                        if (child != null && Permissions.CanShow(child))
                         {
                             currentPath = $"{currentPath}{childKey}/";
                             var childDisplayName = GetChildDisplayName(property, child, childKey);
@@ -370,7 +405,8 @@
 
                 var indexStr = pathSegments[i++];
                 var child = SubjectPathResolverExtensions.FindChildByIndex(property, indexStr);
-                if (child == null)
+                // A child the viewer may not see reads as missing.
+                if (child == null || !Permissions.CanShow(child))
                     return false;
 
                 currentPath = $"{currentPath}{propertyName}/{indexStr}/";
@@ -381,7 +417,7 @@
             else if (property.IsSubjectReference)
             {
                 // Direct subject property
-                if (property.GetValue() is not IInterceptorSubject child)
+                if (property.GetValue() is not IInterceptorSubject child || !Permissions.CanShow(child))
                     return false;
 
                 currentPath = $"{currentPath}{propertyName}/";
@@ -403,7 +439,7 @@
     {
         // Find the index of the clicked pane
         var paneIndex = _panes.IndexOf(clickedPane);
-        if (paneIndex < 0) return;
+        if (paneIndex < 0 || !Permissions.CanShow(subject)) return;
 
         RemovePanesFrom(paneIndex + 1);
 
@@ -467,8 +503,17 @@
 
     private async Task OnPaneDelete(SubjectPane pane, MethodMetadata deleteOperation)
     {
-        if (pane.Subject.TryGetRegisteredSubject()?.TryGetProperty(deleteOperation.PropertyName)?.IsMethodEnabled() == false)
+        if (pane.Subject.TryGetRegisteredSubject()?.TryGetProperty(deleteOperation.PropertyName) is not { } member ||
+            !member.IsMethodEnabled())
+        {
             return;
+        }
+
+        if (!Permissions.CanDelete(pane.Subject, member))
+        {
+            Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
+            return;
+        }
 
         var subjectName = SubjectDisplayExtensions.GetIdentifyingDisplayName(pane.DisplayName, pane.Index);
 
@@ -484,6 +529,13 @@
         if (confirmed != true)
             return;
 
+        // The roles may have changed while the confirmation was open; the gate checks the operation again right before it starts.
+        if (!Permissions.CanAdministerHoldingMembers(pane.Subject))
+        {
+            Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
+            return;
+        }
+
         // A delete is a change of the panes by the user. It ends a pending path before the paths change, so that the
         // delete's own change and the panes it closes are handled as for any other path.
         if (_isPathPending)
@@ -492,25 +544,29 @@
             StateHasChanged();
         }
 
-        try
+        var invocation = await Permissions.TryInvokeAsync(member, null, ServiceProvider, CancellationToken.None);
+        switch (invocation.Outcome)
         {
-            await deleteOperation.InvokeAsync(null, ServiceProvider, CancellationToken.None);
+            case PermittedOperationOutcome.Denied:
+                Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
+                break;
+            case PermittedOperationOutcome.Failed:
+                await DialogService.ShowMessageBoxAsync(
+                    "Delete Failed",
+                    $"Failed to delete: {invocation.Exception?.Message}",
+                    yesText: "OK");
+                break;
+            default:
+                // Close this pane and any after it
+                var paneIndex = _panes.IndexOf(pane);
+                if (paneIndex > 0)
+                {
+                    RemovePanesFrom(paneIndex);
+                    UpdateUrl();
+                    StateHasChanged();
+                }
 
-            // Close this pane and any after it
-            var paneIndex = _panes.IndexOf(pane);
-            if (paneIndex > 0)
-            {
-                RemovePanesFrom(paneIndex);
-                UpdateUrl();
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex)
-        {
-            await DialogService.ShowMessageBoxAsync(
-                "Delete Failed",
-                $"Failed to delete: {ex.Message}",
-                yesText: "OK");
+                break;
         }
     }
 
@@ -654,7 +710,7 @@
             }
 
             var subject = FindChild(property, pane.Index);
-            if (ReferenceEquals(subject, pane.Subject) || pane.Index is not null && ContainsChild(property, pane.Subject))
+            if (!pane.IsPending && (ReferenceEquals(subject, pane.Subject) || pane.Index is not null && ContainsChild(property, pane.Subject)))
             {
                 // A subject that moved to another index of a collection, after an item before it was removed, is the
                 // one the pane shows, not the subject that now has its index.
@@ -669,8 +725,25 @@
 
             // The same pane and so the same element: the row keeps its scroll position.
             pane.Subject = subject;
-            pane.DisplayName = GetChildDisplayName(property, subject, pane.Index);
             hasChanged = true;
+
+            // Nothing tells yet whether the viewer may see a subject that is not registered, so its pane waits without a
+            // title. The registration changes the paths again, which checks it then.
+            pane.IsPending = subject.TryGetRegisteredSubject() is null;
+            if (pane.IsPending)
+            {
+                pane.DisplayName = "";
+                continue;
+            }
+
+            // A replacement the viewer may not see closes the panes from here, as if the subject were gone.
+            if (!IsShown(pane, _panes[i - 1]))
+            {
+                RemovePanesFrom(i);
+                return true;
+            }
+
+            pane.DisplayName = GetChildDisplayName(property, subject, pane.Index);
         }
 
         return hasChanged;
@@ -703,6 +776,7 @@
         _disposed = true;
         NavigationManager.LocationChanged -= OnLocationChanged;
         RowLayout.OnChange -= OnRowLayoutChanged;
+        Permissions.Changed -= OnPermissionsChanged;
     }
 
     public async ValueTask DisposeAsync()
@@ -743,5 +817,8 @@
         public string? PropertyName { get; init; }
         
         public object? Index { get; init; }
+
+        // Whether the pane follows a replacement that is not registered yet, see FollowReplacedSubjects.
+        public bool IsPending { get; set; }
     }
 }

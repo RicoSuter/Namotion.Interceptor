@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components;
 
 namespace HomeBlaze.Components;
@@ -10,6 +11,10 @@ namespace HomeBlaze.Components;
 public abstract class SelectionContainingWidgetBase : ComponentBase, IDisposable
 {
     private WidgetSelection? _subscribedSelection;
+
+    /// <summary>Gets the permissions of the viewer.</summary>
+    [Inject]
+    protected IUserPermissions Permissions { get; set; } = null!;
 
     [CascadingParameter(Name = "IsEditing")]
     public bool IsEditing { get; set; }
@@ -60,5 +65,19 @@ public abstract class SelectionContainingWidgetBase : ComponentBase, IDisposable
         }
     }
 
-    public void Dispose() => Unsubscribe();
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Releases what the widget subscribed to. A widget that overrides it calls the base.</summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Unsubscribe();
+        }
+    }
 }

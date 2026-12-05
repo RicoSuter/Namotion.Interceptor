@@ -135,7 +135,7 @@ A picture can also be a file of the storage. Put the file next to the page, or i
 
 - **Address**: the picture is served under `/files/` with its path in the storage, here `/files/Docs/administration/images/sample-floor-plan.svg`. The `Image` of a [Card](widgets/card.md) takes a relative path in the same way.
 - **What is served**: any file that is not a subject of its own type, such as `.png`, `.jpg`, `.svg` or `.pdf`. Pages (`.md`), JSON files and hidden files, whose name starts with a dot, are never served. A text file is served as UTF-8.
-- **Who can read it**: HomeBlaze has no authorization yet (see [Security](../architecture/design/security.md)), so every served file can be read by anyone who can reach the app. Do not keep secrets in such a file, for example a backup copy of a configuration.
+- **Who can read it**: a file is served only to a person, or a visitor who is not signed in, who is shown it, and is otherwise answered with 404, as a missing file is, see [Administration](authorization.md#administration). Do not keep secrets in such a file, for example a backup copy of a configuration.
 - **Names with `%`**: a file, or any file in a folder, whose name contains a literal `%` followed by two hex digits, such as `50%25.png`, cannot be reached, by a picture or a link alike, as for pages.
 - **A changed file**: a picture that is replaced in the storage shows on the next view of the page.
 
@@ -1003,7 +1003,7 @@ The Markdown tools of [AI agents](ai-agents.md#changing-pages) refuse a change t
 
 The page editor shows the text of the page. It marks the head line of every widget block and of every slot block that creates a subject, together with its `json` block, and it marks every expression. On a phone or tablet the editor is a plain text field without these marks, so only "Create" of the actions below is there.
 
-The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded. The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
+The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded, except when you sign out, see [People and Users](authorization.md#people-and-users). The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
 
 - **Edit a block**: With the cursor on a marked head line, the toolbar shows a button "Edit" followed by the name of the block, or by its type when it has no name. It opens the edit dialog of the subject. Saving the dialog writes the configuration back into the block and saves the page. Only the head line and the `json` block change, the content of the block stays as it is, and a block without a closing line gets none.
 - **Edit an expression**: With the cursor in an expression, the toolbar shows the button "Edit Expression". It opens a dialog to choose another path, writes the path into the expression and saves the page.

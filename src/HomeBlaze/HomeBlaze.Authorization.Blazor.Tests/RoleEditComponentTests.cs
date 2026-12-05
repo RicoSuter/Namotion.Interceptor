@@ -1,27 +1,25 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
+using Namotion.Interceptor.Registry;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Authorization.Tests;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
-using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using System.Reactive.Concurrency;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
 public sealed class RoleEditComponentTests : RoleEditorTestContext
 {
-    private const string ChangedMessage =
-        "The role was changed, renamed or deleted, or its file was reloaded, since it was opened. Open it again and repeat the change.";
-
     [Fact]
     public void WhenTheRoleIsLoaded_ThenItsIncludesAndRulesAreShownWithoutANameLine()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = ["reader"];
-        role.Allow = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }];
-        role.Deny = [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", includes: ["reader"], allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }], deny: [new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -35,7 +33,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var allowCard = Assert.Single(GetCards(component, "allow"));
         Assert.Equal(["Devices/**"], GetChips(allowCard, "rule-paths"));
         Assert.Equal("any", allowCard.QuerySelector("[data-testid='rule-types-any']")?.TextContent.Trim());
-        Assert.Equal([true, false, true, false], GetActionStates(component, 0));
+        Assert.Equal([true, false, true, false, false], GetActionStates(component, 0));
 
         var denyCard = Assert.Single(GetCards(component, "deny"));
         Assert.Equal([MemberTags.Secret], GetChips(denyCard, "rule-tags"));
@@ -65,13 +63,11 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public void WhenTheRoleIsLoaded_ThenTheTabsAreRolesAllowAndDenyWithTheirCountsAndPreview()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow =
+        var role = Graph.SetRole("kitchen", allow: 
         [
             new PermissionRule { Actions = [PermissionAction.Read] },
             new PermissionRule { Actions = [PermissionAction.Write] }
-        ];
-        role.Deny = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        ], deny: [new PermissionRule { Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -89,8 +85,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public void WhenAnIncludedRoleCannotBeUsed_ThenOnlyTheRolesTabShowsTheErrorMarker()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = [BuiltInRoles.ReaderName, "ghost"];
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName, "ghost"]);
 
         // Act
         var component = RenderEditor(role);
@@ -106,34 +101,29 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenAMissingIncludedRoleIsAddedWhileTheDialogIsOpen_ThenTheRolesTabMarkerAndTheErrorChipGo()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = ["pantry"];
+        var role = Graph.SetRole("kitchen", includes: ["pantry"]);
         var component = RenderEditor(role);
 
         // Act
-        Graph.Authorization.Roles = new Dictionary<string, Role>(Graph.Authorization.Roles) { ["pantry"] = new Role() };
+        Graph.RoleStore.Apply(null, new AuthorizationRole { Name = "pantry" });
 
         // Assert
         await component.WaitForAssertionAsync(
-            () => Assert.Empty(component.FindAll("[data-testid='role-edit-tab-roles-error']")),
-            TestTimeouts.Default);
+            () => Assert.Empty(component.FindAll("[data-testid='role-edit-tab-roles-error']")));
         Assert.DoesNotContain("mud-chip-color-error", component.Find("[data-testid='role-edit-include-pantry']").ClassName);
     }
 
     [Fact]
-    public async Task WhenTheOnlyActionOfARuleIsUnchecked_ThenTheRoleIsInvalidAndOnlyTheTabOfItsListShowsTheErrorMarker()
+    public async Task WhenARuleBecomesInvalid_ThenOnlyTheTabOfItsListShowsTheErrorMarker()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
         await SetActionAsync(component, 0, "read", false);
 
         // Assert
-        Assert.False(component.Instance.IsValid);
-        Assert.Contains("Select at least one action.", component.Markup);
         Assert.Single(component.FindAll("[data-testid='role-edit-tab-allow-error']"));
         Assert.Empty(component.FindAll("[data-testid='role-edit-tab-deny-error']"));
     }
@@ -193,15 +183,29 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
+    public async Task WhenTheOnlyActionOfARuleIsUnchecked_ThenTheRoleIsInvalid()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+
+        // Act
+        await SetActionAsync(component, 0, "read", false);
+
+        // Assert
+        Assert.False(component.Instance.IsValid);
+        Assert.Contains("Select at least one action.", component.Markup);
+    }
+
+    [Fact]
     public async Task WhenARuleIsRemoved_ThenItsCardIsGoneAndTheOthersKeepTheirRules()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow =
+        var role = Graph.SetRole("kitchen", allow: 
         [
             new PermissionRule { Paths = ["First"], Actions = [PermissionAction.Read] },
             new PermissionRule { Paths = ["Second"], Actions = [PermissionAction.Read] }
-        ];
+        ]);
         var component = RenderEditor(role);
 
         // Act
@@ -214,42 +218,18 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenSaved_ThenANewRoleWithTheEditedRulesReplacesTheRole()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = [BuiltInRoles.ReaderName];
-        role.Allow = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-        await component.Find("[data-testid='role-edit-add-deny']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 1, "write", true);
-        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "**/Secret*");
-
-        // Act
-        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
-
-        // Assert
-        var savedRole = Graph.GetRole("kitchen");
-        Assert.NotSame(role, savedRole);
-        Assert.Equal([BuiltInRoles.ReaderName], savedRole.Includes);
-        Assert.Equal([new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow);
-        Assert.Equal([new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny);
-        Assert.Empty(role.Deny);
-        Assert.False(component.Instance.IsDirty);
-    }
-
-    [Fact]
     public async Task WhenTheRoleIsInvalid_ThenSavingThrowsAndChangesNothing()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
+        var oldAllow = role.Allow;
         var component = RenderEditor(role);
         await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Same(role, Graph.GetRole("kitchen"));
+        Assert.Same(oldAllow, role.Allow);
     }
 
     [Fact]
@@ -286,8 +266,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenTheRoleHasAStatus_ThenItIsShownAsAnError()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = ["ghost"];
+        var role = Graph.SetRole("kitchen", includes: ["ghost"]);
         await StatusAssert.NotNullAsync(() => role.Status);
 
         // Act
@@ -303,8 +282,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenAnEditRemovesTheCauseOfTheStatus_ThenTheErrorIsGoneBeforeSaving()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = ["ghost"];
+        var role = Graph.SetRole("kitchen", includes: ["ghost"]);
         await StatusAssert.NotNullAsync(() => role.Status);
         var component = RenderEditor(role);
         var select = component.FindComponent<RoleSelector>().FindComponent<MudSelect<string>>();
@@ -321,17 +299,15 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenAnIncludedRoleStopsCompilingWhileTheDialogIsOpen_ThenTheErrorIsShown()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Includes = ["garden"];
+        var role = Graph.SetRole("kitchen", includes: ["garden"]);
         var component = RenderEditor(role);
 
         // Act
-        Graph.GetRole("garden").Includes = ["ghost"];
+        Graph.SetRole("garden", includes: ["ghost"]);
 
         // Assert
         await component.WaitForAssertionAsync(
-            () => Assert.Contains("ghost", component.Find("[data-testid='role-edit-status']").TextContent),
-            TestTimeouts.Default);
+            () => Assert.Contains("ghost", component.Find("[data-testid='role-edit-status']").TextContent));
     }
 
     [Fact]
@@ -348,8 +324,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenTheRoleHasAWarning_ThenItIsShownAsAWarning()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Deny = [new PermissionRule { Paths = ["Devices"], Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Paths = ["Devices"], Actions = [PermissionAction.Read] }]);
         await StatusAssert.NotNullAsync(() => role.Warning);
 
         // Act
@@ -366,8 +341,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public async Task WhenAPathNamingAnEntryIsAdded_ThenTheWarningIsShownBeforeSaving()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Deny = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", deny: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -405,16 +379,50 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         await component.WaitForAssertionAsync(
-            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()),
-            TestTimeouts.Default);
+            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task WhenAnotherRoleChangedAndThenAnAgentStartsUsingTheRole_ThenTheCountFollowsTheNewSubjectOfTheRole()
+    {
+        // Arrange: the store replaces every role subject on each change.
+        var opened = Graph.GetRole("kitchen");
+        var component = RenderEditor(opened);
+        Graph.SetRole("garden", includes: [BuiltInRoles.ReaderName]);
+        Assert.NotSame(opened, Graph.GetRole("kitchen"));
+
+        // Act
+        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
+
+        // Assert
+        await component.WaitForAssertionAsync(
+            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task WhenTheRoleWasSavedAndThenAnAgentStartsUsingIt_ThenTheCountFollowsTheSavedSubject()
+    {
+        // Arrange
+        var opened = Graph.GetRole("kitchen");
+        var component = RenderEditor(opened);
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 0, "read", true);
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+        Assert.NotSame(opened, Graph.GetRole("kitchen"));
+
+        // Act
+        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
+
+        // Assert
+        await component.WaitForAssertionAsync(
+            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()));
     }
 
     [Fact]
     public async Task WhenTheRoleIsEdited_ThenTheEditedRoleHasTheUnsavedState()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
@@ -428,148 +436,214 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenTheRolesAreReloadedWhileTheDialogIsOpen_ThenSavingThrowsAndChangesNothing()
+    public async Task WhenSaved_ThenTheStoreReceivesTheEditedRules()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName], allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        var reloadedRole = new Role();
-        Graph.Authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal)
-        {
-            ["kitchen"] = reloadedRole,
-            ["garden"] = new Role()
-        };
+        await component.Find("[data-testid='role-edit-add-deny']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 1, "write", true);
+        await EnterTextAsync(component, "role-edit-deny-rule-0", "rule-paths", "**/Secret*");
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Same(reloadedRole, Graph.GetRole("kitchen"));
-        Assert.Empty(reloadedRole.Allow);
+        // Act
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        var savedRole = Assert.Single(Graph.RoleStore.Saves).Role;
+        Assert.Equal([BuiltInRoles.ReaderName], savedRole.Includes.ToArray());
+        Assert.Equal([new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }], savedRole.Allow.ToArray());
+        Assert.Equal([new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }], savedRole.Deny.ToArray());
+        Assert.False(component.Instance.IsDirty);
     }
 
     [Fact]
-    public async Task WhenNoAuthorizationHoldsTheRole_ThenSavingThrowsAndChangesNothing()
+    public async Task WhenNoAuthorizationHoldsTheRole_ThenSavingThrowsAndTheStoreReceivesNothing()
     {
         // Arrange: in the graph, so that the dialog opens, but outside an Authorization, so that it would be saved nowhere.
         var role = new Role();
         Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children) { ["Loose"] = role };
         var component = RenderEditor(role);
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal("The role is not part of an Authorization subject and cannot be saved.", exception.Message);
-        Assert.Empty(role.Allow);
+        // Act
+        var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Empty(Graph.RoleStore.Saves);
+        Assert.Contains("not part of an Authorization subject", component.Find("[data-testid='role-edit-save-error']").TextContent);
     }
 
     [Fact]
-    public async Task WhenAnotherDialogSavedTheRoleWhileThisOneWasOpen_ThenSavingThrowsAndKeepsTheOtherSave()
+    public async Task WhenTheRoleChangedSinceTheEditorOpened_ThenSavingIsRefusedWithoutTheStoreAndKeepsTheEdits()
+    {
+        // Arrange: the store replaces every role subject on each change.
+        var component = RenderEditor(Graph.GetRole("kitchen"));
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 0, "read", true);
+        Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Empty(Graph.RoleStore.Saves);
+        Assert.Contains("The role 'kitchen' changed since you opened it.", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        Assert.True(component.Instance.IsDirty);
+        Assert.Equal([BuiltInRoles.ReaderName], Graph.GetRole("kitchen").Includes);
+    }
+
+    [Fact]
+    public async Task WhenAnotherRoleChangesWhileTheEditorIsOpen_ThenItStaysEditableAndSavesThroughTheNewSubjectOfTheRole()
+    {
+        // Arrange: the store replaces every role subject on each change.
+        var opened = Graph.GetRole("kitchen");
+        var component = RenderEditor(opened);
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 0, "read", true);
+        Graph.SetRole("garden", includes: [BuiltInRoles.ReaderName]);
+        component.Render();
+
+        // Act
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.NotSame(opened, Graph.GetRole("kitchen"));
+        Assert.Equal("kitchen", Assert.Single(Graph.RoleStore.Saves).OriginalName);
+        Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read] }], Graph.GetRole("kitchen").Allow);
+        Assert.Empty(component.FindAll("[data-testid='role-edit-save-error']"));
+    }
+
+    [Fact]
+    public void WhenTheRoleChangesWhileTheEditorIsOpen_ThenTheEditorSaysSoAndIsReadOnly()
     {
         // Arrange
-        var role = Graph.GetRole("kitchen");
-        var first = RenderEditor(role);
-        var second = RenderEditor(role);
-        await first.Find("[data-testid='role-edit-add-deny']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(first, 0, "read", true);
-        await first.InvokeAsync(() => first.Instance.SaveAsync(CancellationToken.None));
+        var component = RenderEditor(Graph.GetRole("kitchen"));
 
-        // The save makes the second dialog render again from a background thread, so the button is found and clicked
-        // in one dispatch that no render can come between.
-        await second.InvokeAsync(() => second.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs()));
-        await SetActionAsync(second, 0, "read", true);
+        // Act
+        Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]);
+        component.Render();
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => second.InvokeAsync(() => second.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read] }], Graph.GetRole("kitchen").Deny);
+        // Assert
+        Assert.Contains("The role 'kitchen' changed since you opened it.", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        Assert.All(
+            component.FindAll("[data-testid='role-edit-tabs'] button[data-testid]").Where(IsOutsideThePreview),
+            button => Assert.True(button.HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public async Task WhenTheRoleIsSaved_ThenTheStoreReceivesItUnderItsNameWithItsStamp()
+    {
+        // Arrange
+        Graph.RoleStore.Stamp = "stamp-1";
+        var component = RenderEditor(Graph.GetRole("kitchen"));
+
+        // Act
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        var call = Assert.Single(Graph.RoleStore.Saves);
+        Assert.Equal("kitchen", call.OriginalName);
+        Assert.Equal("kitchen", call.Role.Name);
+        Assert.Equal("stamp-1", call.Stamp);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreRefusesTheSave_ThenTheErrorIsShownAndSavingThrows()
+    {
+        // Arrange
+        Graph.RoleStore.Result = new RoleChangeResult(false, "changed since you opened it");
+        var component = RenderEditor(Graph.GetRole("kitchen"));
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 0, "read", true);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Contains("changed since you opened it", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        Assert.True(component.Instance.IsDirty);
         Assert.Empty(Graph.GetRole("kitchen").Allow);
     }
 
     [Fact]
-    public async Task WhenAnotherEditLandsRightAfterASave_ThenTheNextSaveIsRefusedAndKeepsIt()
+    public async Task WhenTheHostSavesAndTheStoreRefuses_ThenTheSaveFailsWithTheError()
     {
         // Arrange
+        Graph.RoleStore.Result = new RoleChangeResult(false, "changed since you opened it");
         var component = RenderEditor(Graph.GetRole("kitchen"));
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
-        var otherEdit = Graph.Authorization.EditRole(Graph.GetRole("kitchen"), [BuiltInRoles.ReaderName], [], [], Graph.Service);
-        await SetActionAsync(component, 0, "write", true);
+        ISubjectEditComponent editComponent = component.Instance;
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Same(otherEdit, Graph.GetRole("kitchen"));
-        Assert.True(component.Instance.IsDirty);
+            () => component.InvokeAsync(() => editComponent.SaveAsync(CancellationToken.None)));
+        Assert.Equal("changed since you opened it", exception.Message);
     }
 
     [Fact]
-    public async Task WhenTheEditedRoleCompletesAnIncludeCycle_ThenSavingThrowsTheErrorAndChangesNothing()
+    public void WhenTheViewerMayNotAdministerTheEditOperationOfTheRole_ThenTheEditorIsReadOnly()
     {
         // Arrange
-        Graph.Authorization.EditRole(Graph.GetRole("garden"), ["kitchen"], [], [], Graph.Service);
+        var role = Graph.SetRole(
+            "kitchen",
+            includes: [BuiltInRoles.ReaderName],
+            allow: [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] }],
+            deny: [new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] }]);
+        Permissions.CannotAdminister.Add(GetEditOperationMember(role));
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert: the preview, which changes nothing, stays usable for a viewer who may administer the roles.
+        var editInputs = component.FindAll("input").Where(IsOutsideThePreview).ToList();
+        Assert.NotEmpty(editInputs);
+        Assert.All(editInputs, input => Assert.True(input.HasAttribute("disabled") || input.HasAttribute("readonly")));
+        Assert.All(
+            component.FindAll("[data-testid='role-edit-tabs'] button[data-testid]").Where(IsOutsideThePreview),
+            button => Assert.True(button.HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayNoLongerAdministerTheEditOperationOfTheRole_ThenSavingIsRefusedWithoutTheStore()
+    {
+        // Arrange
         var role = Graph.GetRole("kitchen");
         var component = RenderEditor(role);
-        var select = component.FindComponent<RoleSelector>().FindComponent<MudSelect<string>>();
-        await component.InvokeAsync(() => select.Instance.SelectedValuesChanged.InvokeAsync(["garden"]));
+        Permissions.CannotAdminister.Add(GetEditOperationMember(role));
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Contains("includes itself", exception.Message);
-        Assert.Equal(exception.Message, component.Find("[data-testid='role-edit-status']").TextContent.Trim());
-        Assert.Same(role, Graph.GetRole("kitchen"));
-        Assert.True(component.Instance.IsDirty);
+        // Act
+        var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Empty(Graph.RoleStore.Saves);
+        Assert.Contains("full administrator", component.Find("[data-testid='role-edit-save-error']").TextContent);
     }
 
     [Fact]
-    public async Task WhenAnotherRoleIsEditedWhileTheDialogIsOpen_ThenTheRoleCanBeSaved()
+    public async Task WhenTheViewerMayAdministerTheEditOperationButNotTheRoles_ThenTheRoleIsSaved()
     {
         // Arrange
+        Permissions.CannotAdminister.Add(Graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty(nameof(Authorization.Roles))!);
         var component = RenderEditor(Graph.GetRole("kitchen"));
         await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
         await SetActionAsync(component, 0, "read", true);
-        Graph.Authorization.EditRole(Graph.GetRole("garden"), [BuiltInRoles.ReaderName], [], [], Graph.Service);
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
         Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read] }], Graph.GetRole("kitchen").Allow);
-        Assert.Equal([BuiltInRoles.ReaderName], Graph.GetRole("garden").Includes);
     }
 
     [Fact]
-    public async Task WhenAnAgentStartsUsingTheRoleAfterASave_ThenTheCountFollows()
+    public async Task WhenTheDialogSavesTwice_ThenTheSecondSaveGoesThroughTheRoleTheFirstSaved()
     {
         // Arrange
+        Graph.RoleStore.Stamp = "stamp-1";
+        Graph.RoleStore.StampAfterChange = "stamp-2";
         var component = RenderEditor(Graph.GetRole("kitchen"));
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
-
-        // Act
-        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
-
-        // Assert
-        await component.WaitForAssertionAsync(
-            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()),
-            TestTimeouts.Default);
-    }
-
-    [Fact]
-    public async Task WhenTheDialogSavesTwice_ThenTheSecondSaveIsNoConcurrentChange()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        var component = RenderEditor(role);
         await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
         await SetActionAsync(component, 0, "read", true);
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
@@ -579,48 +653,13 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
+        Assert.Equal(["stamp-1", "stamp-2"], Graph.RoleStore.Saves.Select(call => call.Stamp));
         Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read, PermissionAction.Write] }], Graph.GetRole("kitchen").Allow);
     }
 
-    [Fact]
-    public async Task WhenTheRoleMovesToAnotherAuthorizationWhileTheDialogIsOpen_ThenSavingThrows()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        var component = RenderEditor(role);
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children)
-        {
-            ["Authorization"] = new Authorization
-            {
-                Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["kitchen"] = role }
-            }
-        };
+    private static bool IsOutsideThePreview(AngleSharp.Dom.IElement element) =>
+        element.Closest("[data-testid^='role-preview']") is null;
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Same(role, Graph.GetRole("kitchen"));
-    }
-
-    [Fact]
-    public async Task WhenTheRoleIsRenamedWhileTheDialogIsOpen_ThenSavingThrowsAndKeepsTheRename()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        var component = RenderEditor(role);
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        Graph.Authorization.Roles = new Dictionary<string, Role> { ["pantry"] = new(), ["garden"] = Graph.GetRole("garden") };
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Equal("kitchen", component.Instance.GetEditedRole().Name);
-        Assert.Equal(["pantry", "garden"], Graph.Authorization.Roles.Keys);
-        Assert.Empty(Graph.GetRole("pantry").Allow);
-    }
+    private static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty GetEditOperationMember(Role role) =>
+        role.TryGetRegisteredSubject()!.TryGetProperty("Edit")!;
 }

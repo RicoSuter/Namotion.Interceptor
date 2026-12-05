@@ -173,7 +173,7 @@ public class HomeBlazeMcpMethodAccessTests
 
     private static Graph CreateGraph(Func<IInterceptorSubject, IMcpAccessPolicy> createAccessPolicy)
     {
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var invocations = new Dictionary<string, int> { [OperationName] = 0, [QueryName] = 0, [ConfirmedOperationName] = 0 };
         AddMethod(room.TryGetRegisteredSubject()!, OperationName, MethodKind.Operation, () => invocations[OperationName]++);
         AddMethod(room.TryGetRegisteredSubject()!, QueryName, MethodKind.Query, () => invocations[QueryName]++);
@@ -187,7 +187,7 @@ public class HomeBlazeMcpMethodAccessTests
         AddMethod(room.Child.TryGetRegisteredSubject()!, QueryName, MethodKind.Query, () => graph.ChildInvocations++);
 
         graph.Configuration = HomeBlazeMcpConfigurationFactory.Create(
-            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, isReadOnly: false, createAccessPolicy(room));
+            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => room, createAccessPolicy(room));
         graph.Tools = new McpToolFactory(room, graph.Configuration).CreateTools().ToDictionary(tool => tool.Name);
         return graph;
     }

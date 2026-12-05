@@ -1,65 +1,73 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBox))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Router" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(RouterSubject?.Title ?? FritzBox.DefaultName)</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(RouterSubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(RouterSubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
+@if (Subject is FritzBox router)
+{
+    // A value the roles hide is left out or renders as missing.
+    var presentClientCount = Permissions.Read(router, static router => router.PresentClientCount, (int?)null);
+    var clientCount = Permissions.Read(router, static router => router.ClientCount, (int?)null);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Router" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.Title, null) ?? FritzBox.DefaultName)</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(router, static router => router.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                <MudStack>
+                    <MudText Typo="Typo.caption">Internet</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.IsInternetConnected, null) switch { true => "Online", false => "Offline", _ => "—" })</MudText>
+                </MudStack>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Clients</MudText>
+                    <MudText Typo="Typo.h6">@(presentClientCount?.ToString() ?? "—") / @(clientCount?.ToString() ?? "—")</MudText>
+                </MudStack>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Download</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.DownloadRate, null)?.ToString("F0") ?? "—") kB/s</MudText>
+                </MudStack>
+                <MudStack>
+                    <MudText Typo="Typo.caption">Upload</MudText>
+                    <MudText Typo="Typo.h6">@(Permissions.Read(router, static router => router.UploadRate, null)?.ToString("F0") ?? "—") kB/s</MudText>
+                </MudStack>
+            </MudStack>
+
+            @if (Permissions.Read(router, static router => router.ExternalIpAddress, null) is { } externalIpAddress)
+            {
+                <MudText Typo="Typo.caption">External IP: @externalIpAddress</MudText>
+            }
+
+            @if (Permissions.Read(router, static router => router.HostAddress, null) is { } hostAddress && !string.IsNullOrWhiteSpace(hostAddress))
+            {
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.OpenInNew"
+                           Href="@GetWebUiUrl(hostAddress)"
+                           Target="_blank"
+                           Size="Size.Small">
+                    Open Web UI
+                </MudButton>
+            }
         </MudStack>
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Internet</MudText>
-                <MudText Typo="Typo.h6">@(RouterSubject?.IsInternetConnected switch { true => "Online", false => "Offline", _ => "—" })</MudText>
-            </MudStack>
-            <MudStack>
-                <MudText Typo="Typo.caption">Clients</MudText>
-                <MudText Typo="Typo.h6">@(RouterSubject?.PresentClientCount ?? 0) / @(RouterSubject?.ClientCount ?? 0)</MudText>
-            </MudStack>
-            <MudStack>
-                <MudText Typo="Typo.caption">Download</MudText>
-                <MudText Typo="Typo.h6">@(RouterSubject?.DownloadRate?.ToString("F0") ?? "—") kB/s</MudText>
-            </MudStack>
-            <MudStack>
-                <MudText Typo="Typo.caption">Upload</MudText>
-                <MudText Typo="Typo.h6">@(RouterSubject?.UploadRate?.ToString("F0") ?? "—") kB/s</MudText>
-            </MudStack>
-        </MudStack>
-
-        @if (RouterSubject?.ExternalIpAddress != null)
-        {
-            <MudText Typo="Typo.caption">External IP: @RouterSubject.ExternalIpAddress</MudText>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(RouterSubject?.HostAddress))
-        {
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.OpenInNew"
-                       Href="@GetWebUiUrl(RouterSubject.HostAddress)"
-                       Target="_blank"
-                       Size="Size.Small">
-                Open Web UI
-            </MudButton>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private FritzBox? RouterSubject => Subject as FritzBox;
 
     /// <summary>
     /// An IPv6 literal must be bracketed in a URL authority (e.g. "https://[::1]"), unlike a host name or IPv4

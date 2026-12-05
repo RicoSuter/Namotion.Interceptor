@@ -23,7 +23,7 @@ namespace HomeBlaze.Automation.Blazor
         protected override void OnInitialized() { }
         public System.Threading.Tasks.Task SaveAsync(System.Threading.CancellationToken cancellationToken) { }
     }
-    public class AutomationOverviewTab : Microsoft.AspNetCore.Components.ComponentBase
+    public class AutomationOverviewTab : HomeBlaze.Components.Abstractions.PermissionsComponentBase
     {
         public AutomationOverviewTab() { }
         [Microsoft.AspNetCore.Components.EditorRequired]
@@ -54,6 +54,7 @@ namespace HomeBlaze.Automation.Blazor
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
         public void Dispose() { }
         protected override void OnAfterRender(bool firstRender) { }
+        protected override void OnInitialized() { }
     }
     public class AutomationRunsTab : Microsoft.AspNetCore.Components.ComponentBase
     {

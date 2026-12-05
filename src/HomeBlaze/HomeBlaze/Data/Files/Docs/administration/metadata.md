@@ -228,9 +228,9 @@ Agents read metadata with the MCP tools. `browse` and `search` show the metadata
 
 | Method | On | Description |
 |--------|----|-------------|
-| `SetMetadata` | A storage, such as the root `/` | Merges `values`, a JSON object, into the metadata of the subject at `path`, or of its property `property`. A key with a value is set, replacing a nested value as a whole, a key with `null` is removed, and every other key stays |
-| `GetOrder` | A folder or a storage | Returns the names of the children in the order they are shown. Through the MCP tools, it leaves out the children they do not list, and so do the `order` in the metadata of the folder and its property `ChildOrder` as the tools and page expressions show them |
-| `SetOrder` | A folder or a storage | Puts the given `names` first, in that order, then the other children in the order they are shown. A name that is not a child, or that is given twice, is refused |
+| `SetMetadata` | A storage, such as the root `/` | Merges `values`, a JSON object, into the metadata of the subject at `path`, or of its property `property`. A key with a value is set, replacing a nested value as a whole, a key with `null` is removed, and every other key stays. The caller needs `write` on the metadata member; a subject they are not shown, or a property they may not read, is refused as a missing one |
+| `GetOrder` | A folder or a storage | Returns the names of the children the caller may see in the order they are shown. Through the MCP tools, it leaves out the children they do not list, and so do the `order` in the metadata of the folder and its property `ChildOrder` as the tools and page expressions show them |
+| `SetOrder` | A folder or a storage | Puts the given `names` first, in that order, then the other children in the order they are shown. The caller needs `write` on the metadata member of the folder. A name that is not a child the caller is shown, or that is given twice, is refused |
 | `SearchMetadata` | A storage | Returns the subjects and properties whose metadata matches every filter that is given, see below |
 
 `path` is the path of a subject relative to the storage, as `browse` shows it, such as `Devices/Shelly/Channels[0]`. It is empty for the storage itself, and a leading `/` is ignored. An example of `values`:
@@ -239,7 +239,7 @@ Agents read metadata with the MCP tools. `browse` and `search` show the metadata
 { "navTitle": "Hall light", "icon": null }
 ```
 
-`SetMetadata` checks the [keys](#keys) that HomeBlaze reads. `title`, `navTitle` and `icon` take a string, and a blank string removes the key. `location` and `alignment` take one of their names. `notes`, `links` and `tags` follow the rules of [Notes, Links and Tags](#notes-links-and-tags), and a blank string or an empty array removes the key. `order`, of a folder or a storage only, takes names of children, which are checked as with `SetOrder`. Other keys are stored as given, within the [limits](#limits). A refused call returns the reason to the agent. `SetMetadata` changes only the metadata of a subject or property that the tools list, and needs `write` on its metadata member: "Metadata of 'path' is not writable. The access policy does not allow it." A subject that the tools do not list is refused as a missing one. The [system rules](authorization.md#system-rules) hide every agent and the subjects inside one, so no agent or MCP client can change their metadata, and the [roles](authorization.md) of an agent decide the rest; the default role `operator` allows writing metadata.
+`SetMetadata` checks the [keys](#keys) that HomeBlaze reads. `title`, `navTitle` and `icon` take a string, and a blank string removes the key. `location` and `alignment` take one of their names. `notes`, `links` and `tags` follow the rules of [Notes, Links and Tags](#notes-links-and-tags), and a blank string or an empty array removes the key. `order`, of a folder or a storage only, takes names of children, which are checked as with `SetOrder`. Other keys are stored as given, within the [limits](#limits). A refused call returns the reason to the agent. `SetMetadata` changes only the metadata of a subject or property that the tools list, and needs `write` on its metadata member: "Metadata of 'path' is not writable." A subject that the tools do not list is refused as a missing one. The [system rules](authorization.md#system-rules) hide every agent and the subjects inside one, so no agent or MCP client can change their metadata, and the [roles](authorization.md) of an agent decide the rest; the default role `operator` allows writing metadata.
 
 `SearchMetadata` takes these filters, each optional:
 
@@ -250,7 +250,7 @@ Agents read metadata with the MCP tools. `browse` and `search` show the metadata
 | `value` | A string that equals the whole value, or a string in an array, of `key` when it is given, else of any key, without regard to case. Numbers and booleans never match |
 | `path` | Subjects and properties at or below this path, relative to the storage |
 
-Each match has the `path` of its subject and, for a property, its `property`, as `SetMetadata` takes them, sorted by path and then property. The MCP tools return at most the first 100 matches and leave out what they do not list and metadata the roles do not allow to read, such as the metadata of an agent.
+Each match has the `path` of its subject and, for a property, its `property`, as `SetMetadata` takes them, sorted by path and then property. `SearchMetadata` returns at most the first 100 matches and leaves out metadata the caller may not read; through the MCP tools, also what they do not list, such as the metadata of an agent.
 
 To find text inside notes, agents use `search_markdown`, which searches the notes along with the pages and returns with each match in notes the path that `get_property` reads them with, see [Markdown Tools](../architecture/design/ai.md#markdown-tools).
 

@@ -1,48 +1,56 @@
 @using Namotion.Interceptor
+@using global::HomeBlaze.Authorization.Abstractions
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(MyStromSwitch))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Power" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(SwitchSubject?.Title ?? "myStrom Switch")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(SwitchSubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(SwitchSubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
+@if (Subject is MyStromSwitch relay)
+{
+    // A value the roles hide is left out or renders as missing.
+    var isOn = Permissions.Read(relay, static relay => relay.IsOn, null);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Power" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(relay, static relay => relay.Title, null) ?? "myStrom Switch")</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(relay, static relay => relay.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                <MudStack>
+                    <MudText Typo="Typo.caption">Power</MudText>
+                    <MudText Typo="Typo.h5">@(Permissions.Read(relay, static relay => relay.MeasuredPower, null)?.ToString("F1") ?? "—") W</MudText>
+                </MudStack>
+
+                <MudStack>
+                    <MudText Typo="Typo.caption">Temperature</MudText>
+                    <MudText Typo="Typo.h5">@(Permissions.Read(relay, static relay => relay.Temperature, null)?.ToString("F1") ?? "—") °C</MudText>
+                </MudStack>
+
+                <MudStack>
+                    <MudText Typo="Typo.caption">Relay</MudText>
+                    <MudText Typo="Typo.h5" Color="@(isOn == true ? Color.Success : Color.Default)">
+                        @(isOn switch { true => "On", false => "Off", null => "—" })
+                    </MudText>
+                </MudStack>
+            </MudStack>
         </MudStack>
-
-        <MudDivider />
-
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Power</MudText>
-                <MudText Typo="Typo.h5">@(SwitchSubject?.MeasuredPower?.ToString("F1") ?? "—") W</MudText>
-            </MudStack>
-
-            <MudStack>
-                <MudText Typo="Typo.caption">Temperature</MudText>
-                <MudText Typo="Typo.h5">@(SwitchSubject?.Temperature?.ToString("F1") ?? "—") °C</MudText>
-            </MudStack>
-
-            <MudStack>
-                <MudText Typo="Typo.caption">Relay</MudText>
-                <MudText Typo="Typo.h5" Color="@(SwitchSubject?.IsOn == true ? Color.Success : Color.Default)">
-                    @(SwitchSubject?.IsOn == true ? "On" : SwitchSubject?.IsOn == false ? "Off" : "—")
-                </MudText>
-            </MudStack>
-        </MudStack>
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private MyStromSwitch? SwitchSubject => Subject as MyStromSwitch;
 }

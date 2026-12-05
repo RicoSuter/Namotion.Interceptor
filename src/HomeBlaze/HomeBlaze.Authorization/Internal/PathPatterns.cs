@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -14,6 +15,7 @@ internal sealed class PathPatterns
 {
     private const int MaxCachedPathPatterns = 1024;
 
+    private readonly ISubjectRegistry _registry;
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly PathProviderBase _pathProvider;
     private readonly GraphObserver _graphObserver;
@@ -27,8 +29,13 @@ internal sealed class PathPatterns
     // As _warnings, for the warnings of deny patterns.
     private readonly ConcurrentDictionary<string, (IInterceptorSubject? Root, long GraphVersion, string? Warning)> _denyWarnings = new(StringComparer.Ordinal);
 
-    public PathPatterns(Func<IInterceptorSubject?> rootProvider, PathProviderBase pathProvider, GraphObserver graphObserver)
+    // As _warnings, for whether a deny rule, compared by value, matches a member; null when it does not compile.
+    private readonly ConcurrentDictionary<PermissionRule, (IInterceptorSubject? Root, long GraphVersion, bool? Matches)> _denyRuleMatches = new();
+
+    public PathPatterns(
+        ISubjectRegistry registry, Func<IInterceptorSubject?> rootProvider, PathProviderBase pathProvider, GraphObserver graphObserver)
     {
+        _registry = registry;
         _rootProvider = rootProvider;
         _pathProvider = pathProvider;
         _graphObserver = graphObserver;
@@ -64,6 +71,50 @@ internal sealed class PathPatterns
     /// </summary>
     public string? GetDenyWarning(string pattern) =>
         IsWarnable(pattern) ? GetCachedWarning(_denyWarnings, pattern, PathPatternChecks.GetDenyWarning) : null;
+
+    /// <summary>
+    /// Gets whether a deny rule matches a member of a known subject, see <see cref="DenyRuleMatcher.Matches"/>, or null
+    /// when it does not compile or the root of the graph is not loaded. Computed again only once the root or the graph
+    /// changed.
+    /// </summary>
+    public bool? DenyRuleMatchesAnyMember(PermissionRule rule)
+    {
+        // The version is read before the root is resolved, so that a change in between leaves the entry stale.
+        var graphVersion = _graphObserver.GraphVersion;
+        var root = _rootProvider();
+        if (_denyRuleMatches.TryGetValue(rule, out var cached) && cached.GraphVersion == graphVersion && ReferenceEquals(cached.Root, root))
+        {
+            return cached.Matches;
+        }
+
+        var matches = root is null ? null : ScanForMatch(rule, root);
+        if (_denyRuleMatches.Count >= MaxCachedPathPatterns)
+        {
+            _denyRuleMatches.Clear();
+        }
+
+        _denyRuleMatches[rule] = (root, graphVersion, matches);
+        return matches;
+    }
+
+    // The graph can change while it is read and the getters on the paths of the rule can throw; the answer is advisory,
+    // so it is then taken as a match, which warns of nothing.
+    private bool? ScanForMatch(PermissionRule rule, IInterceptorSubject root)
+    {
+        if (DenyRuleMatcher.Create(rule, _pathProvider, root) is not { } matcher)
+        {
+            return null;
+        }
+
+        try
+        {
+            return matcher.MatchesAny(_registry.KnownSubjects.Values);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+    }
 
     private bool IsWarnable(string pattern) => !pattern.Contains('*') && Validate(pattern) is null;
 

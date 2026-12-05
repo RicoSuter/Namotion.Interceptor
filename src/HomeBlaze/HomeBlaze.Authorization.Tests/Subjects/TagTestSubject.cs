@@ -39,6 +39,9 @@ public partial class TagTestSubject
     [Operation(RequiresConfirmation = true)]
     public Task ResetAsync() => Task.CompletedTask;
 
+    [Operation(RequiresAdministration = true)]
+    public Task ConfigureAsync() => Task.CompletedTask;
+
     [Operation]
     [PageText]
     public Task RewriteAsync(string text) => Task.CompletedTask;

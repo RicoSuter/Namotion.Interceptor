@@ -1,90 +1,102 @@
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(EcowittGateway))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Cloud" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(GatewaySubject?.Title ?? "Ecowitt Gateway")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(GatewaySubject?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(GatewaySubject?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
+@if (Subject is EcowittGateway gateway)
+{
+    // A value the roles hide is left out or renders as missing, and a sensor they hide, or whose reference they hide, as absent.
+    var outdoorSensor = Permissions.Read(gateway, static gateway => gateway.OutdoorSensor, null);
+    var rainGauge = Permissions.Read(gateway, static gateway => gateway.RainGauge, null);
+    var indoorSensor = Permissions.Read(gateway, static gateway => gateway.IndoorSensor, null);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Cloud" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(gateway, static gateway => gateway.Title, null) ?? "Ecowitt Gateway")</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(gateway, static gateway => gateway.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
 
-        <MudDivider />
+            <MudDivider />
 
-        <MudStack Row="true" Spacing="4">
-            @if (GatewaySubject?.OutdoorSensor != null)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Temperature</MudText>
-                    <MudText Typo="Typo.h5">@(GatewaySubject.OutdoorSensor.Temperature?.ToString("F1") ?? "\u2014") °C</MudText>
-                </MudStack>
+            <MudStack Row="true" Spacing="4">
+                @if (outdoorSensor is not null)
+                {
+                    var temperature = Permissions.Read(outdoorSensor, static sensor => sensor.Temperature, null);
+                    var humidity = Permissions.Read(outdoorSensor, static sensor => sensor.Humidity, null);
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Temperature</MudText>
+                        <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
+                    </MudStack>
 
-                <MudStack>
-                    <MudText Typo="Typo.caption">Humidity</MudText>
-                    <MudText Typo="Typo.h5">@((GatewaySubject.OutdoorSensor.Humidity * 100)?.ToString("F0") ?? "\u2014") %</MudText>
-                </MudStack>
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Humidity</MudText>
+                        <MudText Typo="Typo.h5">@((humidity * 100)?.ToString("F0") ?? "—") %</MudText>
+                    </MudStack>
 
-                @if (GatewaySubject.OutdoorSensor.WindSpeed != null)
+                    @if (Permissions.Read(outdoorSensor, static sensor => sensor.WindSpeed, null) is { } windSpeed)
+                    {
+                        <MudStack>
+                            <MudText Typo="Typo.caption">Wind</MudText>
+                            <MudText Typo="Typo.h5">@windSpeed.ToString("F1") m/s</MudText>
+                        </MudStack>
+                    }
+                }
+
+                @if (Permissions.Read(rainGauge, static gauge => gauge.RainRate, null) is > 0 and var rainRate)
                 {
                     <MudStack>
-                        <MudText Typo="Typo.caption">Wind</MudText>
-                        <MudText Typo="Typo.h5">@(GatewaySubject.OutdoorSensor.WindSpeed?.ToString("F1") ?? "\u2014") m/s</MudText>
+                        <MudText Typo="Typo.caption">Rain</MudText>
+                        <MudText Typo="Typo.h5">@rainRate.ToString("F1") mm/h</MudText>
                     </MudStack>
                 }
-            }
+            </MudStack>
 
-            @if (GatewaySubject?.RainGauge?.RainRate > 0)
+            <MudStack Row="true" Spacing="4">
+                @if (Permissions.ReadSubjects(gateway, static gateway => gateway.ChannelSensors).Count() is > 0 and var channelCount)
+                {
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Channels</MudText>
+                        <MudText Typo="Typo.h5">@channelCount</MudText>
+                    </MudStack>
+                }
+
+                @if (indoorSensor is not null)
+                {
+                    var temperature = Permissions.Read(indoorSensor, static sensor => sensor.Temperature, null);
+                    <MudStack>
+                        <MudText Typo="Typo.caption">Indoor</MudText>
+                        <MudText Typo="Typo.h5">@(temperature?.ToString("F1") ?? "—") °C</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            @if (Permissions.Read(gateway, static gateway => gateway.HostAddress, null) is { } hostAddress)
             {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Rain</MudText>
-                    <MudText Typo="Typo.h5">@GatewaySubject.RainGauge.RainRate?.ToString("F1") mm/h</MudText>
-                </MudStack>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.OpenInNew"
+                           Href="@($"http://{hostAddress}")"
+                           Target="_blank"
+                           Size="Size.Small">
+                    Open Web UI
+                </MudButton>
             }
         </MudStack>
-
-        <MudStack Row="true" Spacing="4">
-            @if (GatewaySubject?.ChannelSensors.Length > 0)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Channels</MudText>
-                    <MudText Typo="Typo.h5">@GatewaySubject.ChannelSensors.Length</MudText>
-                </MudStack>
-            }
-
-            @if (GatewaySubject?.IndoorSensor != null)
-            {
-                <MudStack>
-                    <MudText Typo="Typo.caption">Indoor</MudText>
-                    <MudText Typo="Typo.h5">@(GatewaySubject.IndoorSensor.Temperature?.ToString("F1") ?? "\u2014") °C</MudText>
-                </MudStack>
-            }
-        </MudStack>
-
-        @if (GatewaySubject?.HostAddress != null)
-        {
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.OpenInNew"
-                       Href="@($"http://{GatewaySubject.HostAddress}")"
-                       Target="_blank"
-                       Size="Size.Small">
-                Open Web UI
-            </MudButton>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private EcowittGateway? GatewaySubject => Subject as EcowittGateway;
 }

@@ -26,7 +26,17 @@ Copy [docker-compose.yml](https://github.com/RicoSuter/Namotion.Interceptor/blob
 docker compose up -d
 ```
 
-HomeBlaze is then available at http://localhost:8080 and opens on its welcome page. The left side of `"8080:8080"` in the `ports` section of the compose file sets the host port, for example `"8090:8080"` serves HomeBlaze on port 8090. To upgrade, run `docker compose pull` and `docker compose up -d`, or install updates from the UI with the [updater](#updater).
+HomeBlaze is then available at http://localhost:8080 and asks you to sign in, see [First start](#first-start). The left side of `"8080:8080"` in the `ports` section of the compose file sets the host port, for example `"8090:8080"` serves HomeBlaze on port 8090. To upgrade, run `docker compose pull` and `docker compose up -d`, or install updates from the UI with the [updater](#updater), and read [Upgrading to sign-in](#upgrading-to-sign-in) when you come from a version without a login.
+
+### First start
+
+HomeBlaze requires signing in. On the first start it creates the user `admin` with an empty password:
+
+1. Open http://localhost:8080 and sign in as `admin` with an empty password.
+2. Set a password when HomeBlaze asks for it, at least 10 characters.
+3. Add the other people with the operation "Add User" of the `Authorization` subject, see [Authorization](authorization.md#people-and-users).
+
+The empty password is accepted from any address until a password is set, so set it right away and keep a new installation off a network you do not trust until you have. The welcome page opens after you sign in. If you lose the password or the authentication database, see [Recovery](authorization.md#recovery): `docker compose run --rm homeblaze --reset-admin`.
 
 ### Data folder
 
@@ -34,7 +44,7 @@ Everything HomeBlaze keeps lives in the folder mounted at `/data` (`./data` in t
 
 On the first start, when `Root.json` does not exist, HomeBlaze copies a starting set into the folder: a welcome page, a help page, this documentation, an empty plugin list, a SQLite history store that records to `History/Sqlite`, a `Host system` subject in `Services/HostSystem.json` and an `Installation` subject in `Services/Installation.json` (see [Version and Updates](updates.md)). Existing files are never overwritten, except for the documentation described below. The demo devices and sample plugins are only available when running from source.
 
-Back up HomeBlaze by copying this folder. Stop HomeBlaze first (`docker compose stop`) so the SQLite history is copied in a consistent state. The container runs as root, so on Linux the files in `./data` belong to root and editing them on the host needs `sudo`. A copy of the whole folder contains the secret keys in `DataProtection-Keys` and the passwords and API keys in `Secrets.json`, so store it as carefully as the installation itself; see [Configuration](configuration.md#data-folder) for how to revoke the keys. A backup of only `Files/`, `History/` and `AutomationState/` contains no secrets: after restoring it, enter the secrets again in the edit dialogs.
+Back up HomeBlaze by copying this folder. Stop HomeBlaze first (`docker compose stop`) so the SQLite history and the authentication database are copied in a consistent state. The folder holds `authentication.db`, which stores the users, their password hashes and the roles, and `authentication.db.seeded` next to it. Restoring an old backup brings back the users and roles of that time, including users you removed since and their old passwords, and an empty password of `admin` that was not changed yet. If you set `Authentication:Database` to a file outside the folder, back that file up as well. The container runs as root, so on Linux the files in `./data` belong to root and editing them on the host needs `sudo`. A copy of the whole folder contains the secret keys in `DataProtection-Keys` and the passwords and API keys in `Secrets.json`, so store it as carefully as the installation itself; see [Configuration](configuration.md#data-folder) for how to revoke the keys. A backup of only `Files/`, `History/` and `AutomationState/` contains no secrets, users or roles: after restoring it, enter the secrets again in the edit dialogs.
 
 The documentation in `Files/Docs` belongs to the image. On every start, HomeBlaze deletes the folder and copies the documentation of the running image into it, so keep your own pages outside `Files/Docs`: anything added or changed there is lost on the next start. If that fails, for example because the disk is full, HomeBlaze logs a warning and starts anyway.
 
@@ -67,9 +77,11 @@ Keep `.env`: Seq creates the user `admin` with `SEQ_ADMIN_PASSWORD` on its first
 
 HomeBlaze sends its logs and traces to Seq through `ConnectionStrings__seq`. Without the `seq` profile the export fails silently and HomeBlaze keeps working; remove the setting if you never use Seq. See [Monitoring](monitoring.md).
 
+MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP transport. The compose file enables MCP, but `/mcp` refuses every client until an administrator creates the key of the built-in user `mcp` with its operation "Create Key". The clients send the key as a bearer token, see [Connecting MCP Clients](authorization.md#connecting-mcp-clients). They get the roles of `mcp`, which is `reader` by default, so they can read but not write; to let them write, change its roles, see [Anonymous and MCP](authorization.md#anonymous-and-mcp).
+
 ### Updater
 
-The updater lets the `Install update` operation of the Installation subject pull and restart HomeBlaze, so an update needs no shell on the host. Turn it on once in the folder of the compose file:
+The updater lets the `Install update` operation of the Installation subject pull and restart HomeBlaze, so an update needs no shell on the host. `Install update` asks for confirmation and requires a full administrator, so agents and MCP clients cannot run it; `Check for updates` is an ordinary operation, see [Updates](updates.md#install-updates). Turn it on once in the folder of the compose file:
 
 ```bash
 printf "\nCOMPOSE_DIR='%s'\nCOMPOSE_PROFILES=updater\n" "$PWD" >> .env
@@ -98,11 +110,23 @@ An install keeps the previous image on the host; `docker image prune` removes un
 
 The compose of the updater may compute the configuration of the container differently from the compose on the host. The first install after running `docker compose up -d` on the host can therefore recreate HomeBlaze although no newer image exists; later installs only recreate it for a new image or a changed `homeblaze` service.
 
-MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP transport. The compose file enables MCP read-only; set `McpServer__ReadOnly` to `"false"` to allow writes.
-
 ### Security
 
-HomeBlaze has no login. Keep it on a trusted network or put it behind a reverse proxy that authenticates users and supports WebSockets. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
+HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS for anything beyond a trusted network, for example behind a reverse proxy that terminates TLS and supports WebSockets, and tell HomeBlaze which proxy to trust, see [Remote Access](authorization.md#remote-access). The external `/mcp` endpoint is separate from signing in: it requires the key of the user `mcp` and is closed until that key exists. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
+
+### Upgrading to sign-in
+
+A version with sign-in changes what a running installation does on the first start:
+
+- **Signing in is required.** Every page needs a user. Wall tablets, kiosks and bookmarks that opened HomeBlaze without a login show the sign-in dialog after the upgrade: sign in once on the device with "Keep me signed in", or give the built-in user `anonymous` a role on a network you trust, see [the wall tablet recipe](authorization.md#wall-tablet). A visitor who is not signed in sees nothing until then.
+- **`admin` is created** with an empty password and the role `everything` on the first start. Set its password at once, see [First start](#first-start).
+- **`/mcp` requires a key.** It refuses every client until you create the key of the built-in user `mcp` with "Create Key". Then add the key to each client, see [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
+- **The `ReadOnly` setting of `McpServer` is gone.** The roles of the built-in user `mcp` decide what `/mcp` clients may do, `reader` by default, which keeps them read-only. If you set it to false to allow writes, in `appsettings` or in your compose file, give `mcp` the role `operator` instead; the setting is ignored, so remove it.
+- **Back up the authentication database**, see [Data folder](#data-folder). It is part of the data folder by default.
+- **Downgrading** to a version from before sign-in removes sign-in entirely: every page and `/mcp` are open again to anyone who reaches the server, as they were before. Going back between versions with sign-in after a database migration is not supported and may fail. Restore the backup of the data folder taken before the upgrade, or run the newer version again.
+- **Configuration is administration.** People change configuration only as full administrators; an `operator` reads, writes state and runs operations. Agents create no Markdown files, and a person chats with an agent only when they hold its roles, see [Authorization](authorization.md#who-may-chat-with-an-agent).
+- **Custom roles in an `Authorization.json` are not read.** Create them again, see [Custom Roles](authorization.md#custom-roles). Until then, every principal that names one, such as an agent, is denied everything. Before you create a role with deny rules, remove the agents that use it, also through another role, or set their whole `roles` list to `[]`: a new role is empty, so their other roles would otherwise apply without its deny rules. Restore them once the rules are saved.
+- **Forwarded headers** from a reverse proxy are applied only for the proxies you list in `Authentication:ForwardedHeadersKnownNetworks` or `Authentication:ForwardedHeadersKnownProxies`.
 
 ### Raspberry Pi
 

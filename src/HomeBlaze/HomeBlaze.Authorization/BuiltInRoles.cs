@@ -23,7 +23,7 @@ public static class BuiltInRoles
     /// <summary>
     /// Reads every member and its history and executes queries. Secrets stay unreadable through the system rules.
     /// </summary>
-    public static AuthorizationRole Reader { get; } = new()
+    private static AuthorizationRole Reader { get; } = new()
     {
         Name = ReaderName,
         // Without selectors a rule matches every member, also one without a marker, such as a derived title.
@@ -39,7 +39,7 @@ public static class BuiltInRoles
     /// a page (<see cref="MemberTags.PageText"/>). Configuration, secrets and operations that require confirmation stay
     /// blocked through the system rules.
     /// </summary>
-    public static AuthorizationRole Operator { get; } = new()
+    private static AuthorizationRole Operator { get; } = new()
     {
         Name = OperatorName,
         Includes = [ReaderName],
@@ -54,7 +54,7 @@ public static class BuiltInRoles
     /// Includes <see cref="Operator"/> and executes the operations that rewrite the text of a page, which
     /// <see cref="Operator"/> leaves out: the role of an agent that changes pages.
     /// </summary>
-    public static AuthorizationRole Agent { get; } = new()
+    private static AuthorizationRole Agent { get; } = new()
     {
         Name = AgentName,
         Includes = [OperatorName],
@@ -64,7 +64,7 @@ public static class BuiltInRoles
     /// <summary>
     /// Allows every action on every member; the system rules still apply.
     /// </summary>
-    public static AuthorizationRole Everything { get; } = new()
+    private static AuthorizationRole Everything { get; } = new()
     {
         Name = EverythingName,
         // Without selectors a rule matches every member, also one of a subject whose paths cannot be listed.
@@ -73,6 +73,16 @@ public static class BuiltInRoles
 
     /// <summary>All built-in roles.</summary>
     public static ImmutableArray<AuthorizationRole> All { get; } = [Reader, Operator, Agent, Everything];
+
+    /// <summary>Gets what the built-in role named <paramref name="name"/> allows, for people to read, or null for another name.</summary>
+    public static string? GetDescription(string name) => name switch
+    {
+        ReaderName => "Reads every member and its history and executes queries.",
+        OperatorName => $"Includes {ReaderName}, writes every member and executes operations, but not those that rewrite page text.",
+        AgentName => $"Includes {OperatorName} and executes the operations that rewrite page text.",
+        EverythingName => "Allows every action on every member.",
+        _ => null
+    };
 
     /// <summary>Gets whether the name is the name of a built-in role.</summary>
     public static bool IsBuiltIn(string name) =>

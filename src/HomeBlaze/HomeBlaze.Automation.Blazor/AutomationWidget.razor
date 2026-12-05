@@ -1,4 +1,6 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Automation))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
@@ -6,22 +8,29 @@
 
 @if (Subject is Automation automation)
 {
+    // A value the roles hide is left out, and a rule they hide is neither counted nor part of the headline.
     var path = PathResolver.GetPath(automation, PathStyle.Canonical);
-    var headline = AutomationSummary.GetHeadline(automation.Status, automation.StatusMessage, GetRuleStatuses(automation));
+    var title = Permissions.Read(automation, static automation => automation.Title, null) ?? "Automation";
+    ServiceStatus? status = Permissions.TryRead(automation, static automation => automation.Status, out var shownStatus) ? shownStatus : null;
+    var statusMessage = Permissions.Read(automation, static automation => automation.StatusMessage, null);
+    var headline = AutomationSummary.GetHeadline(status, statusMessage, GetRuleStatuses(automation));
     <MudPaper Class="pa-3" data-testid="automation-widget">
         <MudStack Spacing="1">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                 <MudIcon Icon="@Icons.Material.Filled.AutoMode" Size="Size.Small" />
                 @if (path is not null)
                 {
-                    <MudLink Href="@($"/pages{path}")" Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@automation.Title</MudLink>
+                    <MudLink Href="@($"/pages{path}")" Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@title</MudLink>
                 }
                 else
                 {
-                    <MudText Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@automation.Title</MudText>
+                    <MudText Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@title</MudText>
                 }
                 <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Color="@AutomationColors.GetStatusColor(automation.Status)" Class="ma-0" data-testid="automation-widget-status">@automation.Status</MudChip>
+                @if (status is { } knownStatus)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@AutomationColors.GetStatusColor(knownStatus)" Class="ma-0" data-testid="automation-widget-status">@knownStatus</MudChip>
+                }
             </MudStack>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@DescribeState(automation)</MudText>
             @if (headline is not null)
@@ -35,21 +44,36 @@
 @code {
     [Parameter] public IInterceptorSubject? Subject { get; set; }
 
-    private string DescribeState(Automation automation)
+    // Null when the roles hide what would be described.
+    private string? DescribeState(Automation automation)
     {
-        if (automation.States.Length == 0)
+        if (Permissions.Read(automation, static automation => automation.States, null) is { Length: 0 })
         {
-            return automation.Rules.Count == 1 ? "No states, 1 rule" : $"No states, {automation.Rules.Count} rules";
+            int? ruleCount = Permissions.TryReadSubjects(automation, static automation => automation.Rules, out var rules) ? rules.Count() : null;
+            return ruleCount switch
+            {
+                null => "No states",
+                1 => "No states, 1 rule",
+                { } count => $"No states, {count} rules"
+            };
         }
 
-        if (automation.CurrentState is not { } state)
+        if (Permissions.Read(automation, static automation => automation.CurrentState, null) is not { } state)
         {
-            return "No current state";
+            return Permissions.CanReadShown(automation, nameof(Automation.CurrentState)) ? "No current state" : null;
         }
 
-        return automation.StateEnteredAt is { } since ? $"{state} since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}" : state;
+        return Permissions.Read(automation, static automation => automation.StateEnteredAt, null) is { } since
+            ? $"{state} since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}"
+            : state;
     }
 
-    private static IEnumerable<(string Name, string? Status)> GetRuleStatuses(Automation automation) =>
-        automation.GetRulesInOrder().Select(pair => (pair.Value.Name ?? pair.Key, pair.Value.Status));
+    private IEnumerable<(string Name, string? Status)> GetRuleStatuses(Automation automation) =>
+        Permissions.CanReadShown(automation, nameof(Automation.Rules))
+            ? automation.GetRulesInOrder()
+                .Where(pair => Permissions.CanShow(pair.Value))
+                .Select(pair => (
+                    Permissions.Read(pair.Value, static rule => rule.Name, null) ?? pair.Key,
+                    Permissions.Read(pair.Value, static rule => rule.Status, null)))
+            : [];
 }

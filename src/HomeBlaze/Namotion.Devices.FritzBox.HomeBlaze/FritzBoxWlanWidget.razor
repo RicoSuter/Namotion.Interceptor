@@ -1,52 +1,63 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxWlan))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Wifi" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Wlan?.Title ?? "WLAN")</MudText>
-            <MudSpacer />
-            @if (Wlan is FritzBoxGuestWlan guest)
+@if (Subject is FritzBoxWlan wlan)
+{
+    // A value the roles hide renders as missing.
+    var title = Permissions.Read(wlan, static wlan => wlan.Title, null);
+    var isWlanOn = Permissions.Read(wlan, static wlan => wlan.IsOn, null);
+    var channel = Permissions.Read(wlan, static wlan => wlan.Channel, null);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Wifi" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(title ?? "WLAN")</MudText>
+                <MudSpacer />
+                @* The switch would show a hidden state as off. *@
+                @if (wlan is FritzBoxGuestWlan guest && Permissions.CanReadShown(guest, nameof(FritzBoxWlan.IsOn)))
+                {
+                    var canSwitch = Permissions.CanInvoke(guest, GetSwitchMethod(isWlanOn != true));
+                    <MudSwitch @key="_switchKey"
+                               T="bool"
+                               Value="@(isWlanOn == true)"
+                               ValueChanged="isOn => SetGuestWlanAsync(guest, isOn)"
+                               Disabled="@(_isSwitching || !canSwitch)"
+                               title="@(canSwitch ? null : AccessDeniedTexts.Tooltip)"
+                               Color="Color.Primary"
+                               aria-label="@($"Turn {title ?? "the guest WLAN"} on or off")" />
+                }
+                else
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isWlanOn == true ? Color.Success : Color.Default)"
+                             Variant="Variant.Filled">
+                        @(isWlanOn switch { true => "On", false => "Off", null => "Unknown" })
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            <MudText Typo="Typo.body2">
+                @(Permissions.Read(wlan, static wlan => wlan.Band, null)) @(channel != null ? $"channel {channel}" : string.Empty)
+            </MudText>
+            <MudText Typo="Typo.body2">Clients: @(Permissions.Read(wlan, static wlan => wlan.ClientCount, null)?.ToString() ?? "—")</MudText>
+
+            @if (_errorMessage != null)
             {
-                <MudSwitch @key="_switchKey"
-                           T="bool"
-                           Value="@(guest.IsOn == true)"
-                           ValueChanged="isOn => SetGuestWlanAsync(guest, isOn)"
-                           Disabled="_isSwitching"
-                           Color="Color.Primary"
-                           aria-label="@($"Turn {guest.Title ?? "the guest WLAN"} on or off")" />
-            }
-            else
-            {
-                <MudChip T="string"
-                         Size="Size.Small"
-                         Color="@(Wlan?.IsOn == true ? Color.Success : Color.Default)"
-                         Variant="Variant.Filled">
-                    @(Wlan?.IsOn switch { true => "On", false => "Off", null => "Unknown" })
-                </MudChip>
+                <MudAlert Severity="Severity.Error">@_errorMessage</MudAlert>
             }
         </MudStack>
-
-        <MudDivider />
-
-        <MudText Typo="Typo.body2">
-            @(Wlan?.Band ?? string.Empty) @(Wlan?.Channel != null ? $"channel {Wlan.Channel}" : string.Empty)
-        </MudText>
-        <MudText Typo="Typo.body2">Clients: @(Wlan?.ClientCount?.ToString() ?? "—")</MudText>
-
-        @if (_errorMessage != null)
-        {
-            <MudAlert Severity="Severity.Error">@_errorMessage</MudAlert>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private FritzBoxWlan? Wlan => Subject as FritzBoxWlan;
 
     private bool _isSwitching;
     private string? _errorMessage;
@@ -67,13 +78,15 @@
         _errorMessage = null;
         try
         {
-            if (isOn)
+            var invocation = await Permissions.TryInvokeAsync(guest, GetSwitchMethod(isOn), null, ServiceProvider, CancellationToken.None);
+            if (invocation.Outcome == PermittedOperationOutcome.Failed)
             {
-                await guest.TurnOnAsync(CancellationToken.None);
+                _errorMessage = invocation.Exception?.Message;
             }
-            else
+            else if (invocation.Outcome == PermittedOperationOutcome.Denied)
             {
-                await guest.TurnOffAsync(CancellationToken.None);
+                await DialogService.ShowMessageBoxAsync(
+                    new MessageBoxOptions { Title = AccessDeniedTexts.Title, Message = AccessDeniedTexts.Invoke, YesText = "OK" });
             }
         }
         catch (Exception exception)
@@ -83,7 +96,7 @@
         }
         finally
         {
-            if (guest.IsOn != isOn)
+            if (Permissions.Read(guest, static guest => guest.IsOn, null) != isOn)
             {
                 _switchKey++;
             }
@@ -91,4 +104,7 @@
             _isSwitching = false;
         }
     }
+
+    private static string GetSwitchMethod(bool isOn) =>
+        isOn ? nameof(FritzBoxGuestWlan.TurnOnAsync) : nameof(FritzBoxGuestWlan.TurnOffAsync);
 }

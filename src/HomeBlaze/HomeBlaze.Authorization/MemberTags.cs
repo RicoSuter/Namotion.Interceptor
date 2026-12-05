@@ -34,6 +34,9 @@ public static class MemberTags
     /// <summary>The metadata of a subject or, as an attribute, of a property.</summary>
     public const string Metadata = "metadata";
 
+    /// <summary>An operation marked <c>RequiresAdministration</c>.</summary>
+    public const string Administration = "administration";
+
     /// <summary>
     /// An operation marked <c>[PageText]</c>, which rewrites the text of a page; it does not have <see cref="Operation"/>.
     /// </summary>
@@ -41,5 +44,5 @@ public static class MemberTags
 
     /// <summary>Every tag, in the order above.</summary>
     public static readonly ImmutableArray<string> All =
-        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, PageText];
+        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, Administration, PageText];
 }

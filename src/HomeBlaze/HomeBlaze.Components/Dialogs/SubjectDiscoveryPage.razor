@@ -5,6 +5,7 @@
 
 @inject SubjectDiscoveryService DiscoveryService
 @inject SubjectPathResolver PathResolver
+@inject IUserPermissions Permissions
 @inject ILogger<SubjectDiscoveryPage> Logger
 
 @implements IDisposable
@@ -48,7 +49,7 @@
                                 <span>@result.DisplayName</span>
                                 <span class="subject-type-row-description">@GetCaption(row), already added</span>
                             </span>
-                            @if (GetBrowserUrl(existingSubject) is { } url)
+                            @if (Permissions.CanShow(existingSubject) && GetBrowserUrl(existingSubject) is { } url)
                             {
                                 <MudIconButton Href="@url"
                                                Icon="@Icons.Material.Filled.OpenInNew"

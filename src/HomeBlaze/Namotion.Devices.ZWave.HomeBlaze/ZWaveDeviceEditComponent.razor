@@ -3,6 +3,9 @@
 @implements IDisposable
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@using Namotion.Interceptor.Registry
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -141,7 +144,7 @@
         IsDirtyChanged?.Invoke(IsDirty);
     }
 
-    // The device is not a configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
+    // Saves through the device's edit operation, which writes its hub's configuration, so the edit panel persists nothing.
     // A failure is thrown, so that the panel shows it instead of its message that the configuration was saved.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
@@ -150,9 +153,19 @@
             return;
         }
 
-        if (!await Device.UpdateConfigurationAsync(_name, _isHidden, cancellationToken))
+        var invocation = await Permissions.TryInvokeAsync(
+            Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], ServiceProvider, cancellationToken);
+        switch (invocation.Outcome)
         {
-            throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
+            // A device that left the hub is no longer registered, so its edit operation is not found.
+            case PermittedOperationOutcome.Denied when Device.TryGetRegisteredSubject() is null:
+                throw new InvalidOperationException("The device is no longer part of the hub.");
+            case PermittedOperationOutcome.Denied:
+                throw new InvalidOperationException("Only a full administrator can change the device.");
+            case PermittedOperationOutcome.Failed:
+                throw invocation.Exception ?? new InvalidOperationException("The device could not be saved.");
+            case PermittedOperationOutcome.Completed when invocation.Result is false:
+                throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
         }
 
         _originalName = NormalizeName(_name);

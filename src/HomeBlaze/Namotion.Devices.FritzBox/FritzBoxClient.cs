@@ -162,14 +162,6 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
     [Derived]
     public string? IconColor => IsPresent == true ? "Success" : null;
 
-    [Derived]
-    [PropertyAttribute("BlockInternetAccess", KnownAttributes.IsEnabled)]
-    public bool BlockInternetAccess_IsEnabled => _router.IsInternetAccessControlAvailable;
-
-    [Derived]
-    [PropertyAttribute("AllowInternetAccess", KnownAttributes.IsEnabled)]
-    public bool AllowInternetAccess_IsEnabled => _router.IsInternetAccessControlAvailable;
-
     /// <param name="host">The host list entry of the device.</param>
     /// <param name="position">Where the mesh list places the device, null when it does not.</param>
     /// <param name="filterProfiles">The names of the filter profiles by ID as last read, null when the router never returned them.</param>
@@ -208,13 +200,13 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
     /// currently lists for <see cref="MacAddress"/>. The router applies it asynchronously, so
     /// <see cref="HasInternetAccess"/> may follow only with the next poll.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The build is not a debug build, or the router is not connected, no longer lists the device, lists it without an IP address, or lists its last IP address for another device.</exception>
+    /// <exception cref="InvalidOperationException">The router is not connected, no longer lists the device, lists it without an IP address, or lists its last IP address for another device.</exception>
     /// <exception cref="FritzBoxServiceUnavailableException">The router does not offer the host filter service.</exception>
     /// <exception cref="HttpRequestException">The request to the router failed.</exception>
     /// <exception cref="TimeoutException">The router did not answer in time.</exception>
     /// <exception cref="UpnpFaultException">The router refused the command, for example for a FRITZ! device.</exception>
     /// <exception cref="FritzBoxCertificateException">The router presented a key other than the trusted one.</exception>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(RequiresConfirmation = true, RequiresAdministration = true)]
     public Task BlockInternetAccessAsync(CancellationToken cancellationToken) =>
         _router.SetInternetAccessBlockedAsync(this, true, cancellationToken);
 
@@ -222,13 +214,13 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
     /// Lifts the block of <see cref="BlockInternetAccessAsync"/>. The access profile may still deny internet access, see
     /// <see cref="HasInternetAccess"/>.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The build is not a debug build, or the router is not connected, no longer lists the device, lists it without an IP address, or lists its last IP address for another device.</exception>
+    /// <exception cref="InvalidOperationException">The router is not connected, no longer lists the device, lists it without an IP address, or lists its last IP address for another device.</exception>
     /// <exception cref="FritzBoxServiceUnavailableException">The router does not offer the host filter service.</exception>
     /// <exception cref="HttpRequestException">The request to the router failed.</exception>
     /// <exception cref="TimeoutException">The router did not answer in time.</exception>
     /// <exception cref="UpnpFaultException">The router refused the command, for example for a FRITZ! device.</exception>
     /// <exception cref="FritzBoxCertificateException">The router presented a key other than the trusted one.</exception>
-    [Operation(RequiresConfirmation = true)]
+    [Operation(RequiresConfirmation = true, RequiresAdministration = true)]
     public Task AllowInternetAccessAsync(CancellationToken cancellationToken) =>
         _router.SetInternetAccessBlockedAsync(this, false, cancellationToken);
 

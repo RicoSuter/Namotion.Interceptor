@@ -1,34 +1,39 @@
+@using global::HomeBlaze.Authorization.Abstractions
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SampleDevice2))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.LightMode" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Device?.Name ?? "Sample Device 2")</MudText>
-        </MudStack>
+@if (Subject is SampleDevice2 device)
+{
+    // A value the roles hide is left out or renders as missing.
+    double? lightLevel = Permissions.TryRead(device, static device => device.LightLevel, out var shownLightLevel) ? shownLightLevel : null;
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.LightMode" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Name, null) ?? "Sample Device 2")</MudText>
+            </MudStack>
 
-        <MudDivider />
+            <MudDivider />
 
-        @if (Device?.IsDark == true)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
-                Low light level detected
-            </MudAlert>
-        }
+            @if (Permissions.Read(device, static device => device.IsDark, false))
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                    Low light level detected
+                </MudAlert>
+            }
 
-        <MudStack Row="true" Spacing="4">
-            <MudStack>
-                <MudText Typo="Typo.caption">Light Level</MudText>
-                <MudText Typo="Typo.h5">@(Device?.LightLevel.ToString("F1") ?? "\u2014") lux</MudText>
+            <MudStack Row="true" Spacing="4">
+                <MudStack>
+                    <MudText Typo="Typo.caption">Light Level</MudText>
+                    <MudText Typo="Typo.h5">@(lightLevel?.ToString("F1") ?? "\u2014") lux</MudText>
+                </MudStack>
             </MudStack>
         </MudStack>
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private SampleDevice2? Device => Subject as SampleDevice2;
 }

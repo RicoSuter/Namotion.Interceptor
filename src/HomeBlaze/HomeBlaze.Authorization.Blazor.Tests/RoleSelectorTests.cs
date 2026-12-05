@@ -111,16 +111,16 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenNamesAreExcluded_ThenTheyAreNotOffered()
+    public async Task WhenNamesAreExcluded_ThenExactlyTheseAreNotOffered()
     {
         // Arrange
-        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", BuiltInRoles.ReaderName]));
+        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", BuiltInRoles.EverythingName, "READER"]));
 
         // Act
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName], options);
     }
 
     [Fact]

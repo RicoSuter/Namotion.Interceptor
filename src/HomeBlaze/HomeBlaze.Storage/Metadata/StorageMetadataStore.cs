@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;
@@ -18,6 +19,13 @@ internal sealed class StorageMetadataStore
 {
     // The characters of a path in a metadata file, which a property with metadata cannot have in its name.
     private static readonly SearchValues<char> PathCharacters = SearchValues.Create("/\\[]'");
+
+    /// <summary>The refusal of metadata of a property of a folder or of the root of a storage.</summary>
+    public const string FolderPropertyMessage = "A folder and the root of a storage have metadata of their own, but their properties have none.";
+
+    /// <summary>The refusal of metadata of a subject that no storage keeps the metadata of.</summary>
+    public const string NoMetadataMessage =
+        "Only a storage, its folders, the subjects of its JSON files and the subjects and properties inside them have metadata.";
 
     private readonly FluentStorageContainer _storage;
     private readonly ILogger? _logger;
@@ -37,38 +45,58 @@ internal sealed class StorageMetadataStore
     {
         // A copy, as the worker reads the values later, and the caller can dispose the document that holds them.
         var copy = values.Clone();
-        await WriteMetadataAsync(subject, propertyName, () => copy, cancellationToken);
+        await WriteMetadataAsync(subject, propertyName, () => copy, null, cancellationToken);
     }
 
     /// <summary>
-    /// Sets metadata of the subject at a path relative to the storage, through the store that keeps it, for agents: see
-    /// <see cref="FluentStorageContainer.SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>.
+    /// Sets metadata of the subject at a path relative to the storage, through the store that keeps it, when
+    /// <paramref name="permissions"/> allow it: see
+    /// <see cref="FluentStorageContainer.SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>.
     /// </summary>
-    public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
+    public Task SetMetadataAsync(string path, string? property, JsonElement values, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         // An agent can send null for any argument.
-        ArgumentNullException.ThrowIfNull(path);
+        if (path is null)
+        {
+            throw new StorageRefusedException("path must be a string: the path of the subject below this storage, empty for the storage itself.");
+        }
+
         if (values.ValueKind != JsonValueKind.Object)
         {
-            throw new ArgumentException("values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.", nameof(values));
+            throw new StorageRefusedException(StorageMetadataWriter.ValuesMessage);
         }
 
         var subject = MetadataSearch.ResolvePath(_storage, path)
             ?? throw new ArgumentException(FluentStorageContainer.GetNoSubjectMessage(path));
-        var store = subject.FindMetadataStore()
-            ?? throw new ArgumentException("The subject is in no storage.", nameof(path));
-        return store.SetMetadataAsync(subject, property, values, cancellationToken);
+        StorageMetadataMethods.ThrowIfRefused(subject, path, property, permissions);
+        var store = subject.FindMetadataStore() as FluentStorageContainer
+            ?? throw new StorageRefusedException("The subject is in no storage.");
+        var copy = values.Clone();
+        return store.MetadataStore.WriteMetadataAsync(subject, property, () => copy, permissions, cancellationToken);
     }
 
     /// <summary>
-    /// Sets the order of a folder of the storage or of its root: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// Sets the order of a folder of the storage or of its root, whose names must be children that
+    /// <paramref name="permissions"/> show, or any children without permissions: see
+    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
-    public Task WriteOrderAsync(IInterceptorSubject folder, string[] names, CancellationToken cancellationToken)
-        => WriteMetadataAsync(folder, null, () => StorageOrder.Create(folder, names), cancellationToken);
+    public Task WriteOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions? permissions, CancellationToken cancellationToken)
+        => WriteMetadataAsync(folder, null, () =>
+        {
+            // Checked on the worker, so that the names are checked against the children they are written for. The writer
+            // refuses an order of a subject that is no folder.
+            if (folder is IMetadataContainer && StorageOrder.GetNamesError(names, StorageOrder.GetChildren(folder, permissions)) is { } error)
+            {
+                throw new StorageRefusedException(error);
+            }
+
+            return StorageOrder.Create(folder, names);
+        }, null, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.
+    // An order in them may name only the children that the permissions show, or any children without permissions.
     private async Task WriteMetadataAsync(
-        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, CancellationToken cancellationToken)
+        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions? permissions, CancellationToken cancellationToken)
     {
         var connection = _storage.Connection;
         await FluentStorageContainer.RunOperationAsync(connection, async token =>
@@ -81,7 +109,7 @@ internal sealed class StorageMetadataStore
             var written = StorageMetadataWriter.Merge(content, target, values);
 
             // After the writer accepted the values, so that their keys and names can be read.
-            if (target.IsContainer && StorageOrder.GetError(subject, values) is { } orderError)
+            if (target.IsContainer && StorageOrder.GetError(subject, values, permissions) is { } orderError)
             {
                 throw new StorageRefusedException(orderError);
             }
@@ -98,7 +126,7 @@ internal sealed class StorageMetadataStore
         {
             return propertyName is null
                 ? new StorageMetadataTarget(StorageMetadataPath.GetFolderFilePath(GetFolderPath(connection, subject)), null, null, IsContainer: true)
-                : throw new StorageRefusedException("A folder and the root of a storage have metadata of their own, but their properties have none.");
+                : throw new StorageRefusedException(FolderPropertyMessage);
         }
 
         if (subject.TryGetRegisteredSubject() is not { } registered ||
@@ -106,8 +134,7 @@ internal sealed class StorageMetadataStore
             !connection.Index.TryGetEntry(storedSubject.Subject, out var entry) ||
             entry is not { IsPlaced: true, HasSidecar: true, Subject: not IMetadataStore })
         {
-            throw new StorageRefusedException(
-                "Only a storage, its folders, the subjects of its JSON files and the subjects and properties inside them have metadata.");
+            throw new StorageRefusedException(NoMetadataMessage);
         }
 
         if (propertyName is not null && (propertyName == KnownAttributes.Metadata || registered.TryGetProperty(propertyName) is not { IsAttribute: false }))

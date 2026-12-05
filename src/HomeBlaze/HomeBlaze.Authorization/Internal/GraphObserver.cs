@@ -1,6 +1,8 @@
+using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization.Internal;
@@ -8,7 +10,7 @@ namespace HomeBlaze.Authorization.Internal;
 /// <summary>
 /// Observes the structure of the graph for <see cref="AuthorizationService"/>: tells it when an <see cref="Authorization"/>
 /// or a <see cref="Role"/> attaches or detaches and when a subject without a parent property does, as the root does, and
-/// counts the changes that can change what a path resolves to. Thread-safe.
+/// counts the changes that <see cref="AuthorizationService.GraphVersion"/> names. Thread-safe.
 /// </summary>
 // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer,
 // and so that the version changes once the registry holds the change. The context has no way to remove a service, so
@@ -46,22 +48,20 @@ internal sealed class GraphObserver(Action rolesChanged, Action parentlessSubjec
         }
     }
 
-    // Every other property is attached with its subject, which is counted already.
-    public void AttachProperty(SubjectPropertyLifecycleChange change)
+    public void AttachProperty(SubjectPropertyLifecycleChange change) => Increment();
+
+    public void DetachProperty(SubjectPropertyLifecycleChange change) => Increment();
+
+    public void HandleChildIndexChanges(PropertyReference property, ReadOnlySpan<SubjectChild> children) => Increment();
+
+    /// <summary>Counts a change of the metadata of a subject or of one of its properties, named as the storage adds them.</summary>
+    public void OnPropertyChanged(SubjectPropertyChange change)
     {
-        if (change.Property.Metadata.IsDynamic)
+        if (change.Property.Name.EndsWith(KnownAttributes.Metadata, StringComparison.Ordinal))
         {
             Increment();
         }
     }
-
-    // A detached property is followed by the change of its subject.
-    public void DetachProperty(SubjectPropertyLifecycleChange change)
-    {
-    }
-
-    // A move to another key or position attaches and detaches nothing, but changes the paths of the moved entries.
-    public void HandleChildIndexChanges(PropertyReference property, ReadOnlySpan<SubjectChild> children) => Increment();
 
     private void Increment() => Interlocked.Increment(ref _graphVersion);
 }

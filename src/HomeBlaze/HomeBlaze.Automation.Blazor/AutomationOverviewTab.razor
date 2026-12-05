@@ -1,9 +1,14 @@
+@using System.Globalization
+@using global::HomeBlaze.Authorization.Abstractions
+@using global::HomeBlaze.Components
+@using global::HomeBlaze.Components.Abstractions.Access
 @using global::HomeBlaze.Components.Metadata
 @using global::HomeBlaze.Services.Metadata
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 @inject IDialogService DialogService
 @inject SubjectPathResolver PathResolver
+@inherits PermissionsComponentBase
 
 <div class="automation-overview d-flex flex-column gap-6">
     @* The diagram keeps its width and the notes take the rest, at least 320 px, else they wrap below it. *@
@@ -20,8 +25,9 @@
 
         <section style="flex: 1 1 320px; min-width: 0;" data-testid="automation-notes">
             @{
-                var metadata = Automation.GetMetadata();
+                var metadata = Permissions.GetReadableMetadata(Automation);
                 var store = MetadataEditing.FindStore(Automation);
+                var canEditNotes = store is not null && Permissions.CanWriteMetadata(Automation, null);
                 if (metadata is null)
                 {
                     // The first metadata adds a property that this render could not read, which changes PathsVersion.
@@ -32,9 +38,9 @@
                 <MudText Typo="Typo.h6">Notes</MudText>
                 @if (store is not null)
                 {
-                    <MudTooltip Text="Edit notes, links and tags">
+                    <MudTooltip Text="@(canEditNotes ? "Edit notes, links and tags" : AccessDeniedTexts.Tooltip)">
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit notes, links and tags"
-                                       Disabled="@(!MetadataEditing.IsConnected(store))" OnClick="@NotesEditRequested" data-testid="automation-notes-edit" />
+                                       Disabled="@(!canEditNotes || !MetadataEditing.IsConnected(store))" OnClick="@NotesEditRequested" data-testid="automation-notes-edit" />
                     </MudTooltip>
                 }
             </div>
@@ -42,7 +48,7 @@
             {
                 <MetadataSummary Metadata="@metadata" OnTagClick="OpenTagFilterAsync" Class="mt-1" />
             }
-            else if (store is not null)
+            else if (canEditNotes)
             {
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" data-testid="automation-no-notes">
                     No notes yet. Use the pencil to write down why this automation exists or what to keep in mind, and to add links and tags.
@@ -90,15 +96,18 @@
                                 </td>
                                 <td class="automation-nowrap">@AutomationSummary.FormatMode(rule.Mode)</td>
                                 <td>
-                                    @StatusChip(rule.Status)
+                                    @StatusChip(Permissions.Read(rule, static rule => rule.Status, null))
                                 </td>
-                                <td class="automation-nowrap">@FormatInstant(rule.LastTriggeredAt, "Never")</td>
-                                <td class="automation-nowrap">@(rule.RunCount ?? 0)</td>
+                                <td class="automation-nowrap">@FormatLastTriggeredCell(rule)</td>
+                                <td class="automation-nowrap">@FormatRunCountCell(rule)</td>
                                 <td class="automation-nowrap">
                                     <div class="d-flex align-center justify-end gap-2">
                                         <span @onclick:stopPropagation="true">
                                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Science"
-                                                       OnClick="@(() => TestRequested.InvokeAsync((key, rule)))" data-testid="automation-test-now">Test now</MudButton>
+                                                       OnClick="@(() => TestRequested.InvokeAsync((key, rule)))"
+                                       Disabled="@(!Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)))"
+                                       title="@(Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)) ? null : AccessDeniedTexts.Tooltip)"
+                                       data-testid="automation-test-now">Test now</MudButton>
                                         </span>
                                         <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="mud-text-secondary" aria-hidden="true" />
                                     </div>
@@ -125,13 +134,16 @@
                             <MudText Typo="Typo.caption" Color="Color.Info" Class="d-block">@dryRunHint</MudText>
                         }
                         <div class="d-flex flex-wrap align-center gap-2 mt-2">
-                            @StatusChip(rule.Status)
+                            @StatusChip(Permissions.Read(rule, static rule => rule.Status, null))
                             <MudText Typo="Typo.caption" Class="mud-text-secondary flex-grow-1">
-                                @FormatLastTriggered(rule.LastTriggeredAt) · @FormatRunCount(rule.RunCount ?? 0)
+                                @FormatLastTriggered(rule) · @FormatRunCount(rule)
                             </MudText>
                             <span @onclick:stopPropagation="true">
                                 <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Science"
-                                           OnClick="@(() => TestRequested.InvokeAsync((key, rule)))" data-testid="automation-test-now-card">Test now</MudButton>
+                                           OnClick="@(() => TestRequested.InvokeAsync((key, rule)))"
+                                       Disabled="@(!Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)))"
+                                       title="@(Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)) ? null : AccessDeniedTexts.Tooltip)"
+                                       data-testid="automation-test-now-card">Test now</MudButton>
                             </span>
                         </div>
                     </MudPaper>
@@ -181,13 +193,32 @@
     private static string? GetDryRunHint(AutomationRule rule) =>
         AutomationSummary.GetDryRunHint(rule.Mode, rule.InState, (rule.Actions ?? []).OfType<ChangeStateAction>().Select(action => action.TargetState));
 
-    private string FormatInstant(DateTimeOffset? instant, string fallback) =>
-        instant is { } value ? AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow()) : fallback;
+    // The run count, last trigger and status of a rule the roles hide render as missing, as the Runs tab leaves out its runs.
+    private string FormatLastTriggeredCell(AutomationRule rule)
+    {
+        if (!Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt)))
+        {
+            return ValueReader.MissingText;
+        }
 
-    private string FormatLastTriggered(DateTimeOffset? instant) =>
-        instant is { } value ? $"Last {AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow())}" : "Never triggered";
+        return rule.LastTriggeredAt is { } value ? AutomationTime.Format(TimeZone, value, TimeProvider.GetUtcNow()) : "Never";
+    }
 
-    private static string FormatRunCount(long count) => count == 1 ? "1 run" : $"{count} runs";
+    private string FormatLastTriggered(AutomationRule rule) =>
+        rule.LastTriggeredAt is null && Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt))
+            ? "Never triggered"
+            : $"Last {FormatLastTriggeredCell(rule)}";
+
+    private string FormatRunCountCell(AutomationRule rule) =>
+        Permissions.TryRead(rule, static rule => rule.RunCount, out var count) ? (count ?? 0).ToString(CultureInfo.CurrentCulture) : ValueReader.MissingText;
+
+    private string FormatRunCount(AutomationRule rule) =>
+        (Permissions.TryRead(rule, static rule => rule.RunCount, out var runCount) ? runCount ?? 0 : (long?)null) switch
+        {
+            null => $"{ValueReader.MissingText} runs",
+            1 => "1 run",
+            var count => $"{count} runs"
+        };
 
     private string? DescribeScope(AutomationRule rule)
     {

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +21,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IRoleScopedSubject
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -40,6 +41,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// turn; it replaces the message of the turn until no chat waits anymore, except <see cref="AnsweringStatusMessage"/>.
     /// </summary>
     public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
+
+    /// <summary>The member of <see cref="NewConversationAsync"/>, which operations are registered under without the Async suffix.</summary>
+    public const string NewConversationMemberName = "NewConversation";
 
     /// <summary>The message of the exception thrown when a chat message is sent while the agent is not running.</summary>
     public const string NotRunningText = "The agent is not running.";
@@ -87,6 +91,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     // overtakes the removal at the end of a run, or the reverse.
     private readonly Lock _principalLock = new();
     private bool _isPrincipalReported;
+
+    // Computed once per Roles list, which is replaced as a whole and never changed in place.
+    private volatile ScopeRolesOfRoles? _scopeRoles;
 
     public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
     {
@@ -166,6 +173,10 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [State(IsDiscrete = true, Position = 3)]
     public partial bool IsBusy { get; internal set; }
 
+    /// <summary>
+    /// The result of the newest noteworthy background run. Like the conversation, it is shared only with the people who
+    /// may act through the roles of the agent, see <see cref="IRoleScopedSubject"/>.
+    /// </summary>
     [State("Last Analysis", Position = 4)]
     public partial string? LastAnalysis { get; internal set; }
 
@@ -206,6 +217,42 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         _ => null
     };
 
+    /// <inheritdoc />
+    IReadOnlyCollection<string> IRoleScopedSubject.ScopeRoles
+    {
+        get
+        {
+            var roles = Roles;
+            var scope = _scopeRoles;
+            if (scope is null || !ReferenceEquals(scope.Roles, roles))
+            {
+                scope = new ScopeRolesOfRoles(
+                    roles, [.. roles.Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal)]);
+                _scopeRoles = scope;
+            }
+
+            return scope.ScopeRoles;
+        }
+    }
+
+    /// <inheritdoc />
+    bool IRoleScopedSubject.IsRoleScoped(string memberName)
+    {
+        // The members that show what the background runs and the shared conversation produced, and the operations that start them.
+        switch (memberName)
+        {
+            case nameof(LastAnalysis):
+            case nameof(Timeline):
+            case nameof(Memory):
+            case nameof(StreamingText):
+            case NewConversationMemberName:
+            case nameof(RunNow):
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The timeline of background runs and chat.</summary>
     public AgentTimeline Timeline { get; private set; }
 
@@ -232,8 +279,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     /// <summary>
-    /// Raised on the changing thread when the timeline, the memory, <see cref="Status"/>, <see cref="StatusMessage"/>,
-    /// <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
+    /// Raised on the changing thread when the timeline, the memory, <see cref="Roles"/>, <see cref="Status"/>,
+    /// <see cref="StatusMessage"/>, <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
     /// its state lock, so they must not block. Exceptions thrown by handlers are logged and swallowed.
     /// </summary>
     public event Action? StateChanged;
@@ -262,14 +309,15 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         // Outside the state lock: the authorization service may compile and write the statuses of roles.
-        var (computation, rolesResult) = GetRolesPolicy(Roles);
+        var roles = Roles;
+        var (computation, rolesResult) = GetRolesPolicy(roles);
         var rolesError = GetRolesError(rolesResult);
         lock (_stateLock)
         {
             _configurationVersion++;
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
             var previousRolesError = _rolesError;
-            StoreRolesErrorIfNewer(computation, rolesError);
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             if (_scheduler is not { } scheduler)
             {
                 return Task.CompletedTask;
@@ -426,6 +474,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
                 SetPrincipalRoles(newValue);
             }
         }
+
+        // Who may see the conversation, the timeline and the memory depends on the roles.
+        RaiseStateChanged();
     }
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
@@ -462,7 +513,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             maxQueueDepth: null,
             logger: _logger);
 
-        var (computation, rolesResult) = GetRolesPolicy(Roles);
+        var roles = Roles;
+        var (computation, rolesResult) = GetRolesPolicy(roles);
         var rolesError = GetRolesError(rolesResult);
 
         // Published before the configuration is read, under the lock ApplyConfigurationAsync takes, so a
@@ -473,7 +525,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             stoppingToken.ThrowIfCancellationRequested();
             _scheduler = scheduler;
             _lifetime = lifetime;
-            StoreRolesErrorIfNewer(computation, rolesError);
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
             TryApplyIntervals(scheduler);
             SetIdle();
@@ -625,10 +677,12 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         return (computation, _services.AuthorizationService.GetPolicy(roles));
     }
 
-    // The caller holds _stateLock. Keeps the error of a newer computation.
-    private void StoreRolesErrorIfNewer(long computation, string? rolesError)
+    // The caller holds _stateLock. Keeps the error of a newer computation, and only of the roles the agent still has: a
+    // computation can read the roles before a rename replaces them and take its number after the computation of the new
+    // roles. Roles is replaced as a whole, never changed in place, so a replaced list is told by reference.
+    private void StoreRolesErrorIfNewer(long computation, List<string> roles, string? rolesError)
     {
-        if (computation > _storedRolesErrorComputation)
+        if (computation > _storedRolesErrorComputation && ReferenceEquals(roles, Roles))
         {
             _storedRolesErrorComputation = computation;
             _rolesError = rolesError;
@@ -640,12 +694,13 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     {
         try
         {
-            var (computation, result) = GetRolesPolicy(Roles);
+            var roles = Roles;
+            var (computation, result) = GetRolesPolicy(roles);
             var rolesError = GetRolesError(result);
             lock (_stateLock)
             {
                 var previousRolesError = _rolesError;
-                StoreRolesErrorIfNewer(computation, rolesError);
+                StoreRolesErrorIfNewer(computation, roles, rolesError);
                 if (_scheduler is null || string.Equals(previousRolesError, _rolesError, StringComparison.Ordinal))
                 {
                     return;
@@ -817,6 +872,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         {
             _logger.LogWarning(exception, "A state subscriber of agent {Agent} failed.", Title);
         }
+    }
+
+    private sealed class ScopeRolesOfRoles(List<string> roles, ImmutableArray<string> scopeRoles)
+    {
+        public List<string> Roles { get; } = roles;
+
+        // Boxed once, so that the permissions recognize an immutable set and remember what they decided for it.
+        public IReadOnlyCollection<string> ScopeRoles { get; } = scopeRoles;
     }
 }
 
