@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -7,6 +8,7 @@ using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -21,7 +23,7 @@ public sealed class AgentPageAccessTests : BunitContext, IAsyncLifetime
     private const string DeniedTooltip = "Your roles do not allow this.";
 
     private readonly TestUserPermissions _permissions = new() { HeldRoles = [BuiltInRoles.EverythingName] };
-    private readonly FakeAgent _agent;
+    private readonly LlmAgent _agent;
 
     public AgentPageAccessTests()
     {
@@ -34,7 +36,7 @@ public sealed class AgentPageAccessTests : BunitContext, IAsyncLifetime
                 handler => handler is MethodPropertyInitializer);
         var root = new AgentTestRoot(context);
         var services = AgentTestContext.CreateServices(root);
-        _agent = new FakeAgent(services);
+        _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = _agent };
 
         JSInterop.Mode = JSRuntimeMode.Loose;

@@ -8,6 +8,7 @@ using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
@@ -47,7 +48,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenTheAgentHasRoles_ThenTheyAreShownAsChips()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName] };
 
         // Act
         var component = RenderEditComponent(agent);
@@ -62,7 +63,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public async Task WhenARoleIsSelectedAndSaved_ThenTheAgentHasIt()
     {
         // Arrange
-        var agent = new FakeAgent(_services);
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
         var component = RenderEditComponent(agent);
         var select = component.FindComponent<MudSelect<string>>();
 
@@ -79,7 +80,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenARoleIsUnknown_ThenItIsShownAsAnErrorChip()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, "ghost"] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, "ghost"] };
 
         // Act
         var component = RenderEditComponent(agent);
@@ -95,7 +96,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenARoleExistsButCannotBeUsed_ThenItIsShownAsAnErrorChipWithTheReason()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = ["kitchen/lights"] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = ["kitchen/lights"] };
 
         // Act
         var component = RenderEditComponent(agent);
@@ -110,7 +111,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public async Task WhenTheLastRoleIsRemoved_ThenSavingIsPrevented()
     {
         // Arrange
-        var agent = new FakeAgent(_services);
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
         var component = RenderEditComponent(agent);
         bool? isValid = null;
         component.Instance.IsValidChanged += value => isValid = value;
@@ -131,9 +132,9 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public async Task WhenTheViewerMayNotAdministerASettingOfTheAgent_ThenTheFormIsDisabledAndSavingWritesNothing()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Name = "Watcher" };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Name = "Watcher" };
         var component = RenderEditComponent(agent);
-        _permissions.CannotAdminister.Add(agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(LlmAgentBase.Instructions))!);
+        _permissions.CannotAdminister.Add(agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(LlmAgent.Instructions))!);
         _permissions.RaiseChanged();
         var nameField = component.FindComponents<MudTextField<string>>()[0];
 
@@ -152,7 +153,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayAdministerTheSettingsOfTheAgent_ThenTheFormIsEnabled()
     {
         // Arrange
-        var agent = new FakeAgent(_services);
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
 
         // Act
         var component = RenderEditComponent(agent);
@@ -178,7 +179,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     }
 
     // The agent is put into the graph, as only a registered agent has settings the viewer may administer.
-    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgentBase agent)
+    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgent agent)
     {
         _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Agent"] = agent };
         return Render<AgentEditComponent>(parameters => parameters.Add(component => component.Subject, agent));

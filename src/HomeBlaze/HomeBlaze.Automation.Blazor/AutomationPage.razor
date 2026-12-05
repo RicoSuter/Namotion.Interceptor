@@ -95,7 +95,6 @@
     private readonly CancellationTokenSource _disposal = new();
     private readonly StateDiagramLayoutCache _layouts = new();
     private RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
-    private IInterceptorSubject? _runsSubject;
     private RecentRunsResult? _recentRuns;
     // Kept here, as the tabs render only the content of the selected tab.
     private string? _selectedRunRuleName;
@@ -108,18 +107,6 @@
     protected override void OnInitialized()
     {
         Permissions.Changed += OnPermissionsChanged;
-    }
-
-    // The host keeps this page and passes it the other automation when it navigates to one, so the runs, the pending
-    // reads and their schedule of the previous automation are dropped.
-    protected override void OnParametersSet()
-    {
-        if (!ReferenceEquals(Subject, _runsSubject))
-        {
-            _runsSubject = Subject;
-            _selectedRunRuleName = null;
-            DropRuns();
-        }
     }
 
     // The runs are filtered by the permissions they were loaded with, so a change of the permissions drops them and the
@@ -155,7 +142,7 @@
         }
     }
 
-    // A read of a schedule that a change of the automation replaced does nothing.
+    // A read of a schedule that a change of the permissions replaced does nothing.
     private async Task LoadAfterAsync(RunReloadSchedule reloads, TimeSpan delay)
     {
         var cancellationToken = _disposal.Token;
@@ -173,8 +160,7 @@
 
             reloads.Start(TimeProvider.GetUtcNow());
 
-            // A load that a newer one or a change of the automation superseded leaves the runs alone, so a slow older query
-            // cannot replace newer runs or show the runs of another automation.
+            // A load that a newer one superseded leaves the runs alone, so a slow older query cannot replace newer runs.
             var version = ++_loadVersion;
             var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, Permissions, TimeProvider.GetUtcNow(), cancellationToken);
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)

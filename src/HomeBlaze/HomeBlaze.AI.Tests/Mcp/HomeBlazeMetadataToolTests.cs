@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.AI.Agents.ClaudeCli;
+using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
@@ -411,14 +411,14 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "GetOrder" });
 
         // Assert
-        Assert.IsType<ClaudeCliAgent>(storage.Children["Agent"]);
+        Assert.IsType<LlmAgent>(storage.Children["Agent"]);
         Assert.Equal(["Agent", "Docs", "Secret"], storage.GetOrder(UnrestrictedPermissions.Instance).Order(StringComparer.Ordinal));
         Assert.Equal(["Docs"], result.GetProperty("result").EnumerateArray().Select(name => name.GetString()));
     }
@@ -429,7 +429,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "navTitle": "Root", "order": ["Secret", "Agent", "Docs"] }""");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
@@ -451,7 +451,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         WriteFile("Probe.md", "Order: {{ /Storage/HomeBlaze:Metadata }}");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
@@ -474,7 +474,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         var (tools, storage, configuration) = await CreateToolsWithConfigurationAsync(
             root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
@@ -498,10 +498,10 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     {
         // Arrange
         WriteFile("Docs/Readme.md", "# Readme");
-        WriteFile("Docs/Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Docs/Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile("Docs/.metadata.json", """{ "order": ["Agent", "Readme.md"] }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         WriteFile("Probe.md", "Root: [{{ /Storage/ChildOrder }}] Docs: [{{ /Storage/Docs/ChildOrder }}]");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
@@ -524,7 +524,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(ClaudeCliAgent).FullName}}" }""");
+        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
@@ -971,7 +971,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
         typeProvider.AddAssembly(typeof(MetadataSearchTestDevice).Assembly);
-        typeProvider.AddAssembly(typeof(ClaudeCliAgent).Assembly);
+        typeProvider.AddAssembly(typeof(LlmAgent).Assembly);
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
 
         var services = new ServiceCollection();

@@ -55,7 +55,6 @@ namespace HomeBlaze.Automation.Blazor
         public void Dispose() { }
         protected override void OnAfterRender(bool firstRender) { }
         protected override void OnInitialized() { }
-        protected override void OnParametersSet() { }
     }
     public class AutomationRunsTab : Microsoft.AspNetCore.Components.ComponentBase
     {

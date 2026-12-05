@@ -1,5 +1,7 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization.Tests.Subjects;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -226,10 +228,13 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgentDerivedFromTheAgentBase()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
     {
         // Arrange
-        var agent = new TestAgent(TestContext.Create()).TryGetRegisteredSubject()!;
+        // The agent keeps the services it is given until a turn runs, so an agent that never starts needs none of them.
+        var subject = new LlmAgent(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, null!), NullLogger<LlmAgent>.Instance);
+        ((IInterceptorSubject)subject).Context.AddFallbackContext(TestContext.Create());
+        var agent = subject.TryGetRegisteredSubject()!;
         var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
 
         // Act & Assert

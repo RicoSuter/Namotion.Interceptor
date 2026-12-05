@@ -6,7 +6,7 @@ namespace HomeBlaze.AI.Agents;
 /// The whole answer of a turn as streamed. Text after <see cref="StartSegment"/> is separated from the text before it
 /// by a blank line that is streamed too, so the live text and the stored answer read the same.
 /// </summary>
-internal sealed class AgentAnswerText
+public sealed class AgentAnswerText
 {
     private const string SegmentSeparator = "\n\n";
 

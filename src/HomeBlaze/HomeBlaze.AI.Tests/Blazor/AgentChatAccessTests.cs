@@ -3,6 +3,7 @@ using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
 using HomeBlaze.Components.Tests.Access;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
@@ -14,7 +15,7 @@ public class AgentChatAccessTests
     {
         // Arrange
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = [BuiltInRoles.OperatorName] };
+        var agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
 
         // Act
         var refusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.ReaderName] }, agent);
@@ -29,7 +30,7 @@ public class AgentChatAccessTests
     {
         // Arrange
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = [BuiltInRoles.OperatorName] };
+        var agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
         var kid = new TestUserPermissions { HeldRoles = ["kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName], RolesWithDenyRules = ["kid"] };
 
         // Act
@@ -46,7 +47,7 @@ public class AgentChatAccessTests
     {
         // Arrange
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services);
+        var agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance);
         agent.Roles = roleName.Length == 0 ? [] : [roleName];
 
         // Act
@@ -63,7 +64,7 @@ public class AgentChatAccessTests
     {
         // Arrange
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        var agent = new FakeAgent(services) { Roles = ["custom", "custom"] };
+        var agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = ["custom", "custom"] };
 
         // Act
         var refusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.ReaderName] }, agent);

@@ -180,8 +180,11 @@
                     </MudPopover>
                 </div>
             }
+            @* Keyed by the subject, so that another subject of the same type, such as the next page of a navigation, gets a
+               new instance and no state of the component carries over to it. *@
             <CascadingValue Value="this" Name="ParentSubjectComponent" IsFixed="true">
-                <DynamicComponent Type="registration.ComponentType"
+                <DynamicComponent @key="Subject"
+                                  Type="registration.ComponentType"
                                   @ref="_dynamicComponent"
                                   Parameters="@GetComponentParameters()" />
             </CascadingValue>

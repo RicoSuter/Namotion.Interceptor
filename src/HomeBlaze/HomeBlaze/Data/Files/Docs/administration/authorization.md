@@ -412,7 +412,7 @@ A subject the roles hide gives "Subject not found." in the method and Markdown t
 
 ## Administration
 
-Changing configuration can run code or point the application at its own data, such as the path of the CLI of an agent, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, and every operation of `Authorization` and `User`. The exception is automations, which check no roles: they can run administration operations that require no confirmation, such as `Apply Raspberry Pi Defaults`, but they cannot manage users, which needs a signed-in person.
+Changing configuration can run code or point the application at its own data, such as the CLI path of an LLM provider, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, and every operation of `Authorization` and `User`. The exception is automations, which check no roles: they can run administration operations that require no confirmation, such as `Apply Raspberry Pi Defaults`, but they cannot manage users, which needs a signed-in person.
 
 **Who may administer**
 
@@ -430,7 +430,7 @@ Changing configuration can run code or point the application at its own data, su
 - **Metadata and the order of a folder** require `write` on the metadata member, as for agents. The operations **Set Metadata** and **Set Order** check this themselves for whoever runs them, also through a button configured with their path: they refuse a subject the caller is not shown, and a property they may not read, as a missing one, and accept in an order only the children the caller is shown.
 - **Reading** hides what a person's roles do not allow to read. Navigation, the subject browser, search, the path picker and a page only show subjects the person may read, and a control or widget that is configured with a path the person may not read renders as if the path did not exist. A file of a storage, such as a picture of a page under `/files/`, is served only when the file is shown to the person or visitor, and is otherwise answered with 404, as a missing file is. The `order` in the metadata of a folder and its property `ChildOrder`, as a page expression shows them, name only the children the person is shown. History charts require `history`.
 - **Users** are listed in the subject browser only to people who may administer them: a full administrator, or a person whose roles allow `administer` on the user, provided they may read the `Authorization` subject and its `Users`. They change users only through the user operations in the subject browser. Visitors who are not signed in, agents and `/mcp` clients never see users.
-- **Agents**: changing the memory of an agent requires what chatting with it does, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). Creating an agent and changing its settings require a full administrator, so nobody else can give an agent roles.
+- **Agents**: changing the memory of an agent requires what chatting with it does, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). Creating an agent and changing its settings require a full administrator, so nobody else can give an agent roles, and so do creating and changing an LLM provider, which holds the API key, the endpoint or the CLI path.
 
 These checks are made where the application changes something, not in every component. A person may write a secret through a masked input but never read it back. A plugin that assigns a property directly bypasses the checks of the UI: plugin code runs in-process with full trust, and installing plugins requires a full administrator.
 
@@ -448,7 +448,7 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 | Members tagged `secret` | `write` as well | Agents and `/mcp` clients |
 | Members tagged `requires-confirmation` | `execute` | Agents and `/mcp` clients |
 | Every member | `administer` | Agents, `/mcp` clients and visitors who are not signed in |
-| Agents (`LlmAgentBase` and every type derived from it) | All actions | Agents and `/mcp` clients |
+| Agents (`LlmAgent`) | All actions | Agents and `/mcp` clients |
 | `Authorization`, `Role` and `User` | All actions | Agents and `/mcp` clients |
 | `Authorization` and `Role` | `write`, `execute` | People and visitors who are not signed in |
 | `User` | `read`, `write`, `execute`, `history` | People and visitors who are not signed in |
@@ -480,8 +480,9 @@ Each agent has the setting `Roles`, a list of role names:
 
 ```json
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Light Assistant",
+  "providerPath": "/Services/ClaudeCli",
   "roles": ["light-operator"],
   "allowedTools": ["browse", "search", "get_property", "list_methods", "invoke_query", "invoke_operation"]
 }
@@ -490,8 +491,8 @@ Each agent has the setting `Roles`, a list of role names:
 - **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `reader` or a custom role.
 - **Edit form**: the field "Roles" offers the built-in roles and the custom roles, and each selected role shows as a chip below it. A name that is no role, such as a deleted custom role or the old name of a renamed one, shows as an error chip with the tooltip "Unknown role" that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for [names](#names), with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
 - **Settings tab**: lists the roles, and the reason when the agent is denied everything.
-- **Who may change it**: creating an agent and changing its settings, including its roles, require a full administrator, see [Administration](#administration).
-- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations or in its dialog, applies to the next tool call, also within a running turn and on the MCP route of a CLI agent. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
+- **Who may change it**: creating an agent and changing its settings, including its roles, require a full administrator, and so do creating and changing a provider, see [Administration](#administration).
+- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations or in its dialog, applies to the next tool call, also within a running turn and on the agent MCP route of the Claude CLI provider. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
 
 ### Invalid Roles
 

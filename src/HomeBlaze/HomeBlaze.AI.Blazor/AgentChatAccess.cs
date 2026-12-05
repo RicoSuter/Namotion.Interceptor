@@ -13,7 +13,7 @@ namespace HomeBlaze.AI.Blazor;
 internal static class AgentChatAccess
 {
     /// <summary>Gets why the user of <paramref name="permissions"/> may not chat with <paramref name="agent"/>, or null.</summary>
-    public static string? GetRefusal(IUserPermissions permissions, LlmAgentBase agent)
+    public static string? GetRefusal(IUserPermissions permissions, LlmAgent agent)
     {
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(agent);

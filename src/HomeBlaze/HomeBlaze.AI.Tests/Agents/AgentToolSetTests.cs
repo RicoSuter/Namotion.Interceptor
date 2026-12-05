@@ -172,4 +172,20 @@ public class AgentToolSetTests
         Assert.Contains("budget", JsonSerializer.Serialize(result));
         Assert.Equal(2, updates.Count);
     }
+
+    [Theory]
+    [InlineData(7, 17)]
+    [InlineData(-5, 10)]
+    [InlineData(int.MaxValue, int.MaxValue)]
+    public void WhenTheModelRoundLimitIsRead_ThenItIsTheBudgetAtLeastZeroPlusTenWithoutOverflow(int maxToolCalls, int expected)
+    {
+        // Arrange
+        var toolSet = AgentToolSet.Create([], [], MemoryTool, maxToolCalls, progress: null);
+
+        // Act
+        var modelRoundLimit = toolSet.ModelRoundLimit;
+
+        // Assert
+        Assert.Equal(expected, modelRoundLimit);
+    }
 }
