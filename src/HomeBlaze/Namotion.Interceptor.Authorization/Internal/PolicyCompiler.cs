@@ -1,0 +1,204 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using Namotion.Interceptor.Registry.Paths;
+
+namespace Namotion.Interceptor.Authorization.Internal;
+
+/// <summary>Turns rules into compiled rules: one bit per known action, parsed selectors.</summary>
+internal static class PolicyCompiler
+{
+    public const int MaxActions = 64;
+
+    public const ulong ReadBit = 1UL;
+
+    public const ulong WriteBit = 1UL << 1;
+
+    /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
+    public static AuthorizationPolicy CreateDenyAll()
+        => new([], [], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
+
+    public static FrozenDictionary<string, ulong> BuildActionBits(IReadOnlyCollection<PermissionAction> knownActions)
+    {
+        var bits = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase)
+        {
+            [PermissionAction.Read.Name] = ReadBit,
+            [PermissionAction.Write.Name] = WriteBit
+        };
+
+        var next = 2;
+        foreach (var action in knownActions)
+        {
+            if (string.IsNullOrWhiteSpace(action.Name))
+            {
+                throw new AuthorizationException("A known action has no name.");
+            }
+
+            if (SelectorText.IsInvalid(action.Name))
+            {
+                throw new AuthorizationException($"Known action '{action.Name}' has leading or trailing whitespace or an invisible character.");
+            }
+
+            if (bits.ContainsKey(action.Name))
+            {
+                continue;
+            }
+
+            if (next >= MaxActions)
+            {
+                throw new AuthorizationException($"At most {MaxActions} actions are supported.");
+            }
+
+            bits[action.Name] = 1UL << next++;
+        }
+
+        return bits.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Names the owner of a rule in an error: the role, or the system rules for a null role name.</summary>
+    public static string DescribeOwner(string? roleName) => roleName is null ? "the system rules" : $"role '{roleName}'";
+
+    /// <summary>Compiles the rules of a role, or the system deny rules for a null role, in their order; <paramref name="hasTagProvider"/> false rejects a rule with tags, which no member would carry.</summary>
+    public static CompiledRule[] CompileRules(
+        AuthorizationRole? role,
+        ImmutableArray<PermissionRule> rules,
+        FrozenDictionary<string, ulong> actionBits,
+        PathProviderBase pathProvider,
+        bool hasTagProvider)
+    {
+        if (rules.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        var compiled = new CompiledRule[rules.Length];
+        for (var index = 0; index < rules.Length; index++)
+        {
+            var rule = rules[index];
+            if (rule is null)
+            {
+                throw new AuthorizationException($"A rule of {DescribeOwner(role?.Name)} is null.");
+            }
+
+            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, hasTagProvider);
+        }
+
+        return compiled;
+    }
+
+    private static CompiledRule CompileRule(
+        AuthorizationRole? role, PermissionRule rule, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, bool hasTagProvider)
+    {
+        var roleName = role?.Name;
+        if (rule.Actions.IsDefaultOrEmpty)
+        {
+            throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has no actions.");
+        }
+
+        var actions = 0UL;
+        foreach (var action in rule.Actions)
+        {
+            if (string.IsNullOrWhiteSpace(action.Name) || !actionBits.TryGetValue(action.Name, out var bit))
+            {
+                throw new AuthorizationException($"Action '{action.Name}' of {DescribeOwner(roleName)} is not a known action.");
+            }
+
+            actions |= bit;
+        }
+
+        var (segmentGlobs, paths) = CompilePaths(Normalize(rule.Paths, roleName, "path"), pathProvider, roleName);
+        var compiled = new CompiledRule
+        {
+            Role = role,
+            Rule = rule,
+            Actions = actions,
+            SegmentGlobs = segmentGlobs,
+            Paths = paths,
+            MemberGlobs = GetMemberGlobs(paths),
+            Types = Normalize(rule.Types, roleName, "type"),
+            Tags = Normalize(rule.Tags, roleName, "tag")
+        };
+
+        if (compiled.Tags is not null && !hasTagProvider)
+        {
+            // Without a provider no member carries a tag, so a deny with tags would silently never apply.
+            throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} selects tags, but no tag provider is given.");
+        }
+
+        return compiled;
+    }
+
+    // Splits the patterns into globs over the member's segment and patterns that need the subject's paths. A glob of
+    // stars only matches every member, so the selector then matches everything and both are null, as without paths.
+    private static (string[]? SegmentGlobs, PathPattern[]? Paths) CompilePaths(string[]? patterns, PathProviderBase pathProvider, string? roleName)
+    {
+        if (patterns is null)
+        {
+            return (null, null);
+        }
+
+        List<string>? segmentGlobs = null;
+        List<PathPattern>? paths = null;
+        var matchesEveryMember = false;
+        foreach (var text in patterns)
+        {
+            var pattern = PathPattern.Parse(text, pathProvider, roleName);
+            if (pattern.SegmentGlob is { } segmentGlob)
+            {
+                matchesEveryMember |= segmentGlob.AsSpan().TrimStart('*').IsEmpty;
+                (segmentGlobs ??= []).Add(segmentGlob);
+            }
+            else
+            {
+                (paths ??= []).Add(pattern);
+            }
+        }
+
+        return matchesEveryMember ? (null, null) : (segmentGlobs?.ToArray(), paths?.ToArray());
+    }
+
+    // Null when a pattern ends in **, so any member's segment can match.
+    private static string[]? GetMemberGlobs(PathPattern[]? paths)
+    {
+        if (paths is null)
+        {
+            return null;
+        }
+
+        var memberGlobs = new string[paths.Length];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            if (paths[i].MemberGlob is not { } memberGlob)
+            {
+                return null;
+            }
+
+            memberGlobs[i] = memberGlob;
+        }
+
+        return memberGlobs;
+    }
+
+    private static string[]? Normalize(ImmutableArray<string> values, string? roleName, string kind)
+    {
+        if (values.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+
+        foreach (var value in values)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has an empty {kind}.");
+            }
+
+            if (SelectorText.IsInvalid(value))
+            {
+                throw new AuthorizationException(
+                    $"A rule of {DescribeOwner(roleName)} has the {kind} '{value}' with leading or trailing whitespace or an invisible character.");
+            }
+        }
+
+        return [.. values];
+    }
+}

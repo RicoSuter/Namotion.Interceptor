@@ -226,11 +226,10 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
                 {
                     // Remove stale parent references from children and clear
                     // children lists before this subject leaves _knownSubjects.
+                    // Every property, not only those whose type can hold subjects, so that no child keeps a parent that
+                    // left the registry, see "Parents and children" in docs/registry.md.
                     foreach (var property in registeredSubject.Properties)
                     {
-                        if (!property.CanContainSubjects)
-                            continue;
-
                         foreach (var child in property.Children)
                         {
                             var childRegistered = _knownSubjects.GetValueOrDefault(child.Subject);

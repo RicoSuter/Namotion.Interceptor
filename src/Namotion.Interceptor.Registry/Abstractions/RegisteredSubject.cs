@@ -323,6 +323,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,
@@ -330,6 +331,13 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
+        // Before the metadata is added, which would replace that of the existing property while the registered property
+        // keeps its type, so that the lifecycle and the registry would disagree about which children it holds.
+        if (Subject.Properties.ContainsKey(name))
+        {
+            throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+        }
+
         Subject.AddProperties(new SubjectPropertyMetadata(
             name,
             type,
