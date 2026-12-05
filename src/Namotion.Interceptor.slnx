@@ -18,7 +18,6 @@
   <Folder Name="/Connectors/">
     <Project Path="Namotion.Interceptor.ConnectorTester/Namotion.Interceptor.ConnectorTester.csproj" />
     <Project Path="Namotion.Interceptor.Modbus/Namotion.Interceptor.Modbus.csproj" />
-    <Project Path="Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleClient/Namotion.Interceptor.Mqtt.SampleClient.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt.SampleServer/Namotion.Interceptor.Mqtt.SampleServer.csproj" />
     <Project Path="Namotion.Interceptor.Mqtt/Namotion.Interceptor.Mqtt.csproj" />
@@ -105,6 +104,7 @@
     <Project Path="HomeBlaze/Namotion.Devices.Upnp/Namotion.Devices.Upnp.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp.Tests/Namotion.Devices.Upnp.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter/Namotion.Matter.csproj" />
+    <Project Path="HomeBlaze/Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter.Tests/Namotion.Matter.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox/Namotion.Devices.FritzBox.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.Tests/Namotion.Devices.FritzBox.Tests.csproj" />

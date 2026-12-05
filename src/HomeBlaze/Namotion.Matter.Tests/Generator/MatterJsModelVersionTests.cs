@@ -15,11 +15,11 @@ public class MatterJsModelVersionTests
 
         // Act
         var exportModelVersion = DataModelLoader.LoadBuiltInSource().ModelVersion;
-        var notice = File.ReadAllText(Path.Combine(GeneratedFiles.SourceDirectory, "Namotion.Matter.Generator", "DataModel", "NOTICE"));
+        var notice = File.ReadAllText(Path.Combine(GeneratedFiles.SourceDirectory, "HomeBlaze", "Namotion.Matter.Generator", "DataModel", "NOTICE"));
 
         // Assert
         Assert.True(serverModelVersion == exportModelVersion,
-            $"The export is from @matter/model {exportModelVersion}, the integration tests run {serverModelVersion}. Refresh it as docs/matter.md describes.");
+            $"The export is from @matter/model {exportModelVersion}, the integration tests run {serverModelVersion}. Refresh it as the README of Namotion.Matter describes.");
         Assert.Contains($"@matter/model {exportModelVersion},", notice, StringComparison.Ordinal);
     }
 }

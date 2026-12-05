@@ -87,7 +87,7 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 
 ## Code Generation
 
-**Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [Matter Code Generation](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/design/matter-code-generation.md).
+**Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [the generator README](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md).
 
 **Tools.** Both generators are run manually and their output is checked in, following `Namotion.Devices.SunSpec.Generator`. An `overrides.json` holds naming fixes, exclusions (camera and WebRTC clusters at first) and the operation lists described under Operations.
 
@@ -262,7 +262,7 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 ## Documentation
 
 - `src/HomeBlaze/Namotion.Matter/README.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
-- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the diagnostic flag, the endpoint tree rules, generated operations with deny and confirm lists, automatic Thread setup), while library decisions live in `docs/design/`.
+- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the diagnostic flag, the endpoint tree rules, generated operations with deny and confirm lists, automatic Thread setup), while library decisions live in the READMEs of `Namotion.Matter` and `Namotion.Matter.Generator`.
 - `building-subjects.md`: a sentence on diagnostic duplicates of device values (pull request 3).
 - `Data/Files/Devices/Matter.json`: a sample controller configuration.
 
