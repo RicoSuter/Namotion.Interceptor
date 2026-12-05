@@ -411,40 +411,35 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenPrincipalsNameARole_ThenItsUsedByAgentsCountsThemAndARemovalIsSubtracted()
+    public void WhenPrincipalsInTheGraphNameARole_ThenTheyAreFoundUntilTheyLeave()
     {
         // Arrange
-        var role = new Role { Allow = [ReadPlain()] };
-        var other = new Role { Allow = [ReadPlain()] };
-        AddAuthorization(("custom", role), ("other", other));
-        var firstAgent = new object();
-        var secondAgent = new object();
-        _service.SetPrincipalRoles(firstAgent, ["custom", "custom"]);
-        _service.SetPrincipalRoles(secondAgent, ["custom", BuiltInRoles.ReaderName]);
-        await StatusAssert.EqualAsync(2, () => role.UsedByAgents);
+        var first = new TestPrincipal(_context) { Roles = ["custom"] };
+        var second = new TestPrincipal(_context) { Roles = ["custom", BuiltInRoles.ReaderName] };
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["first"] = first, ["second"] = second };
 
         // Act
-        _service.SetPrincipalRoles(firstAgent, null);
+        var naming = _service.GetPrincipalsNaming("custom");
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children.Where(child => child.Key != "first"));
+        var afterRemoval = _service.GetPrincipalsNaming("custom");
 
         // Assert
-        await StatusAssert.EqualAsync(1, () => role.UsedByAgents);
-        await StatusAssert.EqualAsync(0, () => other.UsedByAgents);
+        Assert.Equal(2, naming.Count);
+        Assert.Same(second, Assert.Single(afterRemoval));
     }
 
     [Fact]
-    public async Task WhenAPrincipalNamesARoleBeforeItExists_ThenTheRoleCountsItOnceAdded()
+    public void WhenAPrincipalNamesARoleThatDoesNotExist_ThenItIsFoundByThatName()
     {
         // Arrange
-        var authorization = AddAuthorization();
-        _service.SetPrincipalRoles(new object(), ["late"]);
-        var role = new Role();
+        var principal = new TestPrincipal(_context) { Roles = ["later"] };
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["principal"] = principal };
 
         // Act
-        authorization.Roles = new Dictionary<string, Role> { ["late"] = role };
-        _ = _service.GetRoleNames();
+        var naming = _service.GetPrincipalsNaming("later");
 
         // Assert
-        await StatusAssert.EqualAsync(1, () => role.UsedByAgents);
+        Assert.Same(principal, Assert.Single(naming));
     }
 
     [Fact]
@@ -703,9 +698,6 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Same(AuthorizationPolicy.DenyAll, customResult.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, customResult.Error);
         await StatusAssert.EqualAsync($"The name '{BuiltInRoles.ReaderName}' is reserved for a built-in role.", () => reserved.Status);
-        // Writes the statuses of every role from the current snapshot before returning.
-        service.SetPrincipalRoles(new object(), ["custom"]);
-        Assert.Equal(1, custom.UsedByAgents);
         Assert.Null(custom.Status);
         Assert.Empty(service.GetUnavailableRoles());
         GC.KeepAlive(holder);

@@ -7,9 +7,8 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// A custom role of an <see cref="Authorization"/>: rules that allow, rules that deny, and the roles it includes.
-/// Its name is its key in <see cref="Authorization.Roles"/>. Each list is replaced as a whole; a list must not be changed
-/// after it is assigned, as only an assignment gives principals a newly compiled policy.
+/// A custom role of an <see cref="Authorization"/>: its name, the roles it includes and its allow and deny rules. A list is
+/// replaced, not changed in place.
 /// </summary>
 [Description("Custom role with the rules it allows and denies")]
 [DisplayName("Role")]
@@ -49,12 +48,6 @@ public partial class Role : IConfigurable
     [State]
     public partial string? Warning { get; internal set; }
 
-    /// <summary>
-    /// The number of agents whose roles name this role.
-    /// </summary>
-    [State]
-    public partial int UsedByAgents { get; internal set; }
-
     public Role()
     {
         Includes = [];
@@ -62,7 +55,6 @@ public partial class Role : IConfigurable
         Deny = [];
         Status = null;
         Warning = null;
-        UsedByAgents = 0;
     }
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
