@@ -26,7 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgentBase` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusals of an operation that requires confirmation or a user interface, checked before the policy, so the client is told the actual reason. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
+`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgent` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusals of an operation that requires confirmation or a user interface, checked before the policy, so the client is told the actual reason. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
 
 ### Policies
 
@@ -43,14 +43,14 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 | Principal | Policy |
 |-----------|--------|
-| Built-in agent | Its `Roles`, default `["operator"]`, which allows every write and operation the system rules leave except the page text operations (`agent` adds them), so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the MCP route of a CLI agent, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
+| Built-in agent | Its `Roles`, default `["operator"]`, which allows every write and operation the system rules leave except the page text operations (`agent` adds them), so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the agent MCP route of the Claude CLI provider, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
 | Watch paths of an agent | The agent's `Roles`, read when a background run starts, so the background message holds only what the agent's tools may read, and a watched change starts a run only when the roles allow to read the property and show its subject |
 | External `/mcp` | `everything` with the system rules, and `McpServer:ReadOnly` |
 | People in the browser | No policy yet |
 
 ### Enforcement
 
-`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The CLI agent route serves the turn's tool set, so it is covered.
+`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered.
 
 The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
 

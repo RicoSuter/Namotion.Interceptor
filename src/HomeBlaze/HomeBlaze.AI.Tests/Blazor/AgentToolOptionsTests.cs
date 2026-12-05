@@ -56,7 +56,7 @@ public class AgentToolOptionsTests
     }
 
     [Fact]
-    public void WhenTheAgentTypeSupportsNoWebTool_ThenAnAllowedWebToolIsListedAsNotOffered()
+    public void WhenTheProviderSupportsNoWebTool_ThenAnAllowedWebToolIsListedAsNotOfferedByTheProvider()
     {
         // Arrange
         var offeredTools = new[] { CreateTool("browse") };
@@ -68,6 +68,7 @@ public class AgentToolOptionsTests
         Assert.Equal(["browse", "web_search"], options.Select(option => option.Name));
         Assert.False(options[1].IsOffered);
         Assert.False(options[1].LoadsWebContent);
+        Assert.Equal("Not offered by the provider.", options[1].Description);
     }
 
     [Fact]
