@@ -8,6 +8,7 @@ using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Services;
@@ -22,12 +23,12 @@ namespace HomeBlaze.AI.Tests.Blazor;
 public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
 {
     private readonly TestUserPermissions _permissions = new();
-    private readonly FakeAgent _agent;
+    private readonly LlmAgent _agent;
 
     public AgentChatAccessUiTests()
     {
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
-        _agent = new FakeAgent(services) { Roles = [BuiltInRoles.OperatorName] };
+        _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
 
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
@@ -111,7 +112,6 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
         tab.Find("[data-testid='agent-chat-send']").Click();
 
         // Assert
-        Assert.Empty(_agent.Requests);
         Assert.Empty(_agent.Timeline.Entries);
         Assert.Contains("Missing: operator", tab.Markup);
         Assert.Empty(tab.FindAll("textarea"));
@@ -150,7 +150,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Empty(dialogs.FindAll(".mud-dialog"));
-        Assert.Equal(0, agent.ResetCount);
+        Assert.Empty(agent.Timeline.Entries);
     }
 
     [Fact]
@@ -225,17 +225,17 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
 
     private const string SecretText = "the freezer code is 1234";
 
-    private async Task<AgentTestContext<FakeAgent>> SeedAsync()
+    private async Task<AgentTestContext<FakeProvider>> SeedAsync()
     {
-        var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services), agent => agent.Roles = [BuiltInRoles.OperatorName]);
+        var test = await AgentTestContext.StartAsync(
+            agent => agent.Roles = [BuiltInRoles.OperatorName]);
         await test.Agent.SendMessageAsync(SecretText, CancellationToken.None);
         await test.Agent.Memory.UpdateAsync([AgentMemoryChange.Set("secret/key", "secret value")], CancellationToken.None);
         return test;
     }
 
     // An agent attached to a graph that registers its operations, which the buttons of the page invoke.
-    private static FakeAgent CreateAgentWithOperations()
+    private static LlmAgent CreateAgentWithOperations()
     {
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -244,7 +244,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
             .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer)
             .WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer);
         var root = new AgentTestRoot(context);
-        var agent = new FakeAgent(AgentTestContext.CreateServices(root)) { Roles = [BuiltInRoles.OperatorName] };
+        var agent = new LlmAgent(AgentTestContext.CreateServices(root), NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
         return agent;
     }

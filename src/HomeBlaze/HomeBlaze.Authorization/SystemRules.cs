@@ -8,9 +8,8 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public static class SystemRules
 {
-    // The full name of the base type of agents, named here because this project does not reference it. A type rule
-    // matches the type and every type derived from it.
-    private const string LlmAgentBaseTypeName = "HomeBlaze.AI.Agents.LlmAgentBase";
+    // The full name of the agent type, named here because this project does not reference it.
+    private const string LlmAgentTypeName = "HomeBlaze.AI.Agents.LlmAgent";
 
     private static readonly PermissionRule ConfigurationWrites =
         new() { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] };
@@ -32,7 +31,7 @@ public static class SystemRules
         AdministrationExecutes,
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Actions = [AuthorizationActions.Administer] },
-        new PermissionRule { Types = [LlmAgentBaseTypeName], Actions = AuthorizationActions.All },
+        new PermissionRule { Types = [LlmAgentTypeName], Actions = AuthorizationActions.All },
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!], Actions = AuthorizationActions.All }
     ];
 

@@ -37,8 +37,4 @@
         <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
     </ItemGroup>
 
-    <ItemGroup>
-        <None Update="Agents\ClaudeCli\Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
-    </ItemGroup>
-
 </Project>

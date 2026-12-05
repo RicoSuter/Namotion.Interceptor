@@ -1,0 +1,30 @@
+<MudGrid Spacing="2" Class="mt-2">
+    <MudItem xs="12" sm="6">
+        <MudNumericField T="int" Label="Max output tokens" Value="@MaxTokens" ValueChanged="@MaxTokensChanged" Min="MinimumMaxTokens"
+                         HelperText="Per model request, including thinking." />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudNumericField T="int" Label="History token budget" Value="@HistoryTokenBudget" ValueChanged="@HistoryTokenBudgetChanged" Min="0"
+                         HelperText="When a chat request exceeds this many input tokens, older messages are summarized to about half of it. 0: never." />
+    </MudItem>
+</MudGrid>
+
+@code {
+    /// <summary>The smallest max output tokens a provider accepts.</summary>
+    public const int MinimumMaxTokens = 256;
+
+    [Parameter]
+    public int MaxTokens { get; set; }
+
+    [Parameter]
+    public EventCallback<int> MaxTokensChanged { get; set; }
+
+    [Parameter]
+    public int HistoryTokenBudget { get; set; }
+
+    [Parameter]
+    public EventCallback<int> HistoryTokenBudgetChanged { get; set; }
+
+    /// <summary>Gets whether the limits can be saved: at least <see cref="MinimumMaxTokens"/> output tokens and no negative budget.</summary>
+    public static bool IsValid(int maxTokens, int historyTokenBudget) => maxTokens >= MinimumMaxTokens && historyTokenBudget >= 0;
+}

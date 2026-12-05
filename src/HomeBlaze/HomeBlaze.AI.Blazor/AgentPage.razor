@@ -4,9 +4,7 @@
 @using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Authorization.Abstractions
 @using Namotion.Interceptor.Registry
-@attribute [SubjectComponent(SubjectComponentType.Page, typeof(ClaudeCliAgent))]
-@attribute [SubjectComponent(SubjectComponentType.Page, typeof(AnthropicAgent))]
-@attribute [SubjectComponent(SubjectComponentType.Page, typeof(OpenAiAgent))]
+@attribute [SubjectComponent(SubjectComponentType.Page, typeof(LlmAgent))]
 @implements ISubjectComponent
 @implements IDisposable
 @inject ITimeZoneDisplay TimeZone
@@ -99,12 +97,12 @@
 }
 
 @code {
-    private const string RunNowMember = nameof(LlmAgentBase.RunNow);
+    private const string RunNowMember = nameof(LlmAgent.RunNow);
 
-    private const string NewConversationMember = LlmAgentBase.NewConversationMemberName;
+    private const string NewConversationMember = LlmAgent.NewConversationMemberName;
 
     private readonly CancellationTokenSource _lifetime = new();
-    private LlmAgentBase? _subscribed;
+    private LlmAgent? _subscribed;
     private AgentMemoryEditor? _memoryEditor;
     private int _isRenderPending;
     private int _timeZoneVersion;
@@ -121,7 +119,7 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private LlmAgentBase? Agent => Subject as LlmAgentBase;
+    private LlmAgent? Agent => Subject as LlmAgent;
 
     protected override void OnInitialized()
     {
@@ -197,7 +195,7 @@
         }
     }
 
-    private void CaptureRenderedState(LlmAgentBase agent)
+    private void CaptureRenderedState(LlmAgent agent)
     {
         Volatile.Write(ref _renderedEntries, agent.Timeline.Entries);
         Volatile.Write(ref _renderedMemory, agent.Memory.GetSnapshot());
@@ -208,7 +206,7 @@
     }
 
     // A person who may not chat with the agent may not start its turns or reset its conversation either.
-    private bool IsDenied(LlmAgentBase agent, string memberName) =>
+    private bool IsDenied(LlmAgent agent, string memberName) =>
         agent.TryGetRegisteredProperty(memberName) is not { } member || !Permissions.CanInvoke(member);
 
     private Task RunNowAsync() => InvokeOperationAsync(RunNowMember);
@@ -229,9 +227,9 @@
 
     private static string GetTurnState(string? statusMessage) => statusMessage switch
     {
-        LlmAgentBase.AnsweringStatusMessage => "Answering",
-        LlmAgentBase.BackgroundRunStatusMessage => "Running background",
-        LlmAgentBase.WaitingStatusMessage => "Waiting",
+        LlmAgent.AnsweringStatusMessage => "Answering",
+        LlmAgent.BackgroundRunStatusMessage => "Running background",
+        LlmAgent.WaitingStatusMessage => "Waiting",
         _ => "Idle"
     };
 

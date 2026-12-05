@@ -6,22 +6,13 @@ using Namotion.Interceptor.Mcp.Abstractions;
 
 namespace HomeBlaze.Authentication.Blazor.Tests;
 
-/// <summary>An agent that is never started, for the permissions of its members.</summary>
-public class PermissionsTestAgent : LlmAgentBase
+/// <summary>Creates agents that are never started, for the permissions of their members.</summary>
+public static class PermissionsTestAgent
 {
-    public PermissionsTestAgent(AuthorizationService authorizationService)
-        : base(CreateServices(authorizationService), NullLogger.Instance)
-    {
-    }
-
-    /// <summary>Creates services without tools or an endpoint, for an agent that is never started.</summary>
-    public static AgentServices CreateServices(AuthorizationService authorizationService) =>
-        new(new NoTools(), new AgentTurnTokenRegistry(), new NoEndpoint(), TimeProvider.System, authorizationService);
-
-    protected override Task<AgentTurnResult> ExecuteTurnAsync(AgentTurnRequest request, IProgress<AgentTurnUpdate> progress, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
-
-    protected override Task ResetSessionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>Creates an agent with services without tools or an endpoint.</summary>
+    public static LlmAgent Create(AuthorizationService authorizationService) =>
+        new(new AgentServices(new NoTools(), new AgentTurnTokenRegistry(), new NoEndpoint(), TimeProvider.System, authorizationService),
+            NullLogger<LlmAgent>.Instance);
 
     private sealed class NoTools : IAgentToolSource
     {

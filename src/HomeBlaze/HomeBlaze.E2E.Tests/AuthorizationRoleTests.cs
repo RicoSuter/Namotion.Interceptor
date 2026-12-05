@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions;
-using HomeBlaze.AI.Agents.ClaudeCli;
+using HomeBlaze.AI.Agents;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authentication;
 using HomeBlaze.Authorization;
@@ -47,7 +47,7 @@ public class AuthorizationRoleTests
         var registry = _fixture.ServerServices.GetRequiredService<IInterceptorSubjectContext>().GetService<ISubjectRegistry>();
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
         var roleStore = _fixture.ServerServices.GetRequiredService<RoleStore>();
-        var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
         var authorizationFilePath = _fixture.GetPagePath("Authorization.json");
         var agentFilePath = _fixture.GetPagePath(Path.Combine("Agents", "TestAgent.json"));
         var originalAgentFile = await _fixture.ReadFileAsync(agentFilePath);

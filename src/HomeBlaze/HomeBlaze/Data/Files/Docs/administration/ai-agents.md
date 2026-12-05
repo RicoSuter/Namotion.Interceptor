@@ -12,15 +12,16 @@ Built-in AI agents are subjects that watch parts of the graph, run in the backgr
 ## Quick start
 
 1. Install Claude Code for the user HomeBlaze runs as and run `claude` once as that user to log in, see [Setting up the Claude CLI](#setting-up-the-claude-cli).
-2. Create a `ClaudeCliAgent` in the subject browser. The defaults only allow reading tools and start no background runs.
-3. Open the agent's page and ask it something in the chat.
-4. Add `WatchPaths` or a `PollInterval` for background runs, and allow `invoke_operation` so the agent can send notifications.
+2. Create a Claude CLI provider in the subject browser, for example at `Services/ClaudeCli`, see [Providers](#providers).
+3. Create an agent and choose that provider. The defaults only allow reading tools and start no background runs.
+4. Open the agent's page and ask it something in the chat.
+5. Add `WatchPaths` or a `PollInterval` for background runs, and allow `invoke_operation` so the agent can send notifications.
 
 ---
 
 ## Overview
 
-An agent is a JSON file in the `Files` storage, for example `Files/Agents/EnergyAdvisor.json`, created and edited in the subject browser. Every agent:
+An agent is a JSON file in the `Files` storage, for example `Files/Agents/EnergyAdvisor.json`, created and edited in the subject browser. It references a provider, a second file such as `Files/Services/ClaudeCli.json`, that holds the connection to the model. Every agent:
 
 - runs **background runs** on a poll interval, when a watched value changes, or on **Run now**,
 - answers **chat** messages on its page,
@@ -31,35 +32,37 @@ An agent is a JSON file in the `Files` storage, for example `Files/Agents/Energy
 
 ---
 
-## Choosing a backend
+## Choosing a provider
 
-All agent types offer the same features and differ in how they reach the model; only the Claude agents offer the web tools.
+A provider holds the connection to a model: an endpoint, a key or the CLI path, a default model and limits. Many agents can use one provider. All providers offer the same agent features and differ in how they reach the model; only the Claude providers offer the web tools.
 
-| | `ClaudeCliAgent` | `AnthropicAgent` | `OpenAiAgent` |
+| | Claude CLI provider | Anthropic provider | OpenAI provider |
 |---|---|---|---|
 | Account | The Claude subscription of the user HomeBlaze runs as | An Anthropic API key | An OpenAI or Azure API key, or none for a local server |
 | Cost | Counts against the subscription's usage limits | Billed per token | Billed per token, or free on your own hardware |
 | Requires | The `claude` CLI (Claude Code) installed and logged in as the HomeBlaze user | Network access to the Anthropic API | Network access to the endpoint |
 | Runs | Where you can install the CLI; not in the official container image, see [Docker](#docker) | Anywhere, including the container image | Anywhere, including the container image |
-| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file | The API key, stored in `Data/Secrets.json` and referenced from the agent's JSON file |
+| Credentials | The CLI keeps its own login; HomeBlaze never stores it | The API key, stored in `Data/Secrets.json` and referenced from the provider's JSON file | The API key, stored in `Data/Secrets.json` and referenced from the provider's JSON file |
 | Model | Optional, the CLI default otherwise; aliases such as `opus`, `sonnet` or `haiku` work | Required, a model id such as `claude-sonnet-5` | Required: a model id, the deployment name on Azure, or a local model such as `qwen3.5:9b` |
 
-The `AnthropicAgent` sends its requests, with the API key, to `ANTHROPIC_BASE_URL` when that variable is set, for example to a proxy. Local Anthropic profiles, such as `~/.config/anthropic`, never apply to it.
+The Anthropic provider sends its requests, with the API key, to `ANTHROPIC_BASE_URL` when that variable is set, for example to a proxy. Local Anthropic profiles, such as `~/.config/anthropic`, never apply to it.
 
 ### OpenAI-compatible endpoints
 
-The `OpenAiAgent` speaks the OpenAI API to the URL in `Endpoint`:
+The OpenAI provider speaks the OpenAI API to the URL in `Endpoint`:
 
-| Endpoint | `Endpoint` | `ApiKey` | `Model` |
+| Endpoint | `Endpoint` | `ApiKey` | Default model |
 |---|---|---|---|
 | OpenAI | empty | An OpenAI API key | A model id |
 | Azure AI Foundry | `https://<resource>.openai.azure.com/openai/v1/` | The key of the resource | The deployment name |
 | Ollama on the same machine | `http://localhost:11434/v1` | empty | A pulled model, such as `qwen3.5:9b` |
 | llama.cpp `llama-server`, vLLM, LM Studio | The server's `/v1` URL | As the server requires | The served model |
 
+The key belongs in `ApiKey`, never in the URL: an `Endpoint` with credentials, such as `https://user:key@proxy/v1`, or with a query or fragment is rejected.
+
 - **API**: `ChatCompletions` (default) works with every endpoint. `Responses` keeps the reasoning of OpenAI and Azure reasoning models between the tool calls of a turn and is needed for models that only offer it. It is meant for reasoning models: a model without reasoning rejects its requests, so use `ChatCompletions` for it. Its .NET client is a preview. Requests store nothing at the provider.
 - **Changing the endpoint** in the edit form removes the stored key unless you enter a new one, so a key is never sent to an endpoint it was not entered for.
-- **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` and `MaxTokens` so that together they stay below that context, for example `20000` and `8000`, because the default `MaxTokens` of `16000` with a budget of `20000` can exceed 32k.
+- **Local models**: tool calls need a model trained for them. Give the server a context of at least 32k tokens, for Ollama with `OLLAMA_CONTEXT_LENGTH=32768`, because its default is smaller and the endpoint cannot raise it per request. Set `HistoryTokenBudget` and `MaxTokens` of the provider so that together they stay below that context, for example `20000` and `8000`, because the default `MaxTokens` of `16000` with a budget of `20000` can exceed 32k.
 - **From the container**, `localhost` is the container itself: use the host's address, and let the server listen on it, for Ollama with `OLLAMA_HOST=0.0.0.0`. Ollama has no authentication, so do not expose it beyond your network.
 
 ---
@@ -68,7 +71,7 @@ The `OpenAiAgent` speaks the OpenAI API to the URL in `Endpoint`:
 
 1. Install Claude Code for the user that runs HomeBlaze, for example the service account of a systemd unit.
 2. Run `claude` once as that user and log in. The login stays with the CLI. Without a browser, `claude setup-token` creates a subscription token to pass in `CLAUDE_CODE_OAUTH_TOKEN`.
-3. Check `CliPath` (default `claude`, resolved through the `PATH` of the HomeBlaze process):
+3. Check `CliPath` of the Claude CLI provider (default `claude`, resolved through the `PATH` of the HomeBlaze process):
    - The native installer puts `claude` in `~/.local/bin`, which a systemd service's `PATH` usually lacks. Set the full path.
    - On Windows, use `claude.exe`. A `.cmd` or `.bat` file, such as the `claude.cmd` shim of npm, is refused.
 
@@ -92,21 +95,97 @@ The CLI always runs on the subscription login:
 ### Docker
 
 - **Image**: the official image has no Claude CLI. Build an image from it that installs the CLI, with the native installer or with Node.js and `npm install -g @anthropic-ai/claude-code`. The CLI must run in the HomeBlaze container: HomeBlaze starts it per turn, and the CLI calls back over the container's loopback address.
-- **Path**: the image runs as root, so the native installer puts `claude` in `/root/.local/bin`, which is not on the `PATH`. Set `CliPath` to `/root/.local/bin/claude`, add the folder to `PATH`, or link it into `/usr/local/bin`, where npm puts it.
+- **Path**: the image runs as root, so the native installer puts `claude` in `/root/.local/bin`, which is not on the `PATH`. Set the `CliPath` of the provider to `/root/.local/bin/claude`, add the folder to `PATH`, or link it into `/usr/local/bin`, where npm puts it.
 - **Login**: run `claude setup-token` on a machine with a browser and pass the token in `CLAUDE_CODE_OAUTH_TOKEN`. The token is long-lived: keep it out of the compose file and shell history, for example in an `env_file` only its owner can read. Values from an `env_file` still show in `docker inspect`; to avoid that, mount the token as a Docker secret and let your image's entrypoint export it.
 - **Ports**: publish only the web server's port. The agent route is not reachable through published ports or a reverse proxy. With host networking or a shared network namespace, such as Kubernetes sidecars, other local processes can connect but still need a turn's token.
 - **Sessions**: the CLI keeps chat sessions in `/root/.claude`. Without a volume there, recreating the container starts a fresh chat session; timeline and memory stay in the data folder. The folder holds chat transcripts with tool results and device data, so keep the volume private.
 
 ---
 
-## Creating an agent
+## Providers
 
-Create a `ClaudeCliAgent`, `AnthropicAgent` or `OpenAiAgent` (category AI) in the subject browser, see [Subjects](subjects.md). Creating an agent and changing its settings, including its `Roles`, require a full administrator, see [Administration](authorization.md#administration). Configuration changes apply to the next turn; a running turn keeps the settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
+Create a provider in the subject browser (category AI), see [Subjects](subjects.md), usually in the `Services` folder. The provider is the only place that holds a key or CLI path. Creating a provider and changing its settings require a full administrator, see [Administration](authorization.md#administration). Configuration changes, of a provider or an agent, apply to the next turn of every agent concerned; a running turn keeps the settings it started with. The API key is a secret: hidden in the property panel and masked in the edit form, where an empty field keeps the stored key. As JSON files:
 
 ```json
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
+  "$type": "HomeBlaze.AI.ClaudeCli.ClaudeCliProvider",
+  "name": "Claude CLI",
+  "model": "sonnet"
+}
+```
+
+```json
+{
+  "$type": "HomeBlaze.AI.Anthropic.AnthropicProvider",
+  "name": "Anthropic",
+  "apiKey": "sk-ant-...",
+  "model": "claude-sonnet-5"
+}
+```
+
+```json
+{
+  "$type": "HomeBlaze.AI.OpenAi.OpenAiProvider",
+  "name": "Local Ollama",
+  "endpoint": "http://localhost:11434/v1",
+  "model": "qwen3.5:9b",
+  "maxTokens": 8000,
+  "historyTokenBudget": 20000
+}
+```
+
+### Claude CLI provider
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Name` | type name | The title of the provider |
+| `CliPath` | `claude` | The executable; a bare name is resolved through `PATH` |
+| `FallbackModel` | none | Used when the main model is overloaded |
+| `Model` | CLI default | The default model of agents that set none |
+
+### Anthropic provider
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Name` | type name | The title of the provider |
+| `ApiKey` | required | Secret |
+| `Model` | none | The default model of agents that set none; a model is required from the agent or here |
+| `MaxTokens` | `16000` | Output token limit per model request, thinking included; at least 256 in the edit form |
+| `HistoryTokenBudget` | `100000` | Above this many input tokens per chat request, older messages are summarized; `0` never summarizes |
+
+### OpenAI provider
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Name` | type name | The title of the provider |
+| `Endpoint` | OpenAI | The base URL of the API, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
+| `ApiKey` | none | Secret; optional for servers that need none. Changing `Endpoint` in the edit form removes the stored key unless you enter a new one |
+| `Api` | `ChatCompletions` | `ChatCompletions` or `Responses` |
+| `Model` | none | The default model of agents that set none; a model is required from the agent or here |
+| `MaxTokens` | `16000` | As for the Anthropic provider |
+| `HistoryTokenBudget` | `100000` | As for the Anthropic provider |
+
+`MaxTokens` and `HistoryTokenBudget` apply to every agent that uses the provider. An agent that needs other values uses a provider of its own.
+
+### The provider page
+
+The page of a provider, and the read tools of agents, show its state:
+
+- **Settings**: the default model, the API (OpenAI provider), the output token limit and the history token budget (Anthropic and OpenAI providers), and the fallback model (Claude CLI provider). The API key, the endpoint and the CLI path are not shown.
+- **Agents with a session**: the number of agents that ran a turn on the provider since they started and still use it. An agent leaves the count when it stops, runs a turn on another provider, or starts a turn that cannot resolve its provider; an agent whose provider path changed stays counted until its next turn.
+- **Input tokens (since start)** and **Output tokens (since start)**: the tokens of all turns and history summaries that ran on the provider, input tokens including cache reads and writes. They are kept in memory only and start at 0 when HomeBlaze starts. The Anthropic and OpenAI providers also count the tokens of the model requests that completed before a turn failed or was cancelled, which the Tokens column of the Activity tab does not show, but not a request that was still streaming, and not a history summary that fails. They count a history summary when it runs, while the agent adds it to its Tokens column only with its next turn that succeeds, and not at all when its backend is dropped before that turn, for example because it changed its provider.
+
+---
+
+## Creating an agent
+
+Create an agent (category AI) in the subject browser and choose its provider. Creating an agent and changing its settings, including its `Roles`, require a full administrator, see [Administration](authorization.md#administration). A running turn keeps the agent's settings it started with, except `Roles`, which apply from the next tool call, see [Authorization](authorization.md#agents). As JSON files:
+
+```json
+{
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Energy Advisor",
+  "providerPath": "/Services/ClaudeCli",
   "instructions": "You watch the PV system, battery and wallbox. Send me a notification when the battery stays below 10 % for more than an hour.",
   "model": "opus",
   "backgroundModel": "haiku",
@@ -119,25 +198,72 @@ Create a `ClaudeCliAgent`, `AnthropicAgent` or `OpenAiAgent` (category AI) in th
 
 ```json
 {
-  "$type": "HomeBlaze.AI.Agents.Anthropic.AnthropicAgent",
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Temperature Monitor",
+  "providerPath": "/Services/Anthropic",
   "instructions": "You monitor the temperature sensors and tell me when a reading exceeds 80 °C.",
-  "model": "claude-sonnet-5",
-  "apiKey": "sk-ant-...",
   "watchPaths": ["/Sensors"],
   "minRunInterval": "00:05:00"
 }
 ```
 
+### Provider path
+
+- `ProviderPath` is the absolute path of the provider, such as `/Services/ClaudeCli` for the file `Services/ClaudeCli.json`. The edit form offers the providers to choose from.
+- **Renaming or moving a provider is not followed.** The agent's turns fail with "No provider at /Services/ClaudeCli." and back off until you set its path again. A provider that loads later or is renamed back at the old path is picked up by the next retry.
+- **An empty path** fails with "Set the provider of the agent." and pauses until you save the configuration. An agent can be saved without a provider, so you can create the provider afterwards.
+- **Switching providers**: change `ProviderPath` and the next turn runs on the new one. Between providers of the same session kind, the Anthropic and OpenAI providers, the chat continues. Switching to or from the Claude CLI provider starts a new conversation, with a "Provider changed" divider when there was one, and clears the shown subscription usage; memory, timeline and run count stay. Model ids may not exist on the other provider, so check `Model` and `BackgroundModel` of the agent.
+
+---
+
+## Migrating from 0.11
+
+Version 0.11 had one agent type per backend. Their files carry one of these `$type` values, no longer load, and show as an unknown type until replaced. There is no automatic migration:
+
+| Old `$type` | Provider to create |
+|---|---|
+| `HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent` | `HomeBlaze.AI.ClaudeCli.ClaudeCliProvider` |
+| `HomeBlaze.AI.Agents.Anthropic.AnthropicAgent` | `HomeBlaze.AI.Anthropic.AnthropicProvider` |
+| `HomeBlaze.AI.Agents.OpenAi.OpenAiAgent` | `HomeBlaze.AI.OpenAi.OpenAiProvider` |
+
+1. Create a provider for each connection, see [Providers](#providers). These settings of the old file move to the provider: `apiKey`, `endpoint`, `api`, `maxTokens`, `historyTokenBudget`, `cliPath` and `fallbackModel`. The `model` of the old file can go to the provider as its default model or stay on the agent. Every other setting stays on the agent: `name`, `instructions`, `model`, `effort`, `backgroundModel`, `backgroundEffort`, `watchPaths`, `pollInterval`, `minRunInterval`, `allowedTools`, `turnTimeout` and `maxToolCallsPerTurn`.
+2. Replace each agent file, at the same path, with an `LlmAgent` that has `providerPath` set and the settings that stay.
+3. Memory, timeline and run count are stored by the agent's path, so they stay when the agent is recreated at the same path. The old chat session is not continued: the first turn deletes the old session file and the chat starts anew.
+4. `maxTokens` and `historyTokenBudget` now apply to every agent of a provider, so an agent that needs other values gets a provider of its own.
+
+An Anthropic agent before:
+
 ```json
 {
-  "$type": "HomeBlaze.AI.Agents.OpenAi.OpenAiAgent",
-  "name": "Local Assistant",
-  "instructions": "You answer questions about the devices of this installation. Be concise.",
-  "endpoint": "http://localhost:11434/v1",
-  "model": "qwen3.5:9b",
+  "$type": "HomeBlaze.AI.Agents.Anthropic.AnthropicAgent",
+  "name": "Temperature Monitor",
+  "instructions": "You monitor the temperature sensors.",
+  "model": "claude-sonnet-5",
+  "apiKey": "sk-ant-...",
   "maxTokens": 8000,
-  "historyTokenBudget": 20000
+  "watchPaths": ["/Sensors"]
+}
+```
+
+After, as the agent at the same path plus a new file `Services/Anthropic.json`:
+
+```json
+{
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
+  "name": "Temperature Monitor",
+  "providerPath": "/Services/Anthropic",
+  "instructions": "You monitor the temperature sensors.",
+  "model": "claude-sonnet-5",
+  "watchPaths": ["/Sensors"]
+}
+```
+
+```json
+{
+  "$type": "HomeBlaze.AI.Anthropic.AnthropicProvider",
+  "name": "Anthropic",
+  "apiKey": "sk-ant-...",
+  "maxTokens": 8000
 }
 ```
 
@@ -145,13 +271,14 @@ Create a `ClaudeCliAgent`, `AnthropicAgent` or `OpenAiAgent` (category AI) in th
 
 ## Settings
 
-All settings are `[Configuration]` properties in the agent's JSON file. Time spans use `[d.]hh:mm:ss`.
+All settings of the agent are `[Configuration]` properties in the agent's JSON file; the connection settings are on the [provider](#providers). Time spans use `[d.]hh:mm:ss`.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Name` | type name | The title of the agent |
+| `Name` | `Agent` | The title of the agent |
+| `ProviderPath` | none | The provider the agent runs on, see [Provider path](#provider-path) |
 | `Instructions` | none | What the installation is, the agent's role, what it watches for and how it reacts. Part of every system prompt |
-| `Model` | CLI default; required for the API agents | The model of chat turns, and of background runs unless `BackgroundModel` is set |
+| `Model` | default model of the provider | The model of chat turns, and of background runs unless `BackgroundModel` is set |
 | `Effort` | model default | `Low`, `Medium`, `High`, `ExtraHigh` or `Max` |
 | `BackgroundModel` | `Model` | The model of background runs |
 | `BackgroundEffort` | `Effort` | The effort of background runs |
@@ -162,19 +289,13 @@ All settings are `[Configuration]` properties in the agent's JSON file. Time spa
 | `Roles` | `["operator"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles`. A person chats with the agent only if they hold all of these roles, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent) |
 | `TurnTimeout` | `00:05:00` | Time one turn may take; `00:00:00` for no limit, at most about 24 days |
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
-| `CliPath` | `claude` | CLI only. The executable; a bare name is resolved through `PATH` |
-| `FallbackModel` | none | CLI only. Used when the main model is overloaded |
-| `ApiKey` | required for Anthropic | API agents only. Secret: hidden in the property panel, masked in the edit form, where an empty field keeps the stored key; for the `OpenAiAgent` only while `Endpoint` stays the same, because changing the endpoint removes the stored key |
-| `MaxTokens` | `16000` | API agents only. Output token limit per model request, thinking included; at least 256 in the edit form |
-| `HistoryTokenBudget` | `100000` | API agents only. Above this many input tokens per chat request, older messages are summarized; `0` never summarizes |
-| `Endpoint` | OpenAI | OpenAI agent only. The base URL of the API, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
-| `Api` | `ChatCompletions` | OpenAI agent only. `ChatCompletions` or `Responses` |
 
-- **Effort** goes to the CLI as `--effort`, to the Anthropic API as `output_config.effort`, and to OpenAI-compatible endpoints as `reasoning_effort` on Chat Completions and `reasoning.effort` on Responses, where `ExtraHigh` and `Max` both send the highest level. On the Anthropic API it turns on adaptive thinking, whose tokens count against `MaxTokens`. Leave it empty for a model without reasoning, which OpenAI rejects it for.
+- **Model**: a turn uses the model of the agent, else the default model of the provider. The Anthropic and OpenAI providers fail the turn with "Set the model of the agent or a default model on its provider." when neither is set; the Claude CLI uses its own default.
+- **Effort** goes to the CLI as `--effort`, to the Anthropic API as `output_config.effort`, and to OpenAI-compatible endpoints as `reasoning_effort` on Chat Completions and `reasoning.effort` on Responses, where `ExtraHigh` and `Max` both send the highest level. On the Anthropic API it turns on adaptive thinking, whose tokens count against `MaxTokens` of the provider. Leave it empty for a model without reasoning, which OpenAI rejects it for.
 - **Tool calls** beyond `MaxToolCallsPerTurn` return an error and the model answers with what it has. `update_memory` does not count.
-- **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an API agent offers no tools, so the model answers; a `ClaudeCliAgent` turn that runs out of rounds fails.
+- **Model rounds** are capped at `MaxToolCallsPerTurn` plus 10. The last round of an API provider offers no tools, so the model answers; a Claude CLI turn that runs out of rounds fails.
 
-State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `Last Analysis` (newest background result that was not quiet), `Last Activity` (start of the newest turn), `Last Background Run`, `Background Runs` and, for CLI agents, the subscription usage of the last five hours and seven days. Agents and `/mcp` clients cannot read them, see [System Rules](authorization.md#system-rules). `Last Analysis` holds a finding, so like the conversation it is shown, in the property panel, widgets, page expressions and history alike, only to people who may chat with the agent, and so are the operations `New Conversation` and `Run Now`, which feed the shared conversation, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
+State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `Last Analysis` (newest background result that was not quiet), `Last Activity` (start of the newest turn), `Last Background Run`, `Background Runs` and, on the Claude CLI provider, the subscription usage of the last five hours and seven days. Agents and `/mcp` clients cannot read them, see [System Rules](authorization.md#system-rules). `Last Analysis` holds a finding, so like the conversation it is shown, in the property panel, widgets, page expressions and history alike, only to people who may chat with the agent, and so are the operations `New Conversation` and `Run Now`, which feed the shared conversation, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
 ---
 
@@ -183,7 +304,7 @@ State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `L
 A background run starts when the **poll interval** elapses, when a **watched value changes**, or on **Run now**.
 
 - A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph.
-- Changes are collected for 100 milliseconds before they request a run. Properties of agents never trigger one, so agents cannot keep starting each other.
+- Changes are collected for 100 milliseconds before they request a run. Properties of agents and LLM providers never trigger one, so agents cannot keep starting each other, and an agent whose watch path covers its provider is not started again by the token counters of its own turns.
 - Runs never overlap, also not with chat turns. Requests during a run combine into one follow-up run.
 - Automatic runs wait until `MinRunInterval` has passed since the previous run started, so a value that keeps changing starts at most one run per interval.
 - **Run now** ignores the interval, the backoff and the pauses. These settings bound how often the agent runs and so what it costs, and only a full administrator changes them, so **Run now** requires a full administrator as well, see [Administration](authorization.md#administration). A chat message, which anyone who may chat with the agent sends, starts a chat turn, not a background run.
@@ -193,8 +314,9 @@ A background run starts when the **poll interval** elapses, when a **watched val
 | Failure | Automatic runs | Until |
 |---|---|---|
 | A run fails | Wait 1, 2, 4 and up to 30 minutes after consecutive failures | The next successful run or chat turn |
-| Configuration error, such as a CLI that is not logged in or a rejected API key | Pause; status Unavailable with the reason | The configuration is saved (also unchanged), or **Run now** or a chat turn succeeds |
+| Configuration error, such as a CLI that is not logged in, a rejected API key or an empty provider path | Pause; status Unavailable with the reason | The configuration of the agent or of its provider is saved (also unchanged), or **Run now** or a chat turn succeeds |
 | Usage limit | Pause; status Unavailable with the reason | The limit's reset, or the backoff above without a reported reset time. The agent then shows idle without a run. Saving does not end it |
+| No provider at the path, or a subject that is not a provider | Back off like a failed run, so a provider that loads later or is renamed back is picked up | The next successful run or chat turn |
 | Invalid interval, such as a poll interval above 365 days | Stop; status Error | The interval is corrected |
 
 ---
@@ -207,8 +329,8 @@ Both share the instructions, memory and timeline, but not the conversation.
 - **Quiet runs**: when nothing is noteworthy, the agent answers with one line starting with `[quiet]`, which is recorded but not reported. Only the text after the last tool call counts.
 - **Chat** is one ongoing conversation per agent. Each message carries the findings that are not quiet since the agent's last reply.
 - **New conversation** asks for confirmation, then discards the conversation and adds a divider. Memory and timeline stay.
-- **`ClaudeCliAgent`** resumes a CLI session per message. If the CLI lost it, a new one starts with a "Session restarted" divider.
-- **`AnthropicAgent`** and **`OpenAiAgent`** keep the messages themselves. Above `HistoryTokenBudget`, one extra model call after the reply summarizes the older part, aiming at half the budget; the next message waits for it and counts its tokens.
+- **Claude CLI provider**: the agent resumes a CLI session per message. If the CLI lost it, a new one starts with a "Session restarted" divider.
+- **Anthropic and OpenAI providers** keep the messages themselves. Above the `HistoryTokenBudget` of the provider, one extra model call after the reply summarizes the older part, aiming at half the budget; the next message waits for it and counts its tokens.
 - **System prompt**: a preamble on the graph and the rules, the background or chat section, your `Instructions`, then the memory. The preamble names no kind of installation, so say in `Instructions` what the installation is and what the agent is for.
 
 ---
@@ -239,13 +361,13 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 | Chat | The timeline: messages, replies and errors with the tools their turn called, background findings (**Show full answer** for the whole reply) and dividers. Quiet runs collapse into one line. The newest 50 rows; **Show earlier** adds 50 more |
 | Activity | Run count, last run, CLI subscription usage, and the background runs still in the timeline (newest 500 entries), 25 per page, with trigger, duration, tokens, tool calls and result. Failed and cancelled runs are included, chat turns are not |
 | Memory | The entries with update times and a size bar, see [Memory](#memory) |
-| Settings | A summary of the settings; change them with the subject's Edit action |
+| Settings | A summary of the settings with a link to the provider; change them with the subject's Edit action |
 
 - Replies render as Markdown while they stream in. A link to an http, https or mailto address opens in a new tab, a link to a HomeBlaze path such as `/browser/Devices` or `/pages/Dashboard.md` opens in the same tab, and any other target, such as a relative path or a script, is shown as text. A `mermaid` code block is shown as a [diagram](pages.md#diagrams) once its closing fence has arrived. A diagram whose text contains `url(`, `image(`, `image-set(`, `img`, `src`, `href`, `@{`, `%%{`, a backslash or an entity such as `#117;` is shown as code instead, because drawing it could load an address.
 - **On another page**: an agent has a page of its own and no widget, so its chat cannot be placed on another page. Link to its page instead, which opens at `/pages` and the path of the agent, such as `[Ask Claude](/pages/Agents/Claude)` for the agent stored as `Agents/Claude.json`; [Routes](paths.md#routes) has the scheme.
 - The run count on the Activity tab also includes older runs and survives restarts and new conversations.
 - Enter sends and Shift+Enter adds a line; on touch devices Enter adds a line and the button sends.
-- While a background run or the summary of an API agent holds the agent, the status shows Waiting and your message is answered after it.
+- While a background run or the summary after a chat turn holds the agent, the status shows "Waiting for the previous turn to finish" and your message is answered after it. An agent that is answering keeps the status Answering.
 - A message to an agent that is stopped or still starting is rejected and stays in the input.
 - **Who may open it**: the chat, the timeline, the activity and the memory are shown only to people who hold every role of the agent, or are full administrators, and whose roles with deny rules the agent holds as well, because everyone who chats shares one conversation and one memory. Others see "You can chat with this agent only if you hold its roles. Missing: ..." and the roles they lack, or "You can chat with this agent only if it holds your roles with deny rules, ..." and the roles the agent lacks. Give the person those roles, or the agent, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent).
 
@@ -341,7 +463,7 @@ Before you allow page changes:
 
 `web_search` and `web_fetch` let an agent search the web and load pages, such as a forecast or a device manual. Both are off by default and carry the warning "Loads untrusted web content" in the edit form. The model's backend runs them, not HomeBlaze, so HomeBlaze cannot refuse a call.
 
-| | `ClaudeCliAgent` | `AnthropicAgent` |
+| | Claude CLI provider | Anthropic provider |
 |---|---|---|
 | Tools | The CLI's `WebSearch` and `WebFetch`, its only built-in tools an agent can get | The API server tools `web_search_20260209` and `web_fetch_20260209`, which need a model that supports them |
 | Where | `WebSearch` at Anthropic; `WebFetch` on the HomeBlaze machine, so it reaches your local network | At Anthropic, not in your local network |
@@ -358,9 +480,9 @@ Before you allow page changes:
 - **Prompt injection**: names and values from the graph, pages and documents reach the model and can try to steer it. The prompt calls them data, but the real defense is the tool scope: allow `invoke_operation` and `set_property` only to agents whose inputs you trust, and narrow what they reach with a [custom role](authorization.md#custom-roles).
 - **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. Allow page changes, including through `invoke_operation`, only to agents whose inputs you trust. No agent can add HTML, scripts or other active content, and with `edit_page_layout` it can rearrange a page and show any subject on it, but not create, change or remove a device.
 - **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Do not combine them with `invoke_operation`, `set_property` or the page tools unless you accept that risk; a read-only agent can at worst report something wrong.
-- **Privacy and local network**: a web request tells the site or search provider what the agent looked up. A `ClaudeCliAgent` with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
+- **Privacy and local network**: a web request tells the site or search provider what the agent looked up. An agent on the Claude CLI provider with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
 - **Recent logs**: an agent or external MCP client whose roles run queries, `reader` included, reads the recent logs of the host system with `Get Recent Logs`. Its entries are not filtered by roles, so they can show values the roles otherwise hide; deny `execute` on `GetRecentLogs` for agents that must not read them, see [Known Limits](authorization.md#known-limits).
-- **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of an API agent is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
+- **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of a provider is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
 - **Audit**: every tool call is recorded in the timeline with previews of its arguments and result.
 - **CLI isolation**: see [How a turn runs the CLI](#how-a-turn-runs-the-cli).
 
@@ -370,7 +492,7 @@ Before you allow page changes:
 
 Background runs usually dominate the usage. To keep them cheap:
 
-- set a smaller `BackgroundModel` (for example `haiku` for the CLI) and a low `BackgroundEffort`,
+- set a smaller `BackgroundModel` (for example `haiku` on the Claude CLI provider) and a low `BackgroundEffort`,
 - watch only the paths the agent needs, and raise `MinRunInterval` for values that change often,
 - prefer a longer `PollInterval`, or none when change triggers are enough.
 
@@ -386,12 +508,13 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 |---|---|
 | `<name>.timeline.jsonl` | The timeline, newest 500 entries; tool arguments and results as previews of up to 2000 characters |
 | `<name>.memory.json` | The memory entries |
-| `<name>.session.json` | The chat session: the CLI session id, or the messages and summary of an API agent |
+| `<name>.session.<kind>.json` | The chat session, named by the session kind of the provider: `claude-cli` holds the CLI session id, `chat-history` the messages and summary of the Anthropic and OpenAI providers |
 | `<name>.stats.json` | The run count and last activity; without it, the count starts at 0 |
 | `<name>.workdir/` | The working directory of the CLI |
 
 - **Name**: the agent's path with slashes as underscores, so `/Agents/EnergyAdvisor` becomes `Agents_EnergyAdvisor`. A path with an underscore or a character file names cannot hold gets `__` and a hash, so `/Agents/Energy_Advisor` becomes `Agents_Energy_Advisor__` and eight hex digits.
 - **Letter case**: paths that differ only in case share files on a case-insensitive file system, such as the Windows default. Give such agents names that differ in more than case.
+- **Session kind**: the next turn on a provider of another kind deletes the session file of the old kind. A `<name>.session.json` without a kind, written by 0.11 and earlier, is deleted the same way.
 - **Renaming or moving** the agent's file starts with new, empty files; the old ones stay until you delete them. Deleting the files resets timeline, memory, chat and run count.
 
 ---
@@ -402,33 +525,36 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 |---|---|
 | The Claude CLI is not logged in. Run claude once as the HomeBlaze user and log in. | Log in, see [Setting up the Claude CLI](#setting-up-the-claude-cli), then press **Run now** or save the configuration |
 | The Claude CLI is not using the Claude subscription login: it takes an API key from '...' | The CLI found an API key outside its environment, such as a Console login or an `apiKeyHelper` in the managed settings, and would bill the API. Remove it, for example with `claude /logout`, and log in with the subscription |
-| The Claude CLI '...' could not be started | Install Claude Code for the HomeBlaze user or set `CliPath` to its full path |
+| The Claude CLI '...' could not be started | Install Claude Code for the HomeBlaze user or set `CliPath` of the provider to its full path |
 | The Claude usage limit is reached until ... | The subscription limit is used up; the message names it when the CLI does, such as "The Claude weekly Opus usage limit". Automatic runs resume after the reset. Use a smaller background model or fewer runs |
-| The Claude CLI path '...' is a batch file ... | Set `CliPath` to `claude.exe` instead of the npm `claude.cmd` shim |
+| The Claude CLI path '...' is a batch file ... | Set `CliPath` of the provider to `claude.exe` instead of the npm `claude.cmd` shim |
 | The turn stopped after N model rounds, the limit set by MaxToolCallsPerTurn. | Raise `MaxToolCallsPerTurn` or narrow the instructions, see [Settings](#settings) |
-| The agent MCP listener is not running. | HomeBlaze is starting or shutting down, or the listener could not start on `127.0.0.1` (the log names why). Fix the cause and restart HomeBlaze. Until then CLI agent turns fail and automatic runs back off; the rest of HomeBlaze keeps running |
+| The agent MCP listener is not running. | HomeBlaze is starting or shutting down, or the listener could not start on `127.0.0.1` (the log names why). Fix the cause and restart HomeBlaze. Until then Claude CLI turns fail and automatic runs back off; the rest of HomeBlaze keeps running |
 | The turn did not finish within ... | Raise `TurnTimeout`, or narrow the instructions and watch paths |
 | The tool call budget of N calls for this turn is exhausted. | Shown on a tool call. Raise `MaxToolCallsPerTurn` if the agent regularly needs more |
-| Set the API key of the agent. / The Anthropic API rejected the API key. | Enter a valid key in the edit form |
-| Set the model of the agent. | Set a model id such as `claude-sonnet-5` |
+| Set the provider of the agent. | Choose a provider in the agent's edit form, see [Provider path](#provider-path) |
+| No provider at ... | Nothing is at the agent's provider path, for example after the provider was renamed. Set the path again; automatic runs back off and retry |
+| ... is not an LLM provider. | The path leads to another kind of subject. Choose a provider |
+| Set the API key of the provider. / The Anthropic API rejected the API key. | Enter a valid key in the edit form of the provider |
+| Set the model of the agent or a default model on its provider. | Set a model id such as `claude-sonnet-5` on the agent or as the default model of the provider |
 | The Anthropic API rate limit is reached: ... | A limit of the API key; automatic runs back off, see [Failures and pauses](#failures-and-pauses) |
 | The Anthropic API did not find the model | Use a model id the API knows, such as `claude-sonnet-5` |
-| The model reached the output token limit of N tokens before answering. | Raise `MaxTokens` or lower the effort |
-| The model paused the turn too often: ... | The API paused an `AnthropicAgent` turn with web tools more than five times. It fails as a temporary error and automatic runs back off |
-| The request is too long for the model | Start a new conversation, or lower `HistoryTokenBudget` |
+| The model reached the output token limit of N tokens before answering. | Raise `MaxTokens` of the provider or lower the effort |
+| The model paused the turn too often: ... | The API paused a turn with web tools more than five times. It fails as a temporary error and automatic runs back off |
+| The request is too long for the model | Start a new conversation, or lower `HistoryTokenBudget` of the provider |
 | The agent is not running. | The agent is stopped or still starting. Check the status and the log |
 | Invalid configuration: ... | An interval is out of range, such as a poll interval above 365 days. Correct it in the edit form |
 | Invalid roles: ... | A role of the agent cannot be used, such as "Role 'X' is not defined." for a name in the agent's file that is no role. Every tool call is denied until the roles are fixed in the edit form or with the operations of the `Authorization` subject and its roles; the status clears as soon as they are, see [Invalid Roles](authorization.md#invalid-roles) |
 | ... is not permitted. The access policy does not allow it. | The agent's roles do not allow the call. Give it a role that does, see [Authorization](authorization.md). `CreateMarkdownFile` is never allowed to an agent |
 | You can chat with this agent only if you hold its roles. | The person lacks a role of the agent. Give them the roles named in the message, or ask a full administrator, see [Authorization](authorization.md#who-may-chat-with-an-agent) |
 | You can chat with this agent only if it holds your roles with deny rules, ... | The person holds a role with deny rules that the agent lacks, so the agent could do what the role denies them. Give the agent the role named in the message, see [Roles With Deny Rules](authorization.md#roles-with-deny-rules) |
-| Set the endpoint of the agent to an http or https URL, or leave it empty for OpenAI. | Fix `Endpoint`, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
+| Set the endpoint of the provider to an http or https URL without credentials, query or fragment, or leave it empty for OpenAI. | Fix `Endpoint` of the provider, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
 | The endpoint ... could not be reached | The server is not running or not reachable from HomeBlaze; from the container, use the host's address instead of `localhost` |
 | The endpoint requires an API key. | Enter the key of the endpoint in the edit form |
 | The endpoint rejected the API key. | Enter a valid key; changing the endpoint removes the stored one |
 | The endpoint did not find the model or deployment | Use a model the server has, the deployment name on Azure, or check the `/v1` part of the endpoint |
-| The deployment does not support the Responses API | Set `Api` to `ChatCompletions` |
-| The model does not support the Responses API options of the agent | The model has no reasoning; set `Api` to `ChatCompletions` |
+| The deployment does not support the Responses API | Set `Api` of the provider to `ChatCompletions` |
+| The model does not support the Responses API options of the agent | The model has no reasoning; set `Api` of the provider to `ChatCompletions` |
 | The model does not support tool calls | Choose a model that supports tools; a local model needs one trained for them |
 | The model does not support the effort setting | Set `Effort` to its default (empty), because the model has no reasoning |
 | The rate limit or quota of the endpoint is reached: ... | A limit of the endpoint or key; automatic runs back off, see [Failures and pauses](#failures-and-pauses) |

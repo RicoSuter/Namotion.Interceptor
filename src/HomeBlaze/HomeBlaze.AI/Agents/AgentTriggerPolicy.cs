@@ -51,6 +51,14 @@ internal sealed class AgentTriggerPolicy
         _pollInterval = pollInterval > TimeSpan.Zero ? pollInterval : null;
         _minRunInterval = minRunInterval > TimeSpan.Zero ? minRunInterval : TimeSpan.Zero;
         _nextPoll = now + _pollInterval;
+        ClearConfigurationPause(now);
+    }
+
+    /// <summary>
+    /// Lifts a pause until reconfiguration and keeps the poll schedule; a usage limit pause stays until its reset.
+    /// </summary>
+    public void ClearConfigurationPause(DateTimeOffset now)
+    {
         if (_isPausedUntilReconfigured)
         {
             _isPausedUntilReconfigured = false;

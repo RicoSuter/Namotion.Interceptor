@@ -37,6 +37,12 @@
   </Folder>
   <Folder Name="/HomeBlaze/">
     <Project Path="HomeBlaze/HomeBlaze.AI/HomeBlaze.AI.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.ClaudeCli/HomeBlaze.AI.ClaudeCli.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.ClaudeCli.Blazor/HomeBlaze.AI.ClaudeCli.Blazor.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.Anthropic/HomeBlaze.AI.Anthropic.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.Anthropic.Blazor/HomeBlaze.AI.Anthropic.Blazor.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.OpenAi/HomeBlaze.AI.OpenAi.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.OpenAi.Blazor/HomeBlaze.AI.OpenAi.Blazor.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.AI.Blazor/HomeBlaze.AI.Blazor.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Authentication/HomeBlaze.Authentication.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Authentication.Blazor/HomeBlaze.Authentication.Blazor.csproj" />
@@ -157,6 +163,9 @@
   </Folder>
   <Folder Name="/HomeBlaze/Tests/">
     <Project Path="HomeBlaze/HomeBlaze.AI.Tests/HomeBlaze.AI.Tests.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.ClaudeCli.Tests/HomeBlaze.AI.ClaudeCli.Tests.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.Anthropic.Tests/HomeBlaze.AI.Anthropic.Tests.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.AI.OpenAi.Tests/HomeBlaze.AI.OpenAi.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Authentication.Tests/HomeBlaze.Authentication.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Authentication.Blazor.Tests/HomeBlaze.Authentication.Blazor.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Authorization.Tests/HomeBlaze.Authorization.Tests.csproj" />

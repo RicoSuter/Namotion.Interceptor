@@ -6,6 +6,7 @@ using HomeBlaze.Authorization;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Xunit;
 
@@ -56,7 +57,7 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var permissions = new TestUserPermissions { HeldRoles = [BuiltInRoles.OperatorName] };
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.OperatorName] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
         var editor = new AgentMemoryEditor(() => _memory, () => AgentChatAccess.GetRefusal(permissions, agent));
         editor.StartAdd();
         editor.Key = "preferences/quiet-hours";
@@ -123,7 +124,7 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
 
     private AgentMemoryEditor CreateEditor(IReadOnlyCollection<string> personRoles, List<string> agentRoles)
     {
-        var agent = new FakeAgent(_services) { Roles = agentRoles };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = agentRoles };
         var permissions = new TestUserPermissions { HeldRoles = [.. personRoles] };
         return new AgentMemoryEditor(() => _memory, () => AgentChatAccess.GetRefusal(permissions, agent));
     }
