@@ -1,15 +1,15 @@
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.AI.Agents;
 using Namotion.Interceptor.Attributes;
 
-namespace HomeBlaze.Authorization.Tests.Subjects;
+// A stand-in with the full name of the agent type, which this test project does not reference.
+namespace HomeBlaze.AI.Agents;
 
-/// <summary>
-/// A concrete agent, derived from the agents' base type as the real agent classes are.
-/// </summary>
 [InterceptorSubject]
-public partial class TestAgent : LlmAgentBase
+public partial class LlmAgent
 {
+    [State]
+    public partial string? Status { get; set; }
+
     [Configuration]
     public partial string? Model { get; set; }
 
