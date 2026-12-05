@@ -63,9 +63,14 @@ public interface IMatterController : IAsyncDisposable
     /// </summary>
     /// <param name="code">The QR code payload (<c>MT:...</c>) or manual pairing code.</param>
     /// <param name="networkOnly">Whether to find the device only on the IP network, without Bluetooth.</param>
+    /// <param name="threadDatasetId">
+    /// The ID of the stored Thread entry to send to a Thread device, or null for the default entry. The controller
+    /// rejects an ID it does not have.
+    /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The commissioned node.</returns>
-    Task<MatterNode> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken = default);
+    /// <exception cref="ArgumentException"><paramref name="threadDatasetId"/> is empty or white space.</exception>
+    Task<MatterNode> CommissionAsync(string code, bool networkOnly, string? threadDatasetId = null, CancellationToken cancellationToken = default);
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting a device.</summary>
     /// <returns>One payload per encoded device; a manual code encodes one.</returns>
@@ -75,7 +80,17 @@ public interface IMatterController : IAsyncDisposable
     Task SetWifiCredentialsAsync(string ssid, string password, CancellationToken cancellationToken = default);
 
     /// <summary>Sets the Thread operational dataset, as hex TLV, sent to Thread devices during commissioning.</summary>
-    Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken = default);
+    /// <param name="dataset">The dataset.</param>
+    /// <param name="id">
+    /// The ID of the entry to store it in, which <see cref="CommissionAsync"/> can name, or null for the default entry.
+    /// An entry with this ID is replaced.
+    /// </param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="ArgumentException"><paramref name="id"/> is empty or white space.</exception>
+    Task SetThreadDatasetAsync(string dataset, string? id = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the stored Thread networks without their keys, which are never returned.</summary>
+    Task<IReadOnlyList<MatterThreadCredentialSummary>> GetThreadCredentialsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Decommissions and removes a node.</summary>
     Task RemoveNodeAsync(ulong nodeId, CancellationToken cancellationToken = default);

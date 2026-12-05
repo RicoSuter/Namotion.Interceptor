@@ -13,12 +13,47 @@ public sealed record MatterCommissioningPlan(bool NetworkOnly, MatterDiscoveryCa
 internal static class MatterCommissioning
 {
     private const string InvalidCodeMessage = "The pairing code is not valid.";
+    private const string MissingCredentialsMessage = "The device is added over Bluetooth and needs Wi-Fi credentials or a Thread dataset. Set them first.";
+
+    /// <summary>
+    /// Plans commissioning with the controller's Thread dataset. With a border router, that is HomeBlaze's entry. While
+    /// that entry is not on the server, Bluetooth is not used for a code that also names the network or does not say,
+    /// and a code that names only Bluetooth is refused when the server's default entry holds a dataset, because a Thread
+    /// device would join that network. Without a default dataset a Wi-Fi device can still be added.
+    /// </summary>
+    /// <param name="payloads">The decoded code.</param>
+    /// <param name="serverInfo">The controller's information.</param>
+    /// <param name="isThreadDatasetSet">Whether the Thread dataset to commission with is set: HomeBlaze's entry with a border router, otherwise the default entry.</param>
+    /// <param name="threadEntryProblem">With a border router, why HomeBlaze's entry is not on the server; otherwise null.</param>
+    public static MatterCommissioningPlan Plan(
+        IReadOnlyList<MatterOnboardingPayload> payloads, MatterServerInfo serverInfo, bool isThreadDatasetSet, string? threadEntryProblem)
+    {
+        var plan = Plan(payloads, serverInfo with { ThreadCredentialsSet = isThreadDatasetSet });
+        if (threadEntryProblem is null || plan.NetworkOnly)
+        {
+            return plan;
+        }
+
+        if (plan.Capabilities is not { } capabilities || (capabilities & MatterDiscoveryCapabilities.OnNetwork) != 0)
+        {
+            return plan with { NetworkOnly = true };
+        }
+
+        return plan.Problem switch
+        {
+            MissingCredentialsMessage => plan with { Problem = "The device is added over Bluetooth and needs Wi-Fi credentials or the Thread network of the border router. " + threadEntryProblem },
+            null when serverInfo.ThreadCredentialsSet => plan with { Problem = threadEntryProblem },
+            _ => plan
+        };
+    }
 
     /// <summary>
     /// Plans commissioning from the decoded code and the controller's information: only on the network when the
     /// controller has no Bluetooth or the code names only the network; a code that names only Bluetooth needs Bluetooth
     /// and Wi-Fi credentials or a Thread dataset.
     /// </summary>
+    /// <param name="payloads">The decoded code.</param>
+    /// <param name="serverInfo">The controller's information.</param>
     public static MatterCommissioningPlan Plan(IReadOnlyList<MatterOnboardingPayload> payloads, MatterServerInfo serverInfo)
     {
         if (payloads.Count == 0 || payloads.Any(payload => payload.DiscoveryCapabilities is null))
@@ -38,7 +73,7 @@ internal static class MatterCommissioning
 
             if (!serverInfo.WifiCredentialsSet && !serverInfo.ThreadCredentialsSet)
             {
-                return new MatterCommissioningPlan(false, capabilities, "The device is added over Bluetooth and needs Wi-Fi credentials or a Thread dataset. Set them first.", payloads);
+                return new MatterCommissioningPlan(false, capabilities, MissingCredentialsMessage, payloads);
             }
         }
 

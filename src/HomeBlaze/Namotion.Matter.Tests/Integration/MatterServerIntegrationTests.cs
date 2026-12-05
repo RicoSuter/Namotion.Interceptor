@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Namotion.Interceptor.Testing;
 using Namotion.Matter.Clusters;
 using Namotion.Matter.Server;
@@ -37,6 +38,49 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
     }
 
     [Fact]
+    public async Task WhenAThreadDatasetIsSetAsANamedEntry_ThenTheEntryIsListedTheDefaultStaysUnsetAndTheKeysAreNotLogged()
+    {
+        // Arrange: a dataset of a network that does not exist, with random keys
+        await using var controller = await MatterServerController.ConnectAsync(fixture.TcpUrl);
+        await controller.StartListeningAsync();
+        var extendedPanId = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+        var pskc = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var networkKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var dataset = $"0E080000000000010000000300000F0208{extendedPanId}030454657374" + $"0410{pskc}0510{networkKey}";
+
+        var id = "test-" + extendedPanId.ToLowerInvariant();
+
+        // Act
+        await controller.SetThreadDatasetAsync(dataset, id);
+        var credentials = await controller.GetThreadCredentialsAsync();
+
+        // Assert: the server sends its information before it answers, so it is up to date here
+        Assert.Equal(new MatterThreadCredentialSummary(id, "Test", extendedPanId), Assert.Single(credentials, entry => entry.Id == id));
+        Assert.Equal(
+            new MatterThreadCredentialSummary(MatterThreadCredentialSummary.DefaultId, null, null),
+            Assert.Single(credentials, entry => entry.Id == MatterThreadCredentialSummary.DefaultId));
+        Assert.False(controller.ServerInfo.ThreadCredentialsSet);
+        Assert.False(
+            fixture.Output.Contains(networkKey, StringComparison.OrdinalIgnoreCase) || fixture.Output.Contains(pskc, StringComparison.OrdinalIgnoreCase),
+            "The server logged a key of the dataset.");
+    }
+
+    [Fact]
+    public async Task WhenCommissioningWithAnUnknownThreadEntry_ThenTheServerRejectsItBeforeSearching()
+    {
+        // Arrange
+        await using var controller = await MatterServerController.ConnectAsync(fixture.TcpUrl);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<MatterException>(() =>
+            controller.CommissionAsync(fixture.LightQrCode, networkOnly: false, threadDatasetId: "no-such-entry"));
+
+        // Assert
+        Assert.Equal(MatterErrorCode.InvalidArguments, exception.ErrorCode);
+        Assert.Contains("thread_dataset_id", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhenCommissioningVirtualLight_ThenItCanBeControlledAndRemoved()
     {
         // Arrange
@@ -48,7 +92,7 @@ public class MatterServerIntegrationTests(MatterServerFixture fixture)
         var qrPayloads = await controller.ParseOnboardingPayloadAsync(fixture.LightQrCode);
         // Commissioning has no request timeout, so the test bounds it. The QR code carries the full discriminator.
         using var commissioningTimeout = new CancellationTokenSource(TestTimeouts.Default);
-        var node = await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, commissioningTimeout.Token);
+        var node = await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, cancellationToken: commissioningTimeout.Token);
 
         // Assert: structure
         var payload = Assert.Single(payloads);
