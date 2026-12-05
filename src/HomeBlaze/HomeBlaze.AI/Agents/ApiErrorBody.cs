@@ -6,7 +6,7 @@ namespace HomeBlaze.AI.Agents;
 /// Reads the error object of an API error response, <c>{"error":{"message":"...","code":"..."}}</c>, the shape the
 /// Anthropic API, the OpenAI API and compatible servers use.
 /// </summary>
-internal static class ApiErrorBody
+public static class ApiErrorBody
 {
     /// <summary>Returns <c>error.message</c>, or null when the body has none.</summary>
     public static string? TryGetMessage(string? json) => TryGetString(json, "message");

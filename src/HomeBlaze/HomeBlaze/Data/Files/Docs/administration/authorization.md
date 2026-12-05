@@ -197,7 +197,7 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Members tagged `secret` | `read`, `write`, `history` | Reading or changing passwords and API keys |
 | Members tagged `configuration` | `write` | Changing the settings of devices, services and agents through `set_property` |
 | Members tagged `requires-confirmation` | `execute` | Running an operation that a person must confirm, such as unlocking a door |
-| Agents (`LlmAgentBase` and every type derived from it) | All four | Reading, starting, resetting or changing agents, including themselves |
+| Agents (`LlmAgent`) | All four | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | All four | Reading or granting themselves roles |
 
 They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
@@ -224,8 +224,9 @@ Each agent has the setting `Roles`, a list of role names:
 
 ```json
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Light Assistant",
+  "providerPath": "/Services/ClaudeCli",
   "roles": ["light-operator"],
   "allowedTools": ["browse", "search", "get_property", "list_methods", "invoke_query", "invoke_operation"]
 }
@@ -234,7 +235,7 @@ Each agent has the setting `Roles`, a list of role names:
 - **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent. Restrict an agent with `reader` or a custom role.
 - **Edit form**: the Roles section offers the built-in roles and the custom roles. A name that is no role, such as a removed custom role, shows as an error chip that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for names, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
 - **Settings tab**: lists the roles, and the reason when the agent is denied everything.
-- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the roles or of `Authorization.json` applies to the next tool call, also within a running turn and on the MCP route of a CLI agent. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
+- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the roles or of `Authorization.json` applies to the next tool call, also within a running turn and on the agent MCP route of the Claude CLI provider. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
 
 ### Invalid Roles
 

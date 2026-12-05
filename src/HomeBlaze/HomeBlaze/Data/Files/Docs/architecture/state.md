@@ -52,7 +52,7 @@ Tracks the implementation status of building blocks described in [Architecture O
 |---|---|---|
 | MCP server (core tools) | Implemented | `Namotion.Interceptor.Mcp`: `browse`, `search`, `get_property`, `set_property`, `list_types` |
 | MCP server (HomeBlaze extensions) | Implemented | Subject enrichment, type discovery, `list_methods`, `invoke_query`, `invoke_operation` via `McpServerConfiguration` extension points |
-| Built-in agents | Implemented | `ClaudeCliAgent` (Claude subscription through the local CLI), `AnthropicAgent` (API key) and `OpenAiAgent` (OpenAI, Azure or a local OpenAI-compatible server) with triggers, chat, memory and per-agent tool permissions. See [AI Agents](../administration/ai-agents.md) and [AI Integration](design/ai.md) |
+| Built-in agents | Implemented | `LlmAgent` on a provider subject: `ClaudeCliProvider` (Claude subscription through the local CLI), `AnthropicProvider` (API key) or `OpenAiProvider` (OpenAI, Azure or a local OpenAI-compatible server), with triggers, chat, memory and per-agent tool permissions. See [AI Agents](../administration/ai-agents.md) and [AI Integration](design/ai.md) |
 
 ## Automation
 
