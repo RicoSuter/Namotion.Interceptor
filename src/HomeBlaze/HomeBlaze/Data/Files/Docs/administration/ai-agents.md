@@ -169,7 +169,7 @@ Create a provider in the subject browser (category AI), see [Subjects](subjects.
 
 ### The provider page
 
-The page of a provider, and the read tools of agents, show its state:
+The page of a provider, and the read tools of agents, show its state to everyone whose roles allow to read it. It holds no finding of an agent, so unlike `Last Analysis` it is not limited to the people who may chat with the agents:
 
 - **Settings**: the default model, the API (OpenAI provider), the output token limit and the history token budget (Anthropic and OpenAI providers), and the fallback model (Claude CLI provider). The API key, the endpoint and the CLI path are not shown.
 - **Agents with a session**: the number of agents that ran a turn on the provider since they started and still use it. An agent leaves the count when it stops, runs a turn on another provider, or starts a turn that cannot resolve its provider; an agent whose provider path changed stays counted until its next turn.
