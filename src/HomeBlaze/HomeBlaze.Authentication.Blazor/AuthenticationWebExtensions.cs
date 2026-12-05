@@ -103,7 +103,7 @@ public static class AuthenticationWebExtensions
     /// <summary>
     /// Adds the request pipeline of sign-in: "authentication unavailable" while the database cannot be used, the key
     /// check of the external MCP endpoint, authentication, the refusal of every other endpoint than the app and the
-    /// account endpoints while a person must change their password, authorization with the fallback policy, rate limiting
+    /// password, sign-out and keep-alive endpoints while a person must change their password, authorization with the fallback policy, rate limiting
     /// and the origin check of the Blazor hub. Call it after HTTPS redirection and before antiforgery, map the account
     /// endpoints with <see cref="AccountEndpoints.MapHomeBlazeAccountEndpoints"/>, and the app with
     /// <see cref="WithHomeBlazeAccountGate"/>.

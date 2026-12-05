@@ -1,5 +1,5 @@
 @* A plain form, posted by the browser and not by the circuit, as only a request can remove the session cookie. The
-   script of SignOutScript posts it with fetch, so that it can reload the other tabs once the cookie is gone. *@
+   script SignOutForm.razor.js posts it with fetch, so that it can reload the other tabs once the cookie is gone. *@
 
 @inject IJSRuntime JsRuntime
 
@@ -31,5 +31,5 @@
     public bool IsMenuItem { get; set; }
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? SignOutScript.LoadAsync(JsRuntime) : Task.CompletedTask;
+        firstRender ? SessionScripts.LoadAsync(JsRuntime, SessionScripts.SignOutModulePath) : Task.CompletedTask;
 }
