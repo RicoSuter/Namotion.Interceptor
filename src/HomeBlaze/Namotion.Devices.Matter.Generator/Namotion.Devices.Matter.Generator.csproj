@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Namotion.Matter.Generator\Namotion.Matter.Generator.csproj" />
+    <ProjectReference Include="..\Namotion.Matter.Generator\Namotion.Matter.Generator.csproj" />
   </ItemGroup>
 
 </Project>

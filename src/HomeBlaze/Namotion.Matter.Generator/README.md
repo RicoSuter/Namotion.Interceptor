@@ -1,15 +1,15 @@
-# Matter Code Generation
+# Namotion.Matter.Generator
 
-This document explains how `Namotion.Matter.Generator` produces the types in `Namotion.Matter.Clusters`, why its data comes from matter.js, and what a switch to another source involves. For the generated types and the update procedure, see [Cluster Types](../matter.md#cluster-types). This document is for maintainers of the generator.
+This document explains how `Namotion.Matter.Generator` produces the types in `Namotion.Matter.Clusters`, why its data comes from matter.js, and what a switch to another source involves. For the generated types and the update procedure, see [Cluster Types](../Namotion.Matter/README.md#cluster-types). This document is for maintainers of the generator.
 
 ## How the generator works
 
 The generator is a console tool. Its output is checked in, so building `Namotion.Matter` needs neither the generator nor Node.
 
-1. **Export.** `src/Namotion.Matter.Tests/Integration/node/export-model.mjs` loads the standard model of matter.js (`@matter/model`, through `@matter/main/model`) and writes `src/Namotion.Matter.Generator/DataModel/matterjs-model.json`: every cluster with its own features, attributes, commands, events and datatypes, the global attributes and types, and the device types. It keeps matter.js's names and IDs and writes what matter.js resolves: the effective type of an element a derived cluster restates, nullability, writability, timed commands, and the conformance as its first term plus whether it is conditional. Inline enums and structs get a name after their field, and a command whose fields are another command's names it in `payloadOf`. The file holds no descriptions and is sorted, so it diffs well. It is the only file Node produces, and it is vendored with matter.js's `LICENSE` and a `NOTICE`.
+1. **Export.** `src/HomeBlaze/Namotion.Matter.Tests/Integration/node/export-model.mjs` loads the standard model of matter.js (`@matter/model`, through `@matter/main/model`) and writes `src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json`: every cluster with its own features, attributes, commands, events and datatypes, the global attributes and types, and the device types. It keeps matter.js's names and IDs and writes what matter.js resolves: the effective type of an element a derived cluster restates, nullability, writability, timed commands, and the conformance as its first term plus whether it is conditional. Inline enums and structs get a name after their field, and a command whose fields are another command's names it in `payloadOf`. The file holds no descriptions and is sorted, so it diffs well. It is the only file Node produces, and it is vendored with matter.js's `LICENSE` and a `NOTICE`.
 2. **Intermediate model.** `Parsing/MatterJsModelReader` reads the export into raw definitions (`Parsing/RawDefinitions.cs`): clusters with an optional base, typed by name. `ClassPlanner`, `TypeResolver`, `PayloadPlanner` and the factories resolve inheritance and type ownership into the public `DataModelDefinition` (`Model/Definitions.cs`), which `DataModelLoader.LoadBuiltIn()` returns. A derived class declares only the types it changes, a base class without ID keeps only the types concrete clusters use, and `ModelValidator` fails generation on a name that would not compile.
 3. **Emitter.** `ClusterCodeWriter` writes one file per class with the IDs, `CommandNames`, enums, bitmaps, structs and payload classes, and `DeviceTypes`. `MatterTypes` maps each Matter type to its C# type and to the `MatterValue` read and `IMatterValueWriter` write calls, so generated code uses no reflection.
-4. **Generated shape.** [Cluster Types](../matter.md#cluster-types) describes the generated classes. A request and its response may share a command ID (Groups' `AddGroup` and `AddGroupResponse`), so the generator keys commands by ID and direction.
+4. **Generated shape.** [Cluster Types](../Namotion.Matter/README.md#cluster-types) describes the generated classes. A request and its response may share a command ID (Groups' `AddGroup` and `AddGroupResponse`), so the generator keys commands by ID and direction.
 5. **Regenerate and compare.** `GeneratedCodeTests` generates in memory and compares with the checked-in files, so a generator or export change without regeneration fails the build. The generated namespace is left out of the public API snapshot.
 6. **Version pin.** The integration tests' `package.json` pins `@matter/main` and `matter-server`; the export records the `@matter/model` version it was made from, and `MatterJsModelVersionTests` fails when that differs from the version `package-lock.json` installs, or when `NOTICE` names another version. The integration test `MatterWireNameTests` compares every generated command, event and field name with the model of the server's matter.js.
 
@@ -50,7 +50,7 @@ A different source needs a new front end only: something that produces the raw d
 
 The files that change are the export or its replacement, `Parsing/MatterJsModelReader.cs`, `DataModelLoader.cs` and the vendored data with its license and notice, plus `MatterTypes` if the source spells primitive types differently. Then verify:
 
-- Regenerate and review the diff of `src/Namotion.Matter/Clusters`: every change is either a correction or a regression of the source.
+- Regenerate and review the diff of `src/HomeBlaze/Namotion.Matter/Clusters`: every change is either a correction or a regression of the source.
 - Run `MatterWireNameTests` against the server: it must report no deviation, since the server keeps encoding through matter.js.
 - Run the unit tests, including the snapshot of `ClusterCodeWriterTests` and the payload tests of `GeneratedTypeTests`.
 

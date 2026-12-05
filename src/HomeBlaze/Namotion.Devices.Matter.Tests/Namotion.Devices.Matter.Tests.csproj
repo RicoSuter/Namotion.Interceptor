@@ -28,10 +28,10 @@
 
   <ItemGroup>
     <!-- The fake matterjs-server of the protocol tests, so device tests drive the real WebSocket client. -->
-    <Compile Include="..\..\Namotion.Matter.Tests\Server\FakeMatterServer*.cs" LinkBase="Server" />
+    <Compile Include="..\Namotion.Matter.Tests\Server\FakeMatterServer*.cs" LinkBase="Server" />
     <!-- The integration fixture of the protocol tests: matterjs-server and a virtual light from the same pinned packages. -->
-    <Compile Include="..\..\Namotion.Matter.Tests\Integration\MatterServerFixture.cs" LinkBase="Integration" />
-    <None Include="..\..\Namotion.Matter.Tests\Integration\node\*.json;..\..\Namotion.Matter.Tests\Integration\node\*.mjs" LinkBase="Integration\node" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Namotion.Matter.Tests\Integration\MatterServerFixture.cs" LinkBase="Integration" />
+    <None Include="..\Namotion.Matter.Tests\Integration\node\*.json;..\Namotion.Matter.Tests\Integration\node\*.mjs" LinkBase="Integration\node" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

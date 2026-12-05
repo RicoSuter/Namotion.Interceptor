@@ -20,7 +20,7 @@
   <ItemGroup>
     <Compile Include="..\HomeBlaze.AI.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
     <!-- The fake matterjs-server of the protocol tests and the node builder of the device tests, for the Matter page. -->
-    <Compile Include="..\..\Namotion.Matter.Tests\Server\FakeMatterServer*.cs" LinkBase="Matter" />
+    <Compile Include="..\Namotion.Matter.Tests\Server\FakeMatterServer*.cs" LinkBase="Matter" />
     <Compile Include="..\Namotion.Devices.Matter.Tests\MatterNodeBuilder.cs" LinkBase="Matter" />
     <Compile Include="..\Namotion.Devices.Matter.Tests\FakeThreadBorderRouter.cs" LinkBase="Matter" />
   </ItemGroup>
