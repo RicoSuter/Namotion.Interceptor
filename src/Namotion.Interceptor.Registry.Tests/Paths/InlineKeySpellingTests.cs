@@ -1,4 +1,3 @@
-using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
 namespace Namotion.Interceptor.Registry.Tests.Paths;

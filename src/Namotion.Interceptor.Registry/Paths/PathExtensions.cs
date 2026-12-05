@@ -277,8 +277,8 @@ public static class PathExtensions
         => segment != ownSegment && property.IsInlinePathsProperty;
 
     /// <summary>
-    /// Gets whether the key text of an [InlinePaths] property has a bare spelling: one non-empty name without the path
-    /// separator or the index-open character that differs from the property's own segment. A path that
+    /// Gets whether the key text of an [InlinePaths] property has a bare spelling: a non-empty name that contains neither
+    /// the path separator nor the index-open character and differs from the property's own segment. A path that
     /// <see cref="TryGetPath(RegisteredSubjectProperty, PathProviderBase, IInterceptorSubject?, object?)"/> builds uses the
     /// bare spelling only while the text also resolves to the property.
     /// </summary>
