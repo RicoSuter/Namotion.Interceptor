@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Devices.Covers;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -156,10 +157,5 @@ public class ShellyCoverDerivedPropertyTests
 
         // Assert
         Assert.Null(cover.IsMoving);
-    }
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

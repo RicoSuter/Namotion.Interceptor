@@ -1,13 +1,17 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using System.Text.RegularExpressions;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
-using HomeBlaze.AI.Tests;
+using HomeBlaze.AI.ClaudeCli;
+using HomeBlaze.AI.OpenAi;
+using HomeBlaze.AI.ClaudeCli.Tests;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
+using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.E2E.Tests;
 
@@ -24,6 +28,7 @@ public class AgentPageTests
     private const string TypingAgentPath = "Agents/TypingAgent";
     private const string ResultAgentPath = "Agents/ResultAgent";
     private const string DiagramAgentPath = "Agents/DiagramAgent";
+    private const string TestAgentProviderPath = "/Services/TestAgentCli";
     private const int PageLoadTimeout = 30000;
     private const int ReplyTimeout = 30000;
 
@@ -373,6 +378,7 @@ public class AgentPageTests
     {
         // Act
         var dialog = await OpenEditDialogAsync(ResultAgentPath);
+        await SelectAgentEditTabAsync(dialog, "tools");
 
         // Assert
         var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
@@ -391,6 +397,257 @@ public class AgentPageTests
     }
 
     [Fact]
+    public async Task WhenChoosingAProviderInTheAgentDialog_ThenTheProviderPathIsSavedAndLinkedInTheSettings()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent => agent.ProviderPath = TestAgentProviderPath);
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var provider = dialog.GetByLabel("Provider", new() { Exact = true });
+
+            // Act
+            await provider.FillAsync("/Services/ResultAgentCli");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Result Agent CLI");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            Assert.Equal("/Services/ResultAgentCli", stored.Subject.ProviderPath);
+            var page = dialog.Page;
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/{stored.Name}");
+            // The timeline is shown once the page is interactive, after which a click on a tab arrives.
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByRole(AriaRole.Tab, new() { Name = "Settings", Exact = true }).ClickAsync();
+            var link = page.GetByTestId("agent-settings-provider-link");
+            await Assertions.Expect(link).ToHaveTextAsync("Result Agent CLI", new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(link).ToHaveAttributeAsync("href", "/browser/Services/ResultAgentCli");
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheProviderOffersNoWebTools_ThenTheWebToolsAreShownAsNotOffered()
+    {
+        // Arrange
+        await using var openAiProvider = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider => provider.Name = "Test OpenAI");
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent =>
+        {
+            agent.ProviderPath = TestAgentProviderPath;
+            agent.Model = "sonnet";
+            agent.AllowedTools = ["browse", "web_search"];
+        });
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
+            await SelectAgentEditTabAsync(dialog, "tools");
+            await Assertions.Expect(webSearch).ToContainTextAsync("Searches the web.");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tab-models-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+
+            // Act
+            await SelectAgentEditTabAsync(dialog, "general");
+            await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
+
+            // Assert
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-provider-title")).ToHaveTextAsync("Test OpenAI");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tab-models-warning")).ToBeVisibleAsync();
+            await SelectAgentEditTabAsync(dialog, "tools");
+            await Assertions.Expect(webSearch).ToContainTextAsync("Not offered by the provider.");
+            await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await SelectAgentEditTabAsync(dialog, "models");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveTextAsync("The model ids may not exist on the new provider.");
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheProviderRequiresAModelAndHasNone_ThenTheAgentDialogCannotBeSaved()
+    {
+        // Arrange
+        await using var openAiProvider = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider => provider.Name = "Test OpenAI");
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent => agent.ProviderPath = TestAgentProviderPath);
+        try
+        {
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+            var modelsError = dialog.GetByTestId("agent-edit-tab-models-error");
+            await SelectAgentEditTabAsync(dialog, "models");
+            await Assertions.Expect(dialog).ToContainTextAsync("Empty: the default of Test Agent CLI.");
+
+            // Act
+            await SelectAgentEditTabAsync(dialog, "general");
+            await dialog.GetByLabel("Provider", new() { Exact = true }).FillAsync("/" + openAiProvider.Name);
+
+            // Assert - the invalid field is on another tab, whose header shows the error.
+            await Assertions.Expect(modelsError).ToBeVisibleAsync();
+            await Assertions.Expect(save).ToBeDisabledAsync();
+            await SelectAgentEditTabAsync(dialog, "models");
+            await Assertions.Expect(dialog).ToContainTextAsync("Required: Test OpenAI has no default model.");
+
+            await dialog.GetByLabel("Model", new() { Exact = true }).FillAsync("gpt-5");
+            await Assertions.Expect(save).ToBeEnabledAsync();
+            await Assertions.Expect(modelsError).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
+    }
+
+    [Fact]
+    public async Task WhenEditingAnOpenAiProvider_ThenTheEndpointKeyAndApiAreShownAndSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider =>
+        {
+            provider.Name = "OpenAI provider";
+            provider.Endpoint = "http://127.0.0.1:9/v1";
+            provider.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+        await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await endpoint.FillAsync("http://127.0.0.1:10/v1");
+        await Assertions.Expect(dialog).ToContainTextAsync("The stored key is removed because the endpoint changed.");
+        await dialog.GetByLabel("API key", new() { Exact = true }).FillAsync("sk-new-key");
+        await dialog.GetByLabel("API", new() { Exact = true }).ClickAsync();
+        await dialog.Page.GetByRole(AriaRole.Option, new() { Name = "Responses (preview)" }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("http://127.0.0.1:10/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-new-key", stored.Subject.ApiKey);
+        Assert.Equal(OpenAiApi.Responses, stored.Subject.Api);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        using var json = JsonDocument.Parse(file);
+        Assert.Equal("http://127.0.0.1:10/v1", json.RootElement.GetProperty("endpoint").GetString());
+        Assert.DoesNotContain("sk-new-key", file);
+        Assert.DoesNotContain("sk-old-key", file);
+    }
+
+    [Fact]
+    public async Task WhenTheEndpointOfAnOpenAiProviderChangesWithoutANewKey_ThenAKeyReferenceMissingFromTheSecretStoreIsDropped()
+    {
+        // Arrange - a reference to a key that the secret store lacks, as after a lost secret store, so the provider has
+        // no key but its file keeps the reference.
+        var root = (FluentStorageContainer)_fixture.ServerServices.GetRequiredService<RootManager>().Root!;
+        var name = $"OpenAiProvider{Guid.NewGuid():N}";
+        var fileName = $"{name}.json";
+        var json = $$"""
+            { "$type": "{{typeof(OpenAiProvider).FullName}}", "name": "OpenAI provider", "endpoint": "http://127.0.0.1:9/v1", "apiKey": "$secret:{{Guid.NewGuid():N}}" }
+            """;
+        try
+        {
+            await root.WriteBlobAsync(fileName, System.Text.Encoding.UTF8.GetBytes(json), CancellationToken.None);
+            await _fixture.ReconcileStorageAsync();
+            var provider = (OpenAiProvider)root.Children.Single(pair => pair.Key == name || pair.Key == fileName).Value;
+            Assert.Null(provider.ApiKey);
+
+            var dialog = await OpenEditDialogAsync(name);
+            var endpoint = dialog.GetByLabel("Endpoint", new() { Exact = true });
+            await Assertions.Expect(endpoint).ToHaveValueAsync("http://127.0.0.1:9/v1", new() { Timeout = PageLoadTimeout });
+
+            // Act
+            await endpoint.FillAsync("http://127.0.0.1:10/v1");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+            // Assert
+            Assert.Equal("http://127.0.0.1:10/v1", provider.Endpoint);
+            Assert.True(string.IsNullOrEmpty(provider.ApiKey));
+            var file = await _fixture.ReadFileAsync(_fixture.GetPagePath(fileName));
+            using var written = JsonDocument.Parse(file);
+            Assert.Equal("http://127.0.0.1:10/v1", written.RootElement.GetProperty("endpoint").GetString());
+            if (written.RootElement.TryGetProperty("apiKey", out var apiKey))
+            {
+                Assert.True(string.IsNullOrEmpty(apiKey.GetString()));
+            }
+
+            Assert.DoesNotContain("$secret:", file);
+        }
+        finally
+        {
+            await _fixture.DeleteStoredSubjectByNameAsync(name);
+            if (File.Exists(_fixture.GetPagePath(fileName)))
+            {
+                await root.DeleteBlobAsync(fileName, CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhenAnotherFieldOfAnOpenAiProviderChangesWithoutANewKey_ThenTheStoredKeyIsKept()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<OpenAiProvider>(provider =>
+        {
+            provider.Name = "OpenAI provider";
+            provider.Endpoint = "http://127.0.0.1:9/v1";
+            provider.ApiKey = "sk-old-key";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var nameField = dialog.GetByLabel("Name", new() { Exact = true });
+        await Assertions.Expect(nameField).ToHaveValueAsync("OpenAI provider", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("A key is stored. Leave empty to keep it.");
+
+        // Act
+        await nameField.FillAsync("Renamed OpenAI provider");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("Renamed OpenAI provider", stored.Subject.Name);
+        Assert.Equal("http://127.0.0.1:9/v1", stored.Subject.Endpoint);
+        Assert.Equal("sk-old-key", stored.Subject.ApiKey);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        Assert.Contains("$secret:", file);
+        Assert.DoesNotContain("sk-old-key", file);
+    }
+
+    [Fact]
+    public async Task WhenEditingAClaudeCliProvider_ThenTheCliPathIsSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<ClaudeCliProvider>(provider =>
+        {
+            provider.Name = "CLI provider";
+            provider.CliPath = "claude-old";
+        });
+        var dialog = await OpenEditDialogAsync(stored.Name);
+        var cliPath = dialog.GetByLabel("Claude CLI path", new() { Exact = true });
+        await Assertions.Expect(cliPath).ToHaveValueAsync("claude-old", new() { Timeout = PageLoadTimeout });
+        var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+
+        // Act
+        await cliPath.FillAsync(string.Empty);
+        await Assertions.Expect(save).ToBeDisabledAsync();
+        await cliPath.FillAsync("/usr/local/bin/claude");
+        await dialog.GetByLabel("Fallback model", new() { Exact = true }).FillAsync("haiku");
+        await save.ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0, new() { Timeout = PageLoadTimeout });
+
+        // Assert
+        Assert.Equal("/usr/local/bin/claude", stored.Subject.CliPath);
+        Assert.Equal("haiku", stored.Subject.FallbackModel);
+        var file = await _fixture.ReadFileAsync(stored.FilePath);
+        using var json = JsonDocument.Parse(file);
+        Assert.Equal("/usr/local/bin/claude", json.RootElement.GetProperty("cliPath").GetString());
+    }
+
+    [Fact]
     public async Task WhenSendingWithEnterAfterScrollingUpInALongTimeline_ThenTheMessageAndReplyShowAtTheBottom()
     {
         if (OperatingSystem.IsWindows())
@@ -404,7 +661,7 @@ public class AgentPageTests
         var reply = "Reply " + Guid.NewGuid().ToString("N");
         var message = "Message " + Guid.NewGuid().ToString("N");
         var scriptDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
-        var originalCliPath = agent.CliPath;
+        var originalCliPath = GetCliProvider(agent).CliPath;
         try
         {
             var start = DateTimeOffset.UtcNow.AddDays(-1);
@@ -418,7 +675,7 @@ public class AgentPageTests
                 }, CancellationToken.None);
             }
 
-            agent.CliPath = WriteFakeCli(
+            GetCliProvider(agent).CliPath = WriteFakeCli(
                 scriptDirectory, "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\n" + ResultLine(reply) + "\nEOF\n");
 
             await page.ReloadAsync();
@@ -443,9 +700,71 @@ public class AgentPageTests
         }
         finally
         {
-            agent.CliPath = originalCliPath;
+            GetCliProvider(agent).CliPath = originalCliPath;
             DeleteAgentData(resolver, agent);
             Directory.Delete(scriptDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WhenNavigatingToAnotherAgentWhileTheFirstIsAnswering_ThenTheOtherAgentAnswersAndTheFirstReplyIsRecorded()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // The fake CLI is a shell script.
+        }
+
+        // Arrange - the first agent's CLI answers only once the test signals it, so its turn is still running while
+        // the reader moves to the other agent in the same circuit.
+        var firstReply = "First reply " + Guid.NewGuid().ToString("N");
+        var secondReply = "Second reply " + Guid.NewGuid().ToString("N");
+        var secondMessage = "Second message " + Guid.NewGuid().ToString("N");
+        var firstDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
+        var secondDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
+        var (page, resolver, firstAgent) = await OpenSeededAgentPageAsync(AgentPath);
+        var secondAgent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + ResultAgentPath, PathStyle.Canonical));
+        var firstOriginalCliPath = GetCliProvider(firstAgent).CliPath;
+        var secondOriginalCliPath = GetCliProvider(secondAgent).CliPath;
+        try
+        {
+            GetCliProvider(firstAgent).CliPath = WriteFakeCli(firstDirectory,
+                "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\nEOF\n" +
+                $"while [ -d '{firstDirectory}' ] && [ ! -f '{firstDirectory}/finish' ]; do sleep 0.05; done\n" +
+                "cat <<'EOF'\n" + ResultLine(firstReply) + "\nEOF\n");
+            GetCliProvider(secondAgent).CliPath = WriteFakeCli(secondDirectory,
+                "#!/bin/sh\ncat > /dev/null\ncat <<'EOF'\n" + InitLine + "\n" + ResultLine(secondReply) + "\nEOF\n");
+
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByTestId("agent-chat-input").Locator("textarea").FillAsync("First message");
+            await page.GetByTestId("agent-chat-send").ClickAsync();
+            await Assertions.Expect(page.GetByTestId("agent-status")).ToContainTextAsync("Answering", new() { Timeout = ReplyTimeout });
+
+            // Act - a client-side navigation, as a link does, keeps the circuit and the routed page.
+            await page.EvaluateAsync("url => Blazor.navigateTo(url)", "/pages/" + ResultAgentPath);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Result Agent", Exact = true }).First).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+            await page.GetByTestId("agent-chat-input").Locator("textarea").FillAsync(secondMessage);
+
+            // Assert - the other agent takes the message while the first one is still answering.
+            var send = page.GetByTestId("agent-chat-send");
+            await Assertions.Expect(send).ToBeEnabledAsync(new() { Timeout = PageLoadTimeout });
+            await send.ClickAsync();
+            await Assertions.Expect(page.GetByTestId("agent-reply").Last).ToContainTextAsync(secondReply, new() { Timeout = ReplyTimeout });
+            Assert.True(firstAgent.IsBusy);
+
+            Signal(firstDirectory, "finish");
+            await AsyncTestHelpers.WaitUntilAsync(() => firstAgent.Timeline.Entries.Any(entry =>
+                entry.Kind == AgentTimelineEntryKind.Assistant && entry.Text.Contains(firstReply, StringComparison.Ordinal)));
+        }
+        finally
+        {
+            GetCliProvider(firstAgent).CliPath = firstOriginalCliPath;
+            GetCliProvider(secondAgent).CliPath = secondOriginalCliPath;
+            Directory.Delete(firstDirectory, recursive: true);
+            Directory.Delete(secondDirectory, recursive: true);
+            await AsyncTestHelpers.WaitUntilAsync(() => !firstAgent.IsBusy);
+            DeleteAgentData(resolver, firstAgent);
+            DeleteAgentData(resolver, secondAgent);
         }
     }
 
@@ -462,7 +781,7 @@ public class AgentPageTests
         // the timeline stays hidden until the first interactive render.
         await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
         var table = page.GetByTestId("agent-memory");
 
         try
@@ -592,7 +911,7 @@ public class AgentPageTests
     /// Opens the page of an agent that a test seeds with timeline entries, once the agent has loaded its storage, which
     /// would replace entries appended before.
     /// </summary>
-    private async Task<(IPage Page, SubjectPathResolver Resolver, ClaudeCliAgent Agent)> OpenSeededAgentPageAsync(string agentPath)
+    private async Task<(IPage Page, SubjectPathResolver Resolver, LlmAgent Agent)> OpenSeededAgentPageAsync(string agentPath)
     {
         var page = await _fixture.CreatePageAsync();
         await page.GotoAsync($"{_fixture.ServerAddress}pages/{agentPath}");
@@ -600,7 +919,7 @@ public class AgentPageTests
             new Regex("Idle|Unavailable|Error"), new() { Timeout = PageLoadTimeout });
 
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical));
         return (page, resolver, agent);
     }
 
@@ -611,6 +930,24 @@ public class AgentPageTests
         await Assertions.Expect(editButton).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         await editButton.ClickAsync();
         return page.GetByRole(AriaRole.Dialog);
+    }
+
+    /// <summary>
+    /// Opens the edit dialog of an agent and waits until its form shows the provider path of the agent, after which the
+    /// form handles input.
+    /// </summary>
+    private async Task<ILocator> OpenAgentEditDialogAsync(string path, string providerPath)
+    {
+        var dialog = await OpenEditDialogAsync(path);
+        await Assertions.Expect(dialog.GetByLabel("Provider", new() { Exact = true })).ToHaveValueAsync(providerPath, new() { Timeout = PageLoadTimeout });
+        return dialog;
+    }
+
+    /// <summary>Selects a tab of the agent edit dialog and waits until it is the selected tab.</summary>
+    private static async Task SelectAgentEditTabAsync(ILocator dialog, string tab)
+    {
+        await dialog.GetByTestId($"agent-edit-tab-{tab}").ClickAsync();
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Tab, new() { Selected = true }).GetByTestId($"agent-edit-tab-{tab}")).ToBeVisibleAsync();
     }
 
     private static Task<bool> IsInViewAsync(ILocator row) =>
@@ -701,9 +1038,9 @@ public class AgentPageTests
             await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
 
             var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-            var agent = Assert.IsType<ClaudeCliAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
-            var originalCliPath = agent.CliPath;
-            agent.CliPath = scriptPath;
+            var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+            var originalCliPath = GetCliProvider(agent).CliPath;
+            GetCliProvider(agent).CliPath = scriptPath;
             try
             {
                 await input.FillAsync("Hello?");
@@ -715,7 +1052,7 @@ public class AgentPageTests
             }
             finally
             {
-                agent.CliPath = originalCliPath;
+                GetCliProvider(agent).CliPath = originalCliPath;
                 DeleteAgentData(resolver, agent);
             }
         }
@@ -725,11 +1062,18 @@ public class AgentPageTests
         }
     }
 
+    /// <summary>Deletes the data files of an agent that a test stored, see <see cref="DeleteAgentData(SubjectPathResolver, LlmAgent)"/>.</summary>
+    private void DeleteAgentData(LlmAgent agent) =>
+        DeleteAgentData(_fixture.ServerServices.GetRequiredService<SubjectPathResolver>(), agent);
+
+    /// <summary>The Claude CLI provider of a seeded agent, whose CLI path the test may change.</summary>
+    private static ClaudeCliProvider GetCliProvider(LlmAgent agent) => Assert.IsType<ClaudeCliProvider>(agent.GetProvider());
+
     /// <summary>
     /// Deletes the timeline, session, memory and working directory the agent keeps in the data directory of the
     /// host, which is the output folder of this project.
     /// </summary>
-    private static void DeleteAgentData(SubjectPathResolver resolver, ClaudeCliAgent agent)
+    private static void DeleteAgentData(SubjectPathResolver resolver, LlmAgent agent)
     {
         var agentDirectory = Path.Combine(AppContext.BaseDirectory, "Agents");
         var path = resolver.GetPath(agent, PathStyle.Canonical);
