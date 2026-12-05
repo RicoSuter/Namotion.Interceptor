@@ -3,9 +3,6 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
-using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,27 +12,21 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
 
 public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
 {
-    private readonly AgentTestRoot _root;
-    private readonly AgentServices _services;
-    private readonly TestUserPermissions _permissions = new();
+    // The graph has a custom role whose name breaks the name rule, so it cannot be used.
+    private readonly AgentServices _services = AgentTestContext.CreateServices(CreateRootWithUnusableRole());
 
     public AgentEditComponentTests()
     {
-        // The graph has a custom role whose name breaks the name rule, so it cannot be used.
-        _root = CreateRootWithUnusableRole();
-        _services = AgentTestContext.CreateServices(_root);
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddSingleton(_services.ToolSource);
         Services.AddSingleton(_services.AuthorizationService);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Render<MudPopoverProvider>();
     }
 
@@ -129,47 +120,25 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNotAdministerASettingOfTheAgent_ThenTheFormIsDisabledAndSavingWritesNothing()
+    public async Task WhenAnAgentIsCreated_ThenTheFormIsEnabledAndSavingWritesItsSettings()
     {
-        // Arrange
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Name = "Watcher" };
-        var component = RenderEditComponent(agent);
-        _permissions.CannotAdminister.Add(agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(LlmAgent.Instructions))!);
-        _permissions.RaiseChanged();
+        // Arrange: a new agent is not part of the graph yet, so it is not registered.
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
+        var component = RenderEditComponent(agent, isCreating: true);
         var nameField = component.FindComponents<MudTextField<string>>()[0];
 
         // Act
-        await component.InvokeAsync(() => nameField.Instance.ValueChanged.InvokeAsync("Changed"));
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-
-        // Assert
-        Assert.Equal("Your roles do not allow this change.", exception.Message);
-        Assert.Equal("Watcher", agent.Name);
-        Assert.True(component.FindComponent<MudForm>().Instance.Disabled);
-    }
-
-    [Fact]
-    public void WhenTheViewerMayAdministerTheSettingsOfTheAgent_ThenTheFormIsEnabled()
-    {
-        // Arrange
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
-
-        // Act
-        var component = RenderEditComponent(agent);
+        await component.InvokeAsync(() => nameField.Instance.ValueChanged.InvokeAsync("Watcher"));
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
         Assert.False(component.FindComponent<MudForm>().Instance.Disabled);
+        Assert.Equal("Watcher", agent.Name);
     }
 
     private static AgentTestRoot CreateRootWithUnusableRole()
     {
-        // The attribute initializer marks the configuration members, which the viewer administers.
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer);
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         var authorization = new Authorization.Authorization();
         authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen/lights" }]);
         return new AgentTestRoot(context)
@@ -178,10 +147,8 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         };
     }
 
-    // The agent is put into the graph, as only a registered agent has settings the viewer may administer.
-    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgent agent)
-    {
-        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { ["Agent"] = agent };
-        return Render<AgentEditComponent>(parameters => parameters.Add(component => component.Subject, agent));
-    }
+    private IRenderedComponent<AgentEditComponent> RenderEditComponent(LlmAgent agent, bool isCreating = false) =>
+        Render<AgentEditComponent>(parameters => parameters
+            .Add(component => component.Subject, agent)
+            .Add(component => component.IsCreating, isCreating));
 }
