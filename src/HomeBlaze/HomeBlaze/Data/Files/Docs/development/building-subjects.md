@@ -1183,6 +1183,13 @@ Register components with the `[SubjectComponent]` attribute:
 }
 ```
 
+### One Instance per Subject
+
+The host keys every subject component by its subject. When `Subject` changes to another subject instance, for example when the reader navigates from one page to another page of the same type or the subject is loaded again, the host disposes the component and creates a new one. `OnParametersSet` still runs when other parameters change for the same subject.
+
+- **State per subject**: Keep the UI state of a subject, such as a pending send, the typed text, subscriptions and JavaScript listeners, in the component. It must not outlive a change of the subject, and the new instance starts without it.
+- **Late work**: An awaited call can complete after the component was disposed, such as a chat reply that arrives after the reader moved on. Such a continuation must not touch the state of another subject, and it calls neither `StateHasChanged` nor JavaScript on a disposed component.
+
 ### Widget Components
 
 Widgets are compact visual representations shown in dashboards and markdown pages:

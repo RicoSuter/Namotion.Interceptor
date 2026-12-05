@@ -89,8 +89,7 @@
 
     private readonly CancellationTokenSource _disposal = new();
     private readonly StateDiagramLayoutCache _layouts = new();
-    private RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
-    private IInterceptorSubject? _runsSubject;
+    private readonly RunReloadSchedule _reloads = new(ReloadInterval, RetryWindow);
     private RecentRunsResult? _recentRuns;
     // Kept here, as the tabs render only the content of the selected tab.
     private string? _selectedRunRuleName;
@@ -100,21 +99,6 @@
 
     [Parameter] public IInterceptorSubject? Subject { get; set; }
 
-    // The host keeps this page and passes it the other automation when it navigates to one, so the runs, the pending
-    // reads and their schedule of the previous automation are dropped.
-    protected override void OnParametersSet()
-    {
-        if (!ReferenceEquals(Subject, _runsSubject))
-        {
-            _runsSubject = Subject;
-            _recentRuns = null;
-            _selectedRunRuleName = null;
-            _loadedRunsKey = null;
-            _loadVersion++;
-            _reloads = new RunReloadSchedule(ReloadInterval, RetryWindow);
-        }
-    }
-
     // The page reads the run counts in its render, so a run or a saved configuration renders it again. The runs are read
     // at most once per interval, and once more after it while the history lags behind the counts, for a limited time after
     // the last change of the counts.
@@ -123,16 +107,14 @@
         if (Subject is Automation && _renderedRunsKey != _loadedRunsKey)
         {
             _loadedRunsKey = _renderedRunsKey;
-            var reloads = _reloads;
-            if (reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
+            if (_reloads.Request(TimeProvider.GetUtcNow()) is { } delay)
             {
-                _ = LoadAfterAsync(reloads, delay);
+                _ = LoadAfterAsync(delay);
             }
         }
     }
 
-    // A read of a schedule that a change of the automation replaced does nothing.
-    private async Task LoadAfterAsync(RunReloadSchedule reloads, TimeSpan delay)
+    private async Task LoadAfterAsync(TimeSpan delay)
     {
         var cancellationToken = _disposal.Token;
         try
@@ -142,15 +124,14 @@
                 await Task.Delay(delay, TimeProvider, cancellationToken);
             }
 
-            if (!ReferenceEquals(reloads, _reloads) || Subject is not Automation automation || cancellationToken.IsCancellationRequested)
+            if (Subject is not Automation automation || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            reloads.Start(TimeProvider.GetUtcNow());
+            _reloads.Start(TimeProvider.GetUtcNow());
 
-            // A load that a newer one or a change of the automation superseded leaves the runs alone, so a slow older query
-            // cannot replace newer runs or show the runs of another automation.
+            // A load that a newer one superseded leaves the runs alone, so a slow older query cannot replace newer runs.
             var version = ++_loadVersion;
             var recentRuns = await RecentRuns.LoadAsync(automation, PathResolver, TimeProvider.GetUtcNow(), cancellationToken);
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
@@ -161,9 +142,9 @@
             _recentRuns = recentRuns;
             StateHasChanged();
 
-            if (recentRuns.IsBehind && reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
+            if (recentRuns.IsBehind && _reloads.Retry(TimeProvider.GetUtcNow()) is { } retryDelay)
             {
-                _ = LoadAfterAsync(reloads, retryDelay);
+                _ = LoadAfterAsync(retryDelay);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
