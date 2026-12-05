@@ -114,15 +114,23 @@ public class PropertyTriggerEngineTests
         engine.GetNextDueAt(rules, Now);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var index = 0; index < repetitions; index++)
+        // A background GC, such as one that a parallel test causes, discards the rest of the allocation buffer of every
+        // thread, and the runtime counts that rest as allocated. Without an allocation the buffer stays empty after that, so
+        // only one round can count it, and nothing may allocate between the rounds. An allocation of the engine that repeats
+        // is in both.
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 2 && allocated > 0; round++)
         {
-            engine.OnTick(rules);
-            engine.ObserveReaders(rules, unread);
-            engine.GetNextDueAt(rules, Now);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var index = 0; index < repetitions; index++)
+            {
+                engine.OnTick(rules);
+                engine.ObserveReaders(rules, unread);
+                engine.GetNextDueAt(rules, Now);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
 
         // Assert
         Assert.Equal(0, allocated);
