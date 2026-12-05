@@ -28,7 +28,7 @@ internal enum ChatHistoryCompactionOutcome
 }
 
 /// <summary>
-/// The chat session of a <see cref="ChatClientAgentBase"/>: the messages since the last compaction plus a summary of
+/// The chat session of a <see cref="ChatClientBackend"/>: the messages since the last compaction plus a summary of
 /// everything older.
 /// </summary>
 /// <remarks>

@@ -199,10 +199,7 @@ It enforces at every entry point where a principal touches the graph: every read
 
 The MCP library's tools consult an `IMcpAccessPolicy` per member and action name (see [Access Policy](../mcp.md#access-policy)), so an application connects a policy to them through a small adapter, without the MCP library referencing this one.
 
-Planned follow-ups:
-
-- The application integration: role storage, the tag provider, system rules, enforcement in every tool, and operator documentation.
-- A role editor with a permission tester built on `Explain`.
+The library ships no role storage, role editor or operator documentation. An application provides them, and can build a permission tester for a role on `Explain` and `ExplainVisibility`.
 
 A server can expose a subtree and resolve request paths relative to it. Authorization patterns still start at the parentless configured root, so the server's rules must include the graph path to that subtree.
 
