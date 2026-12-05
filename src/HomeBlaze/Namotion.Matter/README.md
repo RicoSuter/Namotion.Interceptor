@@ -1,6 +1,6 @@
-# Matter
+# Namotion.Matter
 
-The `Namotion.Matter` package controls Matter devices from .NET. It talks to the [Open Home Foundation Matter Server](https://github.com/matter-js/matterjs-server) (matterjs-server, based on matter.js), which owns the Matter fabric, commissioning (also over Bluetooth), secure sessions, subscriptions, OTA updates and the Thread dataset. The package exposes the server through `IMatterController`, an API in Matter terms that does not depend on the server's JSON shapes.
+The `Namotion.Matter` library controls Matter devices from .NET. It talks to the [Open Home Foundation Matter Server](https://github.com/matter-js/matterjs-server) (matterjs-server, based on matter.js), which owns the Matter fabric, commissioning (also over Bluetooth), secure sessions, subscriptions, OTA updates and the Thread dataset. The library exposes the server through `IMatterController`, an API in Matter terms that does not depend on the server's JSON shapes.
 
 Dependencies: [Microsoft.Extensions.Logging.Abstractions](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions) (MIT). matterjs-server is a separate process (Apache-2.0).
 
