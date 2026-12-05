@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace HomeBlaze.Authorization;
 
 /// <summary>
@@ -36,4 +38,8 @@ public static class MemberTags
     /// An operation marked <c>[PageText]</c>, which rewrites the text of a page; it does not have <see cref="Operation"/>.
     /// </summary>
     public const string PageText = "page-text";
+
+    /// <summary>Every tag, in the order above.</summary>
+    public static readonly ImmutableArray<string> All =
+        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, PageText];
 }

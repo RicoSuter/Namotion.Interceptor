@@ -1,17 +1,13 @@
-using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Reactive.Concurrency;
 using HomeBlaze.Authorization.Internal;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization;
 
@@ -40,7 +36,9 @@ public sealed class AuthorizationService : IDisposable
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
     private readonly GraphObserver _graphObserver;
-    private readonly ConcurrentDictionary<object, ImmutableArray<string>> _principals = new(ReferenceEqualityComparer.Instance);
+    private readonly PrincipalRoleNames _principals = new();
+    private readonly PathPatterns _pathPatterns;
+
     private readonly Lock _rebuildLock = new();
 
     // Incremented on every change of an Authorization or a Role; a snapshot of another version is rebuilt.
@@ -54,6 +52,7 @@ public sealed class AuthorizationService : IDisposable
     // The version and root of the last snapshot that read the roles, 0 before the first; guarded by _rebuildLock.
     private long _builtVersion;
     private IInterceptorSubject? _builtRoot;
+
     private int _isRefreshScheduled;
     private volatile bool _isDisposed;
 
@@ -93,8 +92,9 @@ public sealed class AuthorizationService : IDisposable
         _rootProvider = rootProvider;
         _logger = logger;
 
-        _graphObserver = new GraphObserver(this);
+        _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
+        _pathPatterns = new PathPatterns(rootProvider, pathProvider, _graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -129,8 +129,89 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets the policy of a principal holding only <paramref name="editedRole"/>, compiled like <see cref="GetPolicy"/> with
+    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, or added when none
+    /// is saved. Neither policies nor statuses change.
+    /// </summary>
+    /// <returns>
+    /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the status the role would have once saved:
+    /// why its name cannot be used, why custom roles are unavailable, or why it does not compile; or that the root of the
+    /// graph is not loaded.
+    /// </returns>
+    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole)
+    {
+        ArgumentNullException.ThrowIfNull(editedRole);
+
+        return GetSnapshot().Preview(editedRole);
+    }
+
+    /// <summary>
+    /// Gets why a path pattern of a rule is invalid, checked as when a role is compiled, or null when it is valid.
+    /// </summary>
+    public string? ValidatePathPattern(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatterns.Validate(pattern);
+    }
+
+    /// <summary>
+    /// Gets why a valid path pattern without a wildcard likely does not do what it says, or null: it names a subject that
+    /// is an entry of a folder or collection, which has no member of its own, so the pattern matches nothing. The same
+    /// check gives <see cref="Role.Warning"/>; it reads the current graph, so the answer changes when the graph does.
+    /// </summary>
+    public string? GetPathPatternWarning(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatterns.GetWarning(pattern);
+    }
+
+    /// <summary>
+    /// Gets why a valid path pattern of a deny rule, without a wildcard, likely denies less than it says, or null: it names
+    /// a property that holds subjects, such as a reference to a device, so it denies that property alone, and the members
+    /// of the subjects below it keep their access when reached by their own paths. It reads the current graph, so the
+    /// answer changes when the graph does.
+    /// </summary>
+    public string? GetDenyPatternWarning(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatterns.GetDenyWarning(pattern);
+    }
+
+    /// <summary>
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetPathPatternWarning"/>, each
+    /// once and worded as <see cref="Role.Warning"/> once the role is saved, or null.
+    /// </summary>
+    public string? GetPathPatternWarnings(AuthorizationRole role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+
+        return PathPatternChecks.JoinWarnings(role, GetPathPatternWarning);
+    }
+
+    /// <summary>
+    /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show
+    /// the paths of members as rules match them.
+    /// </summary>
+    public PathProviderBase PathProvider => _pathProvider;
+
+    /// <summary>
+    /// Gets why <paramref name="name"/> cannot name a custom role, or null: it breaks the <see cref="NameRules"/> or is the
+    /// name of a built-in role. Uniqueness among the custom roles is not checked.
+    /// </summary>
+    public static string? GetRoleNameError(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return AuthorizationSnapshot.GetNameError(name);
+    }
+
+    /// <summary>
     /// Gets the names of the built-in roles, followed by those of the custom roles that names resolve to, ordered by name.
     /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy"/> report the error.
+    /// The same instance is returned until the roles are compiled again, so that a caller can tell whether they were.
     /// </summary>
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
 
@@ -149,15 +230,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(principal);
 
-        if (roleNames is null)
-        {
-            _principals.TryRemove(principal, out _);
-        }
-        else
-        {
-            _principals[principal] = [.. roleNames];
-        }
-
+        _principals.Set(principal, roleNames);
         Interlocked.Increment(ref _statusVersion);
         GetSnapshot(out var hasWrittenStatuses);
         if (!hasWrittenStatuses)
@@ -329,7 +402,7 @@ public sealed class AuthorizationService : IDisposable
         {
             statusVersion = Volatile.Read(ref _statusVersion);
             var snapshot = Volatile.Read(ref _snapshot)!;
-            var counts = CountPrincipalsPerRoleName();
+            var counts = _principals.CountPerName();
 
             foreach (var (authorization, status) in snapshot.AuthorizationStatuses)
             {
@@ -344,48 +417,5 @@ public sealed class AuthorizationService : IDisposable
             }
         }
         while (statusVersion != Volatile.Read(ref _statusVersion));
-    }
-
-    private Dictionary<string, int> CountPrincipalsPerRoleName()
-    {
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var (_, roleNames) in _principals)
-        {
-            for (var i = 0; i < roleNames.Length; i++)
-            {
-                // A name the principal holds twice counts once; a principal holds few names.
-                var name = roleNames[i];
-                if (name is not null && roleNames.IndexOf(name, 0, i) < 0)
-                {
-                    counts[name] = counts.GetValueOrDefault(name) + 1;
-                }
-            }
-        }
-
-        return counts;
-    }
-
-    // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.
-    // The context has no way to remove a service, so Detach lets go of a disposed service while the observer stays.
-    // A subject without a parent property may be the root, which the root provider is not asked for here: resolving it
-    // can construct services while the lifecycle lock is held, so the refresh compares it on the thread pool.
-    [RunsAfter(typeof(SubjectRegistry))]
-    private sealed class GraphObserver(AuthorizationService service) : ILifecycleHandler
-    {
-        private AuthorizationService? _service = service;
-
-        public void Detach() => Volatile.Write(ref _service, null);
-
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.Subject is Authorization or Role)
-            {
-                Volatile.Read(ref _service)?.Invalidate();
-            }
-            else if (change.Property is null)
-            {
-                Volatile.Read(ref _service)?.ScheduleRefresh();
-            }
-        }
     }
 }

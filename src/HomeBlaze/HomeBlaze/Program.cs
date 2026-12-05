@@ -176,7 +176,8 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly)                           // HomeBlaze.AI.OpenAi
     .AddAssembly(typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly)       // HomeBlaze.AI.OpenAi.Blazor
     .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly)                                // HomeBlaze.AI.Blazor
-    .AddAssembly(typeof(HomeBlaze.Authorization.Role).Assembly);                                // HomeBlaze.Authorization
+    .AddAssembly(typeof(HomeBlaze.Authorization.Role).Assembly)                                 // HomeBlaze.Authorization
+    .AddAssembly(typeof(HomeBlaze.Authorization.Blazor.RoleSelector).Assembly);                 // HomeBlaze.Authorization.Blazor
 
 // Register HomeBlaze.Plugins subject types
 typeProvider.AddAssembly(typeof(PluginManager).Assembly);
