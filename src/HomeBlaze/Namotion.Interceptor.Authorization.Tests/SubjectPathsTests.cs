@@ -507,12 +507,5 @@ public class SubjectPathsTests
         => string.Join(pathProvider.PathSeparator, path.Select(link => link.BareKey ?? GetExplicitSpelling(link, pathProvider)));
 
     private static string GetExplicitSpelling(PathLink link, PathProviderBase pathProvider)
-        => link.Index is null ? link.Segment! : $"{link.Segment}{pathProvider.IndexOpen}{Quote(link.Index, pathProvider)}{pathProvider.IndexClose}";
-
-    // The registry's writer quotes a key that is empty, starts with a quote or contains the index close character,
-    // doubling the quotes inside.
-    private static string Quote(string index, PathProviderBase pathProvider)
-        => index.Length == 0 || index[0] == '\'' || index.Contains(pathProvider.IndexClose)
-            ? $"'{index.Replace("'", "''")}'"
-            : index;
+        => link.Index is null ? link.Segment! : $"{link.Segment}{pathProvider.IndexOpen}{link.Index}{pathProvider.IndexClose}";
 }
