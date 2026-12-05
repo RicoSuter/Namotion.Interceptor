@@ -25,9 +25,6 @@
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Authentication.Blazor\HomeBlaze.Authentication.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI\HomeBlaze.AI.csproj" />
-        <ProjectReference Include="..\HomeBlaze.AI.Anthropic\HomeBlaze.AI.Anthropic.csproj" />
-        <ProjectReference Include="..\HomeBlaze.AI.ClaudeCli\HomeBlaze.AI.ClaudeCli.csproj" />
-        <ProjectReference Include="..\HomeBlaze.AI.OpenAi\HomeBlaze.AI.OpenAi.csproj" />
         <ProjectReference Include="..\HomeBlaze.ServiceDefaults\HomeBlaze.ServiceDefaults.csproj" />
         <ProjectReference Include="..\HomeBlaze.Storage\HomeBlaze.Storage.csproj" />
         <ProjectReference Include="..\HomeBlaze.Storage.Blazor\HomeBlaze.Storage.Blazor.csproj" />
