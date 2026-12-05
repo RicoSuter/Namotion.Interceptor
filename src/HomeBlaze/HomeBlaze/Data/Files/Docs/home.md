@@ -70,6 +70,7 @@ Per-device documentation and setup guides.
 - [SunSpec](devices/SunSpec.md): SunSpec inverters, meters and batteries (SolarEdge and others) via Modbus TCP, read only
 - [Tesla](devices/Tesla.md): Tesla vehicles through the Owner API, read only and without waking the vehicle
 - [Wallbox](devices/Wallbox.md): Wallbox EV chargers via the cloud API
+- [Z-Wave](devices/ZWave.md): Z-Wave networks on a USB stick or a network bridge: switches, dimmers, shutters, meters, sensors, alarms and buttons
 
 ### Architecture
 

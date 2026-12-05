@@ -1,0 +1,122 @@
+[
+  {
+    "key": 1,
+    "name": "Electric",
+    "scales": [
+      {
+        "key": 0,
+        "label": "kWh",
+        "unit": "kWh"
+      },
+      {
+        "key": 1,
+        "label": "kVAh",
+        "unit": "kVAh"
+      },
+      {
+        "key": 2,
+        "label": "W",
+        "unit": "W"
+      },
+      {
+        "key": 3,
+        "label": "Pulse count",
+        "unit": null
+      },
+      {
+        "key": 4,
+        "label": "V",
+        "unit": "V"
+      },
+      {
+        "key": 5,
+        "label": "A",
+        "unit": "A"
+      },
+      {
+        "key": 6,
+        "label": "Power Factor",
+        "unit": null
+      },
+      {
+        "key": 7,
+        "label": "kVar",
+        "unit": "kVar"
+      },
+      {
+        "key": 8,
+        "label": "kVarh",
+        "unit": "kVarh"
+      }
+    ]
+  },
+  {
+    "key": 2,
+    "name": "Gas",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Cubic meters",
+        "unit": "m³"
+      },
+      {
+        "key": 1,
+        "label": "Cubic feet",
+        "unit": "ft³"
+      },
+      {
+        "key": 3,
+        "label": "Pulse count",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 3,
+    "name": "Water",
+    "scales": [
+      {
+        "key": 0,
+        "label": "Cubic meters",
+        "unit": "m³"
+      },
+      {
+        "key": 1,
+        "label": "Cubic feet",
+        "unit": "ft³"
+      },
+      {
+        "key": 2,
+        "label": "US gallons",
+        "unit": "gal"
+      },
+      {
+        "key": 3,
+        "label": "Pulse count",
+        "unit": null
+      }
+    ]
+  },
+  {
+    "key": 4,
+    "name": "Heating",
+    "scales": [
+      {
+        "key": 0,
+        "label": "kWh",
+        "unit": "kWh"
+      }
+    ]
+  },
+  {
+    "key": 5,
+    "name": "Cooling",
+    "scales": [
+      {
+        "key": 0,
+        "label": "kWh",
+        "unit": "kWh"
+      }
+    ]
+  }
+]

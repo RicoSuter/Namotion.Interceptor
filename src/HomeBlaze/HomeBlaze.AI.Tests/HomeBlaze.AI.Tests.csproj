@@ -30,8 +30,4 @@
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>
 
-    <ItemGroup>
-        <None Update="Agents\ClaudeCli\Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
-    </ItemGroup>
-
 </Project>

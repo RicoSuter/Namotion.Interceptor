@@ -1,0 +1,35 @@
+﻿COMMAND_CLASS_ZIP COMMAND_ZIP_PACKET: The layout of version 1 is not a prefix of the layout of version 4.
+COMMAND_CLASS_ZIP_6LOWPAN LOWPAN_FIRST_FRAGMENT: The command byte carries data (cmd_mask).
+COMMAND_CLASS_ZIP_6LOWPAN LOWPAN_SUBSEQUENT_FRAGMENT: The command byte carries data (cmd_mask).
+COMMAND_CLASS_NETWORK_MANAGEMENT_PROXY NODE_LIST_REPORT: The size of 'Extended Node List' has a size mask wider than a byte.
+COMMAND_CLASS_NETWORK_MANAGEMENT_PROXY FAILED_NODE_LIST_REPORT: The size of 'Extended Failed Node List' has a size mask wider than a byte.
+COMMAND_CLASS_SCHEDULE COMMAND_SCHEDULE_SET: The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later.
+COMMAND_CLASS_SCHEDULE COMMAND_SCHEDULE_REPORT: The second byte is the user identifier in version 1 and the schedule ID block in version 2 and later.
+COMMAND_CLASS_SCHEDULE SCHEDULE_STATE_REPORT: Group 'vg1' repeats until the end of the payload but is not the last parameter.
+COMMAND_CLASS_TRANSPORT_SERVICE COMMAND_FIRST_SEGMENT: The command byte carries data (cmd_mask).
+COMMAND_CLASS_TRANSPORT_SERVICE COMMAND_SEGMENT_REQUEST: The command byte carries data (cmd_mask).
+COMMAND_CLASS_TRANSPORT_SERVICE COMMAND_SUBSEQUENT_SEGMENT: The command byte carries data (cmd_mask).
+COMMAND_CLASS_TRANSPORT_SERVICE COMMAND_SEGMENT_COMPLETE: The command byte carries data (cmd_mask).
+COMMAND_CLASS_TRANSPORT_SERVICE COMMAND_SEGMENT_WAIT: The command byte carries data (cmd_mask).
+COMMAND_CLASS_ASSOCIATION_GRP_INFO ASSOCIATION_GROUP_INFO_REPORT: Parameter descriptions are located in other parameters (paramdescloc).
+COMMAND_CLASS_CENTRAL_SCENE CENTRAL_SCENE_SUPPORTED_REPORT: With the Identical flag the report holds one bit mask for all scenes instead of one per scene; parsed by the semantic layer.
+COMMAND_CLASS_ZIP_GATEWAY COMMAND_APPLICATION_NODE_INFO_SET: Parameter 'Security Scheme 0 MARK' has the unsupported type MARKER.
+COMMAND_CLASS_ZIP_GATEWAY COMMAND_APPLICATION_NODE_INFO_REPORT: Parameter 'Security Scheme 0 MARK' has the unsupported type MARKER.
+COMMAND_CLASS_USER_CODE EXTENDED_USER_CODE_REPORT: Group 'vg1' is optional or chained (optionalmask, moretofollowmask).
+COMMAND_CLASS_CONFIGURATION CONFIGURATION_BULK_SET: The size of 'Parameter' references a parameter outside its group.
+COMMAND_CLASS_CONFIGURATION CONFIGURATION_BULK_REPORT: The size of 'Parameter' references a parameter outside its group.
+COMMAND_CLASS_FIRMWARE_UPDATE_MD FIRMWARE_UPDATE_MD_REPORT: 'Data' takes the rest of the payload, but a parameter after it is optional or has no fixed width.
+COMMAND_CLASS_USER_CREDENTIAL KEY_LOCKER_ENTRY_SET: The size of 'Entry Data' references 'Entry Data Length' with mask 0xFF, which is no size field.
+COMMAND_CLASS_USER_CREDENTIAL KEY_LOCKER_ENTRY_REPORT: The size of 'Entry Data' references 'Entry Data Length' with mask 0xFF, which is no size field.
+COMMAND_CLASS_GEOGRAPHIC_LOCATION GEOGRAPHIC_LOCATION_SET: Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts.
+COMMAND_CLASS_GEOGRAPHIC_LOCATION GEOGRAPHIC_LOCATION_REPORT: Version 1 has the widths of version 2, but its bytes mean degrees and minutes instead of integer and fraction parts.
+COMMAND_CLASS_MULTI_CHANNEL_ASSOCIATION MULTI_CHANNEL_ASSOCIATION_SET: Parameter 'Marker' has the unsupported type MARKER.
+COMMAND_CLASS_MULTI_CHANNEL_ASSOCIATION MULTI_CHANNEL_ASSOCIATION_REPORT: Parameter 'Marker' has the unsupported type MARKER.
+COMMAND_CLASS_MULTI_CHANNEL_ASSOCIATION MULTI_CHANNEL_ASSOCIATION_REMOVE: Parameter 'Marker' has the unsupported type MARKER.
+COMMAND_CLASS_SCREEN_MD SCREEN_MD_REPORT: Group 'vg' repeats until the end of the payload but is not the last parameter.
+COMMAND_CLASS_SCREEN_MD SCREEN_MD_REPORT_LEGACY: Group 'vg' repeats until the end of the payload but is not the last parameter.
+COMMAND_CLASS_SECURITY SECURITY_COMMANDS_SUPPORTED_REPORT: Parameter 'COMMAND_CLASS_MARK' has the unsupported type MARKER.
+COMMAND_CLASS_SECURITY_2 SECURITY_2_MESSAGE_ENCAPSULATION: Group 'vg1' is optional or chained (optionalmask, moretofollowmask).
+COMMAND_CLASS_IR_REPEATER IR_REPEATER_CONFIGURATION_SET: The size of 'Data bit encoding' references 'Data bit encoding length' with mask 0xFF, which is no size field.
+COMMAND_CLASS_IR_REPEATER IR_REPEATER_CONFIGURATION_REPORT: The size of 'Data bit encoding' references 'Data bit encoding length' with mask 0xFF, which is no size field.
+COMMAND_CLASS_AUTHENTICATION AUTHENTICATION_TECHNOLOGIES_COMBINATION_REPORT: Group 'vg2' is nested in another group.
