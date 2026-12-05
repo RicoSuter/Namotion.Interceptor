@@ -1,0 +1,158 @@
+using System.Globalization;
+using Namotion.Matter.Generator.Model;
+
+namespace Namotion.Matter.Generator;
+
+/// <summary>Maps the data types of the specification to C# types and to the code that reads and writes them.</summary>
+public static class MatterTypes
+{
+    private static readonly Dictionary<string, PrimitiveType> Primitives = new(StringComparer.Ordinal)
+    {
+        ["bool"] = PrimitiveType.Boolean,
+        ["uint8"] = PrimitiveType.UInt8,
+        ["uint16"] = PrimitiveType.UInt16,
+        ["uint24"] = PrimitiveType.UInt32,
+        ["uint32"] = PrimitiveType.UInt32,
+        ["uint40"] = PrimitiveType.UInt64,
+        ["uint48"] = PrimitiveType.UInt64,
+        ["uint56"] = PrimitiveType.UInt64,
+        ["uint64"] = PrimitiveType.UInt64,
+        ["int8"] = PrimitiveType.Int8,
+        ["int16"] = PrimitiveType.Int16,
+        ["int24"] = PrimitiveType.Int32,
+        ["int32"] = PrimitiveType.Int32,
+        ["int40"] = PrimitiveType.Int64,
+        ["int48"] = PrimitiveType.Int64,
+        ["int56"] = PrimitiveType.Int64,
+        ["int64"] = PrimitiveType.Int64,
+        ["single"] = PrimitiveType.Single,
+        ["double"] = PrimitiveType.Double,
+        ["string"] = PrimitiveType.String,
+        ["octstr"] = PrimitiveType.Bytes,
+        ["enum8"] = PrimitiveType.UInt8,
+        ["enum16"] = PrimitiveType.UInt16,
+        ["map8"] = PrimitiveType.UInt8,
+        ["map16"] = PrimitiveType.UInt16,
+        ["map32"] = PrimitiveType.UInt32,
+        ["map64"] = PrimitiveType.UInt64,
+        ["percent"] = PrimitiveType.UInt8,
+        ["percent100ths"] = PrimitiveType.UInt16,
+        ["temperature"] = PrimitiveType.Int16,
+        ["amperage-mA"] = PrimitiveType.Int64,
+        ["voltage-mV"] = PrimitiveType.Int64,
+        ["power-mW"] = PrimitiveType.Int64,
+        ["power-mVA"] = PrimitiveType.Int64,
+        ["power-mVAR"] = PrimitiveType.Int64,
+        ["energy-mWh"] = PrimitiveType.Int64,
+        ["energy-mVAh"] = PrimitiveType.Int64,
+        ["energy-mVARh"] = PrimitiveType.Int64,
+        ["money"] = PrimitiveType.Int64,
+        ["epoch-s"] = PrimitiveType.EpochSeconds,
+        ["epoch-us"] = PrimitiveType.EpochMicroseconds,
+        ["posix-ms"] = PrimitiveType.PosixMilliseconds,
+        ["systime-ms"] = PrimitiveType.UInt64,
+        ["systime-us"] = PrimitiveType.UInt64,
+        ["elapsed-s"] = PrimitiveType.UInt32,
+        ["status"] = PrimitiveType.UInt8,
+        ["priority"] = PrimitiveType.UInt8,
+        ["fabric-idx"] = PrimitiveType.UInt8,
+        ["fabric-id"] = PrimitiveType.UInt64,
+        ["node-id"] = PrimitiveType.UInt64,
+        ["subject-id"] = PrimitiveType.UInt64,
+        ["vendor-id"] = PrimitiveType.UInt16,
+        ["group-id"] = PrimitiveType.UInt16,
+        ["endpoint-no"] = PrimitiveType.UInt16,
+        ["devtype-id"] = PrimitiveType.UInt32,
+        ["cluster-id"] = PrimitiveType.UInt32,
+        ["attrib-id"] = PrimitiveType.UInt32,
+        ["field-id"] = PrimitiveType.UInt32,
+        ["event-id"] = PrimitiveType.UInt32,
+        ["command-id"] = PrimitiveType.UInt32,
+        ["data-ver"] = PrimitiveType.UInt32,
+        ["trans-id"] = PrimitiveType.UInt32,
+        ["event-no"] = PrimitiveType.UInt64,
+        ["entry-idx"] = PrimitiveType.UInt16,
+        ["namespace"] = PrimitiveType.UInt8,
+        ["tag"] = PrimitiveType.UInt8,
+        ["hwadr"] = PrimitiveType.Bytes,
+        ["ipadr"] = PrimitiveType.Bytes,
+        ["ipv4adr"] = PrimitiveType.Bytes,
+        ["ipv6adr"] = PrimitiveType.Bytes,
+        ["ipv6pre"] = PrimitiveType.Bytes
+    };
+
+    // The C# type, the expression that reads a MatterValue {0} and the statement that writes a value {0}.
+    private static readonly Dictionary<PrimitiveType, (string TypeName, string Read, string Write)> Mappings = new()
+    {
+        [PrimitiveType.Boolean] = ("bool", "{0}.GetBoolean()", "writer.WriteBoolean({0});"),
+        [PrimitiveType.UInt8] = ("byte", "{0}.GetByte()", "writer.WriteUInt64({0});"),
+        [PrimitiveType.UInt16] = ("ushort", "{0}.GetUInt16()", "writer.WriteUInt64({0});"),
+        [PrimitiveType.UInt32] = ("uint", "{0}.GetUInt32()", "writer.WriteUInt64({0});"),
+        [PrimitiveType.UInt64] = ("ulong", "{0}.GetUInt64()", "writer.WriteUInt64({0});"),
+        [PrimitiveType.Int8] = ("sbyte", "{0}.GetSByte()", "writer.WriteInt64({0});"),
+        [PrimitiveType.Int16] = ("short", "{0}.GetInt16()", "writer.WriteInt64({0});"),
+        [PrimitiveType.Int32] = ("int", "{0}.GetInt32()", "writer.WriteInt64({0});"),
+        [PrimitiveType.Int64] = ("long", "{0}.GetInt64()", "writer.WriteInt64({0});"),
+        [PrimitiveType.Single] = ("float", "{0}.GetSingle()", "writer.WriteDouble({0});"),
+        [PrimitiveType.Double] = ("double", "{0}.GetDouble()", "writer.WriteDouble({0});"),
+        [PrimitiveType.String] = ("string", "{0}.GetString()", "writer.WriteString({0});"),
+        [PrimitiveType.Bytes] = ("byte[]", "{0}.GetBytes()", "writer.WriteBytes({0});"),
+        [PrimitiveType.EpochSeconds] = ("DateTimeOffset", "{0}.GetEpochSeconds()", "writer.WriteInt64(MatterTime.ToEpochSeconds({0}));"),
+        [PrimitiveType.EpochMicroseconds] = ("DateTimeOffset", "{0}.GetEpochMicroseconds()", "writer.WriteInt64(MatterTime.ToEpochMicroseconds({0}));"),
+        [PrimitiveType.PosixMilliseconds] = ("DateTimeOffset", "{0}.GetPosixMilliseconds()", "writer.WriteInt64({0}.ToUnixTimeMilliseconds());")
+    };
+
+    /// <summary>Gets the primitive of a base data type name, or <see cref="PrimitiveType.None"/> for any other name.</summary>
+    public static PrimitiveType GetPrimitive(string typeName) => Primitives.GetValueOrDefault(typeName);
+
+    /// <summary>Gets the C# type of a reference, qualified with its owner when it is declared outside <paramref name="currentClass"/>.</summary>
+    public static string GetTypeName(TypeReference type, string currentClass) => type.Kind switch
+    {
+        TypeKind.Primitive => Mappings[type.Primitive].TypeName,
+        TypeKind.List => $"IReadOnlyList<{GetTypeName(type.EntryType!, currentClass)}>",
+        _ => type.Owner == currentClass ? type.Name : $"{type.Owner}.{type.Name}"
+    };
+
+    /// <summary>Gets the C# type of a value, nullable when the value can be null or absent.</summary>
+    public static string GetValueTypeName(TypeReference type, bool isNullable, string currentClass)
+        => isNullable ? GetTypeName(type, currentClass) + "?" : GetTypeName(type, currentClass);
+
+    /// <summary>Gets an expression that reads a non-null value of <paramref name="type"/> from the <c>MatterValue</c> expression <paramref name="value"/>.</summary>
+    public static string GetReadExpression(TypeReference type, string value, string currentClass) => type.Kind switch
+    {
+        TypeKind.Primitive => string.Format(CultureInfo.InvariantCulture, Mappings[type.Primitive].Read, value),
+        TypeKind.Enum => $"({GetTypeName(type, currentClass)}){value}.GetInt32()",
+        TypeKind.Bitmap => $"({GetTypeName(type, currentClass)}){value}.GetUInt64()",
+        TypeKind.Struct => $"{GetTypeName(type, currentClass)}.Read({value})",
+        _ when type.EntryType!.Kind == TypeKind.Struct => $"{value}.GetList({GetTypeName(type.EntryType, currentClass)}.Read)",
+        _ => $"{value}.GetList(static item => {GetReadExpression(type.EntryType, "item", currentClass)})"
+    };
+
+    /// <summary>Gets the statements that write the non-null value expression <paramref name="value"/> to <c>writer</c>.</summary>
+    public static IReadOnlyList<string> GetWriteStatements(TypeReference type, string value, string currentClass)
+    {
+        switch (type.Kind)
+        {
+            case TypeKind.Primitive:
+                return [string.Format(CultureInfo.InvariantCulture, Mappings[type.Primitive].Write, value)];
+
+            case TypeKind.Enum:
+            case TypeKind.Bitmap:
+                return [$"writer.WriteUInt64((ulong){value});"];
+
+            case TypeKind.Struct:
+                return [$"{value}.Write(writer);"];
+
+            default:
+                var entryType = type.EntryType!;
+                if (entryType.Kind == TypeKind.Struct)
+                {
+                    return [$"MatterFields.WriteList(writer, {value});"];
+                }
+
+                // A list entry is never a list, so the loop variable cannot be shadowed.
+                var entryStatements = GetWriteStatements(entryType, $"{value}[index]", currentClass).Select(statement => "    " + statement);
+                return ["writer.WriteStartList();", $"for (var index = 0; index < {value}.Count; index++)", "{", .. entryStatements, "}", "writer.WriteEndList();"];
+        }
+    }
+}

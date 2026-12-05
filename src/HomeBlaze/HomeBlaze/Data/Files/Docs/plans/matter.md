@@ -21,7 +21,7 @@ The controller ships in four pull requests:
 | Pull request | Content |
 |---|---|
 | 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, the library README |
-| 2. Code generator | `Namotion.Matter.Generator`, the vendored data model and the generated protocol types |
+| 2. Code generator | `Namotion.Matter.Generator`, the vendored export of the matter.js model and the generated protocol types |
 | 3. Device library | `Namotion.Devices.Matter` with its subject generator, `Namotion.Devices.Matter.HomeBlaze`, tests, the `IsDiagnostic` state option, the `matter` compose profile and `Docs/devices/Matter.md` |
 | 4. Thread | The `thread` compose profile, `ThreadBorderRouterUrl`, Thread network creation and dataset sync, and the Thread part of the documentation |
 
@@ -38,7 +38,7 @@ The controller ships in four pull requests:
 | Project | Location | Content | Depends on |
 |---|---|---|---|
 | `Namotion.Matter` | `src/HomeBlaze/` | Public protocol API, generated protocol types, matterjs-server backend | nothing of this repository |
-| `Namotion.Matter.Generator` | `src/HomeBlaze/` | Console tool and data model parser generating the protocol types from the vendored data model XML; output is checked in | |
+| `Namotion.Matter.Generator` | `src/HomeBlaze/` | Console tool and data model loader generating the protocol types from the vendored export of the matter.js model; output is checked in | |
 | `Namotion.Matter.Tests` | `src/HomeBlaze/` | Protocol, value decoding and generator tests | |
 | `Namotion.Devices.Matter` | `src/HomeBlaze/` | Controller, node and device subjects, generated cluster subjects, HomeBlaze interface mapping | `Namotion.Matter`, `HomeBlaze.Abstractions` |
 | `Namotion.Devices.Matter.Generator` | `src/HomeBlaze/` | Console tool generating the cluster subjects with the parser of `Namotion.Matter.Generator`; output is checked in | `Namotion.Matter.Generator` |
@@ -87,15 +87,15 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 
 ## Code Generation
 
-**Source.** connectedhomeip's `data_model/1.6/` XML (128 clusters, 93 device types, extracted from the specification), vendored in `Namotion.Matter.Generator` with its Apache-2.0 LICENSE and a NOTICE. A new specification version means replacing the folder and regenerating.
+**Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [the generator README](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md).
 
 **Tools.** Both generators are run manually and their output is checked in, following `Namotion.Devices.SunSpec.Generator`. An `overrides.json` holds naming fixes, exclusions (camera and WebRTC clusters at first) and the operation lists described under Operations.
 
 **Output of `Namotion.Matter.Generator` into `Namotion.Matter`:**
 
-- One static class per cluster (`OnOff`, `LevelControl`, ...) with `Id`, attribute, command and event IDs, a `[Flags] Feature` enum, enums, bitmaps, structs, command payload records and event payload records.
-- `DeviceTypes` with the device type IDs and names.
-- Wire names: command, field and event names are converted to the matter.js names (`MoveToLevelWithOnOff` becomes `moveToLevelWithOnOff`). This rule lives only in the generator, and an integration test checks it against the server.
+- One static class per cluster (`OnOff`, `LevelControl`, ...) with `Id`, attribute, command and event IDs, a `[Flags] Feature` enum, enums, bitmaps, structs, command payload classes and event payload classes (sealed classes rather than records, see the design document).
+- `DeviceTypes` with the device type IDs.
+- Wire names: command, field and event names are the matter.js property names (`moveToLevelWithOnOff`), taken from the model, and an integration test checks them against the server.
 
 **Output of `Namotion.Devices.Matter.Generator` into `Namotion.Devices.Matter`:**
 
@@ -251,7 +251,7 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 
 **Unit tests** (default run):
 
-- `Namotion.Matter.Tests`: the WebSocket protocol against an in-memory fake server (request matching, timeouts, ordered delivery of a snapshot followed by buffered events, error mapping including rejected write statuses, schema check in both directions, node IDs up to the largest operational node ID (group node IDs are rejected), the Unix socket connect path), `MatterValue` decoding for every generated type shape (integers, nullables, enums, bitmaps, structs, lists, octet strings), and generator tests from XML snippets to C# including the wire naming rule.
+- `Namotion.Matter.Tests`: the WebSocket protocol against an in-memory fake server (request matching, timeouts, ordered delivery of a snapshot followed by buffered events, error mapping including rejected write statuses, schema check in both directions, node IDs up to the largest operational node ID (group node IDs are rejected), the Unix socket connect path), `MatterValue` decoding for every generated type shape (integers, nullables, enums, bitmaps, structs, lists, octet strings), and generator tests from model snippets to C#, including the version pin between the vendored model and the integration tests.
 - `Namotion.Devices.Matter.Tests`: replayed server messages through the fake server: reconciliation in place, the endpoint tree rules (Aggregator, bridged multi-sensor with parts, a bridged Aggregator, composed power strip, the matterjs-server bridge fixture, a Hue Bridge fixture from a recorded dump, a dump without `endpoint_parents`), device class selection, every row of the conversion and button tables, readings becoming `null` and coming back on availability changes, event timestamps by type, `device_command` payloads, the operation deny and confirm lists, and the subject generator.
 - Unit tests of the Thread setup run against a fake border router (dataset returned, 204 followed by network creation, unreachable) and a fake server (dataset sent when missing or different, not sent when equal).
 
@@ -262,7 +262,7 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 ## Documentation
 
 - `src/HomeBlaze/Namotion.Matter/README.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
-- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting.
+- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the diagnostic flag, the endpoint tree rules, generated operations with deny and confirm lists, automatic Thread setup), while library decisions live in the READMEs of `Namotion.Matter` and `Namotion.Matter.Generator`.
 - `building-subjects.md`: a sentence on diagnostic duplicates of device values (pull request 3).
 - `Data/Files/Devices/Matter.json`: a sample controller configuration.
 
