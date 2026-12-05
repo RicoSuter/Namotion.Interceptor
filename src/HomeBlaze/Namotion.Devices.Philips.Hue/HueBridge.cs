@@ -66,7 +66,15 @@ public partial class HueBridge : BackgroundService,
     /// </summary>
     public const int MaximumIntervalSeconds = 3600;
 
+    private const string InvalidHostAddressMessage =
+        "Enter an IP address or host name, optionally with a port, without https://. An IPv6 address needs brackets.";
+
+    private static readonly TimeSpan HostAddressTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ILogger<HueBridge> _logger;
+    private readonly Func<HttpMessageHandler> _createIdentityHandler;
+    private readonly Func<IReadOnlyList<IBridgeLocator>> _createLocators;
+    private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
     private readonly Lock _clientLock = new();
 
@@ -81,6 +89,14 @@ public partial class HueBridge : BackgroundService,
 
     [Configuration]
     public partial string? BridgeId { get; set; }
+
+    /// <summary>
+    /// The IP address or host name of the bridge, optionally with a port (443 by default), or null to always search
+    /// for the bridge. An IPv6 address is enclosed in brackets. Each connection attempt tries it before the search
+    /// and uses it only when the device there reports the <see cref="BridgeId"/>.
+    /// </summary>
+    [Configuration]
+    public partial string? HostAddress { get; set; }
 
     [Configuration(IsSecret = true)]
     public partial string? AppKey { get; set; }
@@ -145,8 +161,30 @@ public partial class HueBridge : BackgroundService,
         IsConnected ? Power + Lights.Values.Sum(light => light.Power ?? 0m) : null;
 
     public HueBridge(ILogger<HueBridge> logger)
+        : this(
+            logger,
+            HueBridgeIdentity.CreateHandler,
+            () =>
+            [
+                new HttpBridgeLocator(),
+                new MdnsBridgeLocator(),
+                new SsdpBridgeLocator(),
+                new LocalNetworkScanBridgeLocator()
+            ],
+            TimeProvider.System)
+    {
+    }
+
+    internal HueBridge(
+        ILogger<HueBridge> logger,
+        Func<HttpMessageHandler> createIdentityHandler,
+        Func<IReadOnlyList<IBridgeLocator>> createLocators,
+        TimeProvider timeProvider)
     {
         _logger = logger;
+        _createIdentityHandler = createIdentityHandler;
+        _createLocators = createLocators;
+        _timeProvider = timeProvider;
 
         // The event stream carries state changes; this poll only reconciles the device set, so it is
         // deliberately slow.
@@ -382,20 +420,17 @@ public partial class HueBridge : BackgroundService,
     }
 
     /// <summary>
-    /// Finds the configured bridge, keeping a failure local to the locator that caused it: the SDK's
-    /// aggregate helpers let one locator's exception abandon the whole discovery.
+    /// Finds the configured bridge, first at the <see cref="HostAddress"/>, keeping a failure local to the
+    /// locator that caused it: the SDK's aggregate helpers let one locator's exception abandon the whole discovery.
     /// </summary>
-    private async Task<LocatedBridge?> DiscoverBridgeAsync(CancellationToken cancellationToken)
+    internal async Task<LocatedBridge?> DiscoverBridgeAsync(CancellationToken cancellationToken)
     {
-        IBridgeLocator[] locators =
-        [
-            new HttpBridgeLocator(),
-            new MdnsBridgeLocator(),
-            new SsdpBridgeLocator(),
-            new LocalNetworkScanBridgeLocator()
-        ];
+        if (await LocateAtHostAddressAsync(cancellationToken) is { } bridgeAtHostAddress)
+        {
+            return bridgeAtHostAddress;
+        }
 
-        foreach (var locator in locators)
+        foreach (var locator in _createLocators())
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -431,6 +466,63 @@ public partial class HueBridge : BackgroundService,
 
         return null;
     }
+
+    /// <summary>
+    /// Gets the bridge at the <see cref="HostAddress"/>, or null when none is configured or the device there
+    /// does not report the configured <see cref="BridgeId"/>.
+    /// </summary>
+    private async Task<LocatedBridge?> LocateAtHostAddressAsync(CancellationToken cancellationToken)
+    {
+        var hostAddress = HostAddress?.Trim();
+        if (string.IsNullOrEmpty(hostAddress))
+        {
+            return null;
+        }
+
+        if (HueBridgeIdentity.TryCreateBaseAddress(hostAddress) is not { } baseAddress)
+        {
+            _logger.LogWarning(
+                "The Hue host address {HostAddress} is invalid, searching for the bridge. {Reason}",
+                hostAddress, InvalidHostAddressMessage);
+            return null;
+        }
+
+        using var timeoutCancellation = new CancellationTokenSource(HostAddressTimeout, _timeProvider);
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, timeoutCancellation.Token);
+
+        string reportedBridgeId;
+        try
+        {
+            reportedBridgeId = await HueBridgeIdentity.ReadBridgeIdAsync(
+                _createIdentityHandler(), baseAddress, requestCancellation.Token);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                exception, "No Hue bridge answered at the host address {HostAddress}, searching for the bridge.", hostAddress);
+            return null;
+        }
+
+        var bridgeId = BridgeId;
+        if (!string.Equals(reportedBridgeId, bridgeId, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning(
+                "The Hue bridge at the host address {HostAddress} is {ReportedBridgeId} and not {BridgeId}, searching for the bridge.",
+                hostAddress, reportedBridgeId, bridgeId);
+            return null;
+        }
+
+        return new LocatedBridge(reportedBridgeId, hostAddress, null);
+    }
+
+    /// <summary>
+    /// Gets why <paramref name="hostAddress"/> is no valid <see cref="HostAddress"/>, or null when it is valid or blank.
+    /// </summary>
+    public static string? ValidateHostAddress(string? hostAddress) =>
+        string.IsNullOrWhiteSpace(hostAddress) || HueBridgeIdentity.TryCreateBaseAddress(hostAddress.Trim()) is not null
+            ? null
+            : InvalidHostAddressMessage;
 
     private async Task RunEventStreamAsync(LocalHueApi client, CancellationToken cancellationToken)
     {
@@ -705,9 +797,7 @@ public partial class HueBridge : BackgroundService,
                     var button = buttonDevice?.Buttons.SingleOrDefault(existingButton => existingButton.ResourceId == data.Id);
                     if (button is not null)
                     {
-                        button.ButtonResource = Merge(button.ButtonResource, data);
-                        button.LastUpdated = DateTimeOffset.Now;
-                        button.RefreshButtonState();
+                        button.ApplyEventStreamUpdate(current => Merge(current, data));
                     }
                 }
                 else if (data.Type == "light")

@@ -8,13 +8,6 @@ namespace HomeBlaze.Abstractions.Attributes
         public ConfigurationAttribute() { }
         public bool IsSecret { get; set; }
     }
-    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method, Inherited=true)]
-    public sealed class ExcludeFromAttribute : System.Attribute
-    {
-        public ExcludeFromAttribute(HomeBlaze.Abstractions.Attributes.ExclusionTarget targets) { }
-        public HomeBlaze.Abstractions.Attributes.ExclusionTarget Targets { get; }
-        public static bool IsExcluded(System.Type type, HomeBlaze.Abstractions.Attributes.ExclusionTarget target) { }
-    }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class ExcludeFromCreationAttribute : System.Attribute
     {
@@ -24,18 +17,6 @@ namespace HomeBlaze.Abstractions.Attributes
     public sealed class ExcludeFromExpressionsAttribute : System.Attribute
     {
         public ExcludeFromExpressionsAttribute() { }
-    }
-    public static class ExcludeFromExtensions
-    {
-        public static bool IsExcludedFrom(this Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.Attributes.ExclusionTarget target) { }
-    }
-    [System.Flags]
-    public enum ExclusionTarget
-    {
-        None = 0,
-        UserInterface = 1,
-        Agents = 2,
-        All = -1,
     }
     [System.AttributeUsage(System.AttributeTargets.Parameter)]
     public sealed class FromServicesAttribute : System.Attribute
@@ -58,6 +39,7 @@ namespace HomeBlaze.Abstractions.Attributes
         public OperationAttribute() { }
         public HomeBlaze.Abstractions.Attributes.OperationPurpose Purpose { get; set; }
         public bool RequiresConfirmation { get; set; }
+        public bool RequiresUserInterface { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Parameter, Inherited=true)]
     public class OperationParameterAttribute : System.Attribute
@@ -152,6 +134,8 @@ namespace HomeBlaze.Abstractions.Attributes
         DecibelMilliwatt = 37,
         KilometerPerHour = 38,
         Bar = 39,
+        PartsPerMillion = 40,
+        MicrogramPerCubicMeter = 41,
     }
     [System.AttributeUsage(System.AttributeTargets.Interface)]
     public class SubjectAbstractionAttribute : System.Attribute
@@ -326,6 +310,20 @@ namespace HomeBlaze.Abstractions.Devices
     [System.ComponentModel.Description("Hub device that manages child devices (bridges, controllers).")]
     public interface IHubDevice { }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Opens and closes the window in which a hub accepts new devices.")]
+    public interface IPairingController
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=190)]
+        [System.ComponentModel.Category("Pairing")]
+        bool? IsPairing { get; }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Opens the window in which the hub accepts new devices.", Icon="Add", Position=1, Title="Start Pairing")]
+        [System.ComponentModel.Category("Pairing")]
+        System.Threading.Tasks.Task StartPairingAsync(System.TimeSpan? duration, System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Closes the window in which the hub accepts new devices.", Icon="Stop", Position=2, Title="Stop Pairing")]
+        [System.ComponentModel.Category("Pairing")]
+        System.Threading.Tasks.Task StopPairingAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Power relay that controls electrical power via switching.")]
     public interface IPowerRelay : HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState { }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
@@ -362,11 +360,14 @@ namespace HomeBlaze.Abstractions.Devices
 namespace HomeBlaze.Abstractions.Devices.Energy
 {
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports battery level as a percentage.")]
+    [System.ComponentModel.Description("Reports battery level as a percentage and whether the battery is low.")]
     public interface IBatteryState
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=340, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? BatteryLevel { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=344)]
+        [Namotion.Interceptor.Attributes.Derived]
+        bool? IsBatteryLow { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports whether a charging cable is plugged in, whether it charges and with which" +
@@ -757,6 +758,7 @@ namespace HomeBlaze.Abstractions.Inputs
         public ButtonEvent() { }
         public required HomeBlaze.Abstractions.Inputs.IButtonDevice Button { get; init; }
         public required HomeBlaze.Abstractions.Inputs.ButtonState ButtonState { get; init; }
+        public int PressCount { get; init; }
     }
     public enum ButtonState
     {
@@ -804,6 +806,13 @@ namespace HomeBlaze.Abstractions.Inputs
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=150)]
         HomeBlaze.Abstractions.Inputs.ButtonState? ButtonState { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports button presses with the number of presses in a quick sequence.")]
+    public interface IMultiPressButtonDevice : HomeBlaze.Abstractions.Inputs.IButtonDevice
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=151)]
+        int? PressCount { get; }
     }
 }
 namespace HomeBlaze.Abstractions.Media
@@ -983,18 +992,18 @@ namespace HomeBlaze.Abstractions.Metadata
         public MethodMetadata(Namotion.Interceptor.IInterceptorSubject subject, System.Reflection.MethodInfo method) { }
         public string? Category { get; init; }
         public string? Description { get; init; }
-        public HomeBlaze.Abstractions.Attributes.ExclusionTarget ExcludedFrom { get; init; }
         public string? Icon { get; init; }
+        public bool IsBrowsable { get; init; }
         public HomeBlaze.Abstractions.Metadata.MethodKind Kind { get; init; }
         public HomeBlaze.Abstractions.Metadata.MethodParameter[] Parameters { get; init; }
         public int Position { get; init; }
         public string PropertyName { get; init; }
         public HomeBlaze.Abstractions.Attributes.OperationPurpose Purpose { get; init; }
         public bool RequiresConfirmation { get; init; }
+        public bool RequiresUserInterface { get; init; }
         public System.Type? ResultType { get; init; }
         public string Title { get; init; }
         public System.Threading.Tasks.Task<object?> InvokeAsync(object?[]? parameters, System.IServiceProvider? serviceProvider, System.Threading.CancellationToken cancellationToken) { }
-        public bool IsExcludedFrom(HomeBlaze.Abstractions.Attributes.ExclusionTarget target) { }
     }
     public class MethodParameter
     {
@@ -1113,6 +1122,20 @@ namespace HomeBlaze.Abstractions.Sensors
         HomeBlaze.Abstractions.Common.Image? CurrentImage { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the carbon dioxide concentration in parts per million.")]
+    public interface ICarbonDioxideSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=280, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.PartsPerMillion)]
+        decimal? CarbonDioxide { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports whether carbon monoxide is detected.")]
+    public interface ICarbonMonoxideSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=181)]
+        bool? IsCarbonMonoxideDetected { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports door state (open, closed, partially open).")]
     public interface IDoorSensor
     {
@@ -1160,6 +1183,14 @@ namespace HomeBlaze.Abstractions.Sensors
         decimal? Illuminance { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the concentration of fine particulate matter (PM2.5) in micrograms per cu" +
+        "bic meter.")]
+    public interface IPm25Sensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=285, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MicrogramPerCubicMeter)]
+        decimal? Pm25 { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Measures power and energy flowing through an external circuit in both directions.")]
     public interface IPowerMeter
     {
@@ -1198,11 +1229,25 @@ namespace HomeBlaze.Abstractions.Sensors
         decimal? TotalRain { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports whether smoke is detected.")]
+    public interface ISmokeSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=180)]
+        bool? IsSmokeDetected { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports soil moisture level as a percentage.")]
     public interface ISoilSensor
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=260, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? SoilMoisture { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports whether the device detects tampering.")]
+    public interface ITamperSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=295)]
+        bool? IsTampered { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports temperature in degrees Celsius.")]
@@ -1227,6 +1272,13 @@ namespace HomeBlaze.Abstractions.Sensors
     {
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.UvIndex)]
         decimal? UvIndex { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports whether a water leak is detected.")]
+    public interface IWaterLeakSensor
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=290)]
+        bool? IsLeakDetected { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports wind speed, gust, and direction.")]

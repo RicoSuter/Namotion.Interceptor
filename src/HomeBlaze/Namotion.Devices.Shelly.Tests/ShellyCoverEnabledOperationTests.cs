@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Devices.Covers;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -86,10 +87,5 @@ public class ShellyCoverEnabledOperationTests
         Assert.False(cover.Open_IsEnabled);
         Assert.False(cover.Close_IsEnabled);
         Assert.False(cover.Stop_IsEnabled);
-    }
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

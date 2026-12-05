@@ -32,7 +32,15 @@
         <ProjectReference Include="..\Namotion.Devices.Ecowitt.HomeBlaze\Namotion.Devices.Ecowitt.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Philips.Hue\Namotion.Devices.Philips.Hue.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Philips.Hue.HomeBlaze\Namotion.Devices.Philips.Hue.HomeBlaze.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.ZWave\Namotion.Devices.ZWave.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.ZWave.HomeBlaze\Namotion.Devices.ZWave.HomeBlaze.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI\HomeBlaze.AI.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.ClaudeCli\HomeBlaze.AI.ClaudeCli.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.ClaudeCli.Blazor\HomeBlaze.AI.ClaudeCli.Blazor.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.Anthropic\HomeBlaze.AI.Anthropic.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.Anthropic.Blazor\HomeBlaze.AI.Anthropic.Blazor.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.OpenAi\HomeBlaze.AI.OpenAi.csproj" />
+        <ProjectReference Include="..\HomeBlaze.AI.OpenAi.Blazor\HomeBlaze.AI.OpenAi.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI.Blazor\HomeBlaze.AI.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation\HomeBlaze.Automation.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation.Blazor\HomeBlaze.Automation.Blazor.csproj" />

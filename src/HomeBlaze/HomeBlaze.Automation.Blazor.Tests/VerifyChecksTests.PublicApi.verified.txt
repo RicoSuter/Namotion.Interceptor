@@ -54,7 +54,6 @@ namespace HomeBlaze.Automation.Blazor
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
         public void Dispose() { }
         protected override void OnAfterRender(bool firstRender) { }
-        protected override void OnParametersSet() { }
     }
     public class AutomationRunsTab : Microsoft.AspNetCore.Components.ComponentBase
     {
