@@ -20,7 +20,7 @@ The controller ships in four pull requests:
 
 | Pull request | Content |
 |---|---|
-| 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, `docs/matter.md` |
+| 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, the library README |
 | 2. Code generator | `Namotion.Matter.Generator`, the vendored export of the matter.js model and the generated protocol types |
 | 3a. Device library | `Namotion.Devices.Matter` with its subject generator, tests, the `matter` compose profile, the optional Aspire container and `Docs/devices/Matter.md` |
 | 3b. Device user interface | `Namotion.Devices.Matter.HomeBlaze` with the controller widget, edit component and page (nodes, raw cluster values, Add device, credentials) |
@@ -38,15 +38,15 @@ The controller ships in four pull requests:
 
 | Project | Location | Content | Depends on |
 |---|---|---|---|
-| `Namotion.Matter` | `src/` | Public protocol API, generated protocol types, matterjs-server backend | nothing of this repository |
-| `Namotion.Matter.Generator` | `src/` | Console tool and data model loader generating the protocol types from the vendored export of the matter.js model; output is checked in | |
-| `Namotion.Matter.Tests` | `src/` | Protocol, value decoding and generator tests | |
+| `Namotion.Matter` | `src/HomeBlaze/` | Public protocol API, generated protocol types, matterjs-server backend | nothing of this repository |
+| `Namotion.Matter.Generator` | `src/HomeBlaze/` | Console tool and data model loader generating the protocol types from the vendored export of the matter.js model; output is checked in | |
+| `Namotion.Matter.Tests` | `src/HomeBlaze/` | Protocol, value decoding and generator tests | |
 | `Namotion.Devices.Matter` | `src/HomeBlaze/` | Controller, node and device subjects, generated cluster subjects, HomeBlaze interface mapping | `Namotion.Matter`, `HomeBlaze.Abstractions` |
 | `Namotion.Devices.Matter.Generator` | `src/HomeBlaze/` | Console tool generating the cluster subjects with the parser of `Namotion.Matter.Generator`; output is checked in | `Namotion.Matter.Generator` |
 | `Namotion.Devices.Matter.HomeBlaze` | `src/HomeBlaze/` | Widget, Edit and Page components | `Namotion.Devices.Matter`, `HomeBlaze.Components.Abstractions` |
 | `Namotion.Devices.Matter.Tests` | `src/HomeBlaze/` | Reconciliation, mapping, command, event and subject generator tests | |
 
-The cluster subjects carry HomeBlaze attributes (`[State]`, `[Operation]`), so their generator lives in `src/HomeBlaze`: code outside `src/HomeBlaze` never references HomeBlaze.
+The cluster subjects carry HomeBlaze attributes (`[State]`, `[Operation]`), so they come from their own generator, `Namotion.Devices.Matter.Generator`. `Namotion.Matter` and its generator and tests live in `src/HomeBlaze` beside the device library, like the Z-Wave library, but use no HomeBlaze types.
 
 All projects reference `SonarAnalyzer.CSharp`, are added to `src/Namotion.Interceptor.slnx`, and the subject and UI assemblies are referenced in `HomeBlaze.csproj` and registered in `Program.cs`.
 
@@ -88,7 +88,7 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 
 ## Code Generation
 
-**Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [Matter Code Generation](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/design/matter-code-generation.md).
+**Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [the generator README](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md).
 
 **Tools.** Both generators are run manually and their output is checked in, following `Namotion.Devices.SunSpec.Generator`. An `overrides.json` holds naming fixes, exclusions (camera and WebRTC clusters at first); the operation lists live in `operations.json` of `Namotion.Devices.Matter.Generator`.
 
@@ -237,8 +237,8 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 
 ## Documentation
 
-- `docs/matter.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
-- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the deferred diagnostic option, the endpoint tree rules, generated operations with deny and confirm lists, clusters keyed by ID, no discovery, and from pull request 4 automatic Thread setup), while library decisions live in `docs/design/`.
+- `src/HomeBlaze/Namotion.Matter/README.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
+- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the deferred diagnostic option, the endpoint tree rules, generated operations with deny and confirm lists, clusters keyed by ID, no discovery, and from pull request 4 automatic Thread setup), while library decisions live in the READMEs of `Namotion.Matter` and `Namotion.Matter.Generator`.
 - `building-subjects.md`: a sentence that allows a device library to keep a protocol's raw values as tracked properties without `[State]` (pull request 3).
 - `Data/Files/Devices/Matter.json`: a sample controller configuration.
 

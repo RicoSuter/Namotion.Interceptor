@@ -8,7 +8,7 @@ public class GeneratedCodeTests
     public void WhenRegenerating_ThenCheckedInFilesAreUpToDate()
     {
         // Arrange
-        var directory = Path.Combine(GeneratedFiles.SourceDirectory, "Namotion.Matter", "Clusters");
+        var directory = Path.Combine(GeneratedFiles.SourceDirectory, "HomeBlaze", "Namotion.Matter", "Clusters");
 
         // Act
         var outdated = GeneratedFiles.FindOutdated(directory, MatterCodeGenerator.Generate());
