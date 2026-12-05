@@ -1,4 +1,5 @@
 @* Read-only sections; the edit dialog changes them. On phones each label sits above its value. *@
+@using global::HomeBlaze.Services.Navigation
 @inject AuthorizationService AuthorizationService
 
 <div style="max-width: 56rem;" data-testid="agent-settings">
@@ -14,10 +15,6 @@
             @SettingRow("Effort", Agent.Effort?.ToString() ?? "default")
             @SettingRow("Background model", Agent.BackgroundModel ?? "same as model")
             @SettingRow("Background effort", Agent.BackgroundEffort?.ToString() ?? "same as effort")
-            @if (Agent is ClaudeCliAgent cliAgent)
-            {
-                @SettingRow("Fallback model", cliAgent.FallbackModel ?? "none")
-            }
         </MudGrid>
     </section>
 
@@ -86,25 +83,22 @@
     <section class="mb-5">
         <MudText Typo="Typo.subtitle1" Class="mb-1" Style="font-weight: 500;">Connection</MudText>
         <MudGrid Spacing="0">
-            @if (Agent is ClaudeCliAgent cliConnection)
-            {
-                @SettingRow("CLI path", cliConnection.CliPath)
-            }
-            @if (Agent is AnthropicAgent anthropicAgent)
-            {
-                @SettingRow("API key", string.IsNullOrWhiteSpace(anthropicAgent.ApiKey) ? "not set" : "set")
-            }
-            @if (Agent is OpenAiAgent openAiAgent)
-            {
-                @SettingRow("Endpoint", string.IsNullOrWhiteSpace(openAiAgent.Endpoint) ? "OpenAI" : openAiAgent.Endpoint)
-                @SettingRow("API", OpenAiApiLabels.Format(openAiAgent.Api))
-                @SettingRow("API key", string.IsNullOrWhiteSpace(openAiAgent.ApiKey) ? "not set" : "set")
-            }
-            @if (Agent is ChatClientAgentBase chatClientAgent)
-            {
-                @SettingRow("Max output tokens", chatClientAgent.MaxTokens.ToString())
-                @SettingRow("History token budget", chatClientAgent.HistoryTokenBudget > 0 ? chatClientAgent.HistoryTokenBudget.ToString() : "never summarize")
-            }
+            @SettingRow("Provider", @<text>
+                @{
+                    var (title, url) = GetProviderLink();
+                }
+                @if (url is not null)
+                {
+                    <MudLink Href="@url" Typo="Typo.body2" data-testid="agent-settings-provider-link">@(title ?? Agent.ProviderPath)</MudLink>
+                }
+                else
+                {
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" data-testid="agent-settings-provider-missing">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                        <span>@(string.IsNullOrWhiteSpace(Agent.ProviderPath) ? "not set" : $"{Agent.ProviderPath} (no provider at this path)")</span>
+                    </MudStack>
+                }
+            </text>)
         </MudGrid>
     </section>
 
@@ -113,7 +107,19 @@
 
 @code {
     [Parameter, EditorRequired]
-    public LlmAgentBase Agent { get; set; } = null!;
+    public LlmAgent Agent { get; set; } = null!;
+
+    // The title and browser page of the provider, both null when the path resolves to none.
+    private (string? Title, string? Url) GetProviderLink()
+    {
+        if (Agent.GetProvider() is not IInterceptorSubject provider)
+        {
+            return (null, null);
+        }
+
+        var routePath = ((IInterceptorSubject)Agent).Context.TryGetService<ISubjectPathResolver>()?.GetPath(provider, PathStyle.Route);
+        return ((provider as ITitleProvider)?.Title, routePath is null ? null : BrowserUrls.FromRoutePath(routePath));
+    }
 
     private static RenderFragment SettingRow(string label, string value) => SettingRow(label, @<text>@value</text>);
 

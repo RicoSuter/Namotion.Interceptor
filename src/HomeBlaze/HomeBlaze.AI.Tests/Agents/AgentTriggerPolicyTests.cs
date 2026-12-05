@@ -351,4 +351,34 @@ public class AgentTriggerPolicyTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             policy.Reconfigure(null, TimeSpan.FromDays(366), Start));
     }
+
+    [Fact]
+    public void WhenClearingTheConfigurationPause_ThenThePauseIsLiftedAndThePollScheduleIsKept()
+    {
+        // Arrange
+        var policy = new AgentTriggerPolicy(TimeSpan.FromMinutes(10), TimeSpan.Zero, Start);
+        policy.OnRunFailed(Start, AgentFailureKind.Configuration, retryAfter: null, "Set the API key of the provider.");
+
+        // Act
+        policy.ClearConfigurationPause(Start.AddMinutes(1));
+
+        // Assert
+        Assert.Null(policy.PauseReason);
+        Assert.Equal(Start.AddMinutes(10), policy.GetNextWakeTime(Start.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void WhenClearingTheConfigurationPauseDuringAUsageLimitPause_ThenTheUsageLimitPauseStays()
+    {
+        // Arrange
+        var policy = new AgentTriggerPolicy(TimeSpan.FromMinutes(10), TimeSpan.Zero, Start);
+        policy.OnRunFailed(Start, AgentFailureKind.UsageLimit, Start.AddHours(1), "Limit reached.");
+        policy.OnRunFailed(Start, AgentFailureKind.Configuration, retryAfter: null, "Set the API key of the provider.");
+
+        // Act
+        policy.ClearConfigurationPause(Start.AddMinutes(1));
+
+        // Assert
+        Assert.Equal("Limit reached.", policy.PauseReason);
+    }
 }

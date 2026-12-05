@@ -1,6 +1,5 @@
 using HomeBlaze.AI;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.ClaudeCli;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
 using HomeBlaze.Components;
@@ -169,10 +168,16 @@ typeProvider
     .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
-    .AddAssembly(typeof(ClaudeCliAgent).Assembly)                                           // HomeBlaze.AI
-    .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly)                            // HomeBlaze.AI.Blazor
-    .AddAssembly(typeof(HomeBlaze.Authorization.Role).Assembly)                             // HomeBlaze.Authorization
-    .AddAssembly(typeof(HomeBlaze.Authorization.Blazor.RoleSelector).Assembly);             // HomeBlaze.Authorization.Blazor
+    .AddAssembly(typeof(LlmAgent).Assembly)                                                     // HomeBlaze.AI
+    .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                     // HomeBlaze.AI.ClaudeCli
+    .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly) // HomeBlaze.AI.ClaudeCli.Blazor
+    .AddAssembly(typeof(HomeBlaze.AI.Anthropic.AnthropicProvider).Assembly)                     // HomeBlaze.AI.Anthropic
+    .AddAssembly(typeof(HomeBlaze.AI.Anthropic.Blazor.AnthropicProviderEditComponent).Assembly) // HomeBlaze.AI.Anthropic.Blazor
+    .AddAssembly(typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly)                           // HomeBlaze.AI.OpenAi
+    .AddAssembly(typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly)       // HomeBlaze.AI.OpenAi.Blazor
+    .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly)                                // HomeBlaze.AI.Blazor
+    .AddAssembly(typeof(HomeBlaze.Authorization.Role).Assembly)                                 // HomeBlaze.Authorization
+    .AddAssembly(typeof(HomeBlaze.Authorization.Blazor.RoleSelector).Assembly);                 // HomeBlaze.Authorization.Blazor
 
 // Register HomeBlaze.Plugins subject types
 typeProvider.AddAssembly(typeof(PluginManager).Assembly);

@@ -1,7 +1,7 @@
 {
-  "$type": "HomeBlaze.AI.Agents.ClaudeCli.ClaudeCliAgent",
+  "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Claude",
+  "providerPath": "/Services/ClaudeCli",
   "instructions": "You are the assistant of this home automation installation. Answer questions about its devices and values by looking them up with your tools. Be concise.",
-  "model": "sonnet",
   "backgroundModel": "sonnet"
 }
