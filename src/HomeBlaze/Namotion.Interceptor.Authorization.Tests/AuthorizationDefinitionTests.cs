@@ -146,26 +146,17 @@ public class AuthorizationDefinitionTests
         Assert.Equal("A rule of the system rules has no actions.", exception.Message);
     }
 
-    [Fact]
-    public void WhenAPrincipalRoleNameIsUnknown_ThenCompileThrows()
+    [Theory]
+    [InlineData("Writer", "Role 'Writer' is not defined.")]
+    [InlineData(" ", "A role name is empty.")]
+    public void WhenAPrincipalRoleNameIsUnknownOrEmpty_ThenCompileThrowsSayingWhy(string roleName, string expectedMessage)
     {
         // Arrange
         var definition = Define([Role("Reader", allow: [Rule(Read)])]);
 
         // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Writer"]));
-        Assert.Equal("Role 'Writer' is not defined.", exception.Message);
-    }
-
-    [Fact]
-    public void WhenAPrincipalRoleNameIsEmpty_ThenCompileThrows()
-    {
-        // Arrange
-        var definition = Define([Role("Reader", allow: [Rule(Read)])]);
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile([" "]));
-        Assert.Equal("A role name is empty.", exception.Message);
+        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile([roleName]));
+        Assert.Equal(expectedMessage, exception.Message);
     }
 
     [Fact]
