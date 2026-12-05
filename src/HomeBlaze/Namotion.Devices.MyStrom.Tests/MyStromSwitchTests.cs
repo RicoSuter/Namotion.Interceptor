@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using HomeBlaze.Abstractions;
@@ -12,8 +11,7 @@ public class MyStromSwitchTests
 {
     private static MyStromSwitch CreateSwitch()
     {
-        var httpClientFactory = new TestHttpClientFactory();
-        return new MyStromSwitch(httpClientFactory, NullLogger<MyStromSwitch>.Instance);
+        return new MyStromSwitch(NullLogger<MyStromSwitch>.Instance);
     }
 
     [Fact]
@@ -25,6 +23,7 @@ public class MyStromSwitchTests
         // Assert
         Assert.Equal(string.Empty, subject.Name);
         Assert.Null(subject.HostAddress);
+        Assert.Null(subject.ApiToken);
         Assert.True(subject.AllowTurnOff);
         Assert.Equal(TimeSpan.FromSeconds(15), subject.PollingInterval);
         Assert.Equal(TimeSpan.FromSeconds(30), subject.RetryInterval);
@@ -203,7 +202,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100, 101, 5, 6], versions: ["4.0.7", "4.0.14"]);
-        var subject = new MyStromSwitch(new FakeHttpClientFactory(device), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1)
@@ -228,7 +227,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100, 101, 102, 103], versions: ["4.0.7", "4.0.14"]);
-        var subject = new MyStromSwitch(new FakeHttpClientFactory(device), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1)
@@ -255,8 +254,15 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]);
-        var factory = new FakeHttpClientFactory(device);
-        var subject = new MyStromSwitch(factory, NullLogger<MyStromSwitch>.Instance)
+        var clients = new List<HttpClient>();
+        var subject = new MyStromSwitch(
+            () =>
+            {
+                var client = new HttpClient(device, disposeHandler: false);
+                clients.Add(client);
+                return client;
+            },
+            NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = "switch.test",
             PollRequestTimeout = TimeSpan.Zero
@@ -267,8 +273,8 @@ public class MyStromSwitchTests
         await subject.TurnOffAsync(CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, factory.Clients.Length);
-        Assert.All(factory.Clients, client => Assert.Equal(TimeSpan.FromSeconds(100), client.Timeout));
+        Assert.Equal(2, clients.Count);
+        Assert.All(clients, client => Assert.Equal(TimeSpan.FromSeconds(100), client.Timeout));
         Assert.Equal(true, subject.IsOn);
     }
 
@@ -277,7 +283,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2 };
-        var subject = new MyStromSwitch(new FakeHttpClientFactory(device), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1),
@@ -305,7 +311,7 @@ public class MyStromSwitchTests
     {
         // Arrange
         var device = new FakeDevice(uptimes: [100], versions: ["4.0.7"]) { HangReportRequestNumber = 2, HangInformationRequestNumber = 2 };
-        var subject = new MyStromSwitch(new FakeHttpClientFactory(device), NullLogger<MyStromSwitch>.Instance)
+        var subject = new MyStromSwitch(() => new HttpClient(device, disposeHandler: false), NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = "switch.test",
             PollingInterval = TimeSpan.FromMilliseconds(1),
@@ -325,25 +331,6 @@ public class MyStromSwitchTests
         finally
         {
             await subject.StopAsync(CancellationToken.None);
-        }
-    }
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
-    }
-
-    private sealed class FakeHttpClientFactory(FakeDevice device) : IHttpClientFactory
-    {
-        private readonly ConcurrentQueue<HttpClient> _clients = new();
-
-        public HttpClient[] Clients => _clients.ToArray();
-
-        public HttpClient CreateClient(string name)
-        {
-            var client = new HttpClient(device, disposeHandler: false);
-            _clients.Enqueue(client);
-            return client;
         }
     }
 
