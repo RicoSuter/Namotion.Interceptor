@@ -14,15 +14,7 @@ internal static class RoleClosure
                 throw new AuthorizationException("A role is null.");
             }
 
-            if (string.IsNullOrWhiteSpace(role.Name))
-            {
-                throw new AuthorizationException("A role has no name.");
-            }
-
-            if (SelectorText.IsInvalid(role.Name))
-            {
-                throw new AuthorizationException($"Role name '{role.Name}' has leading or trailing whitespace or an invisible character.");
-            }
+            SelectorText.ThrowIfInvalid(role.Name, "A role has no name.", "Role name '{0}' has leading or trailing whitespace or an invisible character.");
 
             if (!rolesByName.TryAdd(role.Name, role))
             {
@@ -48,18 +40,17 @@ internal static class RoleClosure
 
     private static CompiledRole Lookup(string? name, IReadOnlyDictionary<string, CompiledRole> rolesByName, List<string> path)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (path.Count == 0)
         {
-            throw new AuthorizationException(path.Count == 0
-                ? "A role name is empty."
-                : $"Role '{path[^1]}' includes a role with no name.");
+            SelectorText.ThrowIfInvalid(name, "A role name is empty.", "Role name '{0}' has leading or trailing whitespace or an invisible character.");
         }
-
-        if (SelectorText.IsInvalid(name))
+        else
         {
-            throw new AuthorizationException(path.Count == 0
-                ? $"Role name '{name}' has leading or trailing whitespace or an invisible character."
-                : $"Role '{path[^1]}' includes '{name}', which has leading or trailing whitespace or an invisible character.");
+            SelectorText.ThrowIfInvalid(
+                name,
+                "Role '{1}' includes a role with no name.",
+                "Role '{1}' includes '{0}', which has leading or trailing whitespace or an invisible character.",
+                owner: path[^1]);
         }
 
         if (!rolesByName.TryGetValue(name, out var role))

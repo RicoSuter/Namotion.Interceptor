@@ -28,15 +28,7 @@ internal static class PolicyCompiler
         var next = 2;
         foreach (var action in knownActions)
         {
-            if (string.IsNullOrWhiteSpace(action.Name))
-            {
-                throw new AuthorizationException("A known action has no name.");
-            }
-
-            if (SelectorText.IsInvalid(action.Name))
-            {
-                throw new AuthorizationException($"Known action '{action.Name}' has leading or trailing whitespace or an invisible character.");
-            }
+            SelectorText.ThrowIfInvalid(action.Name, "A known action has no name.", "Known action '{0}' has leading or trailing whitespace or an invisible character.");
 
             if (bits.ContainsKey(action.Name))
             {
@@ -199,18 +191,12 @@ internal static class PolicyCompiler
             return null;
         }
 
+        var owner = DescribeOwner(roleName);
+        var emptyMessageFormat = $"A rule of {{1}} has an empty {kind}.";
+        var invalidMessageFormat = $"A rule of {{1}} has the {kind} '{{0}}' with leading or trailing whitespace or an invisible character.";
         foreach (var value in values)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has an empty {kind}.");
-            }
-
-            if (SelectorText.IsInvalid(value))
-            {
-                throw new AuthorizationException(
-                    $"A rule of {DescribeOwner(roleName)} has the {kind} '{value}' with leading or trailing whitespace or an invisible character.");
-            }
+            SelectorText.ThrowIfInvalid(value, emptyMessageFormat, invalidMessageFormat, owner);
         }
 
         return [.. values];
