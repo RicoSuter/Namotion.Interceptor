@@ -274,7 +274,8 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
     /// <summary>
     /// Returns the content with each {{ path }} expression replaced by its current value. Secret configuration values
-    /// in the blocks are replaced by "***" as in <see cref="ReadRawContent"/>, and an expression of a secret value renders empty.
+    /// in the blocks are replaced by "***" as in <see cref="ReadRawContent"/>, and an expression of a secret value renders empty,
+    /// as does one of a property that <see cref="PropertyReadAccess"/> refuses on the current flow, without its source path.
     /// </summary>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute path of its
     /// property in parentheses, for example "21.5 (/Devices/Kitchen/Temperature)". Null is treated as false.</param>
@@ -295,6 +296,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Content", Description = "Replaces the whole markdown source of this file.", Icon = "EditNote")]
+    [PageText]
     public async Task ReplaceContentAsync(string content, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
@@ -328,6 +330,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="IOException">The secret store cannot be written. Nothing is written.</exception>
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Text", Description = "Replaces one exact, unique passage of the markdown source.", Icon = "FindReplace")]
+    [PageText]
     public async Task ReplaceTextAsync(string oldText, string newText, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();

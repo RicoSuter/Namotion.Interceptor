@@ -17,7 +17,7 @@ public static class MemberTags
     /// <summary>A method marked with <c>[Query]</c>.</summary>
     public const string Query = "query";
 
-    /// <summary>A method marked with <c>[Operation]</c>.</summary>
+    /// <summary>A method marked with <c>[Operation]</c>, unless it is marked <c>[PageText]</c>.</summary>
     public const string Operation = "operation";
 
     /// <summary>An operation that requires the confirmation of a person.</summary>
@@ -31,4 +31,9 @@ public static class MemberTags
 
     /// <summary>The metadata of a subject or, as an attribute, of a property.</summary>
     public const string Metadata = "metadata";
+
+    /// <summary>
+    /// An operation marked <c>[PageText]</c>, which rewrites the text of a page; it does not have <see cref="Operation"/>.
+    /// </summary>
+    public const string PageText = "page-text";
 }

@@ -185,7 +185,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var includingResult = _service.GetPolicy(["including"]);
 
         // Assert
-        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata.";
+        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, page-text.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         Assert.Same(AuthorizationPolicy.DenyAll, includingResult.Policy);
@@ -221,7 +221,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Null(result.Error);
         Assert.False(result.Policy.CanWrite(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync("The name 'reader' is reserved for a built-in role.", () => reserved.Status);
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName], _service.GetRoleNames());
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName], _service.GetRoleNames());
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var names = _service.GetRoleNames();
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
     }
 
     [Fact]

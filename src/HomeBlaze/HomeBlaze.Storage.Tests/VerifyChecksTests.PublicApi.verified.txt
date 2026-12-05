@@ -118,8 +118,10 @@ namespace HomeBlaze.Storage.Files
             "ecret configuration values in blocks are shown as ***", Icon="Description", Title="Read Raw Content")]
         public string? ReadRawContent() { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Replaces the whole markdown source of this file.", Icon="EditNote", Title="Replace Content")]
+        [HomeBlaze.Abstractions.Attributes.PageText]
         public System.Threading.Tasks.Task ReplaceContentAsync(string content, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Replaces one exact, unique passage of the markdown source.", Icon="FindReplace", Title="Replace Text")]
+        [HomeBlaze.Abstractions.Attributes.PageText]
         public System.Threading.Tasks.Task ReplaceTextAsync(string oldText, string newText, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Storage.Pages.MarkdownEditResult> ReplaceTextBlockAsync(HomeBlaze.Storage.Internal.HtmlSegment segment, string expectedText, string newText, System.Threading.CancellationToken cancellationToken) { }
         public string ResolveLink(string link) { }
@@ -209,6 +211,7 @@ namespace HomeBlaze.Storage
         public System.Threading.Tasks.Task<bool> WriteConfigurationAsync(Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
         public static string GetNoPropertyMessage(string propertyName) { }
         public static string GetNoSubjectMessage(string path) { }
+        public static string? GetOrderNamesError(System.Collections.Generic.IEnumerable<string> names, System.Collections.Generic.IEnumerable<string> children) { }
     }
     public static class MarkdownPageLayoutPermission
     {

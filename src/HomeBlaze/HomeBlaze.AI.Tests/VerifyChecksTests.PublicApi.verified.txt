@@ -110,7 +110,8 @@ namespace HomeBlaze.AI.Agents
     }
     public sealed class AgentServices
     {
-        public AgentServices(HomeBlaze.AI.Agents.IAgentToolSource toolSource, HomeBlaze.AI.Agents.AgentTurnTokenRegistry tokenRegistry, HomeBlaze.AI.Agents.IAgentEndpointAddress endpointAddress, System.TimeProvider timeProvider) { }
+        public AgentServices(HomeBlaze.AI.Agents.IAgentToolSource toolSource, HomeBlaze.AI.Agents.AgentTurnTokenRegistry tokenRegistry, HomeBlaze.AI.Agents.IAgentEndpointAddress endpointAddress, System.TimeProvider timeProvider, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
+        public HomeBlaze.Authorization.AuthorizationService AuthorizationService { get; }
         public HomeBlaze.AI.Agents.IAgentEndpointAddress EndpointAddress { get; }
         public System.TimeProvider TimeProvider { get; }
         public HomeBlaze.AI.Agents.AgentTurnTokenRegistry TokenRegistry { get; }
@@ -295,7 +296,7 @@ namespace HomeBlaze.AI.Agents
     }
     public interface IAgentToolSource
     {
-        System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly);
+        System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
     }
     public interface ILlmProvider
     {
@@ -357,6 +358,8 @@ namespace HomeBlaze.AI.Agents
         [HomeBlaze.Abstractions.Attributes.Configuration]
         [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.AI.Agents.ILlmProvider))]
         public string? ProviderPath { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.List<string> Roles { get; set; }
         [HomeBlaze.Abstractions.Attributes.State("Background Runs", Position=7)]
         public int RunCount { get; }
         [HomeBlaze.Abstractions.Attributes.State("Usage (7 days)", Position=9)]
@@ -399,6 +402,19 @@ namespace HomeBlaze.AI.Agents
 }
 namespace HomeBlaze.AI.Mcp
 {
+    public sealed class AllowAllMcpAccessPolicy : HomeBlaze.AI.Mcp.IMcpMetadataAccessPolicy, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
+    {
+        public static HomeBlaze.AI.Mcp.AllowAllMcpAccessPolicy Instance { get; }
+        public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+        public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
+    }
+    public sealed class AuthorizationMcpAccessPolicy : HomeBlaze.AI.Mcp.IMcpMetadataAccessPolicy, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
+    {
+        public AuthorizationMcpAccessPolicy(System.Func<Namotion.Interceptor.Authorization.AuthorizationPolicy> getPolicy) { }
+        public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; }
+        public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+        public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
+    }
     public class HomeBlazeMarkdownSearchToolProvider : Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider
     {
         public const string SearchMarkdownToolName = "search_markdown";
@@ -418,9 +434,18 @@ namespace HomeBlaze.AI.Mcp
         public const string InvokeQueryToolName = "invoke_query";
         public System.Collections.Generic.IEnumerable<Namotion.Interceptor.Mcp.McpToolInfo> GetTools() { }
     }
+    public interface IMcpMetadataAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
+    {
+        bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
+    }
     public static class McpToolProviderServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazeMcpToolProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Func<HomeBlaze.AI.McpToolProviderContext, Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider> create) { }
+    }
+    public class RulePathProvider : HomeBlaze.AI.Mcp.StateAttributePathProvider
+    {
+        public RulePathProvider() { }
+        public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
     public class StateAttributePathProvider : Namotion.Interceptor.Registry.Paths.PathProviderBase
     {
@@ -437,9 +462,9 @@ namespace HomeBlaze.AI
     }
     public readonly struct McpToolProviderContext : System.IEquatable<HomeBlaze.AI.McpToolProviderContext>
     {
-        public McpToolProviderContext(System.IServiceProvider Services, System.Func<Namotion.Interceptor.IInterceptorSubject> RootSubjectProvider, Namotion.Interceptor.Registry.Paths.PathProviderBase PathProvider, bool IsReadOnly) { }
+        public McpToolProviderContext(System.IServiceProvider Services, System.Func<Namotion.Interceptor.IInterceptorSubject> RootSubjectProvider, bool IsReadOnly, Namotion.Interceptor.Mcp.McpServerConfiguration Configuration) { }
+        public Namotion.Interceptor.Mcp.McpServerConfiguration Configuration { get; init; }
         public bool IsReadOnly { get; init; }
-        public Namotion.Interceptor.Registry.Paths.PathProviderBase PathProvider { get; init; }
         public System.Func<Namotion.Interceptor.IInterceptorSubject> RootSubjectProvider { get; init; }
         public System.IServiceProvider Services { get; init; }
     }

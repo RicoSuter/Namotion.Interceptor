@@ -12,7 +12,7 @@ namespace HomeBlaze.Authorization.Tests;
 
 public class BuiltInRolesTests
 {
-    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName];
+    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName];
 
     [Theory]
     [MemberData(nameof(RoleNames))]
@@ -29,6 +29,7 @@ public class BuiltInRolesTests
     [Theory]
     [InlineData("reader", true)]
     [InlineData("operator", true)]
+    [InlineData("agent", true)]
     [InlineData("everything", true)]
     [InlineData("Reader", false)]
     [InlineData("family", false)]
@@ -120,6 +121,76 @@ public class BuiltInRolesTests
         // Act & Assert
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+    }
+
+    [Fact]
+    public void WhenTheRoleIsOperator_ThenItDoesNotExecuteAnOperationThatRewritesPageText()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.False(isAllowed);
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.AgentName)]
+    [InlineData(BuiltInRoles.EverythingName)]
+    public void WhenTheRoleIsAgentOrEverything_ThenItExecutesAnOperationThatRewritesPageText(string roleName)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(roleName, subject.Subject);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(isAllowed);
+    }
+
+    [Fact]
+    public void WhenTheRoleIsAgent_ThenItAllowsWhatOperatorAllows()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.AgentName, subject.Subject);
+
+        // Act & Assert
+        Assert.True(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Temperature))!));
+        Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
+        Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+    }
+
+    [Fact]
+    public void WhenACustomRoleIncludesOperatorAndAllowsPageText_ThenItExecutesAnOperationThatRewritesPageText()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var pageEditor = new AuthorizationRole
+        {
+            Name = "page-editor",
+            Includes = [BuiltInRoles.OperatorName],
+            Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+        };
+        var policy = AuthorizationDefinition.Create(
+            [.. BuiltInRoles.All, pageEditor],
+            SystemRules.Rules,
+            AuthorizationActions.All,
+            new DefaultPathProvider('/'),
+            subject.Subject,
+            new HomeBlazeMemberTagProvider()).Compile([pageEditor.Name]);
+
+        // Act
+        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(isAllowed);
     }
 
     [Fact]

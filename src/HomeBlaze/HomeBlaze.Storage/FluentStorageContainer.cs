@@ -21,6 +21,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using StoragePath = HomeBlaze.Storage.Internal.StoragePath;
 
@@ -526,7 +527,7 @@ public partial class FluentStorageContainer :
     /// </summary>
     internal void ApplyMetadata(StorageMetadataFile? file)
     {
-        if (StorageMetadataValues.SetOwnMetadata(this, ChildOrder, file) is { } childOrder)
+        if (StorageMetadataApplier.ApplyOwn(this, ChildOrder, file) is { } childOrder)
         {
             ChildOrder = childOrder;
         }
@@ -855,6 +856,14 @@ public partial class FluentStorageContainer :
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
     public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
+
+    /// <summary>
+    /// Gets the message with which an order write, of <c>SetOrder</c> or of the order in the metadata of a folder,
+    /// refuses <paramref name="names"/> when the folder has <paramref name="children"/>, or null when it accepts them,
+    /// so that a caller that hides children refuses them alike: as if the hidden ones did not exist.
+    /// </summary>
+    public static string? GetOrderNamesError(IEnumerable<string> names, IEnumerable<string> children)
+        => StorageOrder.GetNamesError(names, children);
 
     /// <summary>
     /// Gets the message with which a metadata write refuses a property that the subject does not have, so that a

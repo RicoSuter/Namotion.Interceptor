@@ -3,6 +3,8 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using HomeBlaze.AI.Agents;
+using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -14,7 +16,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -35,6 +40,9 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(_registry);
+        // The graph whose roles the authorization service of the agents reads.
+        builder.Services.AddSingleton<IInterceptorSubjectContext>(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        AddAuthorizationWithoutGraph(builder.Services);
         builder.Services.AddHomeBlazeAgents();
         builder.Services.AddMcpServer(options => options.ServerInstructions = ExternalServerInstructions)
             .WithHttpTransport(options => options.Stateless = true)
@@ -267,6 +275,7 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         Assert.Same(TimeProvider.System, services.TimeProvider);
         Assert.IsType<HomeBlazeAgentToolSource>(services.ToolSource);
         Assert.Same(_app.Services.GetRequiredService<AgentMcpListener>(), services.EndpointAddress);
+        Assert.Same(_app.Services.GetRequiredService<AuthorizationService>(), services.AuthorizationService);
     }
 
     [Fact]
@@ -277,6 +286,7 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Services.AddLogging();
         builder.Services.AddSingleton(registry);
+        AddAuthorizationWithoutGraph(builder.Services);
         builder.Services.AddHomeBlazeAgents();
         using var host = builder.Build();
         await host.StartAsync();
@@ -317,6 +327,7 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         var logs = new RecordingLoggerProvider();
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Services.AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+        AddAuthorizationWithoutGraph(builder.Services);
         builder.Services.AddHomeBlazeAgents();
         using var host = builder.Build();
 
@@ -403,6 +414,7 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
         // Arrange
         var services = new ServiceCollection();
         services.AddLogging();
+        AddAuthorizationWithoutGraph(services);
         services.AddHomeBlazeAgents();
         using var serviceProvider = services.BuildServiceProvider();
         var listener = serviceProvider.GetRequiredService<AgentMcpListener>();
@@ -484,4 +496,9 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
             }
         }
     }
+
+    // These hosts load no graph, so the service gets no root instead of the RootManager that AddHomeBlazeAgents reads it from.
+    private static void AddAuthorizationWithoutGraph(IServiceCollection services) =>
+        services.AddSingleton(serviceProvider => new AuthorizationService(
+            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), McpAuthorization.PathProvider, () => null));
 }
