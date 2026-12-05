@@ -1,22 +1,22 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Automation.Runtime;
 
 /// <summary>
 /// Runs the operation calls and property writes of rules: resolves the target, refuses what an automation may not do or
-/// what the authorizer failed to decide, binds the arguments and executes. A failure is a result with its reason; an
-/// exception is thrown only once the caller's token is canceled, which need not be an <see cref="OperationCanceledException"/>.
+/// what its roles do not allow, binds the arguments and executes. A failure is a result with its reason; an exception is thrown only once the caller's token is
+/// canceled, which need not be an <see cref="OperationCanceledException"/>.
 /// </summary>
 internal sealed class ActionExecutor(
     SubjectPathResolver resolver,
-    IAutomationAuthorizer authorizer,
+    AuthorizationService authorizationService,
     IServiceProvider? serviceProvider,
     TimeProvider timeProvider)
 {
@@ -25,11 +25,11 @@ internal sealed class ActionExecutor(
 
     /// <summary>Creates the executor of the rules of the automation, with its services.</summary>
     public static ActionExecutor For(Automation automation) =>
-        new(automation.PathResolver, automation.Authorizer, automation.ServiceProvider, automation.TimeProvider);
+        new(automation.PathResolver, automation.AuthorizationService, automation.ServiceProvider, automation.TimeProvider);
 
     public async Task<ActionResult> InvokeOperationAsync(InvokeOperationAction action, ActionScope scope, CancellationToken cancellationToken)
     {
-        if (!TryPrepareOperation(action, scope, cancellationToken, out var operation, out var error))
+        if (!TryPrepareOperation(action, scope, out var operation, out var error))
         {
             return ActionResult.Failure(error);
         }
@@ -43,8 +43,7 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            // An automation holds no roles: the authorizer decided the call, and the operation changes what it is called for.
-            var services = new ActionServiceProvider(serviceProvider, UnrestrictedPermissions.Instance);
+            var services = new ActionServiceProvider(serviceProvider, new AutomationPermissions(operation.Permissions.Policy));
             await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
@@ -101,7 +100,7 @@ internal sealed class ActionExecutor(
     public static string DescribeChangeState(ChangeStateAction change) => $"ChangeState({change.TargetState})";
 
     private string Describe(InvokeOperationAction action, ActionScope scope) =>
-        TryPrepareOperation(action, scope, CancellationToken.None, out var operation, out var error) ? operation.Description : NameTarget(action.OperationPath, error);
+        TryPrepareOperation(action, scope, out var operation, out var error) ? operation.Description : NameTarget(action.OperationPath, error);
 
     private string Describe(SetPropertyAction action, ActionScope scope) =>
         TryPrepareWrite(action, scope, out var write, out var error) ? write.Description : NameTarget(action.PropertyPath, error);
@@ -113,7 +112,6 @@ internal sealed class ActionExecutor(
     private bool TryPrepareOperation(
         InvokeOperationAction action,
         ActionScope scope,
-        CancellationToken cancellationToken,
         [NotNullWhen(true)] out PreparedOperation? operation,
         [NotNullWhen(false)] out string? error)
     {
@@ -126,7 +124,11 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        error = GetOperationRefusal(path, property, method, scope.Automation, cancellationToken);
+        // Refused before the roles are asked: what an automation never does, and a disabled operation.
+        var permissions = GetPermissions(scope);
+        error = AutomationTargets.CheckOperationNever(path, method) ??
+            (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
+            AutomationTargets.GetDenial(path, property, permissions, isWrite: false);
         if (error is not null)
         {
             return false;
@@ -138,41 +140,8 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        operation = new PreparedOperation(method, arguments, $"{path}({binder.Display})");
+        operation = new PreparedOperation(method, arguments, $"{path}({binder.Display})", permissions);
         return true;
-    }
-
-    private string? GetOperationRefusal(
-        string path, RegisteredSubjectProperty property, MethodMetadata method, IInterceptorSubject automation, CancellationToken cancellationToken)
-    {
-        if (method.Kind != MethodKind.Operation)
-        {
-            return $"{path} is a query, not an operation";
-        }
-
-        if (method.RequiresConfirmation)
-        {
-            return $"{path} requires confirmation by a person and cannot be called by an automation";
-        }
-
-        if (method.RequiresUserInterface)
-        {
-            return $"{path} can only be completed by a person at a user interface and cannot be called by an automation";
-        }
-
-        return property.IsMethodEnabled() ? GetOperationDenial(path, property, automation, cancellationToken) : $"{path} is disabled";
-    }
-
-    private string? GetOperationDenial(string path, RegisteredSubjectProperty property, IInterceptorSubject automation, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return authorizer.GetOperationDenial(automation, property);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
-        {
-            return DescribeAuthorizationFailure(path, exception);
-        }
     }
 
     private bool TryPrepareWrite(
@@ -186,7 +155,7 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        error = GetWriteRefusal(path, property, scope.Automation);
+        error = AutomationTargets.CheckWriteNever(path, property) ?? AutomationTargets.GetDenial(path, property, GetPermissions(scope), isWrite: true);
         if (error is not null)
         {
             return false;
@@ -202,38 +171,11 @@ internal sealed class ActionExecutor(
         return true;
     }
 
-    private string? GetWriteRefusal(string path, RegisteredSubjectProperty property, IInterceptorSubject automation)
-    {
-        if (property.TryGetMethodMetadata() is not null)
-        {
-            return $"{path} is an operation; call it with an operation action";
-        }
+    // Asked for every action, so that a changed custom role applies to the next action of a run.
+    private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
 
-        if (!property.HasPublicSetter)
-        {
-            return $"{path} is read-only";
-        }
-
-        return property.IsConfigurationProperty()
-            ? $"{path} is configuration, which an automation cannot change"
-            : GetPropertyWriteDenial(path, property, automation);
-    }
-
-    private string? GetPropertyWriteDenial(string path, RegisteredSubjectProperty property, IInterceptorSubject automation)
-    {
-        try
-        {
-            return authorizer.GetPropertyWriteDenial(automation, property);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return DescribeAuthorizationFailure(path, exception);
-        }
-    }
-
-    private static string DescribeAuthorizationFailure(string path, Exception exception) => $"{path}: the authorization failed: {exception.Message}";
-
-    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description);
+    // The permissions the call was allowed with, which the operation gets as well.
+    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, AuthorizationResult Permissions);
 
     // The services of the automation, with its permissions in place of those of the application's scope.
     private sealed class ActionServiceProvider(IServiceProvider? inner, IUserPermissions permissions) : IServiceProvider

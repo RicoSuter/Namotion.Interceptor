@@ -222,7 +222,7 @@ One vehicle with the default interval needs about 100 calls a day. A poll needs 
 - **No seat heating, no lock or unlock, no charging current.** Seat heating fails on some older vehicles, and unlocking from HomeBlaze is not wanted.
 - **The charging power unit is not verified on every vehicle.** It is read as kW.
 - **Signing in again can log out the official app.** It happens only when Hyundai rejected a refresh. When the sign in that follows fails for another reason than the credentials, such as a server error or a blocked request, the account tries the refresh and the sign in again after every `RetryInterval`, which can log out the official app repeatedly. Raise `RetryInterval` if that happens.
-- **The location is state like any other.** Pages, history and AI agents read it when their roles allow, and a deny rule hides it from them, see [Location of Vehicles](../administration/authorization.md#location-of-vehicles). The conditions and texts of automations read every value except secrets, so a deny rule does not hide the location from them, see [Expressions](../administration/automation.md#expressions) of automations.
+- **The location is state like any other.** Pages, history and AI agents read it when their roles allow, and a deny rule hides it from them, see [Location of Vehicles](../administration/authorization.md#location-of-vehicles). The conditions and texts of automations read every value except secrets, whatever their roles, so a deny rule does not hide the location from them, see [Authorization](../administration/automation.md#authorization) of automations.
 - **The account has to live in a storage file.** See [Setup](#setup).
 
 ## API Reference

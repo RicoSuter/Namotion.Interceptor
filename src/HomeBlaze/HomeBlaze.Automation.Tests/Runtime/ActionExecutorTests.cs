@@ -1,8 +1,9 @@
-using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
 
@@ -13,11 +14,10 @@ public class ActionExecutorTests
     private readonly RuleGraph _graph = new();
     private readonly FakeTimeProvider _time = new(Now);
 
-    private ActionExecutor CreateExecutor(IAutomationAuthorizer? authorizer = null) =>
-        new(_graph.Resolver, authorizer ?? new AllowAllAutomationAuthorizer(), serviceProvider: null, _time);
+    private ActionExecutor CreateExecutor() => new(_graph.Resolver, TestAuthorization.Shared, serviceProvider: null, _time);
 
-    private ActionScope CreateScope() =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), AllowsEvent: false);
+    private ActionScope CreateScope(IReadOnlyList<string>? roles = null) =>
+        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), AllowsEvent: false, Roles: roles ?? TestAuthorization.Everything);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };
@@ -35,20 +35,6 @@ public class ActionExecutorTests
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal("/Blinds/MoveTo(position: 40)", result.Message);
         Assert.Equal(40, _graph.Blinds.Position);
-    }
-
-    [Fact]
-    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenItGetsThoseOfTheAutomation()
-    {
-        // Arrange
-        var executor = CreateExecutor();
-
-        // Act
-        var result = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
-
-        // Assert
-        Assert.True(result.IsSuccess, result.Message);
-        Assert.Same(UnrestrictedPermissions.Instance, _graph.Blinds.InspectedPermissions);
     }
 
     [Fact]
@@ -101,39 +87,79 @@ public class ActionExecutorTests
     }
 
     [Fact]
-    public async Task WhenTheAuthorizerDenies_ThenNothingRuns()
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenItGetsThoseOfTheRolesOfTheAutomation()
     {
         // Arrange
-        var executor = CreateExecutor(new DenyingAuthorizer());
+        var executor = CreateExecutor();
+        var position = _graph.Blinds.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestBlinds.Position))!;
 
         // Act
-        var call = await executor.InvokeOperationAsync(Invoke("/Blinds/Close"), CreateScope(), CancellationToken.None);
-        var write = executor.SetProperty(new SetPropertyAction { PropertyPath = "/Blinds/Position", Value = "5" }, CreateScope());
+        var everything = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
+        var everythingPermissions = _graph.Blinds.InspectedPermissions;
+        var custom = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope([BuiltInRoles.OperatorName]), CancellationToken.None);
+        var operatorPermissions = _graph.Blinds.InspectedPermissions;
 
         // Assert
-        Assert.Equal("The automation may not call Close", call.Message);
-        Assert.Equal("The automation may not write Position", write.Message);
+        Assert.True(everything.IsSuccess, everything.Message);
+        Assert.True(custom.IsSuccess, custom.Message);
+        Assert.IsType<AutomationPermissions>(everythingPermissions);
+        Assert.NotSame(everythingPermissions, operatorPermissions);
+        Assert.NotNull(operatorPermissions);
+        Assert.True(operatorPermissions.CanWrite(position));
+        Assert.False(operatorPermissions.CanAdminister(position));
+        Assert.False(operatorPermissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
+    }
+
+    [Fact]
+    public async Task WhenTheRolesDeny_ThenNothingRunsAndTheRefusalStartsWithThePath()
+    {
+        // Arrange
+        var executor = CreateExecutor();
+
+        // Act
+        var call = await executor.InvokeOperationAsync(Invoke("/Blinds/Close"), CreateScope([BuiltInRoles.ReaderName]), CancellationToken.None);
+        var write = executor.SetProperty(new SetPropertyAction { PropertyPath = "/Blinds/Position", Value = "5" }, CreateScope([BuiltInRoles.ReaderName]));
+
+        // Assert
+        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", call.Message);
+        Assert.Equal("/Blinds/Position: no role of the automation allows writing it", write.Message);
         Assert.Equal(0, _graph.Blinds.CloseCount);
         Assert.Equal(0, _graph.Blinds.Position);
     }
 
     [Fact]
-    public async Task WhenTheAuthorizerThrows_ThenTheActionIsRefusedWithTheReason()
+    public async Task WhenAnOperationRequiresConfirmationOrIsDisabled_ThenThatIsTheRefusalAlthoughTheRolesCannotBeUsed()
     {
         // Arrange
-        var executor = CreateExecutor(new ThrowingAuthorizer());
+        var executor = CreateExecutor();
+        _graph.Blinds.IsLocked = true;
+
+        // Act
+        var confirmation = await executor.InvokeOperationAsync(Invoke("/Blinds/Calibrate"), CreateScope([]), CancellationToken.None);
+        var disabled = await executor.InvokeOperationAsync(Invoke("/Blinds/Open"), CreateScope([]), CancellationToken.None);
+
+        // Assert
+        Assert.Equal("/Blinds/Calibrate requires confirmation by a person and cannot be called by an automation", confirmation.Message);
+        Assert.Equal("/Blinds/Open is disabled", disabled.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheRolesCannotBeUsed_ThenEveryCallAndWriteIsRefusedWithTheReason()
+    {
+        // Arrange
+        const string reason = "the roles of the automation cannot be used: No roles are assigned.";
+        var executor = CreateExecutor();
         var write = new SetPropertyAction { PropertyPath = "/Blinds/Position", Value = "5" };
 
         // Act
-        var call = await executor.InvokeOperationAsync(Invoke("/Blinds/Close"), CreateScope(), CancellationToken.None);
-        var written = executor.SetProperty(write, CreateScope());
-        var described = executor.Describe(write, CreateScope());
+        var call = await executor.InvokeOperationAsync(Invoke("/Blinds/Close"), CreateScope([]), CancellationToken.None);
+        var written = executor.SetProperty(write, CreateScope([]));
+        var described = executor.Describe(write, CreateScope([]));
 
         // Assert
-        Assert.False(call.IsSuccess);
-        Assert.Equal("/Blinds/Close: the authorization failed: The policy store is offline", call.Message);
-        Assert.Equal("/Blinds/Position: the authorization failed: The policy store is offline", written.Message);
-        Assert.Equal("/Blinds/Position: the authorization failed: The policy store is offline", described);
+        Assert.Equal($"/Blinds/Close: {reason}", call.Message);
+        Assert.Equal($"/Blinds/Position: {reason}", written.Message);
+        Assert.Equal($"/Blinds/Position: {reason}", described);
         Assert.Equal(0, _graph.Blinds.CloseCount);
         Assert.Equal(0, _graph.Blinds.Position);
     }

@@ -5,7 +5,7 @@ navTitle: Authorization
 
 # Authorization
 
-Roles decide what people who sign in, visitors who are not signed in, the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. People sign in with a user name and password and hold roles; agents name their roles; `/mcp` uses the roles of the built-in user `mcp`; signed-out visitors use the roles of the built-in user `anonymous`. Fixed system rules apply on top of every role. The design is in [Security Design](../architecture/design/security.md).
+Roles decide what people who sign in, visitors who are not signed in, the built-in [AI agents](ai-agents.md), the [automations](automation.md#authorization) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. People sign in with a user name and password and hold roles; agents and automations name their roles; `/mcp` uses the roles of the built-in user `mcp`; signed-out visitors use the roles of the built-in user `anonymous`. Fixed system rules apply on top of every role. The design is in [Security Design](../architecture/design/security.md).
 
 On this page:
 
@@ -21,6 +21,7 @@ On this page:
 - [System Rules](#system-rules): the deny rules no role can lift, per kind of principal
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
+- [Automations](#automations): the `Roles` of an automation
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
 - [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and climate, and the location of vehicles
@@ -136,8 +137,9 @@ Deny rules apply across all roles of a principal: a person holding `kid`, which 
 
 - **Managing users**: the roles a person assigns, when adding a user or changing a user's roles, must include them, and the user they give roles, reset or unlock must already hold them. A `kid` who manages users can assign `operator` together with `kid`, but not `operator` alone, and cannot reset a user holding only `operator`. The refusal names the missing role, such as "The assigned roles must include your roles with deny rules: kid." or "This user does not hold your roles with deny rules: kid.". A change that only takes access away is exempt and needs only the usual rules: locking a user, removing a user, changing a user's roles to no roles at all, and changing them so that the new roles, counting the roles they include, are a subset of what the user holds and still include every one of the person's roles with deny rules that the user holds. So the same `kid` can lock, remove or take roles away from a user holding only `operator`, but not reset them, unlock them or give them a role they did not hold through their roles before. From a user holding `kid` and `operator`, they can take `operator` away or take every role away, but not leave `operator` without `kid`, as dropping `kid` would lift its deny rules from the user. A reset is never exempt, as its initial password lets the person sign in as the user.
 - **Chatting with an agent**: the agent's roles must include them, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
+- **The editor of an automation**: the automation's roles must include them, or the editor blocks Save, also when you only turn it off. Only this editor makes the check, not other changes of the configuration or of raw files, see [Authorization](automation.md#authorization) in the automation guide.
 
-This holds for full administrators as well: one who also holds `kid` assigns, manages and chats only along with `kid`, until the role loses its deny rules or the person loses the role through another full administrator. Taking access away stays open to them, such as removing `operator` from `mcp` or `anonymous`. A role that has no rules the application knows, such as one that is not defined or cannot be used, counts as a role with deny rules. A user or an agent without roles may do nothing, so it never needs them. The [system rules](#system-rules) are not roles and do not count.
+This holds for full administrators as well: one who also holds `kid` assigns, manages, chats and saves in the automation editor only along with `kid`, until the role loses its deny rules or the person loses the role through another full administrator. For users, taking access away stays open to them, such as removing `operator` from `mcp` or `anonymous`. A role that has no rules the application knows, such as one that is not defined or cannot be used, counts as a role with deny rules. A user or an agent without roles may do nothing, so it never needs them. The [system rules](#system-rules) are not roles and do not count.
 
 ---
 
@@ -242,6 +244,7 @@ Users, agents and the custom roles that include a role name it. A rename keeps t
 - **Delete**: the Delete button is refused while a user or an agent uses the role, with "Delete Failed" and "The role 'light-operator' is used by users or agents; remove it from them first."
 - **Never a broken principal**: a save, rename or deletion that would make the roles of any user, agent or the built-in users fail to compile, or name a role that does not exist, is refused with the reason, and so is a change that would take the last full administrator away, see [People and Users](#people-and-users). One broken role therefore never leaves an administrator without access.
 - **Includes**: a custom role that includes a deleted role shows the status "Role '...' includes 'light-operator', which is not defined." and cannot be used until its includes are changed. A deletion that would leave a role in use in that state is refused, as it would break the principals that use that role.
+- **Automations**: an automation names roles in its `Roles` too, but is not counted: a rename leaves the old name in its `Roles`, and a deletion is not refused for it, see [Automations](#automations).
 
 ### Status and Usage
 
@@ -412,7 +415,7 @@ A subject the roles hide gives "Subject not found." in the method and Markdown t
 
 ## Administration
 
-Changing configuration can run code or point the application at its own data, such as the CLI path of an LLM provider, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, and every operation of `Authorization` and `User`. The exception is automations, which check no roles: they can run administration operations that require no confirmation, such as `Apply Raspberry Pi Defaults`, but they cannot manage users, which needs a signed-in person.
+Changing configuration can run code or point the application at its own data, such as the CLI path of an LLM provider, the connection string of a storage or the instructions of an agent. HomeBlaze therefore treats configuration as administration, not as writing: the action `administer` covers it, and a deny rule of the [system rules](#system-rules) keeps `write` and `execute` from reaching it. Operations that grant power or change what the application is carry the tag `administration` and run only for a person who may administer them: `Create` and `Create Markdown File` of storages and folders, `Run Now` of agents, adding and removing plugins, renaming and forgetting clients, `Install update` of the installation, blocking and allowing the internet access of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Start` of an OPC UA server and of an OPC UA client, `Start Pairing` and `Start Removing Device` of a Z-Wave hub, `Set Configuration Parameter`, `Remove Failed Device` and the edit dialog of a Z-Wave device, and every operation of `Authorization` and `User`.
 
 **Who may administer**
 
@@ -513,6 +516,15 @@ An agent has one conversation, timeline and memory, shared by everyone who chats
 An agent with the default role `operator` cannot change page text, and a person with `operator` may chat with it. An agent that changes pages holds `agent`, which adds the operations that rewrite the text of a page, so only people who hold `agent` or a role that includes it, who may run these operations themselves, and full administrators may chat with it. A person with `operator` therefore cannot have an agent change page text.
 
 A change of the agent's roles applies to its open pages at once: a person who may no longer act through the new roles sees the reason in place of the chat, the activity and the memory. The conversation, the timeline, the memory and the session of the LLM are kept, so what the agent saw and wrote under earlier roles stays visible to everyone who may act through its current roles, and the agent can repeat it in the chat. Before you narrow the roles of an agent that saw more than the people who will chat with it may see, start a new conversation, which discards the session, and remove the memory entries that must not reach them; the timeline keeps the earlier runs and chats.
+
+---
+
+## Automations
+
+An automation names its roles in `Roles`, as an agent does, and has none by default, so it calls no operation and writes no property until a role allows it. What its roles allow, when they are checked, what they do not decide, such as reading and the values its run records show, and who may create or change an automation are described in [Authorization](automation.md#authorization) of the automation guide.
+
+- **Edit form**: the field "Roles" on the tab General of its edit dialog, the same picker as for agents. Unlike an agent, an automation may have no roles; the dialog then lists every action that calls an operation or writes a property as refused.
+- **Usage**: `UsedByAgents` does not count automations, and the dialogs of Rename and Delete do not name them. An automation that names a renamed or deleted role refuses its calls and writes with "the roles of the automation cannot be used: Role '...' is not defined." until it is given the new name.
 
 ---
 
@@ -638,10 +650,10 @@ Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Re
 
 #### Deny the Climate Commands
 
-The charging and climate commands ask for no confirmation, so every agent and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default, and the role `agent`, which includes it: such an agent can start the climate of a parked vehicle, which uses its battery. For agents and `/mcp` clients that operate other devices but not the climate of vehicles:
+The charging and climate commands ask for no confirmation, so every agent, automation and `/mcp` client whose roles allow `execute` on them runs them, for an agent together with `invoke_operation` in its `AllowedTools`. That includes the role `operator`, which agents hold by default, and the role `agent`, which includes it: such an agent can start the climate of a parked vehicle, which uses its battery. For agents, automations and `/mcp` clients that operate other devices but not the climate of vehicles:
 
 1. Create a custom role `operator-without-climate` that includes `operator`, or `agent` for agents that change pages, and, on the tab "Deny", has a rule with the types `IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the action `execute`. To deny charging as well, add the types `IVehicleChargingController` and the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` to the rule.
-2. Give it to the agents and to `mcp` in place of `operator` or `agent`, as a deny rule binds only who holds its role.
+2. Give it to the agents, the automations and `mcp` in place of `operator` or `agent`, as a deny rule binds only who holds its role.
 
 A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
 

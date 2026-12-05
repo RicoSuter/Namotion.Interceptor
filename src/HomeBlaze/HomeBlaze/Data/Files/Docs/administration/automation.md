@@ -14,11 +14,11 @@ This page is the operator guide. The syntax of expressions is the one of [page e
 ## Quick start
 
 1. In the subject browser, create an **Automation** from the group Automation, for example in a folder `Automations`.
-2. Open its page and click **Edit**. In the **Rules** tab, add a rule, write its condition under **Runs when any of these happens**, and add an action under **Then, in this order**. Save is available once nothing is invalid or unfinished.
+2. Open its page and click **Edit**. In the **Rules** tab, add a rule, write its condition under **Runs when any of these happens**, and add an action under **Then, in this order**. Save is available once nothing is invalid or unfinished. On the **General** tab, select the roles that allow what the actions call and write, such as the built-in `operator`; an automation without roles can only change its own state, see [Authorization](#authorization).
 3. Keep the rule in **Dry run** and save. Each time the rule would run, the **Runs** tab of the page lists the run with its actions and their values, and nothing is executed.
 4. Switch the rule to **On** once its runs look right.
 
-The demo data has `Demo/ConveyorGuard`, an automation in dry run over the demo conveyor:
+The demo data has `Demo/ConveyorGuard`, an automation in dry run over the demo conveyor with the role `operator`:
 
 - Both rules are Dry run, which never changes the state, so the automation stays in Normal and shows what it would do: it would slow the conveyor down and enter Hot when the temperature stays above 40 for 30 seconds, and would fire again only after it is below 38.
 - Its rule Back to normal is active only in Hot, so it stays inactive in dry run, and the page says next to the rule that would enter Hot that its dry runs do not change the state to Hot.
@@ -214,9 +214,30 @@ The arguments of an operation:
 
 **Set property** takes one value in the same way and writes the raw value of the property.
 
-Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or a user interface. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
-
 **On error** decides what a failed action does to the rest of the run: **Continue**, the default, runs the remaining actions; **Stop rule** skips them. Neither undoes actions that succeeded, including a state change, and nothing is retried. A failure is logged and recorded in the run of the rule.
+
+---
+
+## Authorization
+
+An automation runs as its own principal with the roles in its `Roles`, which the **General** tab of the editor sets. They are the roles of [Authorization](authorization.md): the built-in `reader`, `operator`, `agent` and `everything` and the custom roles of the `Authorization` subject, with the [system rules](authorization.md#system-rules) on top. A call needs `execute` on the operation, and a write needs `write` on the property. An operation that checks what its caller may change itself, such as **Set Metadata** and **Set Order** of a storage, checks it with the roles of the automation. Only what a role allows runs: an automation without roles, which is the default, can change its own state and nothing else.
+
+- **`operator`** allows every operation and every write except what the system rules deny: configuration, secrets, operations that require confirmation, agents and the authorization with its roles. That includes **Reset State** of any automation, itself included. It leaves out the operations that rewrite the text of a page, tagged `page-text`, which `agent` adds, see [Tags](authorization.md#tags).
+- **A custom role** restricts an automation to what it is for. A deny is a block and not a convention: a storm automation whose role denies `Open` of the blinds never opens them, whatever rules are added to it later, see [Storm](#storm).
+- **Agents**: no role, `everything` included, lets an automation call an operation of an agent, because the system rules deny every action on agents.
+- **When it is checked**: before each call and each write, which fails with the reason when the roles refuse it, such as `/Living/Blinds/Open: the role 'storm-blinds' denies calling it`. The editor also lists a denied action, such as `Rule 'Retract blinds': action 'call-1': /Living/Blinds/Open: the role 'storm-blinds' denies calling it`, and blocks Save. It checks the actions of the rule it shows every second, and every action on each edit and on Save. The roles do not decide whether a configuration is applied: a configuration file with a denied action, such as one changed in the data folder, is applied, and that action fails each time it runs until a role allows it. A configuration that is invalid for another reason keeps the previous rules running, with the roles of the rejected file, so roles narrowed in it apply at once.
+- **Not checkable yet**: a target that does not resolve, such as a device that is not loaded, is checked when the action runs. So are the relative targets of a rule that is not saved yet, which the editor passes.
+- **Roles that cannot be used**, such as no roles, a misspelled name or a custom role before the `Authorization` subject is loaded, refuse every call and write with the reason, such as `/Living/Blinds/Close: the roles of the automation cannot be used: Role 'storm-blind' is not defined.`. They do not keep the configuration from being applied, so an automation that starts before the roles are loaded runs once they are. While a rule calls or writes anything, the page and the editor show `The actions that call operations or write properties are refused:` with the reason, and the editor blocks Save.
+- **The pickers** of **Call operation** and **Set property** let you select only targets that the roles selected in the dialog allow.
+- **Operations that require confirmation, a user interface or administration** never run, whatever the roles allow: one that requires confirmation or [a user interface](../development/building-subjects.md#operations), such as **Create** of a storage folder, is refused before the roles are asked and not offered by the picker, and the system rules deny one that requires administration. Among them are `Install update` of the installation, `Block Internet Access` and `Allow Internet Access` of a FRITZ!Box client, `Apply Raspberry Pi Defaults` of a GPIO subject, `Refresh` of a Bluelink vehicle, and `Wake Up` of a Tesla vehicle. The charging commands, the charge limits and the climate commands of a vehicle (`Start Climate`, `Start Climate With Defrost` and `Stop Climate`) require neither, so a role can allow them to an automation, such as the role of [Vehicle Charging](authorization.md#vehicle-charging).
+
+What the roles do not decide:
+
+- **Reading**: conditions, filters and texts read every value except secrets, whatever the roles of the automation, as the [watch paths](authorization.md#watch-paths) of agents do, because the person who writes a rule chose its paths. A deny rule of `read` therefore hides nothing from an automation. **Test now** and the previews of the editor check each value they show: the caller must be allowed to read its property, by the roles of an agent when it calls `invoke_query`, and by the roles of the person in the browser. Only the property itself is checked, not the members its path reads through or whether its subject is shown, so they can show a value below a branch that is hidden from the caller. Deny `read` on the properties themselves as well, such as with a path pattern that ends with `/**`. **Test now** only describes the actions and never runs them, and it describes them with the roles the automation has now. The run records of a rule, its `LastRunMessage` and the **Runs** tab, hold the arguments that its runs and dry runs rendered, such as a code in the text of a notification, and whoever may read the rule reads them, whatever their own roles allow. So the filtering of **Test now** and of the previews does not protect a value that a rule renders; keep such values out of rules that people or agents read who must not see them.
+- **The person who edits**: creating or changing an automation is configuration, which only a full administrator may change, see [Administration](authorization.md#administration), so nobody else can give an automation roles. The editor of the automation also requires that its roles include each role of that person with deny rules, so that the automation does not do for them what those rules deny: it lists `The roles must include your roles with deny rules: kid.` and blocks Save, see [Roles With Deny Rules](authorization.md#roles-with-deny-rules). Only this editor makes this check. Other changes of the configuration and changes of the raw file do not, whether a person makes them in HomeBlaze or in the data folder. It guards against a mistake and is no boundary, as everyone who can make these changes can normally change the deny rules as well.
+- **What an operation does**: a role decides whether an operation runs, not what it changes as part of its work.
+
+**Agents and `/mcp` clients** can neither create nor change an automation, whatever their roles, so they never give an automation more than a person did: the system rules deny writing configuration, which covers `Roles`, the rules and every other setting, and the Markdown tools cannot add a block to a page or change one, other than layout blocks, so they can neither add an automation block nor change its roles. Agents have no tools that write files, and creating a subject in a folder opens a dialog for a person.
 
 ---
 
@@ -237,6 +258,7 @@ New rules start in Dry run. A rule in Dry run with a Change state action does no
 - **What it shows**: the result of each trigger, of Only if, and the actions with their arguments as they would run now.
 - **The verdict** says whether the rule would run with the current values, or why not. When Only if is false or unknown, it adds that a condition that becomes true meanwhile waits until Only if is true, or the status of the automation while it runs no rules, such as while it is stopped; it does not tell whether a condition fired already. An automation that shows an error while its worker runs, such as after a failed action, keeps running its rules, so the verdict is the one of a running automation with a note on the error. One whose worker ended with an error runs no rules, and the verdict says that it stopped after an error.
 - **Side effects**: none. It works in every mode and executes and records nothing.
+- **Permissions**: the button needs `execute` on the `TestNow` query of the rule, as **Reset state** needs it on its operation; it is disabled otherwise.
 - **Scope**: it tests the saved rule only; the editor shows the current value and result of every condition instead.
 - **Agents** get the same result through `invoke_query` on the `TestNow` query of the rule, such as `/Automations/Storm/Rules[k3f9]/TestNow`.
 
@@ -244,7 +266,7 @@ New rules start in Dry run. A rule in Dry run with a Change state action does no
 
 ## The page and the widget
 
-The header of the page of an automation shows its title, its status and last error, **Reset state**, which asks for confirmation, and **Edit**. Below it are the tabs **Overview** and **Runs**. The header and the tabs stay in view, and only the content of the tab scrolls.
+The header of the page of an automation shows its title, its status and last error, its roles and, while they refuse its calls and writes, why, **Reset state**, which asks for confirmation, and **Edit**. Below it are the tabs **Overview** and **Runs**. The header and the tabs stay in view, and only the content of the tab scrolls.
 
 **Overview** shows:
 
@@ -265,13 +287,13 @@ The widget of an automation, placed on a page, shows its title with a link to it
 
 **Edit** opens a dialog with three tabs:
 
-- **General**: the name and whether the automation is enabled.
+- **General**: the name, whether the automation is enabled, and its **Roles**, see [Authorization](#authorization).
 - **Rules**: the rules in run order, each with its mode, the state it is active in (or "any state"; omitted while there are no states) and its number of triggers, with buttons to move them, and the selected rule with its name, mode, **Active in state** (shown once there are states), **Runs when any of these happens**, **Only if**, and **Then, in this order**.
 - **States**: the state diagram, a button to add a state, and the selected state with its name, whether it is the initial state, the rules that enter, are active in and leave it, and a delete button that is disabled while rules use the state. Renaming a state renames it in every rule's state scope, in its Change state actions and as the initial state, but not in expressions, filters or argument texts that compare with the name, such as `event/NewState == Running` or `../CurrentState == Idle`: the editor lists the rules that still contain the old name as a word, and you change those texts yourself. A click on an edge opens its rule.
 
 An edge of the diagram is a rule that is active in a state, or in any state, and changes to another state with exactly one Change state action. Rules that change no state, or change it in a way the diagram cannot show, are listed below it and stay in the Rules tab, as are the rules after the first 40 edges. The layout is computed; positions are not stored.
 
-Above the tabs, the dialog lists the reasons that keep it from saving: an invalid expression or value, a condition row that is not finished, a duplicate rule name (ignoring case), a duplicate action id within a rule, a state name with white space at its ends, and everything the automation itself checks, such as an unknown state. Save is blocked while any is listed. Selecting another rule or tab discards a condition row that is not finished, a duration that is not valid and a state name that was rejected, and a notice says so. Warnings, such as a bare word that reads as text or a comparison of the clock with `==`, do not block saving.
+Above the tabs, the dialog lists the reasons that keep it from saving: an invalid expression or value, a condition row that is not finished, a duplicate rule name (ignoring case), a duplicate action id within a rule, a state name with white space at its ends, and everything the automation itself checks, such as an unknown state. Save is blocked while any is listed, also when you only turn **Enabled** off. To turn such an automation off, fix the listed reasons first, or set `enabled` to `false` in its JSON file in the data folder, or, as a full administrator, in the source of its page. Selecting another rule or tab discards a condition row that is not finished, a duration that is not valid and a state name that was rejected, and a notice says so. Warnings, such as a bare word that reads as text or a comparison of the clock with `==`, do not block saving.
 
 Conditions and templates show their current values and results, read again every second while the editor is open, and a value that cannot be read shows why. An action whose operation or property appears or goes away while the editor is open shows its inputs and their errors within a second. Save checks everything again, and when it finds an error that the dialog did not list yet, such as an argument of an operation that appeared in a rule that is not shown, it lists the error and keeps the dialog open.
 
@@ -310,7 +332,7 @@ The status of a rule starts with its mode, `On`, `DryRun` or `Off` (a rule that 
 
 1. **Read the status of the rule** on the page of the automation. `Off` and `Inactive ...` say that the rule does not observe its triggers, `Not applied ...` that the saved change is not in effect yet (an invalid one leaves the previous configuration running), `Unknown since ...` names the values that are missing, `Holding since ...` that a hold has not elapsed, `Waiting since ...` that Only if or a state change held the run back, `Triggered, waiting to rearm` and `Already true, waiting until false` that the condition was true already and must change first, and `; not run: ...` why the last request did not run. A rule in Dry run lists its runs but executes nothing.
 2. **Click Test now** on the rule. It shows the result of each trigger and of Only if with the current values, and the arguments the actions would get, so a condition that is false or unknown and a wrong path show up there.
-3. **Read the status of the automation and the log.** A failed or refused action, a stopped feedback chain and an invalid configuration are in `StatusMessage` and in the log, with the full error.
+3. **Read the status of the automation and the log.** A failed action, an action that the [roles](#authorization) refuse, a stopped feedback chain and an invalid configuration are in `StatusMessage` and in the log, with the full error.
 
 ---
 
@@ -324,7 +346,7 @@ The state belongs to the path of the automation: moving it to another folder or 
 
 ## Examples
 
-The paths are illustrative. Each JSON example is the configuration file of the automation, which the editor shows in its tabs, and the shorter examples list the rules as the editor shows them. A hold (`for`) is written as a duration of expressions, such as `20s`, `10m` or `1h30m`, and the form `00:10:00` is read as well.
+The paths are illustrative. Each JSON example is the configuration file of the automation, which the editor shows in its tabs, and the shorter examples list the rules as the editor shows them. An automation whose rules call operations or write properties needs roles that allow them, such as `operator`, see [Authorization](#authorization). A hold (`for`) is written as a duration of expressions, such as `20s`, `10m` or `1h30m`, and the form `00:10:00` is read as well.
 
 ### Washing machine finished
 
@@ -334,6 +356,7 @@ The memory "it was running" is a state, so a standby reading after a restart in 
 {
   "$type": "HomeBlaze.Automation.Automation",
   "name": "Washing machine",
+  "roles": [ "operator" ],
   "states": [ "Idle", "Running" ],
   "initialState": "Idle",
   "ruleOrder": [ "started", "finished" ],
@@ -372,12 +395,13 @@ The memory "it was running" is a state, so a standby reading after a restart in 
 
 ### Storm
 
-A gust held for 20 seconds or rain for a minute retracts the blinds, at most once every 30 minutes and not while they move. A gust or rain that is still there when the 30 minutes end or the blinds stop moving retracts them then, and a gust and rain together retract them once. The rearm condition keeps gusts around 8 m/s from firing again before the storm is over.
+A gust held for 20 seconds or rain for a minute retracts the blinds, at most once every 30 minutes and not while they move. A gust or rain that is still there when the 30 minutes end or the blinds stop moving retracts them then, and a gust and rain together retract them once. The rearm condition keeps gusts around 8 m/s from firing again before the storm is over. The role `storm-blinds` lets the automation close the blinds and send the notification, and denies opening the blinds, so no rule of this automation can ever open them, also one added later.
 
 ```json
 {
   "$type": "HomeBlaze.Automation.Automation",
   "name": "Storm",
+  "roles": [ "storm-blinds" ],
   "rules": {
     "retract": {
       "name": "Retract blinds",
@@ -401,6 +425,17 @@ A gust held for 20 seconds or rain for a minute retracts the blinds, at most onc
 }
 ```
 
+The role `storm-blinds`, added with "Add Role" on the `Authorization` subject and edited in its dialog, has these [role settings](authorization.md#role-settings):
+
+```json
+{
+  "allow": [ { "paths": [ "Living/Blinds/Close", "Notifications/Family/SendNotification" ], "actions": [ "execute" ] } ],
+  "deny": [ { "paths": [ "Living/Blinds/Open" ], "actions": [ "execute" ] } ]
+}
+```
+
+The allow rule alone already leaves `Open` out; the deny keeps it out when the role later includes `operator` or another broad role, because a deny always wins.
+
 ### Hue button
 
 A short press ends with the button state `Release` and `PressCount` 1, while a press held long ends with `LongRelease`, which neither filter matches. Hue reports a double press as two events: the first press as a `Release` with `PressCount` 1 and then a `Release` with `PressCount` 2. So the first rule, which filters on `PressCount` 1, starts the music on every short press and still matches the first press of a double press, and the second rule skips to the next track only on a double press. Without the `PressCount` filter, the first rule would run for both events of a double press.
@@ -409,6 +444,7 @@ A short press ends with the button state `Release` and `PressCount` 1, while a p
 {
   "$type": "HomeBlaze.Automation.Automation",
   "name": "Kitchen button",
+  "roles": [ "operator" ],
   "rules": {
     "play": {
       "name": "Play music",
@@ -452,6 +488,7 @@ The door state is part of the reminder's trigger and not of Only if, so after a 
 {
   "$type": "HomeBlaze.Automation.Automation",
   "name": "Front door",
+  "roles": [ "operator" ],
   "states": [ "Closed", "Open", "Informed" ],
   "initialState": "Closed",
   "ruleOrder": [ "opened", "remind", "shut" ],
@@ -615,7 +652,7 @@ Each automation keeps its current state, when it entered it, and the last trigge
 
 The following features are not available yet:
 
-- Authorization rules: an allowlist of the operations and properties an automation may call or write, such as a storm automation that may close the blinds but never open them.
+- Counting automations in the `UsedByAgents` of a role and naming them when a role is renamed or deleted: an automation that names a renamed or deleted role refuses its calls and writes until it is given the new name.
 - History functions in expressions, such as the maximum of a property over the last hours or "was above 500 W in the last 3 hours". Named states cover the washing machine without them.
 - A sun subject with sunrise and sunset instants for light rules.
 - A lock that depends on state and applies to every caller, such as nobody extending the blinds during a storm.

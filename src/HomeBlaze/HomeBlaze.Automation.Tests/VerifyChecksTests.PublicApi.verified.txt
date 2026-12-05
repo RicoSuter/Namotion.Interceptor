@@ -15,7 +15,7 @@ namespace HomeBlaze.Automation
     [System.ComponentModel.DisplayName("Automation")]
     public class Automation : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, System.ComponentModel.INotifyPropertyChanged, System.IObservable<HomeBlaze.Automation.AutomationStateChangedEvent>
     {
-        public Automation(HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, HomeBlaze.Automation.IAutomationAuthorizer authorizer, System.IServiceProvider serviceProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Automation.Automation> logger) { }
+        public Automation(HomeBlaze.Services.SubjectPathResolver pathResolver, System.TimeProvider timeProvider, HomeBlaze.Authorization.AuthorizationService authorizationService, System.IServiceProvider serviceProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Automation.Automation> logger) { }
         [HomeBlaze.Abstractions.Attributes.State("Current State", IsDiscrete=true, Position=1)]
         public string? CurrentState { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -28,6 +28,8 @@ namespace HomeBlaze.Automation
         public bool IsRunningRules { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string[] Roles { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string[] RuleOrder { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -82,8 +84,8 @@ namespace HomeBlaze.Automation
     }
     public static class AutomationPreview
     {
-        public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview Evaluate(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone = null) { }
-        public static string Render(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.TextTemplate template) { }
+        public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview Evaluate(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone = null) { }
+        public static string Render(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.TextTemplate template, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveTarget(HomeBlaze.Automation.Automation automation, string? ruleKey, string? path) { }
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
@@ -169,6 +171,13 @@ namespace HomeBlaze.Automation
         public string? PreviousState { get; init; }
         public required System.DateTimeOffset Timestamp { get; init; }
     }
+    public static class AutomationTargets
+    {
+        public static bool CanCall(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.AuthorizationResult permissions) { }
+        public static bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.AuthorizationResult permissions) { }
+        public static HomeBlaze.Authorization.AuthorizationResult GetPermissions(HomeBlaze.Automation.Automation automation, System.Collections.Generic.IReadOnlyList<string> roles) { }
+        public static string? GetRolesError(HomeBlaze.Authorization.AuthorizationResult permissions, System.Collections.Generic.IEnumerable<HomeBlaze.Automation.AutomationRule?> rules) { }
+    }
     [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Automation.AutomationTriggerJsonConverter))]
     public abstract class AutomationTrigger : System.IEquatable<HomeBlaze.Automation.AutomationTrigger>
     {
@@ -195,18 +204,13 @@ namespace HomeBlaze.Automation
         public static bool IsArgumentKey(HomeBlaze.Abstractions.Metadata.MethodMetadata operation, string key) { }
         public static bool TryParseExpression(string? text, bool allowsEvent, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.Interceptor.Expressions.ParsedExpression? parsed, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }
         public static bool TryParseTemplate(string? text, bool allowsEvent, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.Interceptor.Expressions.TextTemplate? parsed, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }
-        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Automation.AutomationValidationError> Validate(System.Collections.Generic.IReadOnlyList<string> states, string? initialState, System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Automation.AutomationRule> rules, System.Collections.Generic.IReadOnlyList<string> ruleOrder) { }
+        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Automation.AutomationValidationError> Validate(HomeBlaze.Automation.Automation automation, System.Collections.Generic.IReadOnlyList<string> roles, System.Collections.Generic.IReadOnlyList<string> states, string? initialState, System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Automation.AutomationRule> rules, System.Collections.Generic.IReadOnlyList<string> ruleOrder) { }
     }
     public sealed class ChangeStateAction : HomeBlaze.Automation.AutomationAction, System.IEquatable<HomeBlaze.Automation.ChangeStateAction>
     {
         public ChangeStateAction() { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string TargetState { get; init; }
-    }
-    public interface IAutomationAuthorizer
-    {
-        string? GetOperationDenial(Namotion.Interceptor.IInterceptorSubject automation, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty operation);
-        string? GetPropertyWriteDenial(Namotion.Interceptor.IInterceptorSubject automation, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property);
     }
     public sealed class InvokeOperationAction : HomeBlaze.Automation.AutomationAction, System.IEquatable<HomeBlaze.Automation.InvokeOperationAction>
     {

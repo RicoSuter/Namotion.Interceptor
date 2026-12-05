@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HomeBlaze.Automation.Runtime;
+using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -31,6 +32,7 @@ public partial class SampleAutomationTests
 
         // Assert
         Assert.True(isValid, error);
+        Assert.Equal(["operator"], automation.Roles);
         Assert.Equal(["cooled", "overheat"], automation.Rules.Keys.Order(StringComparer.Ordinal).ToArray());
         Assert.All(automation.Rules.Values, rule => Assert.Equal(AutomationRuleMode.DryRun, rule.Mode));
         Assert.Equal(TimeSpan.FromSeconds(30), Assert.IsType<PropertyTrigger>(automation.Rules["overheat"].Triggers[0]).For);
@@ -55,7 +57,7 @@ public partial class SampleAutomationTests
             using var automation = Deserialize(json, provider);
             var written = CreateSerializer(provider).Serialize(automation);
             errors.AddRange(FindUnreadMembers(JsonDocument.Parse(json).RootElement, JsonDocument.Parse(written).RootElement, automation.Name ?? "?"));
-            errors.AddRange(AutomationValidator.Validate(automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
+            errors.AddRange(AutomationValidator.Validate(automation, TestAuthorization.Everything, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
                 .Select(error => $"{automation.Name}: {error.Message}"));
         }
 
@@ -97,11 +99,13 @@ public partial class SampleAutomationTests
         }
     }
 
+    // The samples are checked with the role everything, without the custom roles of an installation, which need its graph.
     private static ServiceProvider CreateServices()
     {
         var services = new ServiceCollection();
         services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton(TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         return services.BuildServiceProvider();
     }

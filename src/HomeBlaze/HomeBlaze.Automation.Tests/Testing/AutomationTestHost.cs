@@ -1,4 +1,6 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization;
+using Namotion.Interceptor.Authorization;
 using HomeBlaze.Automation.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -9,19 +11,20 @@ namespace HomeBlaze.Automation.Tests.Testing;
 
 /// <summary>
 /// An automation under <c>/{key}</c> next to a sensor at <c>/Weather</c>, blinds at <c>/Blinds</c>, a notifier at
-/// <c>/Notifier</c> and a button at <c>/Button</c>, with a fake clock and a data directory of its own.
+/// <c>/Notifier</c> and a button at <c>/Button</c>, with a fake clock, a data directory of its own and the roles of
+/// HomeBlaze over the graph. Each automation has the role <c>everything</c> unless it is configured otherwise.
 /// </summary>
 internal sealed class AutomationTestHost : IAsyncDisposable
 {
     public static readonly DateTimeOffset Start = new(2026, 11, 6, 12, 0, 0, TimeSpan.Zero);
 
-    private AutomationTestHost(TestGraph graph, FakeTimeProvider time, string dataDirectory, IAutomationAuthorizer authorizer)
+    private AutomationTestHost(TestGraph graph, FakeTimeProvider time, string dataDirectory, AuthorizationService authorizationService)
     {
         Graph = graph;
         Time = time;
         Clock = new TestClock(time);
         DataDirectory = dataDirectory;
-        Authorizer = authorizer;
+        AuthorizationService = authorizationService;
         ServiceProvider = new ServiceCollection().AddSingleton<AutomationChangeDispatcher>().BuildServiceProvider();
     }
 
@@ -35,7 +38,7 @@ internal sealed class AutomationTestHost : IAsyncDisposable
 
     public string DataDirectory { get; }
 
-    public IAutomationAuthorizer Authorizer { get; }
+    public AuthorizationService AuthorizationService { get; }
 
     /// <summary>The logger of every automation of the host.</summary>
     public MessageLogger Logger { get; } = new();
@@ -66,13 +69,14 @@ internal sealed class AutomationTestHost : IAsyncDisposable
     /// <paramref name="makesEveryRouteUnbounded"/> the change dispatcher treats every graph route as unbounded from before
     /// the first automation registers, which is the dispatch without graph routes. Without
     /// <paramref name="keepsCheckpoints"/> the context has no data directory, so no automation writes a checkpoint, which
-    /// every state change otherwise flushes to the disk before it is entered.
+    /// every state change otherwise flushes to the disk before it is entered. <paramref name="customRoles"/> are added to the
+    /// graph before the automation starts.
     /// </summary>
     public static async Task<AutomationTestHost> StartAsync(
         Action<Automation> configure,
         DateTimeOffset? start = null,
         TimeZoneInfo? timeZone = null,
-        IAutomationAuthorizer? authorizer = null,
+        AuthorizationRole[]? customRoles = null,
         bool makesEveryRouteUnbounded = false,
         bool keepsCheckpoints = true)
     {
@@ -85,7 +89,7 @@ internal sealed class AutomationTestHost : IAsyncDisposable
             graph.Context.AddService<IDataDirectoryProvider>(new TestDataDirectory(dataDirectory));
         }
 
-        var host = new AutomationTestHost(graph, time, dataDirectory, authorizer ?? new AllowAllAutomationAuthorizer());
+        var host = new AutomationTestHost(graph, time, dataDirectory, TestAuthorization.CreateService(graph, customRoles ?? []));
         host.ChangeDispatcher.MakesEveryRouteUnbounded = makesEveryRouteUnbounded;
         graph.Add("Weather", host.Weather);
         graph.Add("Blinds", host.Blinds);
@@ -97,9 +101,9 @@ internal sealed class AutomationTestHost : IAsyncDisposable
 
     public AutomationRule Rule(string key) => Automation.Rules[key];
 
-    /// <summary>Creates an automation with the services of the host, not attached yet.</summary>
+    /// <summary>Creates an automation with the services of the host and the role <c>everything</c>, not attached yet.</summary>
     public Automation CreateAutomation(string name) =>
-        new(Graph.Resolver, Clock, Authorizer, ServiceProvider, Logger) { Name = name };
+        new(Graph.Resolver, Clock, AuthorizationService, ServiceProvider, Logger) { Name = name, Roles = [BuiltInRoles.EverythingName] };
 
     /// <summary>
     /// Attaches a new automation under <c>/key</c>, or with <paramref name="attach"/>, starts it and waits until it
@@ -216,6 +220,7 @@ internal sealed class AutomationTestHost : IAsyncDisposable
             await ((IHostedService)automation).StopAsync(CancellationToken.None);
         }
 
+        AuthorizationService.Dispose();
         Directory.Delete(DataDirectory, recursive: true);
     }
 
