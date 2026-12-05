@@ -1,6 +1,6 @@
-# Matter
+# Namotion.Matter
 
-The `Namotion.Matter` package controls Matter devices from .NET. It talks to the [Open Home Foundation Matter Server](https://github.com/matter-js/matterjs-server) (matterjs-server, based on matter.js), which owns the Matter fabric, commissioning (also over Bluetooth), secure sessions, subscriptions, OTA updates and the Thread dataset. The package exposes the server through `IMatterController`, an API in Matter terms that does not depend on the server's JSON shapes.
+The `Namotion.Matter` library controls Matter devices from .NET. It talks to the [Open Home Foundation Matter Server](https://github.com/matter-js/matterjs-server) (matterjs-server, based on matter.js), which owns the Matter fabric, commissioning (also over Bluetooth), secure sessions, subscriptions, OTA updates and the Thread dataset. The library exposes the server through `IMatterController`, an API in Matter terms that does not depend on the server's JSON shapes.
 
 Dependencies: [Microsoft.Extensions.Logging.Abstractions](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions) (MIT). matterjs-server is a separate process (Apache-2.0).
 
@@ -102,21 +102,21 @@ var deviceTypes = node.Attributes[new AttributePath(1, Descriptor.Id, Descriptor
 
 ### Regenerating
 
-`Namotion.Matter.Generator` generates the types from `src/Namotion.Matter.Generator/DataModel/matterjs-model.json`, an export of matter.js's `@matter/model` package, and the output is checked in. Generating needs only .NET:
+`Namotion.Matter.Generator` generates the types from `src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json`, an export of matter.js's `@matter/model` package, and the output is checked in. Generating needs only .NET:
 
 ```bash
-dotnet run --project src/Namotion.Matter.Generator -- src/Namotion.Matter/Clusters
+dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
 ```
 
-The export comes from the matter.js version the integration tests run, which `src/Namotion.Matter.Tests/Integration/node/package.json` pins together with matterjs-server. To move to a new matterjs-server, update both packages there and refresh the export with Node:
+The export comes from the matter.js version the integration tests run, which `src/HomeBlaze/Namotion.Matter.Tests/Integration/node/package.json` pins together with matterjs-server. To move to a new matterjs-server, update both packages there and refresh the export with Node:
 
 ```bash
-npm install --save-exact --prefix src/Namotion.Matter.Tests/Integration/node matter-server@<version> @matter/main@<version it uses>
-node src/Namotion.Matter.Tests/Integration/node/export-model.mjs src/Namotion.Matter.Generator/DataModel/matterjs-model.json
-dotnet run --project src/Namotion.Matter.Generator -- src/Namotion.Matter/Clusters
+npm install --save-exact --prefix src/HomeBlaze/Namotion.Matter.Tests/Integration/node matter-server@<version> @matter/main@<version it uses>
+node src/HomeBlaze/Namotion.Matter.Tests/Integration/node/export-model.mjs src/HomeBlaze/Namotion.Matter.Generator/DataModel/matterjs-model.json
+dotnet run --project src/HomeBlaze/Namotion.Matter.Generator -- src/HomeBlaze/Namotion.Matter/Clusters
 ```
 
-Then update the version in `DataModel/NOTICE`, review the diff of the export and of the generated files, and run the unit and integration tests. [Matter Code Generation](design/matter-code-generation.md) describes the tests that guard the export and the generated files, why the types come from matter.js, and how to switch to another source.
+Then update the version in `DataModel/NOTICE`, review the diff of the export and of the generated files, and run the unit and integration tests. [Namotion.Matter.Generator](../Namotion.Matter.Generator/README.md) describes the tests that guard the export and the generated files, why the types come from matter.js, and how to switch to another source.
 
 ## Commissioning
 
