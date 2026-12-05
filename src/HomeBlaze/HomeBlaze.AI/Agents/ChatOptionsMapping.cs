@@ -6,7 +6,7 @@ namespace HomeBlaze.AI.Agents;
 /// <summary>
 /// Maps agent settings to the Microsoft.Extensions.AI chat options that every provider shares.
 /// </summary>
-internal static class ChatOptionsMapping
+public static class ChatOptionsMapping
 {
     /// <summary>Converts the tools of a turn to the functions the model may call.</summary>
     public static List<AITool> ToAITools(IReadOnlyList<McpToolInfo> tools)

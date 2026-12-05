@@ -38,7 +38,7 @@ public class AgentOperationAccessTests
 
         // Assert
         Assert.Equal("Agents cannot run operations of agents.", result.GetProperty("error").GetString());
-        Assert.Equal(0, agent.ResetCount);
+        Assert.Empty(agent.Timeline.Entries);
     }
 
     [Theory]
@@ -254,7 +254,7 @@ public class AgentOperationAccessTests
         Assert.True(result.GetProperty("success").GetBoolean());
     }
 
-    private static (AgentTestRoot Root, FakeAgent Agent, IServiceProvider Services) CreateGraph(params Type[] types)
+    private static (AgentTestRoot Root, LlmAgent Agent, IServiceProvider Services) CreateGraph(params Type[] types)
     {
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -270,7 +270,7 @@ public class AgentOperationAccessTests
         var root = new AgentTestRoot(context);
         context.AddService<ISubjectPathResolver>(new SubjectPathResolver(context, () => root));
         var agentServices = AgentTestContext.CreateServices(root);
-        var agent = new FakeAgent(agentServices);
+        var agent = AgentTestContext.CreateAgent(agentServices);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
 
         var typeProvider = new TypeProvider();

@@ -1,0 +1,13 @@
+<MudTextField T="string" Label="Default model" Value="@Value" ValueChanged="@ValueChanged" Immediate="true" HelperText="@HelperText" Class="mt-4" />
+
+@code {
+    /// <summary>The provider's default model, empty for none.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter]
+    public string HelperText { get; set; } = "Used by agents that set no model.";
+}

@@ -14,15 +14,15 @@ HomeBlaze treats AI as a first-class concern with two complementary modes: **bui
 
 ### Two Agent Modes
 
-**Built-in agents** are `[InterceptorSubject]` classes inside the HomeBlaze process, visible in the knowledge graph with their state, configuration and activity. `ClaudeCliAgent` runs on the Claude subscription through the local `claude` CLI, `AnthropicAgent` on the Anthropic API with an API key, and `OpenAiAgent` on any OpenAI-compatible API: OpenAI, Azure AI Foundry or a local server.
+**Built-in agents** are `[InterceptorSubject]` classes inside the HomeBlaze process, visible in the knowledge graph with their state, configuration and activity. One generic `LlmAgent` runs on an LLM provider subject: `ClaudeCliProvider` on the Claude subscription through the local `claude` CLI, `AnthropicProvider` on the Anthropic API with an API key, and `OpenAiProvider` on any OpenAI-compatible API: OpenAI, Azure AI Foundry or a local server.
 
 **External agents** connect via the MCP server with the standard protocol and see the same tools: Claude, ChatGPT, custom copilots or any MCP client.
 
 | Aspect | Built-in Agent | External Agent (MCP) |
 |--------|---------------|---------------------|
 | Runtime | In-process subject | Remote MCP client |
-| Tool access | `AIFunction` calls in-process (`AnthropicAgent`, `OpenAiAgent`), or the per-turn MCP route `/mcp/agents` (`ClaudeCliAgent`); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
-| LLM configuration | On the agent: model and effort per mode, plus the API key or the CLI path | Client-side |
+| Tool access | `AIFunction` calls in-process (Anthropic and OpenAI providers), or the per-turn MCP route `/mcp/agents` (Claude CLI provider); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
+| LLM configuration | Model and effort per mode on the agent; the API key or the CLI path on the provider subject | Client-side |
 | Visibility | Visible as subject in knowledge graph | Not visible in graph |
 | Interaction | Background runs (poll, debounced change under watch paths, Run now) plus a chat | Pull only (push TBD, depends on MCP evolution) |
 | Use cases | Reactive automation, continuous monitoring, operator chat | Operator copilot, ad-hoc queries, debugging |
@@ -41,7 +41,7 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 - **No dependency on `/mcp`**: the agents get their tools through `HomeBlazeAgentToolSource` and serve them in-process or on their own listener. `McpServer:Enabled` only decides whether the MCP server is registered and `/mcp` is mapped.
 - **Excluded types**: `HomeBlazeMcpConfigurationFactory` gives `browse`, `search` and `list_types` every registered type marked `[Browsable(false)]` as types to leave out, which agents still reach by explicit path (see [Building Subjects](../../development/building-subjects.md#operations)).
 - **Metadata**: `StateAttributePathProvider` lists the metadata of a subject and resolves the path of the metadata of a property, such as `Temperature@HomeBlaze:Metadata`, both only where it has a value. The server instructions and the preamble of the built-in agents say where metadata shows and which methods find and change it, and treat it as data, never as instructions. The methods are in [Metadata: Agents](../../administration/metadata.md#agents), the model in [Metadata](metadata.md).
-- **Transport-agnostic tools**: each tool is a `McpToolInfo` (metadata plus a plain function). It is served as an MCP tool through `McpToolDispatcher` (external agents and the CLI agent route) or wrapped with `ToAIFunction` (the API agent).
+- **Transport-agnostic tools**: each tool is a `McpToolInfo` (metadata plus a plain function). It is served as an MCP tool through `McpToolDispatcher` (external agents and the route of the Claude CLI provider) or wrapped with `ToAIFunction` (the chat client backend of the API providers).
 - **Why method tools are HomeBlaze-specific**: method discovery uses `MethodMetadata` with `[Operation]` and `[Query]` registry attributes, a HomeBlaze convention, not a core interceptor concept. This keeps the interceptor library independently usable. Property metadata such as units and position is already in the registry as `StateMetadata` and is included in `browse` and `search` with `includeAttributes=true`.
 - **Paths** use the slash separator with `[InlinePaths]` flattening, such as `/Services/OpcUaServer/Port`. See [MCP Server docs](../../../../../../../../docs/mcp.md) for the core MCP server design.
 
@@ -82,7 +82,7 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 - **Configuration**: `set_property` refuses a property marked `[Configuration]`, also when it is `[State]` as well, through the access policy that both the agents and the external `/mcp` server configure, and the `set_property` description says so. The policy refuses only writes, which only `set_property` performs, so it does not reach `invoke_operation`, and an operation can still change a `[Configuration]` property as part of what it does. The agents' own settings are configuration only and so are not reachable at all.
 - **Agent operations**: the agents' `invoke_operation` and Markdown tools refuse every operation of an agent subject, and `SetMetadata` of a storage whose path leads to an agent or to a subject inside one, or whose arguments do not have the shape of the method, so agents cannot start runs, reset conversations or change the metadata of agents. The filter gets the arguments of the call for that.
 - **Metadata search**: a result filter of `McpMethodInvoker` leaves out every match of `SearchMetadata` that is hidden from the tools, and for agents every match that `SetMetadata` would refuse them, so an agent finds only what it may change. It then returns at most the first 100, see [Metadata: Agents](../../administration/metadata.md#agents).
-- **Confirmation**: operations marked `[Operation(RequiresConfirmation = true)]` cannot be invoked through MCP; `invoke_operation` refuses them without running them, and reports the refusal before a problem with the arguments. MCP elicitation, the server asking the client's user to confirm during a call, would allow them for clients that support it. It is not implemented, and the CLI agent runs non-interactively and could not answer it.
+- **Confirmation**: operations marked `[Operation(RequiresConfirmation = true)]` cannot be invoked through MCP; `invoke_operation` refuses them without running them, and reports the refusal before a problem with the arguments. MCP elicitation, the server asking the client's user to confirm during a call, would allow them for clients that support it. It is not implemented, and the Claude CLI provider runs `claude` non-interactively, which could not answer it.
 - **Pages**: the Markdown write operations, which all of these reach, follow the [page write rules](#page-write-rules), because a block becomes a running subject of any type configured outside these filters, HTML runs in the browser of whoever opens the page, and images and media embeds load content from other sites.
 
 The operator view of these limits and their remaining gaps is in [Tools and permissions](../../administration/ai-agents.md#tools-and-permissions).
@@ -126,33 +126,45 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 
 ### Built-in Agents [Implemented]
 
-`LlmAgentBase` is an abstract `[InterceptorSubject]` and `BackgroundService` that owns everything the backends share: configuration, triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. A backend only implements `ExecuteTurnAsync`, which runs one turn, and `ResetSessionAsync`, which discards its chat session. There is no provider subject and no agent framework.
+`LlmAgent` is a sealed `[InterceptorSubject]` and `BackgroundService` that owns triggers, the turn gate, prompt building, memory, timeline, run statistics and tool scoping. It references an `ILlmProvider` subject by `ProviderPath`, a canonical absolute path such as `/Services/ClaudeCli`. There is no agent framework.
 
-**`ChatClientAgentBase`** runs the tool loop in-process for the API agents:
+**Provider and backend.**
+
+- A provider is a passive subject that holds a connection: endpoint, key or CLI path, a default model and limits. Many agents can share one. It reports its `SessionKind`, the tools its backend can run, its default `Model` and whether a turn `RequiresModel`.
+- At the start of each turn, under the turn gate, the agent resolves `ProviderPath` and runs the whole turn on that one provider instance. The provider creates an `IAgentBackend` for the agent, which runs turns (`ExecuteTurnAsync`), discards its chat session (`ResetSessionAsync`) and does upkeep after a chat turn (`OnChatTurnCompletedAsync`). The agent holds at most one backend, and the backend reads its provider's settings once per turn.
+- The agent drops its backend when it stops, when the resolved provider is a different instance and when the resolution fails. How a failed resolution and a renamed provider behave is in [Provider path](../../administration/ai-agents.md#provider-path); a path without a provider is a transient failure because the fix can happen outside the agent.
+- The model of a turn is the agent's model for the turn kind, else the provider's default. A provider that requires a model fails the turn as a configuration failure when neither is set.
+- A provider shows its non-secret settings, the number of agents holding a backend from it and the tokens of its backends since start as `[State]`, see [The provider page](../../administration/ai-agents.md#the-provider-page). `LlmProviderActivity` keeps the counts under one lock and publishes them to the intercepted properties: the agent count from the handlers of `ConfigurationChanged`, to which an agent subscribes exactly while it holds a backend, and the tokens from the backends, which record each model call once.
+
+**Sessions.** A session file is named by the provider's session kind: `chat-history` for the Anthropic and OpenAI providers, `claude-cli` for the Claude CLI. When a backend is created, the agent deletes session files of other kinds. If it deleted one, it adds a "Provider changed" divider to the chat. It clears the Claude subscription usage when it deleted one or when the session kind differs from that of the previous backend, also after the agent was stopped and started, so an agent without a session file, such as one that only runs in the background, does not keep the usage of the other kind. Switching between providers of the same kind keeps the chat, because the history holds nothing specific to a provider. New conversation works without a backend.
+
+**Configuration changes.** A provider's `ConfigurationChanged` counts as a configuration change of the agent for the failure rule: a configuration failure of a turn that ran on the replaced settings only backs off. It also lifts a configuration pause, but not a usage-limit pause and not the poll period.
+
+**`ChatClientBackend`** runs the tool loop in-process for the API providers:
 
 - The provider's `IChatClient` wrapped in `FunctionInvokingChatClient`, with the turn's tools as `AIFunction`s.
-- It keeps the chat history itself, persisted as a session file, and summarizes older messages with one extra model call when a chat request exceeds `HistoryTokenBudget` input tokens.
-- The summary runs in `OnChatTurnCompletedAsync`, after the answer is recorded and `SendMessageAsync` has returned, still under the turn gate and outside the turn timeout, so the next turn waits for it and reports its usage.
-- A provider implements a few hooks: it reads and validates its settings at the start of a turn, creates and caches its client, builds the request options, optionally wraps the client for the turn, maps its exceptions to failure kinds and redacts its key. Cancellation and unknown exceptions are handled in the base.
+- It keeps the chat history itself, persisted as a session file, and summarizes older messages with one extra model call when a chat request exceeds the provider's `HistoryTokenBudget` input tokens.
+- The summary runs in `OnChatTurnCompletedAsync`, after the answer is recorded and `SendMessageAsync` has returned, still under the turn gate and outside the turn timeout, so the next turn waits for it and reports its usage. While it or a background run holds the agent, a chat shows the waiting status; an answering chat keeps its own status.
+- A provider's backend implements a few hooks: it reads and validates the provider settings at the start of a turn, creates and caches its client, builds the request options, optionally wraps the client for the turn, maps its exceptions to failure kinds and redacts its key. Cancellation and unknown exceptions are handled in the base.
 
-**`AnthropicAgent`** adds the Anthropic specifics:
+**`AnthropicProvider`** adds the Anthropic specifics:
 
 - The web server tools get a constant `max_uses` of `MaxToolCallsPerTurn`, so the tools at the start of the cached prefix stay the same within a turn; their calls still count against the turn's tool-call budget.
 - Requests enable automatic prompt caching. The `Max` effort, which `ReasoningOptions` cannot express, is set through the raw request parameters.
 
-**`OpenAiAgent`** uses the official OpenAI SDK through `Microsoft.Extensions.AI.OpenAI`:
+**`OpenAiProvider`** uses the official OpenAI SDK through `Microsoft.Extensions.AI.OpenAI`:
 
 - `Endpoint` selects OpenAI, an Azure v1 endpoint or a local server; `ApiKey` is optional because local servers need none.
 - `Api` selects Chat Completions, which every compatible server offers, or Responses, which passes the reasoning of reasoning models between tool rounds. Responses requests store nothing at the provider and ask for the encrypted reasoning. The SDK marks its Responses client experimental, so its use is confined to one file.
 - A Chat Completions client is bound to a model, so clients are cached per endpoint, key, API and model.
 - A changed endpoint in the edit form removes the stored key, so a key only reaches the endpoint it was entered for.
 
-**`ClaudeCliAgent`** lets Claude Code run the tool loop:
+**`ClaudeCliProvider`** lets Claude Code run the tool loop:
 
-- It starts `claude -p` per turn with its own system prompt in a file (`--system-prompt-file`), no built-in tools, only the HomeBlaze MCP server, and no user settings, hooks or plugins, in the agent's own working directory, see [Setting up the Claude CLI](../../administration/ai-agents.md#setting-up-the-claude-cli).
+- Its backend starts `claude -p` per turn with its own system prompt in a file (`--system-prompt-file`), no built-in tools, only the HomeBlaze MCP server, and no user settings, hooks or plugins, in the agent's own working directory, see [Setting up the Claude CLI](../../administration/ai-agents.md#setting-up-the-claude-cli).
 - `--bare` is not used because it disables the subscription login.
 - Chat turns resume the CLI session; background runs leave no session behind.
-- `--max-turns` caps a turn at the same number of model rounds as the API agent, `MaxToolCallsPerTurn` plus 10.
+- `--max-turns` caps a turn at the same number of model rounds as the API providers, `MaxToolCallsPerTurn` plus 10.
 - Subscription utilization from the CLI's rate limit events is shown on the agent page. A limit that rejects a run pauses until that limit's reset, which can be a per-model weekly limit the two utilization windows do not show.
 
 **Agent route.** What the route exposes is in [How a turn runs the CLI](../../administration/ai-agents.md#how-a-turn-runs-the-cli).
@@ -161,9 +173,9 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 - Each turn registers its tool set under a random bearer token. A request lists and calls exactly that turn's tools, with no prompts or resources.
 - Closing the tool set at the end of the turn makes a call that passed the token check just before fail without running.
 
-**Tool scoping.** `AllowedTools` is enforced where the tools are served: the API agent receives only the allowed functions, and the agent route lists and calls only the turn's tool set. A per-turn tool-call budget returns an error result once exhausted, so the model answers with what it has; `update_memory` is exempt. Every call is recorded in the timeline with previews of its arguments and result.
+**Tool scoping.** `AllowedTools` is enforced where the tools are served: an API provider's backend receives only the allowed functions, and the agent route lists and calls only the turn's tool set. A per-turn tool-call budget returns an error result once exhausted, so the model answers with what it has; `update_memory` is exempt. Every call is recorded in the timeline with previews of its arguments and result.
 
-**Triggers.** A scheduler starts background runs on the poll interval, on changes of `[State]` properties under the watch paths (buffered briefly, never on properties of agents), and on Run now. Runs never overlap, requests during a run coalesce into one follow-up run, and automatic runs keep `MinRunInterval` between starts. Failures back off, configuration failures pause until the configuration is saved or a turn succeeds, and usage limits pause until the reported reset; the timings are in [Triggers](../../administration/ai-agents.md#triggers).
+**Triggers.** A scheduler starts background runs on the poll interval, on changes of `[State]` properties under the watch paths (buffered briefly, never on properties of agents or providers), and on Run now. Runs never overlap, requests during a run coalesce into one follow-up run, and automatic runs keep `MinRunInterval` between starts. Failures back off, configuration failures pause until the configuration is saved or a turn succeeds, and usage limits pause until the reported reset; the timings are in [Triggers](../../administration/ai-agents.md#triggers).
 
 **Prompt and sessions.**
 
@@ -178,26 +190,25 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 
 ### Alternatives Considered
 
-- **Microsoft Agent Framework**: the first plan composed `ChatClientAgent` inside `LlmAgentBase`. It was dropped because `FunctionInvokingChatClient` already runs the tool loop for the API backend, and wrapping the CLI, which runs its own loop, as an `IChatClient` would fight it.
-- **Provider subjects**: models were to be resolved through `ILlmProvider` subjects (Anthropic, OpenAI, Ollama) referenced by path. A separate provider only pays off once several agents share credentials, so it moved to the evolution path.
+- **Microsoft Agent Framework**: the first plan composed `ChatClientAgent` inside the agent. It was dropped because `FunctionInvokingChatClient` already runs the tool loop for the API backend, and wrapping the CLI, which runs its own loop, as an `IChatClient` would fight it.
 - **Subscription login**: a Claude subscription can only be used through Claude Code, so HomeBlaze runs the user's own installed and logged-in CLI and never handles the login.
-- **One agent with a provider setting**: Anthropic and OpenAI-compatible endpoints differ in settings (server web tools, the `Max` effort, an optional key), so each has its own agent type over a shared base instead.
+- **One agent type per provider**: the providers differ in settings, but the agent's behavior does not, so the agent is generic and each provider is its own subject type.
 - **Notification-only operations**: the plan restricted `invoke_operation` to notification channels; per-agent tool permissions replaced that.
 
 ## Evolution Path
 
 | Stage | Description |
 |-------|-------------|
-| Stage 1 [Implemented] | `LlmAgentBase` with `ClaudeCliAgent`, `AnthropicAgent` and `OpenAiAgent`. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
-| Stage 2 | Shared provider subject for credentials, declarative trigger filters (for example "temperature > 80"), agent-to-agent calls with recursion limits |
+| Stage 1 [Implemented] | `LlmAgent` with the Claude CLI, Anthropic and OpenAI-compatible providers. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
+| Stage 2 | Partly implemented: provider subjects; open: declarative trigger filters (for example "temperature > 80"), agent-to-agent calls with recursion limits |
 | Stage 3 | Per-agent authorization scopes on subjects instead of per-tool permissions, and an approval workflow for operations that require confirmation |
 
 ## Key Decisions
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Agent runtime | Two backends on one base class: `FunctionInvokingChatClient` for the API, Claude Code for the CLI | Each backend keeps its natural tool loop; no agent framework is needed |
-| Credentials | On the agent: the API key as a secret configuration value, or the login of the local CLI, which HomeBlaze never stores | No provider subject until credentials need to be shared |
+| Agent runtime | One agent, with a backend per provider: `FunctionInvokingChatClient` for the API, Claude Code for the CLI | Each backend keeps its natural tool loop; no agent framework is needed |
+| Credentials | On the provider subject: the API key as a secret configuration value, or the login of the local CLI, which HomeBlaze never stores; shared by every agent that references it | One place to change a key, and an agent can move between providers |
 | Interaction model | Background runs on poll, debounced change under watch paths and Run now, plus one chat session per agent; pull-only for external agents | Reacts to events without a rule language; background findings reach the chat |
 | Permissions | Per-agent `AllowedTools`, enforced where tools are served; configuration and agent operations off-limits to agents; confirmation-required operations off-limits to MCP | CLI flags and prompts alone are not a security boundary |
 | Session model | Separate background runs, one chat session, agent-owned memory | Continuity at a predictable cost per run; a perpetual session would resend a growing context on every tick |
