@@ -95,7 +95,6 @@ public class PermissionRuleJsonTests
         }, rule);
     }
 
-
     [Theory]
     [InlineData("path")]
     [InlineData("members")]
@@ -148,7 +147,6 @@ public class PermissionRuleJsonTests
         // Act & Assert
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
     }
-
 
     [Fact]
     public void WhenResolverSkipsEveryUnmarkedProperty_ThenRulesInsideAnObjectAreStillWritten()
