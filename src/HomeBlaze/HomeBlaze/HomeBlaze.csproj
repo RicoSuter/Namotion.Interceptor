@@ -8,6 +8,7 @@
         <ProjectReference Include="..\Namotion.Devices.Luxtronik\Namotion.Devices.Luxtronik.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Luxtronik.HomeBlaze\Namotion.Devices.Luxtronik.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Matter\Namotion.Devices.Matter.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.Matter.HomeBlaze\Namotion.Devices.Matter.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.MyStrom\Namotion.Devices.MyStrom.csproj" />
         <ProjectReference Include="..\Namotion.Devices.MyStrom.HomeBlaze\Namotion.Devices.MyStrom.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Nuki\Namotion.Devices.Nuki.csproj" />

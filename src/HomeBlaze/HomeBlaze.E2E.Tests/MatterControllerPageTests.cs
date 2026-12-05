@@ -1,0 +1,423 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using HomeBlaze.E2E.Tests.Infrastructure;
+using Microsoft.Playwright;
+using Namotion.Devices.Matter;
+using Namotion.Devices.Matter.Tests;
+using Namotion.Interceptor.Testing;
+using Namotion.Matter.Tests.Server;
+
+namespace HomeBlaze.E2E.Tests;
+
+/// <summary>The Matter page against the fake matterjs-server of the protocol tests, which the real client talks to.</summary>
+[Collection(nameof(PlaywrightCollection))]
+[Trait("Category", "Integration")]
+public class MatterControllerPageTests
+{
+    private const string LightQrCode = "MT:Y.K90AFN00A90648G00";
+
+    private static readonly Regex SuccessColor = new(@"\bmud-success-text\b");
+
+    private readonly PlaywrightFixture _fixture;
+
+    public MatterControllerPageTests(PlaywrightFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task WhenTheWidgetIsOnAPage_ThenItShowsTheServerAndTheDashboardLink()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            // Act
+            var page = await OpenWidgetPageAsync(name);
+
+            // Assert
+            var widget = page.GetByTestId("matter-controller-widget");
+            await Assertions.Expect(widget.GetByTestId("matter-widget-node-count")).ToHaveTextAsync("1");
+            await Assertions.Expect(widget.GetByTestId("matter-server-version")).ToHaveTextAsync("fake/1.0");
+            await Assertions.Expect(widget.GetByTestId("matter-dashboard-link"))
+                .ToHaveAttributeAsync("href", $"http://{server.Url.Authority}/?url={Uri.EscapeDataString(server.Url.AbsoluteUri)}");
+            await Assertions.Expect(widget.GetByTestId("matter-widget-icon")).ToHaveClassAsync(SuccessColor);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionIsLost_ThenTheWidgetShowsWhyAndNoDashboardLink()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([]);
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenWidgetPageAsync(name);
+            var widget = page.GetByTestId("matter-controller-widget");
+            await Assertions.Expect(widget.GetByTestId("matter-dashboard-link")).ToBeVisibleAsync();
+
+            // Act
+            server.CloseClient();
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Error);
+
+            // Assert
+            await Assertions.Expect(widget.GetByTestId("matter-status-message")).ToHaveTextAsync("The Matter server closed the connection.");
+            await Assertions.Expect(widget.GetByTestId("matter-dashboard-link")).ToHaveCountAsync(0);
+            await Assertions.Expect(widget.GetByTestId("matter-widget-icon")).Not.ToHaveClassAsync(SuccessColor);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheServerHasANode_ThenThePageListsItAndShowsItsRawValuesLive()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await page.GetByTestId("matter-node-name").Filter(new() { HasText = "Test Product" }).ClickAsync();
+            var device = page.GetByTestId("matter-node-detail").GetByTestId("matter-device").First;
+            await device.GetByTestId("matter-cluster").Filter(new() { HasText = "On/off" }).ClickAsync();
+            var onOff = page.Locator("[data-testid='matter-raw-value'][data-name='OnOff'] td").Nth(1);
+            await Assertions.Expect(onOff).ToHaveTextAsync("true");
+            await server.SendEventAsync("attribute_updated", new JsonArray(7, "1/6/0", false));
+
+            // Assert
+            await Assertions.Expect(onOff).ToHaveTextAsync("false");
+            await Assertions.Expect(device).ToContainTextAsync("MatterOnOffLight");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenThePageIsPhoneWide_ThenTheNodeTableAndTheRawValuesFitWithoutBreakingNames()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name, new() { Width = 390, Height = 844 });
+
+            // Act
+            await page.GetByTestId("matter-node-name").ClickAsync();
+            await page.GetByTestId("matter-node-detail").GetByTestId("matter-cluster").Filter(new() { HasText = "Basic information" }).ClickAsync();
+
+            // Assert
+            var values = page.GetByTestId("matter-cluster-values");
+            await Assertions.Expect(values.Locator("[data-testid='matter-raw-value'][data-name='ProductName']")).ToBeVisibleAsync();
+            Assert.True(await FitsWithoutScrollingAsync(page.GetByTestId("matter-node-table")), "The node table scrolls.");
+            Assert.True(await FitsWithoutScrollingAsync(values), "The raw values scroll.");
+            var nameCell = values.Locator("[data-testid='matter-raw-value'][data-name='SpecificationVersion'] td").First;
+            Assert.Equal("nowrap", await nameCell.EvaluateAsync<string>("cell => getComputedStyle(cell).whiteSpace"));
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenWifiCredentialsAreSaved_ThenTheServerGetsThemAndThePageShowsThemSet()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([]);
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+            await Assertions.Expect(page.GetByTestId("matter-capability-wifi")).ToHaveTextAsync("Wi-Fi credentials: not set");
+
+            // Act
+            await page.GetByTestId("matter-wifi-ssid").FillAsync("Home");
+            await page.GetByTestId("matter-wifi-password").FillAsync("secret");
+            await page.GetByTestId("matter-wifi-save").ClickAsync();
+            var request = await server.ReadRequestAsync("set_wifi_credentials");
+            var serverInfo = server.ServerInfo!.DeepClone().AsObject();
+            serverInfo["wifi_credentials_set"] = true;
+            await server.SendEventAsync("server_info_updated", serverInfo);
+
+            // Assert
+            Assert.Equal("Home", request["args"]!["ssid"]!.GetValue<string>());
+            Assert.Equal("secret", request["args"]!["credentials"]!.GetValue<string>());
+            await Assertions.Expect(page.GetByTestId("matter-capability-wifi")).ToHaveTextAsync("Wi-Fi credentials: set");
+            await Assertions.Expect(page.GetByTestId("matter-wifi-result")).ToHaveTextAsync("The Matter server stored the Wi-Fi credentials.");
+            await Assertions.Expect(page.GetByTestId("matter-wifi-password")).ToHaveValueAsync("");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenThreadDatasetIsNotHex_ThenItCannotBeSaved()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([]);
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await page.GetByTestId("matter-thread-dataset").FillAsync("0e08zz");
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-credentials")).ToContainTextAsync("must be hex digits");
+            await Assertions.Expect(page.GetByTestId("matter-thread-save")).ToBeDisabledAsync();
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenACodeNeedsCredentialsThatAreMissing_ThenThePanelSaysSoAndDoesNotStart()
+    {
+        // Arrange
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 2) });
+        server.ServerInfo!["thread_credentials_set"] = false;
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await StartAddingAsync(page, "MT:-24J042C00KA0648G00");
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("needs Wi-Fi credentials or a Thread dataset");
+            await page.GetByTestId("matter-add-set-credentials").ClickAsync();
+            await Assertions.Expect(page.GetByTestId("matter-wifi-ssid")).ToBeFocusedAsync();
+            while (server.Requests.Reader.TryRead(out var request))
+            {
+                Assert.NotEqual("commission_with_code", request["command"]!.GetValue<string>());
+            }
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenACodeNamesNoWayToFindTheDevice_ThenThePanelSearchesOnTheNetworkWithoutOfferingCredentials()
+    {
+        // Arrange: the Matter server decodes this code with discovery capabilities 0
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 0) });
+        server.LeaveUnansweredRequestsOpen = true;
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await StartAddingAsync(page, "MT:Y.K900C415FRI436C00");
+
+            // Assert
+            var request = await server.ReadRequestAsync("commission_with_code");
+            Assert.True(request["args"]!["network_only"]!.GetValue<bool>());
+            await Assertions.Expect(page.GetByTestId("matter-add-summary")).ToContainTextAsync(
+                "The code does not say how the device can be found. The Matter server searches it on the network.");
+            await Assertions.Expect(page.GetByTestId("matter-add-progress")).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByTestId("matter-add-set-credentials")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenCommissioningSucceeds_ThenTheNewNodeIsSelectedAndMarkedOnceItArrives()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(9, "New Light").Build();
+        await using var server = await StartServerAsync(new()
+        {
+            ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4),
+            ["commission_with_code"] = () => node.DeepClone()
+        });
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await StartAddingAsync(page, LightQrCode);
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToHaveTextAsync("The device was added.");
+            await server.SendEventAsync("node_added", node.DeepClone());
+
+            // Assert
+            var row = page.GetByTestId("matter-node-name").Filter(new() { HasText = "New Light" });
+            await Assertions.Expect(row.GetByTestId("matter-node-new")).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByTestId("matter-node-detail")).ToContainTextAsync("Node 9");
+            Assert.True((await server.ReadRequestAsync("commission_with_code"))["args"]!["network_only"]!.GetValue<bool>());
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenCommissioningFails_ThenThePanelShowsTheReasonInPlainWords()
+    {
+        // Arrange
+        await using var server = await StartServerAsync(new()
+        {
+            ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4),
+            ["commission_with_code"] = () => throw new FakeMatterServerErrorException(new JsonObject
+            {
+                ["error_code"] = 1, ["details"] = "Discovery timed out", ["reason"] = "not-discovered"
+            })
+        });
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+
+            // Act
+            await StartAddingAsync(page, LightQrCode);
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToHaveTextAsync("No device found. Is it in pairing mode and on the same network?");
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenCommissioningIsCanceled_ThenThePanelSaysTheDeviceCanStillAppear()
+    {
+        // Arrange
+        await using var server = await StartServerAsync(new() { ["parse_onboarding_payload"] = () => CreateQrPayload(capabilities: 4) });
+        server.LeaveUnansweredRequestsOpen = true;
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+            await StartAddingAsync(page, LightQrCode);
+            await server.ReadRequestAsync("commission_with_code");
+
+            // Act
+            await page.GetByTestId("matter-add-cancel").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-add-result")).ToContainTextAsync("the device can still appear in the list");
+            await Assertions.Expect(page.GetByTestId("matter-add-progress")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenANodeIsRemovedAfterConfirmation_ThenTheServerRemovesItAndTheListUpdates()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
+        var (name, controller) = await AddControllerAsync(server);
+        try
+        {
+            var page = await OpenReadyPageAsync(name);
+            await page.GetByTestId("matter-node-name").Filter(new() { HasText = "Test Product" }).ClickAsync();
+
+            // Act
+            await page.GetByTestId("matter-node-remove").ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await Assertions.Expect(dialog).ToContainTextAsync("Remove 'Test Product' from Matter?");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync();
+            var request = await server.ReadRequestAsync("remove_node");
+            await server.SendEventAsync("node_removed", 7);
+
+            // Assert
+            Assert.Equal(7, request["args"]!["node_id"]!.GetValue<int>());
+            await Assertions.Expect(page.GetByTestId("matter-node-name")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.GetByTestId("matter-node-detail")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.GetByTestId("matter-nodes-empty")).ToBeVisibleAsync();
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    // Answers start_listening with the nodes and every other request with the handler of its command.
+    private static async Task<FakeMatterServer> StartServerAsync(Dictionary<string, Func<JsonNode?>> handlers, params JsonObject[] nodes)
+    {
+        var server = await FakeMatterServer.StartAsync();
+        server.ServerInfo!["bluetooth_enabled"] = true;
+        server.ServerInfo["wifi_credentials_set"] = false;
+        var snapshot = new JsonArray(nodes.Select(node => (JsonNode)node.DeepClone()).ToArray());
+        handlers["start_listening"] = () => snapshot.DeepClone();
+        server.Handler = request => handlers.GetValueOrDefault(request["command"]!.GetValue<string>())?.Invoke();
+        return server;
+    }
+
+    private static Task<bool> FitsWithoutScrollingAsync(ILocator element)
+        => element.Locator(".mud-table-container").EvaluateAsync<bool>("container => container.scrollWidth <= container.clientWidth");
+
+    private static JsonObject CreateQrPayload(int capabilities) => new()
+    {
+        ["type"] = "qr",
+        ["payloads"] = new JsonArray(new JsonObject
+        {
+            ["setup_pin_code"] = 20202021, ["discriminator"] = 3840, ["vendor_id"] = 0xFFF1, ["product_id"] = 0x8000, ["discovery_capabilities"] = capabilities
+        })
+    };
+
+    private async Task<(string Name, MatterController Controller)> AddControllerAsync(FakeMatterServer server)
+    {
+        var (name, controller) = await _fixture.AddSubjectToRootAsync<MatterController>(controller => controller.ServerUrl = server.Url.ToString());
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running, () => controller.StatusMessage);
+        return (name, controller);
+    }
+
+    // The page acts once its circuit runs and the controller shows itself connected, which enables the panel's buttons.
+    private async Task<IPage> OpenReadyPageAsync(string name, ViewportSize? viewport = null)
+    {
+        var page = await _fixture.CreatePageAsync(viewport is null ? null : new() { ViewportSize = viewport });
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/{name}");
+        await page.WaitUntilInteractiveAsync();
+        await Assertions.Expect(page.GetByTestId("matter-page").GetByTestId("matter-connection").First).ToHaveTextAsync("Connected");
+        return page;
+    }
+
+    private async Task<IPage> OpenWidgetPageAsync(string name)
+    {
+        await _fixture.WriteDemoPageAsync("Scratch.md", $"---\ntitle: Scratch\n---\n\n# Scratch\n\n:: HomeBlaze.Components.Widget Path=\"/{name}\"\n::\n");
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Scratch.md");
+        return page;
+    }
+
+    private static async Task StartAddingAsync(IPage page, string code)
+    {
+        await page.GetByTestId("matter-add-code").FillAsync(code);
+        var start = page.GetByTestId("matter-add-start");
+        await Assertions.Expect(start).ToBeEnabledAsync();
+        await start.ClickAsync();
+    }
+}

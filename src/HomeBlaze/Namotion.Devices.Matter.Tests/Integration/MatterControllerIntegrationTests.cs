@@ -21,13 +21,12 @@ public class MatterControllerIntegrationTests(MatterServerFixture fixture)
         try
         {
             await AsyncTestHelpers.WaitUntilAsync(() => controller.IsConnected, () => controller.StatusMessage);
-            var knownNodes = controller.Nodes.Keys.ToHashSet();
 
             // Act: commission with the QR code, whose full discriminator finds only this run's light
             using var commissioningTimeout = new CancellationTokenSource(TestTimeouts.Default);
-            await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, commissioningTimeout.Token);
-            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes.Keys.Any(nodeId => !knownNodes.Contains(nodeId)));
-            var node = controller.Nodes.Values.Single(candidate => !knownNodes.Contains(candidate.NodeId));
+            var nodeId = await controller.CommissionAsync(fixture.LightQrCode, networkOnly: true, commissioningTimeout.Token);
+            await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes.ContainsKey(nodeId));
+            var node = controller.Nodes[nodeId];
             await AsyncTestHelpers.WaitUntilAsync(() => node.Devices.Values.OfType<MatterOnOffLight>().Any(light => light.IsOn is not null));
             var light = node.Devices.Values.OfType<MatterOnOffLight>().Single();
             var wasOn = light.IsOn!.Value;

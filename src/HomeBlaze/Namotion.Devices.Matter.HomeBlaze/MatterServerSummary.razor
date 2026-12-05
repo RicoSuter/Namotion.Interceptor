@@ -1,0 +1,36 @@
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2" data-testid="matter-server-summary">
+    @if (Controller.ServerVersion is { } serverVersion)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;" data-testid="matter-server-version">@serverVersion</MudText>
+    }
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Bluetooth"
+             Color="@GetColor(Controller.IsBluetoothEnabled)" data-testid="matter-capability-bluetooth">
+        Bluetooth: @GetText(Controller.IsBluetoothEnabled, "on", "off")
+    </MudChip>
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Wifi"
+             Color="@GetColor(Controller.AreWifiCredentialsSet)" data-testid="matter-capability-wifi">
+        Wi-Fi credentials: @GetText(Controller.AreWifiCredentialsSet, "set", "not set")
+    </MudChip>
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" Icon="@Icons.Material.Filled.Polyline"
+             Color="@GetColor(Controller.IsThreadDatasetSet)" data-testid="matter-capability-thread">
+        Thread dataset: @GetText(Controller.IsThreadDatasetSet, "set", "not set")
+    </MudChip>
+    @if (Controller.IsConnected && MatterLinks.GetDashboardUrl(Controller.ServerUrl) is { } dashboardUrl)
+    {
+        <MudLink Href="@dashboardUrl" Target="_blank" Typo="Typo.body2" data-testid="matter-dashboard-link">Server dashboard</MudLink>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    private static Color GetColor(bool? value) => value == true ? Color.Success : Color.Default;
+
+    private static string GetText(bool? value, string whenTrue, string whenFalse) => value switch
+    {
+        true => whenTrue,
+        false => whenFalse,
+        null => "unknown"
+    };
+}

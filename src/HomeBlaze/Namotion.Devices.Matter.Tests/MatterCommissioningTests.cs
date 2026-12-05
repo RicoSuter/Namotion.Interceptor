@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Namotion.Matter;
 using Namotion.Matter.Tests.Server;
 
@@ -93,6 +95,24 @@ public class MatterCommissioningTests
     }
 
     [Fact]
+    public async Task WhenCommissioningSucceeds_ThenTheNodeIdIsReturned()
+    {
+        // Arrange
+        await using var session = await MatterTestSession.StartAsync();
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? new MatterNodeBuilder(9).Build()
+            : null;
+
+        // Act
+        var nodeId = await session.Controller.CommissionAsync("MT:Y.K90AFN00A90648G00", networkOnly: true, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(9UL, nodeId);
+        var request = await session.Server.ReadRequestAsync("commission_with_code");
+        Assert.True(request["args"]!["network_only"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task WhenCodeCannotBeDecoded_ThenOperationSaysTheCodeIsNotValid()
     {
         // Arrange
@@ -108,22 +128,65 @@ public class MatterCommissioningTests
         Assert.Equal("The pairing code is not valid.", exception.Message);
     }
 
-    [Theory]
-    [InlineData(MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?")]
-    [InlineData(MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.")]
-    [InlineData(MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.")]
-    [InlineData(MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.")]
-    [InlineData(MatterCommissioningFailureReason.Timeout, "The device did not respond in time.")]
-    [InlineData(MatterCommissioningFailureReason.Other, "The device could not be added.")]
-    public void WhenCommissioningFails_ThenTheReasonIsExplainedInPlainWords(MatterCommissioningFailureReason reason, string expected)
+    [Fact]
+    public async Task WhenCodeIsNotValid_ThenTheFailureIsLoggedAsInformationWithoutStackTrace()
     {
         // Arrange
-        var exception = new MatterException(MatterErrorCode.NodeCommissionFailed, "technical details", commissioningFailureReason: reason);
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "parse_onboarding_payload"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 8, ["details"] = "Invalid pairing code checksum" })
+            : null;
 
         // Act
-        var message = MatterCommissioning.GetFailureMessage(exception);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.PlanCommissioningAsync("12345678901", CancellationToken.None));
 
         // Assert
-        Assert.Equal(expected, message);
+        var entry = Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Commissioning", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Null(entry.Exception);
+        Assert.Contains("The pairing code is not valid.", entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenCommissioningFailsUnexpectedly_ThenAWarningWithStackTraceIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger<MatterController>();
+        await using var session = await MatterTestSession.StartAsync(logger);
+        session.Server.Handler = request => request["command"]!.GetValue<string>() == "commission_with_code"
+            ? throw new FakeMatterServerErrorException(new JsonObject { ["error_code"] = 7, ["details"] = "Stack failure" })
+            : null;
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Controller.CommissionAsync("34970112332", networkOnly: true, CancellationToken.None));
+
+        // Assert
+        var entry = Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Commissioning", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.IsType<MatterException>(entry.Exception);
+    }
+
+    [Theory]
+    [InlineData(MatterErrorCode.InvalidArguments, null, "The pairing code is not valid.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.InvalidPayload, "The pairing code is not valid.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.NotDiscovered, "No device found. Is it in pairing mode and on the same network?", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.PasscodeMismatch, "The device rejected the pairing code.", true)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.AttestationRejected, "The device's certificates were not accepted.", false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Timeout, "The device did not respond in time.", false)]
+    [InlineData(MatterErrorCode.NodeCommissionFailed, MatterCommissioningFailureReason.Other, "The device could not be added.", false)]
+    [InlineData(MatterErrorCode.SdkStackError, null, "The device could not be added.", false)]
+    public void WhenCommissioningFails_ThenTheReasonIsExplainedInPlainWordsAndOnlyCodeAndDeviceStateAreUserErrors(
+        MatterErrorCode errorCode, MatterCommissioningFailureReason? reason, string expectedMessage, bool expectedIsUserError)
+    {
+        // Arrange
+        var exception = new MatterException(errorCode, "technical details", commissioningFailureReason: reason);
+
+        // Act
+        var message = MatterCommissioning.GetFailureMessage(exception, out var isUserError);
+
+        // Assert
+        Assert.Equal(expectedMessage, message);
+        Assert.Equal(expectedIsUserError, isUserError);
     }
 }

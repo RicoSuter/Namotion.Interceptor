@@ -1,0 +1,76 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(MatterController))]
+@implements ISubjectEditComponent
+
+<MudForm>
+    <MudTextField @bind-Value="_serverUrl" @bind-Value:after="OnFieldChanged"
+                  Label="Server URL"
+                  HelperText="The server's socket (unix:///path) or WebSocket URL (ws://host:5580/ws)"
+                  Validation="@(new Func<string?, string?>(MatterController.GetServerUrlError))"
+                  Immediate="true"
+                  data-testid="matter-edit-server-url" />
+
+    <MudNumericField @bind-Value="_retryIntervalSeconds" @bind-Value:after="OnFieldChanged"
+                     Label="Retry interval (seconds)"
+                     HelperText="Wait before connecting again after a failed or lost connection"
+                     Min="1"
+                     Class="mt-4"
+                     data-testid="matter-edit-retry-interval" />
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private MatterController? Controller => Subject as MatterController;
+
+    private string? _serverUrl = MatterController.DefaultServerUrl;
+    private int _retryIntervalSeconds = MatterController.DefaultRetryIntervalSeconds;
+
+    private string? _originalServerUrl;
+    private int _originalRetryIntervalSeconds;
+
+    public bool IsValid => MatterController.GetServerUrlError(_serverUrl) is null && _retryIntervalSeconds >= 1;
+
+    public bool IsDirty => _serverUrl != _originalServerUrl || _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (Controller is { } controller)
+        {
+            _serverUrl = controller.ServerUrl;
+            _retryIntervalSeconds = controller.RetryInterval > TimeSpan.Zero
+                ? (int)Math.Ceiling(controller.RetryInterval.TotalSeconds)
+                : MatterController.DefaultRetryIntervalSeconds;
+        }
+
+        _originalServerUrl = _serverUrl;
+        _originalRetryIntervalSeconds = _retryIntervalSeconds;
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Controller is { } controller && IsValid)
+        {
+            controller.ServerUrl = _serverUrl!;
+            controller.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+
+            _originalServerUrl = _serverUrl;
+            _originalRetryIntervalSeconds = _retryIntervalSeconds;
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,62 @@
+@if (Controller.Nodes.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="matter-nodes-empty">
+        @(Controller.IsConnected ? "No devices yet. Add one below with its pairing code." : "The nodes appear once HomeBlaze is connected to the Matter server.")
+    </MudText>
+}
+else
+{
+    <MudTable T="MatterNode" Items="@Controller.Nodes.Values.OrderBy(static node => node.NodeId)" Dense="true" Hover="true" Elevation="0"
+              Breakpoint="Breakpoint.Xs" OnRowClick="OnRowClickAsync" RowClassFunc="GetRowClass" data-testid="matter-node-table">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Manufacturer</MudTh>
+            <MudTh>Model</MudTh>
+            <MudTh>Connection</MudTh>
+            <MudTh>Devices</MudTh>
+            <MudTh>Node</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            @* The name cell takes the keyboard focus, which the rows of the table do not. *@
+            <MudTd DataLabel="Name" tabindex="0" @onkeydown="@(args => OnKeyDownAsync(args, context.NodeId))" data-testid="matter-node-name">
+                @(context.Title ?? "Unnamed node")
+                @if (context.NodeId == NewNodeId)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="my-0 ml-2" data-testid="matter-node-new">New</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Manufacturer">@context.Manufacturer</MudTd>
+            <MudTd DataLabel="Model">@context.Model</MudTd>
+            <MudTd DataLabel="Connection">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                         Color="@(context.IsConnected ? Color.Success : Color.Error)">@(context.IsConnected ? "Connected" : "Not connected")</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Devices">@context.Devices.Count</MudTd>
+            <MudTd DataLabel="Node">@context.NodeId</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    [Parameter]
+    public ulong? SelectedNodeId { get; set; }
+
+    [Parameter]
+    public EventCallback<ulong?> SelectedNodeIdChanged { get; set; }
+
+    [Parameter]
+    public ulong? NewNodeId { get; set; }
+
+    private string GetRowClass(MatterNode node, int index)
+        => node.NodeId == SelectedNodeId ? "cursor-pointer mud-selected-item mud-primary-text" : "cursor-pointer";
+
+    private Task OnRowClickAsync(TableRowClickEventArgs<MatterNode> args)
+        => args.Item is { } node ? SelectAsync(node.NodeId) : Task.CompletedTask;
+
+    private Task OnKeyDownAsync(KeyboardEventArgs args, ulong nodeId) => args.Key is "Enter" or " " ? SelectAsync(nodeId) : Task.CompletedTask;
+
+    private Task SelectAsync(ulong nodeId) => SelectedNodeIdChanged.InvokeAsync(nodeId == SelectedNodeId ? null : nodeId);
+}
