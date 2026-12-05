@@ -10,9 +10,6 @@ public partial class LlmAgent
     [State]
     public partial string? Status { get; set; }
 
-    [Configuration]
-    public partial string? Model { get; set; }
-
     [Operation]
     public Task StopAsync() => Task.CompletedTask;
 }
