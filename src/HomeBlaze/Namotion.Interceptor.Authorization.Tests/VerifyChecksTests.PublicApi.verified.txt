@@ -6,7 +6,7 @@ namespace Namotion.Interceptor.Authorization
     public sealed class AuthorizationDefinition
     {
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Compile(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }
-        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider? tagProvider = null) { }
+        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider? tagProvider = null, System.Collections.Generic.IReadOnlyCollection<string>? knownTags = null) { }
     }
     public sealed class AuthorizationException : System.Exception
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Namotion.Interceptor.Authorization.Internal;
@@ -14,6 +15,25 @@ internal static class SelectorText
         }
 
         return ContainsInvisibleCharacter(text);
+    }
+
+    /// <summary>
+    /// Throws an <see cref="AuthorizationException"/> when the text is not a valid name or selector value: with
+    /// <paramref name="emptyMessage"/> when it is null, empty or whitespace only, and otherwise, when it has leading or
+    /// trailing whitespace or a control or format character, with <paramref name="invalidMessageFormat"/>, in which
+    /// <c>{0}</c> stands for the text.
+    /// </summary>
+    public static void ThrowIfInvalid([NotNull] string? text, string emptyMessage, string invalidMessageFormat)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new AuthorizationException(emptyMessage);
+        }
+
+        if (char.IsWhiteSpace(text[0]) || char.IsWhiteSpace(text[^1]) || ContainsInvisibleCharacter(text))
+        {
+            throw new AuthorizationException(string.Format(CultureInfo.InvariantCulture, invalidMessageFormat, text));
+        }
     }
 
     /// <summary>Whether the text contains a character of the Unicode category control or format.</summary>

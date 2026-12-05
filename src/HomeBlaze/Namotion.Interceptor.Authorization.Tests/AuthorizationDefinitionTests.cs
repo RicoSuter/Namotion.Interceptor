@@ -260,6 +260,43 @@ public class AuthorizationDefinitionTests
     }
 
     [Fact]
+    public void WhenARoleRuleNamesAnUnknownTag_ThenCompileOfThatRoleThrowsNamingTheKnownTags()
+    {
+        // Arrange
+        var role = Role("Reader", deny: [Rule(Read, tags: ["secrets"])]);
+        var definition = AuthorizationDefinition.Create(
+            [role], [], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => []), knownTags: ["secret", "state"]);
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Reader"]));
+        Assert.Equal("Tag 'secrets' of role 'Reader' is unknown; the tags are secret, state.", exception.Message);
+    }
+
+    [Fact]
+    public void WhenATagDiffersFromAKnownTagInCase_ThenTheRoleCompiles()
+    {
+        // Arrange
+        var role = Role("Reader", deny: [Rule(Read, tags: ["SECRET"])]);
+        var definition = AuthorizationDefinition.Create(
+            [role], [], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => []), knownTags: ["secret"]);
+
+        // Act
+        var policy = definition.Compile(["Reader"]);
+
+        // Assert
+        Assert.Equal(["Reader"], policy.Roles.Select(compiledRole => compiledRole.Name));
+    }
+
+    [Fact]
+    public void WhenASystemDenyRuleNamesAnUnknownTag_ThenCreateThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => AuthorizationDefinition.Create(
+            [], [Rule(Read, tags: ["secrets"])], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => []), knownTags: ["secret"]));
+        Assert.Equal("Tag 'secrets' of the system rules is unknown; the tags are secret.", exception.Message);
+    }
+
+    [Fact]
     public void WhenTheSystemDenyRulesAreADefaultArray_ThenTheyAreEmpty()
     {
         // Arrange
