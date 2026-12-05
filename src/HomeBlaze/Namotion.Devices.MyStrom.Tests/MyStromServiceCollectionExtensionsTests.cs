@@ -10,7 +10,7 @@ public class MyStromServiceCollectionExtensionsTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddLogging();
 
         // Act
         services.AddMyStromSwitch(subject =>
@@ -31,7 +31,7 @@ public class MyStromServiceCollectionExtensionsTests
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddLogging();
 
         // Act
         services.AddMyStromSwitch();

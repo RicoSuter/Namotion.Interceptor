@@ -1,0 +1,10 @@
+{
+  "$type": "Namotion.Devices.ZWave.ZWaveHub",
+  "portName": "/dev/serial/by-id/usb-REPLACE-WITH-YOUR-STICK-if00",
+  "host": null,
+  "port": 0,
+  "setWakeUpDestination": true,
+  "configureLifeline": true,
+  "homeId": null,
+  "deviceConfigurations": {}
+}

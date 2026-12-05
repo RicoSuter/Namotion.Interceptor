@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Namotion.ZWave.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\Namotion.ZWave\Definitions\zwave.xml" LogicalName="ZWave/zwave.xml" />
+    <EmbeddedResource Include="..\Namotion.ZWave\Definitions\Registries\*.json" LogicalName="ZWave/Registries/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="overrides.json" LogicalName="ZWave/overrides.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceIndex.cs" LinkBase="Shared" />
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveDeviceCondition.cs" LinkBase="Shared" />
+    <Compile Include="..\Namotion.ZWave\DeviceDatabase\ZWaveVersion.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
