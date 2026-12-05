@@ -130,11 +130,11 @@ public class HomeBlazeMcpSubjectEnricherTests
     }
 
     [Fact]
-    public void WhenThereIsNoAccessPolicy_ThenTheAddressIsTheCanonicalPath()
+    public void WhenThePolicyAllowsEveryRead_ThenTheAddressIsTheCanonicalPath()
     {
         // Arrange
         var graph = CreateHolderGraph();
-        var enricher = CreatePageEnricher(graph, accessPolicy: null);
+        var enricher = CreatePageEnricher(graph, AllowAllMcpAccessPolicy.Instance);
 
         // Act
         var deviceEnrichments = enricher.GetSubjectEnrichments(graph.Device.TryGetRegisteredSubject()!);
@@ -381,7 +381,7 @@ public class HomeBlazeMcpSubjectEnricherTests
         return TestAccessPolicies.Create(role.Name, root, role);
     }
 
-    private static HomeBlazeMcpSubjectEnricher CreatePageEnricher(HolderGraph graph, IMcpAccessPolicy? accessPolicy)
+    private static HomeBlazeMcpSubjectEnricher CreatePageEnricher(HolderGraph graph, IMcpAccessPolicy accessPolicy)
     {
         var configuration = CreateConfiguration(accessPolicy);
         var getPageUrl = HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(
@@ -397,7 +397,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     }
 
     private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy? accessPolicy = null) =>
-        new() { PathProvider = new StateAttributePathProvider(), AccessPolicy = accessPolicy };
+        new() { PathProvider = new StateAttributePathProvider(), AccessPolicy = accessPolicy ?? AllowAllMcpAccessPolicy.Instance };
 
     private class TestTypeProvider : IMcpTypeProvider
     {

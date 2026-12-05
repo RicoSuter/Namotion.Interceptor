@@ -792,7 +792,7 @@ public class HomeBlazeMcpToolProviderTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            IsReadOnly = isReadOnly
+            AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(AllowAllMcpAccessPolicy.Instance) : AllowAllMcpAccessPolicy.Instance
         };
         var invoker = new McpMethodInvoker(
             () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly, operationFilter: null);

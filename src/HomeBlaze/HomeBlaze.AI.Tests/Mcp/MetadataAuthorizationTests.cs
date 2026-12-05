@@ -176,17 +176,14 @@ public class MetadataAuthorizationTests
         }
 
         var configuration = new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = new MembersOnlyAccessPolicy() };
-        var unrestricted = new McpServerConfiguration { PathProvider = new StateAttributePathProvider() };
 
         // Act
         var canWrite = AgentMetadataAccess.CanWriteMetadata(subject, null, configuration);
         var canWriteProperty = AgentMetadataAccess.CanWriteMetadata(subject, PropertyName, configuration);
-        var canWriteUnrestricted = AgentMetadataAccess.CanWriteMetadata(subject, null, unrestricted);
 
         // Assert
         Assert.False(canWrite);
         Assert.False(canWriteProperty);
-        Assert.True(canWriteUnrestricted);
     }
 
     private static (bool AllowSubject, bool DenySubject, bool AllowProperty, bool DenyProperty) Decide(

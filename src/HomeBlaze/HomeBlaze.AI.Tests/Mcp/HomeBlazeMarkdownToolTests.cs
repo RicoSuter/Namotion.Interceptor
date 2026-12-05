@@ -229,8 +229,9 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Arrange
         var (root, _, services) = await CreateGraphAsync();
         var invoker = new McpMethodInvoker(
-            () => root, new McpServerConfiguration { PathProvider = new StateAttributePathProvider() }, services, NullLogger.Instance,
-            isReadOnly: false, operationFilter: (_, method, _) => $"{method.PropertyName} is refused.");
+            () => root,
+            new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = AllowAllMcpAccessPolicy.Instance },
+            services, NullLogger.Instance, isReadOnly: false, operationFilter: (_, method, _) => $"{method.PropertyName} is refused.");
         var provider = new HomeBlazeMarkdownToolProvider(invoker, isReadOnly: false);
         var tools = provider.GetTools().ToDictionary(tool => tool.Name);
 
