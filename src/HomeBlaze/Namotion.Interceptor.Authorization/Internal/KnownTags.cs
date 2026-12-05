@@ -38,7 +38,8 @@ internal sealed class KnownTags
         {
             if (!_names.Contains(tag))
             {
-                throw new AuthorizationException($"Tag '{tag}' of {PolicyCompiler.DescribeOwner(roleName)} is unknown; the tags are {_list}.");
+                var known = _names.Count == 0 ? "no tags are known" : $"the tags are {_list}";
+                throw new AuthorizationException($"Tag '{tag}' of {PolicyCompiler.DescribeOwner(roleName)} is unknown; {known}.");
             }
         }
     }
