@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Registry.Paths;
 
 namespace Namotion.Interceptor.Authorization.Internal;
@@ -183,8 +182,6 @@ internal static class SubjectPaths
     private struct ChainBuilder
     {
         private readonly PathProviderBase _pathProvider;
-        private readonly char _separator;
-        private readonly char _indexOpen;
         private readonly PathStore _paths;
         private readonly int _maxPaths;
         private int _built;
@@ -195,8 +192,6 @@ internal static class SubjectPaths
         {
             Graph = graph;
             _pathProvider = pathProvider;
-            _separator = pathProvider.PathSeparator;
-            _indexOpen = pathProvider.IndexOpen;
             _paths = paths;
             _maxPaths = maxPaths;
             _built = 0;
@@ -237,20 +232,19 @@ internal static class SubjectPaths
         /// <summary>Adds the links of the chain root first as a path; false when paths may not pass a property on it or a link cannot be built.</summary>
         private readonly bool TryAddLinks(List<SubjectPropertyParent> frames)
         {
-            // The registry builds and resolves no path through such a property, nor through an attribute of an excluded property.
-            foreach (var frame in frames)
-            {
-                if (!_pathProvider.IsPropertyEffectivelyIncluded(frame.Property))
-                {
-                    return false;
-                }
-            }
-
             var start = _paths.BeginPath();
             for (var i = frames.Count - 1; i >= 0; i--)
             {
                 var frame = frames[i];
-                var link = GetLink(frame.Property, frame.Index);
+
+                // The registry builds and resolves no path through such a property, nor through an attribute of an excluded property.
+                if (!_pathProvider.TryGetEffectivelyIncludedSegment(frame.Property, out var ownSegment))
+                {
+                    _paths.DropPath(start);
+                    return false;
+                }
+
+                var link = GetLink(frame.Property, ownSegment, frame.Index);
                 if (link.Segment is null && link.BareKey is null)
                 {
                     _paths.DropPath(start);
@@ -264,12 +258,10 @@ internal static class SubjectPaths
             return true;
         }
 
-        // These link rules mirror the registry's path reader; SubjectPathsTests cross-checks them against it.
-        private readonly PathLink GetLink(RegisteredSubjectProperty property, object? index)
+        private readonly PathLink GetLink(RegisteredSubjectProperty property, string ownSegment, object? index)
         {
-            var ownSegment = GetSegment(_pathProvider, property);
             var text = index is null ? null : PathExtensions.FormatPathIndex(index);
-            if (!InlinePathsAttribute.IsInlinePathsProperty(property.Subject.GetType(), property.Name))
+            if (!property.IsInlinePathsProperty)
             {
                 return new PathLink(ownSegment, text);
             }
@@ -282,19 +274,10 @@ internal static class SubjectPaths
                 return new PathLink(segment, null, null, ownSegment, null);
             }
 
-            var structuralBareKey = IsSingleName(text, ownSegment) ? text : null;
+            var structuralBareKey = _pathProvider.IsBareInlineKeySpelling(text, ownSegment) ? text : null;
             var bareKey = structuralBareKey is not null && ResolvesTo(property, text) ? text : null;
             return new PathLink(segment, text, bareKey, ownSegment, structuralBareKey);
         }
-
-        /// <summary>
-        /// Whether the reader can take the text as a key alone: one non-empty name that is not the property's own
-        /// segment. It takes it only while the name also resolves to the property.
-        /// </summary>
-        private readonly bool IsSingleName(string text, string ownSegment)
-            => text.Length > 0 &&
-               text.AsSpan().IndexOfAny(_separator, _indexOpen) < 0 &&
-               text != ownSegment;
 
         private readonly bool ResolvesTo(RegisteredSubjectProperty property, string segment)
             => _pathProvider.TryGetPropertyFromSegment(property.Parent, segment, out var resolved) && resolved.Name == property.Name;

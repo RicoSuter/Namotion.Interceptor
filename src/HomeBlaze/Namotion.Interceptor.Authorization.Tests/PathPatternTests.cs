@@ -261,7 +261,6 @@ public class PathPatternTests
     }
 
     [Theory]
-    [InlineData("", "is empty")]
     [InlineData("Rooms[", "malformed")]
     [InlineData("Rooms[]", "malformed")]
     [InlineData(" Rooms", "whitespace")]

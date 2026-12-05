@@ -28,15 +28,7 @@ internal static class PolicyCompiler
         var next = 2;
         foreach (var action in knownActions)
         {
-            if (string.IsNullOrWhiteSpace(action.Name))
-            {
-                throw new AuthorizationException("A known action has no name.");
-            }
-
-            if (SelectorText.IsInvalid(action.Name))
-            {
-                throw new AuthorizationException($"Known action '{action.Name}' has leading or trailing whitespace or an invisible character.");
-            }
+            SelectorText.ThrowIfInvalid(action.Name, "A known action has no name.", "Known action '{0}' has leading or trailing whitespace or an invisible character.");
 
             if (bits.ContainsKey(action.Name))
             {
@@ -57,13 +49,17 @@ internal static class PolicyCompiler
     /// <summary>Names the owner of a rule in an error: the role, or the system rules for a null role name.</summary>
     public static string DescribeOwner(string? roleName) => roleName is null ? "the system rules" : $"role '{roleName}'";
 
-    /// <summary>Compiles the rules of a role, or the system deny rules for a null role, in their order; <paramref name="hasTagProvider"/> false rejects a rule with tags, which no member would carry.</summary>
+    /// <summary>
+    /// Compiles the rules of a role, or the system deny rules for a null role, in their order; <paramref name="hasTagProvider"/>
+    /// false rejects a rule with tags, which no member would carry, and non-null <paramref name="knownTags"/> rejects a tag it does not list.
+    /// </summary>
     public static CompiledRule[] CompileRules(
         AuthorizationRole? role,
         ImmutableArray<PermissionRule> rules,
         FrozenDictionary<string, ulong> actionBits,
         PathProviderBase pathProvider,
-        bool hasTagProvider)
+        bool hasTagProvider,
+        KnownTags? knownTags)
     {
         if (rules.IsDefaultOrEmpty)
         {
@@ -79,14 +75,19 @@ internal static class PolicyCompiler
                 throw new AuthorizationException($"A rule of {DescribeOwner(role?.Name)} is null.");
             }
 
-            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, hasTagProvider);
+            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, hasTagProvider, knownTags);
         }
 
         return compiled;
     }
 
     private static CompiledRule CompileRule(
-        AuthorizationRole? role, PermissionRule rule, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, bool hasTagProvider)
+        AuthorizationRole? role,
+        PermissionRule rule,
+        FrozenDictionary<string, ulong> actionBits,
+        PathProviderBase pathProvider,
+        bool hasTagProvider,
+        KnownTags? knownTags)
     {
         var roleName = role?.Name;
         if (rule.Actions.IsDefaultOrEmpty)
@@ -118,10 +119,15 @@ internal static class PolicyCompiler
             Tags = Normalize(rule.Tags, roleName, "tag")
         };
 
-        if (compiled.Tags is not null && !hasTagProvider)
+        if (compiled.Tags is not null)
         {
-            // Without a provider no member carries a tag, so a deny with tags would silently never apply.
-            throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} selects tags, but no tag provider is given.");
+            if (!hasTagProvider)
+            {
+                // Without a provider no member carries a tag, so a deny with tags would silently never apply.
+                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} selects tags, but no tag provider is given.");
+            }
+
+            knownTags?.ThrowIfAnyUnknown(compiled.Tags, roleName);
         }
 
         return compiled;
@@ -185,18 +191,12 @@ internal static class PolicyCompiler
             return null;
         }
 
+        var owner = DescribeOwner(roleName);
+        var emptyMessageFormat = $"A rule of {{1}} has an empty {kind}.";
+        var invalidMessageFormat = $"A rule of {{1}} has the {kind} '{{0}}' with leading or trailing whitespace or an invisible character.";
         foreach (var value in values)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has an empty {kind}.");
-            }
-
-            if (SelectorText.IsInvalid(value))
-            {
-                throw new AuthorizationException(
-                    $"A rule of {DescribeOwner(roleName)} has the {kind} '{value}' with leading or trailing whitespace or an invisible character.");
-            }
+            SelectorText.ThrowIfInvalid(value, emptyMessageFormat, invalidMessageFormat, owner);
         }
 
         return [.. values];
