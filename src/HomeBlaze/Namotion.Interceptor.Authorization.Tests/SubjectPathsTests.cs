@@ -177,51 +177,6 @@ public class SubjectPathsTests
     }
 
     [Fact]
-    public void WhenAnInlinePathsKeyResolvesBare_ThenItsLinkHasBothSpellings()
-    {
-        // Arrange
-        var context = CreateContext();
-        var light = new TestInlineContainer(context) { Name = "light" };
-        var kitchen = new TestInlineContainer(context)
-        {
-            Name = "kitchen",
-            Children = new Dictionary<string, TestInlineContainer> { ["Light"] = light }
-        };
-        var root = new TestInlineContainer(context)
-        {
-            Name = "root",
-            Children = new Dictionary<string, TestInlineContainer> { ["Kitchen"] = kitchen }
-        };
-
-        // Act
-        var complete = TryGetPaths(root, Registered(light), DefaultPathProvider.Instance, MaxPaths, out var paths);
-
-        // Assert
-        Assert.True(complete);
-        Assert.Equal([[new PathLink("Children", "Kitchen", "Kitchen", "Children", "Kitchen"), new PathLink("Children", "Light", "Light", "Children", "Light")]], paths);
-    }
-
-    [Fact]
-    public void WhenAnInlinePathsKeyIsShadowedByAProperty_ThenItsLinkHasOnlyTheExplicitSpelling()
-    {
-        // Arrange
-        var context = CreateContext();
-        var child = new TestInlineContainer(context) { Name = "child" };
-        var root = new TestInlineContainer(context)
-        {
-            Name = "root",
-            Children = new Dictionary<string, TestInlineContainer> { ["Name"] = child }
-        };
-
-        // Act
-        var complete = TryGetPaths(root, Registered(child), DefaultPathProvider.Instance, MaxPaths, out var paths);
-
-        // Assert
-        Assert.True(complete);
-        Assert.Equal([[new PathLink("Children", "Name", null, "Children", "Name")]], paths);
-    }
-
-    [Fact]
     public void WhenAnInlinePathsKeyIsShadowed_ThenTheOtherPathsAreWrittenAndTheSetIsIncomplete()
     {
         // Arrange

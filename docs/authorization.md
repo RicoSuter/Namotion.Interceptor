@@ -15,7 +15,7 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 
 An **action** is a name. `PermissionAction.Read` and `PermissionAction.Write` are built in; an application defines others, such as `execute` or `history`, and passes every action a rule may name as the known actions of `AuthorizationDefinition.Create`. At most 64 actions are supported, `read` and `write` included.
 
-`knownTags` lists the tags a rule may name, compared ignoring case; a rule naming another tag fails its role, as an unknown action does. Without it, any tag is accepted.
+The known tags of `AuthorizationDefinition.Create` list the tags a rule may name, compared ignoring case; a rule naming another tag fails its role, as an unknown action does. Without them, any tag is accepted.
 
 A simple type name matches a type of that name in any namespace, so an allow rule should name types by their full name, which another library is unlikely to reuse.
 

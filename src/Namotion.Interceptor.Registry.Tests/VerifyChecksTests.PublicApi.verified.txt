@@ -209,7 +209,6 @@ namespace Namotion.Interceptor.Registry.Paths
     {
         public static bool IsPropertyEffectivelyIncluded(this Namotion.Interceptor.Registry.Paths.IPathProvider pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsPropertyIncluded(this Namotion.Interceptor.Registry.Paths.IPathProvider pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool TryGetEffectivelyIncludedSegment(this Namotion.Interceptor.Registry.Paths.IPathProvider pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
         public static bool TryGetEffectivelyIncludedSegment(this Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
 }

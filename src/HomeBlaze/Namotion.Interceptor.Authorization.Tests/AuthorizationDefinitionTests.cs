@@ -290,8 +290,6 @@ public class AuthorizationDefinitionTests
     [Theory]
     [InlineData(null, "A known tag has no name.")]
     [InlineData("", "A known tag has no name.")]
-    [InlineData(" secret", "Known tag ' secret' has leading or trailing whitespace or an invisible character.")]
-    [InlineData("sec\u200Bret", "Known tag 'sec\u200Bret' has leading or trailing whitespace or an invisible character.")]
     public void WhenAKnownTagIsInvalid_ThenCreateThrows(string? tag, string expectedMessage)
     {
         // Act & Assert

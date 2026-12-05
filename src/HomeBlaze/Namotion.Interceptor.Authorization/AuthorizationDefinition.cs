@@ -54,8 +54,7 @@ public sealed class AuthorizationDefinition
     /// A system deny rule is invalid, as listed for rules under <see cref="Compile"/>.
     /// A known action has no name, has a name with leading or trailing whitespace or a control or format character, or
     /// there are more than 64 known actions.
-    /// A known tag is empty, has leading or trailing whitespace or a control or format character. A system deny rule
-    /// names a tag that is not known.
+    /// A known tag is empty, has leading or trailing whitespace or a control or format character.
     /// </exception>
     public static AuthorizationDefinition Create(
         IReadOnlyCollection<AuthorizationRole> roles,
