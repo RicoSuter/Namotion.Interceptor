@@ -119,6 +119,9 @@
     <Project Path="HomeBlaze/Namotion.Matter/Namotion.Matter.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter.Generator/Namotion.Matter.Generator.csproj" />
     <Project Path="HomeBlaze/Namotion.Matter.Tests/Namotion.Matter.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Matter/Namotion.Devices.Matter.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Matter.Generator/Namotion.Devices.Matter.Generator.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Matter.Tests/Namotion.Devices.Matter.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox/Namotion.Devices.FritzBox.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.Tests/Namotion.Devices.FritzBox.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze.csproj" />

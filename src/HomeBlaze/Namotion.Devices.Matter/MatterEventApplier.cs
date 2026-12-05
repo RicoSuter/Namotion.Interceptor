@@ -1,0 +1,218 @@
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Clusters;
+using Namotion.Matter;
+using Namotion.Matter.Clusters;
+using Namotion.Matter.Server;
+
+namespace Namotion.Devices.Matter;
+
+/// <summary>
+/// Applies the controller's events to the subject tree, one at a time on the consumer of the event channel, so subject
+/// updates never race each other. It only applies values and never waits on I/O.
+/// </summary>
+internal sealed class MatterEventApplier(MatterController controller, ILogger logger)
+{
+    /// <summary>
+    /// Connects, applies the node snapshot and then the buffered events in arrival order, until the connection ends
+    /// with the error that closed it or the token is canceled.
+    /// </summary>
+    public async Task RunAsync(Uri serverUrl, CancellationToken cancellationToken)
+    {
+        await using var connection = await ConnectAsync(serverUrl, cancellationToken);
+        var nodes = await connection.StartListeningAsync(cancellationToken);
+        try
+        {
+            controller.SetConnected(connection);
+            ApplyNodes(nodes);
+            controller.SetRunning();
+            await foreach (var controllerEvent in connection.Events.ReadAllAsync(cancellationToken))
+            {
+                Apply(controllerEvent);
+            }
+        }
+        finally
+        {
+            controller.ClearConnection();
+        }
+    }
+
+    /// <exception cref="WebSocketException">The server refused the connection; for a missing socket file, the message names it.</exception>
+    private async Task<MatterServerController> ConnectAsync(Uri serverUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await MatterServerController.ConnectAsync(serverUrl, logger: logger, cancellationToken: cancellationToken);
+        }
+        catch (WebSocketException exception) when (MatterSocketUrl.TryGetPath(serverUrl, out var socketPath) && IsMissingSocket(exception, socketPath))
+        {
+            // The socket client only reports that it could not connect. The new message says why, so its socket error
+            // is logged only for debugging and not carried as the cause of the connection error.
+            logger.LogDebug(exception, "The Matter server socket {Path} does not exist.", socketPath);
+            throw new WebSocketException($"The socket {socketPath} does not exist. Start the Matter server (compose profile \"matter\").");
+        }
+    }
+
+    /// <summary>
+    /// Gets whether connecting to a Unix domain socket failed because no socket file exists at its path. Linux and macOS
+    /// report that as <see cref="SocketError.AddressNotAvailable"/>. Windows reports <see cref="SocketError.ConnectionRefused"/>,
+    /// as for a socket file without a server, so there the file is looked up as well.
+    /// </summary>
+    private static bool IsMissingSocket(Exception exception, string socketPath)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is SocketException socketException)
+            {
+                return socketException.SocketErrorCode == SocketError.AddressNotAvailable ||
+                       (OperatingSystem.IsWindows() && socketException.SocketErrorCode == SocketError.ConnectionRefused && !File.Exists(socketPath));
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Reconciles the full node list after connecting: missing nodes are created, removed ones dropped. A node that
+    /// cannot be read is logged and left out.
+    /// </summary>
+    public void ApplyNodes(IReadOnlyList<Namotion.Matter.MatterNode> nodes)
+    {
+        var next = new Dictionary<ulong, MatterNode>(nodes.Count);
+        foreach (var node in nodes)
+        {
+            try
+            {
+                next[node.NodeId] = Reconcile(controller.Nodes.GetValueOrDefault(node.NodeId), node);
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+            {
+                logger.LogWarning(exception, "Ignored Matter node {NodeId}, which could not be read.", node.NodeId);
+            }
+        }
+
+        controller.Nodes = next;
+    }
+
+    /// <summary>Applies one event; an event that cannot be read is logged and skipped.</summary>
+    public void Apply(MatterControllerEvent controllerEvent)
+    {
+        try
+        {
+            switch (controllerEvent)
+            {
+                case MatterAttributeUpdatedEvent update:
+                    ApplyAttribute(update);
+                    break;
+                case MatterNodeEventReceivedEvent nodeEvent:
+                    ApplyNodeEvent(nodeEvent);
+                    break;
+                case MatterNodeAddedEvent added:
+                    ApplyNode(added.Node);
+                    break;
+                case MatterNodeUpdatedEvent updated:
+                    ApplyNode(updated.Node);
+                    break;
+                case MatterNodeRemovedEvent removed when controller.Nodes.ContainsKey(removed.NodeId):
+                    controller.Nodes = controller.Nodes.Where(entry => entry.Key != removed.NodeId).ToDictionary();
+                    break;
+                case MatterServerInfoUpdatedEvent serverInfo:
+                    controller.ApplyServerInfo(serverInfo.ServerInfo);
+                    break;
+            }
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or OverflowException)
+        {
+            logger.LogWarning(exception, "Ignored a Matter event that could not be applied: {Event}.", controllerEvent);
+        }
+    }
+
+    /// <summary>Gets the time of a Matter event: its timestamp when that is epoch time, else <paramref name="receivedAt"/>.</summary>
+    /// <exception cref="FormatException">The epoch timestamp is outside <see cref="DateTimeOffset"/>.</exception>
+    public static DateTimeOffset GetTimestamp(MatterNodeEventReceivedEvent nodeEvent, DateTimeOffset receivedAt)
+        // Device uptime and server time do not say when the event happened.
+        => nodeEvent.TimestampType == MatterEventTimestampType.Epoch ? MatterTime.FromPosixMilliseconds(nodeEvent.Timestamp) : receivedAt;
+
+    private void ApplyNode(Namotion.Matter.MatterNode node)
+    {
+        var existing = controller.Nodes.GetValueOrDefault(node.NodeId);
+        var subject = Reconcile(existing, node);
+        if (existing is null)
+        {
+            controller.Nodes = new Dictionary<ulong, MatterNode>(controller.Nodes) { [node.NodeId] = subject };
+        }
+    }
+
+    private MatterNode Reconcile(MatterNode? subject, Namotion.Matter.MatterNode node)
+    {
+        subject ??= new MatterNode(controller, node.NodeId);
+        MatterNodeReconciler.Reconcile(subject, node, controller.IsConnected, logger);
+        return subject;
+    }
+
+    private void ApplyAttribute(MatterAttributeUpdatedEvent update)
+    {
+        if (!controller.Nodes.TryGetValue(update.NodeId, out var node) ||
+            node.FindCluster(update.Path.Endpoint, update.Path.Cluster) is not { } cluster)
+        {
+            return;
+        }
+
+        var device = node.FindDevice(update.Path.Endpoint);
+        var isAvailable = device?.IsConnected ?? node.IsConnected;
+
+        // While unavailable, readings stay null; the snapshot that marks the device available again carries them.
+        if (!isAvailable && !MatterNodeReconciler.IsIdentityCluster(update.Path.Cluster))
+        {
+            return;
+        }
+
+        cluster.ApplyAttribute(update.Path.Attribute, update.Value);
+        if (device is not null && cluster is BridgedDeviceBasicInformationCluster bridged && update.Path.Attribute == BridgedDeviceBasicInformation.Attributes.Reachable)
+        {
+            ApplyReachable(node, device, bridged.Reachable != false);
+        }
+    }
+
+    private void ApplyReachable(MatterNode node, MatterDevice device, bool isReachable)
+    {
+        if (!isReachable)
+        {
+            MatterNodeReconciler.Disconnect(device);
+        }
+        else if (!device.IsConnected && node.IsConnected)
+        {
+            // The server does not resend unchanged attributes of a bridged device that is reachable again. The node
+            // arrives as an update in the event channel, so this call does not wait for it.
+            _ = RefreshAsync(node.NodeId);
+        }
+    }
+
+    private void ApplyNodeEvent(MatterNodeEventReceivedEvent nodeEvent)
+    {
+        if (!controller.Nodes.TryGetValue(nodeEvent.NodeId, out var node) ||
+            node.FindCluster(nodeEvent.Path.Endpoint, nodeEvent.Path.Cluster) is not { } cluster)
+        {
+            return;
+        }
+
+        var timestamp = GetTimestamp(nodeEvent, TimeProvider.System.GetUtcNow());
+        if (cluster.ApplyEvent(nodeEvent, timestamp) is { } matterEvent)
+        {
+            node.FindDevice(nodeEvent.Path.Endpoint)?.OnEvent(matterEvent);
+        }
+    }
+
+    private async Task RefreshAsync(ulong nodeId)
+    {
+        try
+        {
+            await controller.RequestAsync(connection => connection.RefreshNodeAsync(nodeId)).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Refreshing Matter node {NodeId} failed.", nodeId);
+        }
+    }
+}

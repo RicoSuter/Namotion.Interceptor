@@ -43,6 +43,13 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
     /// <summary>Gets the light's manual pairing code, which the light reports once it is commissionable.</summary>
     public string LightManualCode { get; private set; } = null!;
 
+    /// <summary>
+    /// Gets the light's QR code payload, which the light reports once it is commissionable. Commission with it: it carries
+    /// the full 12-bit discriminator, so a run never finds the light of another test run on the same host, while the
+    /// manual code carries only 4 bits of it.
+    /// </summary>
+    public string LightQrCode { get; private set; } = null!;
+
     public string Output
     {
         get
@@ -76,7 +83,9 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
                 $"virtual-light.mjs \"{Path.Combine(_dataDirectory, "light")}\" {LoopbackPorts.GetFreePort()} {LightPasscode} {LightDiscriminator}"));
 
             await AsyncTestHelpers.WaitUntilAsync(() => LightReadyPattern().IsMatch(Output), () => Output);
-            LightManualCode = LightReadyPattern().Match(Output).Groups[1].Value;
+            var ready = LightReadyPattern().Match(Output);
+            LightManualCode = ready.Groups[1].Value;
+            LightQrCode = ready.Groups[2].Value;
             await AsyncTestHelpers.WaitUntilAsync(() =>
                 Output.Contains($"Webserver listening on http://127.0.0.1:{port}", StringComparison.Ordinal) &&
                 Output.Contains($"Webserver listening on unix socket {socketPath}", StringComparison.Ordinal), () => Output);
@@ -143,7 +152,7 @@ public sealed partial class MatterServerFixture : IAsyncLifetime
         return discriminator;
     }
 
-    [GeneratedRegex(@"VIRTUAL-LIGHT-READY (\d{11})")]
+    [GeneratedRegex(@"VIRTUAL-LIGHT-READY (\d{11}) (MT:[0-9A-Z.\-]+)")]
     private static partial Regex LightReadyPattern();
 
     /// <summary>Runs <c>npm ci</c> unless the installed packages already match the lock file.</summary>

@@ -34,7 +34,7 @@ Everything HomeBlaze keeps lives in the folder mounted at `/data` (`./data` in t
 
 On the first start, when `Root.json` does not exist, HomeBlaze copies a starting set into the folder: a welcome page, a help page, this documentation, an empty plugin list, a SQLite history store that records to `History/Sqlite`, a `Host system` subject in `Services/HostSystem.json` and an `Installation` subject in `Services/Installation.json` (see [Version and Updates](updates.md)). Existing files are never overwritten, except for the documentation described below. The demo devices and sample plugins are only available when running from source.
 
-Back up HomeBlaze by copying this folder. Stop HomeBlaze first (`docker compose stop`) so the SQLite history is copied in a consistent state. The container runs as root, so on Linux the files in `./data` belong to root and editing them on the host needs `sudo`. A copy of the whole folder contains the secret keys in `DataProtection-Keys` and the passwords and API keys in `Secrets.json`, so store it as carefully as the installation itself; see [Configuration](configuration.md#data-folder) for how to revoke the keys. A backup of only `Files/`, `History/` and `AutomationState/` contains no secrets: after restoring it, enter the secrets again in the edit dialogs.
+Back up HomeBlaze by copying this folder with `sudo cp -a`, which keeps the owners. Stop HomeBlaze first (`docker compose stop`) so the SQLite history is copied in a consistent state. The container runs as root, so on Linux the files in `./data` belong to root and editing them on the host needs `sudo`. A copy of the whole folder contains the secret keys in `DataProtection-Keys`, the passwords and API keys in `Secrets.json` and the [Matter](../devices/Matter.md#matter-server) fabric keys in `Matter/`, so store it as carefully as the installation itself; see [Configuration](configuration.md#data-folder) for how to revoke the keys. A backup of only `Files/`, `History/` and `AutomationState/` contains no secrets: after restoring it, enter the secrets again in the edit dialogs.
 
 The documentation in `Files/Docs` belongs to the image. On every start, HomeBlaze deletes the folder and copies the documentation of the running image into it, so keep your own pages outside `Files/Docs`: anything added or changed there is lost on the next start. If that fails, for example because the disk is full, HomeBlaze logs a warning and starts anyway.
 
@@ -53,6 +53,9 @@ While the setting is empty, a new data folder is not filled with the starting se
 |---------|---------|---------|
 | `seq` | Seq log server, receives logs and traces | http://localhost:5341 |
 | `updater` | Installs updates from the UI, see [Updater](#updater) | none |
+| `matter` | Matter server for the Matter controller, see [Matter](../devices/Matter.md#matter-server) | none, a Unix socket in the data folder |
+
+With the `updater` profile in `.env`, add the profile to `COMPOSE_PROFILES` instead of passing `--profile`, see [Updater](#updater).
 
 Seq reads a secret from a `.env` file next to the compose file. Create it once before the first start of the profile:
 
@@ -60,8 +63,6 @@ Seq reads a secret from a `.env` file next to the compose file. Create it once b
 echo "SEQ_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> .env
 docker compose --profile seq up -d
 ```
-
-With the `updater` profile in `.env`, list both profiles instead, see [Updater](#updater).
 
 Keep `.env`: Seq creates the user `admin` with `SEQ_ADMIN_PASSWORD` on its first start and asks for a new password at the first login.
 

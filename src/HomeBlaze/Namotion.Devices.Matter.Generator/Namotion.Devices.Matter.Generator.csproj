@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>Generates the Matter cluster subjects of Namotion.Devices.Matter from the matter.js data model</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="operations.json" LogicalName="Matter/operations.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Namotion.Matter.Generator\Namotion.Matter.Generator.csproj" />
+  </ItemGroup>
+
+</Project>
