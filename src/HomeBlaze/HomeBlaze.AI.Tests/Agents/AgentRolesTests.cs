@@ -17,6 +17,7 @@ using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
@@ -42,7 +43,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public void WhenAnAgentIsCreated_ThenItsRolesAreOperator()
     {
         // Act
-        var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
+        var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
 
         // Assert
         Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
@@ -52,7 +53,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
     {
         // Arrange
-        var agent = new FakeAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
+        var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
 
         // Act
         agent.Roles = null!;
@@ -67,19 +68,19 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
         string? error = null;
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var invokeOperation = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeOperationToolName);
+            var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Changed" } }),
+                cancellationToken));
+            error = result.GetProperty("error").GetString();
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = [BuiltInRoles.ReaderName],
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeOperationToolName],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var invokeOperation = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeOperationToolName);
-                var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
-                    JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Changed" } }),
-                    cancellationToken));
-                error = result.GetProperty("error").GetString();
-                return new AgentTurnResult("Done.", null, null);
-            }
+            AllowedTools = [HomeBlazeMcpToolProvider.InvokeOperationToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -96,13 +97,12 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         string? setPropertyResult = null;
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.Roles = [BuiltInRoles.ReaderName];
                 agent.AllowedTools = ["get_property", "set_property"];
-                agent.Handler = async (request, _, cancellationToken) =>
+                provider.Handler = async (request, _, cancellationToken) =>
                 {
                     var setProperty = request.Tools.Tools.First(tool => tool.Name == "set_property");
                     setPropertyResult = JsonSerializer.Serialize(await setProperty.Handler(
@@ -124,10 +124,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenAWatchPathPointsAtTheStateOfAnotherAgent_ThenItIsNotDeliveredWhileAnOrdinaryStateIs()
     {
         // Arrange
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
+        await using var test = await AgentTestContext.StartAsync(
             agent => agent.WatchPaths = ["/Humidity", "/Other/Status"]);
-        var other = new FakeAgent(test.Services);
+        var other = AgentTestContext.CreateAgent(test.Services);
         test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
         test.Root.Humidity = 55;
 
@@ -135,7 +134,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await test.RunNowAndWaitAsync();
 
         // Assert
-        var lines = test.Agent.Requests[^1].UserMessage.ReplaceLineEndings("\n").Split('\n');
+        var lines = test.Provider.Requests[^1].UserMessage.ReplaceLineEndings("\n").Split('\n');
         var stateLines = lines.SkipWhile(line => line != "```jsonl").Skip(1).TakeWhile(line => line != "```")
             .Select(line => JsonDocument.Parse(line).RootElement)
             .ToList();
@@ -159,7 +158,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 Includes = [BuiltInRoles.ReaderName],
                 Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
-        var agent = new FakeAgent(graph.AgentServices)
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = ["no-humidity"],
             WatchPaths = ["/Temperature", "/Humidity"],
@@ -172,7 +171,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AsyncTestHelpers.WaitUntilAsync(() => agent.RunCount > 0 && !agent.IsBusy);
 
         // Assert
-        var stateLines = agent.Requests[^1].UserMessage.ReplaceLineEndings("\n").Split('\n')
+        var stateLines = graph.Provider.Requests[^1].UserMessage.ReplaceLineEndings("\n").Split('\n')
             .SkipWhile(line => line != "```jsonl").Skip(1).TakeWhile(line => line != "```")
             .Select(line => JsonDocument.Parse(line).RootElement)
             .ToList();
@@ -193,7 +192,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -202,7 +201,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AsyncTestHelpers.WaitUntilAsync(() => agent.RunCount > runCount && !agent.IsBusy, message: "The background run should finish.");
 
         // Assert
-        var message = agent.Requests[^1].UserMessage;
+        var message = graph.Provider.Requests[^1].UserMessage;
         Assert.Contains("/Devices/Kitchen", message);
         Assert.DoesNotContain("Cellar", message);
     }
@@ -218,8 +217,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
             Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
         });
         AddDevices(graph);
-        var logger = new RecordingLogger();
-        var agent = new FakeAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        var logger = new RecordingLogger<LlmAgent>();
+        var agent = new LlmAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
         await AttachAndWaitForStartAsync(graph, agent);
         var devices = (AgentTestRoot)graph.Root.Children["Devices"];
 
@@ -240,9 +239,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenAnAgentRunsATurn_ThenItsToolsGetThePolicyOfItsRolesWhateverItsAllowedTools(string roleName, bool isAllowed)
     {
         // Arrange
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.Roles = [roleName];
                 agent.AllowedTools = ["set_property", HomeBlazeMcpToolProvider.InvokeOperationToolName];
@@ -270,14 +268,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
         string[]? turnToolNames = null;
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = (request, _, _) =>
         {
-            Roles = [BuiltInRoles.OperatorName],
-            Handler = (request, _, _) =>
-            {
-                turnToolNames = request.Tools.Tools.Select(tool => tool.Name).ToArray();
-                return Task.FromResult(new AgentTurnResult("Done.", null, null));
-            }
+            turnToolNames = request.Tools.Tools.Select(tool => tool.Name).ToArray();
+            return Task.FromResult(new AgentTurnResult("Done.", null, null));
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
+        {
+            Roles = [BuiltInRoles.OperatorName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
         var offeredToolNames = graph.AgentServices.ToolSource
@@ -302,13 +300,12 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         string? getPropertyResult = null;
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
-            agent =>
+        await using var test = await AgentTestContext.StartAsync(
+            (agent, provider) =>
             {
                 agent.Roles = ["missing"];
                 agent.AllowedTools = ["get_property"];
-                agent.Handler = async (request, _, cancellationToken) =>
+                provider.Handler = async (request, _, cancellationToken) =>
                 {
                     var getProperty = request.Tools.Tools.First(tool => tool.Name == "get_property");
                     getPropertyResult = JsonSerializer.Serialize(await getProperty.Handler(
@@ -336,8 +333,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenNoRolesAreAssigned_ThenTheAgentShowsTheError()
     {
         // Act
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
+        await using var test = await AgentTestContext.StartAsync(
             agent => agent.Roles = []);
 
         // Assert
@@ -349,8 +345,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     public async Task WhenAnUnknownRoleIsCorrected_ThenTheErrorIsCleared()
     {
         // Arrange
-        await using var test = await AgentTestContext<FakeAgent>.StartAsync(
-            services => new FakeAgent(services),
+        await using var test = await AgentTestContext.StartAsync(
             agent => agent.Roles = ["missing"]);
 
         // Act
@@ -367,7 +362,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["late"] };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["late"] };
         await AttachAndWaitForStartAsync(graph, agent);
         var statusBefore = (agent.Status, agent.StatusMessage);
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
@@ -382,7 +377,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AsyncTestHelpers.WaitUntilAsync(
             () => agent.Status == ServiceStatus.Running && !(agent.StatusMessage ?? string.Empty).Contains("'late'"),
             message: "The roles error should clear.");
-        Assert.Empty(agent.Requests);
+        Assert.Empty(graph.Provider.Requests);
     }
 
     [Fact]
@@ -392,19 +387,19 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var graph = await CreateGraphAsync("# Notes", new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.ReaderName] });
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
         var results = new List<string>();
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var getProperty = request.Tools.Tools.First(tool => tool.Name == "get_property");
+            var input = JsonSerializer.SerializeToElement(new { path = "/Temperature" });
+            results.Add(JsonSerializer.Serialize(await getProperty.Handler(input, cancellationToken)));
+            authorization.ReplaceRoles([]);
+            results.Add(JsonSerializer.Serialize(await getProperty.Handler(input, cancellationToken)));
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = ["custom"],
-            AllowedTools = ["get_property"],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var getProperty = request.Tools.Tools.First(tool => tool.Name == "get_property");
-                var input = JsonSerializer.SerializeToElement(new { path = "/Temperature" });
-                results.Add(JsonSerializer.Serialize(await getProperty.Handler(input, cancellationToken)));
-                authorization.ReplaceRoles([]);
-                results.Add(JsonSerializer.Serialize(await getProperty.Handler(input, cancellationToken)));
-                return new AgentTurnResult("Done.", null, null);
-            }
+            AllowedTools = ["get_property"]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -424,30 +419,30 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var graph = await CreateGraphAsync("# Notes", new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.ReaderName] });
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
         var results = new List<string>();
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var listMethods = request.Tools.Tools.First(tool => tool.Name == "list_methods");
+            var input = JsonSerializer.SerializeToElement(new { path = "/Storage" });
+            results.Add(JsonSerializer.Serialize(await listMethods.Handler(input, cancellationToken)));
+            authorization.ReplaceRoles(
+            [
+                new AuthorizationRole
+                {
+                    Name = "custom",
+                    Includes = [BuiltInRoles.ReaderName],
+                    Deny = [new PermissionRule { Paths = ["**/" + nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
+                }
+            ]);
+
+            // Serialized after the call returned, as a backend serializes a result.
+            var result = await listMethods.Handler(input, cancellationToken);
+            results.Add(JsonSerializer.Serialize(result));
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = ["custom"],
-            AllowedTools = ["list_methods"],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var listMethods = request.Tools.Tools.First(tool => tool.Name == "list_methods");
-                var input = JsonSerializer.SerializeToElement(new { path = "/Storage" });
-                results.Add(JsonSerializer.Serialize(await listMethods.Handler(input, cancellationToken)));
-                authorization.ReplaceRoles(
-                [
-                    new AuthorizationRole
-                    {
-                        Name = "custom",
-                        Includes = [BuiltInRoles.ReaderName],
-                        Deny = [new PermissionRule { Paths = ["**/" + nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
-                    }
-                ]);
-
-                // Serialized after the call returned, as a backend serializes a result.
-                var result = await listMethods.Handler(input, cancellationToken);
-                results.Add(JsonSerializer.Serialize(result));
-                return new AgentTurnResult("Done.", null, null);
-            }
+            AllowedTools = ["list_methods"]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -466,7 +461,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes", new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.ReaderName] });
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["custom"] };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
         await AttachAndWaitForStartAsync(graph, agent);
         var statusBefore = agent.Status;
         var authorization = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]);
@@ -495,18 +490,18 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             });
         string? evaluated = null;
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
+            var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
+            evaluated = result.GetProperty("result").GetString();
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = ["page-reader"],
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
-                var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
-                    JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
-                evaluated = result.GetProperty("result").GetString();
-                return new AgentTurnResult("Done.", null, null);
-            }
+            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -526,17 +521,17 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var graph = await CreateGraphAsync("Device: [{{ /Device/Title }}]");
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Device"] = new TitledTestDevice { Name = "Pump" } };
         string? evaluated = null;
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
         {
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
-                var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
-                    JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
-                evaluated = result.GetProperty("result").GetString();
-                return new AgentTurnResult("Done.", null, null);
-            }
+            var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
+            var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
+            evaluated = result.GetProperty("result").GetString();
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
+        {
+            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -553,7 +548,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         // Arrange
         var graph = await CreateGraphAsync("Temperature: [{{ /Temperature }}], agent: [{{ /Agent/Status }}]");
-        await AttachAndWaitForStartAsync(graph, new FakeAgent(graph.AgentServices));
+        await AttachAndWaitForStartAsync(graph, new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance));
         var invokeQuery = CreateMcpServerTools(graph)[HomeBlazeMcpToolProvider.InvokeQueryToolName];
 
         // Act
@@ -632,28 +627,28 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
         var results = new List<string>();
-        var agent = new FakeAgent(graph.AgentServices)
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var tools = request.Tools.Tools.ToDictionary(tool => tool.Name);
+            async Task CallAsync(string name, object input) => results.Add(JsonSerializer.Serialize(
+                await tools[name].Handler(JsonSerializer.SerializeToElement(input), cancellationToken)));
+
+            await CallAsync(HomeBlazeMcpToolProvider.InvokeOperationToolName, new
+            {
+                path = "/Storage", method = "CreateMarkdownFile", parameters = new { name = "Roles.md", content = "# Roles\n\n" + block }
+            });
+            await CallAsync(HomeBlazeMarkdownToolProvider.WriteMarkdownToolName, new { path = "/Storage/Notes.md", content = "# Notes\n\n" + block });
+            await CallAsync(HomeBlazeMarkdownToolProvider.EditMarkdownToolName, new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = "# Notes\n\n" + block });
+            await CallAsync(HomeBlazeMcpToolProvider.InvokeOperationToolName, new
+            {
+                path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Notes\n\n" + block }
+            });
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = [BuiltInRoles.AgentName],
-            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission],
-            Handler = async (request, _, cancellationToken) =>
-            {
-                var tools = request.Tools.Tools.ToDictionary(tool => tool.Name);
-                async Task CallAsync(string name, object input) => results.Add(JsonSerializer.Serialize(
-                    await tools[name].Handler(JsonSerializer.SerializeToElement(input), cancellationToken)));
-
-                await CallAsync(HomeBlazeMcpToolProvider.InvokeOperationToolName, new
-                {
-                    path = "/Storage", method = "CreateMarkdownFile", parameters = new { name = "Roles.md", content = "# Roles\n\n" + block }
-                });
-                await CallAsync(HomeBlazeMarkdownToolProvider.WriteMarkdownToolName, new { path = "/Storage/Notes.md", content = "# Notes\n\n" + block });
-                await CallAsync(HomeBlazeMarkdownToolProvider.EditMarkdownToolName, new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = "# Notes\n\n" + block });
-                await CallAsync(HomeBlazeMcpToolProvider.InvokeOperationToolName, new
-                {
-                    path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Notes\n\n" + block }
-                });
-                return new AgentTurnResult("Done.", null, null);
-            }
+            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -806,7 +801,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Arrange
         var graph = await CreateGraphAsync("# Notes", new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.ReaderName] });
         var role = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]).Roles["custom"];
-        var agent = new FakeAgent(graph.AgentServices) { Roles = ["custom"] };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
 
         // Act
         await AttachAndWaitForStartAsync(graph, agent);
@@ -868,10 +863,15 @@ public sealed class AgentRolesTests : IAsyncLifetime
         return new McpToolFactory(graph.Root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 
-    private static async Task AttachAndWaitForStartAsync(Graph graph, FakeAgent agent)
+    private static async Task AttachAndWaitForStartAsync(Graph graph, LlmAgent agent)
     {
         // The hosted service handler starts the agent once it is attached.
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Agent"] = agent };
+        agent.ProviderPath = AgentTestContext.ProviderPath;
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children)
+        {
+            ["Agent"] = agent,
+            [AgentTestContext.ProviderPath.TrimStart('/')] = graph.Provider
+        };
         // The status is written before its message, which every started status has, so both are waited for.
         await AsyncTestHelpers.WaitUntilAsync(
             () => agent.Status is not (ServiceStatus.Stopped or ServiceStatus.Starting) && agent.StatusMessage is not null,
@@ -956,7 +956,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             new FixedEndpointAddress(null),
             TimeProvider.System,
             serviceProvider.GetRequiredService<AuthorizationService>());
-        return new Graph(root, storage, agentServices, serviceProvider);
+        return new Graph(root, storage, agentServices, serviceProvider, new FakeProvider());
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -971,7 +971,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         _directory.Delete(recursive: true);
     }
 
-    private sealed record Graph(AgentTestRoot Root, FluentStorageContainer Storage, AgentServices AgentServices, IServiceProvider Services);
+    private sealed record Graph(AgentTestRoot Root, FluentStorageContainer Storage, AgentServices AgentServices, IServiceProvider Services, FakeProvider Provider);
 
     /// <summary>The HomeBlaze tools of agents over a fixed root.</summary>
     private sealed class FactoryToolSource(IServiceProvider serviceProvider, Func<IInterceptorSubject> root) : IAgentToolSource

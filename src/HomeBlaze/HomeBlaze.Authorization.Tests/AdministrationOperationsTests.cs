@@ -13,7 +13,7 @@ public class AdministrationOperationsTests
         { typeof(HomeBlaze.Storage.FluentStorageContainer), "CreateMarkdownFileAsync" },
         { typeof(HomeBlaze.Storage.VirtualFolder), "CreateAsync" },
         { typeof(HomeBlaze.Storage.VirtualFolder), "CreateMarkdownFileAsync" },
-        { typeof(HomeBlaze.AI.Agents.LlmAgentBase), "RunNow" },
+        { typeof(HomeBlaze.AI.Agents.LlmAgent), "RunNow" },
         { typeof(HomeBlaze.Plugins.PluginManager), "AddPlugin" },
         { typeof(HomeBlaze.Plugins.Plugin), "RemovePlugin" },
         { typeof(HomeBlaze.Installation.HomeBlazeClient), "RenameAsync" },

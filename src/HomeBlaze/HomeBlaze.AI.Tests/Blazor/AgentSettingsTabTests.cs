@@ -4,6 +4,7 @@ using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Xunit;
 
@@ -29,7 +30,7 @@ public sealed class AgentSettingsTabTests : BunitContext, IAsyncLifetime
     public void WhenTheAgentHasRoles_ThenTheSettingsShowThem()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName] };
 
         // Act
         var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
@@ -45,7 +46,7 @@ public sealed class AgentSettingsTabTests : BunitContext, IAsyncLifetime
     public void WhenTheRolesCannotBeUsed_ThenTheSettingsShowWhy()
     {
         // Arrange
-        var agent = new FakeAgent(_services) { Roles = [BuiltInRoles.ReaderName, "Ghost"] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, "Ghost"] };
 
         // Act
         var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));

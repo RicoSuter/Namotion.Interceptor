@@ -3,6 +3,7 @@ using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -47,8 +48,8 @@ public sealed class AgentRoleNameReferencesTests : IDisposable
     public async Task WhenARoleIsRenamed_ThenTheAgentsNamingItGetTheNewNameAndTheirConfigurationIsWritten()
     {
         // Arrange
-        var family = new FakeAgent(_services) { Name = "Family helper", Roles = ["family", BuiltInRoles.ReaderName] };
-        var other = new FakeAgent(_services) { Name = "Other helper", Roles = [BuiltInRoles.OperatorName] };
+        var family = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Name = "Family helper", Roles = ["family", BuiltInRoles.ReaderName] };
+        var other = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Name = "Other helper", Roles = [BuiltInRoles.OperatorName] };
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = family, ["Other"] = other };
         var references = new AgentRoleNameReferences(((IInterceptorSubject)_root).Context, _rootManager);
 
@@ -70,7 +71,7 @@ public sealed class AgentRoleNameReferencesTests : IDisposable
     public async Task WhenTheConfigurationOfAnAgentIsNotWritten_ThenTheRenameFailsNamingTheAgent()
     {
         // Arrange
-        var family = new FakeAgent(_services) { Name = "Helper", Roles = ["family"] };
+        var family = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Name = "Helper", Roles = ["family"] };
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = family };
         _folder.IsWriting = false;
         var references = new AgentRoleNameReferences(((IInterceptorSubject)_root).Context, _rootManager);

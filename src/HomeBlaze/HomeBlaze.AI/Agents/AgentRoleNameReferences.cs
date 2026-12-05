@@ -47,16 +47,16 @@ internal sealed class AgentRoleNameReferences(IInterceptorSubjectContext context
         }
     }
 
-    private static bool NamesRole(LlmAgentBase agent, string roleName) =>
+    private static bool NamesRole(LlmAgent agent, string roleName) =>
         agent.Roles.Contains(roleName, StringComparer.Ordinal);
 
-    private List<LlmAgentBase> GetAgents() =>
+    private List<LlmAgent> GetAgents() =>
         context.TryGetService<ISubjectRegistry>() is { } registry
-            ? registry.KnownSubjects.Keys.OfType<LlmAgentBase>().ToList()
+            ? registry.KnownSubjects.Keys.OfType<LlmAgent>().ToList()
             : [];
 
     // As an edit dialog persists a subject: the configuration that holds the agent is written and applied.
-    private async Task<bool> WriteConfigurationAsync(LlmAgentBase agent, CancellationToken cancellationToken)
+    private async Task<bool> WriteConfigurationAsync(LlmAgent agent, CancellationToken cancellationToken)
     {
         if (agent.TryGetConfigurationOwner() is not { } owner)
         {

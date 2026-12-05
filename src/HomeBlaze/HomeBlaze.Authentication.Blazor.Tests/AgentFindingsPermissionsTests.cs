@@ -1,12 +1,13 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Agents.Anthropic;
-using HomeBlaze.AI.Agents.ClaudeCli;
-using HomeBlaze.AI.Agents.OpenAi;
+using HomeBlaze.AI.Anthropic;
+using HomeBlaze.AI.ClaudeCli;
+using HomeBlaze.AI.OpenAi;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -18,6 +19,9 @@ namespace HomeBlaze.Authentication.Blazor.Tests;
 public class AgentFindingsPermissionsTests
 {
     private const string Finding = "The freezer door is open.";
+
+    // The attributes that describe a member, not its value.
+    private static readonly string[] SharedAttributes = [KnownAttributes.State, KnownAttributes.Configuration];
 
     private static readonly AuthorizationRole FamilyRole = new() { Name = "family" };
 
@@ -223,71 +227,92 @@ public class AgentFindingsPermissionsTests
         Assert.False(canActThroughOperator);
     }
 
-    [Theory]
-    [InlineData(nameof(PermissionsTestAgent))]
-    [InlineData(nameof(ClaudeCliAgent))]
-    [InlineData(nameof(AnthropicAgent))]
-    [InlineData(nameof(OpenAiAgent))]
-    public async Task WhenEnumeratingTheMembersOfAnAgent_ThenEachIsRoleScopedOrExplicitlySharedWithAllReaders(string agentType)
+    [Fact]
+    public async Task WhenEnumeratingTheMembersOfAnAgent_ThenEachIsRoleScopedOrExplicitlySharedWithAllReaders()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
-        var agent = AddAgent(graph, [BuiltInRoles.OperatorName], CreateAgent(graph, agentType));
+        var agent = AddAgent(graph, [BuiltInRoles.OperatorName]);
         var scoped = (IRoleScopedSubject)agent;
 
         // A member that shows what the background runs or the shared conversation produced must be role scoped; a new
         // member is added here only when it reveals nothing of them.
         string[] sharedWithAllReaders =
         [
-            nameof(agent.Name), nameof(agent.Instructions), nameof(agent.WatchPaths), nameof(agent.PollInterval),
-            nameof(agent.MinRunInterval), nameof(agent.AllowedTools), nameof(agent.Roles), nameof(agent.TurnTimeout),
-            nameof(agent.MaxToolCallsPerTurn), nameof(agent.Model), nameof(agent.Effort), nameof(agent.BackgroundModel),
-            nameof(agent.BackgroundEffort), nameof(agent.Status), nameof(agent.StatusMessage), nameof(agent.IsBusy),
-            nameof(agent.LastActivityTime), nameof(agent.LastRunTime), nameof(agent.RunCount), nameof(agent.FiveHourUsage),
-            nameof(agent.SevenDayUsage), nameof(agent.Title), nameof(agent.IconName), nameof(agent.IconColor),
-            nameof(agent.SupportedBackendTools), nameof(IRoleScopedSubject.ScopeRoles), nameof(agent.IsStorageLoaded),
-            "WorkingDirectory", "Services",
-            nameof(ClaudeCliAgent.CliPath), nameof(ClaudeCliAgent.FallbackModel),
-            nameof(ChatClientAgentBase.MaxTokens), nameof(ChatClientAgentBase.HistoryTokenBudget), "ProviderName",
-            nameof(AnthropicAgent.ApiKey), nameof(OpenAiAgent.Endpoint), nameof(OpenAiAgent.Api), "HttpClient"
+            nameof(agent.Name), nameof(agent.ProviderPath), nameof(agent.Instructions), nameof(agent.WatchPaths),
+            nameof(agent.PollInterval), nameof(agent.MinRunInterval), nameof(agent.AllowedTools), nameof(agent.Roles),
+            nameof(agent.TurnTimeout), nameof(agent.MaxToolCallsPerTurn), nameof(agent.Model), nameof(agent.Effort),
+            nameof(agent.BackgroundModel), nameof(agent.BackgroundEffort), nameof(agent.Status), nameof(agent.StatusMessage),
+            nameof(agent.IsBusy), nameof(agent.LastActivityTime), nameof(agent.LastRunTime), nameof(agent.RunCount),
+            nameof(agent.FiveHourUsage), nameof(agent.SevenDayUsage), nameof(agent.Title), nameof(agent.IconName),
+            nameof(agent.IconColor), nameof(IRoleScopedSubject.ScopeRoles), nameof(agent.IsStorageLoaded),
+            "WorkingDirectory", "Services", "Logger"
         ];
-
-        // The attributes that describe a member, not its value.
-        string[] sharedAttributes = [KnownAttributes.State, KnownAttributes.Configuration];
 
         // Act
         var unclassified = agent.TryGetRegisteredSubject()!.Properties
             .Where(member => !scoped.IsRoleScoped(member.Name) &&
-                !(member.IsAttribute ? sharedAttributes.Contains(member.AttributeMetadata.AttributeName) : sharedWithAllReaders.Contains(member.Name)))
+                !(member.IsAttribute ? SharedAttributes.Contains(member.AttributeMetadata.AttributeName) : sharedWithAllReaders.Contains(member.Name)))
             .Select(member => member.Name)
             .ToList();
 
         // Assert
         Assert.Empty(unclassified);
-        string[] findings = [nameof(agent.LastAnalysis), LlmAgentBase.NewConversationMemberName, nameof(agent.RunNow), nameof(agent.Timeline), nameof(agent.Memory), nameof(agent.StreamingText)];
+        string[] findings = [nameof(agent.LastAnalysis), LlmAgent.NewConversationMemberName, nameof(agent.RunNow), nameof(agent.Timeline), nameof(agent.Memory), nameof(agent.StreamingText)];
         Assert.All(findings, name => Assert.True(scoped.IsRoleScoped(name), name));
     }
 
-    private static LlmAgentBase CreateAgent(PermissionsTestGraph graph, string agentType) => agentType switch
+    [Theory]
+    [InlineData(typeof(AnthropicProvider))]
+    [InlineData(typeof(OpenAiProvider))]
+    [InlineData(typeof(ClaudeCliProvider))]
+    public async Task WhenEnumeratingTheMembersOfAProvider_ThenEachIsSharedWithAllReadersAndTheKeyIsSecret(Type providerType)
     {
-        nameof(ClaudeCliAgent) => new ClaudeCliAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<ClaudeCliAgent>.Instance),
-        nameof(AnthropicAgent) => new AnthropicAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<AnthropicAgent>.Instance),
-        nameof(OpenAiAgent) => new OpenAiAgent(PermissionsTestAgent.CreateServices(graph.AuthorizationService), NullLogger<OpenAiAgent>.Instance),
-        _ => new PermissionsTestAgent(graph.AuthorizationService)
-    };
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName]);
+        var provider = (IInterceptorSubject)Activator.CreateInstance(providerType)!;
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Provider"] = provider };
+        var members = provider.TryGetRegisteredSubject()!.Properties.Where(member => !member.IsAttribute).ToList();
 
-    private static PermissionsTestAgent AddAgent(PermissionsTestGraph graph, List<string> roles) =>
-        AddAgent(graph, roles, new PermissionsTestAgent(graph.AuthorizationService));
+        // A provider holds no findings of an agent, so its state is shared with all readers. The key is a secret, and the
+        // endpoint and the CLI path are configuration only, not state; a new member is added here only when it reveals none of them.
+        string[] state =
+        [
+            "Model", "FallbackModel", "Api", "MaxTokens", "HistoryTokenBudget", "ActiveAgentCount", "InputTokenCount", "OutputTokenCount"
+        ];
+        string[] notState =
+        [
+            "Name", "Endpoint", "CliPath", "ApiKey", "Title", "IconName", "IconColor", "SessionKind", "SupportedBackendTools", "RequiresModel"
+        ];
 
-    private static TAgent AddAgent<TAgent>(PermissionsTestGraph graph, List<string> roles, TAgent agent)
-        where TAgent : LlmAgentBase
+        // Act
+        var unclassified = members
+            .Where(member => !state.Contains(member.Name) && !notState.Contains(member.Name))
+            .Select(member => member.Name)
+            .ToList();
+
+        // Assert
+        Assert.Empty(unclassified);
+        Assert.All(members, member => Assert.Equal(state.Contains(member.Name), member.TryGetAttribute(KnownAttributes.State) is not null));
+        Assert.All(members.Where(member => state.Contains(member.Name)), member => Assert.True(graph.Permissions.CanRead(member), member.Name));
+        // Editing a provider is configuration, which the edit dialog saves only for a full administrator.
+        Assert.False(graph.Permissions.CanAdministerConfiguration(provider));
+        if (members.FirstOrDefault(member => member.Name == "ApiKey") is { } apiKey)
+        {
+            Assert.True(Assert.Single(apiKey.ReflectionAttributes.OfType<ConfigurationAttribute>()).IsSecret);
+            Assert.False(graph.Permissions.CanRead(apiKey));
+        }
+    }
+
+    private static LlmAgent AddAgent(PermissionsTestGraph graph, List<string> roles)
     {
+        var agent = PermissionsTestAgent.Create(graph.AuthorizationService);
         agent.Roles = roles;
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Agent"] = agent };
         GetMember(agent, nameof(agent.LastAnalysis)).SetValue(Finding);
         return agent;
     }
 
-    private static RegisteredSubjectProperty GetMember(LlmAgentBase agent, string name) =>
+    private static RegisteredSubjectProperty GetMember(LlmAgent agent, string name) =>
         agent.TryGetRegisteredSubject()!.TryGetProperty(name) ?? throw new InvalidOperationException($"The agent has no member {name}.");
 }

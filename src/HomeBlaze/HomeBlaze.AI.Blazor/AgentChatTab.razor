@@ -57,7 +57,7 @@
     private bool _isAttachingEnterListener;
 
     [Parameter, EditorRequired]
-    public LlmAgentBase Agent { get; set; } = null!;
+    public LlmAgent Agent { get; set; } = null!;
 
     [Parameter]
     public int TimeZoneVersion { get; set; }
@@ -234,8 +234,12 @@
         }
         finally
         {
+            // The turn can outlast the component, such as when the reader moved on to another agent.
             _isSending = false;
-            StateHasChanged();
+            if (!_isDisposed)
+            {
+                StateHasChanged();
+            }
         }
     }
 
