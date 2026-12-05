@@ -392,3 +392,6 @@ src/HomeBlaze/HomeBlaze/Data/Secrets.json
 # Performance pass artifacts
 benchmark_*.md
 .claude/scheduled_tasks.lock
+
+# Git worktrees
+.worktrees/
