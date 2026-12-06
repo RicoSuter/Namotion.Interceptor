@@ -24,13 +24,21 @@ public static class EditPermissions
             _ => false
         };
 
+    /// <summary>
+    /// Gets whether the viewer may change the text and the layout blocks of a Markdown page through
+    /// <see cref="MarkdownFile.ReplaceContentAsync"/>, see <see cref="IUserPermissions.CanEdit"/>. False for any other subject.
+    /// </summary>
+    public static bool CanEditPageText(this IUserPermissions permissions, IInterceptorSubject file) =>
+        file is MarkdownFile markdownFile && TryGetContentMember(markdownFile) is { } member && permissions.CanEdit(member);
+
     /// <summary>Gets the member that holds the content of a Markdown file, which <see cref="CanAdministerFileContent"/> checks.</summary>
     internal static RegisteredSubjectProperty? TryGetContentMember(MarkdownFile file) =>
         file.TryGetRegisteredSubject()?.TryGetProperty(nameof(MarkdownFile.Content));
 
     /// <summary>
     /// Gets whether the viewer may use the editor of the subject: change the content of a file, see
-    /// <see cref="CanAdministerFileContent"/>; for a subject with an edit component and without configuration members,
+    /// <see cref="CanAdministerFileContent"/>, or the text and the layout blocks of a Markdown page, see
+    /// <see cref="CanEditPageText"/>; for a subject with an edit component and without configuration members,
     /// save it through the edit operation of the subject, see
     /// <see cref="RegisteredSubjectMethodExtensions.CanSaveThroughEditOperation"/>; or administer the configuration of any
     /// other subject, see <see cref="UserPermissionsExtensions.CanAdministerConfiguration"/>, which requires at least one
@@ -43,7 +51,7 @@ public static class EditPermissions
     {
         if (subject is IStorageFile)
         {
-            return permissions.CanAdministerFileContent(subject);
+            return permissions.CanAdministerFileContent(subject) || permissions.CanEditPageText(subject);
         }
 
         return (hasEditComponent && permissions.CanSaveThroughEditOperation(subject)) || permissions.CanAdministerConfiguration(subject);

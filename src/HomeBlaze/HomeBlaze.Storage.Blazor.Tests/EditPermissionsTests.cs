@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
+using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -89,6 +90,33 @@ public class EditPermissionsTests
         Assert.True(permissions.CanInvoke(GetMember(subject, "Save")));
         Assert.False(canEdit);
         Assert.True(canEditAsAdministrator);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public async Task WhenTheViewerMayEditOrAdministerTheContentOfAPage_ThenTheyMayOpenItsEditor(bool canEdit, bool canAdminister, bool expected)
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var content = GetMember(graph.Page, nameof(MarkdownFile.Content));
+        var permissions = new TestUserPermissions();
+        if (!canEdit)
+        {
+            permissions.CannotEdit.Add(content);
+        }
+
+        if (!canAdminister)
+        {
+            permissions.CannotAdminister.Add(content);
+        }
+
+        // Act
+        var canOpen = permissions.CanEdit(graph.Page, hasEditComponent: true);
+
+        // Assert
+        Assert.Equal(expected, canOpen);
     }
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>

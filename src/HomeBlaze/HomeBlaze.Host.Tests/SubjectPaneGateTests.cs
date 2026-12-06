@@ -101,9 +101,10 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheViewerMayNotAdministerTheContentOfAPage_ThenItsPaneShowsNoEditButton()
+    public void WhenTheViewerMayNeitherEditNorAdministerTheContentOfAPage_ThenItsPaneShowsNoEditButton()
     {
         // Arrange
+        _permissions.CannotEdit.Add(GetMember(Page, nameof(MarkdownFile.Content)));
         _permissions.CannotAdminister.Add(GetMember(Page, nameof(MarkdownFile.Content)));
 
         // Act
