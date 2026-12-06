@@ -2,6 +2,8 @@ using System.Text.Json;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
@@ -15,40 +17,58 @@ namespace HomeBlaze.AI.Tests.Mcp;
 
 public class AuthorizationMcpAccessPolicyTests
 {
-    public static TheoryData<string, string> ActionNames => new()
-    {
-        { "read", "read" },
-        { "write", "write" },
-        { "execute", "execute" },
-        { "history", "history" },
-        { "READ", "read" },
-        { "Write", "write" },
-        { "eXecute", "execute" },
-        { "HISTORY", "history" }
-    };
-
     [Theory]
-    [MemberData(nameof(ActionNames))]
-    public void WhenARoleAllowsOnlyOneAction_ThenOnlyThatActionIsAllowedIgnoringCase(string action, string allowedAction)
+    [InlineData("read", true)]
+    [InlineData("READ", true)]
+    [InlineData("write", false)]
+    [InlineData("execute", false)]
+    [InlineData("eXecute", false)]
+    [InlineData("history", true)]
+    [InlineData("HISTORY", true)]
+    [InlineData("administer", false)]
+    [InlineData("edit", false)]
+    public void WhenAnActionIsAsked_ThenThePermissionsOfThePrincipalAnswer(string action, bool expected)
     {
         // Arrange
-        var role = new AuthorizationRole
-        {
-            Name = "OnlyOne",
-            Allow = [new PermissionRule { Paths = ["**"], Actions = [new PermissionAction(allowedAction)] }]
-        };
         var member = GetStateMember();
-        var accessPolicy = TestAccessPolicies.Create(role.Name, member.Parent.Subject, role);
+        var permissions = new TestUserPermissions { CannotWrite = { member }, CannotInvoke = { member } };
+        var accessPolicy = new AuthorizationMcpAccessPolicy(() => permissions);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(member, action);
-        var otherActions = AuthorizationActions.All
-            .Where(other => !other.Name.Equals(allowedAction, StringComparison.OrdinalIgnoreCase))
-            .Select(other => accessPolicy.IsAllowed(member, other.Name));
+
+        // Assert
+        Assert.Equal(expected, isAllowed);
+    }
+
+    [Theory]
+    [InlineData("write")]
+    [InlineData("execute")]
+    public void WhenThePrincipalMayWriteAndRun_ThenWriteAndExecuteAreAllowedIgnoringCase(string action)
+    {
+        // Arrange
+        var member = GetStateMember();
+        var accessPolicy = new AuthorizationMcpAccessPolicy(() => new TestUserPermissions());
+
+        // Act
+        var isAllowed = accessPolicy.IsAllowed(member, action.ToUpperInvariant());
 
         // Assert
         Assert.True(isAllowed);
-        Assert.All(otherActions, Assert.False);
+    }
+
+    [Fact]
+    public void WhenTheMemberIsNotReadable_ThenItsHistoryIsDenied()
+    {
+        // Arrange
+        var member = GetStateMember();
+        var accessPolicy = new AuthorizationMcpAccessPolicy(() => new TestUserPermissions { CannotRead = { member } });
+
+        // Act
+        var isAllowed = accessPolicy.IsAllowed(member, AuthorizationActions.History.Name);
+
+        // Assert
+        Assert.False(isAllowed);
     }
 
     [Theory]
@@ -78,7 +98,7 @@ public class AuthorizationMcpAccessPolicyTests
     public void WhenThePolicyIsDenyAll_ThenEveryActionIsDenied(string action)
     {
         // Arrange
-        var accessPolicy = new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll);
+        var accessPolicy = new AuthorizationMcpAccessPolicy(() => FixedPermissions.DenyAll);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(GetStateMember(), action);

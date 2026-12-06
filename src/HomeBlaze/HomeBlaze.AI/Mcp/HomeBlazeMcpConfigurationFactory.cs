@@ -31,7 +31,7 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
     /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
     /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. An operation gets
-    /// permissions that read only what the tools list and write the metadata the policy allows, so SetMetadata and SetOrder
+    /// permissions that read only what the tools list and write the metadata the principal of the policy may write, so SetMetadata and SetOrder
     /// refuse a subject or property the tools do not list as a missing one, see <see cref="McpPageReadAccess"/>. A query reads with the permissions of the policy (see <see cref="McpMethodInvoker"/>), so SearchMetadata of a storage
     /// and GetOrder of a folder find only what those permissions show, and search_markdown leaves out the notes of the
     /// subjects and properties that the tools do not list and those that the policy does not allow to read. The order in
@@ -74,7 +74,7 @@ internal static class HomeBlazeMcpConfigurationFactory
             AccessPolicy = accessPolicy
         };
 
-        configuration.ValueTransformations.Add(AgentOrderAccess.CreateOrderTransformation(configuration, rootSubjectProvider));
+        configuration.ValueTransformations.Add(McpPageReadAccess.Create(configuration).CreateOrderTransformation(rootSubjectProvider));
         configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
             typeProviders, configuration, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
 

@@ -1,9 +1,9 @@
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Extensions;
 
@@ -53,15 +53,15 @@ public static class McpBuilderExtensions
     }
 
     /// <summary>
-    /// Creates the configuration of the tools of the external MCP server, which decide access with the policy of the
-    /// roles of the registered <see cref="IMcpClientAccess"/>; <see cref="AuthorizationPolicy.DenyAll"/> when none is
-    /// registered.
+    /// Creates the configuration of the tools of the external MCP server, which decide access with the
+    /// <see cref="PrincipalPermissions"/> of the current roles of the registered <see cref="IMcpClientAccess"/>;
+    /// <see cref="FixedPermissions.DenyAll"/> when none is registered.
     /// </summary>
     internal static McpServerConfiguration CreateServerConfiguration(IServiceProvider serviceProvider, Func<IInterceptorSubject> rootSubjectProvider)
     {
         var access = serviceProvider.GetService<IMcpClientAccess>();
         var accessPolicy = access is null
-            ? new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll)
+            ? new AuthorizationMcpAccessPolicy(() => FixedPermissions.DenyAll)
             : McpAuthorization.GetAccessPolicy(serviceProvider.GetRequiredService<AuthorizationService>(), access.Roles);
         return HomeBlazeMcpConfigurationFactory.Create(serviceProvider, rootSubjectProvider, accessPolicy);
     }

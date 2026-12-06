@@ -324,7 +324,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(AgentTimelineEntryKind.Assistant, test.Agent.Timeline.Entries[^1].Kind);
         Assert.Contains("Path not found", getPropertyResult);
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
-        Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
@@ -343,7 +343,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
-        Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("Invalid roles: No roles are assigned.", test.Agent.StatusMessage);
     }

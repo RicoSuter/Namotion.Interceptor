@@ -16,8 +16,8 @@ public interface IAgentToolSource
     IReadOnlyList<McpToolInfo> CreateTools(IMcpAccessPolicy accessPolicy);
 
     /// <summary>
-    /// Creates the check whether the tools of <paramref name="accessPolicy"/> read a property: get_property resolves the
-    /// path of the property back to it.
+    /// Creates the check whether the tools of <paramref name="accessPolicy"/> read a property: the tools list it and its
+    /// subject, and get_property resolves the path of the property back to it.
     /// </summary>
     Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy);
 }

@@ -5,7 +5,10 @@ using Namotion.Interceptor.Authorization;
 
 namespace HomeBlaze.AI.Tests.Mcp;
 
-/// <summary>Access policies compiled as the authorization service compiles them, with the system rules.</summary>
+/// <summary>
+/// Access policies of non-human principals, compiled as the authorization service compiles them, with the system rules,
+/// and decided by <see cref="PolicyTestPermissions"/>.
+/// </summary>
 internal static class TestAccessPolicies
 {
     /// <summary>The policy of the external MCP server over the graph of <paramref name="root"/>.</summary>
@@ -21,19 +24,28 @@ internal static class TestAccessPolicies
     public static AuthorizationMcpAccessPolicy Agent(IInterceptorSubject root) => Create(BuiltInRoles.AgentName, root);
 
     /// <summary>
-    /// Compiles the policy of the built-in roles and <paramref name="customRoles"/> for <paramref name="roleName"/> over
-    /// the graph of <paramref name="root"/>.
+    /// Creates the access policy of a principal holding <paramref name="roleName"/> of the built-in roles and
+    /// <paramref name="customRoles"/> over the graph of <paramref name="root"/>, see <see cref="CompilePolicy"/>.
     /// </summary>
     public static AuthorizationMcpAccessPolicy Create(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
+        var permissions = new PolicyTestPermissions(CompilePolicy(roleName, root, customRoles));
+        return new(() => permissions);
+    }
+
+    /// <summary>
+    /// Compiles the policy of a non-human principal with the built-in roles and <paramref name="customRoles"/> for
+    /// <paramref name="roleName"/> over the graph of <paramref name="root"/>.
+    /// </summary>
+    public static AuthorizationPolicy CompilePolicy(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
+    {
         using var service = new AuthorizationService(root.Context, () => root);
-        var policy = AuthorizationDefinition.Create(
+        return AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, .. customRoles],
             SystemRules.For(PrincipalKind.NonHuman),
             AuthorizationActions.All,
             service.PathProvider,
             root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]);
-        return new(() => policy);
     }
 }

@@ -53,8 +53,8 @@ public class MetadataAuthorizationTests
         // Arrange
         var rule = CreateRule(selector, value);
         var (subject, root) = CreateThing();
-        var allow = TestAccessPolicies.Create("allow", root, new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
-        var deny = TestAccessPolicies.Create("deny", root, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
+        var allow = TestAccessPolicies.CompilePolicy("allow", root, new AuthorizationRole { Name = "allow", Allow = [rule] });
+        var deny = TestAccessPolicies.CompilePolicy("deny", root, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] });
         var propertiesBefore = subject.Properties;
 
         // Act
@@ -118,12 +118,12 @@ public class MetadataAuthorizationTests
     {
         // Arrange
         var (subject, root) = CreateThing();
-        var policy = TestAccessPolicies.Create("writer", root, new AuthorizationRole
+        var policy = TestAccessPolicies.CompilePolicy("writer", root, new AuthorizationRole
         {
             Name = "writer",
             Allow = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }],
             Deny = [new PermissionRule { Paths = ["**/Other"], Actions = [PermissionAction.Write] }]
-        }).Policy;
+        });
         var canWrite = policy.CanWriteMetadata(subject, null);
 
         // Act

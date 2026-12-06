@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
@@ -95,8 +96,8 @@ public partial class LlmAgent
     /// <summary>
     /// Gets the access policy of a turn from <paramref name="roles"/> and records why the roles cannot be used, which the
     /// end of the turn reports in the status; the turn then runs with a policy that denies everything. Each tool call of
-    /// the turn fetches the policy of the agent's current roles again, cached per compiled snapshot, and decides with it
-    /// for the whole call, so that a role removed or changed while the turn runs applies from the next call.
+    /// the turn creates the permissions of the agent's current roles again, from the current snapshot, and decides with
+    /// them for the whole call, so that a role removed or changed while the turn runs applies from the next call.
     /// </summary>
     private AuthorizationMcpAccessPolicy GetTurnAccessPolicy(string[] roles)
     {
@@ -107,7 +108,7 @@ public partial class LlmAgent
             StoreRolesErrorIfNewer(computation, roles, rolesError);
         }
 
-        return new AuthorizationMcpAccessPolicy(() => _services.AuthorizationService.GetPolicy(Roles).Policy);
+        return new AuthorizationMcpAccessPolicy(() => PrincipalPermissions.Create(_services.AuthorizationService, Roles, PrincipalKind.NonHuman));
     }
 
     private AgentToolSet CreateToolSet(string[] allowedTools, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)

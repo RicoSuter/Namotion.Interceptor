@@ -34,6 +34,7 @@
 
     <ItemGroup>
         <Compile Include="..\HomeBlaze.AI.Tests\Mcp\TestAccessPolicies.cs" Link="Shared\TestAccessPolicies.cs" />
+        <Compile Include="..\HomeBlaze.AI.Tests\Mcp\PolicyTestPermissions.cs" Link="Shared\PolicyTestPermissions.cs" />
     </ItemGroup>
 
 </Project>

@@ -10,9 +10,9 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.AI.Tests.Mcp;
 
 /// <summary>
-/// The permissions of a person in the browser under a compiled policy, as far as the methods that write metadata ask
-/// them: reads, writes, metadata writes, invocations, page edits and visibility follow the policy, and a member of a
-/// subject that is not visible is neither read, written, run nor edited; it holds no role.
+/// The permissions of a principal under a compiled policy, such as a person in the browser or an agent: reads, writes,
+/// metadata writes, invocations, page edits, history and visibility follow the policy, and a member of a subject that is
+/// not visible is neither read, written, run nor edited; it holds no role.
 /// </summary>
 internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserPermissions
 {

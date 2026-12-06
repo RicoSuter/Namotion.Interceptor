@@ -35,6 +35,6 @@ internal sealed class HomeBlazeAgentToolSource : IAgentToolSource
     internal static Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy, IInterceptorSubject root)
     {
         var configuration = HomeBlazeMcpConfigurationFactory.CreateReadConfiguration(accessPolicy);
-        return property => McpPageReadAccess.IsReadableByPath(configuration, root, property);
+        return McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true).CanRead;
     }
 }
