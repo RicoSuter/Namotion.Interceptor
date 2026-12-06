@@ -1287,7 +1287,7 @@ Three cases ask for a few lines:
 
 ### Permissions
 
-The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`. `GetActThrough` answers a rule that depends on roles rather than on members, such as who may chat with an agent: whether the user may act through a principal holding the roles, which requires that they hold every one of the roles, counting the roles they include (a full administrator does), and that the roles include each of the user's roles with deny rules, and when not, which roles are missing. It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing and holds no role. A widget injects it with `@inject IUserPermissions Permissions` and needs no base class: `SubjectComponent`, which hosts every widget, renders it again on `Changed`. A component outside a widget host, such as a menu, derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions` to render again on `Changed`.
+The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`, each false as well when the subject of the member is not visible, and `CanEdit` for the `Content` of a page, whether they may change its text and layout blocks. `IsVisible` answers whether they see a subject at all. `GetActThrough` answers a rule that depends on roles rather than on members, whether the user may act through a principal holding some roles, such as chat with an agent, and when not, which roles are missing, see [Acting Through Other Roles](../administration/authorization.md#acting-through-other-roles). It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing and holds no role. A widget injects it with `@inject IUserPermissions Permissions` and needs no base class: `SubjectComponent`, which hosts every widget, renders it again on `Changed`. A component outside a widget host, such as a menu, derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions`, which renders it again on `Changed`; override `OnPermissionsChanged` to react otherwise, and call the base to keep rendering.
 
 A widget shows every member of a subject only when the viewer may read it, through the read methods of `IUserPermissions` in `UserPermissionsReadExtensions`. Without a subject, they answer as for a hidden property:
 
@@ -1306,7 +1306,7 @@ The getter is a lambda that reads one property of its parameter, such as `static
 
 `TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
 
-A widget runs an operation of its subject through `TryInvokeAsync` of `UserPermissionsExtensions` from the same package, which checks `CanInvoke` right before the method starts, never by calling the method itself. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`, and show a refusal titled `AccessDeniedTexts.Title` when the roles changed after the control rendered:
+A widget runs an operation of its subject by name through `OperationInvoker.InvokeAsync(..., subject, methodName, arguments, ...)` from `HomeBlaze.Components`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
 
 ```razor
 @inject IUserPermissions Permissions
@@ -1319,21 +1319,14 @@ A widget runs an operation of its subject through `TryInvokeAsync` of `UserPermi
 <MudButton Disabled="@(!canStop)" title="@(canStop ? null : AccessDeniedTexts.Tooltip)" OnClick="StopAsync">Stop</MudButton>
 
 @code {
-    private async Task StopAsync()
-    {
-        var invocation = await Permissions.TryInvokeAsync(MotorSubject!, nameof(Motor.StopAsync), null, ServiceProvider, CancellationToken.None);
-        if (invocation.Outcome == PermittedOperationOutcome.Denied)
-        {
-            await DialogService.ShowMessageBoxAsync(new MessageBoxOptions
-                { Title = AccessDeniedTexts.Title, Message = AccessDeniedTexts.Invoke, YesText = "OK" });
-        }
-    }
+    private Task StopAsync() =>
+        OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, MotorSubject!, nameof(Motor.StopAsync), null, CancellationToken.None);
 }
 ```
 
-The parameters are those of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A widget that sets a property checks `CanWrite` for its registered member before it writes. What a method writes itself is not checked again.
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes. What a method writes itself is not checked again.
 
-A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. Operations called through MCP get permissions that deny everything. Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
+A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `Permissions.CanEdit` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, write no member, run and administer nothing, and forward `CanWriteMetadata` and `CanEdit` to the permissions of the agent or MCP client, see [Security Design](../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 
 A widget that shows nothing, with a chip while it is edited inline. `Selection` is only set while the page is edited inline, never in the Split preview:
 
