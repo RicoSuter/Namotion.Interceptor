@@ -615,7 +615,7 @@ Create a custom role that allows what a guest needs and nothing else. For exampl
 
 1. Do not include `reader`. A role that does not include it needs `read` on the properties that hold subjects along the way, so add an allow rule with the tag `subjects` and the action `read`.
 2. Add an allow rule with the paths `Guest/**`, a folder that holds the pages of the guest, and `Devices/LivingRoom/**` and the action `read`.
-3. Add an allow rule with the types `ILightbulb`, the paths `**/TurnOn`, `**/TurnOff` and `**/Toggle` and the action `execute`, plus `read` so that the methods are listed.
+3. Add an allow rule with the types `HomeBlaze.Abstractions.Devices.Light.ILightbulb`, the paths `**/TurnOn`, `**/TurnOff` and `**/Toggle` and the action `execute`, plus `read` so that the methods are listed.
 4. On the tab "Deny", add a rule with the types `HomeBlaze.Services.Diagnostics.HostLogs`, the path `**/GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
 5. Check the result on the tab "Preview" with a subject of each branch.
 
