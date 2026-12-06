@@ -117,17 +117,20 @@ public sealed class SubjectPaneGateTests : BrowserTestContext
         Assert.Single(panel.FindAll("[data-testid='edit-subject-button']"));
     }
 
-    [Fact]
-    public void WhenTheEditOperationOfASubjectWithoutConfigurationIsDisabled_ThenThePaneShowsNoEditButton()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheEditOperationOfASubjectWithoutConfigurationIsEnabledOrDisabled_ThenThePaneShowsTheEditButtonOnlyWhenEnabledAndNeverTheSaveButton(bool isLocked)
     {
         // Arrange
-        var subject = AddToStorage(new OperationSavedSubject { IsLocked = true });
+        var subject = AddToStorage(new OperationSavedSubject { IsLocked = isLocked });
 
         // Act
         var panel = RenderPanel(subject);
 
         // Assert
-        Assert.Empty(panel.FindAll("[data-testid='edit-subject-button']"));
+        Assert.Equal(isLocked ? 0 : 1, panel.FindAll("[data-testid='edit-subject-button']").Count);
+        Assert.DoesNotContain(panel.FindAll("button.subject-pane-method"), button => button.TextContent.Contains("Save", StringComparison.Ordinal));
     }
 
     [Theory]
