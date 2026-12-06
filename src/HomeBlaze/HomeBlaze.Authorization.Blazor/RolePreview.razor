@@ -269,7 +269,7 @@
         _isRefused = !Permissions.CanAdministerRoles(Authorization);
         _subject = _isRefused || Result.Error is not null || string.IsNullOrWhiteSpace(_path)
             ? null
-            : PathResolver.ResolveSubject(_path.Trim(), PathStyle.Canonical);
+            : PathResolver.ResolveSubject(_path.Trim(), PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         if (_subject?.TryGetRegisteredSubject() is not { } subject)
         {

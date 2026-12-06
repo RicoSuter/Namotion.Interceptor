@@ -4,13 +4,21 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Services.Tests.Models;
 
-/// <summary>A scope that knows its <see cref="Block"/> as <c>block</c>.</summary>
+/// <summary>A scope that knows its <see cref="Block"/> as <c>block</c> and <see cref="Unlinked"/> as <c>unlinked</c>.</summary>
 [InterceptorSubject]
 public partial class TestPathScope : IPathScope
 {
     public partial TestContainer? Block { get; set; }
 
-    public IInterceptorSubject? TryGetNamedSubject(string name) => name == "block" ? Block : null;
+    /// <summary>Gets or sets a subject the scope names without holding it, as a page names a block before it is attached.</summary>
+    public TestContainer? Unlinked { get; set; }
+
+    public IInterceptorSubject? TryGetNamedSubject(string name) => name switch
+    {
+        "block" => Block,
+        "unlinked" => Unlinked,
+        _ => null
+    };
 }
 
 /// <summary>A root that holds a scope and, beside it, a subject outside of the scope.</summary>

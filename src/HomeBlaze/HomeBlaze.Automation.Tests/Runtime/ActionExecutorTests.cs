@@ -17,7 +17,7 @@ public class ActionExecutorTests
         new(_graph.Resolver, authorizer ?? new AllowAllAutomationAuthorizer(), serviceProvider: null, _time);
 
     private ActionScope CreateScope() =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), AllowsEvent: false);
+        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };

@@ -13,7 +13,7 @@ public static class SubjectPathResolverExtensions
 {
     /// <summary>
     /// Resolves the subject a path leads to for showing it to a viewer: the subject that
-    /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/> finds
+    /// <see cref="SubjectPathResolver.ResolveSubject"/> finds
     /// when the viewer may read every member the path reads through, and that the viewer is shown, see
     /// <see cref="IUserPermissions.IsVisible"/>; otherwise null, as for a path that leads nowhere. The one place where a path
     /// that shows a subject to a viewer is checked, as the subject browser checks its path.
@@ -61,7 +61,7 @@ public static class SubjectPathResolverExtensions
     /// not to the page that holds it: the last segment of the path is the property name, and the part before it is resolved
     /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
     /// the viewer may read every member the path reads through, see
-    /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/>, and is
+    /// <see cref="SubjectPathResolver.ResolveSubject"/>, and is
     /// shown its value, see <see cref="IUserPermissions.CanRead"/>; otherwise null.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>

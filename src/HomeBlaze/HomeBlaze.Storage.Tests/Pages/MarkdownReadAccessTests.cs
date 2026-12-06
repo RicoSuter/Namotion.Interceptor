@@ -57,14 +57,26 @@ public class MarkdownReadAccessTests
     }
 
     [Fact]
-    public async Task WhenThePageIsReadAsAMethodWithoutPermissions_ThenItsExpressionsRenderEmpty()
+    public async Task WhenThePageIsReadAsAMethodWithoutPermissions_ThenItIsRefused()
     {
         // Arrange
         var (_, page) = await AddPageAsync("Power: [{{ meter/Power }}]");
         var method = GetReadEvaluatedContent(page);
 
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => method.InvokeAsync([null], serviceProvider: null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenThePageIsReadAsAMethodWithPermissionsThatDenyAll_ThenItsExpressionsRenderEmpty()
+    {
+        // Arrange
+        var (_, page) = await AddPageAsync("Power: [{{ meter/Power }}]");
+        var method = GetReadEvaluatedContent(page);
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(FixedPermissions.DenyAll).BuildServiceProvider();
+
         // Act
-        var evaluated = (string?)await method.InvokeAsync([null], serviceProvider: null, CancellationToken.None);
+        var evaluated = (string?)await method.InvokeAsync([null], services, CancellationToken.None);
 
         // Assert
         Assert.Equal("Power: []", GetLastLine(evaluated));

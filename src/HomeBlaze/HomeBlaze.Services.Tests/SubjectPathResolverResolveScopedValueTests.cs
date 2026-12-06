@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor.Registry;
 
@@ -18,7 +19,7 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         RootManager.Root = root;
 
         // Act - "../Name" from child resolves root's Name
-        var result = Resolver.ResolveScopedValue("../Name", PathStyle.Canonical, child);
+        var result = Resolver.ResolveScopedValue("../Name", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("RootName", result);
@@ -34,7 +35,7 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         RootManager.Root = root;
 
         // Act - "motor/Name" relative to root resolves via InlinePaths
-        var result = Resolver.ResolveScopedValue("motor/Name", PathStyle.Canonical, root);
+        var result = Resolver.ResolveScopedValue("motor/Name", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Motor1", result);
@@ -51,8 +52,8 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
             .AddAttribute("Unit", typeof(string), _ => "rpm", null);
 
         // Act
-        var value = Resolver.ResolveScopedValue($"/Child/{attribute.Name}", PathStyle.Canonical, root);
-        var property = Resolver.ResolveScopedProperty($"/Child/{attribute.Name}", PathStyle.Canonical, root);
+        var value = Resolver.ResolveScopedValue($"/Child/{attribute.Name}", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var property = Resolver.ResolveScopedProperty($"/Child/{attribute.Name}", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Name@Unit", attribute.Name);

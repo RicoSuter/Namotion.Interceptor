@@ -207,7 +207,7 @@ public class StorageMetadataApplyTests : StorageTestBase
     }
 
     [Fact]
-    public async Task WhenNoPermissionsAreGiven_ThenSetMetadataAndSetOrderAreRefused()
+    public async Task WhenThePermissionsDenyAll_ThenSetMetadataAndSetOrderAreRefused()
     {
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
@@ -216,9 +216,9 @@ public class StorageMetadataApplyTests : StorageTestBase
 
         // Act & Assert
         var setMetadata = await Assert.ThrowsAsync<ArgumentException>(() =>
-            storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), null, CancellationToken.None));
-        var setOrder = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetOrderAsync(["Shelly"], null, CancellationToken.None));
-        Assert.Equal("Metadata of 'Shelly' is not writable.", setMetadata.Message);
+            storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.DenyAll, CancellationToken.None));
+        var setOrder = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetOrderAsync(["Shelly"], FixedPermissions.DenyAll, CancellationToken.None));
+        Assert.Equal("No subject at 'Shelly' in this storage.", setMetadata.Message);
         Assert.Equal("The order of the children is not writable, as the metadata of the folder is not.", setOrder.Message);
         Assert.Equal(before, storage.Children["Shelly"].GetMetadata()?.GetString(MetadataKeys.NavigationTitle));
     }

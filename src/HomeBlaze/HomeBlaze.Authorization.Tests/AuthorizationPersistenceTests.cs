@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
@@ -60,7 +61,7 @@ public class AuthorizationPersistenceTests
         var resolver = new SubjectPathResolver(context, () => root);
 
         // Act
-        var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical);
+        var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         var resolvedByRegistry = new DefaultPathProvider('/').TryGetSubjectFromPath(root.TryGetRegisteredSubject()!, "/Authorization/myrole");
         var path = resolver.GetPath(role, PathStyle.Canonical);
 

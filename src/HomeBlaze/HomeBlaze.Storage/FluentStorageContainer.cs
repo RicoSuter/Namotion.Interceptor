@@ -848,12 +848,12 @@ public partial class FluentStorageContainer :
 
     /// <summary>
     /// The name of the method with which agents set metadata,
-    /// <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>.
+    /// <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>.
     /// </summary>
     public const string SetMetadataMethodName = "SetMetadata";
 
     /// <summary>
-    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>
+    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
     internal static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
@@ -874,7 +874,7 @@ public partial class FluentStorageContainer :
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>
     /// <param name="property">The name of a property of the subject, or null for the subject.</param>
     /// <param name="values">A JSON object.</param>
-    /// <param name="permissions">The permissions of the caller; null refuses every write.</param>
+    /// <param name="permissions">The permissions of the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">
     /// The path is null or leads to no subject the caller is shown, the values are no JSON object, or the write is
@@ -883,7 +883,7 @@ public partial class FluentStorageContainer :
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
     [Browsable(false)]
     public Task SetMetadataAsync(
-        string path, string? property, JsonElement values, [FromServices] IUserPermissions? permissions, CancellationToken cancellationToken)
+        string path, string? property, JsonElement values, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, permissions, cancellationToken));
 
     /// <summary>
@@ -894,28 +894,28 @@ public partial class FluentStorageContainer :
     /// <param name="key">A key that is set in the metadata, or null.</param>
     /// <param name="value">A string value, or a string in an array, of <paramref name="key"/>, else of any key, or null.</param>
     /// <param name="path">The path of a subject relative to this storage that the matches are at or below, or null.</param>
-    /// <param name="permissions">The permissions of the reader; null finds nothing.</param>
+    /// <param name="permissions">The permissions of the reader.</param>
     /// <returns>
-    /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions?, CancellationToken)"/>
+    /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
     [Browsable(false)]
-    public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path, [FromServices] IUserPermissions? permissions)
+    public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path, [FromServices] IUserPermissions permissions)
     {
         var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
-        return start is null || permissions is null ? [] : StorageMetadataMethods.Search(this, start, tag, key, value, permissions);
+        return start is null ? [] : StorageMetadataMethods.Search(this, start, tag, key, value, permissions);
     }
 
     /// <summary>
     /// Gets the names of the children of this storage that the reader is shown, in the order in which they are shown,
     /// for agents.
     /// </summary>
-    /// <param name="permissions">The permissions of the reader; null shows no child.</param>
+    /// <param name="permissions">The permissions of the reader.</param>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 4)]
     [Browsable(false)]
-    public string[] GetOrder([FromServices] IUserPermissions? permissions)
-        => permissions is null ? [] : StorageMetadataMethods.GetOrder(this, permissions);
+    public string[] GetOrder([FromServices] IUserPermissions permissions)
+        => StorageMetadataMethods.GetOrder(this, permissions);
 
     /// <summary>
     /// Sets the order of the children of this storage, for agents: see
@@ -923,12 +923,12 @@ public partial class FluentStorageContainer :
     /// storage, and each name must be a child the caller is shown.
     /// </summary>
     /// <param name="names">The names of the children to show first.</param>
-    /// <param name="permissions">The permissions of the caller; null refuses every write.</param>
+    /// <param name="permissions">The permissions of the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
     [Browsable(false)]
-    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions? permissions, CancellationToken cancellationToken)
+    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => StorageMetadataMethods.SetOrderAsync(this, names, permissions, cancellationToken));
 
     /// <summary>

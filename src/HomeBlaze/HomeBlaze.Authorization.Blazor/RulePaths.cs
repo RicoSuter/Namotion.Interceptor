@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -42,7 +43,7 @@ internal static class RulePaths
     public static string GetPickedPattern(string path, SubjectPathResolver pathResolver, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator.ToString();
-        if (pathResolver.ResolveSubject(path, PathStyle.Canonical)?.TryGetRegisteredSubject() is { } subject &&
+        if (pathResolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)?.TryGetRegisteredSubject() is { } subject &&
             GetSubjectPath(subject, pathProvider) is { } subjectPath)
         {
             return subjectPath.Length == 0 ? "**" : string.Concat(subjectPath, separator, "**");
@@ -88,7 +89,7 @@ internal static class RulePaths
         }
 
         var subjectPath = separatorIndex == 0 ? "/" : path[..separatorIndex];
-        return pathResolver.ResolveSubject(subjectPath, PathStyle.Canonical)?.TryGetRegisteredSubject()?.TryGetProperty(path[(separatorIndex + 1)..]);
+        return pathResolver.ResolveSubject(subjectPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)?.TryGetRegisteredSubject()?.TryGetProperty(path[(separatorIndex + 1)..]);
     }
 
     /// <summary>

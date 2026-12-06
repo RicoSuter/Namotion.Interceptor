@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -76,6 +77,6 @@ public static class AutomationPreview
     private static AutomationEvaluation CreateEvaluation(Automation automation, string? ruleKey)
     {
         return new AutomationEvaluation(
-            automation.PathResolver, GetAnchor(automation, ruleKey), automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone);
+            automation.PathResolver, GetAnchor(automation, ruleKey), automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, FixedPermissions.Unrestricted);
     }
 }

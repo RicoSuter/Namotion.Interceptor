@@ -116,7 +116,7 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        var devices = graph.Resolver.ResolveSubject("/devices", PathStyle.Canonical)!;
+        var devices = graph.Resolver.ResolveSubject("/devices", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)!;
         var permissions = new TestUserPermissions { CannotRead = [devices.TryGetRegisteredSubject()!.TryGetProperty(hiddenPropertyName)!] };
 
         // Act
@@ -136,7 +136,7 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        var root = graph.Resolver.ResolveSubject("/", PathStyle.Canonical)!;
+        var root = graph.Resolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)!;
         var permissions = new TestUserPermissions { CannotRead = [root.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestFolder.Children))!] };
 
         // Act

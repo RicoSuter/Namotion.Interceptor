@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
@@ -19,13 +20,13 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         var grandchild = new TestContainer(Context) { Name = "Grandchild" };
         var child = new TestContainer(Context) { Name = "Child", Child = grandchild };
         RootManager.Root = new TestContainer(Context) { Name = "Root", Child = child };
-        var unrestricted = Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical);
+        var unrestricted = Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         var permissions = new TestUserPermissions { CannotRead = { GetMember(child, nameof(TestContainer.Child)) } };
 
         // Act
         var forViewer = Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, permissions);
         var parentForViewer = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, permissions);
-        var again = Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical);
+        var again = Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(grandchild, unrestricted);
@@ -62,7 +63,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
 
         // Act
         var forViewer = Resolver.ResolveSubject("../", PathStyle.Canonical, grandchild, permissions);
-        var unrestricted = Resolver.ResolveSubject("../", PathStyle.Canonical, grandchild);
+        var unrestricted = Resolver.ResolveSubject("../", PathStyle.Canonical, grandchild, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(forViewer);
@@ -110,6 +111,25 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
     }
 
     [Fact]
+    public void WhenANamedSubjectIsNotHeldBelowTheScope_ThenOnlyUnrestrictedPermissionsResolveIt()
+    {
+        // Arrange
+        var unlinked = new TestContainer(Context) { Name = "Unlinked" };
+        var root = new TestPathScopeRoot(Context);
+        RootManager.Root = root;
+        var scope = new TestPathScope(Context) { Unlinked = unlinked };
+        root.Scope = scope;
+
+        // Act
+        var unrestricted = Resolver.ResolveScopedSubject("unlinked", PathStyle.Canonical, scope, FixedPermissions.Unrestricted);
+        var forViewer = Resolver.ResolveScopedSubject("unlinked", PathStyle.Canonical, scope, new TestUserPermissions());
+
+        // Assert
+        Assert.Same(unlinked, unrestricted);
+        Assert.Null(forViewer);
+    }
+
+    [Fact]
     public void WhenAPathLeadsThroughAReferenceTheViewerMayNotRead_ThenNoSubjectIsShownAlthoughAnotherPathShowsIt()
     {
         // Arrange
@@ -121,7 +141,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         var throughPeople = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
 
         // Assert
-        Assert.Same(alice, Resolver.ResolveSubject("/Child", PathStyle.Canonical));
+        Assert.Same(alice, Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         Assert.Null(throughReference);
         Assert.Same(alice, throughPeople);
     }

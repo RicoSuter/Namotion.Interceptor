@@ -367,7 +367,8 @@ public class MarkdownFileTests
         Assert.Equal("includeSourcePaths", parameter.Name);
         Assert.True(parameter.IsNullable);
         Assert.Contains(method.Parameters, service => service.IsFromServices && service.Type == typeof(IUserPermissions));
-        Assert.Equal("Text", await method.InvokeAsync([null], serviceProvider: null, CancellationToken.None));
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(FixedPermissions.DenyAll).BuildServiceProvider();
+        Assert.Equal("Text", await method.InvokeAsync([null], services, CancellationToken.None));
     }
 
     [Theory]

@@ -45,8 +45,7 @@ public class NavigationItemResolver
         return GetChildItemsFor(parent, permissions);
     }
 
-    // Without permissions for the walk that every viewer shares, see GetSharedAppBarItems.
-    private List<NavigationItem> GetChildItemsFor(IInterceptorSubject parent, IUserPermissions? permissions)
+    private List<NavigationItem> GetChildItemsFor(IInterceptorSubject parent, IUserPermissions permissions)
     {
         var registered = parent.TryGetRegisteredSubject();
         if (registered == null)
@@ -63,8 +62,7 @@ public class NavigationItemResolver
             foreach (var childInfo in prop.Children)
             {
                 var child = childInfo.Subject;
-                if (child == null || !child.IsBrowsable() ||
-                    permissions is not null && !permissions.IsVisible(child))
+                if (child == null || !child.IsBrowsable() || !permissions.IsVisible(child))
                     continue;
 
                 var key = childInfo.Index?.ToString() ?? prop.Name;
@@ -150,7 +148,7 @@ public class NavigationItemResolver
         }
 
         var timestamp = _timeProvider.GetTimestamp();
-        var items = GetAppBarItemsFor(root, permissions: null).ToImmutableArray();
+        var items = GetAppBarItemsFor(root, FixedPermissions.Unrestricted).ToImmutableArray();
         if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsVisibleAlike))
         {
             items = recent.Items;
@@ -160,7 +158,7 @@ public class NavigationItemResolver
         return items;
     }
 
-    private List<NavigationItem> GetAppBarItemsFor(IInterceptorSubject root, IUserPermissions? permissions)
+    private List<NavigationItem> GetAppBarItemsFor(IInterceptorSubject root, IUserPermissions permissions)
     {
         var items = new List<NavigationItem>();
         var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { root };
@@ -210,7 +208,7 @@ public class NavigationItemResolver
     private sealed record RecentAppBarItems(IInterceptorSubject Root, ImmutableArray<NavigationItem> Items, long Timestamp);
 
     private void CollectAppBarItems(
-        IInterceptorSubject parent, List<NavigationItem> items, HashSet<IInterceptorSubject> visited, IUserPermissions? permissions)
+        IInterceptorSubject parent, List<NavigationItem> items, HashSet<IInterceptorSubject> visited, IUserPermissions permissions)
     {
         foreach (var item in GetChildItemsFor(parent, permissions))
         {
@@ -237,12 +235,11 @@ public class NavigationItemResolver
     }
 
     /// <summary>
-    /// Whether a page is below <paramref name="subject"/> that the viewer may see, any page without
-    /// <paramref name="permissions"/>; with <paramref name="sidebarOnly"/>, only a page reached through subjects whose
-    /// location is the sidebar.
+    /// Whether a page is below <paramref name="subject"/> that the viewer may see; with <paramref name="sidebarOnly"/>, only
+    /// a page reached through subjects whose location is the sidebar.
     /// </summary>
     private bool HasPageDescendants(
-        IInterceptorSubject subject, bool sidebarOnly, HashSet<IInterceptorSubject> visited, IUserPermissions? permissions)
+        IInterceptorSubject subject, bool sidebarOnly, HashSet<IInterceptorSubject> visited, IUserPermissions permissions)
     {
         if (!visited.Add(subject))
             return false;
@@ -267,7 +264,7 @@ public class NavigationItemResolver
 
                 // Only a page is asked about: the subjects on the way to it are in the chain that IsVisible checks for it.
                 if (_componentRegistry.HasComponent(child.GetType(), SubjectComponentType.Page) &&
-                    (permissions is null || permissions.IsVisible(child)) ||
+                    permissions.IsVisible(child) ||
                     HasPageDescendants(child, sidebarOnly, visited, permissions))
                     return true;
             }

@@ -3,6 +3,7 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor.Registry;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
@@ -142,9 +143,10 @@ public class AutomationRuleTestNowTests
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
         var method = host.Rule("retract").TryGetRegisteredProperty(nameof(AutomationRule.TestNow))!.TryGetMethodMetadata()!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(FixedPermissions.DenyAll).BuildServiceProvider();
 
         // Act
-        var result = await method.InvokeAsync([], serviceProvider: null, CancellationToken.None);
+        var result = await method.InvokeAsync([], services, CancellationToken.None);
 
         // Assert
         Assert.Equal(MethodKind.Query, method.Kind);
@@ -172,14 +174,14 @@ public class AutomationRuleTestNowTests
     }
 
     [Fact]
-    public async Task WhenTestNowGetsNoPermissions_ThenItTreatsEveryValueAsMissing()
+    public async Task WhenTestNowGetsPermissionsThatDenyAll_ThenItTreatsEveryValueAsMissing()
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
         host.Weather.Gust = 12345;
 
         // Act
-        var result = host.Rule("retract").TestNow(permissions: null);
+        var result = host.Rule("retract").TestNow(FixedPermissions.DenyAll);
 
         // Assert
         Assert.Null(result.Triggers[0].Result);

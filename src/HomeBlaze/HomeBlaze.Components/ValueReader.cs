@@ -253,7 +253,7 @@ public static class ValueReader
     {
         try
         {
-            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget);
+            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget, FixedPermissions.Unrestricted);
         }
         catch
         {

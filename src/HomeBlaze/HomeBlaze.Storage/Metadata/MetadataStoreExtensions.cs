@@ -25,14 +25,13 @@ public static class MetadataStoreExtensions
     /// store refused the write; the message says why.
     /// </exception>
     public static Task SetOrderAsync(this IInterceptorSubject folder, IReadOnlyList<string> names, CancellationToken cancellationToken)
-        => WriteOrderAsync(folder, names, null, cancellationToken);
+        => WriteOrderAsync(folder, names, FixedPermissions.Unrestricted, cancellationToken);
 
     /// <summary>
     /// <see cref="SetOrderAsync(IInterceptorSubject, IReadOnlyList{string}, CancellationToken)"/>, with names that must be
-    /// children that <paramref name="permissions"/> show, or any children without permissions. The children they do not
-    /// show keep their places.
+    /// children that <paramref name="permissions"/> show. The children they do not show keep their places.
     /// </summary>
-    internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions? permissions, CancellationToken cancellationToken)
+    internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(names);
         if (names.Any(static name => name is null))

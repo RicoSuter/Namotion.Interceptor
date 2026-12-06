@@ -280,12 +280,12 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// in the blocks are replaced by "***" as in <see cref="ReadRawContent"/>, and an expression of a secret value renders empty,
     /// as does one of a property that <paramref name="permissions"/> do not allow to read, without its source path.
     /// </summary>
-    /// <param name="permissions">The permissions of the reader the content is shown to; null denies every property.</param>
+    /// <param name="permissions">The permissions of the reader the content is shown to.</param>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute path of its
     /// property in parentheses, for example "21.5 (/Devices/Kitchen/Temperature)". Null is treated as false.</param>
     [Query(Title = "Read Evaluated Content", Description = "Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state", Icon = "Preview")]
-    public string? ReadEvaluatedContent([FromServices] IUserPermissions? permissions, bool? includeSourcePaths = null) =>
-        _parser.RenderContent(ReadRawContent(), this, permissions ?? FixedPermissions.DenyAll, includeSourcePaths == true);
+    public string? ReadEvaluatedContent([FromServices] IUserPermissions permissions, bool? includeSourcePaths = null) =>
+        _parser.RenderContent(ReadRawContent(), this, permissions, includeSourcePaths == true);
 
     /// <summary>
     /// Replaces the whole Markdown source of the file as <see cref="ReadRawContent"/> shows it. Its blocks other than layout

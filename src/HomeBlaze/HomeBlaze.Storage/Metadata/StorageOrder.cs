@@ -48,7 +48,7 @@ internal static class StorageOrder
     /// order.
     /// </summary>
     /// <remarks>Reads the names as strings, so the values must have been accepted by <see cref="StorageMetadataWriter"/>.</remarks>
-    public static string? GetError(IInterceptorSubject folder, JsonElement values, IUserPermissions? permissions)
+    public static string? GetError(IInterceptorSubject folder, JsonElement values, IUserPermissions permissions)
     {
         if (!values.TryGetProperty(MetadataKeys.Order, out var order) || order.ValueKind != JsonValueKind.Array)
         {
@@ -59,17 +59,12 @@ internal static class StorageOrder
     }
 
     /// <summary>
-    /// Gets the names of the children of the folder that <paramref name="permissions"/> show, or of every child without
-    /// permissions, so that an order naming a hidden child is refused, and named, as one naming no child.
+    /// Gets the names of the children of the folder that <paramref name="permissions"/> show, so that an order naming a
+    /// hidden child is refused, and named, as one naming no child.
     /// </summary>
-    public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions? permissions)
+    public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions permissions)
     {
         var names = ChildOrdering.GetShownNames(folder);
-        if (permissions is null)
-        {
-            return names;
-        }
-
         var shownNames = folder.TryGetRegisteredSubject() is { } registered
             ? ChildOrdering.GetVisibleNames(registered, permissions)
             : [];

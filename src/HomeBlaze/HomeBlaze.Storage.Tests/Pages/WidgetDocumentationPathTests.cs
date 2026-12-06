@@ -48,7 +48,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
 
         var pathsToNothing = expressions
             .SelectMany(expression => MarkdownExpressions.Parse(expression.Text, out _)!.Paths)
-            .Where(path => resolver.ResolveScopedProperty(path, PathStyle.Canonical, page) is null);
+            .Where(path => resolver.ResolveScopedProperty(path, PathStyle.Canonical, page, FixedPermissions.Unrestricted) is null);
 
         Assert.Empty(pathsToNothing);
     }
@@ -145,7 +145,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
                         }
                     }
                 }
-                else if (resolver.ResolveScopedProperty(path, PathStyle.Canonical, subject) is null)
+                else if (resolver.ResolveScopedProperty(path, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is null)
                 {
                     yield return $"{name}: the path '{path}' leads to no property";
                 }
@@ -185,9 +185,9 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
     // may also end at a subject, which the cases of the map read as 'subject'.
     private static bool LeadsToTarget(WidgetPath path, IInterceptorSubject subject, SubjectPathResolver resolver) =>
         path.SubjectType is null
-            ? resolver.ResolveScopedProperty(path.Text, PathStyle.Canonical, subject) is not null ||
-              (ValueWidgets.Contains(subject.GetType()) && HasMap(subject) && resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject) is not null)
-            : path.SubjectType.IsInstanceOfType(resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject));
+            ? resolver.ResolveScopedProperty(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is not null ||
+              (ValueWidgets.Contains(subject.GetType()) && HasMap(subject) && resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is not null)
+            : path.SubjectType.IsInstanceOfType(resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted));
 
     private static bool HasMap(IInterceptorSubject subject) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty("Map")?.GetValue() is string { Length: > 0 };

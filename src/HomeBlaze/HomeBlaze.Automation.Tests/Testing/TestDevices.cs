@@ -95,7 +95,7 @@ public partial class TestBlinds
     public void Jam() => throw new InvalidOperationException("The motor is jammed.");
 
     [Operation]
-    public void Inspect([FromServices] IUserPermissions? permissions) => InspectedPermissions = permissions;
+    public void Inspect([FromServices] IUserPermissions permissions) => InspectedPermissions = permissions;
 
     [Operation]
     public Task HangAsync(CancellationToken cancellationToken) => Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);

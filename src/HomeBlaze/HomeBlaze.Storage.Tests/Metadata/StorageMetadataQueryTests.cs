@@ -112,14 +112,14 @@ public class StorageMetadataQueryTests : StorageTestBase
     }
 
     [Fact]
-    public async Task WhenNoPermissionsAreGiven_ThenTheQueriesFindNothing()
+    public async Task WhenThePermissionsDenyAll_ThenTheQueriesFindNothing()
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
 
         // Act
-        var matches = storage.SearchMetadata("floor-2", null, null, null, permissions: null);
-        var order = storage.GetOrder(permissions: null);
+        var matches = storage.SearchMetadata("floor-2", null, null, null, FixedPermissions.DenyAll);
+        var order = storage.GetOrder(FixedPermissions.DenyAll);
 
         // Assert
         Assert.Empty(matches);

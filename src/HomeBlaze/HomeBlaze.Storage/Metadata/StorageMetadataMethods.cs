@@ -84,12 +84,12 @@ internal static class StorageMetadataMethods
     /// <paramref name="subject"/>, found at <paramref name="path"/>, or of its property <paramref name="propertyName"/>:
     /// a subject they do not show, and a property they may not read, is refused as a missing one; metadata that no store
     /// keeps is refused as the write refuses it; and metadata they may not write, see
-    /// <see cref="IUserPermissions.CanWriteMetadata"/>, is refused. Null permissions refuse every write.
+    /// <see cref="IUserPermissions.CanWriteMetadata"/>, is refused.
     /// </summary>
-    public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions? permissions)
+    public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions permissions)
     {
         var target = subject.TryGetRegisteredSubject();
-        if (permissions is null || target is null)
+        if (target is null)
         {
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
@@ -127,13 +127,12 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Sets the order of the children of <paramref name="folder"/>, a folder or the root of a storage, when
     /// <paramref name="permissions"/> allow to write its metadata; each of <paramref name="names"/> must be a child they
-    /// show, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>. Null permissions refuse every write.
+    /// show, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
     /// <exception cref="StorageRefusedException">The write is refused; the message says why.</exception>
-    public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions? permissions, CancellationToken cancellationToken)
+    public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions permissions, CancellationToken cancellationToken)
     {
-        if (permissions is null ||
-            folder.TryGetRegisteredSubject() is not { } registered ||
+        if (folder.TryGetRegisteredSubject() is not { } registered ||
             !permissions.CanWriteMetadata(registered, null))
         {
             throw new StorageRefusedException("The order of the children is not writable, as the metadata of the folder is not.");

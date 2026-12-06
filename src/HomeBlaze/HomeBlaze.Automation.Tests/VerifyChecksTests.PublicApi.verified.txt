@@ -127,7 +127,7 @@ namespace HomeBlaze.Automation
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         [HomeBlaze.Abstractions.Attributes.Query(Description="Evaluates the triggers and Only if against the current values and shows the actio" +
             "ns with their arguments. Executes and records nothing.", Icon="Science", Position=1, Title="Test Now")]
-        public HomeBlaze.Automation.AutomationRuleTestResult TestNow([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.Abstractions.IUserPermissions? permissions) { }
+        public HomeBlaze.Automation.AutomationRuleTestResult TestNow([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
     }
     public enum AutomationRuleMode
     {
