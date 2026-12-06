@@ -34,11 +34,11 @@ internal sealed class UnseenPropertyNames
     /// exposes on a readable subject, also one that holds subjects but not an attribute, and every selected name that is a
     /// scalar property of it.
     /// </summary>
-    public void Observe(RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability)
+    public void Observe(RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectVisibility visibility)
     {
         for (var index = _wherePaths.Count - 1; index >= 0; index--)
         {
-            if (McpToolHelper.TryGetFilterPropertyFromPath(subject, pathProvider, _wherePaths[index], readability) is not null)
+            if (McpToolHelper.TryGetFilterPropertyFromPath(subject, pathProvider, _wherePaths[index], visibility) is not null)
             {
                 _wherePaths.RemoveAt(index);
             }

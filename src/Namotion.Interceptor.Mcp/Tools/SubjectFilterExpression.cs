@@ -78,9 +78,9 @@ internal sealed class SubjectFilterExpression
     /// when its property is on a subject that is not readable, and a reference to a subject that is not readable reads as null.
     /// </summary>
     public bool Matches(
-        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueTransformation> valueTransformations)
+        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectVisibility visibility, IList<IMcpValueTransformation> valueTransformations)
     {
-        var context = new FilterContext(subject, pathProvider, readability, valueTransformations);
+        var context = new FilterContext(subject, pathProvider, visibility, valueTransformations);
         return _expression.EvaluateCondition(ref context) == true;
     }
 
@@ -178,19 +178,19 @@ internal sealed class SubjectFilterExpression
     }
 
     private readonly struct FilterContext(
-        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectReadability readability, IList<IMcpValueTransformation> valueTransformations)
+        RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectVisibility visibility, IList<IMcpValueTransformation> valueTransformations)
         : IExpressionContext
     {
         public ExpressionValue ResolvePath(string path)
         {
-            if (McpToolHelper.TryGetFilterPropertyFromPath(subject, pathProvider, path, readability) is not { } property)
+            if (McpToolHelper.TryGetFilterPropertyFromPath(subject, pathProvider, path, visibility) is not { } property)
             {
                 return ExpressionValue.Missing;
             }
 
             // Browse leaves out a referenced subject that is not readable, so the filter reads the reference as unset.
             var value = McpToolHelper.ApplyValueTransformations(property, property.GetValue(), valueTransformations);
-            return property.IsSubjectReference && value is IInterceptorSubject referenced && !readability.IsReadableWithPathCheck(referenced)
+            return property.IsSubjectReference && value is IInterceptorSubject referenced && !visibility.IsVisibleWithPathCheck(referenced)
                 ? ExpressionValue.FromProperty(property, null)
                 : ExpressionValue.FromProperty(property, value);
         }

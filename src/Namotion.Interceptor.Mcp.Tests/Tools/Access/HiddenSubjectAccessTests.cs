@@ -311,7 +311,7 @@ public class HiddenSubjectAccessTests
     }
 
     [Fact]
-    public void WhenASubjectsOnlyPathInsideTheRootIsHiddenAndItsOtherParentIsOutside_ThenTheHelpersAndTheReadabilityHideIt()
+    public void WhenASubjectsOnlyPathInsideTheRootIsHiddenAndItsOtherParentIsOutside_ThenTheHelpersAndTheVisibilityHideIt()
     {
         // Arrange
         var (root, device) = CreateHiddenInsideAndHeldOutside();
@@ -321,12 +321,12 @@ public class HiddenSubjectAccessTests
         // Act
         var subject = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Private");
         var property = configuration.TryGetReadableProperty(registeredRoot, "Items[house].Private.DeviceName");
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(device);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(device);
 
         // Assert
         Assert.Null(subject);
         Assert.Null(property);
-        Assert.False(isReadable);
+        Assert.False(isVisible);
     }
 
     // The device is held by the house's Private, which the provider excludes, and by its Public, which the policy hides.
@@ -386,7 +386,7 @@ public class HiddenSubjectAccessTests
     }
 
     [Fact]
-    public void WhenTheProviderExcludesOneParentOfASubjectAndThePolicyHidesTheOther_ThenTheHelpersAndTheReadabilityHideIt()
+    public void WhenTheProviderExcludesOneParentOfASubjectAndThePolicyHidesTheOther_ThenTheHelpersAndTheVisibilityHideIt()
     {
         // Arrange
         var (root, _, device) = CreateHouseInGroup();
@@ -397,17 +397,17 @@ public class HiddenSubjectAccessTests
         var throughPublic = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Public");
         var throughPrivate = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Private");
         var property = configuration.TryGetReadableProperty(registeredRoot, "Items[house].Public.DeviceName");
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(device);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(device);
 
         // Assert
         Assert.Null(throughPublic);
         Assert.Null(throughPrivate);
         Assert.Null(property);
-        Assert.False(isReadable);
+        Assert.False(isVisible);
     }
 
     [Fact]
-    public void WhenASubjectOtherThanTheRootHasNoParent_ThenItIsNotReadable()
+    public void WhenASubjectOtherThanTheRootHasNoParent_ThenItIsNotVisible()
     {
         // Arrange
         var context = CreateContext();
@@ -416,13 +416,13 @@ public class HiddenSubjectAccessTests
         var configuration = CreateConfiguration(new TestAccessPolicy((_, _) => true));
 
         // Act
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(detached);
-        var isRootReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(root);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(detached);
+        var isRootVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(root);
 
         // Assert
         Assert.Empty(detached.TryGetRegisteredSubject()!.Parents);
-        Assert.False(isReadable);
-        Assert.True(isRootReadable);
+        Assert.False(isVisible);
+        Assert.True(isRootVisible);
     }
 
     [Fact]

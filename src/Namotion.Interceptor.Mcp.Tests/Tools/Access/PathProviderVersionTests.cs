@@ -23,7 +23,7 @@ public class PathProviderVersionTests
     }
 
     [Fact]
-    public void WhenTheInnerProviderRaisesItsVersion_ThenTheReadableSubjectsPathProviderReturnsIt()
+    public void WhenTheInnerProviderRaisesItsVersion_ThenTheVisibleSubjectsPathProviderReturnsIt()
     {
         // Arrange
         var inner = new VersionedPathProvider();
@@ -33,7 +33,7 @@ public class PathProviderVersionTests
             AccessPolicy = new TestAccessPolicy((_, _) => true)
         };
         var room = new TestRoom(CreateContext()) { Name = "Kitchen" };
-        var provider = McpSubjectReadability.For(configuration, room).GetReadableSubjectsPathProvider(inner);
+        var provider = McpSubjectVisibility.For(configuration, room).GetVisibleSubjectsPathProvider(inner);
 
         // Act
         inner.CurrentVersion = 3;

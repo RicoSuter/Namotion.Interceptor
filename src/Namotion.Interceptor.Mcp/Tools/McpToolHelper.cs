@@ -205,9 +205,9 @@ internal static class McpToolHelper
         RegisteredSubject subject,
         PathProviderBase pathProvider,
         string path,
-        McpSubjectReadability readability)
+        McpSubjectVisibility visibility)
     {
-        if (readability.GetReadableSubjectsPathProvider(pathProvider).TryGetPropertyFromPath(subject, path) is not
+        if (visibility.GetVisibleSubjectsPathProvider(pathProvider).TryGetPropertyFromPath(subject, path) is not
             { Index: null, Property: var property })
         {
             return null;
