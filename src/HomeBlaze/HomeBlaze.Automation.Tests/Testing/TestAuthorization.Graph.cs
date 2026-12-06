@@ -32,6 +32,14 @@ internal static partial class TestAuthorization
         graph.Add("Authorization", authorization);
     }
 
+    /// <summary>The role <see cref="StormBlinds"/>, which includes <c>operator</c> and denies every member under the path of <c>/Blinds</c>.</summary>
+    public static AuthorizationRole DenyBlindsPath() => new()
+    {
+        Name = StormBlinds,
+        Includes = [BuiltInRoles.OperatorName],
+        Deny = [new PermissionRule { Paths = ["Blinds/**"], Actions = [AuthorizationActions.Execute, PermissionAction.Write] }]
+    };
+
     /// <summary>The role <see cref="StormBlinds"/>, which includes <c>operator</c> and denies calling <c>Open</c> of the test blinds.</summary>
     public static AuthorizationRole DenyOpen() => new()
     {

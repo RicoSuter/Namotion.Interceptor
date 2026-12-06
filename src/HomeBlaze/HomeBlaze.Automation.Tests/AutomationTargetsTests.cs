@@ -124,8 +124,6 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.Equal(expected, canWrite);
     }
 
-
-
     [Fact]
     public void WhenACustomRoleDeniesAnOperation_ThenTheDenialNamesTheRoleAndOtherOperationsStayAllowed()
     {
@@ -140,6 +138,20 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.Null(CallDenial("Close", permissions));
         Assert.False(AutomationTargets.CanCall(Member("Open"), permissions));
         Assert.True(AutomationTargets.CanCall(Member("Close"), permissions));
+    }
+
+    [Fact]
+    public void WhenACustomRoleDeniesAPathPattern_ThenCallsAndWritesUnderThePathAreDenied()
+    {
+        // Arrange
+        TestAuthorization.AddRoles(_graph, TestAuthorization.DenyBlindsPath());
+
+        // Act
+        var permissions = Permissions(TestAuthorization.StormBlinds);
+
+        // Assert
+        Assert.Equal("/Blinds/Close: the role 'storm-blinds' denies calling it", CallDenial("Close", permissions));
+        Assert.Equal("/Blinds/Position: the role 'storm-blinds' denies writing it", WriteDenial("Position", permissions));
     }
 
     [Fact]
@@ -169,9 +181,6 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
         Assert.False(AutomationTargets.CanWrite(Member("Position"), permissions));
     }
-
-
-
 
     [Fact]
     public void WhenTheRolesCannotBeUsed_ThenTheRolesErrorNamesThemOnlyWhileARuleCallsOrWrites()
