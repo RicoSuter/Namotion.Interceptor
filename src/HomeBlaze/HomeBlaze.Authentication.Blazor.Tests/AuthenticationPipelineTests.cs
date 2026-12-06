@@ -25,10 +25,7 @@ public class AuthenticationPipelineTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
         var administration = host.AdministrationAsAdmin;
         var result = change switch
@@ -53,10 +50,7 @@ public class AuthenticationPipelineTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var oldBrowser = host.CreateBrowser();
-        await host.SignInAsync(oldBrowser, "kid");
+        using var oldBrowser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         using var newBrowser = host.CreateBrowser();
         var administration = host.AdministrationAsAdmin;
         if (change == "unlock")
@@ -111,10 +105,7 @@ public class AuthenticationPipelineTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         // As while the users load at startup or right after a password change, before the browser stored the new cookie.
         var securityStamp = await SetStoredSecurityStampAsync(host, "kid", "another stamp");
         var refused = await browser.GetAsync("/protected");
@@ -136,9 +127,8 @@ public class AuthenticationPipelineTests
         await using var host = await AuthenticationTestHost.StartAsync(time);
         var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         Assert.True(added.Succeeded, added.Error);
-        await host.SetPasswordAsync("kid", AccountTestForms.Password);
         using var browser = host.CreateBrowser();
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(browser, "kid", AccountTestForms.Password)));
+        await host.SignInWithPasswordAsync(browser, "kid", AccountTestForms.Password);
         var oldCookie = browser.SessionCookieValue;
         time.Advance(TimeSpan.FromMinutes(6));
         var changed = await AccountTestForms.SetPasswordAsync(browser, "another correct horse", currentPassword: AccountTestForms.Password);
@@ -161,10 +151,7 @@ public class AuthenticationPipelineTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         // As a password change whose reload of the store failed after the commit, which signed the browser in again.
         await host.ChangeSecurityStampAsync("kid");
         var (cookie, newStamp) = await CreateSessionCookieAsync(host, "kid");
@@ -193,9 +180,8 @@ public class AuthenticationPipelineTests
         await using var host = await AuthenticationTestHost.StartAsync(time);
         var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         Assert.True(added.Succeeded, added.Error);
-        await host.SetPasswordAsync("kid", AccountTestForms.Password);
         using var browser = host.CreateBrowser();
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(browser, "kid", AccountTestForms.Password)));
+        await host.SignInWithPasswordAsync(browser, "kid", AccountTestForms.Password);
         var oldCookie = browser.SessionCookieValue;
         var changed = await AccountTestForms.SetPasswordAsync(browser, "another correct horse", currentPassword: AccountTestForms.Password);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(changed));
@@ -220,9 +206,8 @@ public class AuthenticationPipelineTests
         await using var host = await AuthenticationTestHost.StartAsync(time);
         var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         Assert.True(added.Succeeded, added.Error);
-        await host.SetPasswordAsync("kid", AccountTestForms.Password);
         using var browser = host.CreateBrowser();
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(browser, "kid", AccountTestForms.Password)));
+        await host.SignInWithPasswordAsync(browser, "kid", AccountTestForms.Password);
         // Past the stamp interval, so that the stamp check of the held request renews its cookie with the old stamp.
         time.Advance(TimeSpan.FromMinutes(6));
         var held = browser.GetAsync(AuthenticationTestHost.HoldPath);
@@ -247,10 +232,7 @@ public class AuthenticationPipelineTests
         // Arrange
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var host = await AuthenticationTestHost.StartAsync(time);
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -273,10 +255,7 @@ public class AuthenticationPipelineTests
         // Arrange
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var host = await AuthenticationTestHost.StartAsync(time);
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         var cookie = browser.SessionCookieValue;
         // The store keeps the old stamp, so only the stamp check against the database refuses the session.
         await host.ChangeSecurityStampAsync("kid");
@@ -299,10 +278,7 @@ public class AuthenticationPipelineTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         var refusedCookie = browser.SessionCookieValue;
         await host.SetPasswordAsync("kid", AccountTestForms.Password);
         Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/protected")).StatusCode);

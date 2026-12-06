@@ -49,7 +49,7 @@
                                 <span>@result.DisplayName</span>
                                 <span class="subject-type-row-description">@GetCaption(row), already added</span>
                             </span>
-                            @if (Permissions.CanShow(existingSubject) && GetBrowserUrl(existingSubject) is { } url)
+                            @if (Permissions.IsVisible(existingSubject) && GetBrowserUrl(existingSubject) is { } url)
                             {
                                 <MudIconButton Href="@url"
                                                Icon="@Icons.Material.Filled.OpenInNew"

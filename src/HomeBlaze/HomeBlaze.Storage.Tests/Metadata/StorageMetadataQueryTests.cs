@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 
@@ -14,8 +15,8 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
         return storage;
     }
 
@@ -24,7 +25,10 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(canRead: member => !(member.IsMetadata() && member.Parent.Subject is MetadataTestChannel));
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.IsMetadata() && member.Parent.Subject is MetadataTestChannel)
+        };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -38,7 +42,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestChannel);
+        var permissions = new TestUserPermissions { NotVisible = [.. GetSubjects<MetadataTestChannel>()] };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -52,9 +56,11 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(getValue: member => member.Parent.Subject is MetadataTestDevice && member.IsMetadata()
-            ? ImmutableDictionary<string, JsonElement>.Empty
-            : member.GetValue());
+        var permissions = new TestUserPermissions
+        {
+            ShownValues = GetMembers(member => member.Parent.Subject is MetadataTestDevice && member.IsMetadata())
+                .ToDictionary(member => member, _ => (object?)ImmutableDictionary<string, JsonElement>.Empty)
+        };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -71,8 +77,11 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var device = (MetadataTestDevice)storage.Children["Shelly"];
         device.Meters = new Dictionary<string, MetadataTestChannel> { ["Main"] = device.Channel! };
-        await storage.SetMetadataAsync("Shelly/Meters[Main]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
+        await storage.SetMetadataAsync("Shelly/Meters[Main]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice)
+        };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -87,8 +96,11 @@ public class StorageMetadataQueryTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly/Channel", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
+        await storage.SetMetadataAsync("Shelly/Channel", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice)
+        };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -102,7 +114,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestDevice);
+        var permissions = new TestUserPermissions { NotVisible = [.. GetSubjects<MetadataTestDevice>()] };
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -112,14 +124,14 @@ public class StorageMetadataQueryTests : StorageTestBase
     }
 
     [Fact]
-    public async Task WhenNoPermissionsAreGiven_ThenTheQueriesFindNothing()
+    public async Task WhenThePermissionsDenyAll_ThenTheQueriesFindNothing()
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
 
         // Act
-        var matches = storage.SearchMetadata("floor-2", null, null, null, permissions: null);
-        var order = storage.GetOrder(permissions: null);
+        var matches = storage.SearchMetadata("floor-2", null, null, null, FixedPermissions.DenyAll);
+        var order = storage.GetOrder(FixedPermissions.DenyAll);
 
         // Assert
         Assert.Empty(matches);
@@ -135,7 +147,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         WriteFile("Docs/Readme.md", "# Readme");
         var storage = await ConnectAsync();
         var hidden = storage.Children["Shelly"];
-        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
 
         // Act
         var order = storage.GetOrder(permissions);
@@ -153,7 +165,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var folder = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
         var hidden = folder.Children["Shelly"];
-        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
 
         // Act
         var order = folder.GetOrder(permissions);
@@ -168,7 +180,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         // Arrange
         WriteFile("Pump.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(canRead: member => member.Name != IMetadataContainer.ChildrenPropertyName);
+        var permissions = new TestUserPermissions { CannotRead = GetMembers(member => member.Name == IMetadataContainer.ChildrenPropertyName) };
 
         // Act
         var order = storage.GetOrder(permissions);

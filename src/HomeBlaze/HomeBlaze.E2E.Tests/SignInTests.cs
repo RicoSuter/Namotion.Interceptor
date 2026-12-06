@@ -29,34 +29,27 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("visitor");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync();
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync();
 
-            // Act
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        // Act
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
 
-            // Assert
-            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
-            await Assertions.Expect(page.GetByTestId("app-bar-brand")).ToHaveTextAsync("HomeBlaze");
-            await Assertions.Expect(page.Locator("#nav-drawer")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await Assertions.Expect(page.GetByTestId("user-menu-sign-in")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToBeVisibleAsync();
-            await Assertions.Expect(page.Locator(".mud-dialog .mud-button-close")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            Assert.Equal("/pages/Demo/Controls.md", new Uri(page.Url).AbsolutePath);
+        // Assert
+        await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("app-bar-brand")).ToHaveTextAsync("HomeBlaze");
+        await Assertions.Expect(page.Locator("#nav-drawer")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(page.GetByTestId("user-menu-sign-in")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".mud-dialog .mud-button-close")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        Assert.Equal("/pages/Demo/Controls.md", new Uri(page.Url).AbsolutePath);
 
-            // Act
-            await PlaywrightFixture.FillSignInDialogAsync(page, userName, PlaywrightFixture.Password);
+        // Act
+        await PlaywrightFixture.FillSignInDialogAsync(page, userName, PlaywrightFixture.Password);
 
-            // Assert
-            await AssertSignedInAsync(page, userName);
-            Assert.Equal("/pages/Demo/Controls.md", new Uri(page.Url).AbsolutePath);
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await AssertSignedInAsync(page, userName);
+        Assert.Equal("/pages/Demo/Controls.md", new Uri(page.Url).AbsolutePath);
     }
 
     [Fact]
@@ -64,25 +57,18 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("mistyped");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync();
-            await page.GotoAsync(_fixture.ServerAddress);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync(_fixture.ServerAddress);
 
-            // Act
-            await PlaywrightFixture.FillSignInDialogAsync(page, userName, "a wrong password");
+        // Act
+        await PlaywrightFixture.FillSignInDialogAsync(page, userName, "a wrong password");
 
-            // Assert
-            await Assertions.Expect(page.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
-            await Assertions.Expect(page.Locator("#sign-in-password")).ToHaveValueAsync(string.Empty);
-            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToHaveValueAsync(userName);
-            await Assertions.Expect(page.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await Assertions.Expect(page.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
+        await Assertions.Expect(page.Locator("#sign-in-password")).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(page.Locator("#sign-in-user-name")).ToHaveValueAsync(userName);
+        await Assertions.Expect(page.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     [Fact]
@@ -90,7 +76,7 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("household");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
         await SetAnonymousRolesAsync([BuiltInRoles.ReaderName]);
         try
         {
@@ -110,7 +96,6 @@ public class SignInTests
         finally
         {
             await SetAnonymousRolesAsync([]);
-            await _fixture.RemovePersonAsync(userName);
         }
     }
 
@@ -154,7 +139,7 @@ public class SignInTests
         // Arrange
         var managerName = TestNames.Create("manager");
         var addedName = TestNames.Create("added");
-        await _fixture.AddPersonAsync(managerName, BuiltInRoles.EverythingName);
+        await using var manager = await _fixture.AddPersonAsync(managerName, BuiltInRoles.EverythingName);
         try
         {
             var page = await _fixture.CreatePageAsync(SignedInAs.User(managerName));
@@ -191,8 +176,6 @@ public class SignInTests
             {
                 await _fixture.RemovePersonAsync(addedName);
             }
-
-            await _fixture.RemovePersonAsync(managerName);
         }
     }
 
@@ -201,40 +184,33 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("changing");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
-            await page.WaitUntilInteractiveAsync();
-            await page.GetByTestId("user-menu").ClickAsync();
-            await page.GetByTestId("user-menu-account").ClickAsync();
-            var dialog = page.GetByTestId("account-dialog");
-            await Assertions.Expect(dialog.GetByTestId("account-name")).ToHaveTextAsync(userName);
-            await Assertions.Expect(dialog.GetByTestId("account-roles")).ToHaveTextAsync(BuiltInRoles.ReaderName);
-            await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await page.GetByRole(AriaRole.Dialog).WaitForDialogFocusAsync();
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        await page.WaitUntilInteractiveAsync();
+        await page.GetByTestId("user-menu").ClickAsync();
+        await page.GetByTestId("user-menu-account").ClickAsync();
+        var dialog = page.GetByTestId("account-dialog");
+        await Assertions.Expect(dialog.GetByTestId("account-name")).ToHaveTextAsync(userName);
+        await Assertions.Expect(dialog.GetByTestId("account-roles")).ToHaveTextAsync(BuiltInRoles.ReaderName);
+        await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        await page.GetByRole(AriaRole.Dialog).WaitForDialogFocusAsync();
 
-            // Act
-            await page.Locator("#account-password-current").FillAsync(PlaywrightFixture.Password);
-            await SetPasswordAsync(page, "account-password");
+        // Act
+        await page.Locator("#account-password-current").FillAsync(PlaywrightFixture.Password);
+        await SetPasswordAsync(page, "account-password");
 
-            // Assert
-            await Assertions.Expect(dialog).ToHaveCountAsync(0);
-            await AssertSignedInAsync(page, userName);
+        // Assert
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await AssertSignedInAsync(page, userName);
 
-            var oldPasswordPage = await _fixture.CreatePageAsync();
-            await oldPasswordPage.GotoAsync(_fixture.ServerAddress);
-            await PlaywrightFixture.FillSignInDialogAsync(oldPasswordPage, userName, PlaywrightFixture.Password);
-            await Assertions.Expect(oldPasswordPage.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
+        var oldPasswordPage = await _fixture.CreatePageAsync();
+        await oldPasswordPage.GotoAsync(_fixture.ServerAddress);
+        await PlaywrightFixture.FillSignInDialogAsync(oldPasswordPage, userName, PlaywrightFixture.Password);
+        await Assertions.Expect(oldPasswordPage.GetByTestId("account-form-errors")).ToHaveTextAsync(InvalidSignIn);
 
-            var newPasswordPage = await _fixture.CreatePageAsync();
-            await _fixture.SignInAsync(newPasswordPage, userName, NewPassword);
-            await AssertSignedInAsync(newPasswordPage, userName);
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        var newPasswordPage = await _fixture.CreatePageAsync();
+        await _fixture.SignInAsync(newPasswordPage, userName, NewPassword);
+        await AssertSignedInAsync(newPasswordPage, userName);
     }
 
     [Fact]
@@ -242,33 +218,26 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("focusing");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
-            await page.WaitUntilInteractiveAsync();
-            var menuButton = page.GetByRole(AriaRole.Button, new() { Name = "Open the user menu" });
-            await menuButton.ClickAsync();
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        await page.WaitUntilInteractiveAsync();
+        var menuButton = page.GetByRole(AriaRole.Button, new() { Name = "Open the user menu" });
+        await menuButton.ClickAsync();
 
-            // Act
-            await page.GetByTestId("user-menu-account").ClickAsync();
+        // Act
+        await page.GetByTestId("user-menu-account").ClickAsync();
 
-            // Assert
-            var dialog = page.GetByRole(AriaRole.Dialog);
-            await Assertions.Expect(dialog.GetByTestId("account-name")).ToHaveTextAsync(userName);
-            await Assertions.Expect(dialog.Locator(":focus")).ToBeFocusedAsync();
+        // Assert
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await Assertions.Expect(dialog.GetByTestId("account-name")).ToHaveTextAsync(userName);
+        await Assertions.Expect(dialog.Locator(":focus")).ToBeFocusedAsync();
 
-            // Act
-            await page.Keyboard.PressAsync("Escape");
+        // Act
+        await page.Keyboard.PressAsync("Escape");
 
-            // Assert
-            await Assertions.Expect(dialog).ToHaveCountAsync(0);
-            await Assertions.Expect(menuButton).ToBeFocusedAsync();
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await Assertions.Expect(menuButton).ToBeFocusedAsync();
     }
 
     [Fact]
@@ -276,28 +245,21 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("leaving");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
-            await page.WaitUntilInteractiveAsync();
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        await page.WaitUntilInteractiveAsync();
 
-            // Act: the form in the menu posts the antiforgery token of the prerendered page.
-            await page.GetByTestId("user-menu").ClickAsync();
-            await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+        // Act: the form in the menu posts the antiforgery token of the prerendered page.
+        await page.GetByTestId("user-menu").ClickAsync();
+        await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
 
-            // Assert
-            await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath == "/");
-            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
-            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
-            await Assertions.Expect(page.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await _fixture.WaitForUrlAsync(page, url => new Uri(url).AbsolutePath == "/");
+        await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     [Fact]
@@ -305,33 +267,26 @@ public class SignInTests
     {
         // Arrange
         var userName = TestNames.Create("tabs");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
-            await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
-            await page.WaitUntilInteractiveAsync();
-            var otherPage = await page.Context.NewPageAsync();
-            await otherPage.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
-            await otherPage.WaitUntilInteractiveAsync();
-            await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToBeVisibleAsync();
-            // The user menu loads the script that reloads the tab once another tab signed out.
-            await otherPage.WaitForFunctionAsync(
-                "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        await page.WaitUntilInteractiveAsync();
+        var otherPage = await page.Context.NewPageAsync();
+        await otherPage.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        await otherPage.WaitUntilInteractiveAsync();
+        await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToBeVisibleAsync();
+        // The user menu loads the script that reloads the tab once another tab signed out.
+        await otherPage.WaitForFunctionAsync(
+            "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))");
 
-            // Act
-            await page.GetByTestId("user-menu").ClickAsync();
-            await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+        // Act
+        await page.GetByTestId("user-menu").ClickAsync();
+        await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
 
-            // Assert
-            await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync();
-            await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            Assert.Equal("/pages/Demo/Controls.md", new Uri(otherPage.Url).AbsolutePath);
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync();
+        await Assertions.Expect(otherPage.GetByTestId("user-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        Assert.Equal("/pages/Demo/Controls.md", new Uri(otherPage.Url).AbsolutePath);
     }
 
     [Fact]

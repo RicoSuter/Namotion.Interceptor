@@ -60,12 +60,12 @@ public sealed class MetadataLinkResolver
         var path = link.Path ?? string.Empty;
         if (_pathResolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, permissions) is { } subject)
         {
-            return permissions.CanShow(subject) ? Resolve(subject, null, permissions, link.Title) : CreateBroken(link, path);
+            return permissions.IsVisible(subject) ? Resolve(subject, null, permissions, link.Title) : CreateBroken(link, path);
         }
 
         var separator = path.LastIndexOf('/');
         if (separator >= 0 &&
-            _pathResolver.ResolveShownSubject(separator == 0 ? "/" : path[..separator], PathStyle.Canonical, relativeTo: null, permissions) is { } owner &&
+            _pathResolver.ResolveVisibleSubject(separator == 0 ? "/" : path[..separator], PathStyle.Canonical, relativeTo: null, permissions) is { } owner &&
             owner.TryGetRegisteredSubject()?.TryGetProperty(path[(separator + 1)..]) is { } property)
         {
             return permissions.CanRead(property) ? Resolve(owner, property.Name, permissions, link.Title) : CreateBroken(link, path);
@@ -81,7 +81,7 @@ public sealed class MetadataLinkResolver
     /// Resolves a link to the subject, or to its property when <paramref name="propertyName"/> is given, which the caller
     /// checked for the viewer. Without a title, the link shows the title of the subject, followed by the name of the
     /// property. The address uses the first path that leads to the subject for the viewer, see
-    /// <see cref="SubjectPathResolverExtensions.GetShownPath"/>. Broken for a subject without such a path and for a
+    /// <see cref="SubjectPathResolverExtensions.GetVisiblePath"/>. Broken for a subject without such a path and for a
     /// property that the browser does not show as a value, see <see cref="SubjectDisplayExtensions.IsShownAsValue"/>.
     /// </summary>
     public ResolvedMetadataLink Resolve(IInterceptorSubject subject, string? propertyName, IUserPermissions permissions, string? title = null)
@@ -91,12 +91,12 @@ public sealed class MetadataLinkResolver
             string? href = null;
             if (_componentRegistry.HasComponent(subject.GetType(), SubjectComponentType.Page))
             {
-                if (_pathResolver.GetShownPath(subject, PathStyle.Canonical, permissions) is { } canonicalPath)
+                if (_pathResolver.GetVisiblePath(subject, PathStyle.Canonical, permissions) is { } canonicalPath)
                 {
                     href = $"pages{canonicalPath}";
                 }
             }
-            else if (_pathResolver.GetShownPath(subject, PathStyle.Route, permissions) is { } routePath)
+            else if (_pathResolver.GetVisiblePath(subject, PathStyle.Route, permissions) is { } routePath)
             {
                 href = BrowserUrls.FromRoutePath(routePath);
             }
@@ -109,7 +109,7 @@ public sealed class MetadataLinkResolver
         title ??= property is not null
             ? $"{subject.GetTitle()} {property.GetDisplayName()}"
             : $"{subject.GetTitle()} {propertyName}";
-        var propertyHref = property is not null && property.IsShownAsValue() && _pathResolver.GetShownPath(subject, PathStyle.Route, permissions) is { } ownerRoutePath
+        var propertyHref = property is not null && property.IsShownAsValue() && _pathResolver.GetVisiblePath(subject, PathStyle.Route, permissions) is { } ownerRoutePath
             ? $"{BrowserUrls.FromRoutePath(ownerRoutePath)}?{PropertyQueryParameter}={Uri.EscapeDataString(propertyName)}"
             : null;
         return new ResolvedMetadataLink(title, propertyHref, IsExternal: false);

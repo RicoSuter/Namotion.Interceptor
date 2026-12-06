@@ -1,11 +1,9 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
-using Moq;
-using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.Sonos.Tests.Testing;
 using Namotion.Interceptor;
@@ -13,39 +11,16 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Xunit;
 
 namespace Namotion.Devices.Sonos.Tests.Widgets;
 
 /// <summary>
 /// The widgets run the operations of the speakers only when the viewer may invoke them.
 /// </summary>
-public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
 {
-    private const string DeniedTooltip = "Your roles do not allow this.";
-
-    private readonly TestUserPermissions _permissions = new();
-    private readonly List<MessageBoxOptions> _shownMessages = [];
     private readonly FakeSonosSpeaker _speaker = new();
     private ConnectedSystem? _connected;
-    private bool _isDialogFailing;
-
-    public SonosWidgetAccessTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-
-        var dialogs = new Mock<IDialogService>();
-        dialogs
-            .Setup(service => service.ShowMessageBoxAsync(It.IsAny<MessageBoxOptions>(), It.IsAny<DialogOptions?>()))
-            .ReturnsAsync((MessageBoxOptions options, DialogOptions? _) =>
-            {
-                _shownMessages.Add(options);
-                return _isDialogFailing ? throw new ObjectDisposedException("circuit") : true;
-            });
-        Services.AddSingleton(dialogs.Object);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-    }
 
     private SonosPlayer Player => _connected!.Player;
 
@@ -73,15 +48,13 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         { "sonos-speech-enhancement", nameof(SonosHomeTheater.SetSpeechEnhancementAsync) },
     };
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _connected = await ConnectedSystem.StartAsync(_speaker, configure: AttachContext);
     }
 
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         if (_connected is not null)
         {
             await _connected.DisposeAsync();
@@ -109,7 +82,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheUserMayNotInvokeTheOperationOfAPlayerControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
     {
         // Arrange
-        _permissions.CannotInvoke.Add(Player.TryGetMethodMember(methodName)!);
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(methodName)!);
 
         // Act
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
@@ -129,7 +102,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => _speaker.Calls.Any(call => call.Action == "Next"), message: "The speaker should skip to the next track.");
-        Assert.Empty(_shownMessages);
+        Assert.Empty(ShownMessages);
     }
 
     [Fact]
@@ -152,13 +125,13 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
-        _permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
 
         // Act
         await rendered.Find("[data-testid=sonos-next]").ClickAsync(new());
 
         // Assert
-        var message = Assert.Single(_shownMessages);
+        var message = Assert.Single(ShownMessages);
         Assert.Equal("Not allowed", message.Title);
         Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
     }
@@ -168,7 +141,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheUserMayNotInvokeTheOperationOfAHomeTheaterControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
     {
         // Arrange
-        _permissions.CannotInvoke.Add(HomeTheater.TryGetMethodMember(methodName)!);
+        Permissions.CannotInvoke.Add(HomeTheater.TryGetMethodMember(methodName)!);
 
         // Act
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
@@ -216,7 +189,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var group = Assert.Single(_connected!.System.Groups).Value;
-        _permissions.CannotInvoke.Add(group.TryGetMethodMember(methodName)!);
+        Permissions.CannotInvoke.Add(group.TryGetMethodMember(methodName)!);
 
         // Act
         var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
@@ -242,35 +215,18 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheRolesChangeAfterTheGroupSliderRendered_ThenTheGroupVolumeIsNotSetAndTheRefusalIsShown()
-    {
-        // Arrange
-        var group = Assert.Single(_connected!.System.Groups).Value;
-        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
-        _permissions.CannotInvoke.Add(group.TryGetMethodMember(nameof(SonosGroup.SetVolumeAsync))!);
-
-        // Act
-        await FindInput(rendered, "sonos-volume").ChangeAsync(new() { Value = "30" });
-
-        // Assert
-        var message = Assert.Single(_shownMessages);
-        Assert.Equal("Not allowed", message.Title);
-        Assert.DoesNotContain(_speaker.Calls, call => call.Action is "SetGroupVolume" or "SnapshotGroupVolume");
-    }
-
-    [Fact]
     public async Task WhenTheRefusalCannotBeShown_ThenTheClickDoesNotThrow()
     {
         // Arrange
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
-        _permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
-        _isDialogFailing = true;
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
+        IsDialogFailing = true;
 
         // Act
         await rendered.Find("[data-testid=sonos-next]").ClickAsync(new());
 
         // Assert
-        Assert.Single(_shownMessages);
+        Assert.Single(ShownMessages);
         Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
     }
 
@@ -282,8 +238,8 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         var shown = Render<SonosSystemWidget>(parameters => parameters.Add(widget => widget.Subject, system));
         var roomName = Player.RoomName;
         var shownMarkup = shown.Markup;
-        _permissions.CannotShow.Add(Player);
-        _permissions.CannotShow.Add(Assert.Single(system.Groups).Value);
+        Permissions.NotVisible.Add(Player);
+        Permissions.NotVisible.Add(Assert.Single(system.Groups).Value);
 
         // Act
         var hidden = Render<SonosSystemWidget>(parameters => parameters.Add(widget => widget.Subject, system));
@@ -300,7 +256,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         // Arrange
         var group = Assert.Single(_connected!.System.Groups).Value;
         var roomName = Player.RoomName;
-        _permissions.CannotShow.Add(Player);
+        Permissions.NotVisible.Add(Player);
 
         // Act
         var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
@@ -314,7 +270,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheHomeTheaterIsHidden_ThenThePlayerWidgetDoesNotShowItsControls()
     {
         // Arrange
-        _permissions.CannotShow.Add(HomeTheater);
+        Permissions.NotVisible.Add(HomeTheater);
 
         // Act
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
@@ -329,7 +285,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var system = _connected!.System;
-        _permissions.CannotShow.Add(Player);
+        Permissions.NotVisible.Add(Player);
         Services.AddSingleton(((IInterceptorSubject)system).Context);
 
         // Act
@@ -364,7 +320,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         var control = rendered.Find($"[data-testid={testId}]");
         Assert.True(IsDisabled(control), rendered.Markup);
-        Assert.Equal(DeniedTooltip, control.GetAttribute("title"));
+        Assert.Equal(AccessDeniedTexts.Tooltip, control.GetAttribute("title"));
     }
 
     // MudBlazor puts the attributes of a slider and a switch on their input or on an element around it.

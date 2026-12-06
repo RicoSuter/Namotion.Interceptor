@@ -225,8 +225,8 @@ else
     /// <summary>
     /// Applies the edited values to the subject as <see cref="EditedPropertyValues.Apply"/> does: nothing is set
     /// when one of them cannot be converted, and the values already set are set back when a setter rejects its
-    /// value. Nothing is set either when the viewer may not administer one of the members whose value changes, see
-    /// <see cref="IsChecked"/>. <see cref="HasErrors"/> is true in these cases.
+    /// value. Nothing is set either when the viewer may not write one of the members whose value changes, see
+    /// <see cref="IUserPermissions.CanWrite"/> and <see cref="IsChecked"/>. <see cref="HasErrors"/> is true in these cases.
     /// </summary>
     /// <remarks>
     /// A value that cannot be set back stays changed on the subject, which is shown as an error of its own.
@@ -242,7 +242,7 @@ else
             .ToList();
 
         if (IsChecked(Subject, IsCreating) &&
-            !editedValues.Where(edit => !Equals(edit.Value, edit.Key.GetValue())).All(edit => Permissions.CanAdminister(edit.Key)))
+            !editedValues.Where(edit => !Equals(edit.Value, edit.Key.GetValue())).All(edit => Permissions.CanWrite(edit.Key)))
         {
             _errors = [AccessDeniedTexts.Administer];
             StateHasChanged();

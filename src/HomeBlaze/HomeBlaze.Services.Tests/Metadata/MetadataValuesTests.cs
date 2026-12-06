@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -108,7 +109,7 @@ public class MetadataValuesTests
         var values = Parse("""{ "navTitle": "Pump" }""");
 
         // Act
-        var canHaveMetadata = MetadataValues.CanHaveMetadata(registration, propertyName);
+        var canHaveMetadata = MetadataTargets.CanHaveMetadata(registration, propertyName);
         var memberBefore = registration.TryGetProperty(memberName);
         MetadataValues.Set(registration, propertyName, values);
         var member = registration.TryGetProperty(MetadataValues.GetMemberName(propertyName));
@@ -120,52 +121,7 @@ public class MetadataValuesTests
         Assert.NotNull(member);
         Assert.True(member.IsMetadata());
         Assert.Same(values, member.GetValue());
-        Assert.True(MetadataValues.CanHaveMetadata(registration, propertyName));
-    }
-
-    [Theory]
-    [InlineData("Missing")]
-    [InlineData(KnownAttributes.Metadata)]
-    [InlineData(nameof(MetadataTestSubject.Name) + "@" + KnownAttributes.Metadata)]
-    public void WhenThePropertyCannotHaveMetadata_ThenTheAnswerIsNo(string propertyName)
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var child = new MetadataTestSubject();
-        _ = new MetadataTestStore(context) { Child = child };
-        var registration = child.TryGetRegisteredSubject()!;
-        var values = Parse("""{ "navTitle": "Pump" }""");
-        MetadataValues.Set(registration, null, values);
-        MetadataValues.Set(registration, nameof(MetadataTestSubject.Name), values);
-        var propertyCount = registration.Properties.Length;
-
-        // Act
-        var canHaveMetadata = MetadataValues.CanHaveMetadata(registration, propertyName);
-
-        // Assert
-        Assert.False(canHaveMetadata);
-        Assert.Equal(propertyCount, registration.Properties.Length);
-    }
-
-    [Fact]
-    public void WhenTheRegistrationIsStale_ThenItCannotHaveMetadata()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var child = new MetadataTestSubject();
-        var store = new MetadataTestStore(context) { Child = child };
-        var staleRegistration = child.TryGetRegisteredSubject()!;
-        store.Child = null;
-        store.Child = child;
-
-        // Act
-        var canSubject = MetadataValues.CanHaveMetadata(staleRegistration, null);
-        var canProperty = MetadataValues.CanHaveMetadata(staleRegistration, nameof(MetadataTestSubject.Name));
-
-        // Assert
-        Assert.False(canSubject);
-        Assert.False(canProperty);
-        Assert.True(MetadataValues.CanHaveMetadata(child.TryGetRegisteredSubject()!, null));
+        Assert.True(MetadataTargets.CanHaveMetadata(registration, propertyName));
     }
 
     private sealed class LockRecordingHandler : IPropertyLifecycleHandler

@@ -43,7 +43,7 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            var services = new ActionServiceProvider(serviceProvider, new AutomationPermissions(operation.Permissions.Policy));
+            var services = new ActionServiceProvider(serviceProvider, operation.Permissions);
             await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
@@ -120,15 +120,12 @@ internal sealed class ActionExecutor(
         var property = resolver.ResolveTarget(path, scope.Rule);
         if (property?.TryGetMethodMetadata() is not { } method)
         {
-            error = $"No operation at {path}";
+            error = AutomationTargets.DescribeMissing(path, isWrite: false);
             return false;
         }
 
-        // Refused before the roles are asked: what an automation never does, and a disabled operation.
         var permissions = GetPermissions(scope);
-        error = AutomationTargets.CheckOperationNever(path, method) ??
-            (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
-            AutomationTargets.GetDenial(path, property, permissions, isWrite: false);
+        error = AutomationTargets.GetRefusal(path, property, permissions, isWrite: false, checkRoles: true, checkEnabled: true);
         if (error is not null)
         {
             return false;
@@ -151,11 +148,11 @@ internal sealed class ActionExecutor(
         var path = action.PropertyPath;
         if (resolver.ResolveTarget(path, scope.Rule) is not { } property)
         {
-            error = $"No property at {path}";
+            error = AutomationTargets.DescribeMissing(path, isWrite: true);
             return false;
         }
 
-        error = AutomationTargets.CheckWriteNever(path, property) ?? AutomationTargets.GetDenial(path, property, GetPermissions(scope), isWrite: true);
+        error = AutomationTargets.GetRefusal(path, property, GetPermissions(scope), isWrite: true, checkRoles: true);
         if (error is not null)
         {
             return false;
@@ -171,11 +168,29 @@ internal sealed class ActionExecutor(
         return true;
     }
 
-    // Asked for every action, so that a changed custom role applies to the next action of a run.
-    private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
+    // The permissions of the last action with the principal they belong to; read and written with Volatile.
+    private CachedPermissions? _lastPermissions;
+
+    // Asked for every action, so that a changed custom role applies to the next action of a run. The principal is the same
+    // instance while the roles and the authorization snapshot stay the same, and so are the permissions with what they
+    // remember; created from the roles after the principal was read, they are never older than it.
+    private PrincipalPermissions GetPermissions(ActionScope scope)
+    {
+        var principal = authorizationService.GetPrincipal(scope.Roles, PrincipalKind.NonHuman);
+        var last = Volatile.Read(ref _lastPermissions);
+        if (last is null || !ReferenceEquals(last.Principal, principal))
+        {
+            last = new CachedPermissions(principal, AutomationTargets.GetPermissions(authorizationService, scope.Roles));
+            Volatile.Write(ref _lastPermissions, last);
+        }
+
+        return last.Permissions;
+    }
+
+    private sealed record CachedPermissions(PrincipalPolicy Principal, PrincipalPermissions Permissions);
 
     // The permissions the call was allowed with, which the operation gets as well.
-    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, AuthorizationResult Permissions);
+    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, PrincipalPermissions Permissions);
 
     // The services of the automation, with its permissions in place of those of the application's scope.
     private sealed class ActionServiceProvider(IServiceProvider? inner, IUserPermissions permissions) : IServiceProvider

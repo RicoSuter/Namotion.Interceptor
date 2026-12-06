@@ -31,7 +31,7 @@ public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
         var logicalDevice = new SunSpecLogicalDevice(1, 0) { Models = [meter] };
         device.Units = new Dictionary<int, SunSpecUnit> { [1] = new(1) { Devices = [logicalDevice] } };
         var shownMarkup = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)).Markup;
-        Permissions.CannotShow.Add(meter);
+        Permissions.NotVisible.Add(meter);
 
         // Act
         var rendered = Render<SunSpecDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));
@@ -91,7 +91,7 @@ public sealed class SunSpecDeviceWidgetAccessTests : WidgetAccessTestBase
         var shownDevice = new SunSpecLogicalDevice(1, 0);
         var hiddenDevice = new SunSpecLogicalDevice(1, 1);
         device.Units = new Dictionary<int, SunSpecUnit> { [1] = new(1) { Devices = [shownDevice, hiddenDevice] } };
-        Permissions.CannotShow.Add(hiddenDevice);
+        Permissions.NotVisible.Add(hiddenDevice);
 
         // Act
         var rendered = Render<SunSpecDeviceEditComponent>(parameters => parameters.Add(component => component.Subject, device));

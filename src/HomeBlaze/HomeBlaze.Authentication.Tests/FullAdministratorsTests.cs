@@ -85,6 +85,46 @@ public class FullAdministratorsTests
         Assert.Null(error);
     }
 
+    [Fact]
+    public void WhenTheLastFullAdministratorWouldGetARoleThatDeniesAdminister_ThenItIsRefused()
+    {
+        // Arrange
+        List<AuthorizationRole> roles = [NoAdministrationRole()];
+        PersonRoleSet[] current = [Person(BuiltInRoles.EverythingName)];
+        PersonRoleSet[] candidate = [Person(BuiltInRoles.EverythingName, NoAdministrationRole().Name)];
+
+        // Act
+        var error = FullAdministrators.GetRemovalError(_service, roles, roles, current, candidate);
+
+        // Assert
+        Assert.NotNull(error);
+    }
+
+    [Theory]
+    [InlineData("demote")]
+    [InlineData("remove")]
+    [InlineData("lock")]
+    public void WhenTheOnlyOtherUserWithEverythingHasARoleThatDeniesAdminister_ThenTheyDoNotCount(string change)
+    {
+        // Arrange
+        List<AuthorizationRole> roles = [NoAdministrationRole()];
+        var administrator = Person(BuiltInRoles.EverythingName);
+        var denied = Person(BuiltInRoles.EverythingName, NoAdministrationRole().Name);
+        PersonRoleSet[] current = [administrator, denied];
+        PersonRoleSet[] candidate = change switch
+        {
+            "demote" => [Person(BuiltInRoles.OperatorName), denied],
+            "remove" => [denied],
+            _ => [administrator with { IsLockedByAdministrator = true }, denied]
+        };
+
+        // Act
+        var error = FullAdministrators.GetRemovalError(_service, roles, roles, current, candidate);
+
+        // Assert
+        Assert.NotNull(error);
+    }
+
     private static PersonRoleSet Person(params string[] roleNames) => new(roleNames, IsLockedByAdministrator: false);
 
     // A path pattern that starts with the separator, which does not compile.
@@ -94,10 +134,17 @@ public class FullAdministratorsTests
         Allow = [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }]
     };
 
+    // Denies administer on one branch only, which still takes full administration away.
+    private static AuthorizationRole NoAdministrationRole() => new()
+    {
+        Name = "noadmin",
+        Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [AuthorizationActions.Administer] }]
+    };
+
     private static AuthorizationService CreateService()
     {
         var context = TestContext.Create();
         var root = new TestRoot(context);
-        return new AuthorizationService(context, new RulePathProvider(), () => root);
+        return new AuthorizationService(context, () => root);
     }
 }

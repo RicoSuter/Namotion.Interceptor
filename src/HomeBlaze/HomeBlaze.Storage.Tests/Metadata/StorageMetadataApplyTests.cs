@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -200,14 +201,14 @@ public class StorageMetadataApplyTests : StorageTestBase
         };
 
         // Act
-        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("Porch", expected.GetMetadata().GetString(MetadataKeys.NavigationTitle));
     }
 
     [Fact]
-    public async Task WhenNoPermissionsAreGiven_ThenSetMetadataAndSetOrderAreRefused()
+    public async Task WhenThePermissionsDenyAll_ThenSetMetadataAndSetOrderAreRefused()
     {
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
@@ -216,11 +217,31 @@ public class StorageMetadataApplyTests : StorageTestBase
 
         // Act & Assert
         var setMetadata = await Assert.ThrowsAsync<ArgumentException>(() =>
-            storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), null, CancellationToken.None));
-        var setOrder = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetOrderAsync(["Shelly"], null, CancellationToken.None));
-        Assert.Equal("Metadata of 'Shelly' is not writable.", setMetadata.Message);
+            storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.DenyAll, CancellationToken.None));
+        var setOrder = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetOrderAsync(["Shelly"], FixedPermissions.DenyAll, CancellationToken.None));
+        Assert.Equal("No subject at 'Shelly' in this storage.", setMetadata.Message);
         Assert.Equal("The order of the children is not writable, as the metadata of the folder is not.", setOrder.Message);
         Assert.Equal(before, storage.Children["Shelly"].GetMetadata()?.GetString(MetadataKeys.NavigationTitle));
+    }
+
+    [Fact]
+    public async Task WhenSetOrderNamesTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    {
+        // Arrange
+        WriteFile("a.md");
+        WriteFile("hidden.md");
+        WriteFile("b.md");
+        WriteFile("c.md");
+        WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
+        var storage = await ConnectAsync();
+        var hidden = storage.Children["hidden.md"];
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+
+        // Act
+        await storage.SetOrderAsync(["c.md", "a.md"], permissions, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetOrderedNames(storage));
     }
 
     [Fact]
@@ -229,9 +250,10 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(
-            canRead: member => member.Name != nameof(MetadataTestDevice.Firmware),
-            canWriteMetadata: (_, _) => true);
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.Name == nameof(MetadataTestDevice.Firmware))
+        };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -245,7 +267,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Readme.md", "# Readme");
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(canWriteMetadata: (_, _) => true);
+        var permissions = new TestUserPermissions();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -260,7 +282,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(canWriteMetadata: (subject, _) => subject.Subject is MetadataTestDevice);
+        var permissions = new TestUserPermissions { CannotWriteMetadata = { (storage, null) } };
 
         // Act
         await storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), permissions, CancellationToken.None);
@@ -283,7 +305,7 @@ public class StorageMetadataApplyTests : StorageTestBase
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), UnrestrictedPermissions.Instance, CancellationToken.None));
+            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
     }
 
@@ -297,11 +319,11 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Act
-        var matches = storage.SearchMetadata("floor-2", null, null, path, UnrestrictedPermissions.Instance);
+        var matches = storage.SearchMetadata("floor-2", null, null, path, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expectedPaths, matches.Select(match => match.Path));
@@ -607,7 +629,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         {
             // Act & Assert
             var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), UnrestrictedPermissions.Instance, CancellationToken.None));
+                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
             Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
             Assert.Null(holder.GetMetadata());
             Assert.Null(nested.GetMetadata());

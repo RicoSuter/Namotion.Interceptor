@@ -468,7 +468,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoNotesPage",
+            Name = "no-notes-page",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Notes.md/ReadRawContent"], Actions = [AuthorizationActions.Execute] }]
         };
@@ -492,7 +492,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoDocs",
+            Name = "no-docs",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
@@ -512,7 +512,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoMetadata",
+            Name = "no-metadata",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
@@ -536,7 +536,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoFolderMetadata",
+            Name = "no-folder-metadata",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };
@@ -569,7 +569,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         // Hiding the property leaves the hidden device without a readable path and the key it shadowed without a collision.
         var role = new AuthorizationRole
         {
-            Name = "NoKitchenProperty",
+            Name = "no-kitchen-property",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["House/Kitchen"], Actions = [PermissionAction.Read] }]
         };
@@ -667,9 +667,9 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Page"] = page };
         var role = new AuthorizationRole
         {
-            Name = "NoStorageChildren",
+            Name = "no-storage-children",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Types = [nameof(FluentStorageContainer)], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Types = [typeof(FluentStorageContainer).FullName!], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
         };
         var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 

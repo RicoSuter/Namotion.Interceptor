@@ -123,54 +123,47 @@ public class UnsavedTextTests
     {
         // Arrange
         var userName = TestNames.Create("unsaved");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.EverythingName);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.EverythingName);
+        await _fixture.WriteDemoPageAsync(PageName, Content);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        var otherPage = await page.Context.NewPageAsync();
+        await OpenPageAsync(otherPage, "Inline");
+        await TypeIntoTextDialogAsync(otherPage);
+        await OpenPageAsync(page, "Source");
+        await TypeIntoPageEditorAsync(page);
+
+        foreach (var tab in new[] { page, otherPage })
+        {
+            // Until the script that signs out with the messages to the other tabs is there, the browser posts the form.
+            await tab.WaitForFunctionAsync(
+                "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))",
+                null, new() { Timeout = Timeout });
+        }
+
+        // Dismissing the prompt cancels the navigation, so a tab that shows one stays on its page.
+        var prompts = new ConcurrentQueue<string>();
+        page.Dialog += (_, dialog) => RecordAndDismiss("signing-out tab", dialog);
+        otherPage.Dialog += (_, dialog) => RecordAndDismiss("other tab", dialog);
+
+        // Act
+        await page.GetByTestId("user-menu").ClickAsync();
+        await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+
+        // Assert
         try
         {
-            await _fixture.WriteDemoPageAsync(PageName, Content);
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
-            var otherPage = await page.Context.NewPageAsync();
-            await OpenPageAsync(otherPage, "Inline");
-            await TypeIntoTextDialogAsync(otherPage);
-            await OpenPageAsync(page, "Source");
-            await TypeIntoPageEditorAsync(page);
-
-            foreach (var tab in new[] { page, otherPage })
-            {
-                // Until the script that signs out with the messages to the other tabs is there, the browser posts the form.
-                await tab.WaitForFunctionAsync(
-                    "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))",
-                    null, new() { Timeout = Timeout });
-            }
-
-            // Dismissing the prompt cancels the navigation, so a tab that shows one stays on its page.
-            var prompts = new ConcurrentQueue<string>();
-            page.Dialog += (_, dialog) => RecordAndDismiss("signing-out tab", dialog);
-            otherPage.Dialog += (_, dialog) => RecordAndDismiss("other tab", dialog);
-
-            // Act
-            await page.GetByTestId("user-menu").ClickAsync();
-            await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
-
-            // Assert
-            try
-            {
-                await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
-                await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
-            }
-            finally
-            {
-                Assert.Empty(prompts);
-            }
-
-            void RecordAndDismiss(string tab, IDialog dialog)
-            {
-                prompts.Enqueue($"{tab}: {dialog.Type}");
-                _ = dialog.DismissAsync();
-            }
+            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
         }
         finally
         {
-            await _fixture.RemovePersonAsync(userName);
+            Assert.Empty(prompts);
+        }
+
+        void RecordAndDismiss(string tab, IDialog dialog)
+        {
+            prompts.Enqueue($"{tab}: {dialog.Type}");
+            _ = dialog.DismissAsync();
         }
     }
 

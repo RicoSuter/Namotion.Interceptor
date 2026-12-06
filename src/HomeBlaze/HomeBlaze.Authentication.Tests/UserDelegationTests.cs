@@ -1,20 +1,50 @@
 using HomeBlaze.Authorization;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Xunit;
+using AuthorizationSubject = HomeBlaze.Authorization.Authorization;
 
 namespace HomeBlaze.Authentication.Tests;
 
-public class UserDelegationTests
+public sealed class UserDelegationTests : IDisposable
 {
-    private static readonly IReadOnlySet<string> ManagerClosure = Closure("usermanager", "family", "guest", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
+    private static readonly string[] ManagerRoles = ["usermanager", "family", "guest"];
 
     // Kid includes Operator and denies writing below /Heating, so Kid is the role with deny rules of this manager.
-    private static readonly IReadOnlySet<string> KidManagerClosure = Closure("usermanager", "kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
+    private static readonly string[] KidManagerRoles = ["usermanager", "kid"];
+
+    private readonly AuthorizationService _service;
+
+    public UserDelegationTests()
+    {
+        var context = TestContext.Create();
+        TestRoot? root = null;
+        _service = new AuthorizationService(context, () => root);
+        var authorization = new AuthorizationSubject();
+        root = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = authorization } };
+        authorization.ReplaceRoles(
+        [
+            new AuthorizationRole { Name = "usermanager", Includes = [BuiltInRoles.OperatorName] },
+            new AuthorizationRole { Name = "family" },
+            new AuthorizationRole { Name = "guest" },
+            new AuthorizationRole { Name = "pantry" },
+            new AuthorizationRole { Name = "kitchen", Includes = ["pantry"] },
+            new AuthorizationRole
+            {
+                Name = "kid",
+                Includes = [BuiltInRoles.OperatorName],
+                Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [PermissionAction.Write] }]
+            }
+        ]);
+    }
+
+    public void Dispose() => _service.Dispose();
 
     [Fact]
     public void WhenAManagerAssignsARoleTheyHold_ThenItIsAllowed()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(Actor(ManagerClosure), Target("kid", ["guest"]), UserAction.SetRoles, ["guest", "family"], Closure("guest", "family"));
+        var refusal = UserDelegation.GetRefusal("manager", Person(ManagerRoles), Target("kid", ["guest"]), UserAction.SetRoles, ["guest", "family"]);
 
         // Assert
         Assert.Null(refusal);
@@ -24,7 +54,7 @@ public class UserDelegationTests
     public void WhenAManagerAssignsARoleTheyDoNotHold_ThenItIsRefused()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(Actor(ManagerClosure), Target("kid", []), UserAction.SetRoles, [BuiltInRoles.EverythingName], Closure(BuiltInRoles.EverythingName));
+        var refusal = UserDelegation.GetRefusal("manager", Person(ManagerRoles), Target("kid", []), UserAction.SetRoles, [BuiltInRoles.EverythingName]);
 
         // Assert
         Assert.Contains(BuiltInRoles.EverythingName, refusal);
@@ -34,7 +64,7 @@ public class UserDelegationTests
     public void WhenAManagerHoldsARoleOnlyThroughAnInclude_ThenTheyMayAssignIt()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(Actor(ManagerClosure), Target("kid", []), UserAction.SetRoles, [BuiltInRoles.ReaderName], Closure(BuiltInRoles.ReaderName));
+        var refusal = UserDelegation.GetRefusal("manager", Person(ManagerRoles), Target("kid", []), UserAction.SetRoles, [BuiltInRoles.ReaderName]);
 
         // Assert
         Assert.Null(refusal);
@@ -44,7 +74,7 @@ public class UserDelegationTests
     public void WhenAManagerChangesTheirOwnRoles_ThenItIsRefused()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(Actor(ManagerClosure, "me"), Target("me", ["usermanager"]), UserAction.SetRoles, ["usermanager", "family"], Closure("usermanager", "family"));
+        var refusal = UserDelegation.GetRefusal("me", Person(ManagerRoles), Target("me", ["usermanager"]), UserAction.SetRoles, ["usermanager", "family"]);
 
         // Assert
         Assert.NotNull(refusal);
@@ -56,10 +86,10 @@ public class UserDelegationTests
     public void WhenAPersonResetsTheirOwnPassword_ThenItIsRefusedWithAPointerToTheAccountDialog(bool isFullAdministrator)
     {
         // Arrange
-        var actor = Actor(isFullAdministrator ? Closure(BuiltInRoles.EverythingName) : ManagerClosure, "me");
+        var actor = Person(isFullAdministrator ? [BuiltInRoles.EverythingName] : ManagerRoles);
 
         // Act
-        var refusal = UserDelegation.GetRefusal(actor, Target("me", [isFullAdministrator ? BuiltInRoles.EverythingName : "usermanager"]), UserAction.Reset, null, null);
+        var refusal = UserDelegation.GetRefusal("me", actor, Target("me", [isFullAdministrator ? BuiltInRoles.EverythingName : "usermanager"]), UserAction.Reset, null);
 
         // Assert
         Assert.Equal(UserDelegation.OwnPasswordResetRefusal, refusal);
@@ -76,8 +106,8 @@ public class UserDelegationTests
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            Actor(Closure(BuiltInRoles.EverythingName), "me"), Target("me", [BuiltInRoles.EverythingName]), action,
-            action == UserAction.SetRoles ? [BuiltInRoles.ReaderName] : null, action == UserAction.SetRoles ? Closure(BuiltInRoles.ReaderName) : null);
+            "me", Person(BuiltInRoles.EverythingName), Target("me", [BuiltInRoles.EverythingName]), action,
+            action == UserAction.SetRoles ? [BuiltInRoles.ReaderName] : null);
 
         // Assert
         Assert.Null(refusal);
@@ -96,17 +126,30 @@ public class UserDelegationTests
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            Actor(ManagerClosure), Target("admin", [BuiltInRoles.EverythingName]), action, action == UserAction.SetRoles ? ["family"] : null, action == UserAction.SetRoles ? Closure("family") : null);
+            "manager", Person(ManagerRoles), Target("admin", [BuiltInRoles.EverythingName]), action, action == UserAction.SetRoles ? ["family"] : null);
 
         // Assert
         Assert.NotNull(refusal);
     }
 
     [Fact]
+    public void WhenAManagerActsOnAUserHoldingARoleTheManagerLacks_ThenTheRefusalNamesTheAssignedRole()
+    {
+        // Arrange (kitchen includes pantry; the manager holds neither)
+        var manager = Person(ManagerRoles);
+
+        // Act
+        var refusal = UserDelegation.GetRefusal("manager-id", manager, new UserTarget("kid-id", false, ["kitchen"]), UserAction.Lock, null);
+
+        // Assert
+        Assert.Equal("This user holds roles you do not hold: kitchen.", refusal);
+    }
+
+    [Fact]
     public void WhenTheTargetIsABuiltInUserAndTheActorIsNotAFullAdministrator_ThenItIsRefused()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(Actor(ManagerClosure), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["family"], Closure("family"));
+        var refusal = UserDelegation.GetRefusal("manager", Person(ManagerRoles), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["family"]);
 
         // Assert
         Assert.NotNull(refusal);
@@ -117,7 +160,7 @@ public class UserDelegationTests
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            Actor(Closure(BuiltInRoles.EverythingName)), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["guest"], Closure("guest"));
+            "admin", Person(BuiltInRoles.EverythingName), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["guest"]);
 
         // Assert
         Assert.Null(refusal);
@@ -128,7 +171,7 @@ public class UserDelegationTests
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            KidManager(), Target("peer", []), UserAction.SetRoles, [BuiltInRoles.OperatorName], Closure(BuiltInRoles.OperatorName, BuiltInRoles.ReaderName));
+            "manager", Person(KidManagerRoles), Target("peer", []), UserAction.SetRoles, [BuiltInRoles.OperatorName]);
 
         // Assert
         Assert.Equal("The assigned roles must include your roles with deny rules: kid.", refusal);
@@ -139,7 +182,7 @@ public class UserDelegationTests
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            KidManager(), Target("peer", []), UserAction.SetRoles, [BuiltInRoles.OperatorName, "kid"], Closure(BuiltInRoles.OperatorName, "kid", BuiltInRoles.ReaderName));
+            "manager", Person(KidManagerRoles), Target("peer", []), UserAction.SetRoles, [BuiltInRoles.OperatorName, "kid"]);
 
         // Assert
         Assert.Null(refusal);
@@ -156,8 +199,8 @@ public class UserDelegationTests
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            KidManager(), TargetIncluding("peer", [BuiltInRoles.OperatorName], BuiltInRoles.ReaderName), action,
-            action == UserAction.SetRoles ? ["kid"] : null, action == UserAction.SetRoles ? KidClosure() : null);
+            "manager", Person(KidManagerRoles), Target("peer", [BuiltInRoles.OperatorName]), action,
+            action == UserAction.SetRoles ? ["kid"] : null);
 
         // Assert
         Assert.Equal("This user does not hold your roles with deny rules: kid.", refusal);
@@ -172,7 +215,7 @@ public class UserDelegationTests
         var action = Enum.Parse<UserAction>(actionName);
 
         // Act
-        var refusal = UserDelegation.GetRefusal(KidManager(), TargetIncluding("peer", [BuiltInRoles.OperatorName], BuiltInRoles.ReaderName), action, null, null);
+        var refusal = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), Target("peer", [BuiltInRoles.OperatorName]), action, null);
 
         // Assert
         Assert.Null(refusal);
@@ -186,11 +229,10 @@ public class UserDelegationTests
     {
         // Arrange
         string[] newRoles = remainingRole is null ? [] : [remainingRole];
-        var newClosure = remainingRole == BuiltInRoles.OperatorName ? Closure(BuiltInRoles.OperatorName, BuiltInRoles.ReaderName) : Closure(newRoles);
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            KidManager(), TargetIncluding("peer", [BuiltInRoles.OperatorName], BuiltInRoles.ReaderName), UserAction.SetRoles, newRoles, newClosure);
+            "manager", Person(KidManagerRoles), Target("peer", [BuiltInRoles.OperatorName]), UserAction.SetRoles, newRoles);
 
         // Assert
         Assert.Null(refusal);
@@ -200,13 +242,12 @@ public class UserDelegationTests
     public void WhenAManagerWithADenyingRoleStripsItFromAPeerHoldingIt_ThenItIsRefusedWithTheDenyingRole()
     {
         // Arrange
-        var alt = TargetIncluding("alt", ["kid"], BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
-        var peer = TargetIncluding("peer", ["kid", BuiltInRoles.OperatorName], BuiltInRoles.ReaderName);
-        var operatorClosure = Closure(BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
+        var alt = Target("alt", ["kid"]);
+        var peer = Target("peer", ["kid", BuiltInRoles.OperatorName]);
 
         // Act
-        var altToOperator = UserDelegation.GetRefusal(KidManager(), alt, UserAction.SetRoles, [BuiltInRoles.OperatorName], operatorClosure);
-        var peerToOperator = UserDelegation.GetRefusal(KidManager(), peer, UserAction.SetRoles, [BuiltInRoles.OperatorName], operatorClosure);
+        var altToOperator = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), alt, UserAction.SetRoles, [BuiltInRoles.OperatorName]);
+        var peerToOperator = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), peer, UserAction.SetRoles, [BuiltInRoles.OperatorName]);
 
         // Assert
         Assert.Equal("The assigned roles must include your roles with deny rules: kid.", altToOperator);
@@ -217,11 +258,11 @@ public class UserDelegationTests
     public void WhenAManagerWithADenyingRoleRemovesRolesOfAPeerHoldingItButKeepsIt_ThenItIsAllowed()
     {
         // Arrange
-        var peer = TargetIncluding("peer", ["kid", BuiltInRoles.OperatorName], BuiltInRoles.ReaderName);
+        var peer = Target("peer", ["kid", BuiltInRoles.OperatorName]);
 
         // Act
-        var toKid = UserDelegation.GetRefusal(KidManager(), peer, UserAction.SetRoles, ["kid"], KidClosure());
-        var toNone = UserDelegation.GetRefusal(KidManager(), peer, UserAction.SetRoles, [], Closure());
+        var toKid = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), peer, UserAction.SetRoles, ["kid"]);
+        var toNone = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), peer, UserAction.SetRoles, []);
 
         // Assert
         Assert.Null(toKid);
@@ -232,13 +273,12 @@ public class UserDelegationTests
     public void WhenAFullAdministratorWithADenyingRoleDropsItFromTheirOwnRoles_ThenItIsRefused()
     {
         // Arrange
-        var closure = Closure(BuiltInRoles.EverythingName, "kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
-        var administrator = new UserActor("admin", closure, true, Closure("kid"));
-        var self = new UserTarget("admin", false, [BuiltInRoles.EverythingName, "kid"], closure);
+        var administrator = Person(BuiltInRoles.EverythingName, "kid");
+        var self = Target("admin", [BuiltInRoles.EverythingName, "kid"]);
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            administrator, self, UserAction.SetRoles, [BuiltInRoles.EverythingName], Closure(BuiltInRoles.EverythingName));
+            "admin", administrator, self, UserAction.SetRoles, [BuiltInRoles.EverythingName]);
 
         // Assert
         Assert.Equal("The assigned roles must include your roles with deny rules: kid.", refusal);
@@ -249,8 +289,8 @@ public class UserDelegationTests
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            KidManager(), Target("peer", [BuiltInRoles.ReaderName]), UserAction.SetRoles,
-            [BuiltInRoles.OperatorName], Closure(BuiltInRoles.OperatorName, BuiltInRoles.ReaderName));
+            "manager", Person(KidManagerRoles), Target("peer", [BuiltInRoles.ReaderName]), UserAction.SetRoles,
+            [BuiltInRoles.OperatorName]);
 
         // Assert
         Assert.Equal("This user does not hold your roles with deny rules: kid.", refusal);
@@ -260,14 +300,14 @@ public class UserDelegationTests
     public void WhenAFullAdministratorWithADenyingRoleRemovesRolesOfABuiltInUser_ThenItIsAllowed()
     {
         // Arrange
-        var administrator = new UserActor("admin", Closure(BuiltInRoles.EverythingName, "kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName), true, Closure("kid"));
-        var mcp = new UserTarget("mcp-id", true, [BuiltInRoles.OperatorName], Closure(BuiltInRoles.OperatorName, BuiltInRoles.ReaderName));
+        var administrator = Person(BuiltInRoles.EverythingName, "kid");
+        var mcp = Target("mcp-id", [BuiltInRoles.OperatorName], isBuiltIn: true);
 
         // Act
-        var toReader = UserDelegation.GetRefusal(administrator, mcp, UserAction.SetRoles, [BuiltInRoles.ReaderName], Closure(BuiltInRoles.ReaderName));
-        var toNone = UserDelegation.GetRefusal(administrator, mcp, UserAction.SetRoles, [], Closure());
+        var toReader = UserDelegation.GetRefusal("admin", administrator, mcp, UserAction.SetRoles, [BuiltInRoles.ReaderName]);
+        var toNone = UserDelegation.GetRefusal("admin", administrator, mcp, UserAction.SetRoles, []);
         var toEverything = UserDelegation.GetRefusal(
-            administrator, mcp, UserAction.SetRoles, [BuiltInRoles.EverythingName], Closure(BuiltInRoles.EverythingName));
+            "admin", administrator, mcp, UserAction.SetRoles, [BuiltInRoles.EverythingName]);
 
         // Assert
         Assert.Null(toReader);
@@ -279,7 +319,7 @@ public class UserDelegationTests
     public void WhenAManagerWithADenyingRoleResetsAPeerHoldingIt_ThenItIsAllowed()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(KidManager(), TargetIncluding("peer", ["kid"], BuiltInRoles.OperatorName, BuiltInRoles.ReaderName), UserAction.Reset, null, null);
+        var refusal = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), Target("peer", ["kid"]), UserAction.Reset, null);
 
         // Assert
         Assert.Null(refusal);
@@ -290,8 +330,8 @@ public class UserDelegationTests
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            Actor(ManagerClosure), TargetIncluding("peer", [BuiltInRoles.OperatorName], BuiltInRoles.ReaderName), UserAction.SetRoles,
-            [BuiltInRoles.ReaderName], Closure(BuiltInRoles.ReaderName));
+            "manager", Person(ManagerRoles), Target("peer", [BuiltInRoles.OperatorName]), UserAction.SetRoles,
+            [BuiltInRoles.ReaderName]);
 
         // Assert
         Assert.Null(refusal);
@@ -301,13 +341,13 @@ public class UserDelegationTests
     public void WhenAFullAdministratorWithADenyingRoleAssignsRolesWithoutIt_ThenItIsRefused()
     {
         // Arrange
-        var administrator = new UserActor("admin", Closure(BuiltInRoles.EverythingName, "kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName), true, Closure("kid"));
+        var administrator = Person(BuiltInRoles.EverythingName, "kid");
 
         // Act
         var assignWithout = UserDelegation.GetRefusal(
-            administrator, Target("peer", []), UserAction.SetRoles, [BuiltInRoles.EverythingName], Closure(BuiltInRoles.EverythingName));
-        var resetWithout = UserDelegation.GetRefusal(administrator, TargetIncluding("peer", [BuiltInRoles.OperatorName], BuiltInRoles.ReaderName), UserAction.Reset, null, null);
-        var assignWith = UserDelegation.GetRefusal(administrator, Target("peer", []), UserAction.SetRoles, ["kid"], KidClosure());
+            "admin", administrator, Target("peer", []), UserAction.SetRoles, [BuiltInRoles.EverythingName]);
+        var resetWithout = UserDelegation.GetRefusal("admin", administrator, Target("peer", [BuiltInRoles.OperatorName]), UserAction.Reset, null);
+        var assignWith = UserDelegation.GetRefusal("admin", administrator, Target("peer", []), UserAction.SetRoles, ["kid"]);
 
         // Assert
         Assert.Equal("The assigned roles must include your roles with deny rules: kid.", assignWithout);
@@ -319,24 +359,13 @@ public class UserDelegationTests
     public void WhenAManagerWithADenyingRoleActsOnAUserWithoutRoles_ThenItIsAllowed()
     {
         // Act
-        var refusal = UserDelegation.GetRefusal(KidManager(), Target("peer", []), UserAction.Reset, null, null);
+        var refusal = UserDelegation.GetRefusal("manager", Person(KidManagerRoles), Target("peer", []), UserAction.Reset, null);
 
         // Assert
         Assert.Null(refusal); // a user without roles may do nothing
     }
 
-    private static UserActor KidManager() => new("manager", KidManagerClosure, false, Closure("kid"));
+    private PrincipalPermissions Person(params string[] roles) => PrincipalPermissions.Create(_service, roles, PrincipalKind.Person);
 
-    private static IReadOnlySet<string> KidClosure() => Closure("kid", BuiltInRoles.OperatorName, BuiltInRoles.ReaderName);
-
-    private static UserActor Actor(IReadOnlySet<string> closure, string id = "manager") =>
-        new(id, closure, closure.Contains(BuiltInRoles.EverythingName), Closure());
-
-    private static UserTarget Target(string id, string[] roles, bool isBuiltIn = false) =>
-        new(id, isBuiltIn, roles, Closure(roles));
-
-    private static UserTarget TargetIncluding(string id, string[] roles, params string[] includedRoles) =>
-        new(id, false, roles, Closure([.. roles, .. includedRoles]));
-
-    private static IReadOnlySet<string> Closure(params string[] names) => new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+    private static UserTarget Target(string id, string[] roles, bool isBuiltIn = false) => new(id, isBuiltIn, roles);
 }

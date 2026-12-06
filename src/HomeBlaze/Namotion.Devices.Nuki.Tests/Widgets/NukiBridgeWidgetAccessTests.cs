@@ -35,8 +35,8 @@ public sealed class NukiBridgeWidgetAccessTests : WidgetAccessTestBase
             ["2"] = new(bridge, 2, NukiDeviceType.SmartLock)
         };
         bridge.Openers = new Dictionary<string, NukiOpener> { ["3"] = new(bridge, 3) };
-        Permissions.CannotShow.Add(bridge.Locks["2"]);
-        Permissions.CannotShow.Add(bridge.Openers["3"]);
+        Permissions.NotVisible.Add(bridge.Locks["2"]);
+        Permissions.NotVisible.Add(bridge.Openers["3"]);
 
         // Act
         var rendered = Render<NukiBridgeWidget>(parameters => parameters.Add(widget => widget.Subject, bridge));

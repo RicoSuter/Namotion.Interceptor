@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Metadata;
@@ -23,12 +24,14 @@ internal static class HomeBlazeMcpConfigurationFactory
 {
     private const string PathPrefix = "/";
 
+    private static readonly StateAttributePathProvider PathProvider = new();
+
     /// <summary>
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
     /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
     /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. An operation gets
-    /// permissions that read only what the tools list and write the metadata the policy allows, so SetMetadata and SetOrder
+    /// permissions that read only what the tools list and write the metadata the principal of the policy may write, so SetMetadata and SetOrder
     /// refuse a subject or property the tools do not list as a missing one, see <see cref="McpPageReadAccess"/>. A query reads with the permissions of the policy (see <see cref="McpMethodInvoker"/>), so SearchMetadata of a storage
     /// and GetOrder of a folder find only what those permissions show, and search_markdown leaves out the notes of the
     /// subjects and properties that the tools do not list and those that the policy does not allow to read. The order in
@@ -58,7 +61,7 @@ internal static class HomeBlazeMcpConfigurationFactory
 
         var configuration = new McpServerConfiguration
         {
-            PathProvider = new StateAttributePathProvider(),
+            PathProvider = PathProvider,
             PathPrefix = PathPrefix,
             ExcludeTypes = excludeTypes,
             TypeProviders = typeProviders,
@@ -71,7 +74,7 @@ internal static class HomeBlazeMcpConfigurationFactory
             AccessPolicy = accessPolicy
         };
 
-        configuration.ValueTransformations.Add(AgentOrderAccess.CreateOrderTransformation(configuration, rootSubjectProvider));
+        configuration.ValueTransformations.Add(McpPageReadAccess.Create(configuration).CreateOrderTransformation(rootSubjectProvider));
         configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
             typeProviders, configuration, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
 
@@ -92,6 +95,17 @@ internal static class HomeBlazeMcpConfigurationFactory
 
         return configuration;
     }
+
+    /// <summary>
+    /// Creates a configuration with the settings of <see cref="Create"/> that decide what the tools read, the path
+    /// provider and <paramref name="accessPolicy"/>, for the read checks of
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>; it offers no tools.
+    /// </summary>
+    public static McpServerConfiguration CreateReadConfiguration(IMcpAccessPolicy accessPolicy) => new()
+    {
+        PathProvider = PathProvider,
+        AccessPolicy = accessPolicy
+    };
 
     /// <summary>
     /// Resolves the root subject. The root is loaded by a background service, so a request arriving before it

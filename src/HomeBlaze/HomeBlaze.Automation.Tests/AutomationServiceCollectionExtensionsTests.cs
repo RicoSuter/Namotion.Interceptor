@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry.Paths;
 
 namespace HomeBlaze.Automation.Tests;
 
@@ -28,7 +27,7 @@ public class AutomationServiceCollectionExtensionsTests
         var services = CreateServices();
         // No RootManager is registered, so the service gets no root, as it would before the graph is loaded.
         services.AddSingleton(serviceProvider => new AuthorizationService(
-            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), new DefaultPathProvider('/'), () => null));
+            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), () => null));
 
         // Act
         services.AddHomeBlazeAutomation();

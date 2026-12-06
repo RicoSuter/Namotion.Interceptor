@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
@@ -95,7 +96,7 @@ public partial class TestBlinds
     public void Jam() => throw new InvalidOperationException("The motor is jammed.");
 
     [Operation]
-    public void Inspect([FromServices] IUserPermissions? permissions) => InspectedPermissions = permissions;
+    public void Inspect([FromServices] IUserPermissions permissions) => InspectedPermissions = permissions;
 
     [Operation]
     public Task HangAsync(CancellationToken cancellationToken) => Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -149,6 +150,27 @@ public partial class TestBlinds
     public void EndStall() => _stall.TrySetResult();
 
     public void Unblock() => _unblock.Set();
+}
+
+/// <summary>A device whose operation <see cref="Run"/> is shared only with the holders of its roles.</summary>
+[InterceptorSubject]
+public partial class TestScopedDevice : IRoleScopedSubject
+{
+    public IReadOnlyCollection<string> ScopeRoles { get; init; } = [];
+
+    [Operation]
+    public void Run()
+    {
+        // Nothing to do: the tests ask whether it may run.
+    }
+
+    [Operation(RequiresAdministration = true)]
+    public void Reset()
+    {
+        // Nothing to do: the tests ask whether it may run.
+    }
+
+    public bool IsRoleScoped(string memberName) => memberName == nameof(Run);
 }
 
 /// <summary>A step whose call number <see cref="BlockOnCall"/> waits until <see cref="Release"/>.</summary>

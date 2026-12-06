@@ -26,14 +26,14 @@ internal sealed class UserChangeRules(
             return UserStore.ActorRefusal;
         }
 
-        if (!MayAdminister(actor.Roles, GetMember(projection.Target, nameof(AuthorizationSubject.AddUserAsync))))
+        if (!MayAdminister(actor, GetMember(projection.Target, nameof(AuthorizationSubject.AddUserAsync))))
         {
             return "You are not allowed to add users.";
         }
 
-        var newUser = new UserTarget(string.Empty, false, [], new HashSet<string>());
+        var newUser = new UserTarget(string.Empty, false, []);
         return GetUserNameError(state, userName)
-            ?? UserDelegation.GetRefusal(actor.Delegation, newUser, UserAction.SetRoles, roles, authorizationService.GetRoleClosure(roles))
+            ?? UserDelegation.GetRefusal(actor.UserId, actor.Permissions, newUser, UserAction.SetRoles, roles)
             ?? GetRolesError(userName, roles);
     }
 
@@ -58,9 +58,8 @@ internal sealed class UserChangeRules(
             return GetBuiltInRefusal(target.UserName, change.Action);
         }
 
-        var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.Roles, authorizationService.GetRoleClosure(target.Roles));
-        var newRoleClosure = change.Roles is { } newRoles ? authorizationService.GetRoleClosure(newRoles) : null;
-        return UserDelegation.GetRefusal(actor.Delegation, userTarget, change.Action, change.Roles, newRoleClosure)
+        var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.Roles);
+        return UserDelegation.GetRefusal(actor.UserId, actor.Permissions, userTarget, change.Action, change.Roles)
             ?? (change.Roles is { } roles ? GetRolesError(target.UserName, roles) : null)
             ?? GetLastAdministratorRefusal(state, target, change);
     }
@@ -76,7 +75,7 @@ internal sealed class UserChangeRules(
             return UserStore.ActorRefusal;
         }
 
-        if (!authorizationService.IsFullAdministrator(actor.Roles))
+        if (!actor.Permissions.IsFullAdministrator)
         {
             return $"Only a full administrator can manage the key of the built-in user '{NameRules.McpUserName}'.";
         }
@@ -88,7 +87,7 @@ internal sealed class UserChangeRules(
 
         var user = projection.Target?.Users.GetValueOrDefault(mcpUser.UserName);
         var methodName = create ? nameof(User.CreateKeyAsync) : nameof(User.RevokeKeyAsync);
-        return MayAdminister(actor.Roles, GetMember(user, methodName))
+        return MayAdminister(actor, GetMember(user, methodName))
             ? null
             : GetNotAllowedRefusal(mcpUser.UserName);
     }
@@ -105,14 +104,14 @@ internal sealed class UserChangeRules(
     {
         if (target is null)
         {
-            return MayAdminister(actor.Roles, projection.Target?.TryGetRegisteredSubject()?.TryGetProperty(nameof(AuthorizationSubject.Users)))
+            return MayAdminister(actor, projection.Target?.TryGetRegisteredSubject()?.TryGetProperty(nameof(AuthorizationSubject.Users)))
                 ? $"The user '{userName}' does not exist."
                 : GetNotAllowedRefusal(userName);
         }
 
         var user = projection.Target?.Users.GetValueOrDefault(target.UserName);
-        return MayAdminister(actor.Roles, user?.TryGetRegisteredSubject()?.TryGetProperty(nameof(User.Roles))) &&
-            MayAdminister(actor.Roles, GetMember(user, GetOperationMethodName(change)))
+        return MayAdminister(actor, user?.TryGetRegisteredSubject()?.TryGetProperty(nameof(User.Roles))) &&
+            MayAdminister(actor, GetMember(user, GetOperationMethodName(change)))
                 ? null
                 : GetNotAllowedRefusal(target.UserName);
     }
@@ -127,21 +126,13 @@ internal sealed class UserChangeRules(
             return null;
         }
 
-        var roleClosure = authorizationService.GetRoleClosure(user.Roles);
-        return new ActingUser(user.Roles, new UserActor(
-            user.Id, roleClosure, authorizationService.IsFullAdministrator(user.Roles, roleClosure), authorizationService.GetRolesWithDenyRules(roleClosure)));
+        return new ActingUser(user.Id, PrincipalPermissions.Create(authorizationService, user.Roles, PrincipalKind.Person));
     }
 
-    private bool MayAdminister(IReadOnlyCollection<string> actorRoles, RegisteredSubjectProperty? member)
-    {
-        if (member is null)
-        {
-            return false;
-        }
-
-        var result = authorizationService.GetPolicy(actorRoles, PrincipalKind.Person);
-        return result.Error is null && result.Policy.IsAllowed(member, AuthorizationActions.Administer);
-    }
+    private static bool MayAdminister(ActingUser actor, RegisteredSubjectProperty? member) =>
+        member is not null &&
+        actor.Permissions.Error is null &&
+        actor.Permissions.Policy.IsAllowed(member, AuthorizationActions.Administer);
 
     private static string GetBuiltInRefusal(string userName, UserAction action) =>
         action == UserAction.SetDisplayName
@@ -234,18 +225,8 @@ internal sealed class UserChangeRules(
         }
 
         // A role set that does not compile would leave the user with nothing allowed.
-        return roles.Count > 0 && authorizationService.GetPolicy(roles, GetKind(userName)).Error is { } error ? error : null;
+        return roles.Count > 0 && authorizationService.GetPolicy(roles, NameRules.GetPrincipalKind(userName)).Error is { } error ? error : null;
     }
 
-    private static PrincipalKind GetKind(string userName)
-    {
-        if (string.Equals(userName, NameRules.AnonymousUserName, StringComparison.Ordinal))
-        {
-            return PrincipalKind.Anonymous;
-        }
-
-        return string.Equals(userName, NameRules.McpUserName, StringComparison.Ordinal) ? PrincipalKind.NonHuman : PrincipalKind.Person;
-    }
-
-    private sealed record ActingUser(IReadOnlyCollection<string> Roles, UserActor Delegation);
+    private sealed record ActingUser(string UserId, PrincipalPermissions Permissions);
 }

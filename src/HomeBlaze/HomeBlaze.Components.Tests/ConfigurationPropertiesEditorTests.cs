@@ -16,7 +16,7 @@ public sealed class ConfigurationPropertiesEditorTests : BunitContext, IAsyncLif
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddSingleton<IUserPermissions>(UnrestrictedPermissions.Instance);
+        Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         Render<MudPopoverProvider>();
     }
 

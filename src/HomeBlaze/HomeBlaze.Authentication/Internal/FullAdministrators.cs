@@ -6,8 +6,7 @@ namespace HomeBlaze.Authentication.Internal;
 /// <summary>
 /// The rule that keeps a full administrator, a person whose roles reach <see cref="BuiltInRoles.EverythingName"/> through
 /// the includes of the custom roles, with no role in reach that denies <c>administer</c>, and whose roles are all known and
-/// compile, as <see cref="AuthorizationServiceRoleExtensions.IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/>
-/// decides, for changes of users and of roles alike.
+/// compile, as <see cref="PrincipalPolicy.IsFullAdministrator"/> decides, for changes of users and of roles alike.
 /// </summary>
 internal static class FullAdministrators
 {

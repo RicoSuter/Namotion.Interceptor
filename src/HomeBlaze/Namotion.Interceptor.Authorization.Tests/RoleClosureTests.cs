@@ -64,39 +64,23 @@ public class RoleClosureTests
         Assert.Equal("Role 'A' includes itself: A > B > C > A.", exception.Message);
     }
 
-    [Fact]
-    public void WhenTwoRolesShareAName_ThenResolveThrows()
+    [Theory]
+    [InlineData("no name", "A role has no name.")]
+    [InlineData("null", "A role is null.")]
+    [InlineData("twice", "Role 'Reader' is defined more than once.")]
+    public void WhenTheRolesAreInvalid_ThenIndexThrowsSayingWhy(string caseName, string expectedMessage)
     {
         // Arrange
-        AuthorizationRole[] roles = [Role("Reader"), Role("Reader")];
-
-        // Act
-        var exception = Assert.Throws<AuthorizationException>(() => Resolve(roles, "Reader"));
-
-        // Assert
-        Assert.Equal("Role 'Reader' is defined more than once.", exception.Message);
-    }
-
-    [Fact]
-    public void WhenARoleHasNoName_ThenResolveThrows()
-    {
-        // Arrange
-        AuthorizationRole[] roles = [new AuthorizationRole { Name = " " }];
+        AuthorizationRole[] roles = caseName switch
+        {
+            "no name" => [new AuthorizationRole { Name = " " }],
+            "null" => [Role("Reader"), null!],
+            _ => [Role("Reader"), Role("Reader")]
+        };
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => RoleClosure.Index(roles));
-        Assert.Equal("A role has no name.", exception.Message);
-    }
-
-    [Fact]
-    public void WhenARoleIsNull_ThenResolveThrows()
-    {
-        // Arrange
-        AuthorizationRole[] roles = [Role("Reader"), null!];
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => RoleClosure.Index(roles));
-        Assert.Equal("A role is null.", exception.Message);
+        Assert.Equal(expectedMessage, exception.Message);
     }
 
     [Fact]

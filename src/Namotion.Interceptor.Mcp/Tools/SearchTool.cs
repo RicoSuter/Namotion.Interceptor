@@ -111,7 +111,7 @@ internal class SearchTool
         var subjects = new Dictionary<string, SubjectNode>();
         var truncated = false;
         var rootSubject = _rootSubjectProvider();
-        var readability = McpSubjectReadability.For(_configuration, rootSubject);
+        var visibility = McpSubjectVisibility.For(_configuration, rootSubject);
 
         foreach (var (_, registered) in registry.KnownSubjects)
         {
@@ -143,14 +143,14 @@ internal class SearchTool
                 continue;
             }
 
-            if (!readability.IsReadableWithoutPathCheck(registered))
+            if (!visibility.IsVisibleWithoutPathCheck(registered))
             {
                 continue;
             }
 
-            unseenPropertyNames?.Observe(registered, pathProvider, readability);
+            unseenPropertyNames?.Observe(registered, pathProvider, visibility);
 
-            if (filter is not null && !filter.Matches(registered, pathProvider, readability, _configuration.ValueTransformations))
+            if (filter is not null && !filter.Matches(registered, pathProvider, visibility, _configuration.ValueTransformations))
             {
                 continue;
             }

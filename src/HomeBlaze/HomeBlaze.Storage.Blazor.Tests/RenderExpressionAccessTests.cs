@@ -3,23 +3,19 @@ using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Storage.Blazor.Files;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
 
 namespace HomeBlaze.Storage.Blazor.Tests;
 
-public sealed class RenderExpressionAccessTests : BunitContext
+public sealed class RenderExpressionAccessTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
 
     public RenderExpressionAccessTests()
     {
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
     }
 
@@ -28,7 +24,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("{{ door/IsOpen }}");
-        _permissions.CannotRead.Add(graph.DoorIsOpen);
+        Permissions.CannotRead.Add(graph.DoorIsOpen);
 
         // Act
         var rendered = RenderExpression(graph);
@@ -57,7 +53,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
         var readableGraph = await PageTestGraph.CreateAsync("{{ door/IsOpen | map:state }}");
         var hiddenGraph = await PageTestGraph.CreateAsync("{{ door/IsOpen | map:state }}");
         var missingGraph = await PageTestGraph.CreateAsync("{{ door/Nothing | map:state }}");
-        _permissions.CannotRead.Add(hiddenGraph.DoorIsOpen);
+        Permissions.CannotRead.Add(hiddenGraph.DoorIsOpen);
 
         // Act
         var readable = RenderExpression(readableGraph);
@@ -77,7 +73,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
         var readableGraph = await PageTestGraph.CreateAsync("{{ door/IsOpen | map:lock }}");
         var hiddenGraph = await PageTestGraph.CreateAsync("{{ door/IsOpen | map:lock }}");
         var missingGraph = await PageTestGraph.CreateAsync("{{ door/IsOpen | map:wronglock }}");
-        _permissions.CannotRead.Add(hiddenGraph.DoorIsLocked);
+        Permissions.CannotRead.Add(hiddenGraph.DoorIsLocked);
 
         // Act
         var readable = RenderExpression(readableGraph);
@@ -103,7 +99,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
         // Arrange
         var hiddenGraph = await PageTestGraph.CreateAsync(text);
         var missingGraph = await PageTestGraph.CreateAsync(missingText);
-        _permissions.CannotRead.Add(hiddenGraph.DoorIsOpen);
+        Permissions.CannotRead.Add(hiddenGraph.DoorIsOpen);
 
         // Act
         var hidden = RenderExpression(hiddenGraph);
@@ -135,7 +131,6 @@ public sealed class RenderExpressionAccessTests : BunitContext
         // Arrange
         var graph = await PageTestGraph.CreateAsync("{{ door/IsOpen }}");
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddSingleton(graph.Services.GetRequiredService<SubjectPathResolver>());
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RenderExpressionComponent).Assembly)));
         var host = Render<SubjectComponent>(parameters => parameters
@@ -145,8 +140,8 @@ public sealed class RenderExpressionAccessTests : BunitContext
         Assert.Equal("Yes", rendered.Markup.Trim());
 
         // Act
-        _permissions.CannotRead.Add(graph.DoorIsOpen);
-        _permissions.RaiseChanged();
+        Permissions.CannotRead.Add(graph.DoorIsOpen);
+        Permissions.RaiseChanged();
 
         // Assert
         host.WaitForAssertion(() => Assert.Equal(string.Empty, rendered.Markup.Trim()));
@@ -160,7 +155,7 @@ public sealed class RenderExpressionAccessTests : BunitContext
         var page = await graph.AddPageAsync("view.md", "Door: [{{ /page.md/door/IsOpen }}]");
         var missingPage = await graph.AddPageAsync("missing.md", "Door: [{{ /page.md/door/Nothing }}]");
         var readable = RenderContent(page);
-        _permissions.CannotRead.Add(graph.DoorIsOpen);
+        Permissions.CannotRead.Add(graph.DoorIsOpen);
 
         // Act
         var hidden = RenderContent(page);
@@ -184,8 +179,8 @@ public sealed class RenderExpressionAccessTests : BunitContext
         Assert.Contains("Door: [Yes]", rendered.Markup);
 
         // Act
-        _permissions.CannotRead.Add(graph.DoorIsOpen);
-        _permissions.RaiseChanged();
+        Permissions.CannotRead.Add(graph.DoorIsOpen);
+        Permissions.RaiseChanged();
 
         // Assert
         rendered.WaitForAssertion(() => Assert.Contains("Door: []", rendered.Markup));

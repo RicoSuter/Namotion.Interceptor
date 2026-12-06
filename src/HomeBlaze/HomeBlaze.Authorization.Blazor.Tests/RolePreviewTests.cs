@@ -18,6 +18,20 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     private const int PreviewTabIndex = 3;
 
     [Fact]
+    public async Task WhenThePreviewIsShown_ThenItSaysTheAgentToolsMayHideMore()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]);
+        var component = RenderEditor(role);
+
+        // Act
+        await ActivateTabAsync(component, PreviewTabIndex);
+
+        // Assert
+        Assert.Contains("The agent tools may hide more, such as subjects of types they do not list and subjects without a member they show.", component.Find("[data-testid='role-preview']").TextContent);
+    }
+
+    [Fact]
     public async Task WhenTheRoleIncludesReader_ThenTheChosenSubjectIsReadableWithAMatrixOfItsMembers()
     {
         // Arrange
@@ -34,10 +48,10 @@ public sealed class RolePreviewTests : RoleEditorTestContext
             ["Temperature", "Password", "Child", "Start", "Temperature@Minimum"],
             GetMemberNames(component).ToArray());
 
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Temperature"));
-        Assert.Equal([Allowed, null, Denied, null, Denied], GetCellStates(component, "Start"));
-        Assert.Equal([Denied, Denied, null, Denied, Denied], GetCellStates(component, "Password"));
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Temperature@Minimum"));
+        Assert.Equal([Allowed, Denied, null, Allowed, Denied, Denied], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, null, Denied, null, Denied, null], GetCellStates(component, "Start"));
+        Assert.Equal([Denied, Denied, null, Denied, Denied, Denied], GetCellStates(component, "Password"));
+        Assert.Equal([Allowed, Denied, null, Allowed, Denied, Denied], GetCellStates(component, "Temperature@Minimum"));
     }
 
     [Fact]
@@ -53,7 +67,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         // Assert
         Assert.Equal("Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
         Assert.Equal("Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
-        Assert.Equal("Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Temperature@Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
         Assert.Contains("role-preview-member-path", component.Find("[data-testid='role-preview-path-Start']").ClassName);
     }
 
@@ -69,7 +83,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         await component.Find("[data-testid='role-preview-cell-Start-execute'] button").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal([Denied, null, Allowed, null, Denied], GetCellStates(component, "Start"));
+        Assert.Equal([Denied, null, Allowed, null, Denied, null], GetCellStates(component, "Start"));
         Assert.Equal("execute-without-read", component.Find("[data-testid='role-preview-cell-Start-execute']").GetAttribute("data-note"));
         Assert.Equal("Start, execute: allowed, cannot be used",
             component.Find("[data-testid='role-preview-cell-Start-execute'] button").GetAttribute("aria-label"));
@@ -180,7 +194,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         var savedAllow = role.Allow;
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
-        Assert.Equal([Allowed, Denied, null, Denied, Denied], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, Denied, null, Denied, Denied, Denied], GetCellStates(component, "Temperature"));
 
         // Act
         await ActivateTabAsync(component, AllowTabIndex);
@@ -190,7 +204,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal("/Devices", component.Find("[data-testid='role-preview-path'] input").GetAttribute("value"));
-        Assert.Equal([Allowed, Allowed, null, Denied, Denied], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, Allowed, null, Denied, Denied, Denied], GetCellStates(component, "Temperature"));
         Assert.Same(savedAllow, role.Allow);
     }
 
@@ -223,7 +237,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         await component.WaitForAssertionAsync(
-            () => Assert.Equal([Denied, Allowed, null, Denied, Denied], GetCellStates(component, "Temperature")));
+            () => Assert.Equal([Denied, Allowed, null, Denied, Denied, Denied], GetCellStates(component, "Temperature")));
     }
 
     [Fact]
@@ -242,7 +256,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Contains("Broken", GetMemberNames(component));
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Broken"));
+        Assert.Equal([Allowed, Denied, null, Allowed, Denied, Denied], GetCellStates(component, "Broken"));
     }
 
     [Fact]
@@ -265,7 +279,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenNoMemberIsReadable_ThenTheSubjectIsHidden()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["unknown"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["Tests.Unknown"], Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act

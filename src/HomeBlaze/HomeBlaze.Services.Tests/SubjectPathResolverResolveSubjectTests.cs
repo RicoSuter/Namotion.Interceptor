@@ -1,5 +1,6 @@
 using System.Globalization;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 
 namespace HomeBlaze.Services.Tests;
@@ -19,7 +20,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(root, result);
@@ -34,7 +35,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -48,7 +49,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/NonExistent", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/NonExistent", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result);
@@ -65,7 +66,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         var unrelated = new TestContainer(Context) { Name = "Unrelated" };
 
         // Act - absolute path should ignore relativeTo
-        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical, unrelated);
+        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical, unrelated, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -84,7 +85,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("", PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject("", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -99,7 +100,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject(null!, PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject(null!, PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -113,7 +114,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(root, result);
@@ -133,7 +134,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "Child" relative to child resolves grandchild
-        var result = Resolver.ResolveSubject("Child", PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject("Child", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(grandchild, result);
@@ -148,7 +149,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - no relativeTo falls back to root
-        var result = Resolver.ResolveSubject("Child", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -168,7 +169,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("./Child", PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject("./Child", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(grandchild, result);
@@ -183,7 +184,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "./" alone returns relativeTo itself
-        var result = Resolver.ResolveSubject("./", PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject("./", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -197,7 +198,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "./" with no relativeTo falls back to root
-        var result = Resolver.ResolveSubject("./", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("./", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(root, result);
@@ -216,7 +217,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("../", PathStyle.Canonical, child);
+        var result = Resolver.ResolveSubject("../", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(root, result);
@@ -232,7 +233,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "../../" from grandchild should resolve to root
-        var result = Resolver.ResolveSubject("../../", PathStyle.Canonical, grandchild);
+        var result = Resolver.ResolveSubject("../../", PathStyle.Canonical, grandchild, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(root, result);
@@ -248,7 +249,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - from grandchild, go up twice and access Child property of root
-        var result = Resolver.ResolveSubject("../../Child", PathStyle.Canonical, grandchild);
+        var result = Resolver.ResolveSubject("../../Child", PathStyle.Canonical, grandchild, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(child, result);
@@ -261,7 +262,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         var detached = new TestContainer(Context) { Name = "Detached" };
 
         // Act - "../" from subject with no parent
-        var result = Resolver.ResolveSubject("../", PathStyle.Canonical, detached);
+        var result = Resolver.ResolveSubject("../", PathStyle.Canonical, detached, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result);
@@ -271,7 +272,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
     public void ResolveSubject_DotDotSlash_NoRelativeTo_ReturnsNull()
     {
         // Act
-        var result = Resolver.ResolveSubject("../", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("../", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result);
@@ -291,7 +292,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Children[Notes]", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Children[Notes]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(notes, result);
@@ -307,7 +308,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Children/Notes", PathStyle.Route);
+        var result = Resolver.ResolveSubject("/Children/Notes", PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(notes, result);
@@ -324,7 +325,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Children[Notes]/Child", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Children[Notes]/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(deepChild, result);
@@ -340,7 +341,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Children[My%20File.md]", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Children[My%20File.md]", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(file, result);
@@ -358,7 +359,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject(path, style);
+        var result = Resolver.ResolveSubject(path, style, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(item, result);
@@ -375,7 +376,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/ItemsById/0f8fad5b-d9cb-469f-a165-70867728950e", PathStyle.Route);
+        var result = Resolver.ResolveSubject("/ItemsById/0f8fad5b-d9cb-469f-a165-70867728950e", PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(item, result);
@@ -390,7 +391,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/Items/4", PathStyle.Route);
+        var result = Resolver.ResolveSubject("/Items/4", PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result);
@@ -409,7 +410,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         var path = Resolver.GetPath(item, style)!;
 
         // Act
-        var result = Resolver.ResolveSubject(path, style);
+        var result = Resolver.ResolveSubject(path, style, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(item, result);
@@ -435,7 +436,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
 
             // Act
             var path = Resolver.GetPath(item, style);
-            var result = Resolver.ResolveSubject(path!, style);
+            var result = Resolver.ResolveSubject(path!, style, relativeTo: null, FixedPermissions.Unrestricted);
 
             // Assert
             Assert.Equal(expectedPath, path);
@@ -463,7 +464,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act
-        var result = Resolver.ResolveSubject("/3", style);
+        var result = Resolver.ResolveSubject("/3", style, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(item, result);
@@ -482,7 +483,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
 
         // Act
         var path = Resolver.GetPath(item, style);
-        var result = Resolver.ResolveSubject(path!, style);
+        var result = Resolver.ResolveSubject(path!, style, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("/3", path);
@@ -499,7 +500,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "/Notes" should resolve via [InlinePaths] without needing "Children/" prefix
-        var result = Resolver.ResolveSubject("/Notes", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Notes", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(notes, result);
@@ -517,7 +518,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "/Folder/Page" should resolve through nested [InlinePaths]
-        var result = Resolver.ResolveSubject("/Folder/Page", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Folder/Page", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(page, result);
@@ -536,7 +537,7 @@ public class SubjectPathResolverResolveSubjectTests : SubjectPathResolverTestBas
         RootManager.Root = root;
 
         // Act - "/Child" should resolve to the property, not the dictionary entry
-        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var result = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert - Property takes precedence
         Assert.Same(childProperty, result);

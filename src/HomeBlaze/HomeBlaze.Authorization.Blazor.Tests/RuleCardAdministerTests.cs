@@ -21,7 +21,7 @@ public sealed class RuleCardAdministerTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(
-            ["read", "write", "execute", "history", "administer"],
+            [.. MemberTags.All, "read", "write", "execute", "history", "administer", "edit"],
             component.FindComponents<MudCheckBox<bool>>().Select(box => box.Instance.Label ?? string.Empty).ToArray());
         Assert.True(GetCheckBox(component, AuthorizationActions.Administer).Instance.GetState(box => box.Value));
         Assert.False(GetCheckBox(component, PermissionAction.Read).Instance.GetState(box => box.Value));

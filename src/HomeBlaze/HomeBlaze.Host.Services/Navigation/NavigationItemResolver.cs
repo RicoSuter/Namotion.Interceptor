@@ -37,7 +37,7 @@ public class NavigationItemResolver
     /// <summary>
     /// Gets navigation items for direct children of a subject, in the order of <see cref="ChildOrdering"/>. A child whose
     /// type is not browsable is left out with what it holds, and so is a child that the viewer may not see
-    /// (<see cref="IUserPermissions.CanShow"/>) or that leads to no page the viewer may see.
+    /// (<see cref="IUserPermissions.IsVisible"/>) or that leads to no page the viewer may see.
     /// </summary>
     public IEnumerable<NavigationItem> GetChildItems(IInterceptorSubject parent, IUserPermissions permissions)
     {
@@ -45,8 +45,7 @@ public class NavigationItemResolver
         return GetChildItemsFor(parent, permissions);
     }
 
-    // Without permissions for the walk that every viewer shares, see GetSharedAppBarItems.
-    private List<NavigationItem> GetChildItemsFor(IInterceptorSubject parent, IUserPermissions? permissions)
+    private List<NavigationItem> GetChildItemsFor(IInterceptorSubject parent, IUserPermissions permissions)
     {
         var registered = parent.TryGetRegisteredSubject();
         if (registered == null)
@@ -63,8 +62,7 @@ public class NavigationItemResolver
             foreach (var childInfo in prop.Children)
             {
                 var child = childInfo.Subject;
-                if (child == null || !child.IsBrowsable() ||
-                    permissions is not null && !permissions.CanShow(child))
+                if (child == null || !child.IsBrowsable() || !permissions.IsVisible(child))
                     continue;
 
                 var key = childInfo.Index?.ToString() ?? prop.Name;
@@ -136,7 +134,7 @@ public class NavigationItemResolver
         IInterceptorSubject root, TimeSpan maximumAge, IUserPermissions permissions, ImmutableArray<NavigationItem> previous = default)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        return FilterShown(GetSharedAppBarItems(root, maximumAge), permissions, previous);
+        return FilterVisible(GetSharedAppBarItems(root, maximumAge), permissions, previous);
     }
 
     // The items of every page of the top bar, whoever may see it, walked at most once per maximum age for all callers.
@@ -150,8 +148,8 @@ public class NavigationItemResolver
         }
 
         var timestamp = _timeProvider.GetTimestamp();
-        var items = GetAppBarItemsFor(root, permissions: null).ToImmutableArray();
-        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsShownAlike))
+        var items = GetAppBarItemsFor(root, FixedPermissions.Unrestricted).ToImmutableArray();
+        if (recent is not null && ReferenceEquals(recent.Root, root) && items.SequenceEqual(recent.Items, IsVisibleAlike))
         {
             items = recent.Items;
         }
@@ -160,7 +158,7 @@ public class NavigationItemResolver
         return items;
     }
 
-    private List<NavigationItem> GetAppBarItemsFor(IInterceptorSubject root, IUserPermissions? permissions)
+    private List<NavigationItem> GetAppBarItemsFor(IInterceptorSubject root, IUserPermissions permissions)
     {
         var items = new List<NavigationItem>();
         var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance) { root };
@@ -168,9 +166,9 @@ public class NavigationItemResolver
         return items;
     }
 
-    // One pass that asks CanShow once per item. The builder is only created at the first item the viewer may not see, so
+    // One pass that asks IsVisible once per item. The builder is only created at the first item the viewer may not see, so
     // a viewer who sees all of them gets the shared array itself, and one who sees the items of previous gets previous.
-    private static ImmutableArray<NavigationItem> FilterShown(
+    private static ImmutableArray<NavigationItem> FilterVisible(
         ImmutableArray<NavigationItem> items, IUserPermissions permissions, ImmutableArray<NavigationItem> previous)
     {
         ImmutableArray<NavigationItem>.Builder? builder = null;
@@ -179,7 +177,7 @@ public class NavigationItemResolver
         for (var index = 0; index < items.Length; index++)
         {
             var item = items[index];
-            if (permissions.CanShow(item.Subject))
+            if (permissions.IsVisible(item.Subject))
             {
                 isPrevious = isPrevious && shownCount < previous.Length && ReferenceEquals(previous[shownCount], item);
                 shownCount++;
@@ -203,14 +201,14 @@ public class NavigationItemResolver
         return isPrevious && shownCount == previous.Length ? previous : builder.DrainToImmutable();
     }
 
-    private static bool IsShownAlike(NavigationItem item, NavigationItem other)
+    private static bool IsVisibleAlike(NavigationItem item, NavigationItem other)
         => ReferenceEquals(item.Subject, other.Subject) && item.Title == other.Title && item.Icon == other.Icon &&
            item.Path == other.Path && item.Alignment == other.Alignment;
 
     private sealed record RecentAppBarItems(IInterceptorSubject Root, ImmutableArray<NavigationItem> Items, long Timestamp);
 
     private void CollectAppBarItems(
-        IInterceptorSubject parent, List<NavigationItem> items, HashSet<IInterceptorSubject> visited, IUserPermissions? permissions)
+        IInterceptorSubject parent, List<NavigationItem> items, HashSet<IInterceptorSubject> visited, IUserPermissions permissions)
     {
         foreach (var item in GetChildItemsFor(parent, permissions))
         {
@@ -237,12 +235,11 @@ public class NavigationItemResolver
     }
 
     /// <summary>
-    /// Whether a page is below <paramref name="subject"/> that the viewer may see, any page without
-    /// <paramref name="permissions"/>; with <paramref name="sidebarOnly"/>, only a page reached through subjects whose
-    /// location is the sidebar.
+    /// Whether a page is below <paramref name="subject"/> that the viewer may see; with <paramref name="sidebarOnly"/>, only
+    /// a page reached through subjects whose location is the sidebar.
     /// </summary>
     private bool HasPageDescendants(
-        IInterceptorSubject subject, bool sidebarOnly, HashSet<IInterceptorSubject> visited, IUserPermissions? permissions)
+        IInterceptorSubject subject, bool sidebarOnly, HashSet<IInterceptorSubject> visited, IUserPermissions permissions)
     {
         if (!visited.Add(subject))
             return false;
@@ -265,9 +262,9 @@ public class NavigationItemResolver
                 if (sidebarOnly && child.GetNavigationLocation() != NavigationLocation.NavBar)
                     continue;
 
-                // Only a page is asked about: the subjects on the way to it are in the chain that CanShow checks for it.
+                // Only a page is asked about: the subjects on the way to it are in the chain that IsVisible checks for it.
                 if (_componentRegistry.HasComponent(child.GetType(), SubjectComponentType.Page) &&
-                    (permissions is null || permissions.CanShow(child)) ||
+                    permissions.IsVisible(child) ||
                     HasPageDescendants(child, sidebarOnly, visited, permissions))
                     return true;
             }

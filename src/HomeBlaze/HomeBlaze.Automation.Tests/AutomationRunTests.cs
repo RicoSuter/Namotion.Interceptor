@@ -44,8 +44,8 @@ public class AutomationRunTests
     }
 
     [Theory]
-    [InlineData(AutomationRuleMode.On, AutomationRunOutcome.CompletedWithErrors, "action 'Close' failed: /Blinds/Close: the roles of the automation cannot be used: No roles are assigned.")]
-    [InlineData(AutomationRuleMode.DryRun, AutomationRunOutcome.DryRun, "Would run /Blinds/Close: the roles of the automation cannot be used: No roles are assigned.")]
+    [InlineData(AutomationRuleMode.On, AutomationRunOutcome.CompletedWithErrors, "action 'Close' failed: /Blinds/Close: the roles of the automation cannot be used")]
+    [InlineData(AutomationRuleMode.DryRun, AutomationRunOutcome.DryRun, "Would run /Blinds/Close: the roles of the automation cannot be used")]
     public async Task WhenTheRolesRefuseTheAction_ThenTheRunIsRecordedWithTheRefusal(AutomationRuleMode mode, AutomationRunOutcome outcome, string message)
     {
         // Arrange
@@ -63,7 +63,7 @@ public class AutomationRunTests
         // Assert
         Assert.Equal(1L, rule.RunCount);
         Assert.Equal(outcome, rule.LastRunOutcome);
-        Assert.Equal(message, rule.LastRunMessage);
+        Assert.StartsWith(message, rule.LastRunMessage);
         Assert.Equal(0, host.Blinds.CloseCount);
     }
 

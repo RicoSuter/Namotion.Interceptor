@@ -37,7 +37,7 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var vehicle = Attach(CreateVehicle());
         var shownMarkup = Render<TeslaVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle)).Markup;
-        Permissions.CannotShow.Add(vehicle.Charge);
+        Permissions.NotVisible.Add(vehicle.Charge);
 
         // Act
         var rendered = Render<TeslaVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
@@ -78,7 +78,7 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
         account.Vehicles = new Dictionary<string, TeslaVehicle> { ["TESTVIN0000000001"] = CreateVehicle(), ["TESTVIN0000000002"] = hidden };
         account.StatusMessage = "Polling paused";
         var shownMarkup = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
-        Permissions.CannotShow.Add(hidden);
+        Permissions.NotVisible.Add(hidden);
         Permissions.CannotRead.Add(Member(account, nameof(TeslaAccount.StatusMessage)));
 
         // Act

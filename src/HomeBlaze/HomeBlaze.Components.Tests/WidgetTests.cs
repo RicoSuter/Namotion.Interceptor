@@ -175,7 +175,7 @@ public class WidgetTests
         widget.Path = "/Footer";
 
         // Act
-        var resolved = widget.ResolveSubject("/Content", UnrestrictedPermissions.Instance);
+        var resolved = widget.ResolveSubject("/Content", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(first, resolved);
@@ -195,7 +195,7 @@ public class WidgetTests
         root.Footer = widget;
 
         // Act
-        var resolved = widget.ResolveSubject(path, UnrestrictedPermissions.Instance);
+        var resolved = widget.ResolveSubject(path, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(resolved);
@@ -210,9 +210,9 @@ public class WidgetTests
         var widget = new Widget(new SubjectPathResolver(_context, () => root));
 
         // Act
-        var absolute = widget.ResolveSubject("/Content", UnrestrictedPermissions.Instance);
-        var parent = widget.ResolveSubject("..", UnrestrictedPermissions.Instance);
-        var relative = widget.ResolveSubject("Content", UnrestrictedPermissions.Instance);
+        var absolute = widget.ResolveSubject("/Content", FixedPermissions.Unrestricted);
+        var parent = widget.ResolveSubject("..", FixedPermissions.Unrestricted);
+        var relative = widget.ResolveSubject("Content", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(content, absolute);

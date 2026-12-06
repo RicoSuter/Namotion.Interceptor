@@ -4,7 +4,7 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// A subject that shares some of its members only with the people who may act through its roles, such as an agent with
-/// its findings and its shared conversation: as <see cref="IUserPermissions.CanActThrough"/> decides, they hold every one of its
+/// its findings and its shared conversation: as <see cref="IUserPermissions.GetActThrough"/> decides, they hold every one of its
 /// roles, and its roles hold each of their roles with deny rules, see <see cref="RoleDelegation"/>. The permissions of
 /// people deny reading, writing, running and reading the history of those members to anyone else, full administrators
 /// included; with no roles only a full administrator passes.

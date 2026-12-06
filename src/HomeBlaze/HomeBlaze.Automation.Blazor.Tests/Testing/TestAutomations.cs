@@ -1,11 +1,11 @@
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Testing;
@@ -33,13 +33,13 @@ internal static class TestAutomations
     }
 
     /// <summary>The expressions of a rule with the key <c>rule</c> of a new automation.</summary>
-    public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent);
+    public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent, FixedPermissions.DenyAll);
 
     // An Authorization subject without custom roles is the root of the empty graph.
     private static AuthorizationService CreateAuthorizationService()
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         var root = new global::HomeBlaze.Authorization.Authorization(context);
-        return new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
+        return new AuthorizationService(context, () => root);
     }
 }

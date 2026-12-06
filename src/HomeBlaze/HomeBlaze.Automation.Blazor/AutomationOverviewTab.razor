@@ -196,7 +196,7 @@
     // The run count, last trigger and status of a rule the roles hide render as missing, as the Runs tab leaves out its runs.
     private string FormatLastTriggeredCell(AutomationRule rule)
     {
-        if (!Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt)))
+        if (!Permissions.CanRead(rule, nameof(AutomationRule.LastTriggeredAt)))
         {
             return ValueReader.MissingText;
         }
@@ -205,7 +205,7 @@
     }
 
     private string FormatLastTriggered(AutomationRule rule) =>
-        rule.LastTriggeredAt is null && Permissions.CanReadShown(rule, nameof(AutomationRule.LastTriggeredAt))
+        rule.LastTriggeredAt is null && Permissions.CanRead(rule, nameof(AutomationRule.LastTriggeredAt))
             ? "Never triggered"
             : $"Last {FormatLastTriggeredCell(rule)}";
 

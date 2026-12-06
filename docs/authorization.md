@@ -9,13 +9,13 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 | Property | Matches when |
 |---|---|
 | `Paths` | a pattern matches the member's path exactly or, for a location-independent pattern such as `**.TurnOn`, the member's segment, see [Path patterns](#path-patterns); a member of a subject reachable by several paths matches if any of them does, see [Subjects with several paths](#subjects-with-several-paths) |
-| `Types` | the subject is assignable to a type or interface with that full name, or to any type with that simple name, as `Type.FullName` and `Type.Name` spell them |
+| `Types` | the subject is assignable to a type or interface with that full name, as `Type.FullName` spells it and compared case-sensitively, such as `MyApp.Devices.ILight`, or `MyApp.Outer+Nested` for a nested type; a name without a `.` fails compilation, and so does a generic type, a name with `` ` ``, `<`, `>`, `[`, `]` or `,`, which cannot be selected by type |
 | `Tags` | the member carries every listed tag, as the application's `IMemberTagProvider` reports them |
 | `Actions` | the action asked about is listed; a rule lists at least one, and a rule naming an action that is not known fails compilation |
 
 An **action** is a name. `PermissionAction.Read` and `PermissionAction.Write` are built in; an application defines others, such as `execute` or `history`, and passes every action a rule may name as the known actions of `AuthorizationDefinition.Create`. At most 64 actions are supported, `read` and `write` included.
 
-A simple type name matches a type of that name in any namespace, so an allow rule should name types by their full name, which another library is unlikely to reuse.
+The known tags of `AuthorizationDefinition.Create` list the tags a rule may name, compared ignoring case; a rule naming another tag fails its role, as an unknown action does. Without them, any tag is accepted.
 
 A **member** is any registered property of a subject: a property, a method an application registers as a property, or an attribute, which is evaluated on its own with its own tags.
 
@@ -104,6 +104,7 @@ Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts
 
 - A subject held more than once in one collection or dictionary, such as one light at two keys, has a single parent in the registry, at the first position or key. Its members match only through that path, so a deny written for the other key does not apply to them. This is a limitation of the registry and is to be fixed there; until then, deny such a subject with a pattern that covers both keys, such as `Home.Kitchen.Lights.**`, or with another selector.
 - A deny with paths applies where a subject is now. A principal allowed to change the structure of the graph, by moving a subject, re-keying a dictionary entry, reordering a collection or adding a subject a second time to a collection, can take a subject out of a denied branch. A deny with paths is reliable only while such writes are restricted, so select secrets with `Types`, `Tags` or a `**.Name` pattern, which do not depend on where a subject is.
+- If the fallback context of a subject that a property still holds is removed, the registry can miss that parent (#917), and a deny with paths does not apply through it. Select such subjects with `Types`, `Tags` or a location-independent pattern.
 
 ## Usage
 
@@ -126,7 +127,7 @@ var roles = new[]
         Name = "LightOperator",
         Includes = ["Reader"],
         Allow = [new PermissionRule { Types = ["MyApp.Devices.ILight"], Paths = ["**.TurnOn", "**.Brightness"], Actions = [PermissionAction.Write, execute] }],
-        Deny = [new PermissionRule { Paths = ["Home.Bedroom.**"], Types = ["ILight"], Actions = [PermissionAction.Write, execute] }]
+        Deny = [new PermissionRule { Paths = ["Home.Bedroom.**"], Types = ["MyApp.Devices.ILight"], Actions = [PermissionAction.Write, execute] }]
     }
 };
 
@@ -156,7 +157,8 @@ A default `ImmutableArray` passed to `Create` or `Compile` reads as empty, so a 
 
 - `Create`, for the names of all roles: a role that is null, has no name, has a name with leading or trailing whitespace or a control or format character, or has a name defined more than once.
 - `Create`, for the known actions: one without a name, one with leading or trailing whitespace or a control or format character, or more than 64 in total.
-- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, selects tags while no tag provider is given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
+- `Create`, for the known tags: one without a name, or one with leading or trailing whitespace or a control or format character.
+- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, selects tags while no tag provider is given, names a tag that is not among the known tags when they are given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
 - `Compile`, for the principal's role names and the includes of their roles: an unknown or empty name or one with leading or trailing whitespace or a control or format character (an include is reported with the including role), a cycle of includes, or includes nested more than 64 levels deep.
 
 Give a principal `AuthorizationPolicy.DenyAll` when the definition cannot be created or its policy cannot be compiled, which denies every action, known or not; a policy must never partially apply. A role with an invalid rule or include fails only the principals that hold or include it; the others compile from the same definition. `policy.Roles` lists the principal's roles and every role they include, included roles first.
@@ -172,7 +174,7 @@ A definition and a compiled policy are immutable and safe to share across thread
 A rule has its own converter, `PermissionRuleJsonConverter`, so it is written the same under any serializer options, including a resolver that leaves out properties. It is an object with the string arrays `paths`, `types` and `tags`, each written only when not empty, and `actions`, always written, with each `PermissionAction` as its name:
 
 ```json
-{ "paths": ["Home.Bedroom.**"], "types": ["ILight"], "actions": ["write", "execute"] }
+{ "paths": ["Home.Bedroom.**"], "types": ["MyApp.Devices.ILight"], "actions": ["write", "execute"] }
 ```
 
 Reading compares the property names ignoring case and reads a missing selector as empty. It throws `JsonException` for an unknown or repeated property, so a misspelled selector cannot widen an allow rule, for `null` in place of an array, and for an item that is not a string or an action name.

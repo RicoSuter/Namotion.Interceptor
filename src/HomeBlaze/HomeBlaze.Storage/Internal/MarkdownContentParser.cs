@@ -338,7 +338,7 @@ public sealed partial class MarkdownContentParser
         var valueText = context.ToText(expression.Evaluate(ref context));
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
-            _pathResolver.ResolveShownProperty(path, parent, permissions) is not { } property ||
+            _pathResolver.ResolveReadableProperty(path, parent, permissions) is not { } property ||
             GetAbsolutePath(property) is not { } sourcePath)
         {
             return valueText;
@@ -629,12 +629,16 @@ public sealed partial class MarkdownContentParser
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
     internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
 
-    /// <summary>Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it.</summary>
-    internal bool ResolvesToSubject(string path, IInterceptorSubject from)
+    /// <summary>
+    /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it for a viewer
+    /// with <paramref name="permissions"/>, and the subject is visible to them; a hidden subject counts as missing.
+    /// </summary>
+    internal bool ResolvesToSubject(string path, IInterceptorSubject from, IUserPermissions permissions)
     {
         try
         {
-            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is not null;
+            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject &&
+                permissions.IsVisible(subject);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

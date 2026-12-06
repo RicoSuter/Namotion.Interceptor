@@ -32,7 +32,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Speed));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, 100, 200, UnrestrictedPermissions.Instance, out var range, out var error);
+        var isResolved = ValueRangeResolver.TryResolve(property, 100, 200, FixedPermissions.Unrestricted, out var range, out var error);
 
         // Assert
         Assert.True(isResolved);
@@ -47,7 +47,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Speed));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, null, null, UnrestrictedPermissions.Instance, out var range, out _);
+        var isResolved = ValueRangeResolver.TryResolve(property, null, null, FixedPermissions.Unrestricted, out var range, out _);
 
         // Assert
         Assert.True(isResolved);
@@ -61,7 +61,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Speed));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, 500, null, UnrestrictedPermissions.Instance, out var range, out _);
+        var isResolved = ValueRangeResolver.TryResolve(property, 500, null, FixedPermissions.Unrestricted, out var range, out _);
 
         // Assert
         Assert.True(isResolved);
@@ -75,8 +75,8 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Level));
 
         // Act
-        var withoutMinimum = ValueRangeResolver.TryResolve(property, null, null, UnrestrictedPermissions.Instance, out _, out var error);
-        var withMinimum = ValueRangeResolver.TryResolve(property, 2, null, UnrestrictedPermissions.Instance, out var range, out _);
+        var withoutMinimum = ValueRangeResolver.TryResolve(property, null, null, FixedPermissions.Unrestricted, out _, out var error);
+        var withMinimum = ValueRangeResolver.TryResolve(property, 2, null, FixedPermissions.Unrestricted, out var range, out _);
 
         // Assert
         Assert.False(withoutMinimum);
@@ -92,7 +92,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Load));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, null, null, UnrestrictedPermissions.Instance, out var range, out _);
+        var isResolved = ValueRangeResolver.TryResolve(property, null, null, FixedPermissions.Unrestricted, out var range, out _);
 
         // Assert
         Assert.True(isResolved);
@@ -106,7 +106,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Plain));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, null, 10, UnrestrictedPermissions.Instance, out _, out var error);
+        var isResolved = ValueRangeResolver.TryResolve(property, null, 10, FixedPermissions.Unrestricted, out _, out var error);
 
         // Assert
         Assert.False(isResolved);
@@ -117,8 +117,8 @@ public class ValueRangeResolverTests
     public void WhenThereIsNoProperty_ThenOnlyTheArgumentsCount()
     {
         // Act
-        var withArguments = ValueRangeResolver.TryResolve(null, 0, 10, UnrestrictedPermissions.Instance, out var range, out _);
-        var withoutArguments = ValueRangeResolver.TryResolve(null, null, null, UnrestrictedPermissions.Instance, out _, out var error);
+        var withArguments = ValueRangeResolver.TryResolve(null, 0, 10, FixedPermissions.Unrestricted, out var range, out _);
+        var withoutArguments = ValueRangeResolver.TryResolve(null, null, null, FixedPermissions.Unrestricted, out _, out var error);
 
         // Assert
         Assert.True(withArguments);
@@ -135,8 +135,8 @@ public class ValueRangeResolverTests
     public void WhenRangeIsEmptyOrNotFinite_ThenItIsAnError(double minimum, double maximum, string expected)
     {
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(null, minimum, maximum, UnrestrictedPermissions.Instance, out var range, out var error);
-        var hasEnds = ValueRangeResolver.TryFindEnds(null, minimum, maximum, UnrestrictedPermissions.Instance, out var ends);
+        var isResolved = ValueRangeResolver.TryResolve(null, minimum, maximum, FixedPermissions.Unrestricted, out var range, out var error);
+        var hasEnds = ValueRangeResolver.TryFindEnds(null, minimum, maximum, FixedPermissions.Unrestricted, out var ends);
 
         // Assert
         Assert.False(isResolved);
@@ -150,7 +150,7 @@ public class ValueRangeResolverTests
     public void WhenMaximumIsAboveMinimum_ThenTheRangeHasNoError()
     {
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(null, -10, 0.5, UnrestrictedPermissions.Instance, out var range, out var error);
+        var isResolved = ValueRangeResolver.TryResolve(null, -10, 0.5, FixedPermissions.Unrestricted, out var range, out var error);
 
         // Assert
         Assert.True(isResolved);
@@ -165,7 +165,7 @@ public class ValueRangeResolverTests
         var property = GetProperty(nameof(RangedSubject.Speed));
 
         // Act
-        var isResolved = ValueRangeResolver.TryResolve(property, 3000, null, UnrestrictedPermissions.Instance, out _, out var error);
+        var isResolved = ValueRangeResolver.TryResolve(property, 3000, null, FixedPermissions.Unrestricted, out _, out var error);
 
         // Assert
         Assert.False(isResolved);

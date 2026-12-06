@@ -20,6 +20,6 @@ public sealed class AgentServices(
 
     public TimeProvider TimeProvider { get; } = timeProvider;
 
-    /// <summary>Gets the policies of the agents' roles, and records which roles the running agents name.</summary>
+    /// <summary>Gets the policies of the agents' roles.</summary>
     public AuthorizationService AuthorizationService { get; } = authorizationService;
 }

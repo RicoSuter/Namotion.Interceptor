@@ -53,7 +53,7 @@ internal static class AutomationCompiler
         [NotNullWhen(true)] out CompiledRule? compiled,
         [NotNullWhen(false)] out string? error)
     {
-        var candidate = Compile(key, rule, states, targets: null, out var errors);
+        var candidate = Compile(key, rule, states, checkTarget: null, out var errors);
         if (errors.Count > 0)
         {
             compiled = null;
@@ -68,15 +68,15 @@ internal static class AutomationCompiler
 
     /// <summary>
     /// The errors of a rule as <see cref="TryCompileRule"/> finds them, without the name of the rule in front, and with
-    /// <paramref name="targets"/> also those of the targets of its actions that resolve.
+    /// <paramref name="checkTarget"/> also those of the targets of its actions.
     /// </summary>
-    public static IReadOnlyList<string> GetRuleErrors(string key, AutomationRule rule, IReadOnlyList<string> states, ActionTargetCheck? targets = null)
+    public static IReadOnlyList<string> GetRuleErrors(string key, AutomationRule rule, IReadOnlyList<string> states, Func<string, AutomationAction, string?>? checkTarget = null)
     {
-        Compile(key, rule, states, targets, out var errors);
+        Compile(key, rule, states, checkTarget, out var errors);
         return errors;
     }
 
-    private static CompiledRule Compile(string key, AutomationRule rule, IReadOnlyList<string> states, ActionTargetCheck? targets, out List<string> errors)
+    private static CompiledRule Compile(string key, AutomationRule rule, IReadOnlyList<string> states, Func<string, AutomationAction, string?>? checkTarget, out List<string> errors)
     {
         errors = [];
         var candidate = new CompiledRule(key, rule, CompileOnlyIf(rule.OnlyIf, errors));
@@ -99,7 +99,7 @@ internal static class AutomationCompiler
         }
 
         CompileTriggers(candidate, rule.Triggers, errors);
-        CheckActions(key, rule.Actions, candidate.AllowsEvent, states, targets, errors);
+        CheckActions(key, rule.Actions, candidate.AllowsEvent, states, checkTarget, errors);
         return candidate;
     }
 
@@ -262,7 +262,7 @@ internal static class AutomationCompiler
     }
 
     private static void CheckActions(
-        string key, AutomationAction[] actions, bool allowsEvent, IReadOnlyList<string> states, ActionTargetCheck? targets, List<string> errors)
+        string key, AutomationAction[] actions, bool allowsEvent, IReadOnlyList<string> states, Func<string, AutomationAction, string?>? checkTarget, List<string> errors)
     {
         if (actions.Length == 0)
         {
@@ -273,7 +273,7 @@ internal static class AutomationCompiler
         for (var index = 0; index < actions.Length; index++)
         {
             var action = actions[index];
-            if ((CheckAction(action, allowsEvent, states) ?? targets?.Check(key, action)) is { } error)
+            if ((CheckAction(action, allowsEvent, states) ?? checkTarget?.Invoke(key, action)) is { } error)
             {
                 errors.Add($"{DescribeAction(action, index)}: {error}");
             }

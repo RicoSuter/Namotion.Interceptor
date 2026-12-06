@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -7,9 +7,7 @@ using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor.Components;
 
@@ -22,7 +20,7 @@ namespace HomeBlaze.Authentication.Blazor.Components;
 /// It decides again when the authentication state, the person or <c>anonymous</c> in the store, or the policies change.
 /// A static page that allows anonymous access itself, such as the error page, passes, as no circuit opens for it.
 /// </summary>
-public sealed partial class AccountGate : ComponentBase, IDisposable
+public sealed partial class AccountGate : PermissionsComponentBase
 {
     private const string TransportStateKey = "HomeBlaze.AccountGate.ServerSawHttps";
 
@@ -38,13 +36,7 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
     private IAuthorizationService AuthorizationService { get; set; } = default!;
 
     [Inject]
-    private IUserPermissions Permissions { get; set; } = default!;
-
-    [Inject]
     private UserStore UserStore { get; set; } = default!;
-
-    [Inject]
-    private IOptions<IdentityOptions> IdentityOptions { get; set; } = default!;
 
     [Inject]
     private RequestTransport Transport { get; set; } = default!;
@@ -79,7 +71,7 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
     protected override void OnInitialized()
     {
         _ = AntiforgeryState.GetAntiforgeryToken();
-        Permissions.Changed += OnPermissionsChanged;
+        base.OnInitialized();
         CarryTransportIntoCircuit();
     }
 
@@ -114,16 +106,20 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         }
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _isDisposed = true;
-        Permissions.Changed -= OnPermissionsChanged;
-        _transportSubscription.Dispose();
+        if (disposing)
+        {
+            _isDisposed = true;
+            _transportSubscription.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     // Raised for the person or Anonymous, and for the policies, from any thread. Renders only when the outcome changed:
     // rendering the router again would set the parameters of the shown page again.
-    private void OnPermissionsChanged() => _ = InvokeAsync(async () =>
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(async () =>
     {
         if (await DecideAsync() && !_isDisposed)
         {
@@ -169,7 +165,7 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         }
 
         var user = (await AuthenticationState).User;
-        if (UserIdentity.From(user, IdentityOptions.Value.ClaimsIdentity.UserIdClaimType).RequiresPasswordChange(UserStore))
+        if (UserIdentity.From(user).RequiresPasswordChange(UserStore))
         {
             _returnUrl = Navigation.GetPathAndQuery();
             return AccountGateOutcome.SetPassword;

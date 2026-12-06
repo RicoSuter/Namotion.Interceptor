@@ -24,13 +24,28 @@ public static class EditPermissions
             _ => false
         };
 
+    /// <summary>
+    /// Gets whether the viewer may change the text and the layout blocks of a Markdown page through
+    /// <see cref="MarkdownFile.ReplaceContentAsync"/>: edit <see cref="MarkdownFile.Content"/>, see
+    /// <see cref="IUserPermissions.CanEdit"/>, and run <see cref="MarkdownFile.ReplaceContentAsync"/>; and may read and run
+    /// <see cref="MarkdownFile.ReadRawContent"/>, whose text the editor then shows. False for any other subject.
+    /// </summary>
+    public static bool CanEditPageText(this IUserPermissions permissions, IInterceptorSubject file) =>
+        file is MarkdownFile markdownFile &&
+        TryGetContentMember(markdownFile) is { } member && permissions.CanEdit(member) &&
+        markdownFile.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync)) is { } replaceMember &&
+        permissions.CanInvoke(replaceMember) &&
+        markdownFile.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent)) is { } readMember &&
+        permissions.CanRead(readMember) && permissions.CanInvoke(readMember);
+
     /// <summary>Gets the member that holds the content of a Markdown file, which <see cref="CanAdministerFileContent"/> checks.</summary>
     internal static RegisteredSubjectProperty? TryGetContentMember(MarkdownFile file) =>
         file.TryGetRegisteredSubject()?.TryGetProperty(nameof(MarkdownFile.Content));
 
     /// <summary>
     /// Gets whether the viewer may use the editor of the subject: change the content of a file, see
-    /// <see cref="CanAdministerFileContent"/>; for a subject with an edit component and without configuration members,
+    /// <see cref="CanAdministerFileContent"/>, or the text and the layout blocks of a Markdown page, see
+    /// <see cref="CanEditPageText"/>; for a subject with an edit component and without configuration members,
     /// save it through the edit operation of the subject, see
     /// <see cref="RegisteredSubjectMethodExtensions.CanSaveThroughEditOperation"/>; or administer the configuration of any
     /// other subject, see <see cref="UserPermissionsExtensions.CanAdministerConfiguration"/>, which requires at least one
@@ -39,11 +54,11 @@ public static class EditPermissions
     /// <param name="permissions">The permissions of the viewer.</param>
     /// <param name="subject">The subject to edit.</param>
     /// <param name="hasEditComponent">Whether the subject has an edit component, which alone saves through its edit operation.</param>
-    public static bool CanEdit(this IUserPermissions permissions, IInterceptorSubject subject, bool hasEditComponent)
+    public static bool CanOpenEditor(this IUserPermissions permissions, IInterceptorSubject subject, bool hasEditComponent)
     {
         if (subject is IStorageFile)
         {
-            return permissions.CanAdministerFileContent(subject);
+            return permissions.CanAdministerFileContent(subject) || permissions.CanEditPageText(subject);
         }
 
         return (hasEditComponent && permissions.CanSaveThroughEditOperation(subject)) || permissions.CanAdministerConfiguration(subject);

@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -14,7 +15,7 @@ public class ArgumentBinderTests
     private readonly RuleGraph _graph = new();
 
     private ArgumentBinder CreateBinder() =>
-        new(new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), allowsEvent: false);
+        new(new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), allowsEvent: false);
 
     private static MethodParameter Parameter<T>(string name, bool isNullable = false) =>
         new() { Name = name, Type = typeof(T), IsNullable = isNullable };
@@ -232,7 +233,7 @@ public class ArgumentBinderTests
     {
         // Arrange
         var payload = new TestPressEvent { Timestamp = Now, DeviceId = "b1", Gesture = "Release" };
-        var evaluation = new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, new CapturedEvent(_graph.Weather, payload));
+        var evaluation = new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted, new CapturedEvent(_graph.Weather, payload));
         var binder = new ArgumentBinder(evaluation, allowsEvent: true);
 
         // Act

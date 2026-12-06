@@ -28,10 +28,18 @@ internal sealed class UserIdentity
 
     public PrincipalKind Kind => IsSignedIn ? PrincipalKind.Person : PrincipalKind.Anonymous;
 
-    public static UserIdentity From(ClaimsPrincipal principal, string userIdClaimType) =>
+    public static UserIdentity From(ClaimsPrincipal principal) =>
         principal.Identity?.IsAuthenticated == true
-            ? new UserIdentity(principal.FindFirstValue(userIdClaimType), isSignedIn: true, isKnown: true)
+            ? new UserIdentity(principal.FindFirstValue(HomeBlazeClaimTypes.UserId), isSignedIn: true, isKnown: true)
             : SignedOut;
+
+    /// <summary>
+    /// Whether <paramref name="userStore"/> allows the session of <paramref name="principal"/>: it names a user that
+    /// <see cref="UserStore.IsSessionAllowed"/> allows with the security stamp it carries.
+    /// </summary>
+    public static bool IsSessionAllowed(ClaimsPrincipal principal, UserStore userStore) =>
+        principal.FindFirstValue(HomeBlazeClaimTypes.UserId) is { } userId &&
+        userStore.IsSessionAllowed(userId, principal.FindFirstValue(HomeBlazeClaimTypes.SecurityStamp));
 
     /// <summary>
     /// Whether the signed-in person must change their password before they may see or do anything, as

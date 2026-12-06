@@ -13,7 +13,7 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
-/// operations and whether they require confirmation, operations that rewrite page text, properties holding subjects,
+/// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
 /// attributes and metadata.
 /// </summary>
 /// <remarks>
@@ -23,9 +23,6 @@ namespace HomeBlaze.Authorization;
 public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 {
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << MemberTags.All.Length];
-
-    /// <summary>The tags members can carry, separated by commas.</summary>
-    internal static readonly string KnownTagList = string.Join(", ", MemberTags.All);
 
     // In the order of MemberTags.All, whose tag of each bit is given.
     [Flags]
@@ -41,27 +38,13 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        Administration = 1 << 9,
-        PageText = 1 << 10
+        RequiresUserInterface = 1 << 9,
+        Administration = 1 << 10
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
     // registered while a subject attaches, so a changed number computes them again.
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
-
-    /// <summary>Whether members can carry <paramref name="tag"/>, ignoring case as rules match tags.</summary>
-    internal static bool IsKnownTag(string tag)
-    {
-        foreach (var name in MemberTags.All)
-        {
-            if (string.Equals(name, tag, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
@@ -149,23 +132,9 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.Query;
         }
 
-        var kind = IsPageText(member) ? Markers.PageText : Markers.Operation;
-        var markers = method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
+        markers = method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
         return method.RequiresAdministration ? markers | Markers.Administration : markers;
-    }
-
-    // The attributes of the method are the reflection attributes of the member that holds it.
-    private static bool IsPageText(RegisteredSubjectProperty member)
-    {
-        foreach (var attribute in member.ReflectionAttributes)
-        {
-            if (attribute is PageTextAttribute)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string[] CreateTags(int index)

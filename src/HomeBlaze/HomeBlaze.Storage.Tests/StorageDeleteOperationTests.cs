@@ -330,7 +330,7 @@ public class StorageDeleteOperationTests : StorageTestBase
             () => storage.DeleteSubjectAsync(hidden, CancellationToken.None));
 
         // Assert
-        Assert.Contains("not shown", exception.Message);
+        Assert.Contains("not visible", exception.Message);
         Assert.True(File.Exists(GetFullPath("Hidden/.metadata.json")));
         Assert.True(File.Exists(GetFullPath($"Hidden/{hiddenFile}")));
         Assert.Same(hidden, storage.Children["Hidden"]);

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
@@ -160,7 +161,7 @@ internal static class SubjectPathResolverAutomationExtensions
 
         try
         {
-            return resolver.ResolveSubject(path, PathStyle.Canonical, start, recorder);
+            return resolver.ResolveSubject(path, PathStyle.Canonical, start, FixedPermissions.Unrestricted, recorder);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

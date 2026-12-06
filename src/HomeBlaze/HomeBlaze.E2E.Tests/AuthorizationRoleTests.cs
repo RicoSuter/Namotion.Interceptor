@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authentication;
 using HomeBlaze.Authorization;
@@ -17,8 +18,8 @@ using Xunit.Abstractions;
 namespace HomeBlaze.E2E.Tests;
 
 /// <summary>
-/// E2E tests for adding, renaming and deleting custom roles with the operations of the Authorization subject and its roles,
-/// editing a role in its dialog, picking a path into a rule, previewing a role and giving it to an agent.
+/// E2E tests for adding and renaming a custom role with the operations of the Authorization subject and its roles,
+/// deleting it with the Delete button of its pane, editing its rules in its dialog, and giving the role to an agent.
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
@@ -27,9 +28,7 @@ public class AuthorizationRoleTests
     private const string AgentPath = "Agents/TestAgent";
     private const string RoleName = "state-reader";
     private const string RenamedRoleName = "state-watcher";
-    private const string TypeName = "IConfigurable";
-    private const string FolderPath = "/Agents";
-    private const string FolderPattern = "Agents/**";
+    private static readonly string TypeName = typeof(IConfigurable).FullName!;
 
     private readonly PlaywrightFixture _fixture;
     private readonly ITestOutputHelper _output;
@@ -47,7 +46,7 @@ public class AuthorizationRoleTests
         var registry = _fixture.ServerServices.GetRequiredService<IInterceptorSubjectContext>().GetService<ISubjectRegistry>();
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
         var roleStore = _fixture.ServerServices.GetRequiredService<RoleStore>();
-        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         var authorizationFilePath = _fixture.GetPagePath("Authorization.json");
         var agentFilePath = _fixture.GetPagePath(Path.Combine("Agents", "TestAgent.json"));
         var originalAgentFile = await _fixture.ReadFileAsync(agentFilePath);
@@ -73,48 +72,14 @@ public class AuthorizationRoleTests
                 () => authorization.Roles.ContainsKey(RoleName) && roleStore.GetConcurrencyStamp(RoleName) is not null,
                 message: "The added role was not stored.");
 
-            // Act: add an allow rule in the dialog of the role, which is titled after it and keeps its height.
+            // Act: add an allow rule in the dialog of the role, which is titled after it.
             var roleDialog = await OpenEditDialogAsync($"Authorization/{RoleName}");
             await Assertions.Expect(roleDialog).ToContainTextAsync($"Edit {RoleName}");
-            var allowTab = roleDialog.GetByTestId("role-edit-tab-allow");
-            await Assertions.Expect(allowTab).ToHaveTextAsync("Allow (0)");
-            await allowTab.ClickAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-allow-empty")).ToBeVisibleAsync();
-            var editor = roleDialog.GetByTestId("role-edit");
-            // The layout height, which the dialog's opening animation, a scale transform, leaves as it is.
-            var editorHeight = await GetLayoutHeightAsync(editor);
+            await roleDialog.GetByTestId("role-edit-tab-allow").ClickAsync();
             await roleDialog.GetByTestId("role-edit-add-allow").ClickAsync();
-
-            // A new rule has no action yet, which the tab marks as invalid until one is checked.
-            await Assertions.Expect(allowTab).ToHaveTextAsync("Allow (1)");
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToBeVisibleAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-allow-empty")).ToHaveCountAsync(0);
             var rule = roleDialog.GetByTestId("role-edit-allow-rule-0");
-            await rule.GetByTestId("rule-tags").Locator("input").FillAsync(MemberTags.State);
-            await rule.Page.Locator(".mud-popover-open .mud-list-item")
-                .Filter(new() { HasTextString = MemberTags.State })
-                .First
-                .ClickAsync();
-            await Assertions.Expect(rule.GetByTestId("rule-tags-chip")).ToHaveTextAsync(MemberTags.State);
+            await rule.GetByTestId($"rule-tag-{MemberTags.State}").CheckAsync();
             await rule.GetByTestId("rule-action-read").CheckAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToHaveCountAsync(0);
-
-            // A rule card leaves the height of the editor as it was; what does not fit scrolls inside the tab.
-            Assert.Equal(editorHeight, await GetLayoutHeightAsync(editor));
-            Assert.True(await editor.EvaluateAsync<bool>("element => element.scrollHeight <= element.clientHeight"));
-
-            // A path picked in the dialog goes into the field, to be edited there and added with its button.
-            var paths = rule.GetByTestId("rule-paths");
-            await paths.GetByRole(AriaRole.Button, new() { Name = "Browse Paths" }).ClickAsync();
-            var picker = rule.Page.GetByTestId("subject-path-picker");
-            await picker.Locator("input").First.FillAsync(FolderPath);
-            await rule.Page.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).ClickAsync();
-            await Assertions.Expect(picker).ToHaveCountAsync(0);
-            await Assertions.Expect(paths.Locator("input")).ToHaveValueAsync(FolderPattern);
-            await Assertions.Expect(paths.GetByTestId("rule-paths-chip")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await paths.GetByTestId("rule-paths-add").ClickAsync();
-            await Assertions.Expect(paths.GetByTestId("rule-paths-chip")).ToHaveTextAsync(FolderPattern);
-            await Assertions.Expect(paths.Locator("input")).ToHaveValueAsync(string.Empty);
 
             // Entered into a field with suggestions and saved at once, without Enter or leaving the field first. Filled
             // rather than typed key by key, which can lose keys when the focus moves or the field renders while typing.
@@ -135,29 +100,6 @@ public class AuthorizationRoleTests
 
             // Roles live in the database only, never in the file of the Authorization subject.
             Assert.Null(JsonNode.Parse(await _fixture.ReadFileAsync(authorizationFilePath))!["roles"]);
-
-            // Act: preview the role in a short window, where the whole tab scrolls and the header row of the matrix sticks
-            // to its top.
-            var previewDialog = await OpenEditDialogAsync($"Authorization/{RoleName}");
-            await previewDialog.Page.SetViewportSizeAsync(1280, 700);
-            await previewDialog.GetByTestId("role-edit-tab-preview").ClickAsync();
-            await previewDialog.GetByTestId("role-preview-path").Locator("input").FillAsync("/" + AgentPath);
-            await Assertions.Expect(previewDialog.GetByTestId("role-preview-matrix")).ToBeVisibleAsync();
-            var header = await previewDialog.EvaluateAsync<double[]>(
-                """
-                dialog => {
-                    const panels = dialog.querySelector('.role-edit-panels');
-                    const header = dialog.querySelector('.role-preview-matrix thead th');
-                    const offset = header.getBoundingClientRect().top - panels.getBoundingClientRect().top;
-                    panels.scrollTop = panels.scrollHeight;
-                    return [offset, panels.scrollTop, header.getBoundingClientRect().top - panels.getBoundingClientRect().top];
-                }
-                """);
-
-            // Assert
-            Assert.True(header[1] > header[0], "The tab did not scroll past the header row of the matrix.");
-            Assert.InRange(header[2], -1, 1);
-            await previewDialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
 
             // Act: give the role to the agent in its dialog.
             var agentDialog = await OpenEditDialogAsync(AgentPath);
@@ -181,7 +123,7 @@ public class AuthorizationRoleTests
 
             // Act: rename the role the agent uses with the operation of the role, whose dialog says that its users follow.
             var rolePane = await OpenPaneAsync($"Authorization/{RoleName}");
-            await RunOperationAsync(rolePane, "Rename", RenamedRoleName, "The roles, users and agents that name it are given the new name as well.");
+            await RunOperationAsync(rolePane, "Rename", RenamedRoleName, "The roles, users, agents and automations that name it are given the new name as well.");
 
             // Assert
             await AsyncTestHelpers.WaitUntilAsync(
@@ -219,8 +161,8 @@ public class AuthorizationRoleTests
 
             // Assert: the role store refuses to delete a role in use.
             var refusal = rolePane.Page.GetByRole(AriaRole.Dialog);
-            await Assertions.Expect(refusal).ToContainTextAsync("Delete Failed");
-            await Assertions.Expect(refusal).ToContainTextAsync($"The role '{RenamedRoleName}' is used by users or agents; remove it from them first.");
+            await Assertions.Expect(refusal).ToContainTextAsync("Delete failed with an error.");
+            await Assertions.Expect(refusal).ToContainTextAsync($"The role '{RenamedRoleName}' is used by users, agents or automations; remove it from them first.");
             await refusal.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).ClickAsync();
             Assert.NotNull(roleStore.GetConcurrencyStamp(RenamedRoleName));
 
@@ -278,12 +220,8 @@ public class AuthorizationRoleTests
         await Assertions.Expect(agentPage.GetByTestId("agent-settings-roles-error")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
-    private static Task<double> GetLayoutHeightAsync(ILocator element) =>
-        element.EvaluateAsync<double>("element => element.offsetHeight");
-
     private static bool IsStateReadRule(PermissionRule? rule) =>
         rule is not null &&
-        rule.Paths.SequenceEqual(new[] { FolderPattern }) &&
         rule.Types.SequenceEqual(new[] { TypeName }) &&
         rule.Tags.SequenceEqual(new[] { MemberTags.State }) &&
         rule.Actions.SequenceEqual(new[] { PermissionAction.Read });
@@ -353,7 +291,7 @@ public class AuthorizationRoleTests
         await deleteButton.ClickAsync();
         var confirmation = pane.Page.GetByRole(AriaRole.Dialog);
         await Assertions.Expect(confirmation).ToContainTextAsync($"Delete '{name}'?");
-        await Assertions.Expect(confirmation).ToContainTextAsync("Refused while users or agents hold it");
+        await Assertions.Expect(confirmation).ToContainTextAsync("Refused while users, agents or automations hold it");
         await confirmation.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
     }
 

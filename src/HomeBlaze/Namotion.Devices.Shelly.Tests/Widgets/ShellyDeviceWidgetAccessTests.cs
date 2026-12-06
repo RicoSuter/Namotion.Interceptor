@@ -25,10 +25,10 @@ public sealed class ShellyDeviceWidgetAccessTests : WidgetAccessTestBase
         device.Inputs = [new ShellyInput(0), new ShellyInput(1)];
         device.EnergyMeter = new ShellyEnergyMeter { MeasuredPower = 4321m };
         var shownMarkup = Render<ShellyDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device)).Markup;
-        Permissions.CannotShow.Add(device.Switches[1]);
-        Permissions.CannotShow.Add(device.Covers[0]);
-        Permissions.CannotShow.Add(device.Inputs[0]);
-        Permissions.CannotShow.Add(device.EnergyMeter);
+        Permissions.NotVisible.Add(device.Switches[1]);
+        Permissions.NotVisible.Add(device.Covers[0]);
+        Permissions.NotVisible.Add(device.Inputs[0]);
+        Permissions.NotVisible.Add(device.EnergyMeter);
 
         // Act
         var rendered = Render<ShellyDeviceWidget>(parameters => parameters.Add(widget => widget.Subject, device));

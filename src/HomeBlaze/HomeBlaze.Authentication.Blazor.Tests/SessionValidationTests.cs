@@ -26,7 +26,7 @@ public class SessionValidationTests
         await using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
         var scheme = new AuthenticationScheme(IdentityConstants.ApplicationScheme, displayName: null, typeof(CookieAuthenticationHandler));
-        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-id")], authenticationType: "Test"));
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(HomeBlazeClaimTypes.UserId, "user-id")], authenticationType: "Test"));
         var context = new CookieValidatePrincipalContext(
             new DefaultHttpContext { RequestServices = provider }, scheme, options, new AuthenticationTicket(principal, scheme.Name));
 

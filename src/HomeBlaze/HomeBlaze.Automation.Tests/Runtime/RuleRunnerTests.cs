@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -7,16 +8,21 @@ using Namotion.Interceptor;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
 
-public class RuleRunnerTests
+public sealed class RuleRunnerTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 6, 12, 0, 0, TimeSpan.Zero);
 
     private readonly RuleGraph _graph = new();
     private readonly FakeTimeProvider _time = new(Now);
+    private readonly AuthorizationService _authorizationService;
+
+    public RuleRunnerTests() => _authorizationService = TestAuthorization.CreateService(_graph.Graph);
+
+    public void Dispose() => _authorizationService.Dispose();
 
     private RuleRunner CreateRunner()
     {
-        var executor = new ActionExecutor(_graph.Resolver, TestAuthorization.Shared, serviceProvider: null, _time);
+        var executor = new ActionExecutor(_graph.Resolver, _authorizationService, serviceProvider: null, _time);
         return new RuleRunner(executor, _graph.Resolver, _time, NullLogger.Instance);
     }
 

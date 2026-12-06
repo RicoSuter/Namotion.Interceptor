@@ -1,5 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Operations;
 using HomeBlaze.Components.Tests.Access;
@@ -710,5 +712,106 @@ public class OperationInvokerTests
         // Assert
         Assert.Equal(OperationOutcome.Canceled, result.Outcome);
         Assert.Null(result.Parameters);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationRunByNameIsNotAllowed_ThenTheRefusalIsShownAndReturned()
+    {
+        // Arrange
+        var graph = OperationTestGraph.Create();
+        var permissions = new TestUserPermissions { CannotInvoke = { graph.Operation } };
+
+        // Act
+        var result = await OperationInvoker.InvokeAsync(
+            graph.Dialogs, graph.Services, permissions, graph.Operation.Parent.Subject, "Run", null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PermittedOperationOutcome.Denied, result.Outcome);
+        Assert.Equal(0, graph.InvocationCount);
+        var message = Assert.Single(graph.ShownMessages);
+        Assert.Equal(AccessDeniedTexts.Title, message.Title);
+        Assert.Equal(AccessDeniedTexts.Invoke, message.Message);
+        Assert.Empty(graph.ShownErrors);
+    }
+
+    [Fact]
+    public async Task WhenAMethodRunByNameDoesNotExist_ThenTheRefusalIsShownAndReturned()
+    {
+        // Arrange
+        var graph = OperationTestGraph.Create();
+
+        // Act
+        var result = await OperationInvoker.InvokeAsync(
+            graph.Dialogs, graph.Services, new TestUserPermissions(), graph.Operation.Parent.Subject, "Missing", null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PermittedOperationOutcome.Denied, result.Outcome);
+        Assert.Equal(AccessDeniedTexts.Invoke, Assert.Single(graph.ShownMessages).Message);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationRunByNameFails_ThenTheErrorIsShownAndReturned()
+    {
+        // Arrange
+        var dialogService = new Mock<IDialogService>();
+        var exception = new InvalidOperationException("Device offline");
+        var member = OperationTestGraph.CreateMember(new MethodMetadata(_ => throw exception) { Title = "Turn On" });
+
+        // Act
+        var result = await OperationInvoker.InvokeAsync(
+            dialogService.Object, ServiceProvider, new TestUserPermissions(), member.Parent.Subject, "Run", null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PermittedOperationOutcome.Failed, result.Outcome);
+        Assert.Same(exception, result.Exception);
+        dialogService.Verify(
+            service => service.ShowAsync<MethodErrorDialog>(
+                It.IsAny<string>(),
+                It.Is<DialogParameters>(parameters =>
+                    parameters.Get<string>(nameof(MethodErrorDialog.OperationTitle)) == "Turn On" &&
+                    parameters.Get<Exception>(nameof(MethodErrorDialog.Exception)) == exception),
+                It.IsAny<DialogOptions>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationRunByNameWithoutATitleFails_ThenTheErrorIsTitledWithTheMethodName()
+    {
+        // Arrange
+        var dialogService = new Mock<IDialogService>();
+        var member = OperationTestGraph.CreateMember(new MethodMetadata(_ => throw new InvalidOperationException("Device offline")));
+
+        // Act
+        await OperationInvoker.InvokeAsync(
+            dialogService.Object, ServiceProvider, new TestUserPermissions(), member.Parent.Subject, "Run", null, CancellationToken.None);
+
+        // Assert
+        dialogService.Verify(
+            service => service.ShowAsync<MethodErrorDialog>(
+                It.IsAny<string>(),
+                It.Is<DialogParameters>(parameters => parameters.Get<string>(nameof(MethodErrorDialog.OperationTitle)) == "Run"),
+                It.IsAny<DialogOptions>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationRunByNameFailsAfterTheCallerIsGone_ThenNoErrorShows()
+    {
+        // Arrange
+        var dialogService = new Mock<IDialogService>();
+        using var cancellation = new CancellationTokenSource();
+        var member = OperationTestGraph.CreateMember(new MethodMetadata(_ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException();
+        }));
+
+        // Act
+        var result = await OperationInvoker.InvokeAsync(
+            dialogService.Object, ServiceProvider, new TestUserPermissions(), member.Parent.Subject, "Run", null, cancellation.Token);
+
+        // Assert
+        Assert.Equal(PermittedOperationOutcome.Failed, result.Outcome);
+        dialogService.VerifyNoOtherCalls();
     }
 }

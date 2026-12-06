@@ -230,7 +230,7 @@ public class RevalidationTests
         await using var host = await AuthenticationTestHost.StartAsync();
         await using var circuit = await SignedInCircuit.StartAsync(host, UserName);
         var userId = host.UserStore.GetUserId(UserName)!;
-        var withoutStamp = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], IdentityConstants.ApplicationScheme));
+        var withoutStamp = new ClaimsPrincipal(new ClaimsIdentity([new Claim(HomeBlazeClaimTypes.UserId, userId)], IdentityConstants.ApplicationScheme));
 
         // Act
         var isValid = await circuit.Provider.ValidateAsync(withoutStamp, CancellationToken.None);

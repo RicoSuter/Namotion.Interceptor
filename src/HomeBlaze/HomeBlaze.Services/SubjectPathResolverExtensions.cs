@@ -13,9 +13,9 @@ public static class SubjectPathResolverExtensions
 {
     /// <summary>
     /// Resolves the subject a path leads to for showing it to a viewer: the subject that
-    /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/> finds
+    /// <see cref="SubjectPathResolver.ResolveSubject"/> finds
     /// when the viewer may read every member the path reads through, and that the viewer is shown, see
-    /// <see cref="IUserPermissions.CanShow"/>; otherwise null, as for a path that leads nowhere. The one place where a path
+    /// <see cref="IUserPermissions.IsVisible"/>; otherwise null, as for a path that leads nowhere. The one place where a path
     /// that shows a subject to a viewer is checked, as the subject browser checks its path.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
@@ -23,23 +23,23 @@ public static class SubjectPathResolverExtensions
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="relativeTo">Base subject for relative paths.</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static IInterceptorSubject? ResolveShownSubject(
+    public static IInterceptorSubject? ResolveVisibleSubject(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject? relativeTo,
         IUserPermissions permissions) =>
-        resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.CanShow(subject) ? subject : null;
+        resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.IsVisible(subject) ? subject : null;
 
     /// <summary>
-    /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveShownSubject"/>, so that an
+    /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveVisibleSubject"/>, so that an
     /// address shown to the viewer never names a branch the roles hide; null when there is none.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="subject">The subject.</param>
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static string? GetShownPath(
+    public static string? GetVisiblePath(
         this SubjectPathResolver resolver,
         IInterceptorSubject subject,
         PathStyle style,
@@ -47,7 +47,7 @@ public static class SubjectPathResolverExtensions
     {
         foreach (var path in resolver.GetPaths(subject, style))
         {
-            if (ReferenceEquals(resolver.ResolveShownSubject(path, style, relativeTo: null, permissions), subject))
+            if (ReferenceEquals(resolver.ResolveVisibleSubject(path, style, relativeTo: null, permissions), subject))
             {
                 return path;
             }
@@ -61,14 +61,14 @@ public static class SubjectPathResolverExtensions
     /// not to the page that holds it: the last segment of the path is the property name, and the part before it is resolved
     /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
     /// the viewer may read every member the path reads through, see
-    /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/>, and is
-    /// shown its value, see <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/>; otherwise null.
+    /// <see cref="SubjectPathResolver.ResolveSubject"/>, and is
+    /// shown its value, see <see cref="IUserPermissions.CanRead"/>; otherwise null.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>
     /// <param name="from">The subject the path is relative to.</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static RegisteredSubjectProperty? ResolveShownPropertyFrom(
+    public static RegisteredSubjectProperty? ResolveReadablePropertyFrom(
         this SubjectPathResolver resolver,
         string path,
         IInterceptorSubject from,
@@ -83,7 +83,7 @@ public static class SubjectPathResolverExtensions
 
         var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], PathStyle.Canonical, from, permissions);
         var property = owner?.TryGetRegisteredProperty(name).AsDisplayable();
-        return property is not null && permissions.CanReadShown(property) ? property : null;
+        return property is not null && permissions.CanRead(property) ? property : null;
     }
 
     /// <summary>

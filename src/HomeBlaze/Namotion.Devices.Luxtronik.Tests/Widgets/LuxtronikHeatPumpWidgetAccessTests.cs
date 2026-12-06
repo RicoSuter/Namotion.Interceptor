@@ -31,11 +31,11 @@ public sealed class LuxtronikHeatPumpWidgetAccessTests : WidgetAccessTestBase
         heatPump.Energy.ElectricalPower = 1234m;
         heatPump.Energy.ThermalPower = 5678m;
         var shownMarkup = Render<LuxtronikHeatPumpWidget>(parameters => parameters.Add(widget => widget.Subject, heatPump)).Markup;
-        Permissions.CannotShow.Add(heatPump.OperatingStatus);
-        Permissions.CannotShow.Add(heatPump.Temperatures.Outside);
-        Permissions.CannotShow.Add(heatPump.Temperatures.Flow);
-        Permissions.CannotShow.Add(heatPump.HotWater.Temperature);
-        Permissions.CannotShow.Add(heatPump.Energy);
+        Permissions.NotVisible.Add(heatPump.OperatingStatus);
+        Permissions.NotVisible.Add(heatPump.Temperatures.Outside);
+        Permissions.NotVisible.Add(heatPump.Temperatures.Flow);
+        Permissions.NotVisible.Add(heatPump.HotWater.Temperature);
+        Permissions.NotVisible.Add(heatPump.Energy);
 
         // Act
         var rendered = Render<LuxtronikHeatPumpWidget>(parameters => parameters.Add(widget => widget.Subject, heatPump));

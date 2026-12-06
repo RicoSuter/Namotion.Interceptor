@@ -51,6 +51,21 @@ public static class NameRules
         string.Equals(name, AnonymousUserName, StringComparison.Ordinal) ||
         string.Equals(name, McpUserName, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Gets the kind of the user named <paramref name="userName"/>: <see cref="PrincipalKind.Anonymous"/> for
+    /// <see cref="AnonymousUserName"/>, <see cref="PrincipalKind.NonHuman"/> for <see cref="McpUserName"/>, else
+    /// <see cref="PrincipalKind.Person"/>.
+    /// </summary>
+    public static PrincipalKind GetPrincipalKind(string userName)
+    {
+        if (string.Equals(userName, AnonymousUserName, StringComparison.Ordinal))
+        {
+            return PrincipalKind.Anonymous;
+        }
+
+        return string.Equals(userName, McpUserName, StringComparison.Ordinal) ? PrincipalKind.NonHuman : PrincipalKind.Person;
+    }
+
     /// <summary>Gets why <paramref name="name"/> breaks the rule, or null.</summary>
     /// <param name="name">The name.</param>
     /// <param name="kindOfName">What the name names in the message, such as <c>user name</c>.</param>

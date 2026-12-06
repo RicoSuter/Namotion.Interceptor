@@ -25,7 +25,7 @@ public class ProgressTests
     private ValueRangeState GetState(Progress progress, MeasuredSubject subject, string propertyName)
     {
         var property = subject.TryGetRegisteredProperty(propertyName);
-        return ValueRangeResolver.GetState(property, property?.GetValue(), progress.Minimum, progress.Maximum, UnrestrictedPermissions.Instance);
+        return ValueRangeResolver.GetState(property, property?.GetValue(), progress.Minimum, progress.Maximum, FixedPermissions.Unrestricted);
     }
 
     [Fact]

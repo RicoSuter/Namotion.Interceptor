@@ -58,7 +58,7 @@ public sealed class AutomationDraft
     }
 
     /// <summary>What the automation may call and write with the roles of the draft, for the targets the editor offers.</summary>
-    internal AuthorizationResult GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles);
+    internal PrincipalPermissions GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles);
 
     /// <summary>The errors of the configuration as the automation and the editor check it.</summary>
     /// <param name="editor">The permissions of the person who edits; the roles must include each of their roles with deny rules.</param>
@@ -77,7 +77,7 @@ public sealed class AutomationDraft
 
     // The automation acts for whoever gives it roles, so it must not escape the deny rules of that person, as for an agent they chat with.
     private IEnumerable<AutomationValidationError> CheckRolesWithDenyRules(IUserPermissions editor) =>
-        editor.GetRolesWithDenyRulesMissingFrom(Roles) is { Count: > 0 } missing
+        editor.GetActThrough(Roles).MissingRolesWithDenyRules is { Count: > 0 } missing
             ? [new AutomationValidationError(null, $"The roles must include your roles with deny rules: {string.Join(", ", missing)}.")]
             : [];
 
@@ -85,7 +85,7 @@ public sealed class AutomationDraft
     private IEnumerable<AutomationValidationError> CheckActionInputs() =>
         Rules.SelectMany(rule =>
         {
-            var expressions = new RuleExpressions(_automation, rule.Key, rule.AllowsEvent);
+            var expressions = new RuleExpressions(_automation, rule.Key, rule.AllowsEvent, FixedPermissions.DenyAll);
             return rule.Actions.SelectMany((item, index) => ActionInputs.Check(item.Value, _automation, rule.Key, expressions)
                 .Select(error => new AutomationValidationError(rule.Key, $"{ActionInputs.Name(item.Value, index)}: {error.Label}: {error.Error}")));
         });

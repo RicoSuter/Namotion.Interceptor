@@ -1,4 +1,4 @@
-@* Edits one rule of a role: a chip field per selector, a checkbox per action, and a button to remove the rule. *@
+@* Edits one rule of a role: a chip field for the paths and the types, a checkbox per tag and per action, and a button to remove the rule. *@
 
 @inject AuthorizationService AuthorizationService
 @inject IDialogService DialogService
@@ -7,22 +7,30 @@
 <MudPaper Outlined="true" Class="pa-2" data-testid="@TestId">
     <MudGrid Spacing="1">
         <MudItem xs="12" md="6">
-            <ChipListInput @ref="_paths" Label="Paths" Placeholder="Devices/Sonos/*" HelperText="Member paths from the root, without a leading /, as in Devices/**/Volume; * matches one segment, ** any depth, and **/TurnOn a member by name anywhere. One path at a time, as a path can contain commas."
+            <ChipListInput @ref="_paths" Label="Paths" Placeholder="Devices/Sonos/*" HelperText="Member paths from the root, without a leading /, as in Devices/**/Volume; * matches one segment, ** any depth, and **/TurnOn a member by name anywhere."
                            Values="@_rule.Paths" ValuesChanged="@(values => ChangeAsync(_rule with { Paths = [.. values] }))"
-                           Validator="@ValidatePath" Warning="@WarnPath" Pick="@PickPathAsync" SplitsAtCommas="false"
+                           Validator="@AuthorizationService.ValidatePathPattern" Warning="@AuthorizationService.GetPathPatternWarning" Pick="@PickPathAsync"
                            HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-paths" />
         </MudItem>
         <MudItem xs="12" md="6">
-            <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces, by simple or full name, case-sensitive."
+            <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces by full name, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb, case-sensitive."
                            Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
                            Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <ChipListInput @ref="_tags" Label="Tags" HelperText="Tags a member must all carry."
-                           Values="@_rule.Tags" ValuesChanged="@(values => ChangeAsync(_rule with { Tags = [.. values] }))"
-                           Suggestions="@TagSuggestions" Validator="@ValidateTag" Comparer="@StringComparer.OrdinalIgnoreCase" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-tags" />
-        </MudItem>
     </MudGrid>
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+        <MudText Typo="Typo.body2" Class="mr-2">Tags a member must all carry</MudText>
+        @foreach (var tag in MemberTags.All)
+        {
+            <MudCheckBox T="bool" Label="@tag" Value="@HasTag(tag)" Color="Color.Primary" Dense="true"
+                         ValueChanged="@((bool isChecked) => ToggleTagAsync(tag, isChecked))" data-testid="@($"rule-tag-{tag}")" />
+        }
+        @foreach (var tag in _rule.Tags.Where(tag => !IsKnownTag(tag)))
+        {
+            <StatusChip Text="@tag" Error="Unknown tag"
+                        OnRemove="@(() => ToggleTagAsync(tag, false))" TestId="rule-tag-unknown" />
+        }
+    </MudStack>
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
         <MudText Typo="Typo.body2" Class="mr-2">Actions</MudText>
         @foreach (var action in AuthorizationActions.All)
@@ -51,16 +59,9 @@
 </MudPaper>
 
 @code {
-    private const string SeveralPathsHint =
-        "Looks like several paths separated by a comma, which is part of a path here; add each path on its own.";
-
-    // Boxed once rather than on each render.
-    private static readonly IReadOnlyList<string> TagSuggestions = MemberTags.All;
-
     private PermissionRule _rule = null!;
     private ChipListInput? _paths;
     private ChipListInput? _types;
-    private ChipListInput? _tags;
     private bool _reportedInvalidText;
 
     [Parameter, EditorRequired]
@@ -96,7 +97,7 @@
     /// neither added nor dropped.
     /// </summary>
     internal bool HasInvalidText =>
-        _paths?.HasInvalidText == true || _types?.HasInvalidText == true || _tags?.HasInvalidText == true;
+        _paths?.HasInvalidText == true || _types?.HasInvalidText == true;
 
     private bool AppliesToEveryMember =>
         (_rule.Paths.IsEmpty || _rule.Paths.Any(path => RulePaths.MatchesEveryMember(path, AuthorizationService.PathProvider))) &&
@@ -107,7 +108,7 @@
     /// </summary>
     internal async Task CommitTextAsync()
     {
-        foreach (var input in new[] { _paths, _types, _tags }.OfType<ChipListInput>())
+        foreach (var input in new[] { _paths, _types }.OfType<ChipListInput>())
         {
             await input.CommitTextAsync();
         }
@@ -115,57 +116,32 @@
 
     protected override void OnParametersSet() => _rule = Rule;
 
-    // Tags compare ignoring case; no member carries another tag, so a rule naming one would never match.
-    private static string? ValidateTag(string tag)
+    private static bool IsKnownTag(string tag) => MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    // A rule naming a generic type or a type without its namespace fails to compile, and no type name has whitespace
+    // or a comma.
+    private static string? ValidateTypeName(string name)
     {
-        if (HasWhiteSpace(tag))
+        if (name.Any(character => char.IsWhiteSpace(character) || character == ','))
         {
-            return "A tag contains no whitespace.";
+            return "A type name contains no whitespace or comma; add each type on its own.";
         }
 
-        return MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase) ? null : $"Unknown tag; use one of {string.Join(", ", MemberTags.All)}.";
+        if (name.AsSpan().IndexOfAny("`<>[]") >= 0)
+        {
+            return "Generic types cannot be selected by type; use paths or tags.";
+        }
+
+        return name.Contains('.') ? null : "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.";
     }
 
-    // No type name has whitespace, so a rule naming one would never match.
-    private static string? ValidateTypeName(string name) => HasWhiteSpace(name) ? "A type name contains no whitespace." : null;
-
-    private static bool HasWhiteSpace(string text) => text.Any(char.IsWhiteSpace);
-
-    // Only a warning, as a rule may name a type that is not loaded yet, or a full name, whose simple name is checked.
-    private string? WarnTypeName(string name)
-    {
-        var simpleName = name[(name.LastIndexOf('.') + 1)..];
-        return TypeNames.Contains(simpleName, StringComparer.Ordinal)
+    // Only a warning, as a rule may name a type of a plugin that is not loaded yet.
+    private string? WarnTypeName(string name) =>
+        TypeNames.Contains(name, StringComparer.Ordinal)
             ? null
             : "No known subject type or interface has this name; check its spelling and case.";
-    }
-
-    // Pasted paths with a space after the comma give a segment with trailing whitespace, whose error alone would not say why.
-    private string? ValidatePath(string pattern)
-    {
-        var error = AuthorizationService.ValidatePathPattern(pattern);
-        return error is not null && LooksLikeSeveralPaths(pattern) ? $"{error} {SeveralPathsHint}" : error;
-    }
-
-    private string? WarnPath(string pattern) =>
-        LooksLikeSeveralPaths(pattern) ? SeveralPathsHint : AuthorizationService.GetPathPatternWarning(pattern);
-
-    // A comma followed, directly or after a space, by the separator, as in pasted absolute paths, or by a wildcard, as in
-    // **/TurnOn, **/TurnOff, rather starts another path than continues a name.
-    private bool LooksLikeSeveralPaths(string pattern)
-    {
-        var separator = AuthorizationService.PathProvider.PathSeparator;
-        for (var comma = pattern.IndexOf(','); comma >= 0; comma = pattern.IndexOf(',', comma + 1))
-        {
-            var next = comma + 1 < pattern.Length && pattern[comma + 1] == ' ' ? comma + 2 : comma + 1;
-            if (next < pattern.Length && (pattern[next] == separator || pattern[next] == '*'))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     // The warnings of the paths of a deny rule that match one member holding subjects and leave what is below it
     // allowed, or null.
@@ -198,6 +174,13 @@
 
     private Task ToggleActionAsync(PermissionAction action, bool isChecked) =>
         ChangeAsync(_rule with { Actions = isChecked ? _rule.Actions.Add(action) : _rule.Actions.Remove(action) });
+
+    // Tags compare ignoring case, so a checked tag replaces every spelling of it.
+    private Task ToggleTagAsync(string tag, bool isChecked)
+    {
+        var tags = _rule.Tags.Where(existing => !string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase));
+        return ChangeAsync(_rule with { Tags = isChecked ? [.. tags, tag] : [.. tags] });
+    }
 
     // Subjects and every member a rule can match can be picked; the pattern goes into the field to be edited first.
     private async Task<string?> PickPathAsync()

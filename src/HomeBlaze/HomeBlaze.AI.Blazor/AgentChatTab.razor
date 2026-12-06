@@ -1,8 +1,7 @@
-@using HomeBlaze.Authorization.Abstractions
 @using Microsoft.JSInterop
+@inherits PermissionsComponentBase
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
-@inject IUserPermissions Permissions
 
 <div class="d-flex flex-column mud-height-full">
     @* The script keeps this scrolled to the newest entry while the reader is at the bottom, and shows it once it is
@@ -62,11 +61,9 @@
     [Parameter]
     public int TimeZoneVersion { get; set; }
 
-    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
-
     protected override void OnParametersSet() => _refusal = AgentChatAccess.GetRefusal(Permissions, Agent);
 
-    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
     {
         if (!_isDisposed)
         {
@@ -263,8 +260,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        Dispose();
         _isDisposed = true;
-        Permissions.Changed -= OnPermissionsChanged;
         var enterListener = _enterListener;
         var bottomFollower = _bottomFollower;
         var module = _module;

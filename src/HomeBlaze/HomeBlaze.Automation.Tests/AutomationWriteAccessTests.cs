@@ -55,23 +55,11 @@ public sealed class AutomationWriteAccessTests : IDisposable
         var writableOfRule = ConfigurationMembers(rule).Where(property => policy.CanWrite(property)).Select(property => property.Name).ToArray();
 
         // Assert
+        Assert.Superset(
+            new HashSet<string> { nameof(Automation.Roles), nameof(Automation.Name), nameof(Automation.InitialState), nameof(AutomationRule.Actions), nameof(AutomationRule.InState) },
+            ConfigurationMembers(_automation).Concat(ConfigurationMembers(rule)).Select(member => member.Name).ToHashSet());
         Assert.Empty(writableOfAutomation);
         Assert.Empty(writableOfRule);
-    }
-
-    [Fact]
-    public void WhenTheConfigurationMembersAreEnumerated_ThenTheOnesOfAutomationsAreFound()
-    {
-        // Act
-        var automationMembers = ConfigurationMembers(_automation).Select(property => property.Name).ToArray();
-        var ruleMembers = ConfigurationMembers(_automation.Rules["retract"]).Select(property => property.Name).ToArray();
-
-        // Assert
-        Assert.Contains(nameof(Automation.Roles), automationMembers);
-        Assert.Contains(nameof(Automation.Name), automationMembers);
-        Assert.Contains(nameof(Automation.InitialState), automationMembers);
-        Assert.Contains(nameof(AutomationRule.Actions), ruleMembers);
-        Assert.Contains(nameof(AutomationRule.InState), ruleMembers);
     }
 
     [Fact]
@@ -87,6 +75,18 @@ public sealed class AutomationWriteAccessTests : IDisposable
         // Assert
         Assert.True(canReset);
         Assert.False(canWriteRoles);
+        Assert.True(policy.IsVisible(_automation.TryGetRegisteredSubject()!));
+        Assert.True(policy.CanRead(_automation.TryGetRegisteredProperty(nameof(Automation.CurrentState))!));
+    }
+
+    [Fact]
+    public void WhenAnAutomationNamesARole_ThenItIsFoundAsAPrincipalNamingIt()
+    {
+        // Act
+        var principals = _service.GetPrincipalsNaming(BuiltInRoles.OperatorName);
+
+        // Assert
+        Assert.Same(_automation, Assert.Single(principals));
     }
 
     private static IEnumerable<RegisteredSubjectProperty> ConfigurationMembers(IInterceptorSubject subject) =>

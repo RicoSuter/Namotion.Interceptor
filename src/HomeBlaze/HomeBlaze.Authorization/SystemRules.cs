@@ -8,9 +8,6 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public static class SystemRules
 {
-    // The full name of the agent type, named here because this project does not reference it.
-    private const string LlmAgentTypeName = "HomeBlaze.AI.Agents.LlmAgent";
-
     private static readonly PermissionRule ConfigurationWrites =
         new() { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] };
 
@@ -30,8 +27,9 @@ public static class SystemRules
         ConfigurationWrites,
         AdministrationExecutes,
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
+        new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Actions = [AuthorizationActions.Administer] },
-        new PermissionRule { Types = [LlmAgentTypeName], Actions = AuthorizationActions.All },
+        new PermissionRule { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All },
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!], Actions = AuthorizationActions.All }
     ];
 
@@ -51,10 +49,10 @@ public static class SystemRules
     /// <summary>
     /// Gets the deny rules compiled into every policy of <paramref name="kind"/>, whatever the roles allow. Every kind:
     /// secrets are never read nor their history, configuration is never written and administration operations never
-    /// executed. Agents and MCP clients additionally never write secrets, execute operations that require confirmation,
-    /// administer, or touch agents, the authorization, roles and users. People never write or execute on the
-    /// authorization and roles and never touch users through these actions; visitors who are not signed in also never
-    /// administer.
+    /// executed. Agents, automations and MCP clients additionally never write secrets, execute operations that require
+    /// confirmation or a user interface, administer, or touch agents (see <see cref="IAgentPrincipal"/>), the
+    /// authorization, roles and users. People never write or execute on the authorization and roles and never touch
+    /// users through these actions; visitors who are not signed in also never administer.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {

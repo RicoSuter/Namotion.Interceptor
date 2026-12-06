@@ -1,35 +1,27 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>The limits a property declares, which the viewer may not read while they may read and write the property.</summary>
-public sealed class HiddenLimitAccessTests : BunitContext, IAsyncLifetime
+public sealed class HiddenLimitAccessTests : WidgetAccessTestBase
 {
-    private const string DeniedTooltip = "Your roles do not allow this.";
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly WidgetTestGraph _graph;
     private int _limitReads;
 
     public HiddenLimitAccessTests()
     {
         _graph = WidgetTestGraph.Create(this, "Text");
-        Services.AddSingleton<IUserPermissions>(_permissions);
         _graph.Device.Speed = 500;
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         await _graph.DisposeAsync();
     }
 
@@ -118,7 +110,7 @@ public sealed class HiddenLimitAccessTests : BunitContext, IAsyncLifetime
         // Assert
         var slider = rendered.FindComponent<MudSlider<double>>();
         Assert.True(slider.Instance.Disabled);
-        Assert.Single(rendered.FindAll($"[title='{DeniedTooltip}']"));
+        Assert.Single(rendered.FindAll($"[title='{AccessDeniedTexts.Tooltip}']"));
         Assert.Equal(hiddenLimit == KnownAttributes.Minimum ? (0, 80) : (20, 100), (slider.Instance.Min, slider.Instance.Max));
         Assert.Equal(0.4, _graph.Device.Level);
     }
@@ -149,7 +141,7 @@ public sealed class HiddenLimitAccessTests : BunitContext, IAsyncLifetime
         // Arrange: a slider finds out that the limit is hidden, a control still writes inside the limit it was rendered with.
         var limit = AddLimit(nameof(AccessTestDevice.Level), KnownAttributes.Maximum, 0.8, isReadable: true);
         var rendered = Render(widgetType, nameof(AccessTestDevice.Level));
-        _permissions.CannotRead.Add(limit);
+        Permissions.CannotRead.Add(limit);
 
         // Act
         await ReleaseAsync(rendered, 100);
@@ -175,7 +167,7 @@ public sealed class HiddenLimitAccessTests : BunitContext, IAsyncLifetime
         _limitReads = 0;
         if (!isReadable)
         {
-            _permissions.CannotRead.Add(limit);
+            Permissions.CannotRead.Add(limit);
         }
 
         return limit;

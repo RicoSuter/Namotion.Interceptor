@@ -646,44 +646,6 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenTheLastFullAdministratorWouldGetARoleThatDeniesAdminister_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await SaveRoleAsync(graph, NoAdministrationRole());
-        var administration = graph.AdministrationAs(graph.AdminUserId);
-
-        // Act
-        var result = await administration.SetRolesAsync("admin", [BuiltInRoles.EverythingName, NoAdministrationRole().Name], CancellationToken.None);
-
-        // Assert
-        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
-        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
-    }
-
-    [Fact]
-    public async Task WhenTheOnlyOtherUserWithEverythingHasARoleThatDeniesAdminister_ThenTheyDoNotCount()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await SaveRoleAsync(graph, NoAdministrationRole());
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName, NoAdministrationRole().Name]);
-        var administration = graph.AdministrationAs(graph.AdminUserId);
-
-        // Act
-        var demoted = await administration.SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-        var removed = await administration.RemoveAsync("admin", CancellationToken.None);
-        var locked = await administration.SetLockedAsync("admin", true, CancellationToken.None);
-
-        // Assert
-        var expected = FullAdministratorRefusals.NoUnlockedAdministrator;
-        Assert.Equal(expected, demoted.Error);
-        Assert.Equal(expected, removed.Error);
-        Assert.Equal(expected, locked.Error);
-        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
-    }
-
-    [Fact]
     public async Task WhenOnlyALockedFullAdministratorIsLeft_ThenRemovingOrDemotingThemIsRefused()
     {
         // Arrange

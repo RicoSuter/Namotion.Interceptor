@@ -16,7 +16,7 @@ namespace HomeBlaze.Authorization;
 /// <c>Files/Authorization.json</c>. Only one may exist; with several, none is used.
 /// </summary>
 [Category("System")]
-[Description("Roles and users that grant people, agents and MCP clients access to the subjects")]
+[Description("Roles and users that grant people, agents, automations and MCP clients access to the subjects")]
 [DisplayName("Authorization")]
 [SubjectIcon("AdminPanelSettings")]
 [SingleInstance]

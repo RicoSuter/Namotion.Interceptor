@@ -2,15 +2,13 @@
 @using HomeBlaze.Components.Operations
 @using HomeBlaze.Services
 @using HomeBlaze.Components.Abstractions.Access
-@using HomeBlaze.Authorization.Abstractions
 @using Namotion.Interceptor.Registry
 @attribute [SubjectComponent(SubjectComponentType.Page, typeof(LlmAgent))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
-@implements IDisposable
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
 @inject IServiceProvider ServiceProvider
-@inject IUserPermissions Permissions
 
 @if (Agent is { } agent)
 {
@@ -123,11 +121,9 @@
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         TimeZone.Changed += OnTimeZoneChanged;
-        Permissions.Changed += OnPermissionsChanged;
     }
-
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override void OnParametersSet()
     {
@@ -240,16 +236,20 @@
         _ => Color.Default
     };
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        TimeZone.Changed -= OnTimeZoneChanged;
-        Permissions.Changed -= OnPermissionsChanged;
-        _lifetime.Cancel();
-        _lifetime.Dispose();
-        if (_subscribed is not null)
+        if (disposing)
         {
-            _subscribed.StateChanged -= OnStateChanged;
-            _subscribed = null;
+            TimeZone.Changed -= OnTimeZoneChanged;
+            _lifetime.Cancel();
+            _lifetime.Dispose();
+            if (_subscribed is not null)
+            {
+                _subscribed.StateChanged -= OnStateChanged;
+                _subscribed = null;
+            }
         }
+
+        base.Dispose(disposing);
     }
 }

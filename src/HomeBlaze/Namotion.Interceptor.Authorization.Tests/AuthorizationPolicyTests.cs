@@ -98,7 +98,7 @@ public class AuthorizationPolicyTests
         // Arrange
         var home = Create();
         var reader = Role("Reader", allow: [Rule(Read, tags: ["state"])]);
-        var writer = Role("Writer", allow: [Rule(Write, types: ["ILight"])]);
+        var writer = Role("Writer", allow: [Rule(Write, types: [typeof(ILight).FullName!])]);
         var policy = Compile([reader, writer], ["Reader", "Writer"], systemDeny: []);
         var brightness = Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.Brightness));
 
@@ -128,9 +128,22 @@ public class AuthorizationPolicyTests
         Assert.False(canReadLightIsOn);
     }
 
+    [Fact]
+    public void WhenADenyNamesANestedTypeByItsFullName_ThenItsSubjectsAreDenied()
+    {
+        // Arrange
+        var nested = new Outer.Nested(CreateContext());
+        var policy = Compile(nested, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, types: [typeof(Outer.Nested).FullName!])]));
+
+        // Act
+        var canWriteIsOn = policy.CanWrite(Member(nested, nameof(Outer.Nested.IsOn)));
+
+        // Assert
+        Assert.Equal("Namotion.Interceptor.Authorization.Tests.Models.Outer+Nested", typeof(Outer.Nested).FullName);
+        Assert.False(canWriteIsOn);
+    }
+
     [Theory]
-    [InlineData("ILight")]
-    [InlineData("Light")]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.ILight")]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.Light")]
     public void WhenTypeIsNamed_ThenSubjectsAssignableToItMatch(string typeName)
@@ -206,17 +219,20 @@ public class AuthorizationPolicyTests
         Assert.Equal("A rule of role 'Reader' has no actions.", exception.Message);
     }
 
-    [Fact]
-    public void WhenRuleHasAnEmptySelectorValue_ThenCompileThrows()
+    [Theory]
+    [InlineData("tag")]
+    [InlineData("path")]
+    public void WhenRuleHasAnEmptySelectorValue_ThenCompileThrows(string kind)
     {
         // Arrange
-        var role = Role("Reader", allow: [Rule(Read, tags: [" "])]);
+        var rule = kind == "tag" ? Rule(Read, tags: [" "]) : Rule(Read, paths: [" "]);
+        var role = Role("Reader", allow: [rule]);
 
         // Act
         var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
 
         // Assert
-        Assert.Equal("A rule of role 'Reader' has an empty tag.", exception.Message);
+        Assert.Equal($"A rule of role 'Reader' has an empty {kind}.", exception.Message);
     }
 
     [Fact]
@@ -353,6 +369,26 @@ public class AuthorizationPolicyTests
 
         // Assert
         Assert.True(canRead);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void WhenAMemberBelowASubjectWithTwoParentsIsEvaluatedAgain_ThenNothingIsAllocated()
+    {
+        // Arrange: the kitchen is held by Home.Rooms and by the bedroom's Neighbor, and the deny with paths needs the
+        // paths of both, so the search for several parents runs.
+        var home = CreateWithNeighborFirst();
+        var member = Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.IsOn));
+        var policy = Compile(home, Role("Writer", allow: [Rule(Write)], deny: [Rule(Write, paths: ["Rooms[Garage]/**"])]));
+        Assert.True(policy.CanWrite(member));
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var canWrite = policy.CanWrite(member);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.True(canWrite);
         Assert.Equal(0, allocated);
     }
 

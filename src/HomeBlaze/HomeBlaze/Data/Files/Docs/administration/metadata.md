@@ -228,9 +228,9 @@ Agents read metadata with the MCP tools. `browse` and `search` show the metadata
 
 | Method | On | Description |
 |--------|----|-------------|
-| `SetMetadata` | A storage, such as the root `/` | Merges `values`, a JSON object, into the metadata of the subject at `path`, or of its property `property`. A key with a value is set, replacing a nested value as a whole, a key with `null` is removed, and every other key stays. The caller needs `write` on the metadata member; a subject they are not shown, or a property they may not read, is refused as a missing one |
+| `SetMetadata` | A storage, such as the root `/` | Merges `values`, a JSON object, into the metadata of the subject at `path`, or of its property `property`. A key with a value is set, replacing a nested value as a whole, a key with `null` is removed, and every other key stays. The caller needs `write` on the metadata member; a subject that is not visible to them, or a property they may not read, is refused as a missing one |
 | `GetOrder` | A folder or a storage | Returns the names of the children the caller may see in the order they are shown. Through the MCP tools, it leaves out the children they do not list, and so do the `order` in the metadata of the folder and its property `ChildOrder` as the tools and page expressions show them |
-| `SetOrder` | A folder or a storage | Puts the given `names` first, in that order, then the other children in the order they are shown. The caller needs `write` on the metadata member of the folder. A name that is not a child the caller is shown, or that is given twice, is refused |
+| `SetOrder` | A folder or a storage | The named children come first, in the given order, then the other children you can see, in the order they are shown; children you cannot see keep their places. The caller needs `write` on the metadata member of the folder. A name that is not a child visible to the caller, or that is given twice, is refused |
 | `SearchMetadata` | A storage | Returns the subjects and properties whose metadata matches every filter that is given, see below |
 
 `path` is the path of a subject relative to the storage, as `browse` shows it, such as `Devices/Shelly/Channels[0]`. It is empty for the storage itself, and a leading `/` is ignored. An example of `values`:

@@ -27,6 +27,9 @@ public partial class TagTestSubject
 
     public partial string? Plain { get; set; }
 
+    [State]
+    public partial string? Content { get; set; }
+
     [Derived]
     public string? Title => Host;
 
@@ -43,6 +46,8 @@ public partial class TagTestSubject
     public Task ConfigureAsync() => Task.CompletedTask;
 
     [Operation]
-    [PageText]
     public Task RewriteAsync(string text) => Task.CompletedTask;
+
+    [Operation(RequiresUserInterface = true)]
+    public Task PairAsync() => Task.CompletedTask;
 }

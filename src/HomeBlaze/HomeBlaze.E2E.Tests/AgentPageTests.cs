@@ -6,6 +6,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.ClaudeCli;
 using HomeBlaze.AI.OpenAi;
 using HomeBlaze.AI.ClaudeCli.Tests;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
@@ -721,7 +722,7 @@ public class AgentPageTests
         var firstDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
         var secondDirectory = Directory.CreateTempSubdirectory("e2e-fake-claude").FullName;
         var (page, resolver, firstAgent) = await OpenSeededAgentPageAsync(AgentPath);
-        var secondAgent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + ResultAgentPath, PathStyle.Canonical));
+        var secondAgent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + ResultAgentPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         var firstOriginalCliPath = GetCliProvider(firstAgent).CliPath;
         var secondOriginalCliPath = GetCliProvider(secondAgent).CliPath;
         try
@@ -780,7 +781,7 @@ public class AgentPageTests
         // the timeline stays hidden until the first interactive render.
         await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         var table = page.GetByTestId("agent-memory");
 
         try
@@ -918,7 +919,7 @@ public class AgentPageTests
             new Regex("Idle|Unavailable|Error"), new() { Timeout = PageLoadTimeout });
 
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical));
+        var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + agentPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         return (page, resolver, agent);
     }
 
@@ -1037,7 +1038,7 @@ public class AgentPageTests
             await Assertions.Expect(page.GetByTestId("agent-timeline")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
 
             var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
-            var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical));
+            var agent = Assert.IsType<LlmAgent>(resolver.ResolveSubject("/" + AgentPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
             var originalCliPath = GetCliProvider(agent).CliPath;
             GetCliProvider(agent).CliPath = scriptPath;
             try

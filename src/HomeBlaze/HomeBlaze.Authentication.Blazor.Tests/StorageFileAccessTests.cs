@@ -127,10 +127,6 @@ public class StorageFileAccessTests
             Assert.True(saved.Succeeded, saved.Error);
         }
 
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, roles, CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
-        return browser;
+        return await host.AddSignedInPersonAsync("kid", [.. roles]);
     }
 }

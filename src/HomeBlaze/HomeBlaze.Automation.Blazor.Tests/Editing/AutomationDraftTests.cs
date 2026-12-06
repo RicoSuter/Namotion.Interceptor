@@ -1,10 +1,12 @@
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry;
@@ -59,8 +61,8 @@ public class AutomationDraftTests
 
         // Act
         var draft = AutomationDraft.From(automation);
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
-        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
+        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent, FixedPermissions.DenyAll);
         var inputErrors = draft.Rules[0].Actions.SelectMany(action => ActionInputs.Check(action.Value, automation, "k1", expressions)).ToList();
         draft.ApplyTo(automation);
 
@@ -87,7 +89,7 @@ public class AutomationDraftTests
         // Assert
         Assert.Equal("Rule 3", third.Name);
         Assert.Equal("Rule 5", added.Name);
-        Assert.DoesNotContain(draft.Validate(UnrestrictedPermissions.Instance), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
+        Assert.DoesNotContain(draft.Validate(FixedPermissions.Unrestricted), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,19 +210,33 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Contains(errors, error => error.RuleKey is null && error.Message ==
-            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.");
+        Assert.Contains(errors, error => error.RuleKey is null && error.Message.StartsWith(
+            "The actions that call operations or write properties are refused: the roles of the automation cannot be used", StringComparison.Ordinal));
     }
 
     [Fact]
     public void WhenAResolvedTargetIsWhatAnAutomationNeverWrites_ThenTheRuleHasTheSameErrorAsTheRuntime()
     {
         // Arrange
-        var automation = TestAutomations.Create();
-        ((IInterceptorSubject)automation).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry().WithParents());
+        // The root of the graph of its own authorization service, so that its roles show it and the refusal is not that
+        // of a hidden target.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents();
+        Automation? root = null;
+        using var authorization = new AuthorizationService(context, () => root);
+        var automation = new Automation(
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
+            TimeProvider.System,
+            authorization,
+            new ServiceCollection().BuildServiceProvider(),
+            NullLogger<Automation>.Instance)
+        {
+            Roles = [BuiltInRoles.EverythingName]
+        };
+        root = automation;
+        ((IInterceptorSubject)automation).Context.AddFallbackContext(context);
         automation.Rules = new Dictionary<string, AutomationRule>
         {
             ["rule"] = Rule("Rule", null, new SetPropertyAction { Id = "set-1", PropertyPath = "./Status", Value = "x" })
@@ -228,7 +244,7 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey == "rule" && error.Message == "action 'set-1': ./Status is read-only");
@@ -258,10 +274,10 @@ public class AutomationDraftTests
         var rule = draft.AddRule();
 
         // Act
-        var incomplete = draft.Validate(UnrestrictedPermissions.Instance);
+        var incomplete = draft.Validate(FixedPermissions.Unrestricted);
         rule.Triggers[0].Value = new PropertyTrigger { Expression = "/Laundry/Plug/Power < 5" };
         rule.AddChangeState("Idle");
-        var complete = draft.Validate(UnrestrictedPermissions.Instance);
+        var complete = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains(incomplete, error => error.RuleKey == rule.Key && error.Message == "it has no action");
@@ -443,9 +459,9 @@ public class AutomationDraftTests
         var item = rule.Actions[^1];
 
         // Act
-        var withoutPath = draft.Validate(UnrestrictedPermissions.Instance);
+        var withoutPath = draft.Validate(FixedPermissions.Unrestricted);
         item.Value = new SetPropertyAction { Id = item.Value.Id, PropertyPath = "/Demo/Motor/TargetSpeed" };
-        var withPath = draft.Validate(UnrestrictedPermissions.Instance);
+        var withPath = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.DoesNotContain(withoutPath, error => error.Message.Contains("Required"));

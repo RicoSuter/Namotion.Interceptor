@@ -1,5 +1,4 @@
 @using System.Collections.Immutable
-@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions.Pages
 @using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.Options
@@ -7,10 +6,9 @@
 @inject NavigationItemResolver NavigationResolver
 @inject NavigationManager NavigationManager
 @inject ILogger<AppBarItems> Logger
-@inject IUserPermissions Permissions
 @inject IOptions<HomeBlazeHostOptions> HostOptions
 
-@implements IDisposable
+@inherits PermissionsComponentBase
 
 @{
     var items = GetItems();
@@ -52,15 +50,15 @@
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         // Refreshed as NavMenu is, so that a change of the tree or of metadata shows, and rendered only on a change.
         _refreshTimer = new Timer(_ => InvokeAsync(RefreshItems),
             null, RefreshInterval, RefreshInterval);
 
         NavigationManager.LocationChanged += OnLocationChanged;
-        Permissions.Changed += OnPermissionsChanged;
     }
 
-    private void OnPermissionsChanged() => _ = InvokeAsync(RefreshItems);
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(RefreshItems);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -105,10 +103,14 @@
                         Color="@(IsActive(item) ? Color.Primary : Color.Inherit)"
                         title="@item.Title"/>;
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _refreshTimer?.Dispose();
-        NavigationManager.LocationChanged -= OnLocationChanged;
-        Permissions.Changed -= OnPermissionsChanged;
+        if (disposing)
+        {
+            _refreshTimer?.Dispose();
+            NavigationManager.LocationChanged -= OnLocationChanged;
+        }
+
+        base.Dispose(disposing);
     }
 }

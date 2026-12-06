@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -99,7 +98,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         services.AddSingleton(context);
         // Over the root of this graph, which has no RootManager to take it from.
         services.AddSingleton(serviceProvider => new AuthorizationService(
-            context, new RulePathProvider(), () => root, serviceProvider.GetService<ILogger<AuthorizationService>>()));
+            context, () => root, serviceProvider.GetService<ILogger<AuthorizationService>>()));
         services.AddHomeBlazeAuthentication(configuration);
         services.AddHomeBlazeWebAuthentication();
         var provider = services.BuildServiceProvider();
@@ -237,14 +236,14 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         }
 
         _currentUser = new CurrentUser(
-            _authenticationState, UserStore, _services.GetRequiredService<IOptions<IdentityOptions>>(), _services.GetRequiredService<ILogger<CurrentUser>>());
+            _authenticationState, UserStore, _services.GetRequiredService<ILogger<CurrentUser>>());
         Permissions = new PolicyUserPermissions(AuthorizationService, _currentUser, _services.GetRequiredService<ILogger<PolicyUserPermissions>>());
     }
 
     /// <summary>Creates the principal of the test user, as a request that the user signed in with authenticates it.</summary>
     public ClaimsPrincipal CreateTestUserPrincipal() =>
         new(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, UserStore.GetUserId(TestUserName)!), new Claim(ClaimTypes.Name, TestUserName)],
+            [new Claim(HomeBlazeClaimTypes.UserId, UserStore.GetUserId(TestUserName)!), new Claim(ClaimTypes.Name, TestUserName)],
             authenticationType: "Test"));
 
     /// <summary>The authentication state of a circuit, which a test sets; not signed in until then.</summary>

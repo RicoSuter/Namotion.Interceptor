@@ -14,7 +14,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
     public HueBridgeEditComponentTests()
     {
         Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(UnrestrictedPermissions.Instance);
+        Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

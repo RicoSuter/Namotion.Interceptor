@@ -20,7 +20,7 @@
                 {
                     <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">No internet</MudChip>
                 }
-                @if (Permissions.CanReadShown(client, nameof(FritzBoxClient.IsPresent)))
+                @if (Permissions.CanRead(client, nameof(FritzBoxClient.IsPresent)))
                 {
                     var isPresent = Permissions.Read(client, static client => client.IsPresent, null) == true;
                     <MudChip T="string"

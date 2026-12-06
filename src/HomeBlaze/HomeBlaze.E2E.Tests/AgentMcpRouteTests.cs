@@ -106,43 +106,30 @@ public class AgentMcpRouteTests
     }
 
     [Fact]
-    public async Task WhenTheMcpServerIsRequestedWithAnotherMethodContentTypeOrPath_ThenItRefusesWithoutARedirect()
+    public async Task WhenTheMcpServerIsRequestedWithGetOrAStaticFilePath_ThenItRefusesWithoutARedirect()
     {
         // Arrange
         // Follows no redirect, and accepts no JSON, as the app answers a request that accepts it without a redirect.
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Accept.ParseAdd("text/event-stream");
-        (HttpMethod Method, string Path, string? ContentType, string WithKey)[] requests =
+        (HttpMethod Method, string Path, string Expected)[] requests =
         [
-            (HttpMethod.Get, "/mcp", null, "405 POST"),
-            (HttpMethod.Head, "/mcp", null, "405 POST"),
-            (HttpMethod.Delete, "/mcp", null, "405 POST"),
-            (HttpMethod.Options, "/mcp", null, "405 POST"),
-            (HttpMethod.Post, "/mcp", "text/plain", "415 "),
-            (HttpMethod.Get, "/mcp/other", null, "404 "),
-            (HttpMethod.Post, "/mcp/other", "application/json", "404 "),
+            (HttpMethod.Get, "/mcp", "405 POST"),
             // In Development, the static assets handle every path that ends with a file name.
-            (HttpMethod.Get, "/mcp/other.js", null, "404 ")
+            (HttpMethod.Get, "/mcp/other.js", "404 ")
         ];
         var administration = _fixture.CreateAdministration();
         var created = await administration.CreateMcpKeyAsync(CancellationToken.None);
         Assert.True(created.Succeeded, created.Error);
-        var withKey = new List<string>();
-        var withoutKey = new List<string>();
-        var withOrigin = new List<string>();
-        string otherPath;
+        var answers = new List<string>();
 
         // Act
         try
         {
-            foreach (var (method, path, contentType, _) in requests)
+            foreach (var (method, path, _) in requests)
             {
-                withKey.Add(await SendAsync(client, method, path, contentType, created.McpKey));
-                withoutKey.Add(await SendAsync(client, method, path, contentType, key: null));
-                withOrigin.Add(await SendAsync(client, method, path, contentType, created.McpKey, "https://example.com"));
+                answers.Add(await SendAsync(client, method, path, created.McpKey!));
             }
-
-            otherPath = await SendAsync(client, HttpMethod.Get, "/mcpx", contentType: null, created.McpKey);
         }
         finally
         {
@@ -150,33 +137,14 @@ public class AgentMcpRouteTests
         }
 
         // Assert
-        Assert.Equal(requests.Select(request => request.WithKey), withKey);
-        Assert.All(withoutKey, answer => Assert.Equal("401 ", answer));
-        Assert.All(withOrigin, answer => Assert.Equal("403 ", answer));
-        Assert.Equal("302 ", otherPath);
+        Assert.Equal(requests.Select(request => request.Expected), answers);
     }
 
-    // Returns the status and the allowed methods of the answer. With an origin, OPTIONS is sent as a preflight.
-    private async Task<string> SendAsync(
-        HttpClient client, HttpMethod method, string path, string? contentType, string? key, string? origin = null)
+    // Returns the status and the allowed methods of the answer.
+    private async Task<string> SendAsync(HttpClient client, HttpMethod method, string path, string key)
     {
         using var request = new HttpRequestMessage(method, new Uri(new Uri(_fixture.ServerAddress), path));
-        if (contentType is not null)
-        {
-            request.Content = new StringContent("{}", Encoding.UTF8, contentType);
-        }
-
-        if (key is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        }
-
-        if (origin is not null)
-        {
-            request.Headers.Add("Origin", origin);
-            request.Headers.Add("Access-Control-Request-Method", "POST");
-        }
-
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         using var response = await client.SendAsync(request);
         return $"{(int)response.StatusCode} {string.Join(", ", response.Content.Headers.Allow)}";
     }

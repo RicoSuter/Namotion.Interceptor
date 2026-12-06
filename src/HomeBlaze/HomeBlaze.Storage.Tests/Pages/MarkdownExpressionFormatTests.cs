@@ -35,7 +35,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync("{{ meter/Power }}");
 
         // Act
-        var text = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var text = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("1.23 kW", text);
@@ -48,7 +48,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync("{{ meter/Power | display }}");
 
         // Act
-        var text = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var text = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("1.23 kW", text);
@@ -64,7 +64,7 @@ public class MarkdownExpressionFormatTests
         try
         {
             // Act
-            var text = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+            var text = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
             // Assert
             Assert.Equal("1234.5", text);
@@ -83,8 +83,8 @@ public class MarkdownExpressionFormatTests
         var rawPage = await AddPageAsync("{{ meter/Temperature | raw }}");
 
         // Act
-        var display = GetExpression(displayPage).GetText(null, UnrestrictedPermissions.Instance);
-        var raw = GetExpression(rawPage).GetText(null, UnrestrictedPermissions.Instance);
+        var display = GetExpression(displayPage).GetText(null, FixedPermissions.Unrestricted);
+        var raw = GetExpression(rawPage).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(string.Empty, display);
@@ -98,7 +98,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync("{{ nothing/Power }}");
 
         // Act
-        var text = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var text = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(string.Empty, text);
@@ -116,7 +116,7 @@ public class MarkdownExpressionFormatTests
         var scope = ReadPropertyRecorder.Start();
 
         // Act
-        expression.GetText(null, UnrestrictedPermissions.Instance);
+        expression.GetText(null, FixedPermissions.Unrestricted);
         var recorded = scope.GetPropertiesAndDispose();
 
         // Assert: this record is what makes the page render again when the value changes
@@ -175,7 +175,7 @@ public class MarkdownExpressionFormatTests
         var html = MarkdownPageFixture.Html(page.Children);
 
         // Assert
-        Assert.Equal("1234.5", expression.GetText(null, UnrestrictedPermissions.Instance));
+        Assert.Equal("1234.5", expression.GetText(null, FixedPermissions.Unrestricted));
         Assert.Contains("<table", html);
     }
 
@@ -186,7 +186,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync("A {{ meter/Power }} B {{ meter/Power | raw }} C {{ meter/Power | rounded }}");
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("A 1.23 kW B 1234.5 C {{ meter/Power | rounded }}", evaluated);
@@ -202,7 +202,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync(text);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.EndsWith(expected, evaluated!.TrimEnd());
@@ -220,7 +220,7 @@ public class MarkdownExpressionFormatTests
         var page = await AddPageAsync(text);
 
         // Act
-        var result = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var result = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, result);
@@ -236,7 +236,7 @@ public class MarkdownExpressionFormatTests
         var scope = ReadPropertyRecorder.Start();
 
         // Act
-        expression.GetText(null, UnrestrictedPermissions.Instance);
+        expression.GetText(null, FixedPermissions.Unrestricted);
         var recorded = scope.GetPropertiesAndDispose();
 
         // Assert: these records make the page render again when either value changes

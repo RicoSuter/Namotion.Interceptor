@@ -205,7 +205,7 @@ A request to a sleeping device waits for its next wake-up, at most 10 minutes, a
 
 ### Removed Devices
 
-The hub removes the device of a node that is hidden or left the network, and every device when the stick belongs to another network. This only happens while the hub reconnects. A removed device can no longer be used, as its node ID may name another node now: its requests, also those of its components, and saving its name or hidden flag fail with an error such as "Device 20 is no longer part of the hub.", and nothing is sent. An edit dialog that is still open for it disables **Set**; close it and open the dialog of the device that has the node ID now.
+The hub removes the device of a node that is hidden or left the network, and every device when the stick belongs to another network. This only happens while the hub reconnects. A removed device can no longer be used, as its node ID may name another node now: its requests, also those of its components, fail with an error such as "Device 20 is no longer part of the hub.", saving its name or hidden flag is refused as "Not allowed", and nothing is sent. An edit dialog that is still open for it disables **Set**; close it and open the dialog of the device that has the node ID now.
 
 ## Components
 

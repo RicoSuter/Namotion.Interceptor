@@ -25,7 +25,7 @@ public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBa
         // Arrange
         var service = CreateService("Alice", "Bob");
         var bob = service.Targets["Bob"];
-        Permissions.CannotShow.Add(bob);
+        Permissions.NotVisible.Add(bob);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -43,7 +43,7 @@ public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBa
     {
         // Arrange
         var service = CreateService("Alice", "Bob");
-        Permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.NotVisible.Add(service.Targets["Bob"]);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -60,7 +60,7 @@ public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBa
     {
         // Arrange
         var service = CreateService("Alice", "Bob", "Carol");
-        Permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.NotVisible.Add(service.Targets["Bob"]);
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
 
         // Act
@@ -78,7 +78,7 @@ public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBa
         var targets = service.Targets;
         var rendered = Render<PushoverServiceEditComponent>(parameters => parameters.Add(component => component.Subject, service));
         await rendered.InvokeAsync(() => rendered.FindAll("button").Last(button => button.TextContent.Contains("Remove")).Click());
-        Permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.NotVisible.Add(service.Targets["Bob"]);
 
         // Act
         var exception = await Record.ExceptionAsync(() => rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None)));

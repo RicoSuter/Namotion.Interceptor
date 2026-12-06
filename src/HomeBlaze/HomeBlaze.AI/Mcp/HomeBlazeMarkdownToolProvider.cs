@@ -20,6 +20,12 @@ public class HomeBlazeMarkdownToolProvider : IMcpToolProvider
     /// <summary>The name of the tool that replaces the whole source of a Markdown file.</summary>
     public const string WriteMarkdownToolName = "write_markdown";
 
+    /// <summary>The registered name of the operation of a Markdown file that edit_markdown calls.</summary>
+    internal const string ReplaceTextMethodName = "ReplaceText";
+
+    /// <summary>The registered name of the operation of a Markdown file that write_markdown calls.</summary>
+    internal const string ReplaceContentMethodName = "ReplaceContent";
+
     /// <summary>The names of the tools, all of which change pages and documents.</summary>
     public static IReadOnlyList<string> ToolNames { get; } = [EditMarkdownToolName, WriteMarkdownToolName];
 
@@ -53,7 +59,7 @@ public class HomeBlazeMarkdownToolProvider : IMcpToolProvider
             ("old_text", "The exact passage of the Markdown source to replace; must occur exactly once"),
             ("new_text", "The text that replaces the passage")),
         "path",
-        "ReplaceText",
+        ReplaceTextMethodName,
         [("old_text", "oldText"), ("new_text", "newText")],
         GetMarkdownFileError);
 
@@ -64,7 +70,7 @@ public class HomeBlazeMarkdownToolProvider : IMcpToolProvider
             ("path", "Path of the Markdown file"),
             ("content", "The new Markdown source of the whole file")),
         "path",
-        "ReplaceContent",
+        ReplaceContentMethodName,
         [("content", "content")],
         GetMarkdownFileError);
 

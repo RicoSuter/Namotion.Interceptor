@@ -28,7 +28,9 @@
 
   <ItemGroup>
     <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
+    <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
     <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
+    <Compile Include="..\HomeBlaze.Components.Tests\Models\EditTestSubjects.cs" Link="Models\EditTestSubjects.cs" />
   </ItemGroup>
 
 </Project>

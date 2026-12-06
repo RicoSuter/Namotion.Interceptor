@@ -17,6 +17,7 @@
 @using HomeBlaze.Storage.Metadata
 @using Microsoft.Extensions.Logging
 
+@inherits PermissionsComponentBase
 @implements IAsyncDisposable
 
 @inject IDialogService DialogService
@@ -27,7 +28,6 @@
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
 @inject ILogger<SubjectPropertyPanel> Logger
-@inject IUserPermissions Permissions
 
 @if (Subject != null)
 {
@@ -559,16 +559,9 @@
     // The store of the shown subject, set at the start of each render, before the header and the rows read it.
     private IMetadataStore? _metadataStore;
 
-    protected override void OnInitialized()
-    {
-        Permissions.Changed += OnPermissionsChanged;
-    }
-
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
-
     public async ValueTask DisposeAsync()
     {
-        Permissions.Changed -= OnPermissionsChanged;
+        Dispose();
         _isDisposed = true;
         _lifetime.Cancel();
         _lifetime.Dispose();
@@ -781,7 +774,7 @@
     }
 
     private bool IsListed(IInterceptorSubject child) =>
-        child.IsBrowsable() && Permissions.CanShow(child);
+        child.IsBrowsable() && Permissions.IsVisible(child);
 
     // The shown subject when it is a container whose children are listed and can be put in order, null otherwise.
     private static IMetadataContainer? GetReorderContainer(List<ChildSection> sections)
@@ -999,7 +992,7 @@
             _linkedSubjectTypes[property] = subjectType;
         }
 
-        return subjectType is not null && PathResolver.ResolveShownSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
+        return subjectType is not null && PathResolver.ResolveVisibleSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
             subjectType.IsInstanceOfType(subject)
             ? subject
             : null;
@@ -1067,7 +1060,7 @@
     private int GetChildCount(SubjectPropertyChild child) =>
         _childCounts.TryGetValue(child.Subject, out var count) ? count : 0;
 
-    // Asks CanShow of every child of the subject, so it runs once per render of the panel for each listed child.
+    // Asks IsVisible of every child of the subject, so it runs once per render of the panel for each listed child.
     private int CountChildren(IInterceptorSubject subject)
     {
         var registered = SubjectRegistry?.TryGetRegisteredSubject(subject);
@@ -1115,7 +1108,7 @@
             Subject.GetType(),
             SubjectComponentType.Edit);
 
-        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject)) && Permissions.CanEdit(Subject, hasEditComponent);
+        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject)) && Permissions.CanOpenEditor(Subject, hasEditComponent);
     }
 
     private async Task OpenEditDialog()
@@ -1441,7 +1434,7 @@
         }
 
         // A child removed since the list was shown would make the write fail, as every name must be a child.
-        var currentOrder = ChildOrdering.GetShownNames(container);
+        var currentOrder = ChildOrdering.GetOrderedNames(container);
         var currentNames = currentOrder.ToHashSet(StringComparer.Ordinal);
         List<string> names = [.. children.Select(item => item.Index!.ToString()!).Where(currentNames.Contains)];
         var index = names.IndexOf(name);
@@ -1453,7 +1446,8 @@
 
         names.RemoveAt(index);
         names.Insert(targetIndex, name);
-        var order = KeepHiddenPositions(currentOrder, names);
+        // The whole order, so that a child the list does not show, such as one the viewer may not see, keeps its place.
+        var order = ChildOrdering.KeepHiddenPositions(currentOrder, names);
 
         if (!Permissions.CanReorder(container))
         {
@@ -1487,21 +1481,6 @@
         {
             _isMovingChild = false;
         }
-    }
-
-    // The whole order, so that a child the list does not show, such as one the viewer may not see, keeps its place: the
-    // listed children take the places that listed children had, in their new order.
-    private static string[] KeepHiddenPositions(string[] currentOrder, List<string> listedNames)
-    {
-        var listed = listedNames.ToHashSet(StringComparer.Ordinal);
-        var order = new string[currentOrder.Length];
-        var next = 0;
-        for (var position = 0; position < currentOrder.Length; position++)
-        {
-            order[position] = listed.Contains(currentOrder[position]) ? listedNames[next++] : currentOrder[position];
-        }
-
-        return order;
     }
 
     // A fixed text, as the message of the storage can name every child of the folder, also those the viewer may not see.

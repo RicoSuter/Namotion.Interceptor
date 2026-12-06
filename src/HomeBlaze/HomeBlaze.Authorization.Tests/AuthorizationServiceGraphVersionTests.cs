@@ -15,7 +15,7 @@ public sealed class AuthorizationServiceGraphVersionTests : IDisposable
     public AuthorizationServiceGraphVersionTests()
     {
         var context = TestContext.Create();
-        _service = new AuthorizationService(context, new DefaultPathProvider('/'), () => _root);
+        _service = new AuthorizationService(context, () => _root);
         _root = new TestRoot(context);
     }
 

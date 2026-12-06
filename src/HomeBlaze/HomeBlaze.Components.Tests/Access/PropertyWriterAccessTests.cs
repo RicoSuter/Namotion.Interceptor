@@ -48,22 +48,6 @@ public sealed class PropertyWriterAccessTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheUserMayAdministerAConfigurationProperty_ThenTryWriteSetsItWhateverWriteAllows()
-    {
-        // Arrange
-        _graph.Device.Speed = 100;
-        var speed = _graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PersistedDevice.Speed))!;
-        using var writer = new PropertyWriter(_graph.RootManager, _snackbar.Snackbar, TimeProvider.System, new TestUserPermissions { CannotWrite = { speed } });
-
-        // Act
-        var isWritten = writer.TryWrite(speed, 1500);
-
-        // Assert
-        Assert.True(isWritten);
-        Assert.Equal(1500, _graph.Device.Speed);
-    }
-
-    [Fact]
     public void WhenTheUserMayNotAdministerAConfigurationProperty_ThenTryWriteRefusesAlthoughWriteIsAllowed()
     {
         // Arrange

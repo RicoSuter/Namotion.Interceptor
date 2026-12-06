@@ -18,6 +18,12 @@ internal sealed class PathStore
     /// <summary>Gets the chain of parents of the path being built, leaf first.</summary>
     public List<SubjectPropertyParent> Frames { get; } = [];
 
+    /// <summary>Gets the subjects on the branch of the search for subjects with several parents.</summary>
+    public HashSet<RegisteredSubject> Visiting { get; } = [];
+
+    /// <summary>Gets the stack of the search for subjects with several parents.</summary>
+    public List<SubjectPaths.SearchFrame> SearchStack { get; } = [];
+
     /// <summary>Gets the links of a path, root first; valid until the store changes.</summary>
     public ReadOnlySpan<PathLink> this[int index]
     {
@@ -30,7 +36,16 @@ internal sealed class PathStore
 
     /// <summary>Gets whether the lists have grown past the given capacities.</summary>
     public bool IsLargerThan(int pathCapacity, int linkCapacity)
-        => _paths.Capacity > pathCapacity || Frames.Capacity > pathCapacity || _links.Capacity > linkCapacity;
+    {
+        if (_links.Capacity > linkCapacity)
+        {
+            return true;
+        }
+
+        // EnsureCapacity(0) returns the set's capacity without growing it.
+        return _paths.Capacity > pathCapacity || Frames.Capacity > pathCapacity || SearchStack.Capacity > pathCapacity
+            || Visiting.EnsureCapacity(0) > pathCapacity;
+    }
 
     /// <summary>Starts a path; its links are added with <see cref="AddLink"/> and it is kept by <see cref="EndPath"/> or dropped by <see cref="DropPath"/>.</summary>
     public int BeginPath() => _links.Count;
@@ -56,6 +71,8 @@ internal sealed class PathStore
         _links.Clear();
         _paths.Clear();
         Frames.Clear();
+        Visiting.Clear();
+        SearchStack.Clear();
     }
 
     private readonly record struct PathRange(int Start, int Length);

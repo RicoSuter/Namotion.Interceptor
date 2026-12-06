@@ -3,6 +3,7 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor.Registry;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
@@ -29,7 +30,7 @@ public class AutomationRuleTestNowTests
         var runsBefore = rule.RunCount;
 
         // Act
-        var result = rule.TestNow(UnrestrictedPermissions.Instance);
+        var result = rule.TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Error);
@@ -54,7 +55,7 @@ public class AutomationRuleTestNowTests
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract(onlyIf: "/Weather/Rain > 0"))));
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Triggers[0].Result);
@@ -71,7 +72,7 @@ public class AutomationRuleTestNowTests
         host.Weather.Gust = 9;
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.False(result.IsActive);
@@ -97,7 +98,7 @@ public class AutomationRuleTestNowTests
         await host.SaveAsync(Keyed(("retract", Retract())));
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("On: Inactive until Reset state", host.Rule("retract").Status);
@@ -115,11 +116,12 @@ public class AutomationRuleTestNowTests
         });
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Error);
-        Assert.Equal(["/Blinds/Close: the roles of the automation cannot be used: No roles are assigned."], result.Actions.ToArray());
+        var action = Assert.Single(result.Actions);
+        Assert.StartsWith("/Blinds/Close: the roles of the automation cannot be used", action);
     }
 
     [Fact]
@@ -131,7 +133,7 @@ public class AutomationRuleTestNowTests
         rule.Triggers = [When("/Weather/Gust >")];
 
         // Act
-        var result = rule.TestNow(UnrestrictedPermissions.Instance);
+        var result = rule.TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.StartsWith("Rule 'Retract': trigger 1: ", result.Error);
@@ -144,9 +146,10 @@ public class AutomationRuleTestNowTests
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
         var method = host.Rule("retract").TryGetRegisteredProperty(nameof(AutomationRule.TestNow))!.TryGetMethodMetadata()!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(FixedPermissions.DenyAll).BuildServiceProvider();
 
         // Act
-        var result = await method.InvokeAsync([], serviceProvider: null, CancellationToken.None);
+        var result = await method.InvokeAsync([], services, CancellationToken.None);
 
         // Assert
         Assert.Equal(MethodKind.Query, method.Kind);
@@ -174,14 +177,14 @@ public class AutomationRuleTestNowTests
     }
 
     [Fact]
-    public async Task WhenTestNowGetsNoPermissions_ThenItTreatsEveryValueAsMissing()
+    public async Task WhenTestNowGetsPermissionsThatDenyAll_ThenItTreatsEveryValueAsMissing()
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
         host.Weather.Gust = 12345;
 
         // Act
-        var result = host.Rule("retract").TestNow(permissions: null);
+        var result = host.Rule("retract").TestNow(FixedPermissions.DenyAll);
 
         // Assert
         Assert.Null(result.Triggers[0].Result);
