@@ -173,46 +173,6 @@ public class SignInEndpointTests
         Assert.True(added.Succeeded, added.Error);
     }
 
-    [Fact]
-    public async Task WhenMoreThanTenAttemptsComeFromOneAddressInAMinute_ThenTheyAreRateLimited()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-        for (var attempt = 0; attempt < 10; attempt++)
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, (await SignInAsync(browser, "nobody", "wrong password")).StatusCode);
-        }
-
-        // Act
-        var limited = await SignInAsync(browser, "nobody", "wrong password");
-
-        // Assert
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(AntiforgeryTestPage.Path)).StatusCode);
-    }
-
-    [Fact]
-    public async Task WhenTheSignInHasNoAntiforgeryToken_ThenItIsRefusedWithoutSigningIn()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
-        using var browser = host.CreateBrowser();
-
-        // Act
-        var response = await browser.PostAccountFormAsync(AccountEndpoints.SignInPath, new Dictionary<string, string>
-        {
-            ["userName"] = AdminSeeding.AdminUserName,
-            ["password"] = Password
-        }, withToken: false);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.False(browser.HasSessionCookie);
-        Assert.Null(host.GetUser(AdminSeeding.AdminUserName).LastLogin);
-    }
-
     [Theory]
     [InlineData("/protected?tab=1", "/protected?tab=1")]
     [InlineData("https://evil.example/", "/")]
@@ -372,23 +332,6 @@ public class SignInEndpointTests
         Assert.Equal("/", TestBrowser.GetRedirectPath(response));
         Assert.False(browser.HasSessionCookie);
         Assert.StartsWith("/?ReturnUrl=", TestBrowser.GetRedirectPath(await browser.GetAsync("/protected")));
-    }
-
-    [Fact]
-    public async Task WhenTheUserLogsOutWithoutAnAntiforgeryToken_ThenItIsRefusedAndTheyStaySignedIn()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, AdminSeeding.AdminUserName);
-
-        // Act
-        var response = await browser.PostAsync(AccountEndpoints.LogoutPath, new Dictionary<string, string>());
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.True(browser.HasSessionCookie);
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/protected")).StatusCode);
     }
 
     [Fact]

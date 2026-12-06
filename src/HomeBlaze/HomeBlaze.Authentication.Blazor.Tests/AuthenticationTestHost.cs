@@ -281,6 +281,23 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         Assert.True(browser.HasSessionCookie);
     }
 
+    /// <summary>Adds a person with <paramref name="roles"/> and returns a browser signed in as them, without their password.</summary>
+    public async Task<TestBrowser> AddSignedInPersonAsync(string userName, params string[] roles)
+    {
+        var added = await AdministrationAsAdmin.AddUserAsync(userName, null, roles, CancellationToken.None);
+        Assert.True(added.Succeeded, added.Error);
+        var browser = CreateBrowser();
+        await SignInAsync(browser, userName);
+        return browser;
+    }
+
+    /// <summary>Gives the user <paramref name="password"/> and signs <paramref name="browser"/> in as them through the sign-in form.</summary>
+    public async Task SignInWithPasswordAsync(TestBrowser browser, string userName, string password)
+    {
+        await SetPasswordAsync(userName, password);
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(browser, userName, password)));
+    }
+
     /// <summary>
     /// Signs the user named <paramref name="userName"/>, who no longer must change their password, in to the scope of
     /// <paramref name="services"/>, as the host does for a circuit, and returns the provider of its authentication state.

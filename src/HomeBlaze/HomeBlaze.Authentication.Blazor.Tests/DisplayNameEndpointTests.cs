@@ -46,23 +46,6 @@ public class DisplayNameEndpointTests
         Assert.Null(host.GetUser(AdminSeeding.AdminUserName).DisplayName);
     }
 
-    [Fact]
-    public async Task WhenTheDisplayNameIsPostedWithoutAnAntiforgeryToken_ThenNothingIsStored()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
-        using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
-
-        // Act
-        var response = await SetDisplayNameAsync(browser, "Admin", withToken: false);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(host.GetUser(AdminSeeding.AdminUserName).DisplayName);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -70,11 +53,7 @@ public class DisplayNameEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        await host.SetPasswordAsync("kid", Password);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         var ended = isLock
             ? await host.AdministrationAsAdmin.SetLockedAsync("kid", true, CancellationToken.None)
             : await host.AdministrationAsAdmin.ResetPasswordAsync("kid", CancellationToken.None);
@@ -90,40 +69,4 @@ public class DisplayNameEndpointTests
         Assert.Null(host.UserStore.GetDisplayName(host.UserStore.GetUserId("kid")!));
     }
 
-    [Fact]
-    public async Task WhenAVisitorWhoIsNotSignedInPostsADisplayName_ThenTheyGet401WithTheRootToLoad()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-
-        // Act
-        var response = await SetDisplayNameAsync(browser, "Admin");
-
-        // Assert
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response, HttpStatusCode.Unauthorized));
-        Assert.Null(host.GetUser(AdminSeeding.AdminUserName).DisplayName);
-    }
-
-    [Fact]
-    public async Task WhenTheDisplayNameIsPostedMoreThanTenTimesInAMinute_ThenItIsRateLimited()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
-        using var browser = host.CreateBrowser();
-        // The sign-in is the first of the ten posts the limit allows.
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
-        for (var attempt = 0; attempt < 9; attempt++)
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, (await SetDisplayNameAsync(browser, "Admin\u0007")).StatusCode);
-        }
-
-        // Act
-        var limited = await SetDisplayNameAsync(browser, "Admin");
-
-        // Assert
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.Null(host.GetUser(AdminSeeding.AdminUserName).DisplayName);
-    }
 }

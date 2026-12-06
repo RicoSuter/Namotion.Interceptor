@@ -13,10 +13,7 @@ public class BannerTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.EverythingName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "mom");
+        using var browser = await host.AddSignedInPersonAsync("mom", BuiltInRoles.EverythingName);
 
         // Act
         var page = await GetPageAsync(browser);
@@ -31,10 +28,7 @@ public class BannerTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.EverythingName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "mom");
+        using var browser = await host.AddSignedInPersonAsync("mom", BuiltInRoles.EverythingName);
 
         // Act
         var page = await GetPageAsync(browser);
@@ -64,10 +58,7 @@ public class BannerTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
 
         // Act
         var page = await GetPageAsync(browser);
