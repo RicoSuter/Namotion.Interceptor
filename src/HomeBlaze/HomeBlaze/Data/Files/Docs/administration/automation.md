@@ -20,7 +20,7 @@ This page is the operator guide. The syntax of expressions is the one of [page e
 
 The demo data has `Demo/ConveyorGuard`, an automation in dry run over the demo conveyor with the role `operator`:
 
-- Both rules are Dry run, which never changes the state, so the automation stays in Normal and shows what it would do: it would slow the conveyor down and enter Hot when the temperature stays above 40 for 30 seconds, and would fire again only after it is below 38.
+- Both rules are Dry run, which never changes the state, so the automation stays in Normal and shows what it would do: when the temperature stays above 40 for 30 seconds, it would enter Hot and then slow the conveyor down to 300 with its operation Run Test, which restores the speed after 30 seconds, and it would fire again only after the temperature is below 38.
 - Its rule Back to normal is active only in Hot, so it stays inactive in dry run, and the page says next to the rule that would enter Hot that its dry runs do not change the state to Hot.
 - Its cooldown of 10 minutes applies only once the rule is On, see [Only if and cooldown](#only-if-and-cooldown).
 
