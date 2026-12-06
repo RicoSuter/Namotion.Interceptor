@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -237,8 +238,8 @@ internal sealed class AuthorizationSnapshot
             this,
             GetPolicy(roleNames, kind),
             kind,
-            roleClosure,
-            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure),
+            roleClosure.ToFrozenSet(StringComparer.Ordinal),
+            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure).ToFrozenSet(StringComparer.Ordinal),
             kind == PrincipalKind.Person && AuthorizationServiceRoleExtensions.IsFullAdministratorIn(this, roleNames, roleClosure));
     }
 
