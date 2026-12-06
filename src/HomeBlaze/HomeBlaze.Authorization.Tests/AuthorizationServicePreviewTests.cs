@@ -108,6 +108,20 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         Assert.Contains("'missing'", result.Error);
     }
 
+    [Fact]
+    public void WhenTheEditedRoleDeniesAnUnknownTag_ThenThePreviewDeniesAllWithTheError()
+    {
+        // Arrange
+        var deny = new PermissionRule { Tags = ["operations"], Actions = [AuthorizationActions.Execute] };
+
+        // Act
+        var result = _service.PreviewPolicy(new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.OperatorName], Deny = [deny] });
+
+        // Assert
+        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
+        Assert.Contains("Tag 'operations' of role 'custom' is unknown", result.Error);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" ")]

@@ -50,20 +50,9 @@
         {
             var position = index;
             var value = Values[position];
-            if (GetValueError(Values, position, Validator) is { } error)
-            {
-                <StatusChip Text="@value" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="@error"
-                            TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
-            }
-            else if (Warning?.Invoke(value) is { } warning)
-            {
-                <StatusChip Text="@value" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber" Tooltip="@warning"
-                            TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
-            }
-            else
-            {
-                <StatusChip Text="@value" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
-            }
+            var error = GetValueError(Values, position, Validator);
+            <StatusChip Text="@value" Error="@error" Warning="@(error is null ? Warning?.Invoke(value) : null)"
+                        TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
         }
     </MudStack>
 </div>
@@ -147,7 +136,7 @@
     /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared ordinally, it
     /// has leading or trailing whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
     /// </summary>
-    internal static string? GetValueError(
+    private static string? GetValueError(
         IReadOnlyList<string> values, int index, Func<string, string?>? validator)
     {
         var value = values[index];

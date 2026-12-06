@@ -479,6 +479,20 @@ public sealed class RoleOperationsTests : IDisposable
     }
 
     [Fact]
+    public void WhenAnEditDeniesAnUnknownTag_ThenItIsRefusedWithTheErrorAndChangesNothing()
+    {
+        // Arrange
+        var previousRoles = _authorization.Roles;
+        var deny = new PermissionRule { Tags = ["operations"], Actions = [AuthorizationActions.Execute] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => _authorization.EditRole(_authorization.Roles["kitchen"], [BuiltInRoles.OperatorName], [], [deny], _service));
+        Assert.Contains("Tag 'operations' of role 'kitchen' is unknown", exception.Message);
+        Assert.Same(previousRoles, _authorization.Roles);
+    }
+
+    [Fact]
     public async Task WhenAnotherRoleIsBroken_ThenUnrelatedRolesCanStillBeChanged()
     {
         // Arrange: a role that does not compile and one whose name cannot be used, as written by hand.

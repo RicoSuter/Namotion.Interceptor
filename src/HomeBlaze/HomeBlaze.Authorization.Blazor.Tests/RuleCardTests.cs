@@ -510,8 +510,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("rule-types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
-    public async Task WhenANameWithWhitespaceIsEntered_ThenItIsRejected(string input, string text, string expectedError)
+    [InlineData("I Light")]
+    [InlineData("ILight,ISwitch")]
+    public async Task WhenATypeNameWithWhitespaceOrACommaIsEntered_ThenItIsRejected(string text)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -519,11 +520,12 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", input, text);
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains(expectedError, component.Find($"[data-testid='role-edit-allow-rule-0'] [data-testid='{input}']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], input));
+        Assert.Contains("A type name contains no whitespace or comma; add each type on its own.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);
     }
 

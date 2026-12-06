@@ -56,10 +56,12 @@ internal sealed class PathPatterns
     public string? GetDenyWarning(string pattern) => ComputeWarning(pattern, PathPatternChecks.GetDenyWarning);
 
     /// <summary>
-    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetWarning(string)"/>, joined by
-    /// <see cref="PathPatternChecks.JoinWarnings"/>, or null.
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see
+    /// <see cref="PathPatternChecks.GetWarning(AuthorizationRole, RegisteredSubject, PathProviderBase)"/>, or null when the
+    /// root of the graph is not loaded.
     /// </summary>
-    public string? GetWarnings(AuthorizationRole role) => PathPatternChecks.JoinWarnings(role, GetWarning);
+    public string? GetWarnings(AuthorizationRole role) =>
+        _rootProvider()?.TryGetRegisteredSubject() is { } root ? PathPatternChecks.GetWarning(role, root, _pathProvider) : null;
 
     private string? ComputeWarning(string pattern, Func<string, RegisteredSubject, PathProviderBase, string?> getWarning) =>
         !pattern.Contains('*') && Validate(pattern) is null && _rootProvider()?.TryGetRegisteredSubject() is { } root

@@ -1,28 +1,31 @@
-@* A chip of the authorization editors: a text, an optional color, icon and tooltip, and a remove button. The remove
-   button goes into the content of the chip and looks like its close button, but the keyboard reaches it and it names the
-   value, which the close button of MudChip does not. *@
+@* A chip of the authorization editors: a text, an optional error or warning, and a remove button. The remove button
+   goes into the content of the chip and looks like its close button, but the keyboard reaches it and it names the value,
+   which the close button of MudChip does not. *@
 
-@if (Tooltip is null)
+@if (Error is not null)
 {
-    @RenderChip()
+    <MudTooltip Text="@Error">@RenderChip(Color.Error, Icons.Material.Filled.ErrorOutline)</MudTooltip>
+}
+else if (Warning is not null)
+{
+    <MudTooltip Text="@Warning">@RenderChip(Color.Warning, Icons.Material.Filled.WarningAmber)</MudTooltip>
 }
 else
 {
-    <MudTooltip Text="@Tooltip">@RenderChip()</MudTooltip>
+    @RenderChip(Color.Default, null)
 }
 
 @code {
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
 
+    /// <summary>The error of the value, shown as the tooltip of a chip in the error color; takes precedence over <see cref="Warning"/>.</summary>
     [Parameter]
-    public Color Color { get; set; } = Color.Default;
+    public string? Error { get; set; }
 
+    /// <summary>The warning of the value, shown as the tooltip of a chip in the warning color.</summary>
     [Parameter]
-    public string? Icon { get; set; }
-
-    [Parameter]
-    public string? Tooltip { get; set; }
+    public string? Warning { get; set; }
 
     [Parameter]
     public string? TestId { get; set; }
@@ -31,8 +34,8 @@ else
     [Parameter, EditorRequired]
     public EventCallback OnRemove { get; set; }
 
-    private RenderFragment RenderChip() =>
-        @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@Color" Icon="@Icon" Class="ma-0" data-testid="@TestId">
+    private RenderFragment RenderChip(Color color, string? icon) =>
+        @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@color" Icon="@icon" Class="ma-0" data-testid="@TestId">
             @Text
             <MudIconButton Class="mud-chip-close-button" Icon="@Icons.Material.Filled.Cancel" Size="Size.Small"
                            aria-label="@($"Remove {Text}")" OnClick="@OnRemove" />

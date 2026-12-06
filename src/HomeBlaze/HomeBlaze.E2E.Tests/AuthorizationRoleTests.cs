@@ -94,7 +94,6 @@ public class AuthorizationRoleTests
             await roleDialog.GetByTestId("role-edit-add-allow").ClickAsync();
             var rule = roleDialog.GetByTestId("role-edit-allow-rule-0");
             await rule.GetByTestId($"rule-tag-{MemberTags.State}").CheckAsync();
-            await Assertions.Expect(rule.GetByTestId($"rule-tag-{MemberTags.State}")).ToBeCheckedAsync();
             await rule.GetByTestId("rule-action-read").CheckAsync();
 
             // Entered into a field with suggestions and saved at once, without Enter or leaving the field first. Filled

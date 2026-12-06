@@ -27,7 +27,7 @@
         }
         @foreach (var tag in _rule.Tags.Where(tag => !IsKnownTag(tag)))
         {
-            <StatusChip Text="@tag" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="Unknown tag"
+            <StatusChip Text="@tag" Error="Unknown tag"
                         OnRemove="@(() => ToggleTagAsync(tag, false))" TestId="rule-tag-unknown" />
         }
     </MudStack>
@@ -40,7 +40,7 @@
         }
         @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
         {
-            <StatusChip Text="@action.Name" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="Unknown action"
+            <StatusChip Text="@action.Name" Error="Unknown action"
                         OnRemove="@(() => ToggleActionAsync(action, false))" />
         }
         <MudSpacer />

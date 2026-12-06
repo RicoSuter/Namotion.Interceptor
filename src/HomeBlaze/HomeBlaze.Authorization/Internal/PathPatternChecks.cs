@@ -96,11 +96,8 @@ internal static class PathPatternChecks
         }
     }
 
-    /// <summary>
-    /// Joins the warnings <paramref name="getWarning"/> gives the path patterns of <paramref name="role"/>, each once, allow
-    /// rules first; null without any.
-    /// </summary>
-    public static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
+    // Joins the warnings getWarning gives the path patterns of role, each once, allow rules first; null without any.
+    private static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
     {
         List<string>? warnings = null;
         foreach (var rule in role.Allow.Concat(role.Deny))

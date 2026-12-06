@@ -265,8 +265,7 @@
                 continue;
             }
 
-            var attributeName = pathProvider.TryGetPropertySegment(attribute, out var segment) ? segment : attribute.BrowseName;
-            rows.Add(CreateRow(attribute, attributeName, isMethod: false, policy, pathProvider));
+            rows.Add(CreateRow(attribute, RulePaths.GetSegment(attribute, pathProvider), isMethod: false, policy, pathProvider));
             AddAttributeRows(attribute, policy, pathProvider, rows);
         }
     }
