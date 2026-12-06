@@ -37,15 +37,13 @@
 
     // A person assigns only roles they hold, counting the roles they include; a full administrator holds every role.
     private List<string> GetNotAssignable() =>
-        AuthorizationService.GetRoleNames().Where(role => !Permissions.HoldsAllRoles([role])).ToList();
+        AuthorizationService.GetRoleNames().Where(role => Permissions.GetActThrough([role]).MissingRoles.Count > 0).ToList();
 
-    private string? GetHelperText()
-    {
-        var missing = Permissions.GetRolesWithDenyRulesMissingFrom(_selected);
-        return missing.Count > 0
-            ? $"Unless the change only takes roles away, the roles must include your roles with deny rules: {string.Join(", ", missing)}."
-            : null;
-    }
+    // Only a loaded value can name a role the person does not hold, as the selector never offers one.
+    private string? GetHelperText() =>
+        Permissions.GetActThrough(_selected).GetRefusal(
+            "You can assign only roles you hold. Not held:",
+            "Unless the change only takes roles away, the roles must include your roles with deny rules:");
 
     private Task SelectAsync(IReadOnlyList<string> names)
     {

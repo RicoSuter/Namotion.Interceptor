@@ -59,27 +59,11 @@ public interface IUserPermissions
     bool IsVisible(RegisteredSubject subject);
 
     /// <summary>
-    /// Whether the user holds every one of <paramref name="roles"/>, counting the roles they include, for the rules that
-    /// depend on roles rather than on members. True for a full administrator; false for an empty set.
+    /// Whether the user may act through a principal holding <paramref name="roles"/>, such as chat with an agent: they hold
+    /// every one of the roles, counting the roles they include (a full administrator holds every role), and the roles,
+    /// counting the roles they include, include each role of the user with deny rules, so that the principal cannot do
+    /// what those rules deny the user. For an empty set, allowed only for a full administrator, and nothing is missing.
     /// </summary>
     /// <param name="roles">The role names, compared ordinally.</param>
-    bool HoldsAllRoles(IReadOnlyCollection<string> roles);
-
-    /// <summary>
-    /// Whether the user may act through a principal holding <paramref name="roles"/>, such as chat with an agent: they
-    /// hold every one of <paramref name="roles"/> (see <see cref="HoldsAllRoles"/>), and the roles, counting the roles
-    /// they include, include each role of the user with deny rules, so that the principal cannot do what those rules
-    /// deny the user. For an empty set, whether the user is a full administrator.
-    /// </summary>
-    /// <param name="roles">The role names, compared ordinally.</param>
-    bool CanActThrough(IReadOnlyCollection<string> roles);
-
-    /// <summary>
-    /// Gets the roles of the user, counting the roles they include, that have deny rules, or whose rules are unknown, and
-    /// that <paramref name="roles"/>, counting the roles they include, lack, ordered by name: the reason
-    /// <see cref="CanActThrough"/> refuses a user who holds all of <paramref name="roles"/>. Empty when there is none, and
-    /// for an empty set.
-    /// </summary>
-    /// <param name="roles">The role names, compared ordinally.</param>
-    IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles);
+    ActThroughResult GetActThrough(IReadOnlyCollection<string> roles);
 }

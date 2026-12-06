@@ -32,7 +32,7 @@ public class FixedPermissionsTests
     }
 
     [Fact]
-    public void WhenDenyAllOrUnrestrictedIsAskedForRoleNames_ThenTheyNameNone()
+    public void WhenDenyAllOrUnrestrictedIsAskedForRoleNames_ThenTheyNameNoRoleWithDenyRules()
     {
         // Act
         var denyAllNames = AskEveryQuestion(FixedPermissions.DenyAll, names: true);
@@ -45,9 +45,9 @@ public class FixedPermissionsTests
     }
 
     // Calls every method of IUserPermissions with a registered member, its subject, the name of a property or a set of roles; a method that takes
-    // anything else, or answers with anything but a decision or role names, fails the test, so that a new question is
-    // answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead allows. With
-    // names, gives for each method answering with role names whether it named none.
+    // anything else, or answers with anything but a decision or an act-through result, fails the test, so that a new
+    // question is answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead
+    // allows. With names, gives for each method answering with an act-through result whether it named no role with deny rules.
     private static Dictionary<string, bool> AskEveryQuestion(IUserPermissions permissions, bool names = false)
     {
         var subject = new FixedPermissionsTestSubject(InterceptorSubjectContext.Create().WithRegistry());
@@ -71,11 +71,11 @@ public class FixedPermissionsTests
             {
                 answers[method.Name] = decision;
             }
-            else if (answer is IReadOnlyList<string> roleNames && names)
+            else if (answer is ActThroughResult result)
             {
-                answers[method.Name] = roleNames.Count == 0;
+                answers[method.Name] = names ? result.MissingRolesWithDenyRules.Count == 0 : result.IsAllowed;
             }
-            else if (answer is not (bool or IReadOnlyList<string>))
+            else if (answer is not bool)
             {
                 throw new InvalidOperationException($"{method.Name} answers with a {method.ReturnType.Name}, which this test cannot check.");
             }

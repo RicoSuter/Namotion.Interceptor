@@ -37,11 +37,6 @@ public sealed class FixedPermissions : IUserPermissions
     public bool IsVisible(RegisteredSubject subject) => _isAllowed;
 
     /// <inheritdoc />
-    public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => _isAllowed;
-
-    /// <inheritdoc />
-    public bool CanActThrough(IReadOnlyCollection<string> roles) => _isAllowed;
-
-    /// <inheritdoc />
-    public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles) => [];
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) =>
+        _isAllowed ? new ActThroughResult(true, [], []) : new ActThroughResult(false, [.. roles], []);
 }

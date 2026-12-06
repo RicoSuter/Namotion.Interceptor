@@ -60,7 +60,7 @@ public class RequestUserPermissionsFactoryTests
 
         // Assert
         Assert.True(permissions.CanRead(temperature));
-        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
+        Assert.Equal([BuiltInRoles.OperatorName], permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles);
     }
 
     [Fact]

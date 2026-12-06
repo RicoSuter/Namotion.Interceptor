@@ -3,19 +3,26 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Authorization.Abstractions
 {
+    public readonly struct ActThroughResult : System.IEquatable<HomeBlaze.Authorization.Abstractions.ActThroughResult>
+    {
+        public ActThroughResult(bool IsAllowed, System.Collections.Generic.IReadOnlyList<string> MissingRoles, System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules) { }
+        public bool IsAllowed { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MissingRoles { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules { get; init; }
+        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refused { get; }
+        public string? GetRefusal(string missingRolesText, string missingRolesWithDenyRulesText) { }
+    }
     public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions DenyAll { get; }
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions Unrestricted { get; }
-        public bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public System.Collections.Generic.IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
-        public bool HoldsAllRoles(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
+        public HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
     }
     public interface IRequestUserPermissionsFactory
@@ -25,16 +32,14 @@ namespace HomeBlaze.Authorization.Abstractions
     public interface IUserPermissions
     {
         event System.Action? Changed;
-        bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles);
         bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
-        System.Collections.Generic.IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(System.Collections.Generic.IReadOnlyCollection<string> roles);
+        HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles);
         object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
-        bool HoldsAllRoles(System.Collections.Generic.IReadOnlyCollection<string> roles);
         bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
     }
     public enum PermittedOperationOutcome

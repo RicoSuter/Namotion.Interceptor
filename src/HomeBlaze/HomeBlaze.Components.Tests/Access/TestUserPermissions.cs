@@ -37,11 +37,11 @@ public sealed class TestUserPermissions : IUserPermissions
     /// <summary>The subjects the viewer may not see.</summary>
     public HashSet<IInterceptorSubject> NotVisible { get; init; } = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>The roles the viewer holds, including the roles they include; <see cref="HoldsAllRoles"/> answers from it.</summary>
+    /// <summary>The roles the viewer holds, including the roles they include; <see cref="GetActThrough"/> answers from it.</summary>
     public HashSet<string> HeldRoles { get; init; } = [];
 
     /// <summary>
-    /// The roles of the viewer with deny rules; <see cref="GetRolesWithDenyRulesMissingFrom"/> names those the given roles
+    /// The roles of the viewer with deny rules; <see cref="GetActThrough"/> names those the given roles
     /// do not name, as this viewer knows no included roles.
     /// </summary>
     public HashSet<string> RolesWithDenyRules { get; init; } = [];
@@ -77,16 +77,21 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public bool IsVisible(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
 
-    /// <summary>True when <see cref="HeldRoles"/> holds every role, or everything; false for an empty set.</summary>
-    public bool HoldsAllRoles(IReadOnlyCollection<string> roles) =>
-        roles.Count > 0 && (IsHeld("everything") || roles.All(IsHeld));
+    /// <summary>
+    /// Allowed when <see cref="HeldRoles"/> holds every role, or everything, and the roles name each of
+    /// <see cref="RolesWithDenyRules"/>; for an empty set, when the viewer holds everything.
+    /// </summary>
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
+    {
+        if (roles.Count == 0)
+        {
+            return new ActThroughResult(IsHeld("everything"), [], []);
+        }
 
-    /// <summary>True when the viewer holds every role and the roles name each of <see cref="RolesWithDenyRules"/>, or everything for an empty set.</summary>
-    public bool CanActThrough(IReadOnlyCollection<string> roles) =>
-        roles.Count > 0 ? HoldsAllRoles(roles) && GetRolesWithDenyRulesMissingFrom(roles).Count == 0 : IsHeld("everything");
-
-    public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles) =>
-        roles.Count == 0 ? [] : RolesWithDenyRules.Where(role => !roles.Contains(role, StringComparer.Ordinal)).ToList();
+        var missingRoles = IsHeld("everything") ? [] : roles.Where(role => !IsHeld(role)).ToList();
+        var missingRolesWithDenyRules = RolesWithDenyRules.Where(role => !roles.Contains(role, StringComparer.Ordinal)).ToList();
+        return new ActThroughResult(missingRoles.Count == 0 && missingRolesWithDenyRules.Count == 0, missingRoles, missingRolesWithDenyRules);
+    }
 
     private bool IsHeld(string role) => HeldRoles.Contains(role, StringComparer.Ordinal);
 

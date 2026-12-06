@@ -40,7 +40,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     private DecisionMemo<RegisteredSubjectProperty>? _readMemo;
 
     // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
-    private ConditionalWeakTable<IReadOnlyCollection<string>, IReadOnlyList<string>>? _missingRolesWithDenyRules;
+    private ConditionalWeakTable<IReadOnlyCollection<string>, StrongBox<ActThroughResult>>? _actThroughResults;
 
     private PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
     {
@@ -83,62 +83,59 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// </summary>
     public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, member.GetValue(), this);
 
-    /// <summary>Whether the principal holds every role, counting the roles they include, or is a full administrator; false for an empty set.</summary>
-    public bool HoldsAllRoles(IReadOnlyCollection<string> roles)
+    /// <summary>
+    /// Whether the principal may act through a principal holding <paramref name="roles"/>: it holds all of them, or is a
+    /// full administrator, and they hold each of its roles with deny rules, see <see cref="RoleDelegation"/>; for an empty
+    /// set, whether it is a full administrator.
+    /// </summary>
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
     {
+        ArgumentNullException.ThrowIfNull(roles);
+
         if (roles.Count == 0)
         {
-            return false;
+            return IsFullAdministrator ? new ActThroughResult(true, [], []) : ActThroughResult.Refused;
         }
 
-        if (_principal.IsFullAdministrator)
+        // Only a principal with roles with deny rules needs the closure of the others, which is worth remembering; only
+        // an immutable set can be remembered by reference, such as the scope roles of an agent.
+        if (_principal.RolesWithDenyRules.Count == 0 || roles is not ImmutableArray<string>)
         {
-            return true;
+            return DecideActThrough(roles);
         }
 
+        var remembered = LazyInitializer.EnsureInitialized(ref _actThroughResults);
+        if (!remembered.TryGetValue(roles, out var result))
+        {
+            result = new StrongBox<ActThroughResult>(DecideActThrough(roles));
+            remembered.AddOrUpdate(roles, result);
+        }
+
+        return result.Value;
+    }
+
+    private ActThroughResult DecideActThrough(IReadOnlyCollection<string> roles)
+    {
+        var missingRoles = IsFullAdministrator ? [] : GetMissingRoles(roles);
+        var missingRolesWithDenyRules = _principal.RolesWithDenyRules.Count == 0
+            ? []
+            : RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
+        return new ActThroughResult(missingRoles.Count == 0 && missingRolesWithDenyRules.Count == 0, missingRoles, missingRolesWithDenyRules);
+    }
+
+    private IReadOnlyList<string> GetMissingRoles(IReadOnlyCollection<string> roles)
+    {
         var roleClosure = _principal.RoleClosure;
+        List<string>? missing = null;
         foreach (var role in roles)
         {
             if (!roleClosure.Contains(role))
             {
-                return false;
+                (missing ??= []).Add(role);
             }
         }
 
-        return true;
-    }
-
-    /// <summary>
-    /// Whether the principal may act through a principal holding <paramref name="roles"/>: it holds all of them, and they
-    /// hold each of its roles with deny rules, see <see cref="RoleDelegation"/>; for an empty set, whether it is a full
-    /// administrator.
-    /// </summary>
-    public bool CanActThrough(IReadOnlyCollection<string> roles) =>
-        roles.Count > 0 ? HoldsAllRoles(roles) && GetRolesWithDenyRulesMissingFrom(roles).Count == 0 : IsFullAdministrator;
-
-    /// <summary>Gets the roles of the principal with deny rules that <paramref name="roles"/>, counting the roles they include, lack.</summary>
-    public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles)
-    {
-        // Only a principal with such roles needs the closure of the others, so that the usual answer allocates nothing.
-        if (_principal.RolesWithDenyRules.Count == 0 || roles.Count == 0)
-        {
-            return [];
-        }
-
-        // Only an immutable set can be remembered by reference, such as the scope roles of an agent.
-        if (roles is not ImmutableArray<string>)
-        {
-            return RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
-        }
-
-        var remembered = LazyInitializer.EnsureInitialized(ref _missingRolesWithDenyRules);
-        if (!remembered.TryGetValue(roles, out var missing))
-        {
-            missing = RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
-            remembered.AddOrUpdate(roles, missing);
-        }
-
-        return missing;
+        return missing ?? [];
     }
 
     /// <summary>
@@ -280,7 +277,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     private bool IsSharedWithPrincipal(RegisteredSubjectProperty member) => IsSharedWithPrincipal(member.Subject, member.Name);
 
     private bool IsSharedWithPrincipal(IInterceptorSubject subject, string memberName) =>
-        subject is not IRoleScopedSubject scoped || !scoped.IsRoleScoped(memberName) || CanActThrough(scoped.ScopeRoles);
+        subject is not IRoleScopedSubject scoped || !scoped.IsRoleScoped(memberName) || GetActThrough(scoped.ScopeRoles).IsAllowed;
 
     private static bool IsUserManagementMember(RegisteredSubjectProperty member) =>
         member.Subject is User ||

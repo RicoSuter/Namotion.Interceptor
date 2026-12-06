@@ -6,7 +6,7 @@
 @inject UserStore UserStore
 
 @* Acting through no roles is open exactly to a full administrator, a person, not anonymous, who holds everything and no role that denies administer. *@
-@if (UserStore.IsSeededAdministratorUnclaimed && Permissions.CanActThrough([]))
+@if (UserStore.IsSeededAdministratorUnclaimed && Permissions.GetActThrough([]).IsAllowed)
 {
     <MudAlert Severity="Severity.Error" Class="mb-4" data-testid="banner-unclaimed-administrator">
         The administrator has no password yet: anyone who reaches this server can sign in as

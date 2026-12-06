@@ -11,7 +11,7 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <see cref="Authorization.User"/>, and <see cref="Authorization.Authorization.Users"/> and adding users), which a scoped
 /// grant allows. A signed-in person is also shown the users they may administer and reads their members and history,
 /// which the system rules otherwise hide. The members of an <see cref="Authorization.IRoleScopedSubject"/> it scopes are
-/// denied to a person who may not act through its roles, see <see cref="CanActThrough"/>. The order in the metadata of a
+/// denied to a person who may not act through its roles, see <see cref="GetActThrough"/>. The order in the metadata of a
 /// folder names only the children the person is shown. A person who must change their password is denied everything
 /// until they change it. Scoped per circuit; thread-safe.
 /// </summary>
@@ -69,27 +69,11 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public bool IsVisible(RegisteredSubject subject) => _permissions.IsVisible(subject);
 
     /// <inheritdoc />
-    public bool HoldsAllRoles(IReadOnlyCollection<string> roles)
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
     {
         ArgumentNullException.ThrowIfNull(roles);
 
-        return _permissions.HoldsAllRoles(roles);
-    }
-
-    /// <inheritdoc />
-    public bool CanActThrough(IReadOnlyCollection<string> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-
-        return _permissions.CanActThrough(roles);
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-
-        return _permissions.GetRolesWithDenyRulesMissingFrom(roles);
+        return _permissions.GetActThrough(roles);
     }
 
     public void Dispose()

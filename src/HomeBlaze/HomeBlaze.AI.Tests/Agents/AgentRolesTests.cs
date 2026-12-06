@@ -729,7 +729,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.False(permissions.CanWrite(temperature));
         Assert.False(permissions.CanInvoke(temperature));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
+        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]
@@ -755,7 +755,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.True(permissions.CanRead(temperature));
         Assert.True(permissions.IsVisible(graph.Storage.TryGetRegisteredSubject()!));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
+        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]

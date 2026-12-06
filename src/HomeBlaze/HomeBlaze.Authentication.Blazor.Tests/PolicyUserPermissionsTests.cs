@@ -114,7 +114,7 @@ public class PolicyUserPermissionsTests
         // Assert
         Assert.False(graph.Permissions.CanWrite(temperature));
         Assert.False(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
-        Assert.False(graph.Permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
+        Assert.Equal([BuiltInRoles.ReaderName], graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
         Assert.False(added.Succeeded);
         Assert.Null(graph.UserStore.GetUserId("kid"));
     }
@@ -126,20 +126,23 @@ public class PolicyUserPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
 
         // Act & Assert
-        Assert.True(graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName, BuiltInRoles.ReaderName.ToLowerInvariant()]));
-        Assert.False(graph.Permissions.HoldsAllRoles([BuiltInRoles.ReaderName, "somecustomrole"]));
-        Assert.False(graph.Permissions.HoldsAllRoles([BuiltInRoles.EverythingName]));
+        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName, BuiltInRoles.ReaderName.ToLowerInvariant()]).MissingRoles);
+        Assert.Equal(["somecustomrole"], graph.Permissions.GetActThrough([BuiltInRoles.ReaderName, "somecustomrole"]).MissingRoles);
+        Assert.Equal([BuiltInRoles.EverythingName], graph.Permissions.GetActThrough([BuiltInRoles.EverythingName]).MissingRoles);
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsEverything_ThenTheyHoldAnyRoleButNotAnEmptySet()
+    public async Task WhenTheUserHoldsEverything_ThenTheyHoldAnyRole()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
 
-        // Act & Assert
-        Assert.True(graph.Permissions.HoldsAllRoles(["somecustomrole", "other"]));
-        Assert.False(graph.Permissions.HoldsAllRoles([]));
+        // Act
+        var result = graph.Permissions.GetActThrough(["somecustomrole", "other"]);
+
+        // Assert
+        Assert.True(result.IsAllowed);
+        Assert.Empty(result.MissingRoles);
     }
 
     [Fact]
@@ -149,8 +152,8 @@ public class PolicyUserPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
 
         // Act & Assert
-        Assert.True(graph.Permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
-        Assert.False(graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
+        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
+        Assert.Equal([BuiltInRoles.OperatorName], graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles);
     }
 
     [Fact]
@@ -347,15 +350,15 @@ public class PolicyUserPermissionsTests
         var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         graph.Permissions.Changed += () => changed.TrySetResult();
-        var heldBefore = graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]);
+        var missingBefore = graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles;
 
         // Act
         await graph.SetRolesAsync([BuiltInRoles.OperatorName]);
 
         // Assert
-        Assert.False(heldBefore);
+        Assert.Equal([BuiltInRoles.OperatorName], missingBefore);
         await changed.Task.WaitAsync(TestTimeouts.Default);
-        Assert.True(graph.Permissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
+        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles);
         Assert.True(graph.Permissions.CanWrite(temperature));
     }
 
