@@ -3,6 +3,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
+using Namotion.Interceptor.Registry.Abstractions;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
@@ -196,6 +197,9 @@ public class AgentToolOptionsTests
     private sealed class ThrowingToolSource : IAgentToolSource
     {
         public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy) =>
+            throw new InvalidOperationException("The root subject is still loading, try again shortly.");
+
+        public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
             throw new InvalidOperationException("The root subject is still loading, try again shortly.");
     }
 }

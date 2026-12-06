@@ -133,15 +133,19 @@ internal sealed class TestAgentToolSource : IAgentToolSource
     public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy)
     {
         LastAccessPolicy = accessPolicy;
-        var configuration = new McpServerConfiguration
-        {
-            PathProvider = new StateAttributePathProvider(),
-            PathPrefix = "/",
-            IsReadOnly = isReadOnly,
-            AccessPolicy = accessPolicy
-        };
-        return new McpToolFactory(_root, configuration).CreateTools();
+        return new McpToolFactory(_root, CreateConfiguration(isReadOnly, accessPolicy)).CreateTools();
     }
+
+    public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+        HomeBlazeAgentToolSource.CreateReadCheck(CreateConfiguration(isReadOnly: true, accessPolicy), _root());
+
+    private static McpServerConfiguration CreateConfiguration(bool isReadOnly, IMcpAccessPolicy accessPolicy) => new()
+    {
+        PathProvider = new StateAttributePathProvider(),
+        PathPrefix = "/",
+        IsReadOnly = isReadOnly,
+        AccessPolicy = accessPolicy
+    };
 }
 
 internal sealed class FixedEndpointAddress : IAgentEndpointAddress

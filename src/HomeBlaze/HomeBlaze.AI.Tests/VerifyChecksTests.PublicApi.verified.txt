@@ -296,6 +296,7 @@ namespace HomeBlaze.AI.Agents
     }
     public interface IAgentToolSource
     {
+        System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool> CreateReadCheck(Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
         System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
     }
     public interface ILlmProvider

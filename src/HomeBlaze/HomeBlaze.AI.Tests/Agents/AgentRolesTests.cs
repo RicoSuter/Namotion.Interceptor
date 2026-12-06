@@ -892,6 +892,10 @@ public sealed class AgentRolesTests : IAsyncLifetime
             var configuration = HomeBlazeMcpConfigurationFactory.Create(serviceProvider, root, isReadOnly, accessPolicy);
             return new McpToolFactory(root, configuration).CreateTools();
         }
+
+        public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+            HomeBlazeAgentToolSource.CreateReadCheck(
+                HomeBlazeMcpConfigurationFactory.Create(serviceProvider, root, isReadOnly: true, accessPolicy), root());
     }
 
     private sealed class AsyncDisposable(Func<ValueTask> dispose) : IAsyncDisposable

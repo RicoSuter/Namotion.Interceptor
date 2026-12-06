@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -1359,4 +1360,6 @@ internal sealed class PermissionRecordingToolSource : IAgentToolSource
             InputSchema = JsonSerializer.SerializeToElement(new { type = "object" }),
             Handler = (_, _) => Task.FromResult<object?>(MarkdownPageLayoutPermission.IsGranted)
         }).ToList();
+
+    public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) => _ => true;
 }
