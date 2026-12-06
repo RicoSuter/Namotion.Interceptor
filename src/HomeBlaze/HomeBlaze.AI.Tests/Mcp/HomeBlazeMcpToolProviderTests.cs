@@ -8,7 +8,6 @@ using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
-using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
@@ -654,45 +653,6 @@ public class HomeBlazeMcpToolProviderTests
         Assert.False(isInvoked);
     }
 
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void WhenTheHomeBlazePolicyIsAskedAboutAnOperationThatNeedsAPerson_ThenItDeniesExecute(
-        bool requiresConfirmation, bool requiresUserInterface)
-    {
-        // Arrange
-        var (room, _) = CreateTestSetup(isReadOnly: false);
-        AddMethod(room, "NeedsPerson", () => { }, requiresUserInterface: requiresUserInterface, requiresConfirmation: requiresConfirmation);
-        var policy = TestAccessPolicies.Everything(room);
-        var member = room.TryGetRegisteredSubject()!.TryGetProperty("NeedsPerson")!;
-
-        // Act
-        var isAllowed = policy.IsAllowed(member, AuthorizationActions.Execute.Name);
-
-        // Assert
-        Assert.False(isAllowed);
-    }
-
-    [Theory]
-    [InlineData(true, false, "'NeedsPerson' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.")]
-    [InlineData(false, true, "'NeedsPerson' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.")]
-    public async Task WhenTheAccessPolicyAllowsEverything_ThenAnOperationThatNeedsAPersonIsStillRefusedWithoutInvoking(
-        bool requiresConfirmation, bool requiresUserInterface, string expectedError)
-    {
-        // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false, AllowAllMcpAccessPolicy.Instance);
-        var isInvoked = false;
-        AddMethod(
-            room, "NeedsPerson", () => isInvoked = true, requiresUserInterface: requiresUserInterface, requiresConfirmation: requiresConfirmation);
-
-        // Act
-        var error = await InvokeForErrorAsync(factory, "NeedsPerson", parameters: null, toolName: "invoke_operation");
-
-        // Assert
-        Assert.Equal(expectedError, error);
-        Assert.False(isInvoked);
-    }
-
     [Fact]
     public async Task WhenInvokeMethodThatIsNotBrowsable_ThenItIsInvoked()
     {
@@ -818,7 +778,7 @@ public class HomeBlazeMcpToolProviderTests
         Assert.Equal("Parameter 'path' must be a string.", json.GetProperty("error").GetString());
     }
 
-    internal static (TestThing Room, McpToolFactory Factory) CreateTestSetup(bool isReadOnly, IMcpAccessPolicy? accessPolicy = null)
+    internal static (TestThing Room, McpToolFactory Factory) CreateTestSetup(bool isReadOnly)
     {
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -833,8 +793,7 @@ public class HomeBlazeMcpToolProviderTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            IsReadOnly = isReadOnly,
-            AccessPolicy = accessPolicy
+            IsReadOnly = isReadOnly
         };
         var invoker = new McpMethodInvoker(
             () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly, operationFilter: null);
@@ -908,8 +867,7 @@ public class HomeBlazeMcpToolProviderTests
     private static void AddMethod(TestThing room, MethodMetadata method) =>
         room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(method.PropertyName, _ => method);
 
-    private static void AddMethod(
-        TestThing room, string name, Action invoke, bool isBrowsable = true, bool requiresUserInterface = false, bool requiresConfirmation = false)
+    private static void AddMethod(TestThing room, string name, Action invoke, bool isBrowsable = true, bool requiresUserInterface = false)
     {
         room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(name, _ => new MethodMetadata(_ =>
         {
@@ -921,8 +879,7 @@ public class HomeBlazeMcpToolProviderTests
             Title = name,
             PropertyName = name,
             IsBrowsable = isBrowsable,
-            RequiresUserInterface = requiresUserInterface,
-            RequiresConfirmation = requiresConfirmation
+            RequiresUserInterface = requiresUserInterface
         });
     }
 
