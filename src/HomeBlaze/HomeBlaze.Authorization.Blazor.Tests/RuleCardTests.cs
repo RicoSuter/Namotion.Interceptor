@@ -238,10 +238,29 @@ public sealed class RuleCardTests : RoleEditorTestContext
                 typeof(HomeBlaze.Abstractions.IConfigurable).FullName!,
                 typeof(HomeBlaze.Abstractions.IIconProvider).FullName!,
                 typeof(HomeBlaze.Abstractions.ITitleProvider).FullName!,
+                typeof(TestGenericDevice).FullName!,
                 typeof(Role).FullName!,
                 typeof(TestRoot).FullName!
             ],
             suggestions);
+    }
+
+    [Fact]
+    public async Task WhenARegisteredTypeCannotBeNamedByARule_ThenItIsNotSuggested()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
+        var typeInput = component.FindComponents<ChipListInput>().Single(input => input.Instance.TestId == "rule-types");
+        var search = typeInput.FindComponent<MudAutocomplete<string>>().Instance.SearchFunc!;
+
+        // Act
+        var suggestions = await search("TestGeneric", CancellationToken.None)!;
+
+        // Assert
+        Assert.Equal(["TestGeneric", typeof(TestGenericDevice).FullName!], suggestions);
+        Assert.DoesNotContain(typeof(ITestGenericAbstraction<int>).FullName!, typeInput.Instance.Suggestions!);
     }
 
     [Fact]
@@ -540,9 +559,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("ILight")]
-    [InlineData("TestRoot")]
-    public async Task WhenATypeNameWithoutItsNamespaceIsEntered_ThenItIsRejected(string text)
+    [InlineData("ILight", "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
+    [InlineData("HomeBlaze.*", "which is a wildcard; types take no wildcards, use paths or tags.")]
+    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text, string expectedReason)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -553,17 +572,19 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains("Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.",
+        Assert.Contains($"A rule has the type '{text}', {expectedReason}",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+        Assert.Same(role, Graph.GetRole("kitchen"));
     }
 
     [Theory]
-    [InlineData("System.Collections.Generic.List`1")]
-    [InlineData("System.Nullable<System.Int32>")]
-    [InlineData("System.Int32[]")]
-    public async Task WhenAGenericTypeNameIsEntered_ThenItIsRejected(string text)
+    [InlineData("MyPlugin.Devices.ILight")]
+    [InlineData("MyPlugin.Devices.Outer+Nested")]
+    public async Task WhenAFullTypeNameIsEntered_ThenItIsAddedAndSaved(string text)
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -572,17 +593,17 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Act
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        Assert.Contains("Generic types cannot be selected by type; use paths or tags.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
-        Assert.False(component.Instance.IsValid);
+        Assert.Equal([text], GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.Equal([text], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
     }
 
     [Theory]
-    [InlineData("Types", "ILight", "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.")]
-    [InlineData("Types", "System.Collections.Generic.List`1", "Generic types cannot be selected by type; use paths or tags.")]
+    [InlineData("Types", "ILight", "A rule has the type 'ILight', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
+    [InlineData("Types", "HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is a wildcard; types take no wildcards, use paths or tags.")]
+    [InlineData("Types", "System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which names a generic type; generic types cannot be selected by type, use paths or tags.")]
     [InlineData("Types", "ILight,ISwitch", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]

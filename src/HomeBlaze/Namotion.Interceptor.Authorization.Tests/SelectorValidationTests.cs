@@ -52,6 +52,9 @@ public class SelectorValidationTests
 
     private const string NotAFullName = "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.";
     private const string AGenericType = "which names a generic type; generic types cannot be selected by type, use paths or tags.";
+    private const string AssemblyQualified = "which is assembly-qualified; name the type without its assembly, such as 'MyApp.Devices.ILight'.";
+    private const string AWildcard = "which is a wildcard; types take no wildcards, use paths or tags.";
+    private const string NotATypeName = "which is not a type name, such as 'MyApp.Devices.ILight'.";
 
     [Theory]
     [InlineData("ILight", NotAFullName)]
@@ -60,7 +63,20 @@ public class SelectorValidationTests
     [InlineData("MyApp.Box`1", AGenericType)]
     [InlineData("MyApp.IBox<int>", AGenericType)]
     [InlineData("MyApp.Box`1[[System.Int32, System.Private.CoreLib]]", AGenericType)]
-    public void WhenATypeIsNotAFullNameOrIsGeneric_ThenTheRoleFailsToCompileNamingIt(string typeName, string reason)
+    [InlineData("MyApp.ILight[]", AGenericType)]
+    [InlineData("MyApp.ILight, MyApp", AssemblyQualified)]
+    [InlineData("Namotion.Interceptor.Authorization.Tests.Models.*", AWildcard)]
+    [InlineData("MyApp.Devices.?", AWildcard)]
+    [InlineData("MyApp. ILight", NotATypeName)]
+    [InlineData("MyApp..ILight", NotATypeName)]
+    [InlineData("MyApp.ILight.", NotATypeName)]
+    [InlineData("MyApp.Outer+", NotATypeName)]
+    [InlineData("MyApp.ILight&", NotATypeName)]
+    [InlineData("MyApp.Outer+Inner.Leaf", NotATypeName)]
+    [InlineData("MyApp.1Light", NotATypeName)]
+    [InlineData("MyApp.\u0301Light", NotATypeName)]
+    [InlineData("MyApp.Li\uD800ght", NotATypeName)]
+    public void WhenATypeCanNeverMatchASubjectType_ThenTheRoleFailsToCompileNamingIt(string typeName, string reason)
     {
         // Arrange
         var role = Role("Reader", deny: [Rule([PermissionAction.Read], types: [typeName])]);
@@ -100,9 +116,12 @@ public class SelectorValidationTests
     [Theory]
     [InlineData("path", "**/Pass*")]
     [InlineData("path", "**/*word")]
-    [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.*")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.Light")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Outer+Nested")]
+    [InlineData("type", "MyApp._Private2.Light_1")]
+    [InlineData("type", "Combining.Cafe\u0301")]
+    [InlineData("type", "Combining.\u216B")]
+    [InlineData("type", "Combining.\U0001D400x")]
     [InlineData("tag", "secret-data")]
     [InlineData("tag", "area:kitchen")]
     [InlineData("tag", "gr\u00FC\u00DFe")]
