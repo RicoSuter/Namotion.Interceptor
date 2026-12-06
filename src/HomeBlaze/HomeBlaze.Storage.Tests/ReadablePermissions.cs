@@ -5,8 +5,8 @@ namespace HomeBlaze.Storage.Tests;
 
 /// <summary>
 /// Reads and shows what the predicates allow, everything by default, shows the values getValue returns, and writes the
-/// metadata canWriteMetadata allows where there can be such metadata, none by default. Allows nothing else, and nothing on a member of a subject it does
-/// not show.
+/// metadata canWriteMetadata allows where there can be such metadata, none by default. Allows nothing else, and nothing
+/// on a member of a subject it does not show.
 /// </summary>
 internal sealed class ReadablePermissions(
     Func<RegisteredSubjectProperty, bool>? canRead = null,

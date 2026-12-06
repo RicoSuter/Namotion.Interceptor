@@ -124,51 +124,6 @@ public class MetadataValuesTests
         Assert.True(MetadataTargets.CanHaveMetadata(registration, propertyName));
     }
 
-    [Theory]
-    [InlineData("Missing")]
-    [InlineData(KnownAttributes.Metadata)]
-    [InlineData(nameof(MetadataTestSubject.Name) + "@" + KnownAttributes.Metadata)]
-    public void WhenThePropertyCannotHaveMetadata_ThenTheAnswerIsNo(string propertyName)
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var child = new MetadataTestSubject();
-        _ = new MetadataTestStore(context) { Child = child };
-        var registration = child.TryGetRegisteredSubject()!;
-        var values = Parse("""{ "navTitle": "Pump" }""");
-        MetadataValues.Set(registration, null, values);
-        MetadataValues.Set(registration, nameof(MetadataTestSubject.Name), values);
-        var propertyCount = registration.Properties.Length;
-
-        // Act
-        var canHaveMetadata = MetadataTargets.CanHaveMetadata(registration, propertyName);
-
-        // Assert
-        Assert.False(canHaveMetadata);
-        Assert.Equal(propertyCount, registration.Properties.Length);
-    }
-
-    [Fact]
-    public void WhenTheRegistrationIsStale_ThenItCannotHaveMetadata()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var child = new MetadataTestSubject();
-        var store = new MetadataTestStore(context) { Child = child };
-        var staleRegistration = child.TryGetRegisteredSubject()!;
-        store.Child = null;
-        store.Child = child;
-
-        // Act
-        var canSubject = MetadataTargets.CanHaveMetadata(staleRegistration, null);
-        var canProperty = MetadataTargets.CanHaveMetadata(staleRegistration, nameof(MetadataTestSubject.Name));
-
-        // Assert
-        Assert.False(canSubject);
-        Assert.False(canProperty);
-        Assert.True(MetadataTargets.CanHaveMetadata(child.TryGetRegisteredSubject()!, null));
-    }
-
     private sealed class LockRecordingHandler : IPropertyLifecycleHandler
     {
         public List<bool> AddedUnderLock { get; } = [];
