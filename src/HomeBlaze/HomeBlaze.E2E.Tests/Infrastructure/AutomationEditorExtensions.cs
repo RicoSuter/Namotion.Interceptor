@@ -5,8 +5,6 @@ namespace HomeBlaze.E2E.Tests.Infrastructure;
 /// <summary>Opens the editor of a stored automation.</summary>
 internal static class AutomationEditorExtensions
 {
-    private const int Timeout = 30000;
-
     /// <summary>
     /// Opens the page of the automation <paramref name="name"/>, or uses the open <paramref name="page"/>, opens its edit
     /// dialog with its Edit button, and then the tab with the name <paramref name="tab"/>, when one is given.
@@ -16,7 +14,7 @@ internal static class AutomationEditorExtensions
         page ??= await fixture.OpenSubjectPageAsync(name);
         await page.GetByTestId("automation-edit").ClickAsync();
         var dialog = page.GetByRole(AriaRole.Dialog);
-        await Assertions.Expect(dialog.GetByTestId("automation-editor")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(dialog.GetByTestId("automation-editor")).ToBeVisibleAsync();
         await dialog.WaitForDialogFocusAsync();
         if (tab is not null)
         {

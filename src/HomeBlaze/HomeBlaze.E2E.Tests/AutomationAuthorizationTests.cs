@@ -27,14 +27,14 @@ public class AutomationAuthorizationTests
         // Arrange
         await using var automation = await _fixture.AddStoredAutomationAsync(configured =>
         {
-            WasherAutomation.Configure(configured);
+            WithRunTest(configured);
             configured.Roles = ["reader"];
         });
         var (page, dialog) = await _fixture.OpenAutomationEditorAsync(automation.Name);
         var editor = dialog.GetByTestId("automation-editor");
         var errors = dialog.GetByTestId("automation-errors");
         var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
-        await AddRunTestCallAsync(dialog);
+        await Assertions.Expect(editor).ToHaveAttributeAsync("data-dirty", "false");
         await Assertions.Expect(errors).ToContainTextAsync(Denial);
         await Assertions.Expect(save).ToBeDisabledAsync();
 
@@ -76,8 +76,7 @@ public class AutomationAuthorizationTests
             WasherAutomation.Configure(configured);
             configured.Roles = ["reader"];
         });
-        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(automation.Name);
-        await dialog.GetByRole(AriaRole.Tab, new() { Name = "Rules" }).ClickAsync();
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(automation.Name, tab: "Rules");
         await dialog.GetByTestId("automation-rule-item").Filter(new() { HasTextString = "Started" }).ClickAsync();
         await dialog.GetByTestId("automation-add-call-operation").ClickAsync();
         var action = dialog.GetByTestId("automation-action").Last;
@@ -123,17 +122,6 @@ public class AutomationAuthorizationTests
     // The washer with a call of the demo motor in the dry-run rule Started, whose condition never becomes true, so nothing runs.
     private static void WithRunTest(HomeBlaze.Automation.Automation automation) =>
         WasherAutomation.WithCall("started", "/Demo/Motor/RunTest", ("speed", "50"), ("durationSeconds", "5"))(automation);
-
-    private static async Task AddRunTestCallAsync(ILocator dialog)
-    {
-        await dialog.GetByRole(AriaRole.Tab, new() { Name = "Rules" }).ClickAsync();
-        await dialog.GetByTestId("automation-rule-item").Filter(new() { HasTextString = "Started" }).ClickAsync();
-        await dialog.GetByTestId("automation-add-call-operation").ClickAsync();
-        var action = dialog.GetByTestId("automation-action").Last;
-        await action.GetByLabel("Call operation", new() { Exact = true }).FillAsync("/Demo/Motor/RunTest");
-        await action.GetByLabel("Speed").FillAsync("50");
-        await action.GetByLabel("DurationSeconds").FillAsync("5");
-    }
 
     private static async Task<ILocator> BrowseMotorAsync(IPage page, ILocator action)
     {
