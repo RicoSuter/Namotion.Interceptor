@@ -775,6 +775,26 @@ public class OperationInvokerTests
     }
 
     [Fact]
+    public async Task WhenAnOperationRunByNameWithoutATitleFails_ThenTheErrorIsTitledWithTheMethodName()
+    {
+        // Arrange
+        var dialogService = new Mock<IDialogService>();
+        var member = OperationTestGraph.CreateMember(new MethodMetadata(_ => throw new InvalidOperationException("Device offline")));
+
+        // Act
+        await OperationInvoker.InvokeAsync(
+            dialogService.Object, ServiceProvider, new TestUserPermissions(), member.Parent.Subject, "Run", null, CancellationToken.None);
+
+        // Assert
+        dialogService.Verify(
+            service => service.ShowAsync<MethodErrorDialog>(
+                It.IsAny<string>(),
+                It.Is<DialogParameters>(parameters => parameters.Get<string>(nameof(MethodErrorDialog.OperationTitle)) == "Run"),
+                It.IsAny<DialogOptions>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task WhenAnOperationRunByNameFailsAfterTheCallerIsGone_ThenNoErrorShows()
     {
         // Arrange

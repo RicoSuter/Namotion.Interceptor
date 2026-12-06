@@ -546,7 +546,7 @@
         }
 
         var invocation = await OperationInvoker.InvokeAsync(
-            DialogService, ServiceProvider, Permissions, pane.Subject, member.Name, null, CancellationToken.None);
+            DialogService, ServiceProvider, Permissions, member, null, CancellationToken.None);
         if (invocation.Outcome == PermittedOperationOutcome.Completed)
         {
             // Close this pane and any after it

@@ -56,7 +56,7 @@
         {
             // A refusal or failure, which the invoker shows, keeps this dialog open with the name entered.
             var result = await OperationInvoker.InvokeAsync(
-                DialogService, ServiceProvider, Permissions, member.Parent.Subject, member.Name, [_name ?? string.Empty], CancellationToken.None);
+                DialogService, ServiceProvider, Permissions, member, [_name ?? string.Empty], CancellationToken.None);
             if (result.Outcome == PermittedOperationOutcome.Completed)
             {
                 MudDialog?.Close();

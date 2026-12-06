@@ -5,7 +5,6 @@
 @inject IDialogService DialogService
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
-@using Namotion.Interceptor.Registry
 @using global::HomeBlaze.Components.Operations
 @using Namotion.ZWave.DeviceDatabase
 
@@ -157,17 +156,14 @@
 
         var invocation = await OperationInvoker.InvokeAsync(
             DialogService, ServiceProvider, Permissions, Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], cancellationToken);
-        switch (invocation.Outcome)
+        if (invocation.Outcome != PermittedOperationOutcome.Completed)
         {
-            // A device that left the hub is no longer registered, so its edit operation is not found.
-            case PermittedOperationOutcome.Denied when Device.TryGetRegisteredSubject() is null:
-                throw new InvalidOperationException("The device is no longer part of the hub.");
-            case PermittedOperationOutcome.Denied:
-                throw new InvalidOperationException("Only a full administrator can change the device.");
-            case PermittedOperationOutcome.Failed:
-                throw invocation.Exception ?? new InvalidOperationException("The device could not be saved.");
-            case PermittedOperationOutcome.Completed when invocation.Result is false:
-                throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
+            throw new InvalidOperationException("The device could not be saved.", invocation.Exception);
+        }
+
+        if (invocation.Result is false)
+        {
+            throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
         }
 
         _originalName = NormalizeName(_name);
