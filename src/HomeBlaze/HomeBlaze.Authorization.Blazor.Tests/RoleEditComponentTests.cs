@@ -52,13 +52,13 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         Assert.Contains("The system rules apply to every role.", component.Find("[data-testid='role-edit-builtin-roles']").TextContent);
-        Assert.Equal("reader: Reads every member and its history and executes queries.",
+        Assert.Equal($"reader: {BuiltInRoles.GetDescription(BuiltInRoles.ReaderName)}",
             component.Find("[data-testid='role-edit-builtin-role-reader']").TextContent.Trim());
-        Assert.Equal("operator: Includes reader, writes every member and executes operations, but not those that rewrite page text.",
+        Assert.Equal($"operator: {BuiltInRoles.GetDescription(BuiltInRoles.OperatorName)}",
             component.Find("[data-testid='role-edit-builtin-role-operator']").TextContent.Trim());
-        Assert.Equal("agent: Includes operator and executes the operations that rewrite page text.",
+        Assert.Equal($"agent: {BuiltInRoles.GetDescription(BuiltInRoles.AgentName)}",
             component.Find("[data-testid='role-edit-builtin-role-agent']").TextContent.Trim());
-        Assert.Equal("everything: Allows every action on every member.",
+        Assert.Equal($"everything: {BuiltInRoles.GetDescription(BuiltInRoles.EverythingName)}",
             component.Find("[data-testid='role-edit-builtin-role-everything']").TextContent.Trim());
     }
 

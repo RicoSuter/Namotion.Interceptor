@@ -45,6 +45,20 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void WhenThePreviewIsShown_ThenItSaysTheAgentToolsMayHideMore()
+    {
+        // Arrange
+        var role = _graph.GetRole("kitchen");
+        role.Includes = [BuiltInRoles.ReaderName];
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert
+        Assert.Contains("The agent tools may hide more, such as subjects of types they do not list and subjects without a member they show.", component.Find("[data-testid='role-preview']").TextContent);
+    }
+
+    [Fact]
     public async Task WhenTheRoleIncludesReader_ThenTheChosenSubjectIsReadableWithAMatrixOfItsMembers()
     {
         // Arrange

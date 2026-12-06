@@ -8,13 +8,13 @@
 @inject AuthorizationService AuthorizationService
 @inject SubjectPathResolver PathResolver
 
-<div class="role-preview">
+<div class="role-preview" data-testid="role-preview">
     <div data-testid="role-preview-path">
         <SubjectPathField Value="@_path" ValueChanged="@OnPathChanged" Label="Subject" Placeholder="/Devices/Kitchen"
                           IsPropertyVisible="@IsSubjectProperty" CanSelectProperty="@IsSubjectReference" HasBrowseButton="true" />
     </div>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-        What the role allows on the chosen subject, its unsaved changes included, with the other roles it includes and the system rules.
+        What the role allows on the chosen subject, its unsaved changes included, with the other roles it includes and the system rules. The agent tools may hide more, such as subjects of types they do not list and subjects without a member they show.
     </MudText>
 
     @if (_subject is null)
@@ -249,14 +249,14 @@
         rows.AddRange(methods.Select(method => CreateRow(method, method.Name, isMethod: true, policy, pathProvider)));
         foreach (var property in properties.Concat(methods))
         {
-            AddAttributeRows(property, property.Name, policy, pathProvider, rows);
+            AddAttributeRows(property, policy, pathProvider, rows);
         }
 
         return rows;
     }
 
     private static void AddAttributeRows(
-        RegisteredSubjectProperty property, string name, AuthorizationPolicy policy, PathProviderBase pathProvider, List<MemberRow> rows)
+        RegisteredSubjectProperty property, AuthorizationPolicy policy, PathProviderBase pathProvider, List<MemberRow> rows)
     {
         foreach (var attribute in property.Attributes)
         {
@@ -265,9 +265,9 @@
                 continue;
             }
 
-            var attributeName = $"{name}@{attribute.BrowseName}";
+            var attributeName = pathProvider.TryGetPropertySegment(attribute, out var segment) ? segment : attribute.BrowseName;
             rows.Add(CreateRow(attribute, attributeName, isMethod: false, policy, pathProvider));
-            AddAttributeRows(attribute, attributeName, policy, pathProvider, rows);
+            AddAttributeRows(attribute, policy, pathProvider, rows);
         }
     }
 
