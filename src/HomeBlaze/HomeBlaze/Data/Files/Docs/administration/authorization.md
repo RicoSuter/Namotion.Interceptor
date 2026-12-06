@@ -301,8 +301,8 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Members tagged `configuration` | `write` | Changing the settings of devices, services and agents through `set_property` |
 | Members tagged `requires-confirmation` | `execute` | Running an operation that a person must confirm, such as unlocking a door |
 | Members tagged `requires-user-interface` | `execute` | Running an operation that needs a user interface, such as a dialog |
-| Agents (`IAgentPrincipal`) | All four | Reading, starting, resetting or changing agents, including themselves |
-| `Authorization` and `Role` | All four | Reading or granting themselves roles |
+| Agents (`IAgentPrincipal`) | Every action | Reading, starting, resetting or changing agents, including themselves |
+| `Authorization` and `Role` | Every action | Reading or granting themselves roles |
 
 They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
 
