@@ -35,7 +35,7 @@ public class NavigationMetadataTests
     }
 
     // The names of the children of the folder in the order in which the pane shows them.
-    private static string[] GetShownChildNames(VirtualFolder folder) => ChildOrdering.GetShownNames(folder);
+    private static string[] GetShownChildNames(VirtualFolder folder) => ChildOrdering.GetOrderedNames(folder);
 
     private async Task<(IPage Page, ILocator Pane)> OpenPaneAsync(
         string subjectPath, BrowserNewContextOptions? contextOptions = null)

@@ -6,14 +6,9 @@ using AuthorizationService = HomeBlaze.Authorization.AuthorizationService;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
-/// The permissions of the person of the current circuit: the compiled policy of the roles and kind of
-/// <see cref="CurrentUser"/>. <c>administer</c> needs a full administrator, except on user management (the members of a
-/// <see cref="Authorization.User"/>, and <see cref="Authorization.Authorization.Users"/> and adding users), which a scoped
-/// grant allows. A signed-in person is also shown the users they may administer and reads their members and history,
-/// which the system rules otherwise hide. The members of an <see cref="Authorization.IRoleScopedSubject"/> it scopes are
-/// denied to a person who may not act through its roles, see <see cref="GetActThrough"/>. The order in the metadata of a
-/// folder names only the children the person is shown. A person who must change their password is denied everything
-/// until they change it. Scoped per circuit; thread-safe.
+/// The permissions of the person of the current circuit: the <see cref="Authorization.PrincipalPermissions"/> of
+/// <see cref="CurrentUser"/>, recomputed when the user or the policies change, and <see cref="FixedPermissions.DenyAll"/>
+/// while the person must change their password. Scoped per circuit; thread-safe.
 /// </summary>
 internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposable
 {

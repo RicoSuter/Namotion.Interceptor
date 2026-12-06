@@ -105,7 +105,7 @@ public class IsVisibleBenchmark
             throw new InvalidOperationException($"Expected {expectedVisible} visible subjects, found {visible}.");
         }
 
-        if (ResolveShownProperty() is null)
+        if (ResolveReadableProperty() is null)
         {
             throw new InvalidOperationException($"Expected {PropertyPath} to resolve for the person.");
         }
@@ -131,7 +131,7 @@ public class IsVisibleBenchmark
     /// the resolver, and the members it reads through are checked for the person.
     /// </summary>
     [Benchmark]
-    public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _permissions);
+    public RegisteredSubjectProperty? ResolveReadableProperty() => _resolver.ResolveReadableProperty(PropertyPath, _root, _permissions);
 
     private int CountVisible(PrincipalPermissions permissions)
     {

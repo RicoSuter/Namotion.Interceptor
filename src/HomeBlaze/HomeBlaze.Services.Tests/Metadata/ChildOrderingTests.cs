@@ -72,7 +72,7 @@ public class ChildOrderingTests
     }
 
     [Fact]
-    public void WhenTheShownNamesAreRead_ThenTheyFollowTheOrderOfTheContainer()
+    public void WhenTheOrderedNamesAreRead_ThenTheyFollowTheOrderOfTheContainer()
     {
         // Arrange
         var folder = new OrderingTestFolder(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry())
@@ -87,7 +87,7 @@ public class ChildOrderingTests
         };
 
         // Act
-        var names = ChildOrdering.GetShownNames(folder);
+        var names = ChildOrdering.GetOrderedNames(folder);
 
         // Assert
         Assert.Equal(["a.md", "Readme.md", "b.md"], names);
@@ -107,7 +107,7 @@ public class ChildOrderingTests
         TestMetadata.Set(second, """{ "navTitle": "Alpha" }""");
 
         // Act
-        var names = ChildOrdering.GetShownNames(folder);
+        var names = ChildOrdering.GetOrderedNames(folder);
 
         // Assert
         Assert.Equal(["a.md", "b.md"], names);

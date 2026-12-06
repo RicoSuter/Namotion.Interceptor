@@ -58,28 +58,6 @@ public static class UserPermissionsExtensions
     }
 
     /// <summary>
-    /// Runs a method of the subject when the user may; see
-    /// <see cref="TryInvokeAsync(IUserPermissions, RegisteredSubjectProperty, object?[], IServiceProvider?, CancellationToken)"/>.
-    /// <see cref="PermittedOperationOutcome.Denied"/> when the subject has no such method.
-    /// </summary>
-    /// <param name="permissions">The permissions of the person who runs the method.</param>
-    /// <param name="subject">The subject that has the method.</param>
-    /// <param name="methodName">The name of the C# method, such as <c>nameof(Device.TurnOnAsync)</c>.</param>
-    /// <param name="parameters">The values of the parameters that require input, in their order.</param>
-    /// <param name="serviceProvider">Resolves the parameters of the method that come from services.</param>
-    /// <param name="cancellationToken">Passed to the method.</param>
-    public static Task<PermittedOperationResult> TryInvokeAsync(
-        this IUserPermissions permissions,
-        IInterceptorSubject subject,
-        string methodName,
-        object?[]? parameters,
-        IServiceProvider? serviceProvider,
-        CancellationToken cancellationToken) =>
-        subject.TryGetMethodMember(methodName) is { } member
-            ? permissions.TryInvokeAsync(member, parameters, serviceProvider, cancellationToken)
-            : Task.FromResult(new PermittedOperationResult(PermittedOperationOutcome.Denied, null, null));
-
-    /// <summary>
     /// Runs the method of the member when <see cref="IUserPermissions.CanInvoke"/> allows it right before the method starts.
     /// Never throws for a failing method: its exception, an <see cref="OperationCanceledException"/> included, is returned
     /// as <see cref="PermittedOperationOutcome.Failed"/>.

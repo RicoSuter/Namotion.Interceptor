@@ -62,7 +62,7 @@ public class EditPermissionsTests
         }
 
         // Act
-        var canEdit = permissions.CanEdit(subject, hasEditComponent);
+        var canEdit = permissions.CanOpenEditor(subject, hasEditComponent);
 
         // Assert
         if (editOperation == EditOperation.Allowed)
@@ -94,7 +94,7 @@ public class EditPermissionsTests
         }
 
         // Act
-        var canOpen = permissions.CanEdit(graph.Page, hasEditComponent: true);
+        var canOpen = permissions.CanOpenEditor(graph.Page, hasEditComponent: true);
 
         // Assert
         Assert.Equal(expected, canOpen);
@@ -120,9 +120,31 @@ public class EditPermissionsTests
         }
 
         // Act
-        var canOpen = permissions.CanEdit(graph.Page, hasEditComponent: true);
+        var canOpen = permissions.CanOpenEditor(graph.Page, hasEditComponent: true);
 
         // Assert
+        Assert.False(canOpen);
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayEditAPageButNotRunItsReplaceContent_ThenTheyMayNotEditItsText()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var content = GetMember(graph.Page, nameof(MarkdownFile.Content));
+        var permissions = new TestUserPermissions
+        {
+            CannotAdminister = [content],
+            CannotInvoke = [graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!]
+        };
+
+        // Act
+        var canEditText = permissions.CanEditPageText(graph.Page);
+        var canOpen = permissions.CanOpenEditor(graph.Page, hasEditComponent: true);
+
+        // Assert
+        Assert.True(permissions.CanEdit(content));
+        Assert.False(canEditText);
         Assert.False(canOpen);
     }
 

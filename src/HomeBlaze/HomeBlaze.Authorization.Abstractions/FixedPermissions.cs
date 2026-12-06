@@ -42,5 +42,5 @@ public sealed class FixedPermissions : IUserPermissions
 
     /// <inheritdoc />
     public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) =>
-        _isAllowed ? new ActThroughResult(true, [], []) : ActThroughResult.Refuse(roles);
+        _isAllowed ? ActThroughResult.Allowed : ActThroughResult.Refuse(roles);
 }

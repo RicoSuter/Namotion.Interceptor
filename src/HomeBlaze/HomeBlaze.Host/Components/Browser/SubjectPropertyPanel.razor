@@ -992,7 +992,7 @@
             _linkedSubjectTypes[property] = subjectType;
         }
 
-        return subjectType is not null && PathResolver.ResolveShownSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
+        return subjectType is not null && PathResolver.ResolveVisibleSubject(path, PathStyle.Canonical, relativeTo: null, Permissions) is { } subject &&
             subjectType.IsInstanceOfType(subject)
             ? subject
             : null;
@@ -1108,7 +1108,7 @@
             Subject.GetType(),
             SubjectComponentType.Edit);
 
-        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject)) && Permissions.CanEdit(Subject, hasEditComponent);
+        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject)) && Permissions.CanOpenEditor(Subject, hasEditComponent);
     }
 
     private async Task OpenEditDialog()
@@ -1434,7 +1434,7 @@
         }
 
         // A child removed since the list was shown would make the write fail, as every name must be a child.
-        var currentOrder = ChildOrdering.GetShownNames(container);
+        var currentOrder = ChildOrdering.GetOrderedNames(container);
         var currentNames = currentOrder.ToHashSet(StringComparer.Ordinal);
         List<string> names = [.. children.Select(item => item.Index!.ToString()!).Where(currentNames.Contains)];
         var index = names.IndexOf(name);

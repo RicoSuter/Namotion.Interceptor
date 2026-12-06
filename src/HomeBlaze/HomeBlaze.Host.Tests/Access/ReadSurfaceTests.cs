@@ -260,7 +260,7 @@ public sealed partial class ReadSurfaceTests : BrowserTestContext
         Permissions.NotVisible.Add(_otherPage);
         var panel = RenderPanel(_graph.Storage);
         await panel.Find("[data-testid='reorder-children-button']").ClickAsync(new MouseEventArgs());
-        Assert.Equal(["data.json", "other.md", "page.md"], ChildOrdering.GetShownNames(_graph.Storage));
+        Assert.Equal(["data.json", "other.md", "page.md"], ChildOrdering.GetOrderedNames(_graph.Storage));
 
         // Act
         await panel.InvokeAsync(() => panel.Instance.OnChildDropped("page.md", "data.json"));

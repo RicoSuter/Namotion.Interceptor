@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 
 namespace HomeBlaze.Authorization;
 
@@ -10,9 +9,6 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public static class RoleDelegation
 {
-    /// <summary>An empty set of role names.</summary>
-    internal static IReadOnlySet<string> NoRoles { get; } = FrozenSet<string>.Empty;
-
     /// <summary>
     /// Gets the names of <paramref name="rolesWithDenyRules"/>, the
     /// <see cref="PrincipalPolicy.RolesWithDenyRules"/> of a person, that

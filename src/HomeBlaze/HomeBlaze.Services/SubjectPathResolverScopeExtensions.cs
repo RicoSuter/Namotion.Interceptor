@@ -130,7 +130,7 @@ public static class SubjectPathResolverScopeExtensions
     /// Resolves a property for showing its value, for example in a page expression or a value widget: the same as
     /// <see cref="ResolveScopedProperty"/>, except that a property that is not
     /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, resolves to null,
-    /// as if it did not exist. The property itself is not checked; <see cref="ResolveShownProperty"/> checks it as well.
+    /// as if it did not exist. The property itself is not checked; <see cref="ResolveReadableProperty"/> checks it as well.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The path of the property.</param>
@@ -159,7 +159,7 @@ public static class SubjectPathResolverScopeExtensions
     /// <param name="path">The canonical path of the property.</param>
     /// <param name="from">The subject the path is relative to, through its scope.</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static RegisteredSubjectProperty? ResolveShownProperty(
+    public static RegisteredSubjectProperty? ResolveReadableProperty(
         this SubjectPathResolver resolver,
         string path,
         IInterceptorSubject from,

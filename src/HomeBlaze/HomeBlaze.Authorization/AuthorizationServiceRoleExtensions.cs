@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using HomeBlaze.Authorization.Internal;
 using Namotion.Interceptor.Authorization;
 
@@ -22,37 +23,10 @@ public static class AuthorizationServiceRoleExtensions
     }
 
     /// <summary>
-    /// Gets the names of <paramref name="roleNames"/> and of every role they include, directly or through other roles.
-    /// A name without a role is kept as given.
-    /// </summary>
-    public static IReadOnlySet<string> GetRoleClosure(this AuthorizationService service, IReadOnlyCollection<string> roleNames)
-    {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(roleNames);
-
-        return GetClosureIn(service.GetSnapshot(), roleNames);
-    }
-
-    /// <summary>
-    /// Whether a person holding <paramref name="roleNames"/> is a full administrator: the closure of the names contains
-    /// <see cref="BuiltInRoles.EverythingName"/>, no role of the closure denies administer (see <see cref="DeniesAdminister"/>),
-    /// and the names compile into the policy of a person, so that a set naming an unknown or broken role, whose policy
-    /// denies everything, never counts.
-    /// </summary>
-    public static bool IsFullAdministrator(this AuthorizationService service, IReadOnlyCollection<string> roleNames)
-    {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(roleNames);
-
-        var snapshot = service.GetSnapshot();
-        return IsFullAdministratorIn(snapshot, roleNames, GetClosureIn(snapshot, roleNames));
-    }
-
-    /// <summary>
     /// Gets a test of whether a person holding the role names it is given is a full administrator, as
-    /// <see cref="IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/> decides, with
-    /// <paramref name="customRoles"/>, the complete set of custom roles, in place of the current ones. The roles are
-    /// compiled once per test, so a test is reused for every person of the same set of roles.
+    /// <see cref="PrincipalPolicy.IsFullAdministrator"/> decides, with <paramref name="customRoles"/>, the complete set of
+    /// custom roles, in place of the current ones. The roles are compiled once per test, so a test is reused for every
+    /// person of the same set of roles.
     /// </summary>
     public static Func<IReadOnlyCollection<string>, bool> GetFullAdministratorTest(this AuthorizationService service, IReadOnlyList<AuthorizationRole> customRoles)
     {
@@ -86,7 +60,7 @@ public static class AuthorizationServiceRoleExtensions
         return closure;
     }
 
-    internal static IReadOnlySet<string> GetRolesWithDenyRulesIn(AuthorizationSnapshot snapshot, IReadOnlySet<string> roleClosure)
+    internal static FrozenSet<string> GetRolesWithDenyRulesIn(AuthorizationSnapshot snapshot, IReadOnlySet<string> roleClosure)
     {
         HashSet<string>? rolesWithDenyRules = null;
         foreach (var name in roleClosure)
@@ -97,7 +71,7 @@ public static class AuthorizationServiceRoleExtensions
             }
         }
 
-        return rolesWithDenyRules ?? RoleDelegation.NoRoles;
+        return rolesWithDenyRules?.ToFrozenSet(StringComparer.Ordinal) ?? FrozenSet<string>.Empty;
     }
 
     internal static bool IsFullAdministratorIn(AuthorizationSnapshot snapshot, IReadOnlyCollection<string> roleNames, IReadOnlySet<string> roleClosure)

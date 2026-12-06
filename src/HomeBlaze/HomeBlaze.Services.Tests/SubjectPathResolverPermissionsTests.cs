@@ -137,8 +137,8 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         var permissions = new TestUserPermissions { CannotRead = { GetMember(root, nameof(TestContainer.Child)) } };
 
         // Act
-        var throughReference = Resolver.ResolveShownSubject("/Child", PathStyle.Canonical, relativeTo: null, permissions);
-        var throughPeople = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
+        var throughReference = Resolver.ResolveVisibleSubject("/Child", PathStyle.Canonical, relativeTo: null, permissions);
+        var throughPeople = Resolver.ResolveVisibleSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
 
         // Assert
         Assert.Same(alice, Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
@@ -154,7 +154,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         var permissions = new TestUserPermissions { NotVisible = { alice } };
 
         // Act
-        var forViewer = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
+        var forViewer = Resolver.ResolveVisibleSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
 
         // Assert
         Assert.Null(forViewer);
@@ -169,8 +169,8 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
 
         // Act
         var firstPath = Resolver.GetPath(alice, PathStyle.Canonical);
-        var shownPath = Resolver.GetShownPath(alice, PathStyle.Canonical, permissions);
-        var hiddenPath = Resolver.GetShownPath(alice, PathStyle.Canonical, new TestUserPermissions { NotVisible = { alice } });
+        var shownPath = Resolver.GetVisiblePath(alice, PathStyle.Canonical, permissions);
+        var hiddenPath = Resolver.GetVisiblePath(alice, PathStyle.Canonical, new TestUserPermissions { NotVisible = { alice } });
 
         // Assert
         Assert.Equal("/Child", firstPath);

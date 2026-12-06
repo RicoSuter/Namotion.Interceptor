@@ -9,6 +9,9 @@ namespace HomeBlaze.Authorization.Abstractions;
 /// <param name="MissingRolesWithDenyRules">The roles of the user with deny rules, or whose rules are unknown, that the given roles, counting the roles they include, lack, ordered by name.</param>
 public readonly record struct ActThroughResult(bool IsAllowed, IReadOnlyList<string> MissingRoles, IReadOnlyList<string> MissingRolesWithDenyRules)
 {
+    /// <summary>The result that allows acting through the principal and names nothing as missing.</summary>
+    public static ActThroughResult Allowed { get; } = new(true, [], []);
+
     /// <summary>Gets a refusal that names every one of <paramref name="roles"/> as missing, such as for a user who holds no role.</summary>
     public static ActThroughResult Refuse(IReadOnlyCollection<string> roles) => new(false, [.. roles], []);
 
@@ -24,13 +27,10 @@ public readonly record struct ActThroughResult(bool IsAllowed, IReadOnlyList<str
             return null;
         }
 
-        if (MissingRoles.Count > 0)
-        {
-            return $"{missingRolesText} {string.Join(", ", MissingRoles)}.";
-        }
-
-        return MissingRolesWithDenyRules.Count > 0
-            ? $"{missingRolesWithDenyRulesText} {string.Join(", ", MissingRolesWithDenyRules)}."
-            : null;
+        return FormatRefusal(missingRolesText, MissingRoles) ?? FormatRefusal(missingRolesWithDenyRulesText, MissingRolesWithDenyRules);
     }
+
+    /// <summary>Gets <paramref name="text"/> followed by <paramref name="roles"/>, or null when <paramref name="roles"/> is empty.</summary>
+    public static string? FormatRefusal(string text, IReadOnlyList<string> roles) =>
+        roles.Count > 0 ? $"{text} {string.Join(", ", roles)}." : null;
 }

@@ -30,4 +30,21 @@ public class RequestUserPermissionsFactoryTests
         Assert.True(person.CanRead(temperature));
         Assert.False(visitor.CanRead(temperature));
     }
+
+    [Fact]
+    public async Task WhenThePersonMustChangeTheirPassword_ThenTheirRequestReadsNothing()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName], anonymousRoles: []);
+        var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
+        var factory = graph.Services.GetRequiredService<IRequestUserPermissionsFactory>();
+        await graph.SetMustChangePasswordAsync(true);
+
+        // Act
+        var person = factory.Create(graph.CreateTestUserPrincipal());
+
+        // Assert
+        Assert.False(person.CanRead(temperature));
+        Assert.False(person.IsVisible(graph.Device));
+    }
 }

@@ -59,7 +59,7 @@ internal static class UserDelegation
         }
 
         var onTarget = actor.GetActThrough(target.Roles);
-        var onNewRoles = newRoles is null ? new ActThroughResult(true, [], []) : actor.GetActThrough(newRoles);
+        var onNewRoles = newRoles is null ? ActThroughResult.Allowed : actor.GetActThrough(newRoles);
         return (actor.IsFullAdministrator ? null : GetManagerRefusal(target, action, isOwnAccount, onTarget, onNewRoles))
             ?? GetDenyRulesRefusal(actor, target, action, newRoles, onTarget, onNewRoles);
     }
@@ -77,8 +77,8 @@ internal static class UserDelegation
             return action == UserAction.SetRoles ? "You cannot change your own roles." : "You cannot do this to your own account.";
         }
 
-        return GetMissingRefusal("This user holds roles you do not hold:", onTarget.MissingRoles)
-            ?? (action == UserAction.SetRoles ? GetMissingRefusal("You can assign only roles you hold. Not held:", onNewRoles.MissingRoles) : null);
+        return ActThroughResult.FormatRefusal("This user holds roles you do not hold:", onTarget.MissingRoles)
+            ?? (action == UserAction.SetRoles ? ActThroughResult.FormatRefusal("You can assign only roles you hold. Not held:", onNewRoles.MissingRoles) : null);
     }
 
     private static string? GetDenyRulesRefusal(
@@ -90,12 +90,9 @@ internal static class UserDelegation
             return null;
         }
 
-        return GetMissingRefusal("This user does not hold your roles with deny rules:", onTarget.MissingRolesWithDenyRules)
-            ?? GetMissingRefusal("The assigned roles must include your roles with deny rules:", onNewRoles.MissingRolesWithDenyRules);
+        return ActThroughResult.FormatRefusal("This user does not hold your roles with deny rules:", onTarget.MissingRolesWithDenyRules)
+            ?? ActThroughResult.FormatRefusal("The assigned roles must include your roles with deny rules:", onNewRoles.MissingRolesWithDenyRules);
     }
-
-    private static string? GetMissingRefusal(string text, IReadOnlyList<string> missingRoles) =>
-        missingRoles.Count > 0 ? $"{text} {string.Join(", ", missingRoles)}." : null;
 
     private static bool OnlyTakesAccessAway(PrincipalPermissions actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles)
     {

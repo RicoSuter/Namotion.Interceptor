@@ -241,7 +241,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         await storage.SetOrderAsync(["c.md", "a.md"], permissions, CancellationToken.None);
 
         // Assert
-        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetShownNames(storage));
+        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetOrderedNames(storage));
     }
 
     [Fact]

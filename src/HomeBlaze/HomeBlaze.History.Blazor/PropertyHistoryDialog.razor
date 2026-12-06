@@ -421,7 +421,7 @@
 
         try
         {
-            var subject = pathResolver.ResolveShownSubject(separator == 0 ? "/" : propertyPath[..separator], PathStyle.Canonical, relativeTo: null, permissions);
+            var subject = pathResolver.ResolveVisibleSubject(separator == 0 ? "/" : propertyPath[..separator], PathStyle.Canonical, relativeTo: null, permissions);
             return subject?.TryGetRegisteredSubject()?.TryGetProperty(propertyPath[(separator + 1)..]) is { } property &&
                    permissions.CanReadHistory(property);
         }

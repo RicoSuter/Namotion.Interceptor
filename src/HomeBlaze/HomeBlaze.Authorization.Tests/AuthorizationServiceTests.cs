@@ -511,14 +511,14 @@ public sealed class AuthorizationServiceTests : IDisposable
         AddAuthorization(("admins", new Role { Includes = [BuiltInRoles.EverythingName] }));
 
         // Act
-        var closure = _service.GetRoleClosure(["admins"]);
+        var closure = _service.GetPrincipal(["admins"], PrincipalKind.Person).RoleClosure;
 
         // Assert
         Assert.Contains(BuiltInRoles.EverythingName, closure);
         Assert.Contains("admins", closure);
-        Assert.True(_service.IsFullAdministrator(["admins"]));
-        Assert.False(_service.IsFullAdministrator(["ADMINS"]));
-        Assert.False(_service.IsFullAdministrator([BuiltInRoles.OperatorName]));
+        Assert.True(_service.GetPrincipal(["admins"], PrincipalKind.Person).IsFullAdministrator);
+        Assert.False(_service.GetPrincipal(["ADMINS"], PrincipalKind.Person).IsFullAdministrator);
+        Assert.False(_service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person).IsFullAdministrator);
     }
 
     [Fact]
@@ -528,12 +528,12 @@ public sealed class AuthorizationServiceTests : IDisposable
         AddAuthorization();
 
         // Act
-        var isFullAdministrator = _service.IsFullAdministrator([BuiltInRoles.EverythingName, "unknown"]);
+        var isFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "unknown"], PrincipalKind.Person).IsFullAdministrator;
 
         // Assert
-        Assert.Contains(BuiltInRoles.EverythingName, _service.GetRoleClosure([BuiltInRoles.EverythingName, "unknown"]));
+        Assert.Contains(BuiltInRoles.EverythingName, _service.GetPrincipal([BuiltInRoles.EverythingName, "unknown"], PrincipalKind.Person).RoleClosure);
         Assert.False(isFullAdministrator);
-        Assert.True(_service.IsFullAdministrator([BuiltInRoles.EverythingName]));
+        Assert.True(_service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.Person).IsFullAdministrator);
     }
 
     [Fact]
@@ -546,9 +546,9 @@ public sealed class AuthorizationServiceTests : IDisposable
             ("nowrite", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Write] }] }));
 
         // Act
-        var isDirectlyFullAdministrator = _service.IsFullAdministrator([BuiltInRoles.EverythingName, "noadmin"]);
-        var isIncludedFullAdministrator = _service.IsFullAdministrator(["admins"]);
-        var isWithOtherDenyFullAdministrator = _service.IsFullAdministrator([BuiltInRoles.EverythingName, "nowrite"]);
+        var isDirectlyFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "noadmin"], PrincipalKind.Person).IsFullAdministrator;
+        var isIncludedFullAdministrator = _service.GetPrincipal(["admins"], PrincipalKind.Person).IsFullAdministrator;
+        var isWithOtherDenyFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "nowrite"], PrincipalKind.Person).IsFullAdministrator;
 
         // Assert
         Assert.False(isDirectlyFullAdministrator);

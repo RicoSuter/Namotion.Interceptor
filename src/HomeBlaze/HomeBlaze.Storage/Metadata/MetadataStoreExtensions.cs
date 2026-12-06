@@ -18,7 +18,7 @@ public static class MetadataStoreExtensions
     /// later one wins.
     /// </summary>
     /// <param name="folder">An <see cref="IMetadataContainer"/>: a folder, or a storage, whose order is its own.</param>
-    /// <param name="names">The names of the children to show first, as <see cref="ChildOrdering.GetShownNames"/> gives them.</param>
+    /// <param name="names">The names of the children to show first, as <see cref="ChildOrdering.GetOrderedNames"/> gives them.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="InvalidOperationException">
     /// The subject is no folder or storage or is in none, a name is null, given more than once or no child, or the

@@ -387,7 +387,7 @@ else
             return;
 
         // A page the viewer may not see is not found, like a path that leads nowhere.
-        if (PathResolver.ResolveShownSubject(path, PathStyle.Route, relativeTo: null, Permissions) is { } subject)
+        if (PathResolver.ResolveVisibleSubject(path, PathStyle.Route, relativeTo: null, Permissions) is { } subject)
         {
             _title = GetTitle(subject);
             _subject = subject;
@@ -405,7 +405,7 @@ else
             _subject.GetType(),
             SubjectComponentType.Edit);
 
-        return (hasEditComponent || _subject.HasConfigurationProperties()) && Permissions.CanEdit(_subject, hasEditComponent);
+        return (hasEditComponent || _subject.HasConfigurationProperties()) && Permissions.CanOpenEditor(_subject, hasEditComponent);
     }
 
     private PageEditMode GetStartMode() =>

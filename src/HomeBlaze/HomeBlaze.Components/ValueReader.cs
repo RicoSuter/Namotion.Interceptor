@@ -237,7 +237,7 @@ public static class ValueReader
 
         try
         {
-            return resolver.ResolveShownProperty(path, widget, permissions);
+            return resolver.ResolveReadableProperty(path, widget, permissions);
         }
         catch
         {

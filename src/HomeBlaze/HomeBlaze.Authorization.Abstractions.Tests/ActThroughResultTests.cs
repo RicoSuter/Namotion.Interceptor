@@ -31,7 +31,7 @@ public class ActThroughResultTests
     public void WhenActingThroughIsAllowed_ThenThereIsNoRefusal()
     {
         // Act
-        var refusal = new ActThroughResult(true, [], []).GetRefusal("a", "b");
+        var refusal = ActThroughResult.Allowed.GetRefusal("a", "b");
 
         // Assert
         Assert.Null(refusal);

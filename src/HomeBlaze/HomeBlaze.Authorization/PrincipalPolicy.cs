@@ -38,7 +38,10 @@ public sealed class PrincipalPolicy
     /// <summary>The kind of the principal, which selected the system rules of <see cref="Policy"/>.</summary>
     public PrincipalKind Kind { get; }
 
-    /// <summary>The roles of the principal and every role they include, see <see cref="AuthorizationServiceRoleExtensions.GetRoleClosure"/>.</summary>
+    /// <summary>
+    /// The roles of the principal and every role they include, directly or through other roles. A name without a role is
+    /// kept as given.
+    /// </summary>
     public IReadOnlySet<string> RoleClosure { get; }
 
     /// <summary>
@@ -49,15 +52,17 @@ public sealed class PrincipalPolicy
     public IReadOnlySet<string> RolesWithDenyRules { get; }
 
     /// <summary>
-    /// Whether the principal is a full administrator, see
-    /// <see cref="AuthorizationServiceRoleExtensions.IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/>;
-    /// false unless <see cref="Kind"/> is <see cref="PrincipalKind.Person"/>.
+    /// Whether the principal is a full administrator: <see cref="RoleClosure"/> contains
+    /// <see cref="BuiltInRoles.EverythingName"/>, no role of it denies administer (see
+    /// <see cref="AuthorizationServiceRoleExtensions.DeniesAdminister"/>), and the roles compile into the policy of a
+    /// person, so that a set naming an unknown or broken role, whose policy denies everything, never counts. False unless
+    /// <see cref="Kind"/> is <see cref="PrincipalKind.Person"/>.
     /// </summary>
     public bool IsFullAdministrator { get; }
 
     /// <summary>
-    /// Gets the role closure of <paramref name="roleNames"/>, as <see cref="AuthorizationServiceRoleExtensions.GetRoleClosure"/>
-    /// does, from the same version of the roles as this policy.
+    /// Gets the role closure of <paramref name="roleNames"/>, as <see cref="RoleClosure"/> is built, from the same version
+    /// of the roles as this policy.
     /// </summary>
     public IReadOnlySet<string> GetRoleClosure(IReadOnlyCollection<string> roleNames)
     {

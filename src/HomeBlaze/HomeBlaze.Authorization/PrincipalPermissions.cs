@@ -91,7 +91,7 @@ public sealed class PrincipalPermissions : IUserPermissions
 
         if (roles.Count == 0)
         {
-            return IsFullAdministrator ? new ActThroughResult(true, [], []) : ActThroughResult.Refuse([]);
+            return IsFullAdministrator ? ActThroughResult.Allowed : ActThroughResult.Refuse([]);
         }
 
         // Only a principal with roles with deny rules needs the closure of the others, which is worth remembering; only
@@ -226,6 +226,11 @@ public sealed class PrincipalPermissions : IUserPermissions
         IsSharedWithPrincipal(member) &&
         _policy.IsAllowed(member, AuthorizationActions.Edit);
 
+    /// <summary>
+    /// Whether the member may be administered: the policy allows <c>administer</c> on it, and either the member is part of
+    /// user management, where a scoped grant counts, or the principal is a full administrator, see
+    /// <see cref="IsFullAdministrator"/>.
+    /// </summary>
     public bool CanAdminister(RegisteredSubjectProperty member)
     {
         if (!_policy.IsAllowed(member, AuthorizationActions.Administer))
@@ -233,7 +238,6 @@ public sealed class PrincipalPermissions : IUserPermissions
             return false;
         }
 
-        // Only user management honors a scoped grant in this version; every other administration needs a full administrator.
         return IsFullAdministrator || IsUserManagementMember(member);
     }
 

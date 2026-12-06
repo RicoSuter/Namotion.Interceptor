@@ -650,7 +650,7 @@
                         var key = Value[..slashIndex];
                         if (LocalSubjects.TryGetValue(key, out var local))
                         {
-                            subject = PathResolver.ResolveShownSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
+                            subject = PathResolver.ResolveVisibleSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
                         }
                     }
                     else if (LocalSubjects.ContainsKey(Value))
@@ -660,7 +660,7 @@
                     }
                 }
 
-                subject ??= PathResolver.ResolveShownSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
+                subject ??= PathResolver.ResolveVisibleSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
 
                 if (subject != null)
                 {

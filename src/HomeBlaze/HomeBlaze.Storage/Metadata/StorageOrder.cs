@@ -30,7 +30,7 @@ internal static class StorageOrder
         {
             writer.WriteStartObject();
             writer.WriteStartArray(MetadataKeys.Order);
-            foreach (var name in ChildOrdering.KeepHiddenPositions(ChildOrdering.GetShownNames(folder), listedNames))
+            foreach (var name in ChildOrdering.KeepHiddenPositions(ChildOrdering.GetOrderedNames(folder), listedNames))
             {
                 writer.WriteStringValue(name);
             }
@@ -64,7 +64,7 @@ internal static class StorageOrder
     /// </summary>
     public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions permissions)
     {
-        var names = ChildOrdering.GetShownNames(folder);
+        var names = ChildOrdering.GetOrderedNames(folder);
         var shownNames = folder.TryGetRegisteredSubject() is { } registered
             ? ChildOrdering.GetVisibleNames(registered, permissions)
             : [];

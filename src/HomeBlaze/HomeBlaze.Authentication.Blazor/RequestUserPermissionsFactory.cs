@@ -7,7 +7,7 @@ namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
 /// The permissions of the person or visitor of a request outside a circuit: decided once from the user of the request and
-/// the roles the <see cref="UserStore"/> holds for them, by the rules of <see cref="PolicyUserPermissions"/>. Thread-safe.
+/// the roles the <see cref="UserStore"/> holds for them, by the rules of <see cref="PersonPermissions"/>. Thread-safe.
 /// </summary>
 internal sealed partial class RequestUserPermissionsFactory : IRequestUserPermissionsFactory
 {

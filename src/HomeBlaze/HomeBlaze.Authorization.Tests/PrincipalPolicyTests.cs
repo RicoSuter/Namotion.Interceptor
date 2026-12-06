@@ -85,7 +85,7 @@ public sealed class PrincipalPolicyTests : IDisposable
         Assert.Contains(BuiltInRoles.ReaderName, principal.RoleClosure);
         Assert.Contains(BuiltInRoles.ReaderName, closure);
         Assert.DoesNotContain(BuiltInRoles.OperatorName, closure);
-        Assert.Contains(BuiltInRoles.OperatorName, _service.GetRoleClosure(["family"]));
+        Assert.Contains(BuiltInRoles.OperatorName, _service.GetPrincipal(["family"], PrincipalKind.Person).RoleClosure);
         Assert.NotSame(principal, _service.GetPrincipal(["family"], PrincipalKind.Person));
     }
 }

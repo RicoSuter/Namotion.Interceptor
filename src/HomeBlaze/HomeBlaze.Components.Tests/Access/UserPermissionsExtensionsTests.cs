@@ -126,7 +126,7 @@ public class UserPermissionsExtensionsTests
 
         // Act
         var canInvoke = permissions.CanInvoke(member.Subject, "RunAsync");
-        var result = await permissions.TryInvokeAsync(member.Subject, "RunAsync", null, ServiceProvider, CancellationToken.None);
+        var result = await permissions.TryInvokeAsync(member.Subject.TryGetMethodMember("RunAsync")!, null, ServiceProvider, CancellationToken.None);
 
         // Assert
         Assert.True(canInvoke);
@@ -135,7 +135,7 @@ public class UserPermissionsExtensionsTests
     }
 
     [Fact]
-    public async Task WhenTheSubjectHasNoSuchMethod_ThenItCannotBeInvokedAndIsDenied()
+    public void WhenTheSubjectHasNoSuchMethod_ThenItHasNoMethodMemberAndCannotBeInvoked()
     {
         // Arrange
         var member = OperationTestGraph.CreateMember(new MethodMetadata(_ => null));
@@ -143,11 +143,11 @@ public class UserPermissionsExtensionsTests
 
         // Act
         var canInvoke = permissions.CanInvoke(member.Subject, "MissingAsync");
-        var result = await permissions.TryInvokeAsync(member.Subject, "MissingAsync", null, ServiceProvider, CancellationToken.None);
+        var methodMember = member.Subject.TryGetMethodMember("MissingAsync");
 
         // Assert
         Assert.False(canInvoke);
-        Assert.Equal(PermittedOperationOutcome.Denied, result.Outcome);
+        Assert.Null(methodMember);
     }
 
     [Fact]

@@ -239,7 +239,7 @@ internal sealed class AuthorizationSnapshot
             GetPolicy(roleNames, kind),
             kind,
             roleClosure.ToFrozenSet(StringComparer.Ordinal),
-            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure).ToFrozenSet(StringComparer.Ordinal),
+            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure),
             kind == PrincipalKind.Person && AuthorizationServiceRoleExtensions.IsFullAdministratorIn(this, roleNames, roleClosure));
     }
 

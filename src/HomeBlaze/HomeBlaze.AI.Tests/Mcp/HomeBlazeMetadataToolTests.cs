@@ -611,12 +611,12 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         Assert.Equal(PermittedOperationOutcome.Completed, setMetadata.Outcome);
         Assert.Equal(PermittedOperationOutcome.Completed, setOrder.Outcome);
         Assert.Equal("Documentation", docs.Title);
-        Assert.Equal(["Secret", "Docs"], ChildOrdering.GetShownNames(storage));
+        Assert.Equal(["Secret", "Docs"], ChildOrdering.GetOrderedNames(storage));
     }
 
     // Runs the operation as a person does through a button or a typed path: the services give the person's permissions.
     private static Task<PermittedOperationResult> InvokeAsync(IUserPermissions permissions, IInterceptorSubject subject, string methodName, object?[] parameters) =>
-        permissions.TryInvokeAsync(subject, methodName, parameters, new PermissionServices(permissions), CancellationToken.None);
+        permissions.TryInvokeAsync(subject.TryGetMethodMember(methodName)!, parameters, new PermissionServices(permissions), CancellationToken.None);
 
     private static IInterceptorSubject GetRoot(FluentStorageContainer storage) =>
         storage.TryGetRegisteredSubject()!.Parents[0].Property.Parent.Subject;

@@ -26,12 +26,15 @@ public static class EditPermissions
 
     /// <summary>
     /// Gets whether the viewer may change the text and the layout blocks of a Markdown page through
-    /// <see cref="MarkdownFile.ReplaceContentAsync"/>, see <see cref="IUserPermissions.CanEdit"/>, and may read and run
+    /// <see cref="MarkdownFile.ReplaceContentAsync"/>: edit <see cref="MarkdownFile.Content"/>, see
+    /// <see cref="IUserPermissions.CanEdit"/>, and run <see cref="MarkdownFile.ReplaceContentAsync"/>; and may read and run
     /// <see cref="MarkdownFile.ReadRawContent"/>, whose text the editor then shows. False for any other subject.
     /// </summary>
     public static bool CanEditPageText(this IUserPermissions permissions, IInterceptorSubject file) =>
         file is MarkdownFile markdownFile &&
         TryGetContentMember(markdownFile) is { } member && permissions.CanEdit(member) &&
+        markdownFile.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync)) is { } replaceMember &&
+        permissions.CanInvoke(replaceMember) &&
         markdownFile.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent)) is { } readMember &&
         permissions.CanRead(readMember) && permissions.CanInvoke(readMember);
 
@@ -51,7 +54,7 @@ public static class EditPermissions
     /// <param name="permissions">The permissions of the viewer.</param>
     /// <param name="subject">The subject to edit.</param>
     /// <param name="hasEditComponent">Whether the subject has an edit component, which alone saves through its edit operation.</param>
-    public static bool CanEdit(this IUserPermissions permissions, IInterceptorSubject subject, bool hasEditComponent)
+    public static bool CanOpenEditor(this IUserPermissions permissions, IInterceptorSubject subject, bool hasEditComponent)
     {
         if (subject is IStorageFile)
         {

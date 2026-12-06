@@ -135,7 +135,7 @@ else
     // segment of its path as text.
     private RenderFragment RenderSubject(string subjectPath)
     {
-        var subject = PathResolver.ResolveShownSubject(subjectPath, PathStyle.Canonical, relativeTo: null, Permissions);
+        var subject = PathResolver.ResolveVisibleSubject(subjectPath, PathStyle.Canonical, relativeTo: null, Permissions);
         var link = subject is not null ? LinkResolver.Resolve(subject, propertyName: null, Permissions) : null;
         var title = subject?.GetTitle() ?? GetLastSegment(subjectPath);
         return link is { IsBroken: false }

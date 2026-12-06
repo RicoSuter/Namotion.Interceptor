@@ -73,7 +73,7 @@ public static class ChildOrdering
     /// Gets the names of the children of a container, the keys of its
     /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property, in the order in which they are shown.
     /// </summary>
-    public static string[] GetShownNames(IInterceptorSubject container)
+    public static string[] GetOrderedNames(IInterceptorSubject container)
     {
         var children = container.TryGetRegisteredSubject()?.TryGetProperty(IMetadataContainer.ChildrenPropertyName)?.Children ?? [];
         var childOrder = (container as IMetadataContainer)?.ChildOrder ?? [];
@@ -102,44 +102,26 @@ public static class ChildOrdering
     }
 
     /// <summary>
-    /// Gets the names of the children of a container that <paramref name="isListed"/> allows, the keys of its
-    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property.
+    /// Gets the names of the children of a container that <paramref name="permissions"/> may see: none when the
+    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the visible children.
     /// </summary>
-    /// <param name="container">The container.</param>
-    /// <param name="state">Passed to <paramref name="isListed"/>.</param>
-    /// <param name="isListed">Whether the reader is listed a child, given the property that holds it.</param>
-    public static HashSet<string> GetListedNames<TState>(
-        RegisteredSubject container, TState state, Func<TState, RegisteredSubjectProperty, SubjectPropertyChild, bool> isListed)
+    public static HashSet<string> GetVisibleNames(RegisteredSubject container, IUserPermissions permissions)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } childrenProperty)
+        if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children || !permissions.CanRead(children))
         {
             return names;
         }
 
-        foreach (var child in childrenProperty.Children)
+        foreach (var child in children.Children)
         {
-            if (child.Index is { } index && isListed(state, childrenProperty, child))
+            if (child.Index is { } index && permissions.IsVisible(child.Subject))
             {
                 names.Add(index.ToString() ?? string.Empty);
             }
         }
 
         return names;
-    }
-
-    /// <summary>
-    /// Gets the names of the children of a container that <paramref name="permissions"/> may see: none when the
-    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the visible children.
-    /// </summary>
-    public static HashSet<string> GetVisibleNames(RegisteredSubject container, IUserPermissions permissions)
-    {
-        if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children || !permissions.CanRead(children))
-        {
-            return new HashSet<string>(StringComparer.Ordinal);
-        }
-
-        return GetListedNames(container, permissions, static (visiblePermissions, _, child) => visiblePermissions.IsVisible(child.Subject));
     }
 
     /// <summary>

@@ -9,7 +9,9 @@ namespace HomeBlaze.Authorization.Abstractions
         public bool IsAllowed { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> MissingRoles { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules { get; init; }
+        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Allowed { get; }
         public string? GetRefusal(string missingRolesText, string missingRolesWithDenyRulesText) { }
+        public static string? FormatRefusal(string text, System.Collections.Generic.IReadOnlyList<string> roles) { }
         public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refuse(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
     }
     public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
@@ -73,7 +75,6 @@ namespace HomeBlaze.Authorization.Abstractions
         public static bool TryGetInvocableMethod(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out HomeBlaze.Abstractions.Metadata.MethodMetadata? method) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? TryGetMethodMember(this Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
         public static System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> TryInvokeAsync(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object?[]? parameters, System.IServiceProvider? serviceProvider, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> TryInvokeAsync(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string methodName, object?[]? parameters, System.IServiceProvider? serviceProvider, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class UserPermissionsReadExtensions
     {

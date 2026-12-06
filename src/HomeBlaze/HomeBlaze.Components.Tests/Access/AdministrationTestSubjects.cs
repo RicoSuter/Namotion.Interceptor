@@ -111,7 +111,7 @@ public sealed class SelfPersistedDeviceEditComponent : TestEditComponent
     public override async Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
-        var result = await Permissions.TryInvokeAsync(Subject!, nameof(SelfPersistedDevice.Save), ["new"], null, cancellationToken);
+        var result = await Permissions.TryInvokeAsync(Subject!.TryGetMethodMember(nameof(SelfPersistedDevice.Save))!, ["new"], null, cancellationToken);
         if (result.Outcome != PermittedOperationOutcome.Completed)
         {
             throw new InvalidOperationException("The device was not saved.");
@@ -140,7 +140,7 @@ public sealed class OperationSavedDeviceEditComponent : TestEditComponent
     public override async Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
-        var result = await Permissions.TryInvokeAsync(Subject!, nameof(OperationSavedDevice.Save), ["new"], null, cancellationToken);
+        var result = await Permissions.TryInvokeAsync(Subject!.TryGetMethodMember(nameof(OperationSavedDevice.Save))!, ["new"], null, cancellationToken);
         if (result.Outcome != PermittedOperationOutcome.Completed)
         {
             throw new InvalidOperationException("The device was not saved.");
