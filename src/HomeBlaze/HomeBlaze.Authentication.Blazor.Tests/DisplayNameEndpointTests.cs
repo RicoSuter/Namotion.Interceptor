@@ -14,9 +14,8 @@ public class DisplayNameEndpointTests
         // Arrange
         var logger = new RecordingLogger();
         await using var host = await AuthenticationTestHost.StartAsync(logger: logger);
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
 
         // Act
         var response = await SetDisplayNameAsync(browser, " Rémi Admin ", "/pages/a");
@@ -33,9 +32,8 @@ public class DisplayNameEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
 
         // Act
         var response = await SetDisplayNameAsync(browser, "Admin‮");
@@ -68,5 +66,4 @@ public class DisplayNameEndpointTests
         Assert.True(browser.HasSessionCookie);
         Assert.Null(host.UserStore.GetDisplayName(host.UserStore.GetUserId("kid")!));
     }
-
 }

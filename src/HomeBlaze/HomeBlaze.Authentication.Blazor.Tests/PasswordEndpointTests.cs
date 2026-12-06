@@ -41,9 +41,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
 
         // Act
         var response = await browser.PostAccountFormAsync(AccountEndpoints.PasswordPath, new Dictionary<string, string>
@@ -63,9 +62,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var otherBrowser = host.CreateBrowser();
         await SignInAsync(otherBrowser, AdminSeeding.AdminUserName, Password);
 
@@ -125,9 +123,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         for (var attempt = 0; attempt < 4; attempt++)
         {
             Assert.Equal(["Incorrect password."], await TestBrowser.GetAccountErrorsAsync(await SetPasswordAsync(browser, AnotherPassword, currentPassword: "wrong password")));
@@ -150,9 +147,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var attacker = host.CreateBrowser();
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -174,9 +170,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var attacker = host.CreateBrowser();
         for (var attempt = 0; attempt < 5; attempt++)
         {
