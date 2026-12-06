@@ -8,11 +8,11 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Automation;
 
 /// <summary>
-/// Decides which operations an automation may call and which properties it may write: what an automation never does, and
-/// what its roles do not allow. A call needs <c>execute</c> on the operation and a write needs <c>write</c> on the
-/// property, of a subject visible to the automation, with the system rules of non-human principals on top; roles that cannot
-/// be used, an empty list included, allow nothing. The automation applies the same checks before each action, and the
-/// editor when it validates a configuration and when it offers targets.
+/// Decides which operations an automation may call and which properties it may write: what an automation never does,
+/// and what its roles do not allow. A call needs <c>execute</c> on the operation and a write needs <c>write</c> on the
+/// property, of a subject visible to the automation, with the system rules of non-human principals on top; roles that
+/// cannot be used, an empty list included, allow nothing. The automation applies the same checks before each action,
+/// and the editor when it validates a configuration and when it offers targets.
 /// </summary>
 public static class AutomationTargets
 {
