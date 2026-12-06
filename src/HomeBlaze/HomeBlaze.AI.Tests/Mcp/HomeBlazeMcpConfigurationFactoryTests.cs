@@ -222,24 +222,24 @@ public class HomeBlazeMcpConfigurationFactoryTests
     }
 
     [Theory]
-    [InlineData("everything", "write", false)]
-    [InlineData("everything", "Write", false)]
-    [InlineData("everything", "read", true)]
-    [InlineData("everything", "execute", true)]
-    [InlineData("everything", "history", true)]
-    [InlineData("denyAll", "read", false)]
-    [InlineData("denyAll", "write", false)]
-    [InlineData("denyAll", "execute", false)]
-    [InlineData("denyAll", "history", false)]
-    public void WhenTheServerIsReadOnly_ThenOnlyTheWritesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(string policyName, string action, bool isAllowed)
+    [InlineData(true, "write", false)]
+    [InlineData(true, "Write", false)]
+    [InlineData(true, "read", true)]
+    [InlineData(true, "execute", true)]
+    [InlineData(true, "history", true)]
+    [InlineData(false, "read", false)]
+    [InlineData(false, "write", false)]
+    [InlineData(false, "execute", false)]
+    [InlineData(false, "history", false)]
+    public void WhenTheServerIsReadOnly_ThenOnlyTheWritesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(bool policyAllowsAll, string action, bool isAllowed)
     {
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
         var subject = room.TryGetRegisteredSubject()!;
         var property = subject.TryGetProperty(nameof(TestThing.Temperature))!;
-        IMcpAccessPolicy CreatePolicy() => policyName == "denyAll"
-            ? new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll)
-            : TestAccessPolicies.Everything(room);
+        IMcpAccessPolicy CreatePolicy() => policyAllowsAll
+            ? TestAccessPolicies.Everything(room)
+            : new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll);
 
         // Act
         var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, CreatePolicy());
@@ -247,9 +247,9 @@ public class HomeBlazeMcpConfigurationFactoryTests
 
         // Assert
         Assert.Equal(isAllowed, readOnly.IsAllowed(property, action));
-        Assert.Equal(policyName != "denyAll", readWrite.IsAllowed(property, action));
+        Assert.Equal(policyAllowsAll, readWrite.IsAllowed(property, action));
         Assert.False(AgentMetadataAccess.CanWriteMetadata(subject, null, readOnly));
-        Assert.Equal(policyName != "denyAll", AgentMetadataAccess.CanWriteMetadata(subject, null, readWrite));
+        Assert.Equal(policyAllowsAll, AgentMetadataAccess.CanWriteMetadata(subject, null, readWrite));
     }
 
     [Theory]

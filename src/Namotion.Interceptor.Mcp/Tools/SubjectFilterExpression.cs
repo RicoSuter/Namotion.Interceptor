@@ -75,7 +75,7 @@ internal sealed class SubjectFilterExpression
 
     /// <summary>
     /// Evaluates the filter against the current property values of <paramref name="subject"/>. A path reads as missing
-    /// when its property is on a subject that is not readable, and a reference to a subject that is not readable reads as null.
+    /// when its property is on a subject that is not visible, and a reference to a subject that is not visible reads as null.
     /// </summary>
     public bool Matches(
         RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectVisibility visibility, IList<IMcpValueTransformation> valueTransformations)
@@ -188,7 +188,7 @@ internal sealed class SubjectFilterExpression
                 return ExpressionValue.Missing;
             }
 
-            // Browse leaves out a referenced subject that is not readable, so the filter reads the reference as unset.
+            // Browse leaves out a referenced subject that is not visible, so the filter reads the reference as unset.
             var value = McpToolHelper.ApplyValueTransformations(property, property.GetValue(), valueTransformations);
             return property.IsSubjectReference && value is IInterceptorSubject referenced && !visibility.IsVisibleWithPathCheck(referenced)
                 ? ExpressionValue.FromProperty(property, null)

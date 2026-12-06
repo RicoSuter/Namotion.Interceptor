@@ -31,7 +31,7 @@ internal sealed class UnseenPropertyNames
 
     /// <summary>
     /// Marks as seen every <c>where</c> path that leads from <paramref name="subject"/> to a property the path provider
-    /// exposes on a readable subject, also one that holds subjects but not an attribute, and every selected name that is a
+    /// exposes on a visible subject, also one that holds subjects but not an attribute, and every selected name that is a
     /// scalar property of it.
     /// </summary>
     public void Observe(RegisteredSubject subject, PathProviderBase pathProvider, McpSubjectVisibility visibility)

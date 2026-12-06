@@ -8,8 +8,8 @@ using static Namotion.Interceptor.Mcp.Tests.TestGraphs;
 namespace Namotion.Interceptor.Mcp.Tests.Tools.Access;
 
 /// <summary>
-/// A subject is readable through any parent with a readable path, so hiding one link hides only that link, and a reference
-/// to a subject that is not readable reads as null.
+/// A subject is visible through any parent with a readable path, so hiding one link hides only that link, and a reference
+/// to a subject that is not visible reads as null.
 /// </summary>
 public class HiddenSubjectAccessTests
 {
