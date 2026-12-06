@@ -155,27 +155,37 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenALoadedTagIsInAnotherCase_ThenItsCheckboxIsCheckedAndUncheckingRemovesIt()
+    public void WhenALoadedTagIsInAnotherCase_ThenItsCheckboxIsCheckedAndTheRoleIsValid()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Tags = ["STATE", "Secret"], Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-        var box = "[data-testid='role-edit-allow-rule-0'] input[data-testid='rule-tag-state']";
-        var isCheckedWhenLoaded = ((AngleSharp.Html.Dom.IHtmlInputElement)component.Find(box)).IsChecked;
-        var isValidWhenLoaded = component.Instance.IsValid;
+        role.Allow = [new PermissionRule { Tags = ["STATE"], Actions = [PermissionAction.Read] }];
 
         // Act
-        await component.Find(box).ChangeAsync(new ChangeEventArgs { Value = false });
+        var component = RenderEditor(role);
 
         // Assert
-        Assert.True(isCheckedWhenLoaded);
-        Assert.True(isValidWhenLoaded);
+        Assert.Equal([MemberTags.State], GetCheckedTags(GetCards(component, "allow")[0]));
+        Assert.True(component.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenATagLoadedInAnotherCaseIsUnchecked_ThenEverySpellingOfItIsRemoved()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Tags = ["STATE", "state", "Secret"], Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
+
+        // Act
+        await component.Find("[data-testid='role-edit-allow-rule-0'] input[data-testid='rule-tag-state']").ChangeAsync(new ChangeEventArgs { Value = false });
+
+        // Assert
         Assert.Equal(["Secret"], component.Instance.GetEditedRole().Allow[0].Tags.ToArray());
     }
 
     [Fact]
-    public async Task WhenALoadedTagIsUnknown_ThenItIsAnErrorChipAndTheRoleIsInvalidUntilItIsRemoved()
+    public void WhenALoadedTagIsUnknown_ThenItIsAnErrorChipAndTheRoleIsInvalid()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -189,6 +199,15 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Contains("mud-chip-color-error", chip.ClassName);
         Assert.Equal("Unknown tag", Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>()).Instance.Text);
         Assert.False(component.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenTheChipOfAnUnknownTagIsRemoved_ThenTheTagIsRemovedAndTheRoleIsValid()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Tags = ["operations"], Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
 
         // Act
         await component.Find("[data-testid='role-edit-allow-rule-0'] button[aria-label='Remove operations']").ClickAsync(new MouseEventArgs());

@@ -24,9 +24,6 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 {
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << MemberTags.All.Length];
 
-    /// <summary>Gets the tags members can carry, in the order of their bits.</summary>
-    internal static ImmutableArray<string> KnownTags => MemberTags.All;
-
     // In the order of MemberTags.All, whose tag of each bit is given.
     [Flags]
     private enum Markers

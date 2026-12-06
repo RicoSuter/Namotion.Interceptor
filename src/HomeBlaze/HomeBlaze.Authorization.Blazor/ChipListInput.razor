@@ -313,7 +313,7 @@
         _warning = null;
         await ReportInvalidTextAsync();
         var values = Values.ToList();
-        foreach (var part in parts.Where(part => !values.Contains(part, StringComparer.Ordinal)))
+        foreach (var part in parts.Where(part => !values.Contains(part)))
         {
             values.Add(part);
         }
@@ -483,7 +483,7 @@
     // The suggestions that contain the text and are not added yet, after the text itself unless it is one of them.
     private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
     {
-        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion, StringComparer.Ordinal));
+        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion));
         if (string.IsNullOrWhiteSpace(text))
         {
             return Task.FromResult(suggestions);
@@ -491,6 +491,6 @@
 
         var typed = text.Trim();
         var matches = suggestions.Where(suggestion => suggestion.Contains(typed, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(Suggestions?.Contains(typed, StringComparer.Ordinal) == true ? matches : matches.Prepend(typed));
+        return Task.FromResult(Suggestions?.Contains(typed) == true ? matches : matches.Prepend(typed));
     }
 }

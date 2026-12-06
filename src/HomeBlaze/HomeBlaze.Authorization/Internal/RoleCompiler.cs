@@ -25,7 +25,7 @@ internal sealed class RoleCompiler
     {
         _definition = new Lazy<AuthorizationDefinition>(() =>
             AuthorizationDefinition.Create(roles, SystemRules.Rules, AuthorizationActions.All, pathProvider, root, TagProvider,
-                knownTags: HomeBlazeMemberTagProvider.KnownTags));
+                knownTags: MemberTags.All));
     }
 
     /// <summary>Compiles the policy of a principal holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>
