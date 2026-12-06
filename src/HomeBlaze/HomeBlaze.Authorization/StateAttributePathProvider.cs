@@ -8,10 +8,9 @@ using Namotion.Interceptor.Registry.Paths;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// Exposes [State] properties via MCP, and metadata where it has a value: that of a subject as its property
-/// <c>HomeBlaze:Metadata</c>, and that of a property by the path of its attribute (<c>Temperature@HomeBlaze:Metadata</c>).
-/// Uses slash separator for InlinePaths compatibility (file names with dots like "Dashboard.md" are valid single
-/// segments with slash notation).
+/// The paths the tools show the graph with: [State] properties, properties that hold subjects, and metadata where it has
+/// a value (<c>HomeBlaze:Metadata</c> of a subject, <c>Temperature@HomeBlaze:Metadata</c> of a property); segments are
+/// separated by <c>/</c>.
 /// </summary>
 public class StateAttributePathProvider : PathProviderBase
 {
