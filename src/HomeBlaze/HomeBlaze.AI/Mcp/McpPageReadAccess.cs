@@ -16,12 +16,10 @@ namespace HomeBlaze.AI.Mcp;
 internal sealed class McpPageReadAccess
 {
     private readonly McpServerConfiguration _configuration;
-    private readonly PathProviderBase _pathProvider;
 
-    private McpPageReadAccess(McpServerConfiguration configuration, PathProviderBase pathProvider)
+    private McpPageReadAccess(McpServerConfiguration configuration)
     {
         _configuration = configuration;
-        _pathProvider = pathProvider;
     }
 
     /// <summary>
@@ -35,8 +33,11 @@ internal sealed class McpPageReadAccess
             return null;
         }
 
-        var pathProvider = new MemberPathProvider(configuration.PathProvider);
-        return new McpPageReadAccess(new McpServerConfiguration { PathProvider = pathProvider, AccessPolicy = accessPolicy }, pathProvider);
+        return new McpPageReadAccess(new McpServerConfiguration
+        {
+            PathProvider = new MemberPathProvider(configuration.PathProvider),
+            AccessPolicy = accessPolicy
+        });
     }
 
     /// <summary>
@@ -45,12 +46,17 @@ internal sealed class McpPageReadAccess
     /// </summary>
     public Func<RegisteredSubjectProperty, bool> CreateCheck(IInterceptorSubject root) => new Invocation(this, root).CanRead;
 
-    private bool CanRead(RegisteredSubjectProperty property, IInterceptorSubject root)
+    /// <summary>
+    /// Whether the path of <paramref name="property"/> from <paramref name="root"/>, built with the path provider of
+    /// <paramref name="configuration"/>, resolves back to it with
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>, as get_property resolves.
+    /// </summary>
+    internal static bool IsReadableByPath(McpServerConfiguration configuration, IInterceptorSubject root, RegisteredSubjectProperty property)
     {
         // A property for which no path is built cannot be resolved, so it fails closed.
         return root.TryGetRegisteredSubject() is { } registeredRoot &&
-            property.TryGetPath(_pathProvider, root) is { } path &&
-            _configuration.TryGetReadableProperty(registeredRoot, path) is { Index: null } resolved &&
+            property.TryGetPath(configuration.PathProvider, root) is { } path &&
+            configuration.TryGetReadableProperty(registeredRoot, path) is { Index: null } resolved &&
             ReferenceEquals(resolved.Property, property);
     }
 
@@ -70,7 +76,7 @@ internal sealed class McpPageReadAccess
             }
 
             // Outside the lock, as resolving a path reads values, which may evaluate expressions.
-            var canRead = access.CanRead(property, root);
+            var canRead = IsReadableByPath(access._configuration, root, property);
             lock (_lock)
             {
                 _canRead[property] = canRead;

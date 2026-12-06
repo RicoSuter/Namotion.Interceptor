@@ -7,7 +7,6 @@ using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Mcp;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
-using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,8 +15,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents;
@@ -84,51 +81,12 @@ public class AgentOperationAccessTests
     }
 
     [Theory]
-    [InlineData("Agent")]
-    [InlineData("/Agent")]
-    public async Task WhenAnAgentSetsTheMetadataOfAnAgent_ThenItIsRefusedAsAMissingOne(string path)
-    {
-        // Arrange
-        var (root, agent, services) = CreateGraph();
-        var storage = CreateStorage(services);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
-        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
-        var invokeOperation = CreateTools(services, root, isAgent: true)["invoke_operation"];
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage", method = "SetMetadata", parameters = new { path, values = new { navTitle = "x" } } }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Equal($"No subject at '{path}' in this storage.", result.GetProperty("error").GetString());
-        Assert.Null(agent.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata));
-    }
-
-    [Fact]
-    public async Task WhenAnAgentSetsTheMetadataOfAPropertyOfAnAgent_ThenItIsRefusedAsAMissingOne()
-    {
-        // Arrange
-        var (root, agent, services) = CreateGraph();
-        var storage = CreateStorage(services);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
-        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
-        var invokeOperation = CreateTools(services, root, isAgent: true)["invoke_operation"];
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
-            JsonSerializer.SerializeToElement(new
-            {
-                path = "/Storage", method = "SetMetadata", parameters = new { path = "Agent", property = "Instructions", values = new { comment = "x" } }
-            }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Equal("No subject at 'Agent' in this storage.", result.GetProperty("error").GetString());
-    }
-
-    [Fact]
-    public async Task WhenAnAgentSetsTheMetadataOfASubjectInsideAnAgent_ThenItIsRefusedAsAMissingOne()
+    [InlineData("Agent", null, true)]
+    [InlineData("/Agent", null, true)]
+    [InlineData("Agent", "Instructions", true)]
+    [InlineData("Agent/Inner", null, true)]
+    [InlineData("Agent", null, false)]
+    public async Task WhenAnAgentOrAnExternalClientSetsTheMetadataOfAnAgent_ThenItIsRefusedAsAMissingOne(string path, string? property, bool isAgent)
     {
         // Arrange
         var (root, agent, services) = CreateGraph();
@@ -137,15 +95,19 @@ public class AgentOperationAccessTests
         storage.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
         var inner = new AgentTestRoot();
         agent.TryGetRegisteredSubject()!.AddProperty("Inner", typeof(AgentTestRoot), _ => inner, null);
-        var invokeOperation = CreateTools(services, root, isAgent: true)["invoke_operation"];
+        var invokeOperation = CreateTools(services, root, isAgent)["invoke_operation"];
+        object parameters = property is null
+            ? new { path, values = new { navTitle = "x" } }
+            : new { path, property, values = new { comment = "x" } };
 
         // Act
         var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage", method = "SetMetadata", parameters = new { path = "Agent/Inner", values = new { navTitle = "x" } } }),
+            JsonSerializer.SerializeToElement(new { path = "/Storage", method = "SetMetadata", parameters }),
             CancellationToken.None));
 
         // Assert
-        Assert.Equal("No subject at 'Agent/Inner' in this storage.", result.GetProperty("error").GetString());
+        Assert.Equal($"No subject at '{path}' in this storage.", result.GetProperty("error").GetString());
+        Assert.Null(agent.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata));
     }
 
     [Fact]
@@ -265,38 +227,9 @@ public class AgentOperationAccessTests
         Assert.Equal(HomeBlazeMcpConfigurationFactory.SetMetadataArgumentsMessage, result.GetProperty("error").GetString());
     }
 
-    [Fact]
-    public async Task WhenAnExternalClientSetsTheMetadataOfAnAgent_ThenItIsRefusedAsAMissingOne()
-    {
-        // Arrange
-        var (root, agent, services) = CreateGraph();
-        var storage = CreateStorage(services);
-        root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
-        storage.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
-        var invokeOperation = CreateTools(services, root, isAgent: false)["invoke_operation"];
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage", method = "SetMetadata", parameters = new { path = "Agent", values = new { navTitle = "x" } } }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Equal("No subject at 'Agent' in this storage.", result.GetProperty("error").GetString());
-    }
-
     private static (AgentTestRoot Root, LlmAgent Agent, IServiceProvider Services) CreateGraph(params Type[] types)
     {
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithParents()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer)
-            .WithService<ILifecycleHandler>(
-                () => new MethodPropertyInitializer(),
-                handler => handler is MethodPropertyInitializer);
+        var context = AgentTestContext.CreateContext(withMethodProperties: true);
         var root = new AgentTestRoot(context);
         context.AddService<ISubjectPathResolver>(new SubjectPathResolver(context, () => root));
         var agentServices = AgentTestContext.CreateServices(root);
@@ -309,7 +242,7 @@ public class AgentOperationAccessTests
             .AddSingleton(new SubjectTypeRegistry(typeProvider))
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton<IInterceptorSubjectContext>(context)
-            .AddSingleton(new AuthorizationService(context, McpAuthorization.PathProvider, () => root))
+            .AddSingleton(agentServices.AuthorizationService)
             .BuildServiceProvider();
         return (root, agent, services);
     }

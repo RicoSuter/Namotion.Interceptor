@@ -82,7 +82,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal("Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
         Assert.Equal("Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
-        Assert.Equal("Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Temperature@Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
         Assert.Contains("role-preview-member-path", component.Find("[data-testid='role-preview-path-Start']").ClassName);
     }
 

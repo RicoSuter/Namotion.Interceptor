@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Tests;
+using HomeBlaze.Authorization.Tests.Subjects;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using Namotion.Interceptor;
@@ -383,8 +384,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     public void WhenAgentsUseTheRole_ThenTheirCountIsShownAboveTheTabs()
     {
         // Arrange
-        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
-        Graph.Service.SetPrincipalRoles(new object(), ["kitchen", BuiltInRoles.ReaderName]);
+        AddPrincipal("first", "kitchen");
+        AddPrincipal("second", "kitchen", BuiltInRoles.ReaderName);
 
         // Act
         var component = RenderEditor(Graph.GetRole("kitchen"));
@@ -395,18 +396,17 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenAnAgentStartsUsingTheRoleWhileTheDialogIsOpen_ThenTheCountFollows()
+    public async Task WhenAnAgentStartsUsingTheRoleWhileTheDialogIsOpen_ThenTheNextChangeCountsIt()
     {
         // Arrange
         var component = RenderEditor(Graph.GetRole("kitchen"));
+        AddPrincipal("agent", "kitchen");
 
         // Act
-        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        await component.WaitForAssertionAsync(
-            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()),
-            TestTimeouts.Default);
+        Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim());
     }
 
     [Fact]
@@ -547,24 +547,6 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenAnAgentStartsUsingTheRoleAfterASave_ThenTheCountFollows()
-    {
-        // Arrange
-        var component = RenderEditor(Graph.GetRole("kitchen"));
-        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
-        await SetActionAsync(component, 0, "read", true);
-        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
-
-        // Act
-        Graph.Service.SetPrincipalRoles(new object(), ["kitchen"]);
-
-        // Assert
-        await component.WaitForAssertionAsync(
-            () => Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim()),
-            TestTimeouts.Default);
-    }
-
-    [Fact]
     public async Task WhenTheDialogSavesTwice_ThenTheSecondSaveIsNoConcurrentChange()
     {
         // Arrange
@@ -623,4 +605,11 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal(["pantry", "garden"], Graph.Authorization.Roles.Keys);
         Assert.Empty(Graph.GetRole("pantry").Allow);
     }
+
+    // Attached under the root, where the service finds it as a principal naming its roles, as it finds an agent.
+    private void AddPrincipal(string name, params string[] roleNames) =>
+        Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children)
+        {
+            [name] = new TestPrincipal { Roles = roleNames }
+        };
 }

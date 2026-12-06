@@ -7,7 +7,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
@@ -39,7 +38,7 @@ public sealed class RoleOperationsTests : IDisposable
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             _context,
             new SubjectPathResolver(_context, () => null));
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _writer);
+        _service = new AuthorizationService(_context, () => _writer);
         _authorization = new Authorization
         {
             Roles = new Dictionary<string, Role>(StringComparer.Ordinal)

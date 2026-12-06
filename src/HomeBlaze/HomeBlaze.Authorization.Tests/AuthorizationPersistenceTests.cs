@@ -1,14 +1,11 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -30,7 +27,7 @@ public class AuthorizationPersistenceTests
     public void WhenAnAuthorizationWithRolesIsSerializedAndLoaded_ThenTheRulesRoundTrip()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var role = CreateRole(context);
         var authorization = new Authorization(context)
         {
@@ -53,7 +50,7 @@ public class AuthorizationPersistenceTests
     public void WhenAnAuthorizationIsSerialized_ThenRolesAreKeyedByNameWithRulesAsObjectsAndActionsAsNames()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var authorization = new Authorization(context)
         {
             Roles = new Dictionary<string, Role> { ["myrole"] = CreateRole(context) }
@@ -70,7 +67,8 @@ public class AuthorizationPersistenceTests
 
         var role = root.GetProperty("roles").GetProperty("myrole");
         Assert.Equal([BuiltInRoles.ReaderName], role.GetProperty("includes").EnumerateArray().Select(element => element.GetString()));
-        Assert.False(role.TryGetProperty("usedByAgents", out _));
+        Assert.False(role.TryGetProperty("status", out _));
+        Assert.False(role.TryGetProperty("warning", out _));
 
         var allow = Assert.Single(role.GetProperty("allow").EnumerateArray().ToArray());
         Assert.Equal(["Home/**/TurnOn", "Home/**/Brightness"], allow.GetProperty("paths").EnumerateArray().Select(element => element.GetString()));
@@ -84,7 +82,7 @@ public class AuthorizationPersistenceTests
     public void WhenRolesAreInlinePaths_ThenARoleResolvesAtTheAuthorizationPathAndItsName()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var role = CreateRole(context);
         var root = new TestRoot(context)
         {
@@ -108,15 +106,6 @@ public class AuthorizationPersistenceTests
         Assert.Same(role, resolvedByRegistry?.Subject);
         Assert.Equal("/Authorization/myrole", path);
     }
-
-    private static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
 
     private static Role CreateRole(IInterceptorSubjectContext context) =>
         new(context)

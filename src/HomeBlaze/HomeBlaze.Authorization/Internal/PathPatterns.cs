@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
@@ -64,6 +65,12 @@ internal sealed class PathPatterns
     /// </summary>
     public string? GetDenyWarning(string pattern) =>
         IsWarnable(pattern) ? GetCachedWarning(_denyWarnings, pattern, PathPatternChecks.GetDenyWarning) : null;
+
+    /// <summary>
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetWarning(string)"/>, joined by
+    /// <see cref="PathPatternChecks.JoinWarnings"/>, or null.
+    /// </summary>
+    public string? GetWarnings(AuthorizationRole role) => PathPatternChecks.JoinWarnings(role, GetWarning);
 
     private bool IsWarnable(string pattern) => !pattern.Contains('*') && Validate(pattern) is null;
 

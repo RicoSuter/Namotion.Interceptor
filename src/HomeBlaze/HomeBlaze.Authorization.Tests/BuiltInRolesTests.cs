@@ -1,11 +1,10 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -27,19 +26,18 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData("reader", true)]
-    [InlineData("operator", true)]
-    [InlineData("agent", true)]
-    [InlineData("everything", true)]
-    [InlineData("Reader", false)]
-    [InlineData("family", false)]
-    public void WhenANameIsChecked_ThenBuiltInNamesMatchOrdinally(string name, bool expected)
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
+    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations, but not those that rewrite page text.")]
+    [InlineData(BuiltInRoles.AgentName, "Includes operator and executes the operations that rewrite page text.")]
+    [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
+    [InlineData("custom", null)]
+    public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
     {
         // Act
-        var isBuiltIn = BuiltInRoles.IsBuiltIn(name);
+        var description = BuiltInRoles.GetDescription(name);
 
         // Assert
-        Assert.Equal(expected, isBuiltIn);
+        Assert.Equal(expected, description);
     }
 
     [Fact]
@@ -178,13 +176,8 @@ public class BuiltInRolesTests
             Includes = [BuiltInRoles.OperatorName],
             Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
         };
-        var policy = AuthorizationDefinition.Create(
-            [.. BuiltInRoles.All, pageEditor],
-            SystemRules.Rules,
-            AuthorizationActions.All,
-            new DefaultPathProvider('/'),
-            subject.Subject,
-            new HomeBlazeMemberTagProvider()).Compile([pageEditor.Name]);
+        var policy = new RoleCompiler([.. BuiltInRoles.All, pageEditor], RulePathProvider.Instance, subject.Subject)
+            .Compile([pageEditor.Name]).Policy;
 
         // Act
         var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
@@ -226,14 +219,32 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAPrincipal()
     {
         // Arrange
-        var agent = new LlmAgent(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
+        var principal = new TestPrincipal(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, principal.Subject);
 
         // Act & Assert
-        AssertDeniesEveryAction(policy, agent);
+        AssertDeniesEveryAction(policy, principal);
+    }
+
+    [Fact]
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyExecutingAnOperationThatRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.EverythingName, subject.Subject);
+        var pair = subject.TryGetProperty("Pair")!;
+        var start = subject.TryGetProperty("Start")!;
+
+        // Act
+        var canPair = policy.IsAllowed(pair, AuthorizationActions.Execute);
+        var canStart = policy.IsAllowed(start, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.False(canPair);
+        Assert.True(canStart);
     }
 
     [Fact]
@@ -270,12 +281,10 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root) =>
-        AuthorizationDefinition.Create(
-            BuiltInRoles.All,
-            SystemRules.Rules,
-            AuthorizationActions.All,
-            new DefaultPathProvider('/'),
-            root,
-            new HomeBlazeMemberTagProvider()).Compile([roleName]);
+    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root)
+    {
+        var result = new RoleCompiler(BuiltInRoles.All, RulePathProvider.Instance, root).Compile([roleName]);
+        Assert.Null(result.Error);
+        return result.Policy;
+    }
 }

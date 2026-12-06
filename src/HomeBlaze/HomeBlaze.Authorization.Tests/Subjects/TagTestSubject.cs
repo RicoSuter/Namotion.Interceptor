@@ -42,4 +42,7 @@ public partial class TagTestSubject
     [Operation]
     [PageText]
     public Task RewriteAsync(string text) => Task.CompletedTask;
+
+    [Operation(RequiresUserInterface = true)]
+    public Task PairAsync() => Task.CompletedTask;
 }

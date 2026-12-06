@@ -68,6 +68,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `query` | A method marked `[Query]` |
 | `operation` | A method marked `[Operation]`, unless it has `page-text` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
+| `requires-user-interface` | An operation that requires a user interface, such as a dialog, which also has `operation` |
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
@@ -90,7 +91,7 @@ Custom roles live in one `Authorization` subject, and each role is a subject bel
 
 ### Adding, Renaming and Deleting Roles
 
-Select the `Authorization` subject in the subject browser. Its pane lists the custom roles under "Roles" and has the operation "Add Role"; the subject has no edit dialog. The pane of a role, titled with its name, has the operation "Rename", the "Edit" pencil and the Delete button, and shows the `Status`, `Warning` and `UsedByAgents` of the role, see [Status and Usage](#status-and-usage). The built-in roles are not listed there; the tab "Roles" of the edit dialog of a role describes them.
+Select the `Authorization` subject in the subject browser. Its pane lists the custom roles under "Roles" and has the operation "Add Role"; the subject has no edit dialog. The pane of a role, titled with its name, has the operation "Rename", the "Edit" pencil and the Delete button, and shows the `Status` and `Warning` of the role, see [Status and Usage](#status-and-usage). The built-in roles are not listed there; the tab "Roles" of the edit dialog of a role describes them.
 
 To add a role:
 
@@ -121,7 +122,7 @@ A change that cannot be saved stays applied until the next restart, and the oper
 
 ### Roles That Agents Use
 
-Agents and the custom roles that include a role name it, so a rename or deletion changes what they may do. Neither a rename nor a deletion changes those names for you. The dialog of "Rename" and the confirmation of the Delete button say so, see [Adding, Renaming and Deleting Roles](#adding-renaming-and-deleting-roles). The number of agents that use a role is its `UsedByAgents`, and its edit dialog shows "Used by N agents".
+Agents and the custom roles that include a role name it, so a rename or deletion changes what they may do. Neither a rename nor a deletion changes those names for you. The dialog of "Rename" and the confirmation of the Delete button say so, see [Adding, Renaming and Deleting Roles](#adding-renaming-and-deleting-roles). The edit dialog of a role shows the number of agents that name it as "Used by N agents".
 
 - **Agents**: the agents keep the old name in their `Roles`. They show the status "Invalid roles: Role 'light-operator' is not defined." and every tool call of theirs is denied, not only the calls the role allowed, see [Invalid Roles](#invalid-roles). Their edit dialog shows the old name as a red chip with the tooltip "Unknown role". Remove it there and select the new name or another role, then save the agent.
 - **Includes**: a custom role that includes the old name shows the status "Role '...' includes 'light-operator', which is not defined." and cannot be used until its includes are changed as well, so the agents that use it are denied everything until then.
@@ -133,7 +134,6 @@ The property panel of a role shows these values:
 
 - **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name written by hand that breaks it; or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern '/Devices/**' of role 'light-operator' starts with the path separator '/'; patterns start at the root, so remove the leading separator.".
 - **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern 'Devices/Kitchen' names a subject, not a member, and matches nothing; use 'Devices/Kitchen/**' for the subject and everything below it, or 'Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role. The edit dialog of the role shows above its tabs the warning the role would have with its unsaved changes; it and the field "Paths" of a rule card check a pattern against the current graph while you edit, see [Rule Cards](#rule-cards).
-- **`UsedByAgents`**: the number of started agents that name the role.
 
 Role names compare exactly, so `Reader` is not the role `reader`. A change applies to the next tool call of each agent, also within a running turn, as a whole: an agent never gets a part of one change.
 
@@ -145,7 +145,7 @@ When the role was saved, renamed or deleted since its edit dialog was opened, su
 
 ## Editing a Role
 
-Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents". These follow the changes in the dialog, the roles saved meanwhile, such as an included role saved by another user, and the agents that start or stop using the role. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names a role that cannot be used. The dialog keeps its height, and only the content of the active tab scrolls.
+Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents". The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number of agents is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names a role that cannot be used. The dialog keeps its height, and only the content of the active tab scrolls.
 
 This builds the role `light-operator`, which switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -174,7 +174,7 @@ The rules are edited on three tabs:
 |-------|-------|
 | "Paths" | [Path patterns](#path-patterns) of members, written from the root without a leading `/`, such as `Devices/Sonos/*` or `Devices/**/Volume`, and `**/TurnOn` for a member by its name wherever it is. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `Devices/Sonos/Play`; the root comes as `**`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
 | "Types" | Type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement, such as `ILightbulb`, by simple name. Any other name can be typed as well, simple or full; a name that matches no known type or interface, such as `ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name with whitespace is rejected with "A type name contains no whitespace." |
-| "Tags" | [Tags](#tags), suggested while you type. Another text shows "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata." |
+| "Tags" | [Tags](#tags), suggested while you type. Another text shows "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, requires-user-interface, page-text." |
 | "Actions" | The checkboxes "read", "write", "execute" and "history". At least one is required, else the card shows "Select at least one action." |
 
 At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.". Each value is a chip below its field:
@@ -300,7 +300,8 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Members tagged `secret` | `read`, `write`, `history` | Reading or changing passwords and API keys |
 | Members tagged `configuration` | `write` | Changing the settings of devices, services and agents through `set_property` |
 | Members tagged `requires-confirmation` | `execute` | Running an operation that a person must confirm, such as unlocking a door |
-| Agents (`LlmAgent`) | All four | Reading, starting, resetting or changing agents, including themselves |
+| Members tagged `requires-user-interface` | `execute` | Running an operation that needs a user interface, such as a dialog |
+| Principals (`IPrincipal`), such as agents | All four | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | All four | Reading or granting themselves roles |
 
 They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
@@ -362,7 +363,7 @@ Clients of `/mcp` use the role `everything` with the system rules, and `McpServe
 
 ## Watch Paths
 
-The state a background run receives from the agent's `WatchPaths` is read with the agent's roles, as the tools read it, so the state of agents and whatever else the roles hide stays out. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the roles hide starts no background run either, so the timing of runs does not tell when a hidden value changes.
+The state a background run receives from the agent's `WatchPaths` is read with the agent's roles, as the tools read it, so the state of agents and whatever else the roles hide stays out. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the agent's tools do not show starts no background run either, so the timing of runs does not tell when a hidden value changes.
 
 ---
 

@@ -423,77 +423,39 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenTheOrderOfAFolderNamesAnAgentOrAHiddenBranch_ThenItsMetadataLeavesThemOut()
+    public async Task WhenTheOrderOfAFolderNamesAnAgentOrAHiddenBranch_ThenItsMetadataAndChildOrderLeaveThemOut()
     {
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "navTitle": "Root", "order": ["Secret", "Agent", "Docs"] }""");
-        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
-
-        // Act
-        var metadata = await CallAsync(tools["get_property"], new { path = "/Storage/HomeBlaze:Metadata" });
-        var browseResult = await CallAsync(tools["browse"], new { path = "/Storage", depth = 0, includeProperties = true, format = "json" });
-
-        // Assert
-        Assert.Equal(["Secret", "Agent", "Docs"], storage.GetMetadata()![MetadataKeys.Order].EnumerateArray().Select(name => name.GetString()));
-        Assert.Equal("Root", metadata.GetProperty("value").GetProperty("navTitle").GetString());
-        Assert.Equal(["Docs"], metadata.GetProperty("value").GetProperty("order").EnumerateArray().Select(name => name.GetString()));
-        var browsedMetadata = browseResult.GetProperty("result").GetProperty("properties").GetProperty("HomeBlaze:Metadata").GetProperty("value");
-        Assert.Equal(["Docs"], browsedMetadata.GetProperty("order").EnumerateArray().Select(name => name.GetString()));
-    }
-
-    [Fact]
-    public async Task WhenAPageExpressionShowsTheMetadataOfAFolder_ThenItsOrderLeavesOutAnAgentAndAHiddenBranch()
-    {
-        // Arrange
-        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
-        WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
-        WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
-        WriteFile("Probe.md", "Order: {{ /Storage/HomeBlaze:Metadata }}");
-        var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
-
-        // Act
-        var result = await CallAsync(tools["invoke_query"], new { path = "/Storage/Probe.md", method = "ReadEvaluatedContent" });
-
-        // Assert
-        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent();
-        Assert.Contains("Secret", unfiltered);
-        var evaluated = result.GetProperty("result").GetString();
-        Assert.Contains("Docs", evaluated);
-        Assert.DoesNotContain("Secret", evaluated);
-        Assert.DoesNotContain("Agent", evaluated);
-    }
-
-    [Fact]
-    public async Task WhenTheChildOrderOfAFolderNamesAnAgentOrAHiddenBranch_ThenTheToolsDoNotNameThem()
-    {
-        // Arrange
-        WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
-        WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
-        WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
-        WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
         var (tools, storage, configuration) = await CreateToolsWithConfigurationAsync(
             root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
         var childOrder = storage.TryGetRegisteredSubject()!.TryGetProperty(nameof(FluentStorageContainer.ChildOrder))!;
 
         // Act
-        var property = await CallAsync(tools["get_property"], new { path = "/Storage/ChildOrder" });
+        var metadata = await CallAsync(tools["get_property"], new { path = "/Storage/HomeBlaze:Metadata" });
+        var childOrderProperty = await CallAsync(tools["get_property"], new { path = "/Storage/ChildOrder" });
         var browseResult = await CallAsync(tools["browse"], new { path = "/Storage", depth = 0, includeProperties = true, format = "json" });
         var transformed = configuration.ApplyValueTransformations(childOrder, childOrder.GetValue());
 
         // Assert
+        Assert.Equal(["Secret", "Agent", "Docs"], storage.GetMetadata()![MetadataKeys.Order].EnumerateArray().Select(name => name.GetString()));
         Assert.Equal(["Secret", "Agent", "Docs"], storage.ChildOrder.ToArray());
-        Assert.True(property.TryGetProperty("error", out _));
-        Assert.False(property.TryGetProperty("value", out _));
-        Assert.False(browseResult.GetProperty("result").GetProperty("properties").TryGetProperty(nameof(FluentStorageContainer.ChildOrder), out _));
+        Assert.Equal("Root", metadata.GetProperty("value").GetProperty("navTitle").GetString());
+        Assert.Equal(["Docs"], metadata.GetProperty("value").GetProperty("order").EnumerateArray().Select(name => name.GetString()));
+        var browsedProperties = browseResult.GetProperty("result").GetProperty("properties");
+        var browsedMetadata = browsedProperties.GetProperty("HomeBlaze:Metadata").GetProperty("value");
+        Assert.Equal(["Docs"], browsedMetadata.GetProperty("order").EnumerateArray().Select(name => name.GetString()));
+        Assert.True(childOrderProperty.TryGetProperty("error", out _));
+        Assert.False(childOrderProperty.TryGetProperty("value", out _));
+        Assert.False(browsedProperties.TryGetProperty(nameof(FluentStorageContainer.ChildOrder), out _));
         Assert.Equal(["Docs"], Assert.IsType<ImmutableArray<string>>(transformed).ToArray());
     }
 
     [Fact]
-    public async Task WhenAPageExpressionShowsTheChildOrderOfAFolder_ThenItLeavesOutAnAgentAndAHiddenBranch()
+    public async Task WhenAPageExpressionShowsTheMetadataOrTheChildOrderOfAFolder_ThenTheyLeaveOutAnAgentAndAHiddenBranch()
     {
         // Arrange
         WriteFile("Docs/Readme.md", "# Readme");
@@ -502,7 +464,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         WriteFile("Agent.json", $$"""{ "$type": "{{typeof(LlmAgent).FullName}}" }""");
         WriteFile(".metadata.json", """{ "order": ["Secret", "Agent", "Docs"] }""");
-        WriteFile("Probe.md", "Root: [{{ /Storage/ChildOrder }}] Docs: [{{ /Storage/Docs/ChildOrder }}]");
+        WriteFile("Probe.md", "Root: [{{ /Storage/ChildOrder }}] Docs: [{{ /Storage/Docs/ChildOrder }}] Metadata: {{ /Storage/HomeBlaze:Metadata }}");
         var (tools, storage) = await CreateToolsAsync(createAccessPolicy: root => TestAccessPolicies.Create(HiddenSecretRole.Name, root, HiddenSecretRole));
 
         // Act
@@ -511,7 +473,14 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Assert
         Assert.Equal(["Secret", "Agent", "Docs"], storage.ChildOrder.ToArray());
         Assert.Equal(["Agent", "Readme.md"], ((VirtualFolder)storage.Children["Docs"]).ChildOrder.ToArray());
-        Assert.Equal("Root: [Docs] Docs: [Readme.md]", result.GetProperty("result").GetString());
+        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent();
+        Assert.Contains("\"Secret\"", unfiltered);
+        var evaluated = result.GetProperty("result").GetString()!;
+        Assert.StartsWith("Root: [Docs] Docs: [Readme.md] Metadata: ", evaluated);
+        var evaluatedMetadata = evaluated["Root: [Docs] Docs: [Readme.md] Metadata: ".Length..];
+        Assert.Contains("Docs", evaluatedMetadata);
+        Assert.DoesNotContain("Secret", evaluatedMetadata);
+        Assert.DoesNotContain("Agent", evaluatedMetadata);
     }
 
     [Theory]

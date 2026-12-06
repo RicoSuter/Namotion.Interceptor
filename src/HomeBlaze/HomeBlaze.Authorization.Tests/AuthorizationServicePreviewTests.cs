@@ -3,7 +3,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -18,7 +17,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     public AuthorizationServicePreviewTests()
     {
         _context = TestContext.Create();
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _root);
+        _service = new AuthorizationService(_context, () => _root);
         _root = new TestRoot(_context);
         _subject = new TagTestSubject(_context).TryGetRegisteredSubject()!;
     }
@@ -360,7 +359,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         // Arrange
         var context = TestContext.Create();
         var holder = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
-        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
+        using var service = new AuthorizationService(context, () => null);
 
         // Act
         var validError = service.ValidatePathPattern("Kitchen");
@@ -384,7 +383,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         var context = TestContext.Create();
         IInterceptorSubject root = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
         var other = new TestRoot(context);
-        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => Volatile.Read(ref root));
+        using var service = new AuthorizationService(context, () => Volatile.Read(ref root));
         var warningBefore = service.GetPathPatternWarning("Kitchen");
 
         // Act

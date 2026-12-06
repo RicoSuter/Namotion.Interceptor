@@ -15,6 +15,8 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 
 An **action** is a name. `PermissionAction.Read` and `PermissionAction.Write` are built in; an application defines others, such as `execute` or `history`, and passes every action a rule may name as the known actions of `AuthorizationDefinition.Create`. At most 64 actions are supported, `read` and `write` included.
 
+The known tags of `AuthorizationDefinition.Create` list the tags a rule may name, compared ignoring case; a rule naming another tag fails its role, as an unknown action does. Without them, any tag is accepted.
+
 A simple type name matches a type of that name in any namespace, so an allow rule should name types by their full name, which another library is unlikely to reuse.
 
 A **member** is any registered property of a subject: a property, a method an application registers as a property, or an attribute, which is evaluated on its own with its own tags.
@@ -156,7 +158,8 @@ A default `ImmutableArray` passed to `Create` or `Compile` reads as empty, so a 
 
 - `Create`, for the names of all roles: a role that is null, has no name, has a name with leading or trailing whitespace or a control or format character, or has a name defined more than once.
 - `Create`, for the known actions: one without a name, one with leading or trailing whitespace or a control or format character, or more than 64 in total.
-- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, selects tags while no tag provider is given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
+- `Create`, for the known tags: one without a name, or one with leading or trailing whitespace or a control or format character.
+- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, selects tags while no tag provider is given, names a tag that is not among the known tags when they are given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
 - `Compile`, for the principal's role names and the includes of their roles: an unknown or empty name or one with leading or trailing whitespace or a control or format character (an include is reported with the including role), a cycle of includes, or includes nested more than 64 levels deep.
 
 Give a principal `AuthorizationPolicy.DenyAll` when the definition cannot be created or its policy cannot be compiled, which denies every action, known or not; a policy must never partially apply. A role with an invalid rule or include fails only the principals that hold or include it; the others compile from the same definition. `policy.Roles` lists the principal's roles and every role they include, included roles first.

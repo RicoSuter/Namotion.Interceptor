@@ -23,9 +23,6 @@ internal sealed class AuthorizationSnapshot
     // Null while the root of the graph is not loaded.
     private readonly RoleCompiler? _compiler;
 
-    // The error of each role with a rule the application refuses, see RuleChecks; null when there is none.
-    private readonly Dictionary<string, string>? _ruleErrors;
-
     private AuthorizationSnapshot(
         long version,
         PathProviderBase pathProvider,
@@ -42,7 +39,6 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = root is null ? null : new RoleCompiler(roles, pathProvider, root);
-        _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -64,8 +60,8 @@ internal sealed class AuthorizationSnapshot
     /// <summary>The status of each <see cref="Authorization"/> subject.</summary>
     public ImmutableArray<(Authorization Authorization, string? Status)> AuthorizationStatuses { get; private set; } = [];
 
-    /// <summary>The status and warning of each <see cref="Role"/> subject, with its name.</summary>
-    public ImmutableArray<(Role Role, string Name, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
+    /// <summary>The status and warning of each <see cref="Role"/> subject.</summary>
+    public ImmutableArray<(Role Role, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
 
     /// <summary>
     /// Builds the snapshot from the <see cref="Authorization"/> subjects among <paramref name="knownSubjects"/>, compiling
@@ -81,7 +77,7 @@ internal sealed class AuthorizationSnapshot
     {
         var authorizations = knownSubjects.Keys.OfType<Authorization>().ToList();
         var authorizationStatuses = ImmutableArray.CreateBuilder<(Authorization, string?)>(authorizations.Count);
-        var roleStatuses = ImmutableArray.CreateBuilder<(Role, string, string?, string?)>();
+        var roleStatuses = ImmutableArray.CreateBuilder<(Role, string?, string?)>();
         var unavailableRoles = new Dictionary<string, string>(StringComparer.Ordinal);
         var customRoles = new List<KeyValuePair<string, Role>>();
         string? customRolesError = null;
@@ -94,7 +90,7 @@ internal sealed class AuthorizationSnapshot
                 authorizationStatuses.Add((authorization, customRolesError));
                 foreach (var (name, role) in GetRoles(authorization))
                 {
-                    roleStatuses.Add((role, name, customRolesError, null));
+                    roleStatuses.Add((role, customRolesError, null));
                     if (!BuiltInRoles.IsBuiltIn(name))
                     {
                         unavailableRoles.TryAdd(name, customRolesError);
@@ -114,7 +110,7 @@ internal sealed class AuthorizationSnapshot
                     continue;
                 }
 
-                roleStatuses.Add((entry.Value, entry.Key, nameError, null));
+                roleStatuses.Add((entry.Value, nameError, null));
                 if (!BuiltInRoles.IsBuiltIn(entry.Key))
                 {
                     unavailableRoles.TryAdd(entry.Key, nameError);
@@ -188,8 +184,7 @@ internal sealed class AuthorizationSnapshot
 
         var index = IndexOfRole(name);
         var roles = index >= 0 ? _roles.SetItem(index, editedRole) : _roles.Add(editedRole);
-        return Compile(
-            roles, [name], RuleChecks.GetErrors(roles), Root is null ? null : new RoleCompiler(roles, _pathProvider, Root));
+        return Root is null ? GraphNotLoaded : new RoleCompiler(roles, _pathProvider, Root).Compile([name]);
     }
 
     /// <summary>
@@ -210,7 +205,7 @@ internal sealed class AuthorizationSnapshot
                 .Where(static entry => entry.Value is not null && GetNameError(entry.Key) is null)
                 .Select(static entry => ToAuthorizationRole(entry.Key, entry.Value))
         ];
-        return Compile(roles, [name], RuleChecks.GetErrors(roles), new RoleCompiler(roles, pathProvider, RoleCompiler.ValidationRoot)).Error;
+        return new RoleCompiler(roles, pathProvider, RoleCompiler.ValidationRoot).Compile([name]).Error;
     }
 
     private static readonly AuthorizationResult GraphNotLoaded =
@@ -228,21 +223,7 @@ internal sealed class AuthorizationSnapshot
             }
         }
 
-        return Compile(_roles, roleNames, _ruleErrors, _compiler);
-    }
-
-    private static AuthorizationResult Compile(
-        ImmutableArray<AuthorizationRole> roles,
-        string[] roleNames,
-        Dictionary<string, string>? ruleErrors,
-        RoleCompiler? compiler)
-    {
-        if (ruleErrors is not null && RuleChecks.FindError(roleNames, roles, ruleErrors) is { } ruleError)
-        {
-            return new AuthorizationResult(AuthorizationPolicy.DenyAll, ruleError);
-        }
-
-        return compiler?.Compile(roleNames) ?? GraphNotLoaded;
+        return _compiler?.Compile(roleNames) ?? GraphNotLoaded;
     }
 
     private int IndexOfRole(string name)
@@ -262,7 +243,7 @@ internal sealed class AuthorizationSnapshot
     private void AddCustomRoleStatuses(
         List<KeyValuePair<string, Role>> customRoles,
         IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        ImmutableArray<(Role, string, string?, string?)>.Builder roleStatuses)
+        ImmutableArray<(Role, string?, string?)>.Builder roleStatuses)
     {
         var root = Root is null ? null : knownSubjects.GetValueOrDefault(Root);
         for (var i = 0; i < customRoles.Count; i++)
@@ -275,7 +256,7 @@ internal sealed class AuthorizationSnapshot
             var warning = error is null && root is not null
                 ? PathPatternChecks.GetWarning(_roles[BuiltInRoles.All.Length + i], root, _pathProvider)
                 : null;
-            roleStatuses.Add((role, name, error, warning));
+            roleStatuses.Add((role, error, warning));
         }
     }
 

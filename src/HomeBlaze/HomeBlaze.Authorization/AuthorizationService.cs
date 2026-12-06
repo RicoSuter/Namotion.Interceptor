@@ -14,8 +14,7 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Compiles the <see cref="AuthorizationPolicy"/> of principals from the built-in roles, the custom roles of the single
 /// <see cref="Authorization"/> subject in the graph, the <see cref="SystemRules"/> and <see cref="AuthorizationActions.All"/>,
-/// and keeps <see cref="Authorization.Status"/>, <see cref="Role.Status"/>, <see cref="Role.Warning"/> and
-/// <see cref="Role.UsedByAgents"/> current.
+/// and keeps <see cref="Authorization.Status"/>, <see cref="Role.Status"/> and <see cref="Role.Warning"/> current.
 /// </summary>
 /// <remarks>
 /// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/>, a <see cref="Role"/>
@@ -31,21 +30,16 @@ public sealed class AuthorizationService : IDisposable
     internal const string GraphNotLoadedError = "The graph is not loaded yet.";
 
     private readonly ISubjectRegistry _registry;
-    private readonly PathProviderBase _pathProvider;
+    private readonly PathProviderBase _pathProvider = RulePathProvider.Instance;
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
     private readonly GraphObserver _graphObserver;
-    private readonly PrincipalRoleNames _principals = new();
     private readonly PathPatterns _pathPatterns;
-
     private readonly Lock _rebuildLock = new();
 
     // Incremented on every change of an Authorization or a Role; a snapshot of another version is rebuilt.
     private long _version;
-
-    // Incremented after a new snapshot is published and after a principal changed, see WriteStatuses.
-    private long _statusVersion;
 
     private AuthorizationSnapshot? _snapshot;
 
@@ -63,11 +57,6 @@ public sealed class AuthorizationService : IDisposable
     /// The context of the graph. Its registry finds the <see cref="Authorization"/> subjects; the service registers a
     /// lifecycle handler in it and observes its property changes.
     /// </param>
-    /// <param name="pathProvider">
-    /// The provider that path patterns in rules are parsed with and matched against. It must be the provider of the tools
-    /// that show the graph to the principals, so that a pattern matches the paths a principal sees; it is given here
-    /// because those tools are registered by another project, which supplies it.
-    /// </param>
     /// <param name="rootProvider">
     /// Gets the root subject of the graph, at which path patterns start, or <c>null</c> while it is not loaded; every
     /// policy then denies everything. It is called on every request for policies or roles and by the background update of
@@ -79,28 +68,28 @@ public sealed class AuthorizationService : IDisposable
     /// <param name="logger">Logs a failed background update of the statuses.</param>
     public AuthorizationService(
         IInterceptorSubjectContext context,
-        PathProviderBase pathProvider,
         Func<IInterceptorSubject?> rootProvider,
         ILogger<AuthorizationService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(pathProvider);
         ArgumentNullException.ThrowIfNull(rootProvider);
 
         _registry = context.GetService<ISubjectRegistry>();
-        _pathProvider = pathProvider;
         _rootProvider = rootProvider;
         _logger = logger;
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatterns = new PathPatterns(rootProvider, pathProvider, _graphObserver);
+        _pathPatterns = new PathPatterns(rootProvider, _pathProvider, _graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
 
         Invalidate();
     }
+
+    /// <summary>Gets the path provider that path patterns of rules are parsed with and matched against.</summary>
+    public PathProviderBase PathProvider => _pathProvider;
 
     /// <summary>
     /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/>, a
@@ -188,14 +177,8 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(role);
 
-        return PathPatternChecks.JoinWarnings(role, GetPathPatternWarning);
+        return _pathPatterns.GetWarnings(role);
     }
-
-    /// <summary>
-    /// The provider that path patterns in rules are parsed with and matched against, so that a user interface can show
-    /// the paths of members as rules match them.
-    /// </summary>
-    public PathProviderBase PathProvider => _pathProvider;
 
     /// <summary>
     /// Gets why <paramref name="name"/> cannot name a custom role, or null: it breaks the <see cref="NameRules"/> or is the
@@ -223,20 +206,17 @@ public sealed class AuthorizationService : IDisposable
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
     /// <summary>
-    /// Records the role names of a principal, such as an agent, for <see cref="Role.UsedByAgents"/>, which counts the
-    /// principals naming a role. The principal is compared by reference; <c>null</c> names remove it.
+    /// Gets the principals in the graph whose <see cref="IPrincipal.Roles"/> name <paramref name="roleName"/>, compared
+    /// ordinally, whether the role exists or not.
     /// </summary>
-    public void SetPrincipalRoles(object principal, IReadOnlyCollection<string>? roleNames)
+    public IReadOnlyList<IPrincipal> GetPrincipalsNaming(string roleName)
     {
-        ArgumentNullException.ThrowIfNull(principal);
+        ArgumentNullException.ThrowIfNull(roleName);
 
-        _principals.Set(principal, roleNames);
-        Interlocked.Increment(ref _statusVersion);
-        GetSnapshot(out var hasWrittenStatuses);
-        if (!hasWrittenStatuses)
-        {
-            WriteStatuses();
-        }
+        return _registry.KnownSubjects.Keys
+            .OfType<IPrincipal>()
+            .Where(principal => principal.Roles.Contains(roleName, StringComparer.Ordinal))
+            .ToArray();
     }
 
     /// <summary>
@@ -255,7 +235,7 @@ public sealed class AuthorizationService : IDisposable
         var name = change.Property.Name;
         var isRoleChange = change.Property.Subject switch
         {
-            Role => name is not (nameof(Role.Status) or nameof(Role.Warning) or nameof(Role.UsedByAgents)),
+            Role => name is not (nameof(Role.Status) or nameof(Role.Warning)),
             Authorization => name is not nameof(Authorization.Status),
             _ => false
         };
@@ -305,12 +285,8 @@ public sealed class AuthorizationService : IDisposable
         }
     }
 
-    private AuthorizationSnapshot GetSnapshot() => GetSnapshot(out _);
-
-    // hasWrittenStatuses tells whether this call built a snapshot, and so wrote the statuses after publishing it.
-    private AuthorizationSnapshot GetSnapshot(out bool hasWrittenStatuses)
+    private AuthorizationSnapshot GetSnapshot()
     {
-        hasWrittenStatuses = false;
         var version = Volatile.Read(ref _version);
         var root = _rootProvider();
         var snapshot = Volatile.Read(ref _snapshot);
@@ -331,8 +307,7 @@ public sealed class AuthorizationService : IDisposable
 
             // Built from the version read before the graph, so a change while building leaves it stale.
             snapshot = BuildSnapshot(version, root);
-            Volatile.Write(ref _snapshot, snapshot);
-            Interlocked.Increment(ref _statusVersion);
+            Interlocked.Exchange(ref _snapshot, snapshot);
             if (snapshot.Version == version)
             {
                 if (_builtVersion != 0 && (_builtVersion != version || !ReferenceEquals(_builtRoot, root)))
@@ -345,9 +320,8 @@ public sealed class AuthorizationService : IDisposable
             }
         }
 
-        // Outside the lock: a write notifies observers synchronously, which must not wait for a rebuild.
+        // Outside _rebuildLock: a write notifies observers synchronously, which must not wait for a rebuild.
         WriteStatuses();
-        hasWrittenStatuses = true;
         return snapshot;
     }
 
@@ -393,29 +367,28 @@ public sealed class AuthorizationService : IDisposable
         }
     }
 
-    // Repeats until no snapshot was published and no principal changed while writing, so concurrent writers end with
-    // the statuses of the latest snapshot and principals.
+    // Repeats until no newer snapshot was published while writing, so concurrent writers end with the latest statuses; no
+    // lock, as a write notifies observers synchronously.
     private void WriteStatuses()
     {
-        long statusVersion;
+        AuthorizationSnapshot snapshot;
         do
         {
-            statusVersion = Volatile.Read(ref _statusVersion);
-            var snapshot = Volatile.Read(ref _snapshot)!;
-            var counts = _principals.CountPerName();
-
+            snapshot = Volatile.Read(ref _snapshot)!;
             foreach (var (authorization, status) in snapshot.AuthorizationStatuses)
             {
                 authorization.Status = status;
             }
 
-            foreach (var (role, name, status, warning) in snapshot.RoleStatuses)
+            foreach (var (role, status, warning) in snapshot.RoleStatuses)
             {
                 role.Status = status;
                 role.Warning = warning;
-                role.UsedByAgents = counts.GetValueOrDefault(name);
             }
+
+            // Pairs with the Interlocked.Exchange publishing a snapshot: a writer of an older one sees the newer one or wrote before its publisher.
+            Interlocked.MemoryBarrier();
         }
-        while (statusVersion != Volatile.Read(ref _statusVersion));
+        while (!ReferenceEquals(snapshot, Volatile.Read(ref _snapshot)));
     }
 }

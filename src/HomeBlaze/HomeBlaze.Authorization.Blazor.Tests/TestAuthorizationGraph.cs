@@ -3,7 +3,6 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -52,7 +51,7 @@ internal sealed class TestAuthorizationGraph : IDisposable
         var pathResolver = new SubjectPathResolver(context, () => root);
         context.AddService<ISubjectPathResolver>(pathResolver);
 
-        var service = new AuthorizationService(context, SlashPathProvider.Instance, () => root);
+        var service = new AuthorizationService(context, () => root);
         root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject>
@@ -69,11 +68,4 @@ internal sealed class TestAuthorizationGraph : IDisposable
     }
 
     public void Dispose() => Service.Dispose();
-
-    private sealed class SlashPathProvider : PathProviderBase
-    {
-        public static readonly SlashPathProvider Instance = new();
-
-        public override char PathSeparator => '/';
-    }
 }
