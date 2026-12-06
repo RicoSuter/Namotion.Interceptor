@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Namotion.Interceptor.Registry.Paths;
@@ -12,6 +13,8 @@ internal static class PolicyCompiler
     public const ulong ReadBit = 1UL;
 
     public const ulong WriteBit = 1UL << 1;
+
+    private static readonly SearchValues<char> GenericTypeNameCharacters = SearchValues.Create("`<>[],");
 
     /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
     public static AuthorizationPolicy CreateDenyAll()
@@ -184,13 +187,20 @@ internal static class PolicyCompiler
         return memberGlobs;
     }
 
-    // Only full names are matched, so a name without its namespace would silently match nothing and a deny naming it
-    // would not apply; it fails the rule instead.
+    // Only full names are matched, so a name without its namespace, or a generic spelling, which never equals the full
+    // name of a constructed type, would silently match nothing and a deny naming it would not apply; it fails the rule
+    // instead.
     private static string[]? GetFullTypeNames(ImmutableArray<string> types, string? roleName)
     {
         var typeNames = Normalize(types, roleName, "type");
         foreach (var typeName in typeNames ?? [])
         {
+            if (typeName.AsSpan().IndexOfAny(GenericTypeNameCharacters) >= 0)
+            {
+                throw new AuthorizationException(
+                    $"A rule of {DescribeOwner(roleName)} has the type '{typeName}', which names a generic type; generic types cannot be selected by type, use paths or tags.");
+            }
+
             if (!typeName.Contains('.'))
             {
                 throw new AuthorizationException(

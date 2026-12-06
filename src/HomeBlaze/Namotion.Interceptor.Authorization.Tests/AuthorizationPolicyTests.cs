@@ -128,6 +128,21 @@ public class AuthorizationPolicyTests
         Assert.False(canReadLightIsOn);
     }
 
+    [Fact]
+    public void WhenADenyNamesANestedTypeByItsFullName_ThenItsSubjectsAreDenied()
+    {
+        // Arrange
+        var nested = new Outer.Nested(CreateContext());
+        var policy = Compile(nested, Role("Operator", allow: [Rule(Write)], deny: [Rule(Write, types: [typeof(Outer.Nested).FullName!])]));
+
+        // Act
+        var canWriteIsOn = policy.CanWrite(Member(nested, nameof(Outer.Nested.IsOn)));
+
+        // Assert
+        Assert.Equal("Namotion.Interceptor.Authorization.Tests.Models.Outer+Nested", typeof(Outer.Nested).FullName);
+        Assert.False(canWriteIsOn);
+    }
+
     [Theory]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.ILight")]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.Light")]

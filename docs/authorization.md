@@ -9,7 +9,7 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 | Property | Matches when |
 |---|---|
 | `Paths` | a pattern matches the member's path exactly or, for a location-independent pattern such as `**.TurnOn`, the member's segment, see [Path patterns](#path-patterns); a member of a subject reachable by several paths matches if any of them does, see [Subjects with several paths](#subjects-with-several-paths) |
-| `Types` | the subject is assignable to a type or interface with that full name, as `Type.FullName` spells it, such as `MyApp.Devices.ILight`; a name without a `.` fails compilation |
+| `Types` | the subject is assignable to a type or interface with that full name, as `Type.FullName` spells it and compared case-sensitively, such as `MyApp.Devices.ILight`, or `MyApp.Outer+Nested` for a nested type; a name without a `.` fails compilation, and so does a generic type, a name with `` ` ``, `<`, `>`, `[`, `]` or `,`, which cannot be selected by type |
 | `Tags` | the member carries every listed tag, as the application's `IMemberTagProvider` reports them |
 | `Actions` | the action asked about is listed; a rule lists at least one, and a rule naming an action that is not known fails compilation |
 

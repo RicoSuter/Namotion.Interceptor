@@ -33,7 +33,10 @@ public sealed record PermissionRule
 
     /// <summary>
     /// Gets the full names of types or interfaces the member's subject is assignable to, as <see cref="Type.FullName"/>
-    /// spells them; empty for any type. A name without a <c>.</c> makes the rule fail to compile.
+    /// spells them and compared case-sensitively, such as <c>MyApp.Devices.ILight</c> or <c>MyApp.Outer+Nested</c> for a
+    /// nested type; empty for any type. A name without a <c>.</c> makes the rule fail to compile, and so does a generic
+    /// type, a name with <c>`</c>, <c>&lt;</c>, <c>&gt;</c>, <c>[</c>, <c>]</c> or <c>,</c>, which cannot be selected by
+    /// type.
     /// </summary>
     /// <remarks>
     /// In a trimmed application, trimming can remove the implementation of an interface that no code uses, so a rule
