@@ -127,7 +127,7 @@
     {
         if (_expressions is null || _expressions.AllowsEvent != Rule.AllowsEvent || !ReferenceEquals(_expressions.Automation, Automation))
         {
-            _expressions = new RuleExpressions(Automation, Rule.Key, Rule.AllowsEvent, TimeZone, Permissions);
+            _expressions = new RuleExpressions(Automation, Rule.Key, Rule.AllowsEvent, Permissions, TimeZone);
         }
     }
 

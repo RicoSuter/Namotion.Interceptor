@@ -60,7 +60,7 @@ public class AutomationDraftTests
         // Act
         var draft = AutomationDraft.From(automation);
         var errors = draft.Validate(FixedPermissions.Unrestricted);
-        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent);
+        var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent, FixedPermissions.DenyAll);
         var inputErrors = draft.Rules[0].Actions.SelectMany(action => ActionInputs.Check(action.Value, automation, "k1", expressions)).ToList();
         draft.ApplyTo(automation);
 

@@ -85,7 +85,7 @@ public sealed class AutomationDraft
     private IEnumerable<AutomationValidationError> CheckActionInputs() =>
         Rules.SelectMany(rule =>
         {
-            var expressions = new RuleExpressions(_automation, rule.Key, rule.AllowsEvent);
+            var expressions = new RuleExpressions(_automation, rule.Key, rule.AllowsEvent, FixedPermissions.DenyAll);
             return rule.Actions.SelectMany((item, index) => ActionInputs.Check(item.Value, _automation, rule.Key, expressions)
                 .Select(error => new AutomationValidationError(rule.Key, $"{ActionInputs.Name(item.Value, index)}: {error.Label}: {error.Error}")));
         });
