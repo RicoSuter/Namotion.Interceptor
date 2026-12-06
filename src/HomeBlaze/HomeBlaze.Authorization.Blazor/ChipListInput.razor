@@ -53,27 +53,17 @@
             var value = Values[position];
             if (GetValueError(Values, position, Validator, Comparer, SplitsAtCommas) is { } error)
             {
-                <MudTooltip Text="@error">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
+                <StatusChip Text="@value" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="@error"
+                            Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
             else if (Warning?.Invoke(value) is { } warning)
             {
-                <MudTooltip Text="@warning">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
+                <StatusChip Text="@value" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber" Tooltip="@warning"
+                            Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
             else
             {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" data-testid="@($"{TestId}-chip")">
-                    @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                </MudChip>
+                <StatusChip Text="@value" Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
         }
     </MudStack>

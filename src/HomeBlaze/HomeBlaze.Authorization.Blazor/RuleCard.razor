@@ -32,12 +32,8 @@
         }
         @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
         {
-            <MudTooltip Text="Unknown action">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                         Class="ma-0">
-                    @action.Name<ChipRemoveButton Value="@action.Name" OnRemove="@(() => ToggleActionAsync(action, false))" />
-                </MudChip>
-            </MudTooltip>
+            <StatusChip Text="@action.Name" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="Unknown action"
+                        Class="ma-0" OnRemove="@(() => ToggleActionAsync(action, false))" />
         }
         <MudSpacer />
         <MudButton StartIcon="@Icons.Material.Filled.Delete" Variant="Variant.Text" Color="Color.Error" OnClick="@OnRemove"
