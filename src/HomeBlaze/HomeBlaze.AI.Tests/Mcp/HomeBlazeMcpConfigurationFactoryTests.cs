@@ -222,42 +222,34 @@ public class HomeBlazeMcpConfigurationFactoryTests
     }
 
     [Theory]
-    [InlineData("write", false)]
-    [InlineData("Write", false)]
-    [InlineData("read", true)]
-    [InlineData("execute", true)]
-    [InlineData("history", true)]
-    public void WhenTheServerIsReadOnly_ThenOnlyTheWritesOfThePolicyAreDenied(string action, bool isAllowed)
+    [InlineData("everything", "write", false)]
+    [InlineData("everything", "Write", false)]
+    [InlineData("everything", "read", true)]
+    [InlineData("everything", "execute", true)]
+    [InlineData("everything", "history", true)]
+    [InlineData("denyAll", "read", false)]
+    [InlineData("denyAll", "write", false)]
+    [InlineData("denyAll", "execute", false)]
+    [InlineData("denyAll", "history", false)]
+    public void WhenTheServerIsReadOnly_ThenOnlyTheWritesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(string policyName, string action, bool isAllowed)
     {
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
         var subject = room.TryGetRegisteredSubject()!;
         var property = subject.TryGetProperty(nameof(TestThing.Temperature))!;
+        IMcpAccessPolicy CreatePolicy() => policyName == "denyAll"
+            ? new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll)
+            : TestAccessPolicies.Everything(room);
 
         // Act
-        var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, TestAccessPolicies.Everything(room));
-        var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, CreatePolicy());
+        var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, CreatePolicy());
 
         // Assert
         Assert.Equal(isAllowed, readOnly.IsAllowed(property, action));
-        Assert.True(readWrite.IsAllowed(property, action));
+        Assert.Equal(policyName != "denyAll", readWrite.IsAllowed(property, action));
         Assert.False(AgentMetadataAccess.CanWriteMetadata(subject, null, readOnly));
-        Assert.True(AgentMetadataAccess.CanWriteMetadata(subject, null, readWrite));
-    }
-
-    [Fact]
-    public void WhenTheServerIsReadOnly_ThenWhatThePolicyDeniesStaysDenied()
-    {
-        // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
-        var property = room.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestThing.Temperature))!;
-        var denyAll = new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll);
-
-        // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, denyAll);
-
-        // Assert
-        Assert.All(["read", "write", "execute", "history"], action => Assert.False(configuration.IsAllowed(property, action)));
+        Assert.Equal(policyName != "denyAll", AgentMetadataAccess.CanWriteMetadata(subject, null, readWrite));
     }
 
     [Theory]
