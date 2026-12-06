@@ -1,10 +1,10 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -215,12 +215,10 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root) =>
-        AuthorizationDefinition.Create(
-            BuiltInRoles.All,
-            SystemRules.Rules,
-            AuthorizationActions.All,
-            new DefaultPathProvider('/'),
-            root,
-            new HomeBlazeMemberTagProvider()).Compile([roleName]);
+    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root)
+    {
+        var result = new RoleCompiler(BuiltInRoles.All, RulePathProvider.Instance, root).Compile([roleName]);
+        Assert.Null(result.Error);
+        return result.Policy;
+    }
 }

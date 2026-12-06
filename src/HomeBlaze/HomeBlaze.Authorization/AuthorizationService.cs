@@ -316,6 +316,7 @@ public sealed class AuthorizationService : IDisposable
                 role.Warning = warning;
             }
 
+            // Pairs with the Interlocked.Exchange publishing a snapshot: a writer of an older one sees the newer one or wrote before its publisher.
             Interlocked.MemoryBarrier();
         }
         while (!ReferenceEquals(snapshot, Volatile.Read(ref _snapshot)));

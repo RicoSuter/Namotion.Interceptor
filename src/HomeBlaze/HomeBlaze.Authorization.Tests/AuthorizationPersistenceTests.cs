@@ -67,7 +67,8 @@ public class AuthorizationPersistenceTests
 
         var role = root.GetProperty("roles").GetProperty("myrole");
         Assert.Equal([BuiltInRoles.ReaderName], role.GetProperty("includes").EnumerateArray().Select(element => element.GetString()));
-        Assert.False(role.TryGetProperty("usedByAgents", out _));
+        Assert.False(role.TryGetProperty("status", out _));
+        Assert.False(role.TryGetProperty("warning", out _));
 
         var allow = Assert.Single(role.GetProperty("allow").EnumerateArray().ToArray());
         Assert.Equal(["Home/**/TurnOn", "Home/**/Brightness"], allow.GetProperty("paths").EnumerateArray().Select(element => element.GetString()));
