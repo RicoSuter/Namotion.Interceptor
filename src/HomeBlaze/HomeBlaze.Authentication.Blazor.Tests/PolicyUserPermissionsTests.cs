@@ -281,6 +281,27 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
+    public async Task WhenAnotherUserSignsInWhileAUserOperationIsPending_ThenTheOperationStillRuns()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        var kid = await graph.AddUserAsync("kid");
+        await graph.AddUserAsync("other");
+        var setDisplayName = kid.TryGetRegisteredSubject()!.TryGetProperty("SetDisplayName")!;
+        var administration = new UserAdministration(graph.UserStore, () => graph.UserStore.GetUserId(PermissionsTestGraph.TestUserName));
+
+        // Act
+        await graph.UserStore.RecordSignInAsync(graph.UserStore.GetUserId("other")!, CancellationToken.None);
+        var canInvoke = graph.Permissions.CanInvoke(setDisplayName);
+        await kid.SetDisplayNameAsync(administration, "Kid", CancellationToken.None);
+
+        // Assert
+        Assert.True(canInvoke);
+        Assert.Same(kid, graph.Authorization.Users["kid"]);
+        Assert.Equal("Kid", kid.DisplayName);
+    }
+
+    [Fact]
     public async Task WhenTheUserManagesOneUser_ThenTheySeeThatUserButNoOther()
     {
         // Arrange

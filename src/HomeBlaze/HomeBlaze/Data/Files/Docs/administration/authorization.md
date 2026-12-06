@@ -86,7 +86,7 @@ The empty password is accepted again until `admin` sets a new one, so sign in at
 
 ## People and Users
 
-Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are locked, whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether an administrator locked them ("Locked"), until when signing in is blocked after [wrong passwords](#signing-in-and-out) ("Signing in blocked until"; once that time has passed, they can sign in again), whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
 
 | Operation | What it does |
 |-----------|--------------|
@@ -94,7 +94,7 @@ Users are managed with operations in the subject browser. Select the `Authorizat
 | "Set Roles" | Replaces the roles of the user. Open sessions switch to the new roles at once |
 | "Set Display Name" | Sets the [display name](#display-names) of the user, or removes it when empty. Their sessions keep going |
 | "Reset Password" | Replaces the password with a new [initial password](#initial-passwords), which it shows, and ends the sessions of the user. Nobody resets their own password, full administrators included: the reset would end the session before the initial password is shown. Change your own password in the Account dialog instead |
-| "Lock", "Unlock" | A locked user cannot sign in and their sessions end |
+| "Lock", "Unlock" | A locked user cannot sign in and their sessions end. "Unlock" also ends a lockout after wrong passwords; when the user was not locked by an administrator, their sessions keep going |
 | "Remove" | Removes the user and ends their sessions |
 | "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, which is closed without one, see [Anonymous and MCP](#anonymous-and-mcp) |
 

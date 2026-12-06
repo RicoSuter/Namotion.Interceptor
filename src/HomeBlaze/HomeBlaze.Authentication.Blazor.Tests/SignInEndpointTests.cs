@@ -148,7 +148,7 @@ public class SignInEndpointTests
         Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(lockedOut));
         Assert.Equal([InvalidSignIn], await TestBrowser.GetAccountErrorsAsync(unknown));
         Assert.False(browser.HasSessionCookie);
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).IsLockedOut);
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.Single(logger.Warnings, message => message == "The user admin is locked out after failed sign-ins.");
     }
 
@@ -169,7 +169,7 @@ public class SignInEndpointTests
         var added = await administration.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
 
         // Assert
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).IsLockedOut);
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.True(added.Succeeded, added.Error);
     }
 

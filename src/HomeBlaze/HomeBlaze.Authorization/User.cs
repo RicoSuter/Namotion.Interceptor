@@ -33,9 +33,16 @@ public partial class User : ITitleProvider
     [State]
     public partial IReadOnlyList<string> Roles { get; internal set; }
 
-    /// <summary>Whether the user cannot sign in because they are locked out.</summary>
-    [State]
-    public partial bool IsLockedOut { get; internal set; }
+    /// <summary>Whether an administrator locked the user, who then cannot sign in until unlocked.</summary>
+    [State("Locked")]
+    public partial bool IsLocked { get; internal set; }
+
+    /// <summary>
+    /// Until when signing in is blocked after wrong passwords, or null when it is not blocked or an administrator locked
+    /// the user.
+    /// </summary>
+    [State("Signing in blocked until")]
+    public partial DateTimeOffset? SignInLockedOutUntil { get; internal set; }
 
     /// <summary>Whether the user must set a password before anything else.</summary>
     [State]
@@ -151,7 +158,8 @@ public partial class User : ITitleProvider
         DisplayName = null;
         Email = null;
         Roles = [];
-        IsLockedOut = false;
+        IsLocked = false;
+        SignInLockedOutUntil = null;
         MustChangePassword = false;
         LastLogin = null;
         IsBuiltIn = false;
@@ -159,7 +167,34 @@ public partial class User : ITitleProvider
         Warning = null;
     }
 
-    internal static string? GetWarning(UserSnapshot user) =>
+    internal static User Create(UserSnapshot user)
+    {
+        var created = new User();
+        created.Update(user);
+        return created;
+    }
+
+    /// <summary>Takes the values of <paramref name="user"/>.</summary>
+    internal void Update(UserSnapshot user)
+    {
+        UserName = user.UserName;
+        DisplayName = user.DisplayName;
+        Email = user.Email;
+        if (!Roles.SequenceEqual(user.Roles, StringComparer.Ordinal))
+        {
+            Roles = [.. user.Roles];
+        }
+
+        IsLocked = user.IsLocked;
+        SignInLockedOutUntil = user.SignInLockedOutUntil;
+        MustChangePassword = user.MustChangePassword;
+        LastLogin = user.LastLogin;
+        IsBuiltIn = user.IsBuiltIn;
+        HasKey = user.HasKey;
+        Warning = GetWarning(user);
+    }
+
+    private static string? GetWarning(UserSnapshot user) =>
         user.IsBuiltIn && user.Roles.Count > 0 && string.Equals(user.UserName, NameRules.AnonymousUserName, StringComparison.Ordinal)
             ? $"{NameRules.AnonymousUserName} holds {string.Join(", ", user.Roles)}: everyone who can reach the user interface gets these roles without signing in. Give {NameRules.AnonymousUserName} roles only on a trusted network."
             : null;
@@ -193,7 +228,7 @@ public partial class User : ITitleProvider
         ThrowIfRefused(await administration.SetLockedAsync(UserName, true, cancellationToken));
     }
 
-    /// <summary>Unlocks the user.</summary>
+    /// <summary>Unlocks the user, also from a lockout after wrong passwords.</summary>
     [Operation(Title = "Unlock", Icon = "LockOpen", RequiresAdministration = true)]
     public async Task UnlockAsync([FromServices] IUserAdministration administration, CancellationToken cancellationToken)
     {

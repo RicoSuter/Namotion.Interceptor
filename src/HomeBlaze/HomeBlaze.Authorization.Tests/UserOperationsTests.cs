@@ -23,10 +23,10 @@ public sealed class UserOperationsTests
         };
         _authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, [], false, false, null, IsBuiltIn: false, HasKey: false, DisplayName: "Mom M\u00fcller"),
-            new UserSnapshot("dad", null, [], false, false, null, IsBuiltIn: false, HasKey: false),
-            new UserSnapshot(NameRules.AnonymousUserName, null, [], false, false, null, IsBuiltIn: true, HasKey: false),
-            new UserSnapshot(NameRules.McpUserName, null, [], false, false, null, IsBuiltIn: true, HasKey: false)
+            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: "Mom M\u00fcller"),
+            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false),
+            new UserSnapshot(NameRules.AnonymousUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false),
+            new UserSnapshot(NameRules.McpUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false)
         ]);
     }
 

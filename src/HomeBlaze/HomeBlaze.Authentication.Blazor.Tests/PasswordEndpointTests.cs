@@ -137,7 +137,7 @@ public class PasswordEndpointTests
         // Assert
         Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(lockedOut));
         Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(afterLockout));
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).IsLockedOut);
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.True(browser.HasSessionCookie);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
     }
@@ -160,7 +160,7 @@ public class PasswordEndpointTests
 
         // Assert
         Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(response));
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).IsLockedOut);
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.True(browser.HasSessionCookie);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
     }
@@ -182,7 +182,7 @@ public class PasswordEndpointTests
         var response = await SetPasswordAsync(browser, AnotherPassword, currentPassword: Password);
 
         // Assert
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).IsLockedOut);
+        Assert.NotNull(host.GetUser(AdminSeeding.AdminUserName).SignInLockedOutUntil);
         Assert.Equal([PasswordChange.LockedOutError], await TestBrowser.GetAccountErrorsAsync(response));
         Assert.True(browser.HasSessionCookie);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(BannersTestPage.Path)).StatusCode);
@@ -203,7 +203,7 @@ public class PasswordEndpointTests
         var response = await SetPasswordAsync(browser, Password);
 
         // Assert
-        Assert.True(host.GetUser(userName).IsLockedOut);
+        Assert.NotNull(host.GetUser(userName).SignInLockedOutUntil);
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response));
         Assert.True(browser.HasSessionCookie);
         Assert.False(host.GetUser(userName).MustChangePassword);

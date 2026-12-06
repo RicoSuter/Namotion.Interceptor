@@ -574,7 +574,7 @@ public class RoleStoreTests
             CancellationToken.None);
 
         // Assert
-        Assert.True(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.NotNull(graph.Authorization.Users["admin"].SignInLockedOutUntil);
         Assert.True(result.Succeeded, result.Error);
     }
 
@@ -597,7 +597,7 @@ public class RoleStoreTests
 
         // Assert
         Assert.True(demoted.Succeeded, demoted.Error);
-        Assert.True(graph.Authorization.Users["boss"].IsLockedOut);
+        Assert.NotNull(graph.Authorization.Users["boss"].SignInLockedOutUntil);
         Assert.False(result.Succeeded);
         Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
         Assert.Equal([BuiltInRoles.EverythingName], graph.Authorization.Roles["admins"].Includes);

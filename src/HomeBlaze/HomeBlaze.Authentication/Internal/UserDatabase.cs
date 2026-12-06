@@ -98,8 +98,8 @@ internal static class UserDatabase
     }
 
     /// <summary>
-    /// Applies <paramref name="change"/> to <paramref name="target"/>. A reset, lock or unlock updates their security
-    /// stamp, which ends their sessions.
+    /// Applies <paramref name="change"/> to <paramref name="target"/>. A reset, a lock or an unlock of a lock by an
+    /// administrator updates their security stamp, which ends their sessions.
     /// </summary>
     /// <returns>
     /// The user as written, null for a removal, and the initial password of a reset, or why the database refused the change.
@@ -180,6 +180,7 @@ internal static class UserDatabase
 
     private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
     {
+        var wasLockedByAdministrator = user.IsLockedByAdministrator();
         if (!await userManager.GetLockoutEnabledAsync(user) && IdentityStorage.GetError(await userManager.SetLockoutEnabledAsync(user, true)) is { } enableError)
         {
             return enableError;
@@ -191,7 +192,10 @@ internal static class UserDatabase
             error = IdentityStorage.GetError(await userManager.ResetAccessFailedCountAsync(user));
         }
 
-        return error ?? IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user));
+        // Ending only a lockout after wrong passwords keeps the stamp: that lockout never ended the sessions.
+        return error is null && (isLocked || wasLockedByAdministrator)
+            ? IdentityStorage.GetError(await userManager.UpdateSecurityStampAsync(user))
+            : error;
     }
 
     // The stamp stays, so that open sessions keep going.
