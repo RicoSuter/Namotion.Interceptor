@@ -2,6 +2,8 @@ using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,19 +18,19 @@ namespace HomeBlaze.Authentication.Tests;
 /// <summary>
 /// A migrated <see cref="TestDatabase"/> seeded by <see cref="AdminSeeding"/> with the built-in roles and users and an
 /// <c>admin</c> with <see cref="BuiltInRoles.EverythingName"/>, with a graph holding an <see cref="AuthorizationSubject"/>, the
-/// <see cref="AuthorizationService"/> over it and a loaded <see cref="RoleStore"/> and <see cref="UserStore"/> projecting
-/// into it.
+/// <see cref="AuthorizationService"/> over it, a <see cref="RootManager"/> and a loaded <see cref="RoleStore"/> and
+/// <see cref="UserStore"/> projecting into it.
 /// </summary>
 internal sealed class AuthenticationTestGraph : IAsyncDisposable
 {
     private readonly TestDatabase _database;
-    private readonly TestRoleNameReferences _references;
+    private readonly RootManager _rootManager;
     private readonly ServiceProvider _services;
     private readonly List<AsyncServiceScope> _scopes = [];
 
     private AuthenticationTestGraph(
         TestDatabase database,
-        TestRoleNameReferences references,
+        RootManager rootManager,
         ServiceProvider services,
         TestRoot root,
         AuthorizationService authorizationService,
@@ -36,7 +38,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         UserStore userStore)
     {
         _database = database;
-        _references = references;
+        _rootManager = rootManager;
         _services = services;
         Root = root;
         AuthorizationService = authorizationService;
@@ -122,13 +124,18 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         var projection = new AuthorizationProjection();
         projection.Attach((AuthorizationSubject)root.Children["Authorization"]);
 
-        var references = new TestRoleNameReferences();
+        var typeProvider = new TypeProvider();
+        var rootManager = new RootManager(
+            new SubjectTypeRegistry(typeProvider),
+            new ConfigurableSubjectSerializer(typeProvider, services),
+            context,
+            new SubjectPathResolver(context, () => root));
         var gate = new AuthorizationChangeGate();
         UserStore? userStore = null;
         var roleStore = new RoleStore(
             new TestDbContextFactory(database),
             authorizationService,
-            [references],
+            rootManager,
             () => userStore!.GetAllRoleSets(),
             () => userStore!.GetPersonRoleSets(),
             projection,
@@ -143,7 +150,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         await roleStore.LoadAsync(CancellationToken.None);
         await userStore.LoadAsync(CancellationToken.None);
 
-        return new AuthenticationTestGraph(database, references, services, root, authorizationService, roleStore, userStore)
+        return new AuthenticationTestGraph(database, rootManager, services, root, authorizationService, roleStore, userStore)
         {
             Database = authenticationDatabase,
             Time = time,
@@ -186,21 +193,19 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         await UserStore.LoadAsync(CancellationToken.None);
     }
 
-    /// <summary>Whether renaming a role in the principals fails, as when their configuration cannot be written.</summary>
-    public bool FailRenames
-    {
-        get => _references.FailRenames;
-        set => _references.FailRenames = value;
-    }
-
     /// <summary>Creates a context of the database.</summary>
     public AuthenticationDbContext CreateDbContext() => _database.CreateContext();
 
-    /// <summary>Adds a principal holding <paramref name="roleNames"/> that the role store can find and rename.</summary>
-    public TestPrincipal AddAgentPrincipal(IReadOnlyList<string> roleNames) => _references.Add("Agent", roleNames);
-
-    /// <summary>Adds a principal named <paramref name="name"/> holding <paramref name="roleNames"/> that the role store can find and rename.</summary>
-    public TestPrincipal AddAgentPrincipal(string name, IReadOnlyList<string> roleNames) => _references.Add(name, roleNames);
+    /// <summary>
+    /// Attaches a principal holding <paramref name="roleNames"/> to the root, which the role store finds and renames; it is
+    /// part of no configuration, so a rename that changes it warns that its configuration was not written.
+    /// </summary>
+    public TestPrincipal AddPrincipal(string[] roleNames)
+    {
+        var principal = new TestPrincipal { Roles = roleNames };
+        Root.Children = new Dictionary<string, IInterceptorSubject>(Root.Children) { [$"Principal{Root.Children.Count}"] = principal };
+        return principal;
+    }
 
     /// <summary>Adds a user holding <paramref name="roleNames"/> as the seeded <c>admin</c>.</summary>
     public async Task AddUserAsync(string userName, IReadOnlyCollection<string> roleNames)
@@ -278,6 +283,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         AuthorizationService.Dispose();
+        _rootManager.Dispose();
         foreach (var scope in _scopes)
         {
             await scope.DisposeAsync();
@@ -315,47 +321,4 @@ internal sealed class TestUserValidator : IUserValidator<ApplicationUser>
         Task.FromResult(FailWhen?.Invoke(user) == true
             ? IdentityResult.Failed(new IdentityError { Code = "TestFailure", Description = "The test refuses to store this user." })
             : IdentityResult.Success);
-}
-
-/// <summary>A principal of <see cref="TestRoleNameReferences"/>.</summary>
-internal sealed class TestPrincipal(string name, IReadOnlyList<string> roleNames)
-{
-    public string Name { get; } = name;
-
-    public IReadOnlyList<string> Current { get; set; } = roleNames;
-}
-
-/// <summary>Principals outside the database, such as agents.</summary>
-internal sealed class TestRoleNameReferences : IRoleNameReferences
-{
-    private readonly List<TestPrincipal> _principals = [];
-
-    public bool FailRenames { get; set; }
-
-    public TestPrincipal Add(string name, IReadOnlyList<string> roleNames)
-    {
-        var principal = new TestPrincipal(name, roleNames);
-        _principals.Add(principal);
-        return principal;
-    }
-
-    public IEnumerable<PrincipalRoleSet> GetRoleSets() => _principals.Select(principal => new PrincipalRoleSet(principal.Name, principal.Current)).ToList();
-
-    public bool IsUsed(string roleName) =>
-        _principals.Exists(principal => principal.Current.Contains(roleName, StringComparer.OrdinalIgnoreCase));
-
-    public Task RenameAsync(string oldName, string newName, CancellationToken cancellationToken)
-    {
-        if (FailRenames)
-        {
-            throw new InvalidOperationException("The disk is full.");
-        }
-
-        foreach (var principal in _principals)
-        {
-            principal.Current = [.. principal.Current.Select(name => string.Equals(name, oldName, StringComparison.OrdinalIgnoreCase) ? newName : name)];
-        }
-
-        return Task.CompletedTask;
-    }
 }

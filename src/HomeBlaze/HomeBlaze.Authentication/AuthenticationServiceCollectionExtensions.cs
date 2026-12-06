@@ -40,7 +40,7 @@ public static class AuthenticationServiceCollectionExtensions
         services.AddSingleton(serviceProvider => new RoleStore(
             serviceProvider.GetRequiredService<IDbContextFactory<AuthenticationDbContext>>(),
             serviceProvider.GetRequiredService<AuthorizationService>(),
-            serviceProvider.GetServices<IRoleNameReferences>(),
+            serviceProvider.GetService<RootManager>(),
             () => serviceProvider.GetRequiredService<UserStore>().GetAllRoleSets(),
             () => serviceProvider.GetRequiredService<UserStore>().GetPersonRoleSets(),
             serviceProvider.GetRequiredService<AuthorizationProjection>(),

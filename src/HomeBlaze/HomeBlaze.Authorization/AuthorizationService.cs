@@ -231,6 +231,10 @@ public sealed class AuthorizationService : IDisposable
     /// </summary>
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
+    /// <summary>Gets the principals in the graph, see <see cref="IPrincipal"/>.</summary>
+    public IReadOnlyList<IPrincipal> GetPrincipals() =>
+        [.. _registry.KnownSubjects.Keys.OfType<IPrincipal>()];
+
     /// <summary>
     /// Gets the principals in the graph whose <see cref="IPrincipal.Roles"/> name <paramref name="roleName"/>, compared
     /// ordinally, whether the role exists or not.

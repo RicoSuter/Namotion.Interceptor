@@ -137,8 +137,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [Configuration]
     public partial string[] Roles { get; set; }
 
-    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
-
     /// <summary>
     /// The time a turn may take. Zero or less, or more than <see cref="MaximumTurnTimeout"/> (about 24.8 days), means no
     /// limit; see <see cref="GetEffectiveTurnTimeout"/>.
