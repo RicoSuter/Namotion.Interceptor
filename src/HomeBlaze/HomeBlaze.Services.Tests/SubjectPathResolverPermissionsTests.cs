@@ -76,7 +76,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         var grandchild = new TestContainer(Context) { Name = "Grandchild" };
         var child = new TestContainer(Context) { Name = "Child", Child = grandchild };
         RootManager.Root = new TestContainer(Context) { Name = "Root", Child = child };
-        var permissions = new TestUserPermissions { CannotShow = { child } };
+        var permissions = new TestUserPermissions { NotVisible = { child } };
 
         // Act
         var forViewer = Resolver.ResolveSubject("../", PathStyle.Canonical, grandchild, permissions);
@@ -131,7 +131,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
     {
         // Arrange
         var (_, alice) = CreatePersonHeldTwice();
-        var permissions = new TestUserPermissions { CannotShow = { alice } };
+        var permissions = new TestUserPermissions { NotVisible = { alice } };
 
         // Act
         var forViewer = Resolver.ResolveShownSubject(PeoplePath, PathStyle.Canonical, relativeTo: null, permissions);
@@ -150,7 +150,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         // Act
         var firstPath = Resolver.GetPath(alice, PathStyle.Canonical);
         var shownPath = Resolver.GetShownPath(alice, PathStyle.Canonical, permissions);
-        var hiddenPath = Resolver.GetShownPath(alice, PathStyle.Canonical, new TestUserPermissions { CannotShow = { alice } });
+        var hiddenPath = Resolver.GetShownPath(alice, PathStyle.Canonical, new TestUserPermissions { NotVisible = { alice } });
 
         // Assert
         Assert.Equal("/Child", firstPath);

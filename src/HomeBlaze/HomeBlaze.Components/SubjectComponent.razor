@@ -13,7 +13,7 @@
 @implements IDisposable
 @implements IHandleEvent
 
-@if (Subject != null && IsShown(Subject))
+@if (Subject != null && IsVisible(Subject))
 {
     var registration = ComponentRegistry.GetComponent(Subject.GetType(), Type);
     if (registration?.ComponentType != null)
@@ -331,7 +331,7 @@
 
     // A widget renders only for a subject the viewer may see, and otherwise as for no subject. A block of text is exempt: it
     // is markup of its page, whose expressions are checked where they are evaluated, and its subject has no members.
-    private bool IsShown(IInterceptorSubject subject)
+    private bool IsVisible(IInterceptorSubject subject)
     {
         if (Type != SubjectComponentType.Widget || _isTextBlock)
         {
@@ -345,7 +345,7 @@
             _ = PathResolver.PathsVersion;
         }
 
-        return Permissions.CanShow(subject);
+        return Permissions.IsVisible(subject);
     }
 
     private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);

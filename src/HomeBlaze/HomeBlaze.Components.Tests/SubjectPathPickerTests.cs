@@ -191,7 +191,7 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
         var root = (PathTargetSubject)_rootManager.Root!;
         root.Name = "Kitchen pump";
         var shown = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name")).Markup;
-        _permissions.CannotShow.Add(root);
+        _permissions.NotVisible.Add(root);
 
         // Act
         var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name"));
@@ -210,7 +210,7 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
             Devices = [new AccessTestRow { Name = "Pump" }, new AccessTestRow { Name = "Fan" }]
         };
         _rootManager.Root = device;
-        _permissions.CannotShow.Add(device.Devices[0]);
+        _permissions.NotVisible.Add(device.Devices[0]);
 
         // Act
         var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Devices[1]/Name"));

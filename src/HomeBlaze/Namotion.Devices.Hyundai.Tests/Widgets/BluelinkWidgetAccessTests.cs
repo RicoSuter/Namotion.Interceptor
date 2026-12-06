@@ -40,8 +40,8 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var vehicle = Attach(CreateVehicle());
         var shownMarkup = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle)).Markup;
-        Permissions.CannotShow.Add(vehicle.Charge);
-        Permissions.CannotShow.Add(vehicle.Climate);
+        Permissions.NotVisible.Add(vehicle.Charge);
+        Permissions.NotVisible.Add(vehicle.Climate);
 
         // Act
         var rendered = Render<BluelinkVehicleWidget>(parameters => parameters.Add(widget => widget.Subject, vehicle));
@@ -83,7 +83,7 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
         account.Vehicles = new Dictionary<string, BluelinkVehicle> { ["TESTVIN0000000001"] = CreateVehicle(), ["TESTVIN0000000002"] = hidden };
         account.StatusMessage = "Paused after the request limit";
         var shownMarkup = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
-        Permissions.CannotShow.Add(hidden);
+        Permissions.NotVisible.Add(hidden);
         Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.StatusMessage)));
         Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.RequestsToday)));
 

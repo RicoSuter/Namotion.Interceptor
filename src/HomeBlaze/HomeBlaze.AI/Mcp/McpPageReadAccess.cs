@@ -19,8 +19,8 @@ namespace HomeBlaze.AI.Mcp;
 /// property on the path must be readable and every subject it passes visible as well, as for get_property. Unlike the
 /// tools, every member is named on a path, so that an expression may read a member the tools do not list, such as a
 /// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it. A subject
-/// is shown when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
-/// configuration is neither readable nor shown. A readable value is shown as the tools return it, after the value
+/// is visible when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
+/// configuration is neither readable nor visible. A readable value is shown as the tools return it, after the value
 /// transformations of the configuration. For an operation, a member is readable only when the tools list it, and metadata
 /// is writable as the policy allows; for a query, nothing is writable.
 /// </summary>
@@ -75,9 +75,9 @@ internal sealed class McpPageReadAccess
         !IsOfExcludedType(property.Parent, root, _configuration.ExcludeTypes) &&
         IsReadableByPath(_memberConfiguration, root, property);
 
-    // A subject is shown when the tools build a path for it, which is exactly when search lists it, and browse lists it
+    // A subject is visible when the tools build a path for it, which is exactly when search lists it, and browse lists it
     // in the tree, which leaves out what is below a subject of an excluded type.
-    private bool CanShow(RegisteredSubject subject, IInterceptorSubject root) =>
+    private bool IsVisible(RegisteredSubject subject, IInterceptorSubject root) =>
         ReferenceEquals(subject.Subject, root) ||
         (root.TryGetRegisteredSubject() is { } registeredRoot &&
             !IsOfExcludedType(subject, root, _configuration.ExcludeTypes) &&
@@ -123,7 +123,7 @@ internal sealed class McpPageReadAccess
         private readonly IInterceptorSubject _root = root;
         private readonly bool _forOperation = forOperation;
         private readonly Dictionary<RegisteredSubjectProperty, bool> _canRead = [];
-        private readonly Dictionary<RegisteredSubject, bool> _canShow = [];
+        private readonly Dictionary<RegisteredSubject, bool> _isVisible = [];
         private readonly Lock _lock = new();
 
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
@@ -145,8 +145,8 @@ internal sealed class McpPageReadAccess
         public bool CanReadHistory(RegisteredSubjectProperty member) =>
             CanRead(member) && _access._configuration.IsAllowed(member, AuthorizationActions.History.Name);
 
-        public bool CanShow(RegisteredSubject subject) =>
-            GetCached(_canShow, subject, static (access, shown, root) => access.CanShow(shown, root));
+        public bool IsVisible(RegisteredSubject subject) =>
+            GetCached(_isVisible, subject, static (access, visibleSubject, root) => access.IsVisible(visibleSubject, root));
 
         public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => false;
 

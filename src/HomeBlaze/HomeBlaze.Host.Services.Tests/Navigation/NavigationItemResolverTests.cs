@@ -101,7 +101,7 @@ public class NavigationItemResolverTests
         var garage = new NavigationTestPage(_context);
         var devices = CreateFolder(new() { ["Kitchen"] = kitchen, ["Garage"] = garage });
         _root.Folder = devices;
-        var viewer = new TestUserPermissions { CannotShow = { garage } };
+        var viewer = new TestUserPermissions { NotVisible = { garage } };
 
         // Act
         var items = _resolver.GetChildItems(devices, viewer).ToList();
@@ -119,7 +119,7 @@ public class NavigationItemResolverTests
         var devices = CreateFolder(new() { ["Garage"] = garage });
         _root.Folder = devices;
         _root.First = new NavigationTestPage(_context);
-        var viewer = new TestUserPermissions { CannotShow = { garage } };
+        var viewer = new TestUserPermissions { NotVisible = { garage } };
 
         // Act
         var hidden = _resolver.GetChildItems(_root, viewer).Select(item => item.Path).ToList();
@@ -138,7 +138,7 @@ public class NavigationItemResolverTests
         var beta = CreateTopBarPage();
         var root = CreateFolder(new() { ["Alpha"] = alpha, ["Beta"] = beta });
         var resolver = CreateResolver(root);
-        var viewer = new TestUserPermissions { CannotShow = { beta } };
+        var viewer = new TestUserPermissions { NotVisible = { beta } };
 
         // Act
         var items = resolver.GetAppBarItems(root, viewer);
@@ -158,7 +158,7 @@ public class NavigationItemResolverTests
         var root = CreateFolder(new() { ["Alpha"] = alpha, ["Beta"] = beta });
         var resolver = CreateResolver(root);
         var everything = new TestUserPermissions();
-        var restricted = new TestUserPermissions { CannotShow = { beta } };
+        var restricted = new TestUserPermissions { NotVisible = { beta } };
 
         // Act
         var all = resolver.GetRecentAppBarItems(root, maximumAge, everything);

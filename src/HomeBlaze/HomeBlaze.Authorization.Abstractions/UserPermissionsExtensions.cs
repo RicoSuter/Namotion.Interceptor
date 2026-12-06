@@ -115,23 +115,23 @@ public static class UserPermissionsExtensions
     }
 
     /// <summary>
-    /// Gets whether <see cref="IUserPermissions.CanShow"/> allows the subject; false for a subject that is not registered.
+    /// Gets whether <see cref="IUserPermissions.IsVisible"/> allows the subject; false for a subject that is not registered.
     /// </summary>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject.</param>
-    public static bool CanShow(this IUserPermissions permissions, IInterceptorSubject subject) =>
-        subject.TryGetRegisteredSubject() is { } registered && permissions.CanShow(registered);
+    public static bool IsVisible(this IUserPermissions permissions, IInterceptorSubject subject) =>
+        subject.TryGetRegisteredSubject() is { } registered && permissions.IsVisible(registered);
 
     /// <summary>
     /// Gets whether the user is shown the value of <paramref name="member"/> where a path leads to it: the member is
-    /// readable and its subject is shown, see <see cref="IUserPermissions.CanShow"/>, so that a branch the roles hide
+    /// readable and its subject is visible, see <see cref="IUserPermissions.IsVisible"/>, so that a branch the roles hide
     /// shows none of its values, also when a member below it is readable. The members a path reads through to
     /// <paramref name="member"/> are not checked here; the resolution of the path checks them.
     /// </summary>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="member">The member.</param>
     public static bool CanReadShown(this IUserPermissions permissions, RegisteredSubjectProperty member) =>
-        permissions.CanRead(member) && permissions.CanShow(member.Parent);
+        permissions.CanRead(member) && permissions.IsVisible(member.Parent);
 
     /// <summary>
     /// Gets whether <see cref="CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/> allows the member

@@ -55,8 +55,8 @@ public interface IUserPermissions
     /// <summary>Whether the user may read the recorded history of <paramref name="member"/>, which requires <see cref="CanRead"/>.</summary>
     bool CanReadHistory(RegisteredSubjectProperty member);
 
-    /// <summary>Whether the subject is shown: some member is readable and a readable chain of parents leads to a root.</summary>
-    bool CanShow(RegisteredSubject subject);
+    /// <summary>Whether the subject is visible: some member is readable and a readable chain of parents leads to a root.</summary>
+    bool IsVisible(RegisteredSubject subject);
 
     /// <summary>
     /// Whether the user holds every one of <paramref name="roles"/>, counting the roles they include, for the rules that

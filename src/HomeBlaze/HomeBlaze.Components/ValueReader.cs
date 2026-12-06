@@ -268,7 +268,7 @@ public static class ValueReader
     internal static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
     {
         var subject = ResolveSubjectThroughReadableProperty(resolver, widget, path, permissions);
-        return subject is not null && permissions.CanShow(subject) ? subject : null;
+        return subject is not null && permissions.IsVisible(subject) ? subject : null;
     }
 
     private static IInterceptorSubject? ResolveSubjectThroughReadableProperty(

@@ -86,7 +86,7 @@
         _name = Service.Name;
 
         // A target the roles hide is not listed, and a save keeps it as it is.
-        foreach (var (key, target) in Service.Targets.Where(pair => Permissions.CanShow(pair.Value)))
+        foreach (var (key, target) in Service.Targets.Where(pair => Permissions.IsVisible(pair.Value)))
         {
             _targets.Add(new TargetInput { Key = key, Name = target.Name });
             _listedTargets.Add(key, target);
@@ -136,7 +136,7 @@
                     throw new InvalidOperationException("A target was changed elsewhere since the form was opened. Close the form and open it again.");
                 }
 
-                if (!Permissions.CanShow(current))
+                if (!Permissions.IsVisible(current))
                 {
                     throw new InvalidOperationException("A target was hidden since the form was opened. Close the form and open it again.");
                 }

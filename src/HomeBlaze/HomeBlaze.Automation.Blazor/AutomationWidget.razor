@@ -71,7 +71,7 @@
     private IEnumerable<(string Name, string? Status)> GetRuleStatuses(Automation automation) =>
         Permissions.CanReadShown(automation, nameof(Automation.Rules))
             ? automation.GetRulesInOrder()
-                .Where(pair => Permissions.CanShow(pair.Value))
+                .Where(pair => Permissions.IsVisible(pair.Value))
                 .Select(pair => (
                     Permissions.Read(pair.Value, static rule => rule.Name, null) ?? pair.Key,
                     Permissions.Read(pair.Value, static rule => rule.Status, null)))

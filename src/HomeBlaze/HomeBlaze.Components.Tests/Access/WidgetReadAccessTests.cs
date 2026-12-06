@@ -148,7 +148,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var widget = _graph.CreateWidget(widgetType, WidgetTestGraph.PathOf(nameof(AccessTestDevice.Text)));
-        _permissions.CannotShow.Add(widget);
+        _permissions.NotVisible.Add(widget);
 
         // Act
         var hidden = _graph.RenderWidget(widget).Markup;
@@ -335,7 +335,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         Assert.Contains(Text, rendered.Markup);
 
         // Act
-        _permissions.CannotShow.Add(widget);
+        _permissions.NotVisible.Add(widget);
         _permissions.RaiseChanged();
 
         // Assert
@@ -348,7 +348,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         // Arrange
         var path = WidgetTestGraph.PathOf(nameof(AccessTestDevice.Lock));
         var shown = RenderReference(path);
-        _permissions.CannotShow.Add(_graph.Device.Lock!);
+        _permissions.NotVisible.Add(_graph.Device.Lock!);
 
         // Act
         var hidden = RenderReference(path);
@@ -363,7 +363,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
     public void WhenATableListsASubjectTheViewerMayNotSee_ThenItHasNoRowForIt()
     {
         // Arrange
-        _permissions.CannotShow.Add(_graph.Device.Devices[0]);
+        _permissions.NotVisible.Add(_graph.Device.Devices[0]);
         var table = _graph.CreateWidget(typeof(SubjectTable), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Devices)));
 
         // Act
@@ -382,7 +382,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         var tile = (ValueTile)_graph.CreateWidget(typeof(ValueTile), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Text)));
         tile.Label = "Owner {{ subject }}";
         var shown = _graph.RenderWidget(tile).Markup;
-        _permissions.CannotShow.Add(_graph.Device);
+        _permissions.NotVisible.Add(_graph.Device);
 
         // Act
         var hidden = _graph.RenderWidget(tile).Markup;
@@ -404,7 +404,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         hiddenTab.Title = "Secret tab";
         layout.Tabs = [shownTab, hiddenTab];
         _graph.Device.Widget = layout;
-        _permissions.CannotShow.Add(hiddenTab);
+        _permissions.NotVisible.Add(hiddenTab);
 
         // Act
         var rendered = _graph.RenderWidget(layout);
@@ -429,7 +429,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         Assert.Contains("Secret tab", rendered.Markup);
 
         // Act
-        _permissions.CannotShow.Add(hiddenTab);
+        _permissions.NotVisible.Add(hiddenTab);
         _permissions.RaiseChanged();
 
         // Assert
@@ -448,7 +448,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         hiddenPanel.Title = "Secret panel";
         layout.Panels = [shownPanel, hiddenPanel];
         _graph.Device.Widget = layout;
-        _permissions.CannotShow.Add(hiddenPanel);
+        _permissions.NotVisible.Add(hiddenPanel);
 
         // Act
         var rendered = _graph.RenderWidget(layout);
@@ -465,7 +465,7 @@ public sealed partial class WidgetReadAccessTests : BunitContext, IAsyncLifetime
         var host = _graph.CreateSubject<HostSystem>();
         _graph.Device.Widget = host;
         var shown = _graph.RenderWidget(host).Markup;
-        _permissions.CannotShow.Add(host.Process);
+        _permissions.NotVisible.Add(host.Process);
 
         // Act
         var hidden = _graph.RenderWidget(host).Markup;

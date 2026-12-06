@@ -46,7 +46,7 @@
         if (Root == null)
             return;
 
-        _showsNothing = !CanShowRoot(Root);
+        _showsNothing = !IsRootVisible(Root);
         if (_showsNothing)
             return;
 
@@ -54,11 +54,11 @@
         Navigation.NavigateTo(GetDefaultPageUrl(Root), replace: true);
     }
 
-    private bool CanShowRoot(IInterceptorSubject root)
+    private bool IsRootVisible(IInterceptorSubject root)
     {
         try
         {
-            return root.TryGetRegisteredSubject() is not { } registered || Permissions.CanShow(registered);
+            return root.TryGetRegisteredSubject() is not { } registered || Permissions.IsVisible(registered);
         }
         catch (Exception exception)
         {

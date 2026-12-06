@@ -34,7 +34,7 @@ public sealed class TestUserPermissions : IUserPermissions
     public HashSet<RegisteredSubjectProperty> CannotReadHistory { get; init; } = [];
 
     /// <summary>The subjects the viewer may not see.</summary>
-    public HashSet<IInterceptorSubject> CannotShow { get; init; } = new(ReferenceEqualityComparer.Instance);
+    public HashSet<IInterceptorSubject> NotVisible { get; init; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The roles the viewer holds, including the roles they include; <see cref="HoldsAllRoles"/> answers from it.</summary>
     public HashSet<string> HeldRoles { get; init; } = [];
@@ -72,7 +72,7 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && !CannotReadHistory.Contains(member);
 
-    public bool CanShow(RegisteredSubject subject) => !CannotShow.Contains(subject.Subject);
+    public bool IsVisible(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
 
     /// <summary>True when <see cref="HeldRoles"/> holds every role, or everything; false for an empty set.</summary>
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles) =>

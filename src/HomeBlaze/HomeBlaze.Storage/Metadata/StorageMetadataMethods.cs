@@ -33,7 +33,7 @@ internal static class StorageMetadataMethods
     public const string SearchMetadataDescription =
         "Finds the subjects and properties in this storage whose metadata matches every filter that is given, and returns them by path and then " +
         "property, at most the first 100, each with path, the path of the subject relative to this storage, and property, the name of the property or omitted for the " +
-        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as the caller is shown it. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
+        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as visible to the caller. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
         "string in an array, of key when it is given, else of any key, and never a number or a boolean; path: the path of a subject relative to this " +
         "storage that the results are at or below. Keys match exactly, and tags and values without regard to case. To find text inside notes, use search_markdown. " +
         "Example: tag floor-2 finds everything tagged floor-2.";
@@ -74,7 +74,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show, in the
     /// order in which they are shown: none when they do not allow to read the member that holds the children, else each
-    /// child they show, see <see cref="IUserPermissions.CanShow"/>.
+    /// child they show, see <see cref="IUserPermissions.IsVisible"/>.
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
         [.. StorageOrder.GetChildren(container, permissions)];
@@ -85,7 +85,7 @@ internal static class StorageMetadataMethods
     /// </summary>
     public static HashSet<string> GetShownChildNames(IUserPermissions permissions, RegisteredSubject container) =>
         container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is { } children && permissions.CanRead(children)
-            ? ChildOrdering.GetListedNames(container, permissions, static (permissions, _, child) => permissions.CanShow(child.Subject))
+            ? ChildOrdering.GetListedNames(container, permissions, static (permissions, _, child) => permissions.IsVisible(child.Subject))
             : new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
@@ -103,7 +103,7 @@ internal static class StorageMetadataMethods
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
 
-        if (!permissions.CanShow(target))
+        if (!permissions.IsVisible(target))
         {
             throw new StorageRefusedException(FluentStorageContainer.GetNoSubjectMessage(path));
         }

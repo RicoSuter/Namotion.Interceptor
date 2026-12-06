@@ -1080,7 +1080,7 @@ public partial class FluentStorageContainer :
             var content = await connection.Client.ListObjects(new StorageListOptions { FolderPath = entry.Path }, cancellationToken);
             if (content.Exists(blob => !string.Equals(blob.FullPath, metadataPath, StringComparison.Ordinal)))
             {
-                throw new InvalidOperationException($"'{name}' cannot be deleted: the folder contains files that are not shown.");
+                throw new InvalidOperationException($"'{name}' cannot be deleted: the folder contains files that are not visible.");
             }
 
             if (connection.Index.TryGet(metadataPath, out var metadataEntry) && !metadataEntry.IsFolder)

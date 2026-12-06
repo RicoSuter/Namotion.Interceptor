@@ -75,7 +75,7 @@ public sealed class BrowserReplacementTests : BunitContext, IAsyncLifetime
         var browser = RenderBrowser();
         Assert.Equal(3, browser.FindAll("[data-testid='subject-pane']").Count);
         var replacement = new TagFilterHolder();
-        _permissions.CannotShow.Add(replacement);
+        _permissions.NotVisible.Add(replacement);
 
         // Act
         _holder.Content = replacement;

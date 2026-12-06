@@ -24,13 +24,13 @@ namespace HomeBlaze.Benchmark;
 
 /// <summary>
 /// Asks whether each subject of a folder tree of 3906 subjects (five children per folder, five levels below /Home) is
-/// shown to a person, as a navigation menu or a property panel does on every render: with <c>Everything</c>, and with
+/// visible to a person, as a navigation menu or a property panel does on every render: with <c>Everything</c>, and with
 /// a role that reads the subject-holding properties everywhere, every member below /Home/F0 and nothing below /Home/F1,
 /// whose path rules make every member check enumerate the paths of its subject. Also resolves a path in that tree for
 /// the person.
 /// </summary>
 [MemoryDiagnoser]
-public class CanShowBenchmark
+public class IsVisibleBenchmark
 {
     private const int ChildCount = 5;
     private const int Depth = 5;
@@ -99,10 +99,10 @@ public class CanShowBenchmark
         }
 
         // The role hides /Home/F1 and the 780 subjects below it. Counting with the kept decisions fills their memo.
-        var expectedShown = Role == "Everything" ? 3906 : 3906 - 781;
-        if (CountShown(_decisions) is var shown && shown != expectedShown)
+        var expectedVisible = Role == "Everything" ? 3906 : 3906 - 781;
+        if (CountVisible(_decisions) is var visible && visible != expectedVisible)
         {
-            throw new InvalidOperationException($"Expected {expectedShown} shown subjects, found {shown}.");
+            throw new InvalidOperationException($"Expected {expectedVisible} visible subjects, found {visible}.");
         }
 
         if (ResolveShownProperty() is null)
@@ -116,15 +116,15 @@ public class CanShowBenchmark
 
     /// <summary>Every subject, with the decisions of the person kept, as a render that follows another render.</summary>
     [Benchmark]
-    public int CanShowEverySubject() => CountShown(_decisions);
+    public int IsVisibleEverySubject() => CountVisible(_decisions);
 
     /// <summary>
     /// Every subject, with new decisions that replace the kept ones, as the first render after the roles of the person
     /// changed; it fills a memo as the first render after a change of the graph does.
     /// </summary>
     [Benchmark]
-    public int CanShowEverySubjectWithNewDecisions() =>
-        CountShown(PermissionDecisions.Create(_authorizationService, _roles, PrincipalKind.Person));
+    public int IsVisibleEverySubjectWithNewDecisions() =>
+        CountVisible(PermissionDecisions.Create(_authorizationService, _roles, PrincipalKind.Person));
 
     /// <summary>
     /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of
@@ -133,18 +133,18 @@ public class CanShowBenchmark
     [Benchmark]
     public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _decisions);
 
-    private int CountShown(PermissionDecisions decisions)
+    private int CountVisible(PermissionDecisions decisions)
     {
-        var shown = 0;
+        var visible = 0;
         foreach (var subject in _subjects)
         {
-            if (decisions.CanShow(subject))
+            if (decisions.IsVisible(subject))
             {
-                shown++;
+                visible++;
             }
         }
 
-        return shown;
+        return visible;
     }
 
     private static ShowFolder CreateFolder(int levelsBelow, List<ShowFolder> subjects)

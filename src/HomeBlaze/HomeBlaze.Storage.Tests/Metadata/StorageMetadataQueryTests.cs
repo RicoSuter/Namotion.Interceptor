@@ -38,7 +38,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestChannel);
+        var permissions = new ReadablePermissions(isVisible: subject => subject.Subject is not MetadataTestChannel);
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -102,7 +102,7 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         // Arrange
         var storage = await ConnectWithTaggedDeviceAndChannelAsync();
-        var permissions = new ReadablePermissions(canShow: subject => subject.Subject is not MetadataTestDevice);
+        var permissions = new ReadablePermissions(isVisible: subject => subject.Subject is not MetadataTestDevice);
 
         // Act
         var matches = storage.SearchMetadata("floor-2", null, null, null, permissions);
@@ -135,7 +135,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         WriteFile("Docs/Readme.md", "# Readme");
         var storage = await ConnectAsync();
         var hidden = storage.Children["Shelly"];
-        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new ReadablePermissions(isVisible: subject => !ReferenceEquals(subject.Subject, hidden));
 
         // Act
         var order = storage.GetOrder(permissions);
@@ -153,7 +153,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var folder = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
         var hidden = folder.Children["Shelly"];
-        var permissions = new ReadablePermissions(canShow: subject => !ReferenceEquals(subject.Subject, hidden));
+        var permissions = new ReadablePermissions(isVisible: subject => !ReferenceEquals(subject.Subject, hidden));
 
         // Act
         var order = folder.GetOrder(permissions);

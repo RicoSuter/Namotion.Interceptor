@@ -12,11 +12,11 @@ namespace HomeBlaze.Authorization.Abstractions
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanShow(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public System.Collections.Generic.IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool HoldsAllRoles(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
+        public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
     }
     public interface IRequestUserPermissionsFactory
     {
@@ -30,12 +30,12 @@ namespace HomeBlaze.Authorization.Abstractions
         bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
-        bool CanShow(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
         bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
         System.Collections.Generic.IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(System.Collections.Generic.IReadOnlyCollection<string> roles);
         object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool HoldsAllRoles(System.Collections.Generic.IReadOnlyCollection<string> roles);
+        bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
     }
     public enum PermittedOperationOutcome
     {
@@ -59,7 +59,7 @@ namespace HomeBlaze.Authorization.Abstractions
         public static bool CanInvoke(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
         public static bool CanReadShown(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public static bool CanReadShown(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string propertyName) { }
-        public static bool CanShow(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static bool IsVisible(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool TryGetInvocableMethod(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out HomeBlaze.Abstractions.Metadata.MethodMetadata? method) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? TryGetMethodMember(this Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
         public static System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> TryInvokeAsync(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object?[]? parameters, System.IServiceProvider? serviceProvider, System.Threading.CancellationToken cancellationToken) { }

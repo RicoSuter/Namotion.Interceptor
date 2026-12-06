@@ -358,7 +358,7 @@ public class StorageFileRequestHandlerTests
         // Arrange
         var storage = new FakeStorageContainer(PngContent);
         var file = CreateFile(storage, "plan.png", PngContent.Length);
-        var viewer = new TestUserPermissions { CannotShow = { file } };
+        var viewer = new TestUserPermissions { NotVisible = { file } };
         var context = CreateContext();
 
         // Act

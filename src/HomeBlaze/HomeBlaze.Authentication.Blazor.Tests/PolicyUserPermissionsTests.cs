@@ -66,7 +66,7 @@ public class PolicyUserPermissionsTests
 
         // Assert
         Assert.False(graph.Permissions.CanWrite(temperature));
-        Assert.False(graph.Permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
         Assert.False(added.Succeeded);
         Assert.Null(graph.UserStore.GetUserId("kid"));
@@ -148,7 +148,7 @@ public class PolicyUserPermissionsTests
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanShow(admin));
+        Assert.True(graph.Permissions.IsVisible(admin));
         Assert.True(graph.Permissions.CanRead(userName));
         Assert.True(graph.Permissions.CanReadHistory(userName));
         Assert.False(graph.Permissions.CanWrite(userName));
@@ -165,10 +165,10 @@ public class PolicyUserPermissionsTests
         var other = graph.Authorization.Users["other"].TryGetRegisteredSubject()!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanShow(kid));
+        Assert.True(graph.Permissions.IsVisible(kid));
         Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
         Assert.False(graph.Permissions.CanWrite(kid.TryGetProperty(nameof(User.Roles))!));
-        Assert.False(graph.Permissions.CanShow(other));
+        Assert.False(graph.Permissions.IsVisible(other));
         Assert.False(graph.Permissions.CanRead(other.TryGetProperty(nameof(User.Roles))!));
     }
 
@@ -181,7 +181,7 @@ public class PolicyUserPermissionsTests
 
         // Act & Assert
         Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
-        Assert.False(graph.Permissions.CanShow(kid));
+        Assert.False(graph.Permissions.IsVisible(kid));
     }
 
     [Fact]
@@ -193,8 +193,8 @@ public class PolicyUserPermissionsTests
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanShow(graph.Authorization.TryGetRegisteredSubject()!));
-        Assert.False(graph.Permissions.CanShow(admin));
+        Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(admin));
         Assert.False(graph.Permissions.CanRead(userName));
         Assert.False(graph.Permissions.CanReadHistory(userName));
     }
@@ -208,8 +208,8 @@ public class PolicyUserPermissionsTests
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanShow(graph.Authorization.TryGetRegisteredSubject()!));
-        Assert.False(graph.Permissions.CanShow(admin));
+        Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(admin));
         Assert.False(graph.Permissions.CanRead(userName));
         Assert.False(graph.Permissions.CanReadHistory(userName));
     }
@@ -231,7 +231,7 @@ public class PolicyUserPermissionsTests
         Assert.False(policy.IsVisible(admin));
         Assert.False(decisions.CanRead(userName));
         Assert.False(decisions.CanReadHistory(userName));
-        Assert.False(decisions.CanShow(admin));
+        Assert.False(decisions.IsVisible(admin));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public class PolicyUserPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
 
         // Act & Assert
-        Assert.False(graph.Permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public class PolicyUserPermissionsTests
         var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.True(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
         Assert.True(graph.Permissions.CanRead(temperature));
         Assert.False(graph.Permissions.CanWrite(temperature));
         Assert.False(graph.Permissions.CanAdminister(temperature));
@@ -273,7 +273,7 @@ public class PolicyUserPermissionsTests
         // Assert
         await changed.Task.WaitAsync(TestTimeouts.Default);
         Assert.False(graph.Permissions.CanRead(temperature));
-        Assert.False(graph.Permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
     }
 
     [Fact]
@@ -477,7 +477,7 @@ public class PolicyUserPermissionsTests
         var shown = (ImmutableDictionary<string, JsonElement>)((IUserPermissions)graph.Permissions).GetValue(metadata)!;
 
         // Assert
-        Assert.False(graph.Permissions.CanShow(secret.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(secret.TryGetRegisteredSubject()!));
         Assert.Equal("Folder", shown["navTitle"].GetString());
         Assert.Equal(["Docs"], shown[MetadataKeys.Order].EnumerateArray().Select(name => name.GetString()));
         Assert.Equal(2, values[MetadataKeys.Order].GetArrayLength());
@@ -534,7 +534,7 @@ public class PolicyUserPermissionsTests
         var shown = (ImmutableDictionary<string, JsonElement>)((IUserPermissions)graph.Permissions).GetValue(metadata)!;
 
         // Assert
-        Assert.True(graph.Permissions.CanShow(docs.TryGetRegisteredSubject()!));
+        Assert.True(graph.Permissions.IsVisible(docs.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.CanRead(registeredFolder.TryGetProperty(nameof(PermissionsTestFolder.Children))!));
         Assert.Empty(shown[MetadataKeys.Order].EnumerateArray());
     }

@@ -753,7 +753,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.NotNull(permissions);
         Assert.False(permissions.CanRead(humidity));
         Assert.True(permissions.CanRead(temperature));
-        Assert.True(permissions.CanShow(graph.Storage.TryGetRegisteredSubject()!));
+        Assert.True(permissions.IsVisible(graph.Storage.TryGetRegisteredSubject()!));
         Assert.False(permissions.CanAdminister(temperature));
         Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
     }

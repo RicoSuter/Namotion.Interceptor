@@ -175,7 +175,7 @@ public static class ExpressionDisplay
             return true;
         }
 
-        if (!permissions.CanShow(registered))
+        if (!permissions.IsVisible(registered))
         {
             return false;
         }

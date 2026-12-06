@@ -282,8 +282,8 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         var shown = Render<SonosSystemWidget>(parameters => parameters.Add(widget => widget.Subject, system));
         var roomName = Player.RoomName;
         var shownMarkup = shown.Markup;
-        _permissions.CannotShow.Add(Player);
-        _permissions.CannotShow.Add(Assert.Single(system.Groups).Value);
+        _permissions.NotVisible.Add(Player);
+        _permissions.NotVisible.Add(Assert.Single(system.Groups).Value);
 
         // Act
         var hidden = Render<SonosSystemWidget>(parameters => parameters.Add(widget => widget.Subject, system));
@@ -300,7 +300,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
         // Arrange
         var group = Assert.Single(_connected!.System.Groups).Value;
         var roomName = Player.RoomName;
-        _permissions.CannotShow.Add(Player);
+        _permissions.NotVisible.Add(Player);
 
         // Act
         var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
@@ -314,7 +314,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheHomeTheaterIsHidden_ThenThePlayerWidgetDoesNotShowItsControls()
     {
         // Arrange
-        _permissions.CannotShow.Add(HomeTheater);
+        _permissions.NotVisible.Add(HomeTheater);
 
         // Act
         var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
@@ -329,7 +329,7 @@ public sealed class SonosWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var system = _connected!.System;
-        _permissions.CannotShow.Add(Player);
+        _permissions.NotVisible.Add(Player);
         Services.AddSingleton(((IInterceptorSubject)system).Context);
 
         // Act

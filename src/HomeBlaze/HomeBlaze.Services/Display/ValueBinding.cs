@@ -61,7 +61,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
                 return permissions.CanReadShown(property) ? FromProperty(property, permissions) : default;
             }
 
-            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject && permissions.CanShow(subject)
+            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject && permissions.IsVisible(subject)
                 ? new ValueBinding(null, null, subject)
                 : default;
         }

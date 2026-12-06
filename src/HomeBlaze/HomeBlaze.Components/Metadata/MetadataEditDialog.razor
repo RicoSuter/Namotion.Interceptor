@@ -181,7 +181,7 @@
         _tagsInUse = RootManager.Root is { } root
             ? MetadataSearch.GetTags(
                 root,
-                member => Permissions.CanShow(member.Parent) && Permissions.CanRead(member),
+                member => Permissions.IsVisible(member.Parent) && Permissions.CanRead(member),
                 static subject => !subject.IsBrowsable(),
                 property => property.IsShownAsValue() && Permissions.CanRead(property))
             : [];

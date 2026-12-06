@@ -27,7 +27,7 @@ public class RequestUserPermissionsFactoryTests
         // Assert
         Assert.True(permissions.CanRead(temperature));
         Assert.False(permissions.CanWrite(temperature));
-        Assert.True(permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.True(permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class RequestUserPermissionsFactoryTests
 
         // Assert
         Assert.False(permissions.CanRead(temperature));
-        Assert.False(permissions.CanShow(graph.Device.TryGetRegisteredSubject()!));
+        Assert.False(permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
     }
 
     [Fact]

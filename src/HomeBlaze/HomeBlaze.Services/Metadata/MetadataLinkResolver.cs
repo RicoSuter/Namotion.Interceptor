@@ -60,7 +60,7 @@ public sealed class MetadataLinkResolver
         var path = link.Path ?? string.Empty;
         if (_pathResolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, permissions) is { } subject)
         {
-            return permissions.CanShow(subject) ? Resolve(subject, null, permissions, link.Title) : CreateBroken(link, path);
+            return permissions.IsVisible(subject) ? Resolve(subject, null, permissions, link.Title) : CreateBroken(link, path);
         }
 
         var separator = path.LastIndexOf('/');

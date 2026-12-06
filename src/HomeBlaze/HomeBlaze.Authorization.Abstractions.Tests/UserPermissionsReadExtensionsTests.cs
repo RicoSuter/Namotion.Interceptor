@@ -319,7 +319,7 @@ public class UserPermissionsReadExtensionsTests
 
         public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name);
 
-        public bool CanShow(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
+        public bool IsVisible(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 

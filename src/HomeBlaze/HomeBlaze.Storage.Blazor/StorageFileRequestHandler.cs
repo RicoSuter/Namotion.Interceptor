@@ -36,7 +36,7 @@ internal static class StorageFileRequestHandler
 
         // A page, a configuration and a file the viewer may not see are answered as missing as well, so that a response
         // does not tell that they exist: a JSON file can hold secrets.
-        if (subject is not GenericFile file || !permissions.CanShow(file))
+        if (subject is not GenericFile file || !permissions.IsVisible(file))
         {
             response.StatusCode = StatusCodes.Status404NotFound;
             return;

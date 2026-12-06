@@ -100,7 +100,7 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
         Assert.Equal("2", GetBoxCount(panel));
 
         // Act
-        _permissions.CannotShow.Add(_first);
+        _permissions.NotVisible.Add(_first);
         _permissions.RaiseChanged();
 
         // Assert

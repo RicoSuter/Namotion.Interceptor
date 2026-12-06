@@ -158,7 +158,7 @@ public class MetadataLinkResolverTests
     {
         // Arrange
         var resolver = CreateResolver(out var root);
-        var viewer = new TestUserPermissions { CannotShow = { root.Children["Devices"] } };
+        var viewer = new TestUserPermissions { NotVisible = { root.Children["Devices"] } };
 
         // Act
         var hidden = resolver.Resolve(new MetadataLink(null, null, "/Devices"), viewer);

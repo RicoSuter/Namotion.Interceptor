@@ -40,7 +40,7 @@ internal sealed class PermissionDecisions : IUserPermissions
 
     // Replaced when the graph version changed; an older memo may still receive the answers of a reader that started
     // before, which no reader of the newer version looks at. Read and written with Volatile.
-    private DecisionMemo<RegisteredSubject>? _shownMemo;
+    private DecisionMemo<RegisteredSubject>? _visibleMemo;
     private DecisionMemo<RegisteredSubjectProperty>? _readMemo;
 
     // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
@@ -110,10 +110,10 @@ internal sealed class PermissionDecisions : IUserPermissions
             static (decisions, folder) => ChildOrdering.GetListedNames(
                 folder,
                 decisions,
-                static (shownDecisions, children, child) =>
-                    shownDecisions.CanRead(children) &&
+                static (visibleDecisions, children, child) =>
+                    visibleDecisions.CanRead(children) &&
                     child.Subject.TryGetRegisteredSubject() is { } registered &&
-                    shownDecisions.CanShow(registered)));
+                    visibleDecisions.IsVisible(registered)));
 
     /// <summary>Whether the principal holds every role, counting the roles they include, or is a full administrator; false for an empty set.</summary>
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles)
@@ -204,14 +204,14 @@ internal sealed class PermissionDecisions : IUserPermissions
         CanRead(member) && (_policy.IsAllowed(member, AuthorizationActions.History) || IsAdministeredUserMember(member));
 
     /// <summary>
-    /// Whether the subject may be shown: as the policy allows, or a user of whom the person may administer a member and
+    /// Whether the subject is visible: as the policy allows, or a user of whom the person may administer a member and
     /// whose parent the policy shows through a readable property.
     /// </summary>
     /// <remarks>Remembered per subject until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
-    public bool CanShow(RegisteredSubject subject) =>
-        Remember(ref _shownMemo, subject, static (decisions, shownSubject) => decisions.DecideCanShow(shownSubject));
+    public bool IsVisible(RegisteredSubject subject) =>
+        Remember(ref _visibleMemo, subject, static (decisions, visibleSubject) => decisions.DecideIsVisible(visibleSubject));
 
-    private bool DecideCanShow(RegisteredSubject subject) => _policy.IsVisible(subject) || IsShownAdministeredUser(subject);
+    private bool DecideIsVisible(RegisteredSubject subject) => _policy.IsVisible(subject) || IsVisibleAdministeredUser(subject);
 
     // Answers from the memo of the current graph version, deciding and remembering on a miss.
     private bool Remember<TKey>(ref DecisionMemo<TKey>? memoField, TKey key, Func<PermissionDecisions, TKey, bool> decide)
@@ -265,7 +265,7 @@ internal sealed class PermissionDecisions : IUserPermissions
     private bool IsAdministeredUserMember(RegisteredSubjectProperty member) =>
         _isPerson && member.Subject is User && CanAdminister(member);
 
-    private bool IsShownAdministeredUser(RegisteredSubject subject)
+    private bool IsVisibleAdministeredUser(RegisteredSubject subject)
     {
         if (!_isPerson || subject.Subject is not User)
         {

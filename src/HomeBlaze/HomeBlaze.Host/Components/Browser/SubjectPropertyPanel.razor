@@ -781,7 +781,7 @@
     }
 
     private bool IsListed(IInterceptorSubject child) =>
-        child.IsBrowsable() && Permissions.CanShow(child);
+        child.IsBrowsable() && Permissions.IsVisible(child);
 
     // The shown subject when it is a container whose children are listed and can be put in order, null otherwise.
     private static IMetadataContainer? GetReorderContainer(List<ChildSection> sections)
@@ -1067,7 +1067,7 @@
     private int GetChildCount(SubjectPropertyChild child) =>
         _childCounts.TryGetValue(child.Subject, out var count) ? count : 0;
 
-    // Asks CanShow of every child of the subject, so it runs once per render of the panel for each listed child.
+    // Asks IsVisible of every child of the subject, so it runs once per render of the panel for each listed child.
     private int CountChildren(IInterceptorSubject subject)
     {
         var registered = SubjectRegistry?.TryGetRegisteredSubject(subject);

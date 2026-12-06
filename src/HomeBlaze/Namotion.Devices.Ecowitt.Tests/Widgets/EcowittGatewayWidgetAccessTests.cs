@@ -31,10 +31,10 @@ public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
         gateway.RainGauge = new EcowittRainGauge("rain") { RainRate = 2.7m };
         gateway.ChannelSensors = [new EcowittChannelSensor(1), new EcowittChannelSensor(2)];
         var shown = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
-        Permissions.CannotShow.Add(gateway.OutdoorSensor);
-        Permissions.CannotShow.Add(gateway.IndoorSensor);
-        Permissions.CannotShow.Add(gateway.RainGauge);
-        Permissions.CannotShow.Add(gateway.ChannelSensors[1]);
+        Permissions.NotVisible.Add(gateway.OutdoorSensor);
+        Permissions.NotVisible.Add(gateway.IndoorSensor);
+        Permissions.NotVisible.Add(gateway.RainGauge);
+        Permissions.NotVisible.Add(gateway.ChannelSensors[1]);
 
         // Act
         var rendered = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
@@ -76,7 +76,7 @@ public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var gateway = Attach(new EcowittGateway(new TestHttpClientFactory(), NullLogger<EcowittGateway>.Instance));
         gateway.ChannelSensors = [new EcowittChannelSensor(1), new EcowittChannelSensor(2)];
-        Permissions.CannotShow.Add(gateway.ChannelSensors[1]);
+        Permissions.NotVisible.Add(gateway.ChannelSensors[1]);
 
         // Act
         var rendered = Render<EcowittGatewayEditComponent>(parameters => parameters.Add(component => component.Subject, gateway));

@@ -131,9 +131,9 @@
         var tabs = Layout?.Tabs ?? [];
         foreach (var tab in tabs)
         {
-            if (!Permissions.CanShow(tab))
+            if (!Permissions.IsVisible(tab))
             {
-                return tabs.Where(shown => Permissions.CanShow(shown)).ToArray();
+                return tabs.Where(shown => Permissions.IsVisible(shown)).ToArray();
             }
         }
 

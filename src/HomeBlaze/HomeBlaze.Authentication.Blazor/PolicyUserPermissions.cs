@@ -66,7 +66,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public bool CanReadHistory(RegisteredSubjectProperty member) => _decisions.CanReadHistory(member);
 
     /// <inheritdoc />
-    public bool CanShow(RegisteredSubject subject) => _decisions.CanShow(subject);
+    public bool IsVisible(RegisteredSubject subject) => _decisions.IsVisible(subject);
 
     /// <inheritdoc />
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles)

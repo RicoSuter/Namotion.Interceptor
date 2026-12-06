@@ -44,7 +44,7 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
 
     public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && policy.IsAllowed(member, AuthorizationActions.History);
 
-    public bool CanShow(RegisteredSubject subject) => policy.IsVisible(subject);
+    public bool IsVisible(RegisteredSubject subject) => policy.IsVisible(subject);
 
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => false;
 

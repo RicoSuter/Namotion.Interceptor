@@ -163,7 +163,7 @@
 
         for (var index = 0; index < _panes.Count; index++)
         {
-            if (!IsShown(_panes[index], index == 0 ? null : _panes[index - 1]))
+            if (!IsVisible(_panes[index], index == 0 ? null : _panes[index - 1]))
             {
                 RemovePanesFrom(index);
                 UpdateUrl();
@@ -176,8 +176,8 @@
 
     // A pane the viewer may see: its subject is shown and, below the root, the member of the parent that holds it is
     // readable, as a path through a member the viewer may not read leads nowhere.
-    private bool IsShown(SubjectPane pane, SubjectPane? parent) =>
-        Permissions.CanShow(pane.Subject) &&
+    private bool IsVisible(SubjectPane pane, SubjectPane? parent) =>
+        Permissions.IsVisible(pane.Subject) &&
         (parent is null || pane.PropertyName is not { } propertyName ||
          parent.Subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } property && Permissions.CanRead(property));
 
@@ -336,7 +336,7 @@
     private bool BuildPanesFromPath(List<SubjectPane> panes)
     {
         // A root the viewer may not see shows nothing, as if there were no root.
-        if (Root == null || !Permissions.CanShow(Root)) return false;
+        if (Root == null || !Permissions.IsVisible(Root)) return false;
 
         // Get registry from root's context
         _subjectRegistry = RootContext?.GetService<ISubjectRegistry>();
@@ -381,7 +381,7 @@
                         // This segment is actually a child key, not a property name
                         var childKey = propertyName;
                         var child = SubjectPathResolverExtensions.FindChildByIndex(property, childKey);
-                        if (child != null && Permissions.CanShow(child))
+                        if (child != null && Permissions.IsVisible(child))
                         {
                             currentPath = $"{currentPath}{childKey}/";
                             var childDisplayName = GetChildDisplayName(property, child, childKey);
@@ -406,7 +406,7 @@
                 var indexStr = pathSegments[i++];
                 var child = SubjectPathResolverExtensions.FindChildByIndex(property, indexStr);
                 // A child the viewer may not see reads as missing.
-                if (child == null || !Permissions.CanShow(child))
+                if (child == null || !Permissions.IsVisible(child))
                     return false;
 
                 currentPath = $"{currentPath}{propertyName}/{indexStr}/";
@@ -417,7 +417,7 @@
             else if (property.IsSubjectReference)
             {
                 // Direct subject property
-                if (property.GetValue() is not IInterceptorSubject child || !Permissions.CanShow(child))
+                if (property.GetValue() is not IInterceptorSubject child || !Permissions.IsVisible(child))
                     return false;
 
                 currentPath = $"{currentPath}{propertyName}/";
@@ -439,7 +439,7 @@
     {
         // Find the index of the clicked pane
         var paneIndex = _panes.IndexOf(clickedPane);
-        if (paneIndex < 0 || !Permissions.CanShow(subject)) return;
+        if (paneIndex < 0 || !Permissions.IsVisible(subject)) return;
 
         RemovePanesFrom(paneIndex + 1);
 
@@ -737,7 +737,7 @@
             }
 
             // A replacement the viewer may not see closes the panes from here, as if the subject were gone.
-            if (!IsShown(pane, _panes[i - 1]))
+            if (!IsVisible(pane, _panes[i - 1]))
             {
                 RemovePanesFrom(i);
                 return true;
