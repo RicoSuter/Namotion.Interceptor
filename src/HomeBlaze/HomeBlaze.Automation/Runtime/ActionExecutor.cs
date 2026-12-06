@@ -124,11 +124,8 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        // Refused before the roles are asked: what an automation never does, and a disabled operation.
-        var permissions = PrincipalPermissions.Create(authorizationService, scope.Roles, PrincipalKind.NonHuman);
-        error = AutomationTargets.CheckOperationNever(path, method) ??
-            (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
-            AutomationTargets.GetDenial(path, property, new AuthorizationResult(permissions.Policy, permissions.Error), isWrite: false);
+        var permissions = GetPermissions(scope);
+        error = AutomationTargets.GetRefusal(path, property, permissions, isWrite: false, checkRoles: true, checkEnabled: true);
         if (error is not null)
         {
             return false;
@@ -155,7 +152,7 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        error = AutomationTargets.CheckWriteNever(path, property) ?? AutomationTargets.GetDenial(path, property, GetPermissions(scope), isWrite: true);
+        error = AutomationTargets.GetRefusal(path, property, GetPermissions(scope), isWrite: true, checkRoles: true);
         if (error is not null)
         {
             return false;
@@ -172,7 +169,7 @@ internal sealed class ActionExecutor(
     }
 
     // Asked for every action, so that a changed custom role applies to the next action of a run.
-    private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
+    private PrincipalPermissions GetPermissions(ActionScope scope) => AutomationTargets.GetPermissions(authorizationService, scope.Roles);
 
     // The permissions the call was allowed with, which the operation gets as well.
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, PrincipalPermissions Permissions);

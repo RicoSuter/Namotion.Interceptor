@@ -59,7 +59,7 @@
     private AutomationAction? _checkedValue;
     private RuleExpressions? _checkedExpressions;
     private RegisteredSubjectProperty? _target;
-    private AuthorizationResult _permissions;
+    private PrincipalPermissions _permissions = null!;
     private bool? _isTargetAllowed;
     private IDisposable? _tick;
 
@@ -83,7 +83,7 @@
     /// Gets what the roles of the edited configuration allow now; the pickers offer only targets they allow. Asked again
     /// on each check of the target, so that a role that changed meanwhile applies.
     /// </summary>
-    [Parameter, EditorRequired] public Func<AuthorizationResult> GetPermissions { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<PrincipalPermissions> GetPermissions { get; set; } = null!;
 
     [Parameter] public EventCallback<int> Moved { get; set; }
 

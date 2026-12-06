@@ -58,7 +58,7 @@ public sealed class AutomationDraft
     }
 
     /// <summary>What the automation may call and write with the roles of the draft, for the targets the editor offers.</summary>
-    internal AuthorizationResult GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles);
+    internal PrincipalPermissions GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles);
 
     /// <summary>The errors of the configuration as the automation and the editor check it.</summary>
     /// <param name="editor">The permissions of the person who edits; the roles must include each of their roles with deny rules.</param>

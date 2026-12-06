@@ -164,7 +164,7 @@ namespace HomeBlaze.Automation.Blazor.Editing
         public HomeBlaze.Automation.Blazor.Editing.RuleExpressions Expressions { get; set; }
         [Microsoft.AspNetCore.Components.EditorRequired]
         [Microsoft.AspNetCore.Components.Parameter]
-        public System.Func<HomeBlaze.Authorization.AuthorizationResult> GetPermissions { get; set; }
+        public System.Func<HomeBlaze.Authorization.PrincipalPermissions> GetPermissions { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public int Index { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]

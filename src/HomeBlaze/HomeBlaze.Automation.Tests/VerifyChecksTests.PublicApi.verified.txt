@@ -173,10 +173,10 @@ namespace HomeBlaze.Automation
     }
     public static class AutomationTargets
     {
-        public static bool CanCall(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.AuthorizationResult permissions) { }
-        public static bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.AuthorizationResult permissions) { }
-        public static HomeBlaze.Authorization.AuthorizationResult GetPermissions(HomeBlaze.Automation.Automation automation, System.Collections.Generic.IReadOnlyList<string> roles) { }
-        public static string? GetRolesError(HomeBlaze.Authorization.AuthorizationResult permissions, System.Collections.Generic.IEnumerable<HomeBlaze.Automation.AutomationRule?> rules) { }
+        public static bool CanCall(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.PrincipalPermissions permissions) { }
+        public static bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Authorization.PrincipalPermissions permissions) { }
+        public static HomeBlaze.Authorization.PrincipalPermissions GetPermissions(HomeBlaze.Automation.Automation automation, System.Collections.Generic.IReadOnlyList<string> roles) { }
+        public static string? GetRolesError(HomeBlaze.Authorization.PrincipalPermissions permissions, System.Collections.Generic.IEnumerable<HomeBlaze.Automation.AutomationRule?> rules) { }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Automation.AutomationTriggerJsonConverter))]
     public abstract class AutomationTrigger : System.IEquatable<HomeBlaze.Automation.AutomationTrigger>

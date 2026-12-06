@@ -43,7 +43,7 @@ public static class AutomationValidator
         states ??= [];
         ruleOrder ??= [];
         var permissions = AutomationTargets.GetPermissions(automation, roles);
-        var targets = new ActionTargetCheck(automation.PathResolver, permissions, key => AutomationPreview.GetAnchor(automation, key));
+        var checkTarget = AutomationTargets.CreateTargetCheck(automation, permissions);
         var errors = ImmutableArray.CreateBuilder<AutomationValidationError>();
         errors.AddRange(AutomationCompiler.CheckStates(states, initialState)
             .Select(message => new AutomationValidationError(null, message))
@@ -57,7 +57,7 @@ public static class AutomationValidator
         foreach (var key in AutomationCompiler.OrderKeys(rules.Keys, ruleOrder))
         {
             var rule = rules[key] ?? new AutomationRule();
-            errors.AddRange(AutomationCompiler.GetRuleErrors(key, rule, states, targets)
+            errors.AddRange(AutomationCompiler.GetRuleErrors(key, rule, states, checkTarget)
                 .Concat(CheckActionIds(rule.Actions))
                 .Select(message => new AutomationValidationError(key, message)));
             if (!string.IsNullOrWhiteSpace(rule.Name) && !names.Add(rule.Name.Trim()))
