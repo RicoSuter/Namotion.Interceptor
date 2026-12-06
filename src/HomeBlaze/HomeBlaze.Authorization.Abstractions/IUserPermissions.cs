@@ -7,8 +7,21 @@ namespace HomeBlaze.Authorization.Abstractions;
 /// </summary>
 public interface IUserPermissions
 {
-    /// <summary>Raised when the answers may have changed, such as after a role change; components render again.</summary>
-    event Action? Changed;
+    /// <summary>Raised when the answers may have changed, such as after a role change; components render again. By default never raised.</summary>
+    event Action? Changed
+    {
+        add
+        {
+            // Answers that never change raise nothing.
+            _ = value;
+        }
+
+        remove
+        {
+            // Nothing was subscribed.
+            _ = value;
+        }
+    }
 
     /// <summary>Whether the user may read the value of <paramref name="member"/>.</summary>
     bool CanRead(RegisteredSubjectProperty member);

@@ -12,20 +12,6 @@ public sealed class DenyAllPermissions : IUserPermissions
     {
     }
 
-    /// <summary>Never raised: the answers never change.</summary>
-    public event Action? Changed
-    {
-        add
-        {
-            // Nothing to subscribe to: the answers never change.
-        }
-
-        remove
-        {
-            // Nothing was subscribed.
-        }
-    }
-
     /// <inheritdoc />
     public bool CanRead(RegisteredSubjectProperty member) => false;
 

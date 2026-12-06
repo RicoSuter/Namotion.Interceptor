@@ -6,7 +6,6 @@ namespace HomeBlaze.Authorization.Abstractions
     public sealed class DenyAllPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
         public static HomeBlaze.Authorization.Abstractions.DenyAllPermissions Instance { get; }
-        public event System.Action? Changed;
         public bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
@@ -53,7 +52,6 @@ namespace HomeBlaze.Authorization.Abstractions
     public sealed class UnrestrictedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
         public static HomeBlaze.Authorization.Abstractions.UnrestrictedPermissions Instance { get; }
-        public event System.Action? Changed;
         public bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }

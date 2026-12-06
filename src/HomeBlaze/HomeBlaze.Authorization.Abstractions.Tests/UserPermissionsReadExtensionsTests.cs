@@ -317,19 +317,6 @@ public class UserPermissionsReadExtensionsTests
 
         public HashSet<IInterceptorSubject> HiddenSubjects { get; } = [];
 
-        public event Action? Changed
-        {
-            add
-            {
-                // The answers of a test never change.
-            }
-
-            remove
-            {
-                // Nothing was subscribed.
-            }
-        }
-
         public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name);
 
         public bool CanShow(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);

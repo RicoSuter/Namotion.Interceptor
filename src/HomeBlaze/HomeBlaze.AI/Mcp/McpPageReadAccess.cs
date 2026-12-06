@@ -126,20 +126,6 @@ internal sealed class McpPageReadAccess
         private readonly Dictionary<RegisteredSubject, bool> _canShow = [];
         private readonly Lock _lock = new();
 
-        /// <summary>Never raised: the policy of an invocation does not change.</summary>
-        public event Action? Changed
-        {
-            add
-            {
-                // Nothing to subscribe to: the answers never change.
-            }
-
-            remove
-            {
-                // Nothing was subscribed.
-            }
-        }
-
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
         public bool CanRead(RegisteredSubjectProperty member) =>
             (!_forOperation || _access._configuration.PathProvider.IsPropertyEffectivelyIncluded(member)) &&

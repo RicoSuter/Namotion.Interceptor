@@ -98,20 +98,6 @@ internal sealed class PermissionDecisions : IUserPermissions
         (IReadOnlyCollection<string> Roles, PrincipalKind Kind, bool MustChangePassword) inputs) =>
         inputs.MustChangePassword ? DenyAll : Create(authorizationService, inputs.Roles, inputs.Kind);
 
-    /// <summary>Never raised: the decisions do not change.</summary>
-    public event Action? Changed
-    {
-        add
-        {
-            // Nothing to subscribe to: the decisions never change.
-        }
-
-        remove
-        {
-            // Nothing was subscribed.
-        }
-    }
-
     /// <summary>
     /// Gets the value of the member as the principal is shown it: the order in the metadata of a folder and its
     /// <c>ChildOrder</c> name only the children the principal is shown through the member of the folder that holds them.

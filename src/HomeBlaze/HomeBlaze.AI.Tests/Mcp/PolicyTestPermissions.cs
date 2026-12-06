@@ -31,19 +31,6 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
             new HomeBlazeMemberTagProvider()).Compile([roleName]));
     }
 
-    public event Action? Changed
-    {
-        add
-        {
-            // The answers never change.
-        }
-
-        remove
-        {
-            // Nothing was subscribed.
-        }
-    }
-
     public bool CanRead(RegisteredSubjectProperty member) => policy.CanRead(member);
 
     public bool CanWrite(RegisteredSubjectProperty member) => policy.CanWrite(member);

@@ -13,12 +13,6 @@ internal sealed class ReadablePermissions(
     Func<RegisteredSubjectProperty, object?>? getValue = null,
     Func<RegisteredSubject, string?, bool>? canWriteMetadata = null) : IUserPermissions
 {
-    public event Action? Changed
-    {
-        add { }
-        remove { }
-    }
-
     public bool CanRead(RegisteredSubjectProperty member) => canRead?.Invoke(member) ?? true;
 
     public object? GetValue(RegisteredSubjectProperty member) => getValue is null ? member.GetValue() : getValue(member);
