@@ -70,7 +70,7 @@ public class NavigationItemResolverTests
         _root.Second = new NavigationTestPage(_context);
 
         // Act
-        var items = _resolver.GetChildItems(_root, UnrestrictedPermissions.Instance).ToList();
+        var items = _resolver.GetChildItems(_root, FixedPermissions.Unrestricted).ToList();
 
         // Assert
         Assert.Equal(["/First", "/Second"], items.Select(item => item.Path).Order());
@@ -86,7 +86,7 @@ public class NavigationItemResolverTests
         _root.Second = page;
 
         // Act
-        var items = _resolver.GetChildItems(_root, UnrestrictedPermissions.Instance).ToList();
+        var items = _resolver.GetChildItems(_root, FixedPermissions.Unrestricted).ToList();
 
         // Assert
         var item = Assert.Single(items);
@@ -191,7 +191,7 @@ public class NavigationItemResolverTests
         _root.Folder = folder;
 
         // Act
-        var items = _resolver.GetChildItems(folder, UnrestrictedPermissions.Instance).ToList();
+        var items = _resolver.GetChildItems(folder, FixedPermissions.Unrestricted).ToList();
 
         // Assert
         Assert.Equal(["/Folder/c.md", "/Folder/a.md", "/Folder/b.md"], items.Select(item => item.Path));
@@ -210,7 +210,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         var item = Assert.Single(items);
@@ -225,13 +225,13 @@ public class NavigationItemResolverTests
         var maximumAge = TimeSpan.FromSeconds(5);
         var root = CreateFolder(new() { ["Alpha"] = CreateTopBarPage() });
         var resolver = CreateResolver(root);
-        var first = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var first = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
         root.Children = new() { ["Alpha"] = root.Children["Alpha"], ["Beta"] = CreateTopBarPage() };
 
         // Act
-        var withinMaximumAge = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var withinMaximumAge = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
         _timeProvider.Advance(maximumAge);
-        var afterMaximumAge = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var afterMaximumAge = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(["/Alpha"], first.Select(item => item.Path));
@@ -246,14 +246,14 @@ public class NavigationItemResolverTests
         var maximumAge = TimeSpan.FromSeconds(5);
         var root = CreateFolder(new() { ["Alpha"] = CreateTopBarPage() });
         var resolver = CreateResolver(root);
-        var first = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var first = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
         _timeProvider.Advance(maximumAge);
 
         // Act
-        var unchanged = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var unchanged = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
         root.Children = new() { ["Alpha"] = root.Children["Alpha"], ["Beta"] = CreateTopBarPage() };
         _timeProvider.Advance(maximumAge);
-        var changed = resolver.GetRecentAppBarItems(root, maximumAge, UnrestrictedPermissions.Instance);
+        var changed = resolver.GetRecentAppBarItems(root, maximumAge, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.True(first == unchanged);
@@ -282,7 +282,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(["/Zulu", "/Folder/Y", "/Folder/X", "/Alpha"], items.Select(item => item.Path));
@@ -309,7 +309,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(
@@ -332,7 +332,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         var item = Assert.Single(items);
@@ -355,7 +355,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(2, items.Count);
@@ -375,7 +375,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetChildItems(root, UnrestrictedPermissions.Instance).ToDictionary(item => item.Path);
+        var items = resolver.GetChildItems(root, FixedPermissions.Unrestricted).ToDictionary(item => item.Path);
 
         // Assert
         Assert.True(items["/Agents"].IsFolder);
@@ -399,7 +399,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var item = Assert.Single(resolver.GetChildItems(root, UnrestrictedPermissions.Instance));
+        var item = Assert.Single(resolver.GetChildItems(root, FixedPermissions.Unrestricted));
 
         // Assert
         Assert.True(item.HasNavigationBarPages);
@@ -426,7 +426,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var item = Assert.Single(resolver.GetChildItems(root, UnrestrictedPermissions.Instance));
+        var item = Assert.Single(resolver.GetChildItems(root, FixedPermissions.Unrestricted));
 
         // Assert
         Assert.True(item.HasNavigationBarPages);
@@ -447,7 +447,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var item = Assert.Single(resolver.GetChildItems(root, UnrestrictedPermissions.Instance));
+        var item = Assert.Single(resolver.GetChildItems(root, FixedPermissions.Unrestricted));
 
         // Assert
         Assert.True(item.IsFolder);
@@ -467,7 +467,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetChildItems(root, UnrestrictedPermissions.Instance);
+        var items = resolver.GetChildItems(root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(["Shown"], items.Select(item => item.Title));
@@ -489,7 +489,7 @@ public class NavigationItemResolverTests
         var resolver = CreateResolver(root);
 
         // Act
-        var items = resolver.GetAppBarItems(root, UnrestrictedPermissions.Instance)
+        var items = resolver.GetAppBarItems(root, FixedPermissions.Unrestricted)
             .Where(item => item.Alignment == AppBarAlignment.Menu)
             .ToList();
 

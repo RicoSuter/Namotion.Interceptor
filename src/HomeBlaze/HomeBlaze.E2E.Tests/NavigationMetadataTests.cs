@@ -408,7 +408,7 @@ public class NavigationMetadataTests
             await Assertions.Expect(pane.Locator("h1")).ToContainTextAsync("Agents", new() { Timeout = PageLoadTimeout });
 
             // Act - the method that agents call.
-            await root.SetMetadataAsync("Agents", null, JsonElement.Parse("""{ "title": "Assistants" }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+            await root.SetMetadataAsync("Agents", null, JsonElement.Parse("""{ "title": "Assistants" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert - without a reload.
             await Assertions.Expect(pane.Locator("h1")).ToContainTextAsync("Assistants", new() { Timeout = PageLoadTimeout });
@@ -437,13 +437,13 @@ public class NavigationMetadataTests
             await Assertions.Expect(button).Not.ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = AssertionTimeouts.Absence });
 
             // Act - the method that agents call, while the pane is open.
-            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": ["e2e-button-color"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": ["e2e-button-color"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert - without a reload.
             await Assertions.Expect(button).ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = PageLoadTimeout });
 
             // Act - the metadata is removed again.
-            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": null }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+            await root.SetMetadataAsync("Agents/TestAgent", null, JsonElement.Parse("""{ "tags": null }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
             // Assert
             await Assertions.Expect(button).Not.ToHaveClassAsync(new Regex(@"\bmud-primary-text\b"), new() { Timeout = PageLoadTimeout });

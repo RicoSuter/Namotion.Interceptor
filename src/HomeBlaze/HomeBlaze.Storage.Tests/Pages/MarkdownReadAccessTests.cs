@@ -50,7 +50,7 @@ public class MarkdownReadAccessTests
         var (_, page) = await AddPageAsync("Power: {{ meter/Power }}");
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Power: 1.23 kW", GetLastLine(evaluated));
@@ -110,7 +110,7 @@ public class MarkdownReadAccessTests
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);
-        var evaluatedUnrestricted = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance, includeSourcePaths: true);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted, includeSourcePaths: true);
 
         // Assert
         Assert.Equal("Power: , on: Yes (/page.md/meter/IsOn)", GetLastLine(evaluated));
@@ -126,7 +126,7 @@ public class MarkdownReadAccessTests
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
-        var evaluatedUnrestricted = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("State: 1.23 kW", GetLastLine(evaluated));
@@ -143,7 +143,7 @@ public class MarkdownReadAccessTests
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
-        var evaluatedUnrestricted = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("State: Cannot resolve map: busy, other: Cannot resolve map: missing", GetLastLine(evaluated));
@@ -164,7 +164,7 @@ public class MarkdownReadAccessTests
             .Subscribe(change => values.Add(change.GetNewValue<object?>()));
 
         // Act
-        var text = expression.GetText(null, DenyAllPermissions.Instance);
+        var text = expression.GetText(null, FixedPermissions.DenyAll);
         meter.Power = 10m;
 
         // Assert
@@ -227,7 +227,7 @@ public class MarkdownReadAccessTests
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
-        var evaluatedUnrestricted = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Absolute: [], named: []", GetLastLine(evaluated));
@@ -247,7 +247,7 @@ public class MarkdownReadAccessTests
         var noReadableMember = new ReadablePermissions(property => !ReferenceEquals(property.Subject, map));
 
         // Act
-        var shown = ValueReader.Read(resolver, page, "meter/Power", "busy", null, UnrestrictedPermissions.Instance);
+        var shown = ValueReader.Read(resolver, page, "meter/Power", "busy", null, FixedPermissions.Unrestricted);
         var readings = new[] { notShown, heldByHiddenMember, noReadableMember }
             .Select(permissions => (
                 Hidden: ValueReader.Read(resolver, page, "meter/Power", "busy", null, permissions),

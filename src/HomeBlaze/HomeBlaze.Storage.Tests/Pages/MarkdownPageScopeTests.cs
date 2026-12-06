@@ -174,7 +174,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Count: 7", evaluated);
@@ -197,7 +197,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Count: 7\n", evaluated);
@@ -217,7 +217,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Write `{{ leaf/Count }}` or only `{{` to show 7 here.", evaluated);
@@ -550,13 +550,13 @@ public class MarkdownPageScopeTests
         var expression = FindExpression(page.Children.Values, "/later.md/Title");
         var pathResolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var pathsVersionBefore = pathResolver.PathsVersion;
-        Assert.Equal(string.Empty, expression.GetText(timeZone: null, UnrestrictedPermissions.Instance));
+        Assert.Equal(string.Empty, expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
 
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
 
         // Assert: a render reads the version of the paths and then the text, see RenderExpression.Value.
         Assert.NotEqual(pathsVersionBefore, pathResolver.PathsVersion);
-        Assert.Equal("Later", expression.GetText(timeZone: null, UnrestrictedPermissions.Instance));
+        Assert.Equal("Later", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 }

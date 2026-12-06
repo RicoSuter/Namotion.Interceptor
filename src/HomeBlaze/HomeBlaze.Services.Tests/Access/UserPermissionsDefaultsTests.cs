@@ -22,7 +22,7 @@ public class UserPermissionsDefaultsTests
         // Assert
         var subject = new MethodExtTestSubject(InterceptorSubjectContext.Create().WithRegistry()).TryGetRegisteredSubject()!;
         var member = subject.AddProperty("Value", typeof(int), _ => 1, null);
-        Assert.IsType<DenyAllPermissions>(permissions);
+        Assert.Same(FixedPermissions.DenyAll, permissions);
         Assert.False(permissions.CanShow(subject));
         Assert.False(permissions.CanRead(member));
         Assert.False(permissions.CanWrite(member));

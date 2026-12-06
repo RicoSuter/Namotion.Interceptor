@@ -200,7 +200,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         };
 
         // Act
-        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("Porch", expected.GetMetadata().GetString(MetadataKeys.NavigationTitle));
@@ -283,7 +283,7 @@ public class StorageMetadataApplyTests : StorageTestBase
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), UnrestrictedPermissions.Instance, CancellationToken.None));
+            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
     }
 
@@ -297,11 +297,11 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Act
-        var matches = storage.SearchMetadata("floor-2", null, null, path, UnrestrictedPermissions.Instance);
+        var matches = storage.SearchMetadata("floor-2", null, null, path, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expectedPaths, matches.Select(match => match.Path));
@@ -607,7 +607,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         {
             // Act & Assert
             var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), UnrestrictedPermissions.Instance, CancellationToken.None));
+                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
             Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
             Assert.Null(holder.GetMetadata());
             Assert.Null(nested.GetMetadata());

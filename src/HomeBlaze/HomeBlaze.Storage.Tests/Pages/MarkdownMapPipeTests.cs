@@ -54,7 +54,7 @@ public class MarkdownMapPipeTests
         var page = await AddPageAsync(text);
 
         // Act
-        var result = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var result = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, result);
@@ -69,7 +69,7 @@ public class MarkdownMapPipeTests
         var page = await AddPageAsync(text);
 
         // Act
-        var result = GetExpression(page).GetText(null, UnrestrictedPermissions.Instance);
+        var result = GetExpression(page).GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, result);
@@ -95,7 +95,7 @@ public class MarkdownMapPipeTests
         var page = await AddPageAsync("Is {{ meter/IsOn | map:onoff }}");
 
         // Act
-        var evaluated = page.ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.EndsWith("Is an", evaluated!.TrimEnd());

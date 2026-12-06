@@ -13,7 +13,7 @@ public class FixedPermissionsTests
     public void WhenEveryQuestionIsAskedOfDenyAll_ThenEachIsDenied()
     {
         // Act
-        var answers = AskEveryQuestion(DenyAllPermissions.Instance);
+        var answers = AskEveryQuestion(FixedPermissions.DenyAll);
 
         // Assert
         Assert.NotEmpty(answers);
@@ -24,7 +24,7 @@ public class FixedPermissionsTests
     public void WhenEveryQuestionIsAskedOfUnrestricted_ThenEachIsAllowed()
     {
         // Act
-        var answers = AskEveryQuestion(UnrestrictedPermissions.Instance);
+        var answers = AskEveryQuestion(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.NotEmpty(answers);
@@ -35,8 +35,8 @@ public class FixedPermissionsTests
     public void WhenDenyAllOrUnrestrictedIsAskedForRoleNames_ThenTheyNameNone()
     {
         // Act
-        var denyAllNames = AskEveryQuestion(DenyAllPermissions.Instance, names: true);
-        var unrestrictedNames = AskEveryQuestion(UnrestrictedPermissions.Instance, names: true);
+        var denyAllNames = AskEveryQuestion(FixedPermissions.DenyAll, names: true);
+        var unrestrictedNames = AskEveryQuestion(FixedPermissions.Unrestricted, names: true);
 
         // Assert
         Assert.NotEmpty(denyAllNames);

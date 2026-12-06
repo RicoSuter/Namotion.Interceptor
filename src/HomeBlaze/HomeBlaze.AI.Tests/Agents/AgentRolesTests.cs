@@ -517,7 +517,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
-        Assert.Equal("Temperature: [21.5], humidity: [40]", page.ReadEvaluatedContent(UnrestrictedPermissions.Instance)?.Trim());
+        Assert.Equal("Temperature: [21.5], humidity: [40]", page.ReadEvaluatedContent(FixedPermissions.Unrestricted)?.Trim());
         Assert.Equal("Temperature: [21.5], humidity: []", evaluated?.Trim());
     }
 
@@ -564,7 +564,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
-        Assert.DoesNotContain("agent: []", page.ReadEvaluatedContent(UnrestrictedPermissions.Instance));
+        Assert.DoesNotContain("agent: []", page.ReadEvaluatedContent(FixedPermissions.Unrestricted));
         Assert.Equal("Temperature: [21.5], agent: []", result.GetProperty("result").GetString()?.Trim());
     }
 

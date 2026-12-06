@@ -130,7 +130,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMaySeeNothing_ThenTheNavigationMenuListsOnlyTheBrowser()
     {
         // Arrange
-        Services.AddSingleton<IUserPermissions>(DenyAllPermissions.Instance);
+        Services.AddSingleton<IUserPermissions>(FixedPermissions.DenyAll);
 
         // Act
         var menu = RenderNavigationMenu();

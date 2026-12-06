@@ -63,7 +63,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", null, UnrestrictedPermissions.Instance, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", null, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -81,7 +81,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, UnrestrictedPermissions.Instance, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -100,7 +100,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, UnrestrictedPermissions.Instance, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.False(found);
@@ -157,7 +157,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, UnrestrictedPermissions.Instance, out _, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out _, out var error);
 
         // Assert
         Assert.False(found);
@@ -176,7 +176,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", type.FullName, UnrestrictedPermissions.Instance, out var rows, out _);
+        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", type.FullName, FixedPermissions.Unrestricted, out var rows, out _);
 
         // Assert
         Assert.Equal(["Fan", "Pump"], GetNames(rows));
@@ -192,7 +192,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeName, UnrestrictedPermissions.Instance, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeName, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -223,7 +223,7 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeof(TestDevice).FullName, UnrestrictedPermissions.Instance, out var rows, out _);
+        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeof(TestDevice).FullName, FixedPermissions.Unrestricted, out var rows, out _);
         var labeled = new SubjectTableColumn(_context) { Property = nameof(TestDevice.Speed), Label = "Speed" };
         var titled = new SubjectTableColumn(_context) { Property = nameof(TestDevice.Speed) };
         var unknown = new SubjectTableColumn(_context) { Property = "Missing" };

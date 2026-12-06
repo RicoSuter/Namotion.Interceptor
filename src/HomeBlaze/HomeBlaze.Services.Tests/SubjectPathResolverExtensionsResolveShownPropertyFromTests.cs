@@ -13,7 +13,7 @@ public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : Subjec
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveShownPropertyFrom(nameof(TestContainer.Name), subject, UnrestrictedPermissions.Instance);
+        var property = Resolver.ResolveShownPropertyFrom(nameof(TestContainer.Name), subject, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.NotNull(property);
@@ -31,7 +31,7 @@ public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : Subjec
         var subject = new TestContainer(Context) { Name = "Subject", Child = child };
 
         // Act
-        var property = Resolver.ResolveShownPropertyFrom(path, subject, UnrestrictedPermissions.Instance);
+        var property = Resolver.ResolveShownPropertyFrom(path, subject, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.NotNull(property);
@@ -46,8 +46,8 @@ public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : Subjec
         var subject = new SecretConfigTestSubject(Context) { SecretKey = "s3cr3t" };
 
         // Act
-        var plain = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.PlainText), subject, UnrestrictedPermissions.Instance);
-        var excluded = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.RawSource), subject, UnrestrictedPermissions.Instance);
+        var plain = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.PlainText), subject, FixedPermissions.Unrestricted);
+        var excluded = Resolver.ResolveShownPropertyFrom(nameof(SecretConfigTestSubject.RawSource), subject, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(plain);
@@ -64,7 +64,7 @@ public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : Subjec
         var subject = new TestContainer(Context) { Name = "Subject", Child = new TestContainer(Context) { Name = "Child" } };
 
         // Act
-        var property = Resolver.ResolveShownPropertyFrom(path, subject, UnrestrictedPermissions.Instance);
+        var property = Resolver.ResolveShownPropertyFrom(path, subject, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(property);
@@ -77,7 +77,7 @@ public class SubjectPathResolverExtensionsResolveShownPropertyFromTests : Subjec
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveShownPropertyFrom("Nothing/Name", subject, UnrestrictedPermissions.Instance);
+        var property = Resolver.ResolveShownPropertyFrom("Nothing/Name", subject, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(property);

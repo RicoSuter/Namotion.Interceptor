@@ -66,7 +66,7 @@ internal sealed class AutomationEvaluation
     public bool CanRead(RegisteredSubjectProperty property) => _permissions?.CanRead(property) ?? true;
 
     /// <summary>The permissions that value maps are read with: those of the caller, or every property for the runtime.</summary>
-    public IUserPermissions MapPermissions => _permissions ?? UnrestrictedPermissions.Instance;
+    public IUserPermissions MapPermissions => _permissions ?? FixedPermissions.Unrestricted;
 
     public bool? EvaluateCondition(ParsedExpression expression)
     {

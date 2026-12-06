@@ -44,7 +44,7 @@ internal sealed class ActionExecutor(
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
             // An automation holds no roles: the authorizer decided the call, and the operation changes what it is called for.
-            var services = new ActionServiceProvider(serviceProvider, UnrestrictedPermissions.Instance);
+            var services = new ActionServiceProvider(serviceProvider, FixedPermissions.Unrestricted);
             await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }

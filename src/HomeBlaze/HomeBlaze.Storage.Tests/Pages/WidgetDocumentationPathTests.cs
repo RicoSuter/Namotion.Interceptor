@@ -118,7 +118,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
             : ExpressionUse.WidgetText;
 
         // What the widget binds to 'subject' depends on the widget that applies the map, so that a case is not followed.
-        var boundSubject = subject is Card or ValueMapCase ? null : ValueBinding.FromPath(resolver, subject, GetPath(subject), UnrestrictedPermissions.Instance).Subject;
+        var boundSubject = subject is Card or ValueMapCase ? null : ValueBinding.FromPath(resolver, subject, GetPath(subject), FixedPermissions.Unrestricted).Subject;
 
         foreach (var expression in parsed.Expressions)
         {
@@ -139,7 +139,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
                         {
                             yield return $"{name}: the path '{path}' needs a subject, and the Path of the widget leads to none";
                         }
-                        else if (resolver.ResolveShownPropertyFrom(path["subject/".Length..], boundSubject, UnrestrictedPermissions.Instance) is null)
+                        else if (resolver.ResolveShownPropertyFrom(path["subject/".Length..], boundSubject, FixedPermissions.Unrestricted) is null)
                         {
                             yield return $"{name}: the path '{path}' leads to no property of the subject of the Path";
                         }

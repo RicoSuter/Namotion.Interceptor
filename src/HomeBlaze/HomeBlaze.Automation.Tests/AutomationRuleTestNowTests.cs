@@ -29,7 +29,7 @@ public class AutomationRuleTestNowTests
         var runsBefore = rule.RunCount;
 
         // Act
-        var result = rule.TestNow(UnrestrictedPermissions.Instance);
+        var result = rule.TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Error);
@@ -54,7 +54,7 @@ public class AutomationRuleTestNowTests
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract(onlyIf: "/Weather/Rain > 0"))));
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Triggers[0].Result);
@@ -71,7 +71,7 @@ public class AutomationRuleTestNowTests
         host.Weather.Gust = 9;
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.False(result.IsActive);
@@ -97,7 +97,7 @@ public class AutomationRuleTestNowTests
         await host.SaveAsync(Keyed(("retract", Retract())));
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("On: Inactive until Reset state", host.Rule("retract").Status);
@@ -113,7 +113,7 @@ public class AutomationRuleTestNowTests
             authorizer: new ThrowingAuthorizer());
 
         // Act
-        var result = host.Rule("retract").TestNow(UnrestrictedPermissions.Instance);
+        var result = host.Rule("retract").TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(result.Error);
@@ -129,7 +129,7 @@ public class AutomationRuleTestNowTests
         rule.Triggers = [When("/Weather/Gust >")];
 
         // Act
-        var result = rule.TestNow(UnrestrictedPermissions.Instance);
+        var result = rule.TestNow(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.StartsWith("Rule 'Retract': trigger 1: ", result.Error);

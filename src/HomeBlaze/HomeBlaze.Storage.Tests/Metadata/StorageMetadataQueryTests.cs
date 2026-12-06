@@ -14,8 +14,8 @@ public class StorageMetadataQueryTests : StorageTestBase
     {
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
         return storage;
     }
 
@@ -71,7 +71,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         var storage = await ConnectAsync();
         var device = (MetadataTestDevice)storage.Children["Shelly"];
         device.Meters = new Dictionary<string, MetadataTestChannel> { ["Main"] = device.Channel! };
-        await storage.SetMetadataAsync("Shelly/Meters[Main]", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Meters[Main]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
         var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
 
         // Act
@@ -87,7 +87,7 @@ public class StorageMetadataQueryTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly/Channel", null, Values("""{ "tags": ["floor-2"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channel", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
         var permissions = new ReadablePermissions(canRead: member => !(member.Name == nameof(MetadataTestDevice.Channel) && member.Parent.Subject is MetadataTestDevice));
 
         // Act

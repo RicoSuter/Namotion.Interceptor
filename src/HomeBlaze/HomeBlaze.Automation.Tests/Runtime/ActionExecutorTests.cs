@@ -48,7 +48,7 @@ public class ActionExecutorTests
 
         // Assert
         Assert.True(result.IsSuccess, result.Message);
-        Assert.Same(UnrestrictedPermissions.Instance, _graph.Blinds.InspectedPermissions);
+        Assert.Same(FixedPermissions.Unrestricted, _graph.Blinds.InspectedPermissions);
     }
 
     [Fact]

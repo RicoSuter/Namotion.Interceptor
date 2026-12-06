@@ -22,6 +22,6 @@ public partial class AutomationRule
         var automation = this.TryGetFirstParentOrSelf<Automation>();
         return automation is null
             ? new AutomationRuleTestResult { Error = "The rule is not part of an automation." }
-            : RuleTester.Test(automation, this, permissions ?? DenyAllPermissions.Instance);
+            : RuleTester.Test(automation, this, permissions ?? FixedPermissions.DenyAll);
     }
 }

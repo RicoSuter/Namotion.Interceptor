@@ -319,8 +319,8 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var (tools, storage) = await CreateToolsAsync();
 
         // Act
-        await storage.SetMetadataAsync("Docs/Pump.json", null, JsonElement.Parse("""{ "navTitle": null }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Docs/Pump.json", "FileSize", JsonElement.Parse("""{ "comment": null }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Docs/Pump.json", null, JsonElement.Parse("""{ "navTitle": null }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Docs/Pump.json", "FileSize", JsonElement.Parse("""{ "comment": null }"""), FixedPermissions.Unrestricted, CancellationToken.None);
         var browseResult = await CallAsync(tools["browse"], new
         {
             path = "/Storage/Docs/Pump.json", depth = 0, includeProperties = true, includeAttributes = true, format = "json"
@@ -419,7 +419,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
         // Assert
         Assert.IsType<LlmAgent>(storage.Children["Agent"]);
-        Assert.Equal(["Agent", "Docs", "Secret"], storage.GetOrder(UnrestrictedPermissions.Instance).Order(StringComparer.Ordinal));
+        Assert.Equal(["Agent", "Docs", "Secret"], storage.GetOrder(FixedPermissions.Unrestricted).Order(StringComparer.Ordinal));
         Assert.Equal(["Docs"], result.GetProperty("result").EnumerateArray().Select(name => name.GetString()));
     }
 
@@ -474,7 +474,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Assert
         Assert.Equal(["Secret", "Agent", "Docs"], storage.ChildOrder.ToArray());
         Assert.Equal(["Agent", "Readme.md"], ((VirtualFolder)storage.Children["Docs"]).ChildOrder.ToArray());
-        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent(FixedPermissions.Unrestricted);
         Assert.Contains("\"Secret\"", unfiltered);
         var evaluated = result.GetProperty("result").GetString()!;
         Assert.StartsWith("Root: [Docs] Docs: [Readme.md] Metadata: ", evaluated);
@@ -501,7 +501,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage", method = "SearchMetadata", parameters = new { key = "order", value = name } });
 
         // Assert
-        Assert.Single(storage.SearchMetadata(null, "order", name, null, UnrestrictedPermissions.Instance));
+        Assert.Single(storage.SearchMetadata(null, "order", name, null, FixedPermissions.Unrestricted));
         Assert.Equal(matches ? ["|"] : [], GetMatches(result));
     }
 
@@ -706,7 +706,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         {
             path = "/Storage", method = "SetMetadata", parameters = new { path = "Docs", values = new[] { "Docs" } }
         });
-        var noValues = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetMetadataAsync("Docs", null, default, UnrestrictedPermissions.Instance, CancellationToken.None));
+        var noValues = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetMetadataAsync("Docs", null, default, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Equal("path must be a string: the path of the subject below this storage, empty for the storage itself.", nullPath.GetProperty("error").GetString());
@@ -841,7 +841,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         var result = await CallAsync(tools["invoke_query"], new { path = "/Storage/Probe.md", method = "ReadEvaluatedContent" });
 
         // Assert
-        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent(UnrestrictedPermissions.Instance);
+        var unfiltered = ((MarkdownFile)storage.Children["Probe.md"]).ReadEvaluatedContent(FixedPermissions.Unrestricted);
         Assert.Contains("kitchen", unfiltered);
         Assert.DoesNotContain("kitchen", result.GetProperty("result").GetString());
     }

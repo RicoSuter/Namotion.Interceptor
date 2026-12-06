@@ -3,9 +3,10 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Authorization.Abstractions
 {
-    public sealed class DenyAllPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
+    public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
-        public static HomeBlaze.Authorization.Abstractions.DenyAllPermissions Instance { get; }
+        public static HomeBlaze.Authorization.Abstractions.FixedPermissions DenyAll { get; }
+        public static HomeBlaze.Authorization.Abstractions.FixedPermissions Unrestricted { get; }
         public bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
@@ -48,20 +49,6 @@ namespace HomeBlaze.Authorization.Abstractions
         public System.Exception? Exception { get; init; }
         public HomeBlaze.Authorization.Abstractions.PermittedOperationOutcome Outcome { get; init; }
         public object? Result { get; init; }
-    }
-    public sealed class UnrestrictedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
-    {
-        public static HomeBlaze.Authorization.Abstractions.UnrestrictedPermissions Instance { get; }
-        public bool CanActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
-        public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanShow(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
-        public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public System.Collections.Generic.IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
-        public bool HoldsAllRoles(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
     }
     public static class UserPermissionsExtensions
     {

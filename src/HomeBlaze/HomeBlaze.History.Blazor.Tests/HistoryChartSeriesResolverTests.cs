@@ -37,7 +37,7 @@ public class HistoryChartSeriesResolverTests
 
     private static IReadOnlyList<HistoryChartSeriesInfo> Resolve(SubjectPathResolver resolver, HistoryChart chart) =>
         HistoryChartSeriesResolver.Resolve(
-            resolver, chart.Series, chart.Series.Select(HistoryChartSeriesConfiguration.Read).ToArray(), chart.Aggregation, UnrestrictedPermissions.Instance);
+            resolver, chart.Series, chart.Series.Select(HistoryChartSeriesConfiguration.Read).ToArray(), chart.Aggregation, FixedPermissions.Unrestricted);
 
     [Fact]
     public void WhenAChartIsCreated_ThenItHasTheDocumentedDefaults()
