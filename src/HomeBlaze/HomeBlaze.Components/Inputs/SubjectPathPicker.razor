@@ -677,7 +677,7 @@
     // The value as the viewer is shown it of a property it is shown through the path, else null as for a path that leads
     // nowhere.
     private object? ResolveReadableValue(string path, IInterceptorSubject from) =>
-        PathResolver.ResolveShownPropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
+        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
 
     private static List<TreeItemData<PathTreeItem>>? GetChildItems(ITreeItemData<PathTreeItem> context)
     {

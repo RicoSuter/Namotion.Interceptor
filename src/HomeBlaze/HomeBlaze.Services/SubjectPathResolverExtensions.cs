@@ -68,7 +68,7 @@ public static class SubjectPathResolverExtensions
     /// <param name="path">The canonical path of the property.</param>
     /// <param name="from">The subject the path is relative to.</param>
     /// <param name="permissions">The permissions of the viewer.</param>
-    public static RegisteredSubjectProperty? ResolveShownPropertyFrom(
+    public static RegisteredSubjectProperty? ResolveReadablePropertyFrom(
         this SubjectPathResolver resolver,
         string path,
         IInterceptorSubject from,

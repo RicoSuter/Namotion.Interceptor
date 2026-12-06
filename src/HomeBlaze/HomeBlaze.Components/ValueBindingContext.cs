@@ -66,7 +66,7 @@ internal readonly struct ValueBindingContext(
 
         try
         {
-            var property = resolver.ResolveShownPropertyFrom(memberPath, subject, permissions);
+            var property = resolver.ResolveReadablePropertyFrom(memberPath, subject, permissions);
             return property is null
                 ? ExpressionValue.Missing
                 : ExpressionValue.FromProperty(property, permissions.GetValue(property));
