@@ -122,6 +122,28 @@ public sealed class ActionExecutorTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheRolesAndTheirDefinitionsStayTheSame_ThenTheNextActionReusesThePermissions()
+    {
+        // Arrange
+        var executor = CreateExecutor();
+        var scope = CreateScope([BuiltInRoles.OperatorName]);
+
+        // Act
+        await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), scope, CancellationToken.None);
+        var first = _graph.Blinds.InspectedPermissions;
+        await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), scope, CancellationToken.None);
+        var second = _graph.Blinds.InspectedPermissions;
+        TestAuthorization.AddRoles(_graph.Graph, TestAuthorization.DenyOpen());
+        await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), scope, CancellationToken.None);
+        var afterChange = _graph.Blinds.InspectedPermissions;
+
+        // Assert
+        Assert.NotNull(first);
+        Assert.Same(first, second);
+        Assert.NotSame(first, afterChange);
+    }
+
+    [Fact]
     public async Task WhenTheRolesDeny_ThenNothingRunsAndTheRefusalStartsWithThePath()
     {
         // Arrange

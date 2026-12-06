@@ -36,16 +36,14 @@ public static class AutomationTargets
     /// requires confirmation or a user interface, whatever the roles allow; otherwise as the roles allow.
     /// </summary>
     public static bool CanCall(RegisteredSubjectProperty property, PrincipalPermissions permissions) =>
-        property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, RequiresConfirmation: false, RequiresUserInterface: false } &&
-        permissions.CanInvoke(property);
+        property.TryGetMethodMetadata() is { } method && GetCallNever(method) is null && permissions.CanInvoke(property);
 
     /// <summary>
     /// Gets whether an automation with the permissions may write the property: never an operation, a read-only property
     /// or configuration, whatever the roles allow; otherwise as the roles allow.
     /// </summary>
     public static bool CanWrite(RegisteredSubjectProperty property, PrincipalPermissions permissions) =>
-        property.TryGetMethodMetadata() is null && property.HasPublicSetter && !property.IsConfigurationProperty() &&
-        permissions.CanWrite(property);
+        GetWriteNever(property) is null && permissions.CanWrite(property);
 
     /// <summary>
     /// Gets why every action of the rules that calls an operation or writes a property is refused, or null when the roles
@@ -71,9 +69,9 @@ public static class AutomationTargets
 
     private static string? GetWriteRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool checkRoles)
     {
-        if (DescribeWriteNever(path, member) is { } never)
+        if (GetWriteNever(member) is { } never)
         {
-            return never;
+            return $"{path} {never}";
         }
 
         return checkRoles && !permissions.CanWrite(member) ? GetDenial(path, member, permissions, PermissionAction.Write) : null;
@@ -89,9 +87,9 @@ public static class AutomationTargets
 
         // The system rules deny these calls as well; checked first, so that they stay refused whatever the policy allows
         // and the refusal says the actual reason.
-        if (DescribeCallNever(path, method) is { } never)
+        if (GetCallNever(method) is { } never)
         {
-            return never;
+            return $"{path} {never}";
         }
 
         if (checkEnabled && !member.IsMethodEnabled())
@@ -121,36 +119,38 @@ public static class AutomationTargets
             ? GetRefusal(path, member, permissions, isWrite, checkRoles: permissions.Error is null)
             : null;
 
-    private static string? DescribeCallNever(string path, MethodMetadata method)
+    // Why an automation never calls the method, whatever its roles allow, as the rest of a refusal after the path; or null.
+    private static string? GetCallNever(MethodMetadata method)
     {
         if (method.Kind != MethodKind.Operation)
         {
-            return $"{path} is a query, not an operation";
+            return "is a query, not an operation";
         }
 
         if (method.RequiresConfirmation)
         {
-            return $"{path} requires confirmation by a person and cannot be called by an automation";
+            return "requires confirmation by a person and cannot be called by an automation";
         }
 
         return method.RequiresUserInterface
-            ? $"{path} can only be completed by a person at a user interface and cannot be called by an automation"
+            ? "can only be completed by a person at a user interface and cannot be called by an automation"
             : null;
     }
 
-    private static string? DescribeWriteNever(string path, RegisteredSubjectProperty property)
+    // Why an automation never writes the property, whatever its roles allow, as the rest of a refusal after the path; or null.
+    private static string? GetWriteNever(RegisteredSubjectProperty property)
     {
         if (property.TryGetMethodMetadata() is not null)
         {
-            return $"{path} is an operation; call it with an operation action";
+            return "is an operation; call it with an operation action";
         }
 
         if (!property.HasPublicSetter)
         {
-            return $"{path} is read-only";
+            return "is read-only";
         }
 
-        return property.IsConfigurationProperty() ? $"{path} is configuration, which an automation cannot change" : null;
+        return property.IsConfigurationProperty() ? "is configuration, which an automation cannot change" : null;
     }
 
     // Asked only once the permissions refused the target; Explain is meant for reports and costs more than the answer.
@@ -161,16 +161,29 @@ public static class AutomationTargets
             return $"{path}: {DescribeRolesError(error)}";
         }
 
+        var isWrite = action == PermissionAction.Write;
+
+        // A target on a subject the automation is not shown is refused as missing, so that the refusal tells nothing about it.
+        if (!permissions.IsVisible(member.Parent))
+        {
+            return isWrite ? $"No property at {path}" : $"No operation at {path}";
+        }
+
         var decision = permissions.Policy.Explain(member, action);
-        var verb = action == PermissionAction.Write ? "writing" : "calling";
+        var verb = isWrite ? "writing" : "calling";
         if (decision.IsDeniedBySystem)
         {
             return $"{path}: the system rules deny {verb} it";
         }
 
-        return decision.DeniedBy?.Name is { } deniedBy
-            ? $"{path}: the role '{deniedBy}' denies {verb} it"
-            : $"{path}: no role of the automation allows {verb} it";
+        if (decision.DeniedBy?.Name is { } deniedBy)
+        {
+            return $"{path}: the role '{deniedBy}' denies {verb} it";
+        }
+
+        // Allowed by the policy and still refused: shared only with those who may act through other roles, see
+        // IRoleScopedSubject.
+        return decision.IsAllowed ? $"{path}: the automation may not act on it" : $"{path}: no role of the automation allows {verb} it";
     }
 
     private static string DescribeRolesError(string error) => $"the roles of the automation cannot be used: {error}";

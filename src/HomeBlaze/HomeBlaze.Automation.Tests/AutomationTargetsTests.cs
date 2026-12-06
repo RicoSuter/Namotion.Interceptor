@@ -1,6 +1,8 @@
 using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Tests.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -24,6 +26,11 @@ public sealed class AutomationTargetsTests : IDisposable
     public void Dispose() => _service.Dispose();
 
     private RegisteredSubjectProperty Member(string name) => _blinds.TryGetRegisteredProperty(name)!;
+
+    private const string BlindsWithoutRead = "blinds-without-read";
+
+    private Automation CreateAutomation() =>
+        new(_graph.Resolver, TimeProvider.System, _service, new ServiceCollection().BuildServiceProvider(), NullLogger<Automation>.Instance);
 
     private PrincipalPermissions Permissions(params string[] roles) => AutomationTargets.GetPermissions(_service, roles);
 
@@ -70,20 +77,6 @@ public sealed class AutomationTargetsTests : IDisposable
         // Assert
         Assert.Equal("/Blinds/Close: no role of the automation allows calling it", checkedRefusal);
         Assert.Null(uncheckedRefusal);
-    }
-
-    [Fact]
-    public void WhenAnOperationIsCalledByAnAutomation_ThenTheOperationGetsTheRealCanInvokeOfItsRoles()
-    {
-        // Arrange
-        var permissions = Permissions(BuiltInRoles.OperatorName);
-        var close = _graph.Resolver.ResolveTarget("/Blinds/Close", _rule)!;
-
-        // Act
-        var canInvoke = permissions.CanInvoke(close);
-
-        // Assert
-        Assert.True(canInvoke);
     }
 
     [Fact]
@@ -175,7 +168,7 @@ public sealed class AutomationTargetsTests : IDisposable
     }
 
     [Fact]
-    public void WhenASystemRuleDenies_ThenTheDenialNamesTheSystemRules()
+    public void WhenTheSystemRulesHideASubject_ThenItsOperationsAreRefusedAsMissing()
     {
         // Arrange
         TestAuthorization.AddRoles(_graph);
@@ -185,7 +178,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var refusal = AutomationTargets.GetRefusal("/Authorization/AddRole", addRole, Permissions(BuiltInRoles.EverythingName), isWrite: false, checkRoles: true);
 
         // Assert
-        Assert.Equal("/Authorization/AddRole: the system rules deny calling it", refusal);
+        Assert.Equal("No operation at /Authorization/AddRole", refusal);
     }
 
     [Theory]
@@ -270,5 +263,96 @@ public sealed class AutomationTargetsTests : IDisposable
             callingError);
         Assert.Null(stateOnlyError);
         Assert.Null(allowedError);
+    }
+
+    [Fact]
+    public void WhenTheSubjectOfATargetIsNotShownToTheAutomation_ThenTheTargetIsRefusedAsMissing()
+    {
+        // Arrange
+        TestAuthorization.AddRoles(_graph, new AuthorizationRole
+        {
+            Name = BlindsWithoutRead,
+            Allow = [new PermissionRule { Paths = ["Blinds/**"], Actions = [AuthorizationActions.Execute, PermissionAction.Write] }]
+        });
+        var permissions = Permissions(BlindsWithoutRead);
+
+        // Act
+        var call = CallDenial("Close", permissions);
+        var write = WriteDenial("Position", permissions);
+
+        // Assert
+        Assert.Equal("No operation at /Blinds/Close", call);
+        Assert.Equal("No property at /Blinds/Position", write);
+        Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
+    }
+
+    [Fact]
+    public void WhenAMemberIsSharedOnlyWithRolesTheAutomationDoesNotHold_ThenTheRefusalSaysItMayNotActOnIt()
+    {
+        // Arrange
+        var device = new TestScopedDevice { ScopeRoles = [BuiltInRoles.EverythingName] };
+        _graph.Add("Scoped", device);
+        var run = device.TryGetRegisteredProperty(nameof(TestScopedDevice.Run))!;
+        var permissions = Permissions(BuiltInRoles.OperatorName);
+
+        // Act
+        var refusal = AutomationTargets.GetRefusal("/Scoped/Run", run, permissions, isWrite: false, checkRoles: true);
+
+        // Assert
+        Assert.Equal("/Scoped/Run: the automation may not act on it", refusal);
+        Assert.False(AutomationTargets.CanCall(run, permissions));
+    }
+
+    [Fact]
+    public void WhenAnOperationRequiresAdministration_ThenTheSystemRulesRefuseItWhateverTheRolesAllow()
+    {
+        // Arrange
+        var device = new TestScopedDevice();
+        _graph.Add("Scoped", device);
+        var reset = device.TryGetRegisteredProperty(nameof(TestScopedDevice.Reset))!;
+        var permissions = Permissions(BuiltInRoles.EverythingName);
+
+        // Act
+        var refusal = AutomationTargets.GetRefusal("/Scoped/Reset", reset, permissions, isWrite: false, checkRoles: true);
+
+        // Assert
+        Assert.Equal("/Scoped/Reset: the system rules deny calling it", refusal);
+        Assert.False(AutomationTargets.CanCall(reset, permissions));
+    }
+
+    [Fact]
+    public void WhenATargetDoesNotResolve_ThenTheTargetCheckOfTheEditorPassesIt()
+    {
+        // Arrange
+        using var automation = CreateAutomation();
+        var check = AutomationTargets.CreateTargetCheck(automation, Permissions(BuiltInRoles.ReaderName));
+
+        // Act
+        var call = check("r", Invoke("/Nothing/Close"));
+        var write = check("r", Set("/Nothing/Position", "1"));
+
+        // Assert
+        Assert.Null(call);
+        Assert.Null(write);
+    }
+
+    [Fact]
+    public void WhenTheRolesCannotBeUsed_ThenTheTargetCheckOfTheEditorReportsOnlyWhatAnAutomationNeverDoes()
+    {
+        // Arrange
+        using var automation = CreateAutomation();
+        var check = AutomationTargets.CreateTargetCheck(automation, Permissions("ghost"));
+
+        // Act
+        var call = check("r", Invoke("/Blinds/Close"));
+        var write = check("r", Set("/Blinds/Position", "1"));
+        var confirmation = check("r", Invoke("/Blinds/Calibrate"));
+        var configuration = check("r", Set("/Blinds/Label", "x"));
+
+        // Assert
+        Assert.Null(call);
+        Assert.Null(write);
+        Assert.Equal("/Blinds/Calibrate requires confirmation by a person and cannot be called by an automation", confirmation);
+        Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configuration);
     }
 }
