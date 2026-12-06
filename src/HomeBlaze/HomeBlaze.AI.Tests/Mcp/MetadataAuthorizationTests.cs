@@ -81,14 +81,14 @@ public class MetadataAuthorizationTests
         // Arrange
         var (subject, root) = CreateThing();
         AddMetadata(subject);
-        var accessPolicy = TestAccessPolicies.Everything(root);
+        var policy = TestAccessPolicies.CompilePolicy(BuiltInRoles.EverythingName, root);
 
         // Act
-        var canWrite = accessPolicy.CanWriteMetadata(subject, propertyName);
+        var canWrite = policy.CanWriteMetadata(subject, propertyName);
 
         // Assert
         Assert.False(canWrite);
-        Assert.True(accessPolicy.CanWriteMetadata(subject, PropertyName));
+        Assert.True(policy.CanWriteMetadata(subject, PropertyName));
     }
 
     [Theory]
@@ -102,11 +102,11 @@ public class MetadataAuthorizationTests
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
-        var accessPolicy = TestAccessPolicies.Everything(root);
+        var policy = TestAccessPolicies.CompilePolicy(BuiltInRoles.EverythingName, root);
 
         // Act
-        var canWriteStale = accessPolicy.CanWriteMetadata(stale, propertyName);
-        var canWriteCurrent = accessPolicy.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
+        var canWriteStale = policy.CanWriteMetadata(stale, propertyName);
+        var canWriteCurrent = policy.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
 
         // Assert
         Assert.False(canWriteStale);

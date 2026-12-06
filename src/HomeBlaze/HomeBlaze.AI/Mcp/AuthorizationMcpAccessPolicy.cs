@@ -12,7 +12,7 @@ namespace HomeBlaze.AI.Mcp;
 /// <see cref="IUserPermissions.CanWrite"/>, <see cref="IUserPermissions.CanInvoke"/> and
 /// <see cref="IUserPermissions.CanReadHistory"/>; any other action is denied.
 /// </summary>
-public sealed class AuthorizationMcpAccessPolicy : IMcpMetadataAccessPolicy
+public sealed class AuthorizationMcpAccessPolicy : IMcpAccessPolicy
 {
     private readonly Func<IUserPermissions> _getPermissions;
     private readonly AsyncLocal<IUserPermissions?> _callPermissions = new();
@@ -66,9 +66,6 @@ public sealed class AuthorizationMcpAccessPolicy : IMcpMetadataAccessPolicy
 
         return action.Equals(AuthorizationActions.History.Name, StringComparison.OrdinalIgnoreCase) && permissions.CanReadHistory(member);
     }
-
-    /// <inheritdoc />
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => Permissions.CanWriteMetadata(subject, propertyName);
 
     private sealed class CallScope(AsyncLocal<IUserPermissions?> callPermissions, IUserPermissions? previous) : IDisposable
     {

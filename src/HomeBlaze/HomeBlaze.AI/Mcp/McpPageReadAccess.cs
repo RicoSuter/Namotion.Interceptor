@@ -130,8 +130,8 @@ internal sealed class McpPageReadAccess
 
     private sealed class OrderTransformation(McpPageReadAccess access, Func<IInterceptorSubject> rootSubjectProvider) : IMcpValueTransformation
     {
-        // The permissions are created only for a value that has an order. Their listing questions resolve paths and read no
-        // value, so this does not recurse.
+        // The permissions are created only for a value that has an order. Their listing questions read no value through the
+        // value transformations, so this does not recurse.
         public object? Transform(RegisteredSubjectProperty member, object? value) =>
             ChildOrdering.FilterOrder(
                 member,
