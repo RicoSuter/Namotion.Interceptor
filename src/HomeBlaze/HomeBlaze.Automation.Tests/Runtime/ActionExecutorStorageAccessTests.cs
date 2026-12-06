@@ -17,8 +17,8 @@ namespace HomeBlaze.Automation.Tests.Runtime;
 
 /// <summary>
 /// The write operations of a storage that ask their caller's permissions get those of the automation, which refuse a write
-/// its roles do not allow, as they refuse a person. Set Metadata also stays refused because an automation cannot bind a
-/// JSON object to its values.
+/// its roles do not allow, as they refuse a person. Set Metadata is checked through those permissions directly, since an
+/// automation cannot bind a JSON object to its values.
 /// </summary>
 public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
 {
@@ -106,19 +106,16 @@ public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheRolesOfAnAutomationDoNotAllowWritingMetadata_ThenSetMetadataIsRefusedAndItsPermissionsRefuseTheWrite()
+    public void WhenTheRolesOfAnAutomationDoNotAllowWritingMetadata_ThenItsPermissionsRefuseTheWrite()
     {
         // Arrange
-        var arguments = new Dictionary<string, string> { ["path"] = "Notes.md", ["property"] = "Name", ["values"] = "{\"note\":\"x\"}" };
         var notes = _storage.Children["Notes.md"].TryGetRegisteredSubject()!;
 
         // Act
-        var result = await InvokeAsync("/Storage/SetMetadata", arguments, Caller);
         var callerCanWrite = AutomationTargets.GetPermissions(_authorization, [Caller]).CanWriteMetadata(notes, "Name");
         var operatorCanWrite = AutomationTargets.GetPermissions(_authorization, [BuiltInRoles.OperatorName]).CanWriteMetadata(notes, "Name");
 
         // Assert
-        Assert.False(result.IsSuccess);
         Assert.False(callerCanWrite);
         Assert.True(operatorCanWrite);
     }
