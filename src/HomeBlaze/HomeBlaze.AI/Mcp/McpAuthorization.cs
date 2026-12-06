@@ -4,7 +4,7 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
-/// Connects the MCP tools to the <see cref="AuthorizationService"/>.
+/// Gets the MCP access policy of a set of roles from the <see cref="AuthorizationService"/>.
 /// </summary>
 internal static class McpAuthorization
 {
