@@ -41,7 +41,11 @@ public sealed class PrincipalPolicy
     /// <summary>The roles of the principal and every role they include, see <see cref="AuthorizationServiceRoleExtensions.GetRoleClosure"/>.</summary>
     public IReadOnlySet<string> RoleClosure { get; }
 
-    /// <summary>The names among <see cref="RoleClosure"/> with deny rules, see <see cref="AuthorizationServiceRoleExtensions.GetRolesWithDenyRules"/>.</summary>
+    /// <summary>
+    /// The names among <see cref="RoleClosure"/> of the roles that have a deny rule of their own, and of the names without
+    /// a usable role, whose rules are unknown. The <see cref="SystemRules"/> are not roles and never count. See
+    /// <see cref="RoleDelegation"/> for what they bind.
+    /// </summary>
     public IReadOnlySet<string> RolesWithDenyRules { get; }
 
     /// <summary>

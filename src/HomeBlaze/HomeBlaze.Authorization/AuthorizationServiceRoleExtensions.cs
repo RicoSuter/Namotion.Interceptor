@@ -34,19 +34,6 @@ public static class AuthorizationServiceRoleExtensions
     }
 
     /// <summary>
-    /// Gets the names among <paramref name="roleClosure"/>, a <see cref="GetRoleClosure"/>, of the roles that have a deny
-    /// rule of their own, and of the names without a usable role, whose rules are unknown. The
-    /// <see cref="SystemRules"/> are not roles and never count. See <see cref="RoleDelegation"/> for what they bind.
-    /// </summary>
-    public static IReadOnlySet<string> GetRolesWithDenyRules(this AuthorizationService service, IReadOnlySet<string> roleClosure)
-    {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(roleClosure);
-
-        return GetRolesWithDenyRulesIn(service.GetSnapshot(), roleClosure);
-    }
-
-    /// <summary>
     /// Whether a person holding <paramref name="roleNames"/> is a full administrator: the closure of the names contains
     /// <see cref="BuiltInRoles.EverythingName"/>, no role of the closure denies administer (see <see cref="DeniesAdminister"/>),
     /// and the names compile into the policy of a person, so that a set naming an unknown or broken role, whose policy
