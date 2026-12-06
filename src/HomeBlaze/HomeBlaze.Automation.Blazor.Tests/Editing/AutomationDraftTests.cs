@@ -1,10 +1,12 @@
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry;
@@ -219,8 +221,22 @@ public class AutomationDraftTests
     public void WhenAResolvedTargetIsWhatAnAutomationNeverWrites_ThenTheRuleHasTheSameErrorAsTheRuntime()
     {
         // Arrange
-        var automation = TestAutomations.Create();
-        ((IInterceptorSubject)automation).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry().WithParents());
+        // The root of the graph of its own authorization service, so that its roles show it and the refusal is not that
+        // of a hidden target.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents();
+        Automation? root = null;
+        using var authorization = new AuthorizationService(context, () => root);
+        var automation = new Automation(
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null),
+            TimeProvider.System,
+            authorization,
+            new ServiceCollection().BuildServiceProvider(),
+            NullLogger<Automation>.Instance)
+        {
+            Roles = [BuiltInRoles.EverythingName]
+        };
+        root = automation;
+        ((IInterceptorSubject)automation).Context.AddFallbackContext(context);
         automation.Rules = new Dictionary<string, AutomationRule>
         {
             ["rule"] = Rule("Rule", null, new SetPropertyAction { Id = "set-1", PropertyPath = "./Status", Value = "x" })

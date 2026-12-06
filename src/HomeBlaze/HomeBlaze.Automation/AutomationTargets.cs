@@ -61,11 +61,20 @@ public static class AutomationTargets
     /// Gets why an automation may not call the operation or write the property at the path, starting with the path, or
     /// null. Always what an automation never does, whatever its roles allow, as <see cref="CanCall"/> and
     /// <see cref="CanWrite"/> decide it; with <paramref name="checkEnabled"/> also a disabled operation, and with
-    /// <paramref name="checkRoles"/> also what the roles refuse.
+    /// <paramref name="checkRoles"/> also what the roles refuse. With <paramref name="checkRoles"/> and roles that can be
+    /// used, a target on a subject the automation is not shown is refused as missing before anything else.
     /// </summary>
     internal static string? GetRefusal(
-        string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite, bool checkRoles, bool checkEnabled = false) =>
-        isWrite ? GetWriteRefusal(path, member, permissions, checkRoles) : GetCallRefusal(path, member, permissions, checkRoles, checkEnabled);
+        string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite, bool checkRoles, bool checkEnabled = false)
+    {
+        // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
+        if (checkRoles && permissions.Error is null && !permissions.IsVisible(member.Parent))
+        {
+            return isWrite ? $"No property at {path}" : $"No operation at {path}";
+        }
+
+        return isWrite ? GetWriteRefusal(path, member, permissions, checkRoles) : GetCallRefusal(path, member, permissions, checkRoles, checkEnabled);
+    }
 
     private static string? GetWriteRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool checkRoles)
     {
@@ -161,16 +170,8 @@ public static class AutomationTargets
             return $"{path}: {DescribeRolesError(error)}";
         }
 
-        var isWrite = action == PermissionAction.Write;
-
-        // A target on a subject the automation is not shown is refused as missing, so that the refusal tells nothing about it.
-        if (!permissions.IsVisible(member.Parent))
-        {
-            return isWrite ? $"No property at {path}" : $"No operation at {path}";
-        }
-
         var decision = permissions.Policy.Explain(member, action);
-        var verb = isWrite ? "writing" : "calling";
+        var verb = action == PermissionAction.Write ? "writing" : "calling";
         if (decision.IsDeniedBySystem)
         {
             return $"{path}: the system rules deny {verb} it";

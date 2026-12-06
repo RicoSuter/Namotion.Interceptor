@@ -279,10 +279,16 @@ public sealed class AutomationTargetsTests : IDisposable
         // Act
         var call = CallDenial("Close", permissions);
         var write = WriteDenial("Position", permissions);
+        var configuration = WriteDenial("Label", permissions);
+        var confirmation = CallDenial("Calibrate", permissions);
+        var configurationWithoutRoles = AutomationTargets.GetRefusal("/Blinds/Label", Member("Label"), permissions, isWrite: true, checkRoles: false);
 
         // Assert
         Assert.Equal("No operation at /Blinds/Close", call);
         Assert.Equal("No property at /Blinds/Position", write);
+        Assert.Equal("No property at /Blinds/Label", configuration);
+        Assert.Equal("No operation at /Blinds/Calibrate", confirmation);
+        Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configurationWithoutRoles);
         Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
     }
 
