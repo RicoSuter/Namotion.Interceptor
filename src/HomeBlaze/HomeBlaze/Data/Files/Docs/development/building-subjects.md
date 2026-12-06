@@ -75,6 +75,7 @@ Secret configuration properties:
 - Are **persisted** to `Secrets.json` in the data folder; the file in `Files/` holds a `$secret:` reference instead (see [Configuration](../administration/configuration.md#data-folder))
 - Are **hidden** in the browser property panel
 - Show as **masked password fields** in the edit dialog (empty by default, only overwritten when the user enters a new value)
+- Are never loaded into the field of an edit component, which stays empty and keeps the stored value when left empty. It offers a way to remove an optional stored secret, such as a checkbox "Remove the stored password", and drops a kept secret when the host or server address changes, so that it is never sent to another host. `ShellyDeviceEditComponent` and `MyStromSwitchEditComponent` show the pattern
 - **Cannot** be combined with `[State]`: the app throws at startup to prevent accidental exposure
 
 ## State Properties
@@ -1304,7 +1305,7 @@ The getter is a lambda that reads one property of its parameter, such as `static
 - **What follows from a value** follows the checked value as well: icons, colors, texts, conditions and tooltips. The icon of an unknown lock state, for example, is neither a locked nor an unlocked lock.
 - **A control that shows a current value**, such as a switch or a slider, is left out when the roles hide the value, as it would show off or zero. `Permissions.CanRead(subject, propertyName)` answers whether the viewer is shown a property without its value, which is false as well when the subject is not visible. A control that shows none, such as a button, only needs the check of its operation.
 
-`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
+`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`. `WidgetReadGuardTests` in `HomeBlaze.Host.Tests` scans every registered widget and fails when it shows a member without one of these checks.
 
 A widget runs an operation of its subject by name through `OperationInvoker.InvokeAsync(..., subject, methodName, arguments, ...)` from `HomeBlaze.Components`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
 
@@ -1324,7 +1325,7 @@ A widget runs an operation of its subject by name through `OperationInvoker.Invo
 }
 ```
 
-The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes. What a method writes itself is not checked again.
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes, and writes through `PropertyWriter` from `HomeBlaze.Components.Controls`, which persists a changed `[Configuration]` property through its owner. The controls of a page write this way. What a method writes itself is not checked again.
 
 A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `Permissions.CanEdit` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, write no member, run and administer nothing, and forward `CanWriteMetadata` and `CanEdit` to the permissions of the agent or MCP client, see [Security Design](../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 

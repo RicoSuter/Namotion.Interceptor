@@ -24,7 +24,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     // The property name of Authorization.AddUserAsync, which method properties register without the suffix.
     private const string AddUserMemberName = "AddUser";
 
-    // The render thread and the menu timer of a circuit.
+    // The render thread and the menu timer of a circuit, and the callers of an agent, an MCP client or an automation.
     private const int MemoConcurrencyLevel = 2;
 
     private readonly AuthorizationService _authorizationService;
