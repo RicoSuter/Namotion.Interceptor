@@ -54,16 +54,16 @@
             if (GetValueError(Values, position, Validator, Comparer, SplitsAtCommas) is { } error)
             {
                 <StatusChip Text="@value" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="@error"
-                            Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
+                            TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
             else if (Warning?.Invoke(value) is { } warning)
             {
                 <StatusChip Text="@value" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber" Tooltip="@warning"
-                            Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
+                            TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
             else
             {
-                <StatusChip Text="@value" Class="ma-0" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
+                <StatusChip Text="@value" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
             }
         }
     </MudStack>

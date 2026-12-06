@@ -33,7 +33,7 @@
         @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
         {
             <StatusChip Text="@action.Name" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="Unknown action"
-                        Class="ma-0" OnRemove="@(() => ToggleActionAsync(action, false))" />
+                        OnRemove="@(() => ToggleActionAsync(action, false))" />
         }
         <MudSpacer />
         <MudButton StartIcon="@Icons.Material.Filled.Delete" Variant="Variant.Text" Color="Color.Error" OnClick="@OnRemove"

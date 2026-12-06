@@ -23,12 +23,12 @@
     {
         if (IsKnownRole(role))
         {
-            <StatusChip Text="@role" Class="ma-0" TestId="@($"{TestId}-{role}")" OnRemove="@(() => RemoveAsync(role))" />
+            <StatusChip Text="@role" TestId="@($"{TestId}-{role}")" OnRemove="@(() => RemoveAsync(role))" />
         }
         else
         {
             <StatusChip Text="@role" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="@GetRoleError(role)"
-                        Class="ma-0" TestId="@($"{TestId}-{role}")" OnRemove="@(() => RemoveAsync(role))" />
+                        TestId="@($"{TestId}-{role}")" OnRemove="@(() => RemoveAsync(role))" />
         }
     }
 </MudStack>

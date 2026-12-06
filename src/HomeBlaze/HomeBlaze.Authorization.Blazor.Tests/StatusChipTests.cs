@@ -19,20 +19,10 @@ public class StatusChipTests : RoleEditorTestContext
             .Add(c => c.OnRemove, () => removed = true));
 
         // Act
-        chip.Find("[aria-label='Remove reader']").Click();
+        chip.Find("[data-testid='role-reader'] [aria-label='Remove reader']").Click();
 
         // Assert
         Assert.True(removed);
-        Assert.NotNull(chip.Find("[data-testid='role-reader']"));
-    }
-
-    [Fact]
-    public void WhenTheChipHasNoRemoveCallback_ThenItHasNoRemoveButton()
-    {
-        // Act
-        var chip = Render<StatusChip>(parameters => parameters.Add(c => c.Text, "state"));
-
-        // Assert
-        Assert.Empty(chip.FindAll(".mud-chip-close-button"));
+        Assert.Equal("Role 'reader' is not defined.", chip.FindComponent<MudTooltip>().Instance.Text);
     }
 }

@@ -1,6 +1,6 @@
-@* A chip of the authorization editors: a text, an optional color, icon and tooltip, and a remove button when OnRemove is set.
-   The remove button goes into the content of the chip and looks like its close button, but the keyboard reaches it and it
-   names the value, which the close button of MudChip does not. *@
+@* A chip of the authorization editors: a text, an optional color, icon and tooltip, and a remove button. The remove
+   button goes into the content of the chip and looks like its close button, but the keyboard reaches it and it names the
+   value, which the close button of MudChip does not. *@
 
 @if (Tooltip is null)
 {
@@ -25,22 +25,16 @@ else
     public string? Tooltip { get; set; }
 
     [Parameter]
-    public string? Class { get; set; }
-
-    [Parameter]
     public string? TestId { get; set; }
 
-    /// <summary>Raised when the remove button is clicked or pressed; without a delegate the chip has no remove button.</summary>
-    [Parameter]
+    /// <summary>Raised when the remove button is clicked or pressed.</summary>
+    [Parameter, EditorRequired]
     public EventCallback OnRemove { get; set; }
 
     private RenderFragment RenderChip() =>
-        @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@Color" Icon="@Icon" Class="@Class" data-testid="@TestId">
+        @<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@Color" Icon="@Icon" Class="ma-0" data-testid="@TestId">
             @Text
-            @if (OnRemove.HasDelegate)
-            {
-                <MudIconButton Class="mud-chip-close-button" Icon="@Icons.Material.Filled.Cancel" Size="Size.Small"
-                               aria-label="@($"Remove {Text}")" OnClick="@OnRemove" />
-            }
+            <MudIconButton Class="mud-chip-close-button" Icon="@Icons.Material.Filled.Cancel" Size="Size.Small"
+                           aria-label="@($"Remove {Text}")" OnClick="@OnRemove" />
         </MudChip>;
 }
