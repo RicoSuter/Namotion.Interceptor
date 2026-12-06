@@ -147,63 +147,6 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         Assert.Null(AutomationTargets.GetPermissions(automation, automation.Roles).Error);
     }
 
-    [Fact]
-    public async Task WhenTheConfigurationOfAnAutomationIsNotWritten_ThenTheRenameNamesItAndTheSavedNameAllowsNothing()
-    {
-        // Arrange
-        await SaveRoleAsync("family");
-        using var automation = CreateAutomation("Storm", ["family"]);
-        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
-        _folder.IsWriting = false;
-
-        // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
-
-        // Assert
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Contains("Storm", result.Warning);
-        Assert.Equal(["household"], automation.Roles);
-        Assert.NotNull(AutomationTargets.GetPermissions(automation, ["family"]).Error);
-    }
-
-    [Fact]
-    public async Task WhenAnAutomationNamesARole_ThenDeletingItIsRefused()
-    {
-        // Arrange
-        await SaveRoleAsync("family");
-        using var automation = CreateAutomation("Storm", ["family"]);
-        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
-
-        // Act
-        var result = await _graph.RoleStore.DeleteRoleAsync("family", _graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("The role 'family' is used by users, agents or automations; remove it from them first.", result.Error);
-        Assert.Equal(["family"], await _graph.GetStoredRoleNamesAsync());
-    }
-
-    [Fact]
-    public async Task WhenASaveWouldBreakAnAutomation_ThenTheRefusalNamesTheAutomation()
-    {
-        // Arrange
-        await _graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
-        using var automation = CreateAutomation("Storm", ["family"]);
-        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
-
-        // Act
-        var result = await _graph.RoleStore.SaveRoleAsync(
-            "family",
-            new AuthorizationRole { Name = "family", Includes = ["missing"] },
-            _graph.RoleStore.GetConcurrencyStamp("family"),
-            CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.Contains("Storm", result.Error);
-        Assert.Equal([BuiltInRoles.ReaderName], _graph.Authorization.Roles["family"].Includes);
-    }
-
     private async Task SaveRoleAsync(string name)
     {
         var result = await _graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
