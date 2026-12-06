@@ -43,7 +43,7 @@ internal static class StorageOrder
     /// <exception cref="StorageRefusedException">The order names a child that is not shown, see <see cref="GetChildren"/>,
     /// or a name twice.</exception>
     /// <remarks>Reads the names as strings, so the values must have been accepted by <see cref="StorageMetadataWriter"/>.</remarks>
-    public static JsonElement? KeepHiddenPositions(IInterceptorSubject folder, JsonElement values, IUserPermissions permissions)
+    public static JsonElement? RebuildOrder(IInterceptorSubject folder, JsonElement values, IUserPermissions permissions)
     {
         if (!values.TryGetProperty(MetadataKeys.Order, out var order) ||
             order.ValueKind != JsonValueKind.Array ||

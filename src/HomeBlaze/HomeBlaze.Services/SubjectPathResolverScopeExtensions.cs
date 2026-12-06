@@ -32,31 +32,7 @@ public static class SubjectPathResolverScopeExtensions
         string path,
         PathStyle style,
         IInterceptorSubject from,
-        IUserPermissions permissions) =>
-        ResolveScopedSubjectCore(resolver, path, style, from, permissions, checksNamedSubjectLinks: true);
-
-    /// <summary>
-    /// Resolves a subject from a path as <see cref="ResolveScopedSubject"/> does, but for no viewer: it checks no
-    /// permission, and a name the scope knows resolves also while its subject is not held below the scope.
-    /// </summary>
-    /// <param name="resolver">The path resolver.</param>
-    /// <param name="path">The path to resolve.</param>
-    /// <param name="style">Path style (Canonical or Route).</param>
-    /// <param name="from">The subject the path is relative to, through its scope.</param>
-    public static IInterceptorSubject? ResolveScopedSubjectUnchecked(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject from) =>
-        ResolveScopedSubjectCore(resolver, path, style, from, FixedPermissions.Unrestricted, checksNamedSubjectLinks: false);
-
-    private static IInterceptorSubject? ResolveScopedSubjectCore(
-        SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject from,
-        IUserPermissions permissions,
-        bool checksNamedSubjectLinks)
+        IUserPermissions permissions)
     {
         var scope = from.TryGetFirstParentOrSelf<IPathScope>();
         if (scope is not IInterceptorSubject scopeSubject)
@@ -85,7 +61,7 @@ public static class SubjectPathResolverScopeExtensions
             return resolver.ResolveSubject(path, style, scopeSubject, permissions);
         }
 
-        if (checksNamedSubjectLinks && !IsHeldReadablyBelow(named, scopeSubject, permissions))
+        if (!IsHeldReadablyBelow(named, scopeSubject, permissions))
         {
             return null;
         }

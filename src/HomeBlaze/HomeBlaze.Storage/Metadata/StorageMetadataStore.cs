@@ -91,12 +91,13 @@ internal sealed class StorageMetadataStore
             }
 
             return StorageOrder.Create(folder, names, visibleNames);
-        }, FixedPermissions.Unrestricted, cancellationToken);
+        }, orderPermissions: null, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.
-    // An order in them may name only the children that the permissions show, and the hidden children keep their slots.
+    // An order in them may name only the children that orderPermissions show, and the hidden children keep their slots;
+    // without orderPermissions, the order was built for the folder already and is written as given.
     private async Task WriteMetadataAsync(
-        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions permissions, CancellationToken cancellationToken)
+        IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions? orderPermissions, CancellationToken cancellationToken)
     {
         var connection = _storage.Connection;
         await FluentStorageContainer.RunOperationAsync(connection, async token =>
@@ -109,7 +110,7 @@ internal sealed class StorageMetadataStore
             var written = StorageMetadataWriter.Merge(content, target, values);
 
             // After the writer accepted the values, so that their keys and names can be read.
-            if (target.IsContainer && StorageOrder.KeepHiddenPositions(subject, values, permissions) is { } orderedValues)
+            if (target.IsContainer && orderPermissions is not null && StorageOrder.RebuildOrder(subject, values, orderPermissions) is { } orderedValues)
             {
                 written = StorageMetadataWriter.Merge(content, target, orderedValues);
             }
