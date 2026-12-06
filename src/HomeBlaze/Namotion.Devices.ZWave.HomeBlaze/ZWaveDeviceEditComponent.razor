@@ -222,8 +222,8 @@
             // A handler renders on its own only at its first await, which was the confirmation.
             StateHasChanged();
 
-            // Confirmed above, so the invoker asks nothing. It shows no failure once the dialog was closed while the device was
-            // asleep or the request ran.
+            // Confirmed above, so the invoker asks nothing. It shows a refusal in any case, but no failure once the dialog was
+            // closed while the device was asleep or the request ran.
             var invocation = await OperationInvoker.InvokeAsync(
                 DialogService, ServiceProvider, Permissions, device, nameof(ZWaveDevice.SetConfigurationParameterAsync), [number, value, size], _disposeCancellation.Token);
             if (invocation.Outcome == PermittedOperationOutcome.Completed)

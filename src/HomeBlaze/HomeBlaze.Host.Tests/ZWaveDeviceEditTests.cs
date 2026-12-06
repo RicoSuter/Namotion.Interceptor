@@ -1,9 +1,10 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
@@ -79,35 +80,25 @@ public sealed class ZWaveDeviceEditTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNoLongerSaveRightBeforeTheEditRuns_ThenOnlyTheRefusalReportsIt()
+    public async Task WhenTheViewerMayNotRunTheEditOperation_ThenSavingShowsTheRefusalAndThrowsItAsReported()
     {
         // Arrange
-        _hub.ConnectedHomeId = null;
-        var editMember = ((IInterceptorSubject)Device).TryGetMethodMember(nameof(ZWaveDevice.UpdateConfigurationAsync))!;
-        var panel = RenderPanel();
-        await panel.Find("input[type=text]").InputAsync(new ChangeEventArgs { Value = "Other" });
-
-        // The two checks of the panel pass; the one right before the edit operation runs refuses.
-        var checksSinceSave = -1;
-        Permissions.AdministerChecking = member =>
-        {
-            if (ReferenceEquals(member, editMember) && checksSinceSave >= 0 && checksSinceSave++ == 2)
-            {
-                Permissions.CannotAdminister.Add(editMember);
-            }
-        };
+        Permissions.CannotAdminister.Add(((IInterceptorSubject)Device).TryGetMethodMember(nameof(ZWaveDevice.UpdateConfigurationAsync))!);
+        var component = Render<ZWaveDeviceEditComponent>(parameters => parameters.Add(editor => editor.Subject, Device));
+        await component.Find("input[type=text]").InputAsync(new ChangeEventArgs { Value = "Other" });
+        ISubjectEditComponent editComponent = component.Instance;
 
         // Act: the save waits for the refusal to be closed.
-        checksSinceSave = 0;
-        var save = panel.InvokeAsync(() => panel.Instance.SaveAsync(CancellationToken.None));
+        var save = Record.ExceptionAsync(() => component.InvokeAsync(() => editComponent.SaveAsync(CancellationToken.None)));
         await _dialogProvider.WaitForAssertionAsync(
             () => Assert.Contains(AccessDeniedTexts.Invoke, _dialogProvider.Markup), TestTimeouts.Default);
+        var title = _dialogProvider.Find(".mud-dialog-title").TextContent.Trim();
         await _dialogProvider.FindAll("button").Single(button => button.TextContent.Trim() == "OK").ClickAsync(new MouseEventArgs());
-        var isSaved = await save;
+        var exception = await save;
 
         // Assert
-        Assert.False(isSaved);
-        Assert.Equal(3, checksSinceSave);
+        Assert.Equal(AccessDeniedTexts.Title, title);
+        Assert.IsType<ReportedSaveFailureException>(exception);
         Assert.Empty(SnackbarMessages);
         Assert.Equal("Plug", _hub.DeviceConfigurations[20].Name);
     }
