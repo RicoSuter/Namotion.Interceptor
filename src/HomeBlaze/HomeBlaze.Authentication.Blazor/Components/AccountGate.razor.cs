@@ -7,9 +7,7 @@ using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor.Components;
 
@@ -42,9 +40,6 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
 
     [Inject]
     private UserStore UserStore { get; set; } = default!;
-
-    [Inject]
-    private IOptions<IdentityOptions> IdentityOptions { get; set; } = default!;
 
     [Inject]
     private RequestTransport Transport { get; set; } = default!;
@@ -169,7 +164,7 @@ public sealed partial class AccountGate : ComponentBase, IDisposable
         }
 
         var user = (await AuthenticationState).User;
-        if (UserIdentity.From(user, IdentityOptions.Value.ClaimsIdentity.UserIdClaimType).RequiresPasswordChange(UserStore))
+        if (UserIdentity.From(user).RequiresPasswordChange(UserStore))
         {
             _returnUrl = Navigation.GetPathAndQuery();
             return AccountGateOutcome.SetPassword;

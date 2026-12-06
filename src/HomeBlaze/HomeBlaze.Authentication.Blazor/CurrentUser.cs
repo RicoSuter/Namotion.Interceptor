@@ -2,9 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor;
 
@@ -21,7 +19,6 @@ internal sealed class CurrentUser : IDisposable
     private readonly AuthenticationStateProvider _authenticationStateProvider;
     private readonly UserStore _userStore;
     private readonly ILogger<CurrentUser> _logger;
-    private readonly string _userIdClaimType;
     private readonly Lock _lock = new();
 
     // Replaced as a whole under _lock, so that it is read without the lock.
@@ -33,18 +30,15 @@ internal sealed class CurrentUser : IDisposable
     public CurrentUser(
         AuthenticationStateProvider authenticationStateProvider,
         UserStore userStore,
-        IOptions<IdentityOptions> identityOptions,
         ILogger<CurrentUser> logger)
     {
         ArgumentNullException.ThrowIfNull(authenticationStateProvider);
         ArgumentNullException.ThrowIfNull(userStore);
-        ArgumentNullException.ThrowIfNull(identityOptions);
         ArgumentNullException.ThrowIfNull(logger);
 
         _authenticationStateProvider = authenticationStateProvider;
         _userStore = userStore;
         _logger = logger;
-        _userIdClaimType = identityOptions.Value.ClaimsIdentity.UserIdClaimType;
 
         _authenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
         _userStore.UserChanged += OnUserChanged;
@@ -144,7 +138,7 @@ internal sealed class CurrentUser : IDisposable
 
             // A failed state names nobody and holds no roles.
             _identity = state.IsCompletedSuccessfully
-                ? UserIdentity.From(state.Result.User, _userIdClaimType)
+                ? UserIdentity.From(state.Result.User)
                 : UserIdentity.Unknown;
         }
 

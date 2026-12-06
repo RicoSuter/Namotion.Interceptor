@@ -1,8 +1,6 @@
 using System.Security.Claims;
 using HomeBlaze.Authorization.Abstractions;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using AuthorizationService = HomeBlaze.Authorization.AuthorizationService;
 
 namespace HomeBlaze.Authentication.Blazor;
@@ -15,23 +13,19 @@ internal sealed partial class RequestUserPermissionsFactory : IRequestUserPermis
 {
     private readonly AuthorizationService _authorizationService;
     private readonly UserStore _userStore;
-    private readonly string _userIdClaimType;
     private readonly ILogger<RequestUserPermissionsFactory> _logger;
 
     public RequestUserPermissionsFactory(
         AuthorizationService authorizationService,
         UserStore userStore,
-        IOptions<IdentityOptions> identityOptions,
         ILogger<RequestUserPermissionsFactory> logger)
     {
         ArgumentNullException.ThrowIfNull(authorizationService);
         ArgumentNullException.ThrowIfNull(userStore);
-        ArgumentNullException.ThrowIfNull(identityOptions);
         ArgumentNullException.ThrowIfNull(logger);
 
         _authorizationService = authorizationService;
         _userStore = userStore;
-        _userIdClaimType = identityOptions.Value.ClaimsIdentity.UserIdClaimType;
         _logger = logger;
     }
 
@@ -42,7 +36,7 @@ internal sealed partial class RequestUserPermissionsFactory : IRequestUserPermis
 
         try
         {
-            var inputs = UserIdentity.From(user, _userIdClaimType).GetPolicyInputs(_userStore);
+            var inputs = UserIdentity.From(user).GetPolicyInputs(_userStore);
             return PersonPermissions.Create(_authorizationService, inputs);
         }
         catch (Exception exception)
