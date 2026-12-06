@@ -1,10 +1,7 @@
 using Bunit;
-using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Registry;
@@ -189,8 +186,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Act
         await ActivateTabAsync(component, AllowTabIndex);
-        var box = component.FindComponents<RuleCard>()[0].FindComponents<MudCheckBox<bool>>().Single(box => box.Instance.Label == "write");
-        await component.InvokeAsync(() => box.Instance.ValueChanged.InvokeAsync(true));
+        await SetActionAsync(component, 0, "write", true);
         await ActivateTabAsync(component, PreviewTabIndex);
 
         // Assert

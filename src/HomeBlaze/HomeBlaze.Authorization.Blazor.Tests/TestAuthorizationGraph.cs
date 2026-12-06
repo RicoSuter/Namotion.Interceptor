@@ -1,5 +1,5 @@
-using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
