@@ -140,12 +140,12 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
 
     private void AddTitleAndIcon(RegisteredSubject subject, Dictionary<string, object?> metadata)
     {
-        if (subject.Subject is ITitleProvider titleProvider && IsReadable(subject, nameof(ITitleProvider.Title)))
+        if (subject.Subject is ITitleProvider titleProvider && IsMemberReadable(_configuration, subject, nameof(ITitleProvider.Title)))
         {
             metadata["$title"] = titleProvider.Title;
         }
 
-        if (subject.Subject is IIconProvider iconProvider && IsReadable(subject, nameof(IIconProvider.IconName)))
+        if (subject.Subject is IIconProvider iconProvider && IsMemberReadable(_configuration, subject, nameof(IIconProvider.IconName)))
         {
             metadata["$icon"] = iconProvider.IconName;
         }
@@ -155,8 +155,12 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
         => _configuration.AccessPolicy is not { } accessPolicy ||
             subject.TryGetProperty(method.PropertyName) is { } property && accessPolicy.IsAllowed(property, McpAccessActions.Read);
 
-    // A title or icon that is a registered member, such as a derived title, is shown only when the policy allows to read it.
-    private bool IsReadable(RegisteredSubject subject, string memberName)
+    /// <summary>
+    /// Gets whether the tools may show the value of a member of <paramref name="subject"/>, such as its title: always when
+    /// it is no registered member, otherwise only when the access policy of <paramref name="configuration"/> allows to
+    /// read it.
+    /// </summary>
+    internal static bool IsMemberReadable(McpServerConfiguration configuration, RegisteredSubject subject, string memberName)
         => subject.TryGetProperty(memberName) is not { } member ||
-            _configuration.IsAllowed(member, McpAccessActions.Read);
+            configuration.IsAllowed(member, McpAccessActions.Read);
 }
