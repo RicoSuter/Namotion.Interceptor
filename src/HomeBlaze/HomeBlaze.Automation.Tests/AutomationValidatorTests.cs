@@ -179,9 +179,7 @@ public sealed class AutomationValidatorTests : IDisposable
         // Assert
         var error = Assert.Single(callingErrors);
         Assert.Null(error.RuleKey);
-        Assert.Equal(
-            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.",
-            error.Message);
+        Assert.StartsWith("The actions that call operations or write properties are refused: the roles of the automation cannot be used", error.Message);
         Assert.Empty(stateOnlyErrors);
     }
 

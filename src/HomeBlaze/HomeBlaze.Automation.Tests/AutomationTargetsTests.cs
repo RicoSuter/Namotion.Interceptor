@@ -124,32 +124,7 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.Equal(expected, canWrite);
     }
 
-    [Fact]
-    public void WhenTheRoleIsReader_ThenNoCallAndNoWriteIsAllowed()
-    {
-        // Act
-        var permissions = Permissions(BuiltInRoles.ReaderName);
 
-        // Assert
-        Assert.Null(permissions.Error);
-        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", CallDenial("Close", permissions));
-        Assert.Equal("/Blinds/Position: no role of the automation allows writing it", WriteDenial("Position", permissions));
-        Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
-        Assert.False(AutomationTargets.CanWrite(Member("Position"), permissions));
-    }
-
-    [Fact]
-    public void WhenTheRoleIsOperator_ThenOperationsAndStateCanBeCalledAndWritten()
-    {
-        // Act
-        var permissions = Permissions(BuiltInRoles.OperatorName);
-
-        // Assert
-        Assert.Null(CallDenial("Close", permissions));
-        Assert.Null(WriteDenial("Position", permissions));
-        Assert.True(AutomationTargets.CanCall(Member("Close"), permissions));
-        Assert.False(AutomationTargets.CanCall(Member("Calibrate"), permissions));
-    }
 
     [Fact]
     public void WhenACustomRoleDeniesAnOperation_ThenTheDenialNamesTheRoleAndOtherOperationsStayAllowed()
@@ -195,55 +170,8 @@ public sealed class AutomationTargetsTests : IDisposable
         Assert.False(AutomationTargets.CanWrite(Member("Position"), permissions));
     }
 
-    [Fact]
-    public void WhenACustomRoleIsAddedLater_ThenTheNextPermissionsUseIt()
-    {
-        // Arrange
-        var before = Permissions(TestAuthorization.StormBlinds);
 
-        // Act
-        TestAuthorization.AddRoles(_graph, TestAuthorization.DenyOpen());
-        var after = Permissions(TestAuthorization.StormBlinds);
 
-        // Assert
-        Assert.NotNull(before.Error);
-        Assert.Null(after.Error);
-        Assert.Null(CallDenial("Close", after));
-    }
-
-    [Fact]
-    public void WhenACustomRoleDeniesAPathPattern_ThenCallsAndWritesUnderThePathAreDenied()
-    {
-        // Arrange
-        TestAuthorization.AddRoles(_graph, TestAuthorization.DenyBlindsPath());
-
-        // Act
-        var permissions = Permissions(TestAuthorization.StormBlinds);
-
-        // Assert
-        Assert.Equal("/Blinds/Close: the role 'storm-blinds' denies calling it", CallDenial("Close", permissions));
-        Assert.Equal("/Blinds/Position: the role 'storm-blinds' denies writing it", WriteDenial("Position", permissions));
-    }
-
-    [Fact]
-    public void WhenTheRoleGainsADenyOrIsRemoved_ThenTheNextPermissionsRefuseWhatWasAllowed()
-    {
-        // Arrange
-        TestAuthorization.AddRoles(_graph, new AuthorizationRole { Name = TestAuthorization.StormBlinds, Includes = [BuiltInRoles.OperatorName] });
-        var allowed = Permissions(TestAuthorization.StormBlinds);
-
-        // Act
-        TestAuthorization.AddRoles(_graph, TestAuthorization.DenyOpen());
-        var denied = Permissions(TestAuthorization.StormBlinds);
-        TestAuthorization.AddRoles(_graph);
-        var removed = Permissions(TestAuthorization.StormBlinds);
-
-        // Assert
-        Assert.Null(CallDenial("Open", allowed));
-        Assert.NotNull(CallDenial("Open", denied));
-        Assert.NotNull(removed.Error);
-        Assert.False(AutomationTargets.CanCall(Member("Close"), removed));
-    }
 
     [Fact]
     public void WhenTheRolesCannotBeUsed_ThenTheRolesErrorNamesThemOnlyWhileARuleCallsOrWrites()

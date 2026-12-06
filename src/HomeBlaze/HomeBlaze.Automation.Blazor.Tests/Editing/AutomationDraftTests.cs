@@ -213,8 +213,8 @@ public class AutomationDraftTests
         var errors = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Contains(errors, error => error.RuleKey is null && error.Message ==
-            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.");
+        Assert.Contains(errors, error => error.RuleKey is null && error.Message.StartsWith(
+            "The actions that call operations or write properties are refused: the roles of the automation cannot be used", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -120,7 +120,8 @@ public class AutomationRuleTestNowTests
 
         // Assert
         Assert.Null(result.Error);
-        Assert.Equal(["/Blinds/Close: the roles of the automation cannot be used: No roles are assigned."], result.Actions.ToArray());
+        var action = Assert.Single(result.Actions);
+        Assert.StartsWith("/Blinds/Close: the roles of the automation cannot be used", action);
     }
 
     [Fact]

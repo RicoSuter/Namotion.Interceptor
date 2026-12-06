@@ -55,23 +55,11 @@ public sealed class AutomationWriteAccessTests : IDisposable
         var writableOfRule = ConfigurationMembers(rule).Where(property => policy.CanWrite(property)).Select(property => property.Name).ToArray();
 
         // Assert
+        Assert.Superset(
+            new HashSet<string> { nameof(Automation.Roles), nameof(Automation.Name), nameof(Automation.InitialState), nameof(AutomationRule.Actions), nameof(AutomationRule.InState) },
+            ConfigurationMembers(_automation).Concat(ConfigurationMembers(rule)).Select(member => member.Name).ToHashSet());
         Assert.Empty(writableOfAutomation);
         Assert.Empty(writableOfRule);
-    }
-
-    [Fact]
-    public void WhenTheConfigurationMembersAreEnumerated_ThenTheOnesOfAutomationsAreFound()
-    {
-        // Act
-        var automationMembers = ConfigurationMembers(_automation).Select(property => property.Name).ToArray();
-        var ruleMembers = ConfigurationMembers(_automation.Rules["retract"]).Select(property => property.Name).ToArray();
-
-        // Assert
-        Assert.Contains(nameof(Automation.Roles), automationMembers);
-        Assert.Contains(nameof(Automation.Name), automationMembers);
-        Assert.Contains(nameof(Automation.InitialState), automationMembers);
-        Assert.Contains(nameof(AutomationRule.Actions), ruleMembers);
-        Assert.Contains(nameof(AutomationRule.InState), ruleMembers);
     }
 
     [Fact]

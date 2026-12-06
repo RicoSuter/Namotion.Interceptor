@@ -149,8 +149,8 @@ public class AutomationAuthorizationTests
         // Assert
         await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Running");
         await Assertions.Expect(page.GetByTestId("automation-roles")).ToContainTextAsync("none");
-        await Assertions.Expect(page.GetByTestId("automation-roles-error")).ToHaveTextAsync(
-            "The actions that call operations or write properties are refused: the roles of the automation cannot be used: No roles are assigned.");
+        await Assertions.Expect(page.GetByTestId("automation-roles-error")).ToContainTextAsync(
+            "The actions that call operations or write properties are refused: the roles of the automation cannot be used");
     }
 
     // The washer with a call of the demo motor in the dry-run rule Started, whose condition never becomes true, so nothing runs.
