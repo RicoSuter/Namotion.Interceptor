@@ -124,11 +124,11 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     /// <summary>
     /// The names of the roles that decide what the agent's tools may read, write, execute and read the history of;
-    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default and
-    /// when set to null. Replaced as a whole, never changed in place.
+    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default; empty when
+    /// set to null. Replaced as a whole, never changed in place.
     /// </summary>
     [Configuration]
-    public partial List<string> Roles { get; set; }
+    public partial string[] Roles { get; set; }
 
     IReadOnlyCollection<string> IPrincipal.Roles => Roles;
 
@@ -409,7 +409,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
-    partial void OnRolesChanging(ref List<string> newValue, ref bool cancel) => newValue ??= [BuiltInRoles.OperatorName];
+    partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
@@ -602,7 +602,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     // Called outside the state lock, as the authorization service may compile and write the statuses of roles.
-    private (long Computation, AuthorizationResult Result) GetRolesPolicy(List<string> roles)
+    private (long Computation, AuthorizationResult Result) GetRolesPolicy(IReadOnlyCollection<string> roles)
     {
         var computation = Interlocked.Increment(ref _rolesErrorComputation);
         return (computation, _services.AuthorizationService.GetPolicy(roles));

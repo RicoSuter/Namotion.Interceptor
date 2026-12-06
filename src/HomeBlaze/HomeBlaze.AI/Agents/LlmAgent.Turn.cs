@@ -99,7 +99,7 @@ public partial class LlmAgent
     /// the turn fetches the policy of the agent's current roles again, cached per compiled snapshot, and decides with it
     /// for the whole call, so that a role removed or changed while the turn runs applies from the next call.
     /// </summary>
-    private AuthorizationMcpAccessPolicy GetTurnAccessPolicy(List<string> roles)
+    private AuthorizationMcpAccessPolicy GetTurnAccessPolicy(IReadOnlyCollection<string> roles)
     {
         var (computation, result) = GetRolesPolicy(roles);
         var rolesError = GetRolesError(result);

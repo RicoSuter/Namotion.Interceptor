@@ -49,7 +49,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
+    public void WhenTheRolesAreSetToNull_ThenTheAgentHasNoRoles()
     {
         // Arrange
         var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
@@ -58,7 +58,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         agent.Roles = null!;
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Empty(agent.Roles);
     }
 
     [Fact]
@@ -258,14 +258,21 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
 
-    [Fact]
-    public async Task WhenNoRolesAreAssigned_ThenTheAgentShowsTheError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenNoRolesAreAssigned_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(bool setToNull)
     {
-        // Act
+        // Arrange
         await using var test = await AgentTestContext.StartAsync(
-            agent => agent.Roles = []);
+            agent => agent.Roles = setToNull ? null! : []);
+
+        // Act
+        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
 
         // Assert
+        var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
+        Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("Invalid roles: No roles are assigned.", test.Agent.StatusMessage);
     }

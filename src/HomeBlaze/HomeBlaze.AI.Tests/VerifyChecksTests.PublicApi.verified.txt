@@ -360,7 +360,7 @@ namespace HomeBlaze.AI.Agents
         [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(HomeBlaze.AI.Agents.ILlmProvider))]
         public string? ProviderPath { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        public System.Collections.Generic.List<string> Roles { get; set; }
+        public string[] Roles { get; set; }
         [HomeBlaze.Abstractions.Attributes.State("Background Runs", Position=7)]
         public int RunCount { get; }
         [HomeBlaze.Abstractions.Attributes.State("Usage (7 days)", Position=9)]
