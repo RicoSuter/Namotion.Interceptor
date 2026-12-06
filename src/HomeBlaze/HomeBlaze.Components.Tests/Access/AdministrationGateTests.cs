@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -14,7 +15,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -27,11 +27,9 @@ namespace HomeBlaze.Components.Tests.Access;
 /// The configuration editor, the create dialog and the layouts change configuration, create and delete subjects only when
 /// the viewer may administer the members the change writes, also when the method is called with its control hidden.
 /// </summary>
-public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
+public sealed class AdministrationGateTests : WidgetAccessTestBase
 {
-    private const string Refusal = "Your roles do not allow this change.";
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly ServiceProvider _subjectServices;
     private readonly RootManager _rootManager;
     private readonly AdministeredStore _store;
@@ -39,7 +37,6 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     public AdministrationGateTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
 
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider().AddAssembly(typeof(Widget).Assembly).AddAssembly(typeof(AdministrationGateTests).Assembly);
@@ -72,7 +69,6 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(new SubjectFactory(_subjectServices, serializer));
         Services.AddSingleton(new SubjectTypeCatalog(typeRegistry));
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Render<MudPopoverProvider>();
     }
 
@@ -84,12 +80,8 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
 
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         _rootManager.Dispose();
         await _subjectServices.DisposeAsync();
     }
@@ -98,7 +90,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     public async Task WhenTheViewerMayNotAdministerTheChangedMember_ThenSavingTheEditPanelChangesNothing()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(GetMember(Device, nameof(AdministeredDevice.Host)));
+        Permissions.CannotAdminister.Add(GetMember(Device, nameof(AdministeredDevice.Host)));
         var panel = RenderEditPanel(Device);
         await ChangeValueAsync(panel, nameof(AdministeredDevice.Host), "new");
 
@@ -111,14 +103,14 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.False(isApplied);
         Assert.Equal("old", Device.Host);
         Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
     public async Task WhenTheViewerMayNotAdministerAMemberThatIsNotChanged_ThenSavingTheEditPanelChangesNothing()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(GetMember(Device, nameof(AdministeredDevice.Label)));
+        Permissions.CannotAdminister.Add(GetMember(Device, nameof(AdministeredDevice.Label)));
         var panel = RenderEditPanel(Device);
         await ChangeValueAsync(panel, nameof(AdministeredDevice.Host), "new");
 
@@ -131,7 +123,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.False(isPersisted);
         Assert.Equal("old", Device.Host);
         Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -168,7 +160,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     public async Task WhenTheViewerMayNotAdministerAConfigurationMemberOfAHostedEditComponent_ThenItDoesNotSave()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(GetMember(Hosted, nameof(HostedDevice.Label)));
+        Permissions.CannotAdminister.Add(GetMember(Hosted, nameof(HostedDevice.Label)));
         var panel = RenderEditPanel(Hosted);
         var editComponent = panel.FindComponent<HostedDeviceEditComponent>().Instance;
 
@@ -217,7 +209,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.True(isSaved);
         Assert.Equal(1, editComponent.SaveCount);
         Assert.NotSame(edited, _store.SelfPersisted);
-        Assert.DoesNotContain(Refusal, SnackbarMessages);
+        Assert.DoesNotContain(AccessDeniedTexts.Administer, SnackbarMessages);
         Assert.Contains("Configuration saved.", SnackbarMessages);
         Assert.Empty(_store.WrittenSubjects);
     }
@@ -228,7 +220,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         // Arrange
         var edited = new SelfPersistedDevice { Label = "old" };
         _store.SelfPersisted = edited;
-        _permissions.CannotAdminister.Add(GetMember(edited, nameof(SelfPersistedDevice.Label)));
+        Permissions.CannotAdminister.Add(GetMember(edited, nameof(SelfPersistedDevice.Label)));
         var panel = RenderEditPanel(edited);
         var editComponent = panel.FindComponent<SelfPersistedDeviceEditComponent>().Instance;
 
@@ -239,7 +231,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.False(isSaved);
         Assert.Equal(0, editComponent.SaveCount);
         Assert.Same(edited, _store.SelfPersisted);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -258,7 +250,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.True(isSaved);
         Assert.Equal(1, editComponent.SaveCount);
         Assert.Equal("new", edited.Label);
-        Assert.DoesNotContain(Refusal, SnackbarMessages);
+        Assert.DoesNotContain(AccessDeniedTexts.Administer, SnackbarMessages);
         Assert.Empty(_store.WrittenSubjects);
     }
 
@@ -268,7 +260,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         // Arrange
         var edited = new OperationSavedDevice { Label = "old" };
         _store.OperationSaved = edited;
-        _permissions.CannotAdminister.Add(GetMember(edited, nameof(OperationSavedDevice.Save)));
+        Permissions.CannotAdminister.Add(GetMember(edited, nameof(OperationSavedDevice.Save)));
         var panel = RenderEditPanel(edited);
         var editComponent = panel.FindComponent<OperationSavedDeviceEditComponent>().Instance;
 
@@ -281,7 +273,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.False(isApplied);
         Assert.Equal(0, editComponent.SaveCount);
         Assert.Equal("old", edited.Label);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -290,7 +282,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         // Arrange
         var edited = new ConfiguredOperationSavedDevice { Label = "old" };
         _store.ConfiguredOperationSaved = edited;
-        _permissions.CannotAdminister.Add(GetMember(edited, nameof(ConfiguredOperationSavedDevice.Label)));
+        Permissions.CannotAdminister.Add(GetMember(edited, nameof(ConfiguredOperationSavedDevice.Label)));
         var panel = RenderEditPanel(edited);
         var editComponent = panel.FindComponent<ConfiguredOperationSavedDeviceEditComponent>().Instance;
 
@@ -299,13 +291,13 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         var isApplied = await panel.InvokeAsync(() => panel.Instance.ApplyChangesAsync(CancellationToken.None));
 
         // Assert
-        Assert.True(_permissions.CanInvoke(GetMember(edited, "Save")));
+        Assert.True(Permissions.CanInvoke(GetMember(edited, "Save")));
         Assert.False(isSaved);
         Assert.False(isApplied);
         Assert.Equal(0, editComponent.SaveCount);
         Assert.Equal("old", edited.Label);
         Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -327,7 +319,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.Equal(0, editComponent.SaveCount);
         Assert.Equal("old", edited.Label);
         Assert.Empty(_store.WrittenSubjects);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -348,7 +340,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var provider = Render<MudDialogProvider>();
-        _permissions.CannotAdminister.Add(StoreDeviceMember);
+        Permissions.CannotAdminister.Add(StoreDeviceMember);
 
         // Act
         ShowCreateDialog(provider, new SubjectSetupOptions { Type = typeof(AdministeredDevice), AdministerMember = StoreDeviceMember });
@@ -372,13 +364,13 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
 
         // Act
-        _permissions.CannotAdminister.Add(StoreDeviceMember);
+        Permissions.CannotAdminister.Add(StoreDeviceMember);
         provider.Find("[data-testid='create-button']").Click();
 
         // Assert
         Assert.False(isAttached);
         Assert.False(dialog.IsCompleted);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -399,11 +391,11 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
 
         // The check when Create is clicked passes; the one right before the subject is attached refuses.
-        _permissions.AdministerChecking = member =>
+        Permissions.AdministerChecking = member =>
         {
             if (ReferenceEquals(member, gate) && checksSinceClick >= 0 && checksSinceClick++ == 1)
             {
-                _permissions.CannotAdminister.Add(gate);
+                Permissions.CannotAdminister.Add(gate);
             }
         };
 
@@ -415,7 +407,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.True(checksSinceClick >= 2);
         Assert.False(isAttached);
         Assert.False(dialog.IsCompleted);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -440,11 +432,11 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         provider.WaitForAssertion(() => Assert.False(provider.Find("[data-testid='create-button']").HasAttribute("disabled")));
 
         // The check when Create is clicked passes; the one right before the subject is stored refuses.
-        _permissions.AdministerChecking = member =>
+        Permissions.AdministerChecking = member =>
         {
             if (ReferenceEquals(member, gate) && checksSinceClick >= 0 && checksSinceClick++ == 1)
             {
-                _permissions.CannotAdminister.Add(gate);
+                Permissions.CannotAdminister.Add(gate);
             }
         };
 
@@ -456,7 +448,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.True(checksSinceClick >= 2);
         Assert.False(isStored);
         Assert.False(dialog.IsCompleted);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -472,7 +464,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
             BeforeSave = subject =>
             {
                 _store.Device = (AdministeredDevice)subject;
-                _permissions.CannotAdminister.Add(GetMember(subject, nameof(AdministeredDevice.Label)));
+                Permissions.CannotAdminister.Add(GetMember(subject, nameof(AdministeredDevice.Label)));
             },
             RevertBeforeSave = _ => _store.Device = device
         });
@@ -485,7 +477,7 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.Same(device, _store.Device);
         Assert.Empty(_store.WrittenSubjects);
         Assert.False(dialog.IsCompleted);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
         Assert.Contains("The subject was not created.", SnackbarMessages);
     }
 
@@ -512,94 +504,56 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         Assert.Same(attached, result?.Subject);
     }
 
-    [Fact]
-    public void WhenTheViewerMayNotAdministerTheCellsOfAGrid_ThenItShowsNoDeleteAndNoAddButton()
+    [Theory]
+    [InlineData("grid")]
+    [InlineData("canvas")]
+    public void WhenTheViewerMayNotAdministerTheCells_ThenThereIsNoDeleteAndNoAdd(string layoutKind)
     {
         // Arrange
-        var grid = CreateGrid();
-        _permissions.CannotAdminister.Add(GetMember(grid, nameof(GridLayout.Cells)));
+        var layout = CreateLayout(layoutKind);
+        Permissions.CannotAdminister.Add(GetMember(layout.Subject, layout.ItemsMember));
 
         // Act
-        var widget = RenderEditedLayout<GridLayoutWidget>(grid);
+        var widget = layout.Render();
 
         // Assert
         Assert.Empty(widget.FindAll("[data-testid='layout-item-delete-button']"));
         Assert.Empty(widget.FindAll(".grid-cell.empty"));
     }
 
-    [Fact]
-    public void WhenTheViewerMayNoLongerAdministerTheCellsWhenDeleteIsClicked_ThenTheCellIsKept()
+    [Theory]
+    [InlineData("grid")]
+    [InlineData("canvas")]
+    public void WhenTheViewerMayNoLongerAdministerWhenDeleteIsClicked_ThenTheCellIsKept(string layoutKind)
     {
         // Arrange
-        var grid = CreateGrid();
-        var widget = RenderEditedLayout<GridLayoutWidget>(grid);
-        var cell = Assert.Single(grid.Cells);
+        var layout = CreateLayout(layoutKind);
+        var widget = layout.Render();
+        var item = Assert.Single(layout.Items());
 
         // Act
-        _permissions.CannotAdminister.Add(GetMember(grid, nameof(GridLayout.Cells)));
+        Permissions.CannotAdminister.Add(GetMember(layout.Subject, layout.ItemsMember));
         widget.Find("[data-testid='layout-item-delete-button']").Click();
 
         // Assert
-        Assert.Same(cell, Assert.Single(grid.Cells));
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Same(item, Assert.Single(layout.Items()));
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
-    [Fact]
-    public void WhenTheViewerMayAdministerTheCellsOfAGrid_ThenItShowsTheDeleteAndAddButtons()
+    [Theory]
+    [InlineData("grid")]
+    [InlineData("canvas")]
+    public void WhenTheViewerMayAdministerTheCells_ThenDeleteAndAddAreShown(string layoutKind)
     {
         // Arrange
-        var grid = CreateGrid();
+        var layout = CreateLayout(layoutKind);
 
         // Act
-        var widget = RenderEditedLayout<GridLayoutWidget>(grid);
+        var widget = layout.Render();
 
         // Assert
         Assert.Single(widget.FindAll("[data-testid='layout-item-delete-button']"));
-        Assert.NotEmpty(widget.FindAll(".grid-cell.empty"));
-    }
-
-    [Fact]
-    public void WhenTheViewerMayNotAdministerTheNodesOfACanvas_ThenItShowsNoDeleteButton()
-    {
-        // Arrange
-        var canvas = CreateCanvas();
-        _permissions.CannotAdminister.Add(GetMember(canvas, nameof(CanvasLayout.Nodes)));
-
-        // Act
-        var widget = RenderEditedLayout<CanvasLayoutWidget>(canvas);
-
-        // Assert
-        Assert.Empty(widget.FindAll("[data-testid='layout-item-delete-button']"));
-    }
-
-    [Fact]
-    public void WhenTheViewerMayNoLongerAdministerTheNodesWhenDeleteIsClicked_ThenTheNodeIsKept()
-    {
-        // Arrange
-        var canvas = CreateCanvas();
-        var widget = RenderEditedLayout<CanvasLayoutWidget>(canvas);
-        var node = Assert.Single(canvas.Nodes);
-
-        // Act
-        _permissions.CannotAdminister.Add(GetMember(canvas, nameof(CanvasLayout.Nodes)));
-        widget.Find("[data-testid='layout-item-delete-button']").Click();
-
-        // Assert
-        Assert.Same(node, Assert.Single(canvas.Nodes));
-        Assert.Contains(Refusal, SnackbarMessages);
-    }
-
-    [Fact]
-    public void WhenTheViewerMayAdministerTheNodesOfACanvas_ThenItShowsTheDeleteButton()
-    {
-        // Arrange
-        var canvas = CreateCanvas();
-
-        // Act
-        var widget = RenderEditedLayout<CanvasLayoutWidget>(canvas);
-
-        // Assert
-        Assert.Single(widget.FindAll("[data-testid='layout-item-delete-button']"));
+        Assert.Equal(layoutKind == "grid", widget.FindAll(".grid-cell.empty").Count > 0);
     }
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
@@ -622,30 +576,36 @@ public sealed class AdministrationGateTests : BunitContext, IAsyncLifetime
         return result!;
     }
 
-    private GridLayout CreateGrid()
+    /// <summary>A layout in edit mode: a grid with a cell, which also offers adding cells, or a canvas with a node.</summary>
+    private sealed record EditedLayout(
+        IInterceptorSubject Subject,
+        string ItemsMember,
+        Func<IEnumerable<IInterceptorSubject>> Items,
+        Func<IRenderedComponent<IComponent>> Render);
+
+    private EditedLayout CreateLayout(string layoutKind)
     {
         var factory = Services.GetRequiredService<SubjectFactory>();
-        var grid = factory.CreateSubject<GridLayout>();
-        var cell = factory.CreateSubject<GridCell>();
-        cell.Row = 0;
-        cell.Column = 0;
-        grid.Rows = 1;
-        grid.Columns = 2;
-        grid.Cells = [cell];
-        return grid;
-    }
+        if (layoutKind == "grid")
+        {
+            var grid = factory.CreateSubject<GridLayout>();
+            var cell = factory.CreateSubject<GridCell>();
+            cell.Row = 0;
+            cell.Column = 0;
+            grid.Rows = 1;
+            grid.Columns = 2;
+            grid.Cells = [cell];
+            return new EditedLayout(grid, nameof(GridLayout.Cells), () => grid.Cells, () => RenderEditedLayout<GridLayoutWidget>(grid));
+        }
 
-    private CanvasLayout CreateCanvas()
-    {
         // The diagram measures itself through its script after it rendered, which a test has not.
         ComponentFactories.Add<CanvasDiagram>(() => new UnmeasuredDiagram());
-        var factory = Services.GetRequiredService<SubjectFactory>();
         var canvas = factory.CreateSubject<CanvasLayout>();
         var node = factory.CreateSubject<CanvasNode>();
         node.Width = 100;
         node.Height = 100;
         canvas.Nodes = [node];
-        return canvas;
+        return new EditedLayout(canvas, nameof(CanvasLayout.Nodes), () => canvas.Nodes, () => RenderEditedLayout<CanvasLayoutWidget>(canvas));
     }
 
     private IRenderedComponent<TWidget> RenderEditedLayout<TWidget>(IInterceptorSubject layout)

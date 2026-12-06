@@ -19,7 +19,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Blazor;
@@ -51,30 +50,18 @@ public partial class CountTestItem
 /// The number next to a child in the property panel counts only what the viewer may see, and stays current when the
 /// permissions or the graph change, as the application tracks the reads of every render.
 /// </summary>
-public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
+public sealed class PanelChildCountTests : BrowserTestContext
 {
-    private readonly TestUserPermissions _permissions = new();
     private PageTestGraph _graph = null!;
     private CountTestBox _box = null!;
     private CountTestItem _first = null!;
 
     public PanelChildCountTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddBlazorSubjectTracking(options => options.ThrottleMilliseconds = 0);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-        Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(MarkdownFileEditComponent).Assembly)));
-        Services.AddSingleton<PropertyRowLayoutService>();
-        Services.AddSingleton<MetadataLinkResolver>();
-        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
-        Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-        Services.AddSingleton<BrowserPreferences>();
     }
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _graph = await PageTestGraph.CreateAsync("Some text.");
         _first = new CountTestItem { Name = "First" };
@@ -89,9 +76,6 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
-
     [Fact]
     public void WhenTheViewerLosesSightOfAGrandchild_ThenTheCountOfItsParentDrops()
     {
@@ -100,8 +84,8 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
         Assert.Equal("2", GetBoxCount(panel));
 
         // Act
-        _permissions.NotVisible.Add(_first);
-        _permissions.RaiseChanged();
+        Permissions.NotVisible.Add(_first);
+        Permissions.RaiseChanged();
 
         // Assert
         panel.WaitForAssertion(() => Assert.Equal("1", GetBoxCount(panel)));
@@ -126,13 +110,13 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         RenderPanel();
-        Assert.NotEqual(0, _permissions.ChangedSubscriberCount);
+        Assert.NotEqual(0, Permissions.ChangedSubscriberCount);
 
         // Act
         await DisposeComponentsAsync();
 
         // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
+        Assert.Equal(0, Permissions.ChangedSubscriberCount);
     }
 
     private IRenderedComponent<SubjectPropertyPanel> RenderPanel() =>

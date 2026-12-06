@@ -1,9 +1,11 @@
+using System.Reflection;
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
+using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Host.Components.Browser;
 using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services.Display;
@@ -23,7 +25,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -34,33 +35,15 @@ namespace HomeBlaze.Host.Tests;
 /// The pane of a subject shows its edit, delete and reorder buttons only to a viewer who may make the change, and the browser
 /// deletes a subject only when the viewer may administer the member that holds it, also when its button was clicked.
 /// </summary>
-public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
+public sealed class SubjectPaneGateTests : BrowserTestContext
 {
-    private const string Refusal = "Your roles do not allow this change.";
-
-    private readonly TestUserPermissions _permissions = new();
     private PageTestGraph _graph = null!;
     private IRenderedComponent<MudDialogProvider>? _dialogProvider;
 
-    public SubjectPaneGateTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-        Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()
-            .AddAssembly(typeof(MarkdownFileEditComponent).Assembly)
-            .AddAssembly(typeof(SubjectPaneGateTests).Assembly)));
-        Services.AddSingleton<PropertyRowLayoutService>();
-        Services.AddSingleton<MetadataLinkResolver>();
-        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
-        Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-        Services.AddSingleton<BrowserPreferences>();
-        AddBunitPersistentComponentState();
-    }
+    protected override IEnumerable<Assembly> ComponentAssemblies =>
+        [typeof(MarkdownFileEditComponent).Assembly, typeof(SubjectPaneGateTests).Assembly];
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _graph = await PageTestGraph.CreateAsync("Some text.");
         await _graph.AddJsonFileAsync("data.json", "{}");
@@ -70,9 +53,6 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_graph.Services.GetRequiredService<SubjectPathResolver>());
     }
 
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
-
     private MarkdownFile Page => _graph.Page;
 
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
@@ -81,7 +61,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotAdministerTheMemberThatHoldsAFile_ThenItsPaneShowsNoDeleteButton()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(GetMember(_graph.Storage, nameof(FluentStorageContainer.Children)));
+        Permissions.CannotAdminister.Add(GetMember(_graph.Storage, nameof(FluentStorageContainer.Children)));
 
         // Act
         var panel = RenderPanel(Page);
@@ -104,8 +84,8 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNeitherEditNorAdministerTheContentOfAPage_ThenItsPaneShowsNoEditButton()
     {
         // Arrange
-        _permissions.CannotEdit.Add(GetMember(Page, nameof(MarkdownFile.Content)));
-        _permissions.CannotAdminister.Add(GetMember(Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotEdit.Add(GetMember(Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetMember(Page, nameof(MarkdownFile.Content)));
 
         // Act
         var panel = RenderPanel(Page);
@@ -115,24 +95,10 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheViewerMayNotAdministerAnyConfigurationMember_ThenThePaneShowsNoEditButton()
-    {
-        // Arrange
-        _permissions.CannotAdminister.Add(GetMember(_graph.Door, nameof(TestDoor.IsOpen)));
-        _permissions.CannotAdminister.Add(GetMember(_graph.Door, nameof(TestDoor.IsLocked)));
-
-        // Act
-        var panel = RenderPanel(_graph.Door);
-
-        // Assert
-        Assert.Empty(panel.FindAll("[data-testid='edit-subject-button']"));
-    }
-
-    [Fact]
     public void WhenTheViewerMayNotAdministerOneConfigurationMember_ThenThePaneShowsNoEditButton()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(GetMember(_graph.Door, nameof(TestDoor.IsOpen)));
+        Permissions.CannotAdminister.Add(GetMember(_graph.Door, nameof(TestDoor.IsOpen)));
 
         // Act
         var panel = RenderPanel(_graph.Door);
@@ -149,47 +115,6 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Single(panel.FindAll("[data-testid='edit-subject-button']"));
-    }
-
-    [Fact]
-    public void WhenASubjectWithAnEditComponentHasNoConfigurationMemberAndNoEditOperation_ThenThePaneShowsNoEditButton()
-    {
-        // Arrange
-        var subject = AddToStorage(new UnconfiguredEditedSubject());
-
-        // Act
-        var panel = RenderPanel(subject);
-
-        // Assert
-        Assert.Empty(panel.FindAll("[data-testid='edit-subject-button']"));
-    }
-
-    [Fact]
-    public void WhenTheViewerMayInvokeTheEditOperationOfASubjectWithoutConfiguration_ThenThePaneShowsTheEditButton()
-    {
-        // Arrange
-        var subject = AddToStorage(new OperationSavedSubject());
-
-        // Act
-        var panel = RenderPanel(subject);
-
-        // Assert
-        Assert.Single(panel.FindAll("[data-testid='edit-subject-button']"));
-        Assert.DoesNotContain(panel.FindAll("button.subject-pane-method"), button => button.TextContent.Contains("Save", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void WhenTheViewerMayNotInvokeTheEditOperationOfASubjectWithoutConfiguration_ThenThePaneShowsNoEditButton()
-    {
-        // Arrange
-        var subject = AddToStorage(new OperationSavedSubject());
-        _permissions.CannotAdminister.Add(GetMember(subject, "Save"));
-
-        // Act
-        var panel = RenderPanel(subject);
-
-        // Assert
-        Assert.Empty(panel.FindAll("[data-testid='edit-subject-button']"));
     }
 
     [Fact]
@@ -213,7 +138,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         // Arrange
         if (!mayWriteMetadata)
         {
-            _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
+            Permissions.CannotWriteMetadata.Add((_graph.Storage, null));
         }
 
         var storage = _graph.Storage.TryGetRegisteredSubject()!;
@@ -240,7 +165,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var order = _graph.Storage.ChildOrder;
 
         // Act
-        _permissions.CannotWriteMetadata.Add((_graph.Storage, null));
+        Permissions.CannotWriteMetadata.Add((_graph.Storage, null));
         await panel.InvokeAsync(() => panel.Instance.OnChildDropped("data.json", "page.md"));
 
         // Assert
@@ -256,13 +181,13 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         var deleteButton = browser.Find("button[aria-label='Delete']");
 
         // Act
-        _permissions.CannotAdminister.Add(GetMember(_graph.Storage, nameof(FluentStorageContainer.Children)));
+        Permissions.CannotAdminister.Add(GetMember(_graph.Storage, nameof(FluentStorageContainer.Children)));
         deleteButton.Click();
 
         // Assert
         Assert.Same(Page, _graph.Storage.Children["page.md"]);
         Assert.DoesNotContain("Delete Subject", _dialogProvider!.Markup, StringComparison.Ordinal);
-        Assert.Contains(Refusal, SnackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, SnackbarMessages);
     }
 
     [Fact]
@@ -288,7 +213,7 @@ public sealed class SubjectPaneGateTests : BunitContext, IAsyncLifetime
         // Arrange
         var member = ((IInterceptorSubject)_graph.Storage).TryGetMethodMember(nameof(FluentStorageContainer.CreateMarkdownFileAsync))!;
         var metadata = member.TryGetMethodMetadata()!;
-        _permissions.CannotInvoke.Add(member);
+        Permissions.CannotInvoke.Add(member);
 
         // Act
         var panel = RenderPanel(_graph.Storage);

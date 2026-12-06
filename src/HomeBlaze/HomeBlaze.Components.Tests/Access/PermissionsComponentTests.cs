@@ -16,15 +16,13 @@ namespace HomeBlaze.Components.Tests.Access;
 /// when the permissions of the viewer change, and the disposed tree leaves no listener on the permissions. A widget reads
 /// through the permissions without listening itself, so the new render comes from its host.
 /// </summary>
-public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
+public sealed class PermissionsComponentTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
     private readonly WidgetTestGraph _graph;
 
     public PermissionsComponentTests()
     {
         _graph = WidgetTestGraph.Create(this, "Text");
-        Services.AddSingleton<IUserPermissions>(_permissions);
 
         // The diagram of a canvas measures itself through its script after it rendered, which a test has not.
         ComponentFactories.Add<CanvasDiagram>(() => new UnmeasuredDiagram());
@@ -60,7 +58,7 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         var renderCount = widget.RenderCount;
 
         // Act
-        _permissions.RaiseChanged();
+        Permissions.RaiseChanged();
 
         // Assert
         widget.WaitForAssertion(() => Assert.True(widget.RenderCount > renderCount, componentType.Name));
@@ -72,13 +70,13 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         RenderHostedWidget(componentType);
-        Assert.NotEqual(0, _permissions.ChangedSubscriberCount);
+        Assert.NotEqual(0, Permissions.ChangedSubscriberCount);
 
         // Act
         await DisposeComponentsAsync();
 
         // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
+        Assert.Equal(0, Permissions.ChangedSubscriberCount);
     }
 
     [Fact]
@@ -89,19 +87,15 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
             .Add(reacting => reacting.RenderDispatcher, Renderer.Dispatcher));
 
         // Act
-        await Task.Run(_permissions.RaiseChanged);
+        await Task.Run(Permissions.RaiseChanged);
 
         // Assert
         component.WaitForAssertion(() => Assert.Equal(1, component.Instance.ReactionCount));
         Assert.Equal(1, component.Instance.ReactionOnRenderThreadCount);
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         await _graph.DisposeAsync();
     }
 

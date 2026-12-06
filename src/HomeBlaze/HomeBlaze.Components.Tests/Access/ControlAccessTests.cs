@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,17 +7,14 @@ using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 
-public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
+public sealed class ControlAccessTests : WidgetAccessTestBase
 {
-    private const string DeniedTooltip = "Your roles do not allow this.";
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly WidgetTestGraph _graph;
 
     public ControlAccessTests()
     {
         _graph = WidgetTestGraph.Create(this, "Text");
-        Services.AddSingleton<IUserPermissions>(_permissions);
     }
 
     public static TheoryData<Type, string> WritingControls() => new()
@@ -37,12 +35,8 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
 
     public static TheoryData<Type> InvokingControls() => [typeof(OperationButton), typeof(Control)];
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         await _graph.DisposeAsync();
     }
 
@@ -55,7 +49,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Empty(rendered.FindAll("[disabled]"));
-        Assert.Empty(rendered.FindAll($"[title='{DeniedTooltip}']"));
+        Assert.Empty(rendered.FindAll($"[title='{AccessDeniedTexts.Tooltip}']"));
     }
 
     [Theory]
@@ -63,7 +57,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheUserMayNotWrite_ThenTheControlIsDisabledWithTheReason(Type widgetType, string member)
     {
         // Arrange
-        _permissions.CannotWrite.Add(_graph.GetProperty(member));
+        Permissions.CannotWrite.Add(_graph.GetProperty(member));
 
         // Act
         var rendered = Render(widgetType, member);
@@ -77,7 +71,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheUserMayNotAdministerAConfigurationProperty_ThenTheControlIsDisabledWithTheReason(Type widgetType, string member)
     {
         // Arrange
-        _permissions.CannotAdminister.Add(_graph.GetProperty(member));
+        Permissions.CannotAdminister.Add(_graph.GetProperty(member));
 
         // Act
         var rendered = Render(widgetType, member);
@@ -95,7 +89,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Empty(rendered.FindAll("[disabled]"));
-        Assert.Empty(rendered.FindAll($"[title='{DeniedTooltip}']"));
+        Assert.Empty(rendered.FindAll($"[title='{AccessDeniedTexts.Tooltip}']"));
     }
 
     [Theory]
@@ -103,7 +97,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheUserMayNotInvoke_ThenTheButtonIsDisabledWithTheReason(Type widgetType)
     {
         // Arrange
-        _permissions.CannotInvoke.Add(_graph.GetProperty(nameof(AccessTestDevice.Stop)));
+        Permissions.CannotInvoke.Add(_graph.GetProperty(nameof(AccessTestDevice.Stop)));
 
         // Act
         var rendered = Render(widgetType, nameof(AccessTestDevice.Stop));
@@ -137,7 +131,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
         var widget = (Switch)_graph.CreateWidget(typeof(Switch), WidgetTestGraph.PathOf(nameof(AccessTestDevice.Flag)));
         widget.On = stop;
         widget.Off = stop;
-        _permissions.CannotInvoke.Add(_graph.GetProperty(nameof(AccessTestDevice.Stop)));
+        Permissions.CannotInvoke.Add(_graph.GetProperty(nameof(AccessTestDevice.Stop)));
 
         // Act
         var rendered = _graph.RenderWidget(widget);
@@ -154,7 +148,7 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
 
     private static void AssertDisabledWithReason(IRenderedComponent<SubjectComponent> rendered)
     {
-        var reason = Assert.Single(rendered.FindAll($"[title='{DeniedTooltip}']"));
+        var reason = Assert.Single(rendered.FindAll($"[title='{AccessDeniedTexts.Tooltip}']"));
         Assert.True(reason.HasAttribute("disabled") || reason.QuerySelectorAll("[disabled]").Length > 0, rendered.Markup);
     }
 }

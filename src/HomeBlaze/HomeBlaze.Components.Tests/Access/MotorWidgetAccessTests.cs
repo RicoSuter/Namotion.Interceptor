@@ -10,24 +10,20 @@ using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>The widget of the sample motor, which plugin authors copy, changes its target speed only through the <see cref="PropertyWriter"/>.</summary>
-public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed class MotorWidgetAccessTests : WidgetAccessTestBase
 {
     private readonly PersistenceTestGraph _graph = new();
-    private readonly TestUserPermissions _permissions = new();
     private readonly Motor _motor;
 
     public MotorWidgetAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton(_graph.RootManager);
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<PropertyWriter>();
@@ -36,20 +32,17 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         _motor = new Motor(_graph.Context) { TargetSpeed = 1000 };
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         _graph.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     [Fact]
     public async Task WhenTheViewerMayNotAdministerTheTargetSpeed_ThenTheSliderIsDisabledAndAChangeIsRefused()
     {
         // Arrange
-        _permissions.CannotAdminister.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
+        Permissions.CannotAdminister.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
         var widget = RenderWidget();
         var slider = widget.FindComponent<MudSlider<int>>();
 
@@ -83,7 +76,7 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         _motor.CurrentSpeed = 500;
-        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
+        Permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
 
         // Act
         var widget = RenderWidget(isEditing);
@@ -103,8 +96,8 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         _motor.Status = MotorStatus.Error;
         var shown = RenderWidget(isEditing: false);
         var shownColors = shown.FindComponents<MudIcon>().Select(icon => icon.Instance.Color).ToArray();
-        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Temperature))!);
-        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Status))!);
+        Permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Temperature))!);
+        Permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.Status))!);
 
         // Act
         var hidden = RenderWidget(isEditing: false);
@@ -127,8 +120,8 @@ public sealed class MotorWidgetAccessTests : BunitContext, IAsyncLifetime
         Assert.Contains("1000", widget.Markup, StringComparison.Ordinal);
 
         // Act
-        _permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
-        _permissions.RaiseChanged();
+        Permissions.CannotRead.Add(_motor.TryGetRegisteredSubject()!.TryGetProperty(nameof(Motor.TargetSpeed))!);
+        Permissions.RaiseChanged();
 
         // Assert
         widget.WaitForAssertion(() => Assert.DoesNotContain("1000", widget.Markup, StringComparison.Ordinal));

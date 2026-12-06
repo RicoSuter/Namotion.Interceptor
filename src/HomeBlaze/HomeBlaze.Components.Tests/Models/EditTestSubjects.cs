@@ -7,7 +7,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
-namespace HomeBlaze.Host.Tests;
+namespace HomeBlaze.Components.Tests.Models;
 
 /// <summary>A subject without configuration members and without an edit operation, which has an edit component.</summary>
 [InterceptorSubject]
@@ -15,6 +15,28 @@ public partial class UnconfiguredEditedSubject
 {
     [State]
     public partial string? Label { get; set; }
+}
+
+/// <summary>A subject with two configuration members and an edit component, and without an edit operation.</summary>
+[InterceptorSubject]
+public partial class ConfiguredEditedSubject
+{
+    [Configuration]
+    public partial string? Host { get; set; }
+
+    [Configuration]
+    public partial string? Label { get; set; }
+}
+
+/// <summary>A subject with a configuration member and an edit operation that requires no administration.</summary>
+[InterceptorSubject]
+public partial class ConfiguredOperationSavedSubject
+{
+    [Configuration]
+    public partial string? Label { get; set; }
+
+    [Operation(Title = "Save", Purpose = OperationPurpose.Edit)]
+    public void Save(string label) => Label = label;
 }
 
 /// <summary>A subject without configuration members whose edit component saves through its edit operation.</summary>

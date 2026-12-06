@@ -6,7 +6,6 @@ using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -15,11 +14,10 @@ using Xunit;
 namespace HomeBlaze.History.Blazor.Tests;
 
 /// <summary>The history dialog and the history link of value widgets show only the history the viewer may read.</summary>
-public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
+public sealed class HistoryAccessTests : WidgetAccessTestBase
 {
     private const string TemperaturePath = "/" + nameof(ChartAccessRoot.Temperature);
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly ChartAccessRoot _root;
     private readonly TestHistoryStore _history;
     private readonly SubjectPathResolver _resolver;
@@ -29,7 +27,6 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
     public HistoryAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
 
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var now = DateTimeOffset.UtcNow;
@@ -44,17 +41,13 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_resolver);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(TimeProvider.System);
-        Services.AddSingleton<IUserPermissions>(_permissions);
     }
 
-    public Task InitializeAsync()
+    public override Task InitializeAsync()
     {
         _provider = Render<MudDialogProvider>();
         return Task.CompletedTask;
     }
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
 
     private RegisteredSubjectProperty Temperature => _root.TryGetRegisteredSubject()!.TryGetProperty(nameof(ChartAccessRoot.Temperature))!;
 
@@ -66,11 +59,11 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
     public async Task WhenTheHistoryDialogIsOpenedForAPropertyTheViewerMayNotRead_ThenItIsNotShown(bool refusesHistoryOnly)
     {
         // Arrange
-        (refusesHistoryOnly ? _permissions.CannotReadHistory : _permissions.CannotRead).Add(Temperature);
+        (refusesHistoryOnly ? Permissions.CannotReadHistory : Permissions.CannotRead).Add(Temperature);
 
         // Act
         var dialog = await _provider.InvokeAsync(() => PropertyHistoryDialog.ShowAsync(
-            DialogService, _registry, _resolver, _permissions, Temperature, "Temperature"));
+            DialogService, _registry, _resolver, Permissions, Temperature, "Temperature"));
 
         // Assert
         Assert.Null(dialog);
@@ -83,7 +76,7 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
     {
         // Act
         var dialog = await _provider.InvokeAsync(() => PropertyHistoryDialog.ShowAsync(
-            DialogService, _registry, _resolver, _permissions, Temperature, "Temperature"));
+            DialogService, _registry, _resolver, Permissions, Temperature, "Temperature"));
 
         // Assert
         Assert.NotNull(dialog);
@@ -95,7 +88,7 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
     public async Task WhenTheHistoryDialogIsShownDirectlyForAPathTheViewerMayNotRead_ThenItQueriesNothing()
     {
         // Arrange
-        _permissions.CannotReadHistory.Add(Temperature);
+        Permissions.CannotReadHistory.Add(Temperature);
         var parameters = new DialogParameters<PropertyHistoryDialog>
         {
             { dialog => dialog.Registry, _registry },
@@ -116,9 +109,9 @@ public sealed class HistoryAccessTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotReadTheHistoryOfAProperty_ThenTheViewerOfValueWidgetsCannotShowIt()
     {
         // Arrange
-        var viewer = new PropertyHistoryViewer(DialogService, _resolver, ((IInterceptorSubject)_root).Context, _permissions);
+        var viewer = new PropertyHistoryViewer(DialogService, _resolver, ((IInterceptorSubject)_root).Context, Permissions);
         var canShowBefore = viewer.CanShow(Temperature);
-        _permissions.CannotReadHistory.Add(Temperature);
+        Permissions.CannotReadHistory.Add(Temperature);
 
         // Act
         var canShow = viewer.CanShow(Temperature);
