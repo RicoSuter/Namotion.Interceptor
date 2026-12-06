@@ -1,5 +1,4 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Tests.Models;
@@ -8,7 +7,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests;
 

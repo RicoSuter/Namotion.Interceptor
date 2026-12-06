@@ -5,7 +5,6 @@ using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 

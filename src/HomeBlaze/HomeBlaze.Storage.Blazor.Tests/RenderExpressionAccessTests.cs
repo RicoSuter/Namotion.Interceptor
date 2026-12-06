@@ -3,7 +3,6 @@ using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Storage.Blazor.Files;

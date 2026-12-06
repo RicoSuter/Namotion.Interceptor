@@ -1,6 +1,5 @@
 using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;

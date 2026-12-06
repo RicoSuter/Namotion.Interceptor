@@ -13,7 +13,6 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Xunit;
 
 namespace Namotion.Devices.FritzBox.Tests.Widgets;
 

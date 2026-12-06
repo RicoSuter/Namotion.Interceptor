@@ -1,7 +1,6 @@
 using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 

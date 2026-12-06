@@ -1,13 +1,11 @@
 using System.Reflection;
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Controls;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 

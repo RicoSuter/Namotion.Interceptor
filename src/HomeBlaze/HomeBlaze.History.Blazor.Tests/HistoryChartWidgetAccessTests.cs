@@ -4,12 +4,9 @@ using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.History.Blazor.Tests;
 

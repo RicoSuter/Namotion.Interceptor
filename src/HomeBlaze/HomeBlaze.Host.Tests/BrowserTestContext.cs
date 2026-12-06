@@ -20,13 +20,14 @@ namespace HomeBlaze.Host.Tests;
 /// <summary>The bUnit context of the tests that render the subject browser and its panes: the services of the browser, without its subjects.</summary>
 public abstract class BrowserTestContext : WidgetAccessTestBase
 {
-    protected BrowserTestContext()
+    /// <param name="additionalComponentAssemblies">Assemblies with edit and display components, which the browser finds besides those of the storage components.</param>
+    protected BrowserTestContext(params Assembly[] additionalComponentAssemblies)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        var typeProvider = new TypeProvider();
-        foreach (var assembly in ComponentAssemblies)
+        var typeProvider = new TypeProvider().AddAssembly(typeof(MarkdownFileEditComponent).Assembly);
+        foreach (var assembly in additionalComponentAssemblies)
         {
             typeProvider.AddAssembly(assembly);
         }
@@ -40,7 +41,4 @@ public abstract class BrowserTestContext : WidgetAccessTestBase
         Services.AddSingleton<BrowserPreferences>();
         AddBunitPersistentComponentState();
     }
-
-    /// <summary>Gets the assemblies whose edit and display components the browser finds. Called from the constructor, so it must not read the state of the test.</summary>
-    protected virtual IEnumerable<Assembly> ComponentAssemblies => [typeof(MarkdownFileEditComponent).Assembly];
 }

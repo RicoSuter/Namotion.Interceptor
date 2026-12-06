@@ -6,7 +6,6 @@ using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Authorization;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +13,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
 

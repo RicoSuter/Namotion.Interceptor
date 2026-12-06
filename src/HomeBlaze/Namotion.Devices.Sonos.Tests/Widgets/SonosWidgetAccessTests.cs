@@ -4,7 +4,6 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.Sonos.Tests.Testing;
 using Namotion.Interceptor;
@@ -12,7 +11,6 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Xunit;
 
 namespace Namotion.Devices.Sonos.Tests.Widgets;
 

@@ -1,11 +1,9 @@
 using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 

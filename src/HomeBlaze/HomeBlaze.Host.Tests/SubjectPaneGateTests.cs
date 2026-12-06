@@ -1,28 +1,21 @@
-using System.Reflection;
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
-using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Host.Components.Browser;
-using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services.Display;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Services;
-using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
-using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Blazor.Files;
 using HomeBlaze.Storage.Metadata;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Namotion.Interceptor;
@@ -40,8 +33,9 @@ public sealed class SubjectPaneGateTests : BrowserTestContext
     private PageTestGraph _graph = null!;
     private IRenderedComponent<MudDialogProvider>? _dialogProvider;
 
-    protected override IEnumerable<Assembly> ComponentAssemblies =>
-        [typeof(MarkdownFileEditComponent).Assembly, typeof(SubjectPaneGateTests).Assembly];
+    public SubjectPaneGateTests() : base(typeof(SubjectPaneGateTests).Assembly)
+    {
+    }
 
     public override async Task InitializeAsync()
     {

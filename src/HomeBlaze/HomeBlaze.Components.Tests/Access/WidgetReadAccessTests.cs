@@ -2,13 +2,11 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Bunit;
 using HomeBlaze.Components.Abstractions.Attributes;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 

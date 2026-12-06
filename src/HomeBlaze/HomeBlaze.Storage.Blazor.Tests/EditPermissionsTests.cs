@@ -1,4 +1,3 @@
-using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
@@ -7,55 +6,52 @@ using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.Storage.Blazor.Tests;
 
 public class EditPermissionsTests
 {
-    /// <summary>Which of the configuration members of the subject the viewer may administer.</summary>
-    public enum EditMembers { None, Some, All }
+    /// <summary>Whether the subject has configuration members, and which of its two the viewer may administer.</summary>
+    public enum Configuration { Absent, NoneAdministrable, SomeAdministrable, AllAdministrable }
 
     /// <summary>The edit operation of the subject: none, or one the viewer may or may not administer.</summary>
     public enum EditOperation { None, Allowed, Denied }
 
     [Theory]
-    [InlineData(false, EditMembers.All, EditOperation.None, true, false)]
-    [InlineData(false, EditMembers.All, EditOperation.None, false, false)]
-    [InlineData(false, EditMembers.All, EditOperation.Allowed, true, true)]
-    [InlineData(false, EditMembers.All, EditOperation.Allowed, false, false)]
-    [InlineData(false, EditMembers.All, EditOperation.Denied, true, false)]
-    [InlineData(false, EditMembers.All, EditOperation.Denied, false, false)]
-    [InlineData(true, EditMembers.None, EditOperation.None, false, false)]
-    [InlineData(true, EditMembers.Some, EditOperation.None, false, false)]
-    [InlineData(true, EditMembers.All, EditOperation.None, false, true)]
-    [InlineData(true, EditMembers.All, EditOperation.None, true, true)]
-    [InlineData(true, EditMembers.None, EditOperation.Allowed, true, false)]
-    [InlineData(true, EditMembers.Some, EditOperation.Allowed, true, false)]
-    [InlineData(true, EditMembers.All, EditOperation.Allowed, true, true)]
-    public void WhenTheViewerChangesASubject_ThenTheyMayEditItThroughItsEditOperationWithoutConfigurationOrByAdministeringItsConfiguration(
-        bool hasConfiguration, EditMembers administrableMembers, EditOperation editOperation, bool hasEditComponent, bool expected)
+    [InlineData(Configuration.Absent, EditOperation.None, true, false)]
+    [InlineData(Configuration.Absent, EditOperation.None, false, false)]
+    [InlineData(Configuration.Absent, EditOperation.Allowed, true, true)]
+    [InlineData(Configuration.Absent, EditOperation.Allowed, false, false)]
+    [InlineData(Configuration.Absent, EditOperation.Denied, true, false)]
+    [InlineData(Configuration.NoneAdministrable, EditOperation.None, false, false)]
+    [InlineData(Configuration.SomeAdministrable, EditOperation.None, false, false)]
+    [InlineData(Configuration.AllAdministrable, EditOperation.None, false, true)]
+    [InlineData(Configuration.AllAdministrable, EditOperation.None, true, true)]
+    [InlineData(Configuration.NoneAdministrable, EditOperation.Allowed, true, false)]
+    [InlineData(Configuration.SomeAdministrable, EditOperation.Allowed, true, false)]
+    [InlineData(Configuration.AllAdministrable, EditOperation.Allowed, true, true)]
+    public void WhenTheViewerMayRunTheEditOperationOfASubjectWithoutConfigurationOrAdministerItsConfiguration_ThenTheyMayEditIt(
+        Configuration configuration, EditOperation editOperation, bool hasEditComponent, bool expected)
     {
         // Arrange
         var context = CreateContext();
-        IInterceptorSubject subject = (hasConfiguration, editOperation) switch
+        IInterceptorSubject subject = (configuration, editOperation) switch
         {
-            (false, EditOperation.None) => new UnconfiguredEditedSubject(context),
-            (false, _) => new OperationSavedSubject(context),
-            (true, EditOperation.None) => new ConfiguredEditedSubject(context),
-            (true, _) => new ConfiguredOperationSavedSubject(context)
+            (Configuration.Absent, EditOperation.None) => new UnconfiguredEditedSubject(context),
+            (Configuration.Absent, _) => new OperationSavedSubject(context),
+            (_, EditOperation.None) => new ConfiguredEditedSubject(context),
+            _ => new ConfiguredOperationSavedSubject(context)
         };
 
         var permissions = new TestUserPermissions();
-        if (administrableMembers != EditMembers.All)
+        if (configuration is Configuration.NoneAdministrable or Configuration.SomeAdministrable)
         {
             permissions.CannotAdminister.Add(GetMember(subject, nameof(ConfiguredEditedSubject.Label)));
         }
 
-        if (administrableMembers == EditMembers.None && subject is ConfiguredEditedSubject)
+        if (configuration == Configuration.NoneAdministrable && subject is ConfiguredEditedSubject)
         {
             permissions.CannotAdminister.Add(GetMember(subject, nameof(ConfiguredEditedSubject.Host)));
         }

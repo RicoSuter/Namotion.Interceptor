@@ -6,7 +6,6 @@ using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Metadata;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Components.Clients;
-using HomeBlaze.Host.Components.Dialogs;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Components;
@@ -19,10 +18,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 
@@ -46,9 +43,8 @@ public partial class RenamedClient
 /// The metadata dialog saves only when the viewer may write the metadata member, and the dialog that names a browser runs
 /// the Rename operation of its client only when the viewer may run it, also when Save was clicked.
 /// </summary>
-public sealed class DialogGateTests : BunitContext, IAsyncLifetime
+public sealed class DialogGateTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
     private readonly ClientConnectionService _clientConnections = new(TimeProvider.System, NullLogger<ClientConnectionService>.Instance);
     private PageTestGraph _graph = null!;
     private IRenderedComponent<MudDialogProvider> _provider = null!;
@@ -56,22 +52,17 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     public DialogGateTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton(_clientConnections);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
         Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
     }
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _graph = await PageTestGraph.CreateAsync("Some text.");
         Services.AddSingleton(_graph.Services.GetRequiredService<RootManager>());
         _provider = Render<MudDialogProvider>();
     }
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
 
@@ -79,7 +70,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     public async Task WhenTheViewerMayNotWriteTheMetadata_ThenTheMetadataDialogCannotSave()
     {
         // Arrange
-        _permissions.CannotWriteMetadata.Add((_graph.Page, null));
+        Permissions.CannotWriteMetadata.Add((_graph.Page, null));
 
         // Act
         await ShowMetadataDialogAsync();
@@ -96,7 +87,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
         await _provider.Find("input[data-testid='metadata-navigation-title']").ChangeAsync(new ChangeEventArgs { Value = "Start" });
 
         // Act
-        _permissions.CannotWriteMetadata.Add((_graph.Page, null));
+        Permissions.CannotWriteMetadata.Add((_graph.Page, null));
         await _provider.Find("[data-testid='metadata-save']").ClickAsync(new MouseEventArgs());
 
         // Assert
@@ -120,7 +111,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var (connection, member, _) = CreateClient();
-        _permissions.CannotInvoke.Add(member);
+        Permissions.CannotInvoke.Add(member);
 
         // Act
         await ShowNameDialogAsync(connection);
@@ -139,7 +130,7 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
         await _provider.Find("input[data-testid='client-name-input']").InputAsync(new ChangeEventArgs { Value = "Kitchen" });
 
         // Act: the click waits for the refusal to be closed.
-        _permissions.CannotAdminister.Add(member);
+        Permissions.CannotAdminister.Add(member);
         var save = _provider.Find("[data-testid='client-name-save']").ClickAsync(new MouseEventArgs());
         await _provider.WaitForAssertionAsync(
             () => Assert.Contains(AccessDeniedTexts.Invoke, _provider.Markup, StringComparison.Ordinal), TestTimeouts.Default);

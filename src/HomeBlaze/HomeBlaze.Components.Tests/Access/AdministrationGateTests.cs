@@ -1,6 +1,5 @@
 using Bunit;
 using HomeBlaze.Components.Abstractions.Access;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Components;
@@ -19,7 +18,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 
@@ -29,7 +27,6 @@ namespace HomeBlaze.Components.Tests.Access;
 /// </summary>
 public sealed class AdministrationGateTests : WidgetAccessTestBase
 {
-
     private readonly ServiceProvider _subjectServices;
     private readonly RootManager _rootManager;
     private readonly AdministeredStore _store;
