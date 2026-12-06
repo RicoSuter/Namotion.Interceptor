@@ -6,7 +6,8 @@ namespace HomeBlaze.Authorization;
 /// <param name="Roles">The names of the roles assigned to the user.</param>
 /// <param name="IsLocked">Whether an administrator locked the user.</param>
 /// <param name="SignInLockedOutUntil">
-/// Until when signing in is blocked after wrong passwords, or null when it is not blocked or <paramref name="IsLocked"/>.
+/// Until when signing in is blocked after wrong passwords, as of the last change of the users, or null when it was not
+/// blocked then or <paramref name="IsLocked"/>. A time in the past means signing in is no longer blocked.
 /// </param>
 /// <param name="MustChangePassword">Whether the user must set a password before anything else.</param>
 /// <param name="LastLogin">The time of the last successful sign-in, or null.</param>

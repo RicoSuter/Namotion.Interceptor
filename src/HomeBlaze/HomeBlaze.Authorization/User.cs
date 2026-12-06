@@ -38,8 +38,8 @@ public partial class User : ITitleProvider
     public partial bool IsLocked { get; internal set; }
 
     /// <summary>
-    /// Until when signing in is blocked after wrong passwords, or null when it is not blocked or an administrator locked
-    /// the user.
+    /// Until when signing in is blocked after wrong passwords, as of the last change of the users, or null when it was not
+    /// blocked then or an administrator locked the user. A time in the past means signing in is no longer blocked.
     /// </summary>
     [State("Signing in blocked until")]
     public partial DateTimeOffset? SignInLockedOutUntil { get; internal set; }
