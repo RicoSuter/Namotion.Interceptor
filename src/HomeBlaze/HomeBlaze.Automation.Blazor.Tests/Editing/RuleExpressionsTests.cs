@@ -85,7 +85,7 @@ public class RuleExpressionsTests
         var automation = TestAutomations.Create();
         ((IInterceptorSubject)automation).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry().WithParents());
         automation.Rules = new Dictionary<string, AutomationRule> { ["rule"] = new() { Name = "Rule" } };
-        var withViewerZone = new RuleExpressions(automation, "rule", allowsEvent: false, viewerZone, UnrestrictedPermissions.Instance);
+        var withViewerZone = new RuleExpressions(automation, "rule", allowsEvent: false, viewerZone, FixedPermissions.Unrestricted);
 
         // Act
         var relative = withViewerZone.PrepareConditionPreview("./Name == Rule")?.Invoke();

@@ -23,6 +23,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\HomeBlaze.Authorization.Tests\Subjects\TestPrincipal.cs" Link="Subjects\TestPrincipal.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Authentication\HomeBlaze.Authentication.csproj" />
         <ProjectReference Include="..\HomeBlaze.Storage\HomeBlaze.Storage.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI\HomeBlaze.AI.csproj" />

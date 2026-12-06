@@ -137,7 +137,7 @@
         }
 
         // Add Root
-        if (RootManager.Root != null && Permissions.CanShow(RootManager.Root))
+        if (RootManager.Root != null && Permissions.IsVisible(RootManager.Root))
         {
             var rootItem = CreateSubjectTreeItem(RootManager.Root, "Root", "/");
             rootItem.Value!.Icon = Icons.Material.Filled.Home;
@@ -410,7 +410,7 @@
         Permissions.CanRead(attribute) && CanSelectProperty!(attribute);
 
     private bool IsOffered(IInterceptorSubject subject) =>
-        subject.IsBrowsable() && Permissions.CanShow(subject);
+        subject.IsBrowsable() && Permissions.IsVisible(subject);
 
     private static bool IsUnderAttributeItem(PathTreeItem item, string targetPath)
     {
@@ -650,7 +650,7 @@
                         var key = Value[..slashIndex];
                         if (LocalSubjects.TryGetValue(key, out var local))
                         {
-                            subject = PathResolver.ResolveShownSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
+                            subject = PathResolver.ResolveVisibleSubject(Value[(slashIndex + 1)..], PathStyle.Canonical, local, Permissions);
                         }
                     }
                     else if (LocalSubjects.ContainsKey(Value))
@@ -660,7 +660,7 @@
                     }
                 }
 
-                subject ??= PathResolver.ResolveShownSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
+                subject ??= PathResolver.ResolveVisibleSubject(Value, PathStyle.Canonical, relativeTo: null, Permissions);
 
                 if (subject != null)
                 {
@@ -677,7 +677,7 @@
     // The value as the viewer is shown it of a property it is shown through the path, else null as for a path that leads
     // nowhere.
     private object? ResolveReadableValue(string path, IInterceptorSubject from) =>
-        PathResolver.ResolveShownPropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
+        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
 
     private static List<TreeItemData<PathTreeItem>>? GetChildItems(ITreeItemData<PathTreeItem> context)
     {

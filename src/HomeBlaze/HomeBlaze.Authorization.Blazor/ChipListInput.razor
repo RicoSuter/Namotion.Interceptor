@@ -1,7 +1,6 @@
 @* A list of texts shown as chips, with a field that adds the typed text on Enter, with its Add button or when it loses
-   focus, or a picked suggestion. Typed text is split at commas into several values, see SplitsAtCommas. Text that is typed
-   and invalid stays in the field with its error, see HasInvalidText. A picked text goes into the field to be edited before
-   it is added. Backspace in the empty field removes the last chip. *@
+   focus, or a picked suggestion. Text that is typed and invalid stays in the field with its error, see HasInvalidText. A picked
+   text goes into the field to be edited before it is added. Backspace in the empty field removes the last chip. *@
 @implements IHandleEvent
 
 <div data-testid="@TestId">
@@ -51,21 +50,7 @@
         {
             var position = index;
             var value = Values[position];
-            if (Warning?.Invoke(value) is { } warning)
-            {
-                <MudTooltip Text="@warning">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
-            }
-            else
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" data-testid="@($"{TestId}-chip")">
-                    @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                </MudChip>
-            }
+            <StatusChip Text="@value" Warning="@(Warning?.Invoke(value))" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
         }
     </MudStack>
 </div>
@@ -121,16 +106,6 @@
     /// </summary>
     [Parameter]
     public Func<string, string?>? Warning { get; set; }
-
-    /// <summary>
-    /// Whether typed text is split at commas into several values; true by default. When false, the whole text is one value.
-    /// </summary>
-    [Parameter]
-    public bool SplitsAtCommas { get; set; } = true;
-
-    /// <summary>Compares the texts to find one that is added already.</summary>
-    [Parameter]
-    public StringComparer Comparer { get; set; } = StringComparer.Ordinal;
 
     /// <summary>
     /// Picks a text, such as from a dialog, or returns null; shown as a button in a plain text field. The text replaces
@@ -244,20 +219,19 @@
         }
     }
 
-    // Returns whether the text was taken, added now or before; a text with an invalid part stays in the field with the
-    // error of that part, and none of its parts is added.
+    // Returns whether the text was taken, added now or before; an invalid text stays in the field with its error.
     private async Task<bool> AddAsync(string? text)
     {
-        var parts = SplitText(text);
-        if (parts.Length == 0)
+        if (string.IsNullOrWhiteSpace(text))
         {
             return false;
         }
 
-        _error = GetTextError(parts);
+        var value = text.Trim();
+        _error = Validator?.Invoke(value);
         if (_error is not null)
         {
-            _text = text!.Trim();
+            _text = value;
             _warning = null;
             await ReportInvalidTextAsync();
             return false;
@@ -266,15 +240,9 @@
         _text = null;
         _warning = null;
         await ReportInvalidTextAsync();
-        var values = Values.ToList();
-        foreach (var part in parts.Where(part => !values.Contains(part, Comparer)))
+        if (!Values.Contains(value))
         {
-            values.Add(part);
-        }
-
-        if (values.Count > Values.Count)
-        {
-            await ValuesChanged.InvokeAsync(values);
+            await ValuesChanged.InvokeAsync([.. Values, value]);
         }
 
         return true;
@@ -283,40 +251,11 @@
     private void SetText(string? text)
     {
         _text = text;
-        var parts = SplitText(text);
-        _error = GetTextError(parts);
+        var value = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        _error = value is null ? null : Validator?.Invoke(value);
 
         // A field with suggestions offers the values while typing, so that text not completed yet warns of nothing.
-        _warning = _error is null && Suggestions is null && Warning is { } warning
-            ? parts.Select(warning).FirstOrDefault(partWarning => partWarning is not null)
-            : null;
-    }
-
-    // The parts between commas, or the whole text unless SplitsAtCommas; trimmed, without empty ones.
-    private string[] SplitText(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return [];
-        }
-
-        return SplitsAtCommas ? text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [text.Trim()];
-    }
-
-    private string? GetTextError(string[] parts)
-    {
-        if (Validator is { } validator)
-        {
-            foreach (var part in parts)
-            {
-                if (validator(part) is { } error)
-                {
-                    return error;
-                }
-            }
-        }
-
-        return null;
+        _warning = value is not null && _error is null && Suggestions is null ? Warning?.Invoke(value) : null;
     }
 
     private Task RemoveAtAsync(int index) => ValuesChanged.InvokeAsync([.. Values.Take(index), .. Values.Skip(index + 1)]);
@@ -437,7 +376,7 @@
     // The suggestions that contain the text and are not added yet, after the text itself unless it is one of them.
     private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
     {
-        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion, Comparer));
+        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion));
         if (string.IsNullOrWhiteSpace(text))
         {
             return Task.FromResult(suggestions);
@@ -445,6 +384,6 @@
 
         var typed = text.Trim();
         var matches = suggestions.Where(suggestion => suggestion.Contains(typed, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(Suggestions?.Contains(typed, Comparer) == true ? matches : matches.Prepend(typed));
+        return Task.FromResult(Suggestions?.Contains(typed) == true ? matches : matches.Prepend(typed));
     }
 }

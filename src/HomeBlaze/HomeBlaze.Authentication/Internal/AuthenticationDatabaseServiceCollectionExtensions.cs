@@ -34,9 +34,14 @@ internal static class AuthenticationDatabaseServiceCollectionExtensions
             .AddClaimsPrincipalFactory<UserClaimsPrincipalFactory<ApplicationUser>>();
     }
 
-    /// <summary>Sets the user, lockout and password rules of HomeBlaze, which the generated initial passwords meet.</summary>
+    /// <summary>
+    /// Sets the claim types of <see cref="HomeBlazeClaimTypes"/> and the user, lockout and password rules of HomeBlaze, which
+    /// the generated initial passwords meet.
+    /// </summary>
     public static void ConfigureIdentityOptions(IdentityOptions options)
     {
+        options.ClaimsIdentity.UserIdClaimType = HomeBlazeClaimTypes.UserId;
+        options.ClaimsIdentity.SecurityStampClaimType = HomeBlazeClaimTypes.SecurityStamp;
         options.User.RequireUniqueEmail = false;
         options.Lockout.AllowedForNewUsers = true;
         options.Lockout.MaxFailedAccessAttempts = 5;

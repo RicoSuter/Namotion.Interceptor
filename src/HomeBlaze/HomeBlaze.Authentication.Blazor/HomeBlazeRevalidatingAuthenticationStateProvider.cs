@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace HomeBlaze.Authentication.Blazor;
 
@@ -23,7 +22,6 @@ namespace HomeBlaze.Authentication.Blazor;
 internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider : RevalidatingServerAuthenticationStateProvider, IHostEnvironmentAuthenticationStateProvider
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IOptions<IdentityOptions> _identityOptions;
     private readonly UserStore _userStore;
     private readonly ILogger _logger;
     private volatile bool _isDisposed;
@@ -32,16 +30,13 @@ internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider :
     public HomeBlazeRevalidatingAuthenticationStateProvider(
         ILoggerFactory loggerFactory,
         IServiceScopeFactory scopeFactory,
-        IOptions<IdentityOptions> identityOptions,
         UserStore userStore)
         : base(loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(scopeFactory);
-        ArgumentNullException.ThrowIfNull(identityOptions);
         ArgumentNullException.ThrowIfNull(userStore);
 
         _scopeFactory = scopeFactory;
-        _identityOptions = identityOptions;
         _userStore = userStore;
         _logger = loggerFactory.CreateLogger<HomeBlazeRevalidatingAuthenticationStateProvider>();
         _userStore.UserChanged += OnUserChanged;
@@ -74,7 +69,7 @@ internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider :
             return true;
         }
 
-        var principalStamp = principal.FindFirstValue(_identityOptions.Value.ClaimsIdentity.SecurityStampClaimType);
+        var principalStamp = principal.FindFirstValue(HomeBlazeClaimTypes.SecurityStamp);
         return principalStamp is not null && string.Equals(principalStamp, await userManager.GetSecurityStampAsync(user), StringComparison.Ordinal);
     }
 
@@ -125,17 +120,8 @@ internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider :
     private static AuthenticationState CreateAnonymousState() => new(new ClaimsPrincipal(new ClaimsIdentity()));
 
     // Whether the store lets the session of principal go on; a principal who is not signed in has no session to end.
-    private bool IsAllowedByStore(ClaimsPrincipal principal)
-    {
-        if (principal.Identity?.IsAuthenticated != true)
-        {
-            return true;
-        }
-
-        var claimTypes = _identityOptions.Value.ClaimsIdentity;
-        return principal.FindFirstValue(claimTypes.UserIdClaimType) is { } userId &&
-            _userStore.IsSessionAllowed(userId, principal.FindFirstValue(claimTypes.SecurityStampClaimType));
-    }
+    private bool IsAllowedByStore(ClaimsPrincipal principal) =>
+        principal.Identity?.IsAuthenticated != true || UserIdentity.IsSessionAllowed(principal, _userStore);
 
     // Checks the state of the circuit against the store when it names the user with userId, or any user when it is null.
     private async Task RevalidateAsync(string? userId)
@@ -156,7 +142,7 @@ internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider :
         {
             var principal = (await state).User;
             if (userId is not null &&
-                !string.Equals(principal.FindFirstValue(_identityOptions.Value.ClaimsIdentity.UserIdClaimType), userId, StringComparison.Ordinal))
+                !string.Equals(principal.FindFirstValue(HomeBlazeClaimTypes.UserId), userId, StringComparison.Ordinal))
             {
                 return;
             }

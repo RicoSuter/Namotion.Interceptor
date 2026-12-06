@@ -115,8 +115,8 @@ public sealed class RoleOperationsTests
         var kitchen = _authorization.Roles["kitchen"];
 
         // Act
-        var canEditReader = UnrestrictedPermissions.Instance.CanInvokeEditOperation(reader);
-        var canEditKitchen = UnrestrictedPermissions.Instance.CanInvokeEditOperation(kitchen);
+        var canEditReader = FixedPermissions.Unrestricted.CanInvokeEditOperation(reader);
+        var canEditKitchen = FixedPermissions.Unrestricted.CanInvokeEditOperation(kitchen);
 
         // Assert
         Assert.False(canEditReader);

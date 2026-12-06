@@ -10,7 +10,7 @@ internal sealed class RuleGraph
 {
     public RuleGraph()
     {
-        var graph = new TestGraph();
+        var graph = Graph;
         Host.Rules = new Dictionary<string, AutomationRule> { ["r1"] = Rule };
         graph.Add("Weather", Weather);
         graph.Add("Blinds", Blinds);
@@ -20,6 +20,8 @@ internal sealed class RuleGraph
         Weather.Name = "WS90";
         Resolver = graph.Resolver;
     }
+
+    public TestGraph Graph { get; } = new();
 
     public SubjectPathResolver Resolver { get; }
 

@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Editors;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,6 @@ namespace HomeBlaze.Authorization.Blazor.Tests;
 /// </summary>
 public sealed class RoleEditPanelTests : RoleEditorTestContext
 {
-    private const string Refusal = "Your roles do not allow this change.";
 
     private IEnumerable<string?> SnackbarMessages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message);
 
@@ -34,7 +34,7 @@ public sealed class RoleEditPanelTests : RoleEditorTestContext
         // Assert
         Assert.True(isSaved);
         Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read] }], Graph.GetRole("kitchen").Allow);
-        Assert.DoesNotContain(Refusal, SnackbarMessages);
+        Assert.DoesNotContain(AccessDeniedTexts.Administer, SnackbarMessages);
         Assert.Contains("Configuration saved.", SnackbarMessages);
     }
 
@@ -51,7 +51,7 @@ public sealed class RoleEditPanelTests : RoleEditorTestContext
         // Assert
         Assert.False(isSaved);
         Assert.Empty(Graph.RoleStore.Saves);
-        Assert.DoesNotContain(Refusal, SnackbarMessages);
+        Assert.DoesNotContain(AccessDeniedTexts.Administer, SnackbarMessages);
         Assert.Contains(SnackbarMessages, message => message?.Contains("The role 'kitchen' changed since you opened it.", StringComparison.Ordinal) == true);
     }
 

@@ -29,7 +29,7 @@ internal readonly struct ValueBindingContext(
     {
         try
         {
-            var property = resolver.ResolveShownProperty(path, scope, permissions);
+            var property = resolver.ResolveReadableProperty(path, scope, permissions);
             return property is null
                 ? ExpressionValue.Missing
                 : ExpressionValue.FromProperty(property, permissions.GetValue(property));
@@ -61,12 +61,12 @@ internal readonly struct ValueBindingContext(
 
         if (memberPath is null)
         {
-            return permissions.CanShow(subject) ? ExpressionValue.FromValue(subject) : ExpressionValue.Missing;
+            return permissions.IsVisible(subject) ? ExpressionValue.FromValue(subject) : ExpressionValue.Missing;
         }
 
         try
         {
-            var property = resolver.ResolveShownPropertyFrom(memberPath, subject, permissions);
+            var property = resolver.ResolveReadablePropertyFrom(memberPath, subject, permissions);
             return property is null
                 ? ExpressionValue.Missing
                 : ExpressionValue.FromProperty(property, permissions.GetValue(property));

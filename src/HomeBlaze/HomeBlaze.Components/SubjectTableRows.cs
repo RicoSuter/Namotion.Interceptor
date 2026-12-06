@@ -208,7 +208,7 @@ internal static class SubjectTableRows
         for (var index = 0; index < children.Length; index++)
         {
             var child = children[index];
-            if ((string.IsNullOrEmpty(typeName) || MatchesType(child.Subject.GetType(), typeName)) && permissions.CanShow(child.Subject))
+            if ((string.IsNullOrEmpty(typeName) || MatchesType(child.Subject.GetType(), typeName)) && permissions.IsVisible(child.Subject))
             {
                 builder?.Add(child);
             }

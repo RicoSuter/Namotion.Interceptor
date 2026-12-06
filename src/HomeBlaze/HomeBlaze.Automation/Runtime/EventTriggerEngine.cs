@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Messaging;
@@ -150,7 +151,7 @@ internal sealed class EventTriggerEngine(
 
     private static bool Passes(SubjectPathResolver resolver, TimeProvider timeProvider, CompiledEventTrigger trigger, ParsedExpression filter, CapturedEvent captured)
     {
-        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, captured);
+        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, captured);
         return evaluation.EvaluateCondition(filter) == true;
     }
 

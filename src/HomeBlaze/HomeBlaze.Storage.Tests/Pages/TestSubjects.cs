@@ -463,7 +463,7 @@ public partial class TestReference : IConfigurable
     public partial string Path { get; set; }
 
     [Derived]
-    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this);
+    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubjectUnchecked(Path, PathStyle.Canonical, this);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

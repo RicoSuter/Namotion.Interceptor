@@ -50,9 +50,9 @@
         var panels = layout?.Panels ?? [];
         foreach (var panel in panels)
         {
-            if (!Permissions.CanShow(panel))
+            if (!Permissions.IsVisible(panel))
             {
-                return panels.Where(shown => Permissions.CanShow(shown)).ToArray();
+                return panels.Where(shown => Permissions.IsVisible(shown)).ToArray();
             }
         }
 

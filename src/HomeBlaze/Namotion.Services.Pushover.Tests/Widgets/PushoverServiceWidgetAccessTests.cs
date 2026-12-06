@@ -20,7 +20,7 @@ public sealed class PushoverServiceWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var (service, _) = PushoverTestFactory.CreateService("Alice", "Bob");
         ((IInterceptorSubject)service).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        Permissions.CannotShow.Add(service.Targets["Bob"]);
+        Permissions.NotVisible.Add(service.Targets["Bob"]);
 
         // Act
         var rendered = Render<PushoverServiceWidget>(parameters => parameters.Add(widget => widget.Subject, service));
@@ -70,7 +70,7 @@ public sealed class PushoverServiceWidgetAccessTests : WidgetAccessTestBase
         // Arrange
         var (service, _) = PushoverTestFactory.CreateService("Alice");
         ((IInterceptorSubject)service).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        Permissions.CannotShow.Add(service.Targets["Alice"]);
+        Permissions.NotVisible.Add(service.Targets["Alice"]);
 
         // Act
         var rendered = Render<PushoverServiceWidget>(parameters => parameters.Add(widget => widget.Subject, service));

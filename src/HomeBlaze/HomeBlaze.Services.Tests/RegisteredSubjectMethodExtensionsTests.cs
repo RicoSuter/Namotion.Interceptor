@@ -98,8 +98,8 @@ public class RegisteredSubjectMethodExtensionsTests
         var subject = new EditOperationTestSubject(CreateContext());
 
         // Act
-        var canInvoke = UnrestrictedPermissions.Instance.CanInvokeEditOperation(subject);
-        var canInvokeWithoutPermissions = DenyAllPermissions.Instance.CanInvokeEditOperation(subject);
+        var canInvoke = FixedPermissions.Unrestricted.CanInvokeEditOperation(subject);
+        var canInvokeWithoutPermissions = FixedPermissions.DenyAll.CanInvokeEditOperation(subject);
 
         // Assert
         Assert.True(canInvoke);
@@ -113,7 +113,7 @@ public class RegisteredSubjectMethodExtensionsTests
         var subject = new EditOperationTestSubject(CreateContext()) { IsLocked = true };
 
         // Act
-        var canInvoke = UnrestrictedPermissions.Instance.CanInvokeEditOperation(subject);
+        var canInvoke = FixedPermissions.Unrestricted.CanInvokeEditOperation(subject);
 
         // Assert
         Assert.False(canInvoke);
@@ -128,8 +128,8 @@ public class RegisteredSubjectMethodExtensionsTests
         var withoutEditOperation = new MethodExtTestSubject(CreateContext());
 
         // Act
-        var canInvokeNotBrowsable = UnrestrictedPermissions.Instance.CanInvokeEditOperation(notBrowsable);
-        var canInvokeMissing = UnrestrictedPermissions.Instance.CanInvokeEditOperation(withoutEditOperation);
+        var canInvokeNotBrowsable = FixedPermissions.Unrestricted.CanInvokeEditOperation(notBrowsable);
+        var canInvokeMissing = FixedPermissions.Unrestricted.CanInvokeEditOperation(withoutEditOperation);
 
         // Assert
         Assert.False(canInvokeNotBrowsable);
@@ -144,11 +144,11 @@ public class RegisteredSubjectMethodExtensionsTests
         var unconfigured = new EditOperationTestSubject(CreateContext());
 
         // Act
-        var canSaveConfigured = UnrestrictedPermissions.Instance.CanSaveThroughEditOperation(configured);
-        var canSaveUnconfigured = UnrestrictedPermissions.Instance.CanSaveThroughEditOperation(unconfigured);
+        var canSaveConfigured = FixedPermissions.Unrestricted.CanSaveThroughEditOperation(configured);
+        var canSaveUnconfigured = FixedPermissions.Unrestricted.CanSaveThroughEditOperation(unconfigured);
 
         // Assert
-        Assert.True(UnrestrictedPermissions.Instance.CanInvokeEditOperation(configured));
+        Assert.True(FixedPermissions.Unrestricted.CanInvokeEditOperation(configured));
         Assert.False(canSaveConfigured);
         Assert.True(canSaveUnconfigured);
     }

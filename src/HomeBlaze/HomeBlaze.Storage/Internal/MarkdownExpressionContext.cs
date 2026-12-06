@@ -30,7 +30,7 @@ internal readonly struct MarkdownExpressionContext(
         RegisteredSubjectProperty? property;
         try
         {
-            property = pathResolver.ResolveShownProperty(path, page, permissions);
+            property = pathResolver.ResolveReadableProperty(path, page, permissions);
         }
         catch
         {

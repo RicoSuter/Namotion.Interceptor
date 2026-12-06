@@ -186,26 +186,23 @@ namespace HomeBlaze.Services
         public System.Collections.Generic.IReadOnlyList<string> GetPaths(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style) { }
         public System.Collections.Generic.IReadOnlyList<string> GetPaths(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style, HomeBlaze.Services.ISubjectPathRecorder? recorder) { }
         public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
-        public Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
-        public Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Authorization.Abstractions.IUserPermissions? permissions) { }
-        public Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Services.ISubjectPathRecorder? recorder) { }
+        public Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, HomeBlaze.Services.ISubjectPathRecorder? recorder = null) { }
     }
     public static class SubjectPathResolverExtensions
     {
         public static Namotion.Interceptor.IInterceptorSubject? FindChildByIndex(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string indexStr) { }
-        public static string? GetShownPath(this HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveShownPropertyFrom(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public static Namotion.Interceptor.IInterceptorSubject? ResolveShownSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static string? GetVisiblePath(this HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadablePropertyFrom(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveVisibleSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
     }
     public static class SubjectPathResolverScopeExtensions
     {
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedDisplayableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedDisplayableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions? permissions) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
-        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
-        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions? permissions) { }
-        public static object? ResolveScopedValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveShownProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedDisplayableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubjectUnchecked(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static object? ResolveScopedValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
     }
     public static class SubjectRegistryExtensions
     {
@@ -632,9 +629,11 @@ namespace HomeBlaze.Services.Metadata
 {
     public static class ChildOrdering
     {
+        public static object? FilterOrder(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static object? FilterOrder<TState>(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object? value, TState state, System.Func<TState, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject, System.Collections.Generic.IReadOnlySet<string>> getListedNames) { }
-        public static System.Collections.Generic.HashSet<string> GetListedNames<TState>(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject container, TState state, System.Func<TState, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, Namotion.Interceptor.Registry.Abstractions.SubjectPropertyChild, bool> isListed) { }
-        public static string[] GetShownNames(Namotion.Interceptor.IInterceptorSubject container) { }
+        public static string[] GetOrderedNames(Namotion.Interceptor.IInterceptorSubject container) { }
+        public static System.Collections.Generic.HashSet<string> GetVisibleNames(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject container, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static string[] KeepHiddenPositions(System.Collections.Generic.IReadOnlyList<string> currentOrder, System.Collections.Generic.IReadOnlyList<string> listedNames) { }
         public static System.Collections.Generic.IEnumerable<T> Order<T>(System.Collections.Generic.IEnumerable<T> children, System.Collections.Immutable.ImmutableArray<string> childOrder, System.Func<T, string> getName) { }
     }
     public ref struct FirstParentChain
@@ -701,14 +700,9 @@ namespace HomeBlaze.Services.Metadata
     }
     public static class MetadataValues
     {
-        public static bool CanHaveMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public static object GetLock(Namotion.Interceptor.IInterceptorSubject subject) { }
         public static string GetMemberName(string? propertyName) { }
         public static void Set(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>? values) { }
-    }
-    public static class MetadataWriteAccess
-    {
-        public static bool CanWrite(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
     }
     public sealed class ResolvedMetadataLink : System.IEquatable<HomeBlaze.Services.Metadata.ResolvedMetadataLink>
     {

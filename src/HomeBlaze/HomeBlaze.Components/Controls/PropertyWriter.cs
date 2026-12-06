@@ -46,24 +46,11 @@ public sealed class PropertyWriter : IDisposable
 
     /// <summary>
     /// Gets whether a control may write the property: it has a public setter and its current value, which the caller
-    /// has already read, is no operation. Whether the viewer may change it is not part of this, see <see cref="MayWrite"/>.
+    /// has already read, is no operation. Whether the viewer may change it is not part of this, see <see cref="IUserPermissions.CanWrite"/>.
     /// </summary>
     public static bool IsWritable(RegisteredSubjectProperty property, object? currentValue)
     {
         return property.HasPublicSetter && currentValue is not MethodMetadata;
-    }
-
-    /// <summary>
-    /// Gets whether the viewer may change the property through a control: a [Configuration] property is changed only by
-    /// a viewer who may administer it, see <see cref="IUserPermissions.CanAdminister"/>, any other one by a viewer who
-    /// may write it, see <see cref="IUserPermissions.CanWrite"/>.
-    /// </summary>
-    public static bool MayWrite(IUserPermissions permissions, RegisteredSubjectProperty property)
-    {
-        ArgumentNullException.ThrowIfNull(permissions);
-        ArgumentNullException.ThrowIfNull(property);
-
-        return property.IsConfigurationProperty() ? permissions.CanAdminister(property) : permissions.CanWrite(property);
     }
 
     /// <summary>
@@ -72,7 +59,7 @@ public sealed class PropertyWriter : IDisposable
     /// nothing shows a warning and one that fails shows an error, both leave the value applied. Nothing is rolled back.
     /// </summary>
     /// <returns>
-    /// False when the viewer may not change the property, see <see cref="MayWrite"/>, it is not writable, or the conversion or the setter failed,
+    /// False when the viewer may not change the property, see <see cref="IUserPermissions.CanWrite"/>, it is not writable, or the conversion or the setter failed,
     /// which is shown as an error.
     /// </returns>
     /// <exception cref="ObjectDisposedException">The writer is disposed.</exception>
@@ -80,7 +67,7 @@ public sealed class PropertyWriter : IDisposable
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
-        if (!MayWrite(_permissions, property))
+        if (!_permissions.CanWrite(property))
         {
             ShowWriteError(property, AccessDeniedTexts.Write);
             return false;

@@ -4,29 +4,23 @@ using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.History.Blazor.Tests;
 
-public sealed partial class HistoryChartWidgetAccessTests : BunitContext, IAsyncLifetime
+public sealed partial class HistoryChartWidgetAccessTests : WidgetAccessTestBase
 {
     private const string MissingPath = "/Nothing";
     private const string TemperaturePath = "/" + nameof(ChartAccessRoot.Temperature);
     private const string PressurePath = "/" + nameof(ChartAccessRoot.Pressure);
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly ChartAccessRoot _root;
 
     public HistoryChartWidgetAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
 
         var context = SubjectContextFactory.Create(new ServiceCollection());
         _root = new ChartAccessRoot(context) { Temperature = 21, Pressure = 2 };
@@ -36,13 +30,7 @@ public sealed partial class HistoryChartWidgetAccessTests : BunitContext, IAsync
         Services.AddSingleton(resolver);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(TimeProvider.System);
-        Services.AddSingleton<IUserPermissions>(_permissions);
     }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
 
     [Theory]
     [InlineData(false)]
@@ -51,7 +39,7 @@ public sealed partial class HistoryChartWidgetAccessTests : BunitContext, IAsync
     {
         // Arrange
         var temperature = GetProperty(nameof(ChartAccessRoot.Temperature));
-        (refusesHistoryOnly ? _permissions.CannotReadHistory : _permissions.CannotRead).Add(temperature);
+        (refusesHistoryOnly ? Permissions.CannotReadHistory : Permissions.CannotRead).Add(temperature);
 
         // Act
         var hidden = Normalize(RenderChartWithoutStore(TemperaturePath), TemperaturePath);
@@ -90,8 +78,8 @@ public sealed partial class HistoryChartWidgetAccessTests : BunitContext, IAsync
 
         // Act
         store.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _permissions.CannotRead.Add(GetProperty(nameof(ChartAccessRoot.Temperature)));
-        _permissions.RaiseChanged();
+        Permissions.CannotRead.Add(GetProperty(nameof(ChartAccessRoot.Temperature)));
+        Permissions.RaiseChanged();
 
         // Assert
         try

@@ -50,7 +50,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
+    public void WhenTheRolesAreSetToNull_ThenTheAgentHasNoRoles()
     {
         // Arrange
         var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
@@ -59,7 +59,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         agent.Roles = null!;
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Empty(agent.Roles);
     }
 
     [Fact]
@@ -324,19 +324,26 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(AgentTimelineEntryKind.Assistant, test.Agent.Timeline.Entries[^1].Kind);
         Assert.Contains("Path not found", getPropertyResult);
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
-        Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
 
-    [Fact]
-    public async Task WhenNoRolesAreAssigned_ThenTheAgentShowsTheError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenNoRolesAreAssigned_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(bool setToNull)
     {
-        // Act
+        // Arrange
         await using var test = await AgentTestContext.StartAsync(
-            agent => agent.Roles = []);
+            agent => agent.Roles = setToNull ? null! : []);
+
+        // Act
+        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
 
         // Assert
+        var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("Invalid roles: No roles are assigned.", test.Agent.StatusMessage);
     }
@@ -510,7 +517,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
-        Assert.Equal("Temperature: [21.5], humidity: [40]", page.ReadEvaluatedContent(UnrestrictedPermissions.Instance)?.Trim());
+        Assert.Equal("Temperature: [21.5], humidity: [40]", page.ReadEvaluatedContent(FixedPermissions.Unrestricted)?.Trim());
         Assert.Equal("Temperature: [21.5], humidity: []", evaluated?.Trim());
     }
 
@@ -557,7 +564,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
-        Assert.DoesNotContain("agent: []", page.ReadEvaluatedContent(UnrestrictedPermissions.Instance));
+        Assert.DoesNotContain("agent: []", page.ReadEvaluatedContent(FixedPermissions.Unrestricted));
         Assert.Equal("Temperature: [21.5], agent: []", result.GetProperty("result").GetString()?.Trim());
     }
 
@@ -622,7 +629,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(AuthorizationBlocks))]
-    public async Task WhenAnAgentWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesItAlsoWithThePageLayoutPermission(string block)
+    public async Task WhenAnAgentThatEditsPagesWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesIt(string block)
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -648,7 +655,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = [BuiltInRoles.AgentName],
-            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission]
+            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -662,7 +669,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Creating a page is administration, which agents never have; the other writes refuse the block.
         Assert.Contains("CreateMarkdownFile", results[0]);
         Assert.Contains("is not permitted", results[0]);
-        Assert.All(results.Skip(1), result => Assert.Contains("With the permission to edit page layout", result));
+        Assert.All(results.Skip(1), result => Assert.Contains("Only layout blocks can be added", result));
         var knownSubjects = ((IInterceptorSubject)graph.Root).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys;
         var authorization = Assert.Single(knownSubjects.OfType<Authorization.Authorization>());
         Assert.True(knownSubjects.OfType<Role>().ToHashSet().SetEquals(authorization.Roles.Values), "Only the roles of the Authorization exist.");
@@ -722,7 +729,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.False(permissions.CanWrite(temperature));
         Assert.False(permissions.CanInvoke(temperature));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
+        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]
@@ -746,9 +753,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.NotNull(permissions);
         Assert.False(permissions.CanRead(humidity));
         Assert.True(permissions.CanRead(temperature));
-        Assert.True(permissions.CanShow(graph.Storage.TryGetRegisteredSubject()!));
+        Assert.True(permissions.IsVisible(graph.Storage.TryGetRegisteredSubject()!));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.False(permissions.HoldsAllRoles([BuiltInRoles.ReaderName]));
+        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]
@@ -796,30 +803,24 @@ public sealed class AgentRolesTests : IAsyncLifetime
     };
 
     [Fact]
-    public async Task WhenAnAgentNamesACustomRole_ThenItsUsedByAgentsFollowsTheRolesAndResetsWhenTheAgentIsRemoved()
+    public async Task WhenAnAgentNamesACustomRole_ThenItIsFoundAsAPrincipalUntilItIsRemoved()
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes", new AuthorizationRole { Name = "custom", Includes = [BuiltInRoles.ReaderName] });
-        var role = Assert.IsType<Authorization.Authorization>(graph.Root.Children["Authorization"]).Roles["custom"];
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
+        var service = graph.AgentServices.AuthorizationService;
 
         // Act
-        await AttachAndWaitForStartAsync(graph, agent);
-        var countWhenStarted = role.UsedByAgents;
-        agent.Roles = [BuiltInRoles.OperatorName];
-        var countAfterChange = role.UsedByAgents;
-        agent.Roles = ["custom", BuiltInRoles.ReaderName];
-        var countAfterChangeBack = role.UsedByAgents;
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Agent"] = agent };
+        var principalsWhenAttached = service.GetPrincipalsNaming("custom");
         graph.Root.Children = graph.Root.Children
             .Where(child => child.Key != "Agent")
             .ToDictionary(child => child.Key, child => child.Value);
+        var principalsWhenRemoved = service.GetPrincipalsNaming("custom");
 
         // Assert
-        Assert.Equal(1, countWhenStarted);
-        Assert.Equal(0, countAfterChange);
-        Assert.Equal(1, countAfterChangeBack);
-        await AsyncTestHelpers.WaitUntilAsync(() => role.UsedByAgents == 0, message: "The removed agent should no longer count.");
-        Assert.Equal(ServiceStatus.Stopped, agent.Status);
+        Assert.Same(agent, Assert.Single(principalsWhenAttached));
+        Assert.Empty(principalsWhenRemoved);
     }
 
     // Devices/Kitchen and Devices/Cellar, each with a child.
@@ -903,7 +904,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         services.AddSingleton(pathResolver);
         services.AddSingleton<MarkdownContentParser>();
         // Over the root of this graph, which has no RootManager to take it from.
-        services.AddSingleton(_ => new AuthorizationService(context, McpAuthorization.PathProvider, () => root));
+        services.AddSingleton(_ => new AuthorizationService(context, () => root));
         services.AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(BuiltInRoles.ReaderName));
         var serviceProvider = services.BuildServiceProvider();
         _disposables.Add(serviceProvider);
@@ -981,6 +982,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
             var configuration = HomeBlazeMcpConfigurationFactory.Create(serviceProvider, root, accessPolicy);
             return new McpToolFactory(root, configuration).CreateTools();
         }
+
+        public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+            HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, root());
     }
 
     private sealed class AsyncDisposable(Func<ValueTask> dispose) : IAsyncDisposable

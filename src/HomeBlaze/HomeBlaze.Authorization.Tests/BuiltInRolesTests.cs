@@ -1,12 +1,10 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -25,6 +23,21 @@ public class BuiltInRolesTests
         // Assert
         Assert.NotSame(AuthorizationPolicy.DenyAll, policy);
         Assert.Contains(policy.Roles, role => role.Name == roleName);
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
+    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
+    [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
+    [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
+    [InlineData("custom", null)]
+    public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
+    {
+        // Act
+        var description = BuiltInRoles.GetDescription(name);
+
+        // Assert
+        Assert.Equal(expected, description);
     }
 
     [Theory]
@@ -126,36 +139,21 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(PrincipalKind.Person)]
-    [InlineData(PrincipalKind.NonHuman)]
-    public void WhenTheRoleIsOperator_ThenItDoesNotExecuteAnOperationThatRewritesPageText(PrincipalKind kind)
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, true)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenARoleIsAskedForEdit_ThenOnlyAgentAndEverythingAllowIt(string roleName, bool expected)
     {
         // Arrange
         var subject = CreateSubject();
-        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject, kind);
+        var policy = Compile(roleName, subject.Subject);
 
         // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+        var canEdit = policy.IsAllowed(subject.TryGetProperty(nameof(TagTestSubject.Content))!, AuthorizationActions.Edit);
 
         // Assert
-        Assert.False(isAllowed);
-    }
-
-    [Theory]
-    [InlineData(BuiltInRoles.AgentName, PrincipalKind.NonHuman)]
-    [InlineData(BuiltInRoles.EverythingName, PrincipalKind.NonHuman)]
-    [InlineData(BuiltInRoles.EverythingName, PrincipalKind.Person)]
-    public void WhenTheRoleIsAgentOrEverything_ThenItExecutesAnOperationThatRewritesPageText(string roleName, PrincipalKind kind)
-    {
-        // Arrange
-        var subject = CreateSubject();
-        var policy = Compile(roleName, subject.Subject, kind);
-
-        // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
-
-        // Assert
-        Assert.True(isAllowed);
+        Assert.Equal(expected, canEdit);
     }
 
     [Fact]
@@ -172,26 +170,27 @@ public class BuiltInRolesTests
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
     }
 
-    [Theory]
-    [InlineData(PrincipalKind.Person)]
-    [InlineData(PrincipalKind.NonHuman)]
-    public void WhenACustomRoleIncludesOperatorAndAllowsPageText_ThenItExecutesAnOperationThatRewritesPageText(PrincipalKind kind)
+    [Fact]
+    public void WhenACustomRoleIncludesOperatorAndAllowsEdit_ThenItEditsButOperatorAloneDoesNot()
     {
         // Arrange
         var subject = CreateSubject();
-        var pageEditor = new AuthorizationRole
+        var docsEditor = new AuthorizationRole
         {
-            Name = "page-editor",
+            Name = "docs-editor",
             Includes = [BuiltInRoles.OperatorName],
-            Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+            Allow = [new PermissionRule { Paths = ["**/Content"], Actions = [AuthorizationActions.Edit] }]
         };
-        var policy = Compile(pageEditor.Name, subject.Subject, kind, pageEditor);
+        var compiler = new RoleCompiler([.. BuiltInRoles.All, docsEditor], RulePathProvider.Instance, subject.Subject);
+        var content = subject.TryGetProperty(nameof(TagTestSubject.Content))!;
 
         // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+        var docsEditorCanEdit = compiler.Compile([docsEditor.Name], PrincipalKind.NonHuman).Policy.IsAllowed(content, AuthorizationActions.Edit);
+        var operatorCanEdit = compiler.Compile([BuiltInRoles.OperatorName], PrincipalKind.NonHuman).Policy.IsAllowed(content, AuthorizationActions.Edit);
 
         // Assert
-        Assert.True(isAllowed);
+        Assert.True(docsEditorCanEdit);
+        Assert.False(operatorCanEdit);
     }
 
     [Fact]
@@ -231,14 +230,48 @@ public class BuiltInRolesTests
     public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
     {
         // Arrange
-        // The agent keeps the services it is given until a turn runs, so an agent that never starts needs none of them.
-        var subject = new LlmAgent(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, null!), NullLogger<LlmAgent>.Instance);
-        ((IInterceptorSubject)subject).Context.AddFallbackContext(TestContext.Create());
-        var agent = subject.TryGetRegisteredSubject()!;
+        var agent = new TestAgent(TestContext.Create()).TryGetRegisteredSubject()!;
         var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
 
         // Act & Assert
         AssertDeniesEveryAction(policy, agent);
+    }
+
+    [Fact]
+    public void WhenAPrincipalIsNoAgent_ThenTheSystemRulesLeaveItToTheRoles()
+    {
+        // Arrange
+        var principal = new TestPrincipal(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, principal.Subject);
+
+        // Act
+        var canReadStatus = policy.CanRead(principal.TryGetProperty(nameof(TestPrincipal.Status))!);
+        var canStop = policy.IsAllowed(principal.TryGetProperty("Stop")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(canReadStatus);
+        Assert.True(canStop);
+        Assert.True(policy.IsVisible(principal));
+    }
+
+    [Theory]
+    [InlineData(PrincipalKind.NonHuman, false)]
+    [InlineData(PrincipalKind.Person, true)]
+    public void WhenTheRoleIsEverything_ThenOnlyAPersonExecutesAnOperationThatRequiresAUserInterface(PrincipalKind kind, bool expected)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.EverythingName, subject.Subject, kind);
+        var pair = subject.TryGetProperty("Pair")!;
+        var start = subject.TryGetProperty("Start")!;
+
+        // Act
+        var canPair = policy.IsAllowed(pair, AuthorizationActions.Execute);
+        var canStart = policy.IsAllowed(start, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.Equal(expected, canPair);
+        Assert.True(canStart);
     }
 
     [Fact]
@@ -273,13 +306,10 @@ public class BuiltInRolesTests
     private static RegisteredSubject CreateSubject() =>
         new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
 
-    private static AuthorizationPolicy Compile(
-        string roleName, IInterceptorSubject root, PrincipalKind kind = PrincipalKind.NonHuman, params AuthorizationRole[] customRoles) =>
-        AuthorizationDefinition.Create(
-            [.. BuiltInRoles.All, .. customRoles],
-            SystemRules.For(kind),
-            AuthorizationActions.All,
-            new DefaultPathProvider('/'),
-            root,
-            new HomeBlazeMemberTagProvider()).Compile([roleName]);
+    private static AuthorizationPolicy Compile(string roleName, IInterceptorSubject root, PrincipalKind kind = PrincipalKind.NonHuman)
+    {
+        var result = new RoleCompiler(BuiltInRoles.All, RulePathProvider.Instance, root).Compile([roleName], kind);
+        Assert.Null(result.Error);
+        return result.Policy;
+    }
 }

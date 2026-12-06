@@ -1,14 +1,12 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -30,7 +28,7 @@ public class AuthorizationPersistenceTests
     public void WhenAnAuthorizationWithRolesIsSerializedAndLoaded_ThenNeitherTheJsonNorTheLoadedSubjectHoldsRoles()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var authorization = new Authorization(context);
         authorization.ReplaceRoles([CreateRole()]);
 
@@ -52,7 +50,7 @@ public class AuthorizationPersistenceTests
     public void WhenRolesAreInlinePaths_ThenARoleResolvesAtTheAuthorizationPathAndItsName()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var authorization = new Authorization(context);
         authorization.ReplaceRoles([CreateRole()]);
         var role = authorization.Roles["myrole"];
@@ -63,7 +61,7 @@ public class AuthorizationPersistenceTests
         var resolver = new SubjectPathResolver(context, () => root);
 
         // Act
-        var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical);
+        var resolved = resolver.ResolveSubject("/Authorization/myrole", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         var resolvedByRegistry = new DefaultPathProvider('/').TryGetSubjectFromPath(root.TryGetRegisteredSubject()!, "/Authorization/myrole");
         var path = resolver.GetPath(role, PathStyle.Canonical);
 
@@ -72,15 +70,6 @@ public class AuthorizationPersistenceTests
         Assert.Same(role, resolvedByRegistry?.Subject);
         Assert.Equal("/Authorization/myrole", path);
     }
-
-    private static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
 
     private static AuthorizationRole CreateRole() =>
         new()
@@ -92,7 +81,7 @@ public class AuthorizationPersistenceTests
                 new PermissionRule
                 {
                     Paths = ["Home/**/TurnOn", "Home/**/Brightness"],
-                    Types = ["ILight"],
+                    Types = ["Devices.ILight"],
                     Tags = ["state"],
                     Actions = [PermissionAction.Read, Execute]
                 }

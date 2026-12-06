@@ -365,7 +365,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         {
             services.AddSingleton(((IInterceptorSubject)room).Context);
             // Over room, as the graph has no RootManager to take the root from.
-            services.AddSingleton(_ => new AuthorizationService(((IInterceptorSubject)room).Context, McpAuthorization.PathProvider, () => room));
+            services.AddSingleton(_ => new AuthorizationService(((IInterceptorSubject)room).Context, () => room));
             if (access is not null)
             {
                 services.AddSingleton(access);

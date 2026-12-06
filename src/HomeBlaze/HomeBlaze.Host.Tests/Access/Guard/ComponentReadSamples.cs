@@ -139,7 +139,7 @@ internal static class ComponentReadSamples
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
-            if (Permissions.CanReadShown(Subject!, nameof(SampleSubject.Name)))
+            if (Permissions.CanRead(Subject!, nameof(SampleSubject.Name)))
             {
                 builder.AddContent(0, Subject!.Name);
             }

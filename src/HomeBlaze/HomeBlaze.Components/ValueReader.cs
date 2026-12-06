@@ -59,7 +59,7 @@ public static class ValueReader
         ITimeZoneDisplay? timeZone,
         IUserPermissions permissions)
     {
-        var binding = property is not null && permissions.CanReadShown(property) ? ValueBinding.FromProperty(property, permissions) : default;
+        var binding = property is not null && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
         return ReadCore(binding, valueMap, mapError: null, resolver, timeZone, permissions);
     }
 
@@ -85,7 +85,7 @@ public static class ValueReader
         IUserPermissions permissions)
     {
         var property = string.IsNullOrEmpty(propertyName) ? null : subject.TryGetRegisteredProperty(propertyName);
-        var binding = property is not null && property.IsDisplayable() && permissions.CanReadShown(property) ? ValueBinding.FromProperty(property, permissions) : default;
+        var binding = property is not null && property.IsDisplayable() && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
         return ReadCore(binding, valueMap, mapError: null, resolver, timeZone, permissions);
     }
 
@@ -237,7 +237,7 @@ public static class ValueReader
 
         try
         {
-            return resolver.ResolveShownProperty(path, widget, permissions);
+            return resolver.ResolveReadableProperty(path, widget, permissions);
         }
         catch
         {
@@ -253,7 +253,7 @@ public static class ValueReader
     {
         try
         {
-            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget);
+            return resolver.ResolveScopedSubjectUnchecked(path, PathStyle.Canonical, widget);
         }
         catch
         {
@@ -268,7 +268,7 @@ public static class ValueReader
     internal static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
     {
         var subject = ResolveSubjectThroughReadableProperty(resolver, widget, path, permissions);
-        return subject is not null && permissions.CanShow(subject) ? subject : null;
+        return subject is not null && permissions.IsVisible(subject) ? subject : null;
     }
 
     private static IInterceptorSubject? ResolveSubjectThroughReadableProperty(
@@ -282,7 +282,7 @@ public static class ValueReader
                 return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget, permissions);
             }
 
-            if (!permissions.CanReadShown(property))
+            if (!permissions.CanRead(property))
             {
                 return null;
             }

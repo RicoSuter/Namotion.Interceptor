@@ -31,7 +31,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.IsCharging))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property, UnrestrictedPermissions.Instance);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(property, binding.Property);
@@ -49,7 +49,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.Session))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property, UnrestrictedPermissions.Instance);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
         var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, session));
 
         // Assert
@@ -67,7 +67,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.Session))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property, UnrestrictedPermissions.Instance);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(binding.Subject);

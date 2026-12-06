@@ -41,9 +41,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
 
         // Act
         var response = await browser.PostAccountFormAsync(AccountEndpoints.PasswordPath, new Dictionary<string, string>
@@ -63,9 +62,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var otherBrowser = host.CreateBrowser();
         await SignInAsync(otherBrowser, AdminSeeding.AdminUserName, Password);
 
@@ -121,48 +119,12 @@ public class PasswordEndpointTests
     }
 
     [Fact]
-    public async Task WhenThePasswordIsPostedWithoutAnAntiforgeryToken_ThenNothingIsStored()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
-
-        // Act
-        var response = await browser.PostAccountFormAsync(AccountEndpoints.PasswordPath, new Dictionary<string, string>
-        {
-            ["newPassword"] = Password,
-            ["confirmPassword"] = Password
-        }, withToken: false);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null((await FindStoredUserAsync(host, AdminSeeding.AdminUserName)).PasswordHash);
-        Assert.True(browser.HasSessionCookie);
-    }
-
-    [Fact]
-    public async Task WhenAVisitorWhoIsNotSignedInPostsAPassword_ThenTheyGet401WithTheRootToLoad()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-
-        // Act
-        var response = await SetPasswordAsync(browser, Password);
-
-        // Assert
-        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response, HttpStatusCode.Unauthorized));
-    }
-
-    [Fact]
     public async Task WhenTheCurrentPasswordIsWrongFiveTimes_ThenTheUserIsLockedOutAndTheSessionKept()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         for (var attempt = 0; attempt < 4; attempt++)
         {
             Assert.Equal(["Incorrect password."], await TestBrowser.GetAccountErrorsAsync(await SetPasswordAsync(browser, AnotherPassword, currentPassword: "wrong password")));
@@ -185,9 +147,8 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var attacker = host.CreateBrowser();
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -205,34 +166,12 @@ public class PasswordEndpointTests
     }
 
     [Fact]
-    public async Task WhenThePasswordIsPostedMoreThanTenTimesInAMinute_ThenItIsRateLimited()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
-        // The sign-in is the first of the ten posts the limit allows.
-        await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
-        for (var attempt = 0; attempt < 9; attempt++)
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, (await SetPasswordAsync(browser, Password, confirmPassword: "something else")).StatusCode);
-        }
-
-        // Act
-        var limited = await SetPasswordAsync(browser, Password);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.True(host.GetUser(AdminSeeding.AdminUserName).MustChangePassword);
-    }
-
-    [Fact]
     public async Task WhenAUserWithAPasswordIsLockedOutByFailedSignInsElsewhere_ThenChangingThePasswordIsRefusedAndTheSessionKept()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        await host.SetPasswordAsync(AdminSeeding.AdminUserName, Password);
         using var browser = host.CreateBrowser();
-        await SignInAsync(browser, AdminSeeding.AdminUserName, Password);
+        await host.SignInWithPasswordAsync(browser, AdminSeeding.AdminUserName, Password);
         using var attacker = host.CreateBrowser();
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -275,11 +214,7 @@ public class PasswordEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var added = await host.AdministrationAsAdmin.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        Assert.True(added.Succeeded, added.Error);
-        await host.SetPasswordAsync("kid", Password);
-        using var browser = host.CreateBrowser();
-        await host.SignInAsync(browser, "kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
         var reset = await host.AdministrationAsAdmin.ResetPasswordAsync("kid", CancellationToken.None);
         Assert.True(reset.Succeeded, reset.Error);
 

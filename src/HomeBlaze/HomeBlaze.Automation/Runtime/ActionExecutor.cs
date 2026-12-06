@@ -43,7 +43,7 @@ internal sealed class ActionExecutor(
         {
             // Awaited also after the timeout, so that an operation that ignores its cancellation never overlaps a later
             // run; only a stop gives up on it, once it timed out, since no later run follows.
-            var services = new ActionServiceProvider(serviceProvider, new AutomationPermissions(operation.Permissions.Policy));
+            var services = new ActionServiceProvider(serviceProvider, operation.Permissions);
             await operation.Method.InvokeAsync(operation.Arguments, services, linked.Token).WaitAsync(abandon.Token);
             return ActionResult.Success(operation.Description);
         }
@@ -125,10 +125,10 @@ internal sealed class ActionExecutor(
         }
 
         // Refused before the roles are asked: what an automation never does, and a disabled operation.
-        var permissions = GetPermissions(scope);
+        var permissions = PrincipalPermissions.Create(authorizationService, scope.Roles, PrincipalKind.NonHuman);
         error = AutomationTargets.CheckOperationNever(path, method) ??
             (property.IsMethodEnabled() ? null : $"{path} is disabled") ??
-            AutomationTargets.GetDenial(path, property, permissions, isWrite: false);
+            AutomationTargets.GetDenial(path, property, new AuthorizationResult(permissions.Policy, permissions.Error), isWrite: false);
         if (error is not null)
         {
             return false;
@@ -175,7 +175,7 @@ internal sealed class ActionExecutor(
     private AuthorizationResult GetPermissions(ActionScope scope) => authorizationService.GetPolicy(scope.Roles);
 
     // The permissions the call was allowed with, which the operation gets as well.
-    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, AuthorizationResult Permissions);
+    private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, PrincipalPermissions Permissions);
 
     // The services of the automation, with its permissions in place of those of the application's scope.
     private sealed class ActionServiceProvider(IServiceProvider? inner, IUserPermissions permissions) : IServiceProvider

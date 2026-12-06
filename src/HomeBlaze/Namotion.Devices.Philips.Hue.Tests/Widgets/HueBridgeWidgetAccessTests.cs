@@ -29,7 +29,7 @@ public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
             ["shown"] = TestHelpers.CreateLightbulb("LCT001", isOn: true),
             ["hidden"] = TestHelpers.CreateLightbulb("LCT001", isOn: false)
         };
-        Permissions.CannotShow.Add(bridge.Lights["hidden"]);
+        Permissions.NotVisible.Add(bridge.Lights["hidden"]);
 
         // Act
         var rendered = Render<HueBridgeWidgetComponent>(parameters => parameters.Add(widget => widget.Subject, bridge));
@@ -73,7 +73,7 @@ public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
             ["shown"] = TestHelpers.CreateLightbulb("LCT001", isOn: true),
             ["hidden"] = TestHelpers.CreateLightbulb("LCT001", isOn: false)
         };
-        Permissions.CannotShow.Add(bridge.Lights["hidden"]);
+        Permissions.NotVisible.Add(bridge.Lights["hidden"]);
 
         // Act
         var rendered = Render<HueBridgeEditComponent>(parameters => parameters.Add(component => component.Subject, bridge));

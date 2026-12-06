@@ -1,5 +1,4 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -11,7 +10,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Blazor;
 
@@ -21,24 +19,21 @@ namespace HomeBlaze.Host.Tests.Access;
 /// A widget whose subject is not registered yet, as right after a replacement, renders once the subject is registered and
 /// shown to the viewer, as the application tracks the reads of every render.
 /// </summary>
-public sealed class WidgetRegistrationTests : BunitContext, IAsyncLifetime
+public sealed class WidgetRegistrationTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
     private PageTestGraph _graph = null!;
 
     public WidgetRegistrationTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddBlazorSubjectTracking(options => options.ThrottleMilliseconds = 0);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(Widget).Assembly)));
         Services.AddSingleton(TimeProvider.System);
     }
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _graph = await PageTestGraph.CreateAsync("Some text.");
         var rootManager = _graph.Services.GetRequiredService<RootManager>();
@@ -49,9 +44,6 @@ public sealed class WidgetRegistrationTests : BunitContext, IAsyncLifetime
         // After the last service: the tracking of the reads of a render asks whether the renderer is interactive.
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     [Fact]
     public void WhenTheSubjectOfAWidgetIsRegisteredAfterItRendered_ThenTheWidgetRenders()

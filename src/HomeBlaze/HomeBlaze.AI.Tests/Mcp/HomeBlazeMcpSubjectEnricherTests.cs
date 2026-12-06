@@ -338,7 +338,7 @@ public class HomeBlazeMcpSubjectEnricherTests
     {
         var role = new AuthorizationRole
         {
-            Name = "NoSecret",
+            Name = "no-secret",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + nameof(TestHolder.Secret)], Actions = [PermissionAction.Read] }]
         };

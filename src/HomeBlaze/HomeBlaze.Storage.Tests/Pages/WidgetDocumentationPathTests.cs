@@ -48,7 +48,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
 
         var pathsToNothing = expressions
             .SelectMany(expression => MarkdownExpressions.Parse(expression.Text, out _)!.Paths)
-            .Where(path => resolver.ResolveScopedProperty(path, PathStyle.Canonical, page) is null);
+            .Where(path => resolver.ResolveScopedProperty(path, PathStyle.Canonical, page, FixedPermissions.Unrestricted) is null);
 
         Assert.Empty(pathsToNothing);
     }
@@ -118,7 +118,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
             : ExpressionUse.WidgetText;
 
         // What the widget binds to 'subject' depends on the widget that applies the map, so that a case is not followed.
-        var boundSubject = subject is Card or ValueMapCase ? null : ValueBinding.FromPath(resolver, subject, GetPath(subject), UnrestrictedPermissions.Instance).Subject;
+        var boundSubject = subject is Card or ValueMapCase ? null : ValueBinding.FromPath(resolver, subject, GetPath(subject), FixedPermissions.Unrestricted).Subject;
 
         foreach (var expression in parsed.Expressions)
         {
@@ -139,13 +139,13 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
                         {
                             yield return $"{name}: the path '{path}' needs a subject, and the Path of the widget leads to none";
                         }
-                        else if (resolver.ResolveShownPropertyFrom(path["subject/".Length..], boundSubject, UnrestrictedPermissions.Instance) is null)
+                        else if (resolver.ResolveReadablePropertyFrom(path["subject/".Length..], boundSubject, FixedPermissions.Unrestricted) is null)
                         {
                             yield return $"{name}: the path '{path}' leads to no property of the subject of the Path";
                         }
                     }
                 }
-                else if (resolver.ResolveScopedProperty(path, PathStyle.Canonical, subject) is null)
+                else if (resolver.ResolveScopedProperty(path, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is null)
                 {
                     yield return $"{name}: the path '{path}' leads to no property";
                 }
@@ -185,9 +185,9 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
     // may also end at a subject, which the cases of the map read as 'subject'.
     private static bool LeadsToTarget(WidgetPath path, IInterceptorSubject subject, SubjectPathResolver resolver) =>
         path.SubjectType is null
-            ? resolver.ResolveScopedProperty(path.Text, PathStyle.Canonical, subject) is not null ||
-              (ValueWidgets.Contains(subject.GetType()) && HasMap(subject) && resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject) is not null)
-            : path.SubjectType.IsInstanceOfType(resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject));
+            ? resolver.ResolveScopedProperty(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is not null ||
+              (ValueWidgets.Contains(subject.GetType()) && HasMap(subject) && resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted) is not null)
+            : path.SubjectType.IsInstanceOfType(resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, subject, FixedPermissions.Unrestricted));
 
     private static bool HasMap(IInterceptorSubject subject) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty("Map")?.GetValue() is string { Length: > 0 };

@@ -8,20 +8,20 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public static class BuiltInRoles
 {
-    /// <summary>The name of <see cref="Reader"/>.</summary>
+    /// <summary>The name of the built-in role <see cref="Reader"/>; see <see cref="GetDescription"/>.</summary>
     public const string ReaderName = "reader";
 
-    /// <summary>The name of <see cref="Operator"/>.</summary>
+    /// <summary>The name of the built-in role <see cref="Operator"/>; see <see cref="GetDescription"/>.</summary>
     public const string OperatorName = "operator";
 
-    /// <summary>The name of <see cref="Agent"/>.</summary>
+    /// <summary>The name of the built-in role <see cref="Agent"/>; see <see cref="GetDescription"/>.</summary>
     public const string AgentName = "agent";
 
-    /// <summary>The name of <see cref="Everything"/>.</summary>
+    /// <summary>The name of the built-in role <see cref="Everything"/>; see <see cref="GetDescription"/>.</summary>
     public const string EverythingName = "everything";
 
     /// <summary>
-    /// Reads every member and its history and executes queries. Secrets stay unreadable through the system rules.
+    /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
     private static AuthorizationRole Reader { get; } = new()
     {
@@ -35,9 +35,7 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// Includes <see cref="Reader"/>, writes every member and executes operations, but not those that rewrite the text of
-    /// a page (<see cref="MemberTags.PageText"/>). Configuration, secrets and operations that require confirmation stay
-    /// blocked through the system rules.
+    /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
     private static AuthorizationRole Operator { get; } = new()
     {
@@ -51,18 +49,18 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// Includes <see cref="Operator"/> and executes the operations that rewrite the text of a page, which
-    /// <see cref="Operator"/> leaves out: the role of an agent that changes pages.
+    /// The built-in role <see cref="AgentName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
     private static AuthorizationRole Agent { get; } = new()
     {
         Name = AgentName,
         Includes = [OperatorName],
-        Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+        // Edit is asked only on the content of a page, so the rule needs no selector.
+        Allow = [new PermissionRule { Actions = [AuthorizationActions.Edit] }]
     };
 
     /// <summary>
-    /// Allows every action on every member; the system rules still apply.
+    /// The built-in role <see cref="EverythingName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
     private static AuthorizationRole Everything { get; } = new()
     {
@@ -78,8 +76,8 @@ public static class BuiltInRoles
     public static string? GetDescription(string name) => name switch
     {
         ReaderName => "Reads every member and its history and executes queries.",
-        OperatorName => $"Includes {ReaderName}, writes every member and executes operations, but not those that rewrite page text.",
-        AgentName => $"Includes {OperatorName} and executes the operations that rewrite page text.",
+        OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
+        AgentName => $"Includes {OperatorName} and edits pages: their text and their layout blocks.",
         EverythingName => "Allows every action on every member.",
         _ => null
     };

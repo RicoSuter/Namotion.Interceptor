@@ -103,14 +103,13 @@ public class AgentFindingsPermissionsTests
         var agent = AddAgent(graph, [BuiltInRoles.OperatorName]);
 
         // Act
-        var canActThrough = graph.Permissions.CanActThrough(agent.Roles);
-        var missing = graph.Permissions.GetRolesWithDenyRulesMissingFrom(agent.Roles);
+        var result = graph.Permissions.GetActThrough(agent.Roles);
         var canRead = graph.Permissions.CanRead(GetMember(agent, nameof(agent.LastAnalysis)));
 
         // Assert
-        Assert.True(graph.Permissions.HoldsAllRoles(agent.Roles)); // Kid includes Operator
-        Assert.False(canActThrough);
-        Assert.Equal([KidRole.Name], missing);
+        Assert.False(result.IsAllowed);
+        Assert.Empty(result.MissingRoles); // Kid includes Operator
+        Assert.Equal([KidRole.Name], result.MissingRolesWithDenyRules);
         Assert.False(canRead);
     }
 
@@ -122,13 +121,12 @@ public class AgentFindingsPermissionsTests
         var agent = AddAgent(graph, [KidRole.Name]);
 
         // Act
-        var canActThrough = graph.Permissions.CanActThrough(agent.Roles);
-        var missing = graph.Permissions.GetRolesWithDenyRulesMissingFrom(agent.Roles);
+        var result = graph.Permissions.GetActThrough(agent.Roles);
         var canRead = graph.Permissions.CanRead(GetMember(agent, nameof(agent.LastAnalysis)));
 
         // Assert
-        Assert.True(canActThrough);
-        Assert.Empty(missing);
+        Assert.True(result.IsAllowed);
+        Assert.Empty(result.MissingRolesWithDenyRules);
         Assert.True(canRead);
     }
 
@@ -139,9 +137,9 @@ public class AgentFindingsPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName, KidRole.Name], customRoles: [KidRole]);
 
         // Act & Assert
-        Assert.False(graph.Permissions.CanActThrough([BuiltInRoles.OperatorName]));
-        Assert.True(graph.Permissions.CanActThrough([KidRole.Name]));
-        Assert.True(graph.Permissions.CanActThrough([])); // an agent without roles may do nothing
+        Assert.False(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).IsAllowed);
+        Assert.True(graph.Permissions.GetActThrough([KidRole.Name]).IsAllowed);
+        Assert.True(graph.Permissions.GetActThrough([]).IsAllowed); // an agent without roles may do nothing
     }
 
     [Fact]
@@ -157,12 +155,12 @@ public class AgentFindingsPermissionsTests
             roles: [BuiltInRoles.EverythingName, noAdministrationRole.Name], customRoles: [noAdministrationRole]);
 
         // Act
-        var canActThroughNoRoles = graph.Permissions.CanActThrough([]);
-        var holdsKid = graph.Permissions.HoldsAllRoles([KidRole.Name]);
+        var canActThroughNoRoles = graph.Permissions.GetActThrough([]).IsAllowed;
+        var missingKid = graph.Permissions.GetActThrough([KidRole.Name]).MissingRoles;
 
         // Assert
         Assert.False(canActThroughNoRoles);
-        Assert.False(holdsKid);
+        Assert.Equal([KidRole.Name], missingKid);
     }
 
     [Fact]
@@ -172,11 +170,11 @@ public class AgentFindingsPermissionsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanActThrough([BuiltInRoles.ReaderName]));
-        Assert.True(graph.Permissions.CanActThrough([BuiltInRoles.OperatorName]));
-        Assert.False(graph.Permissions.CanActThrough([BuiltInRoles.EverythingName]));
-        Assert.False(graph.Permissions.CanActThrough([]));
-        Assert.Empty(graph.Permissions.GetRolesWithDenyRulesMissingFrom([BuiltInRoles.ReaderName]));
+        Assert.True(graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).IsAllowed);
+        Assert.True(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).IsAllowed);
+        Assert.False(graph.Permissions.GetActThrough([BuiltInRoles.EverythingName]).IsAllowed);
+        Assert.False(graph.Permissions.GetActThrough([]).IsAllowed);
+        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRolesWithDenyRules);
     }
 
     [Fact]
@@ -209,9 +207,9 @@ public class AgentFindingsPermissionsTests
         var canReadWithOperator = graph.Permissions.CanRead(lastAnalysis);
         agent.Roles = [KidRole.Name];
         var canReadWithKid = graph.Permissions.CanRead(lastAnalysis);
-        var canActThroughKid = graph.Permissions.CanActThrough(roles);
+        var canActThroughKid = graph.Permissions.GetActThrough(roles).IsAllowed;
         roles[0] = BuiltInRoles.OperatorName;
-        var canActThroughOperator = graph.Permissions.CanActThrough(roles);
+        var canActThroughOperator = graph.Permissions.GetActThrough(roles).IsAllowed;
 
         // Assert
         Assert.False(canReadWithOperator);
@@ -258,7 +256,7 @@ public class AgentFindingsPermissionsTests
         Assert.All(findings, name => Assert.True(scoped.IsRoleScoped(name), name));
     }
 
-    private static LlmAgent AddAgent(PermissionsTestGraph graph, List<string> roles)
+    private static LlmAgent AddAgent(PermissionsTestGraph graph, string[] roles)
     {
         // The agent keeps the services it is given until a turn runs, so an agent that never starts needs none of them.
         var agent = new LlmAgent(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, null!), NullLogger<LlmAgent>.Instance);

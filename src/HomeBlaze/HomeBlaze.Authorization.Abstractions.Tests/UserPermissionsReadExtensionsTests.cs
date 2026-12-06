@@ -317,22 +317,9 @@ public class UserPermissionsReadExtensionsTests
 
         public HashSet<IInterceptorSubject> HiddenSubjects { get; } = [];
 
-        public event Action? Changed
-        {
-            add
-            {
-                // The answers of a test never change.
-            }
+        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && IsVisible(member.Parent);
 
-            remove
-            {
-                // Nothing was subscribed.
-            }
-        }
-
-        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name);
-
-        public bool CanShow(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
+        public bool IsVisible(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
@@ -340,15 +327,13 @@ public class UserPermissionsReadExtensionsTests
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
+        public bool CanEdit(RegisteredSubjectProperty member) => false;
+
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => false;
 
-        public bool HoldsAllRoles(IReadOnlyCollection<string> roles) => false;
-
-        public bool CanActThrough(IReadOnlyCollection<string> roles) => false;
-
-        public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles) => [];
+        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
     }
 }
 

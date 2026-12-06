@@ -43,13 +43,13 @@
         // Once per dialog, as the search walks the whole tree.
         var matches = MetadataSearch.Search(
             root, Permissions.CanRead, tag: Tag, isExcluded: static subject => !subject.IsBrowsable(),
-            isPathMemberIncluded: Permissions.CanReadShown);
+            isPathMemberIncluded: Permissions.CanRead);
         foreach (var match in matches)
         {
             // A subject detached since the search, a subject the viewer may not see, and a property that the browser does
             // not show or the viewer may not read, are not listed.
             var subject = MetadataSearch.ResolvePath(root, match.Path);
-            if (subject is null || !Permissions.CanShow(subject) ||
+            if (subject is null || !Permissions.IsVisible(subject) ||
                 match.Property is not null && !IsListedProperty(subject.TryGetRegisteredSubject()?.TryGetProperty(match.Property)))
                 continue;
 

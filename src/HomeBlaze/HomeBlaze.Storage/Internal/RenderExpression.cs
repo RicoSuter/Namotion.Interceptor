@@ -73,7 +73,7 @@ public partial class RenderExpression : ITitleProvider
             return null;
         }
 
-        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null, UnrestrictedPermissions.Instance);
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null, FixedPermissions.Unrestricted);
         return _expression.EvaluateWithoutPipes(ref context).Value;
     }
 }

@@ -1,5 +1,5 @@
 using Bunit;
-using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
@@ -13,7 +13,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -22,36 +21,28 @@ namespace HomeBlaze.Storage.Blazor.Tests;
 
 /// <summary>
 /// The structure editor of a page and the editors of Markdown and JSON files change a file only when the viewer may
-/// administer its content, also when the method is called with its control hidden.
+/// administer its content, also when the method is called with its control hidden. The editor of a page that the viewer
+/// may only edit saves through Replace Content.
 /// </summary>
-public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
+public sealed class PageEditGateTests : WidgetAccessTestBase
 {
-    private const string Refusal = "Your roles do not allow this change.";
     private const string MarkdownEditorModule = "./_content/HomeBlaze.Storage.Blazor/Files/MarkdownSourceEditor.razor.js";
 
-    private readonly TestUserPermissions _permissions = new();
     private readonly Mock<IDialogService> _dialogService = new(MockBehavior.Strict);
     private readonly List<string> _snackbarMessages = [];
 
     public PageEditGateTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
     }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     [Fact]
     public async Task WhenTheViewerMayNotAdministerTheContentOfThePage_ThenTheStructureEditorOffersNothingAndChangesNothing()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        _permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
         var editor = CreateStructureEditor(graph.Page);
         var content = graph.Page.Content;
 
@@ -69,7 +60,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
         Assert.False(canInsert);
         Assert.Equal(content, graph.Page.Content);
         Assert.Equal(content, await graph.ReadTextAsync("page.md"));
-        Assert.Equal(3, _snackbarMessages.Count(message => message == Refusal));
+        Assert.Equal(3, _snackbarMessages.Count(message => message == AccessDeniedTexts.Administer));
         _dialogService.VerifyNoOtherCalls();
     }
 
@@ -78,7 +69,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        _permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Children)));
+        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Children)));
         var editor = CreateStructureEditor(graph.Page);
         var content = graph.Page.Content;
 
@@ -87,7 +78,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Equal(content, graph.Page.Content);
-        Assert.Contains(Refusal, _snackbarMessages);
+        Assert.Contains(AccessDeniedTexts.Administer, _snackbarMessages);
         _dialogService.VerifyNoOtherCalls();
     }
 
@@ -106,24 +97,86 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.True(actions.CanDelete);
         Assert.NotEqual(content, graph.Page.Content);
-        Assert.DoesNotContain(Refusal, _snackbarMessages);
+        Assert.DoesNotContain(AccessDeniedTexts.Administer, _snackbarMessages);
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNotAdministerTheContentOfAMarkdownFile_ThenSavingItsEditorWritesNothing()
+    public async Task WhenTheViewerMayNeitherEditNorAdministerTheContentOfAMarkdownFile_ThenSavingItsEditorWritesNothing()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        _permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotEdit.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
         var content = await graph.ReadTextAsync("page.md");
         var (page, editor) = RenderMarkdownEditor(graph, "Changed text.");
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(Refusal, exception.Message);
+        Assert.Equal(AccessDeniedTexts.Administer, exception.Message);
         Assert.Equal(content, await graph.ReadTextAsync("page.md"));
         Assert.Empty(page.FindAll("[data-testid='create-subject-button']"));
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayOnlyEditAPage_ThenSavingItsEditorWritesTheTextThroughReplaceContentAndOffersNoBlockActions()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var textPage = await graph.AddPageAsync("text.md", "Some text.");
+        Permissions.CannotAdminister.Add(GetMember(textPage, nameof(MarkdownFile.Content)));
+        var (page, editor) = RenderMarkdownEditor(graph, "Changed text.", textPage);
+
+        // Act
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Changed text.", await graph.ReadTextAsync("text.md"));
+        Assert.False(editor.Instance.IsDirty);
+        Assert.Empty(page.FindAll("[data-testid='create-subject-button']"));
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayOnlyEditAPageWithASecret_ThenItsEditorShowsTheSecretHiddenAndASaveKeepsIt()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var secretPage = await graph.AddPageAsync("secret.md", $"""
+            :: {typeof(TestSecretDevice).FullName}#gateway Password=s3cr3t
+            ::
+
+            Some text.
+            """);
+        Permissions.CannotAdminister.Add(GetMember(secretPage, nameof(MarkdownFile.Content)));
+        var file = await graph.ReadTextAsync("secret.md");
+        var shownText = secretPage.ReadRawContent()!.Replace("Some text.", "Changed text.");
+        var (page, editor) = RenderMarkdownEditor(graph, shownText, secretPage);
+        var loadedText = page.Find("textarea").GetAttribute("value");
+
+        // Act
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Contains("***", loadedText);
+        Assert.DoesNotContain("s3cr3t", loadedText);
+        Assert.Equal(file.Replace("Some text.", "Changed text."), await graph.ReadTextAsync("secret.md"));
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayOnlyEditAPageAndChangesABlockThatIsNoLayoutBlock_ThenTheSaveIsRefusedAndNothingIsWritten()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        var content = await graph.ReadTextAsync("page.md");
+
+        // The text without the block of the door.
+        var (_, editor) = RenderMarkdownEditor(graph, "Some text.");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
+        Assert.Equal(content, await graph.ReadTextAsync("page.md"));
     }
 
     [Fact]
@@ -147,13 +200,13 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var file = await graph.AddJsonFileAsync("data.json", "{}");
-        _permissions.CannotAdminister.Add(GetMember(graph.Storage, nameof(FluentStorageContainer.Children)));
+        Permissions.CannotAdminister.Add(GetMember(graph.Storage, nameof(FluentStorageContainer.Children)));
         var component = RenderJsonEditor(file, "{ \"changed\": true }");
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
-        Assert.Equal(Refusal, exception.Message);
+        Assert.Equal(AccessDeniedTexts.Administer, exception.Message);
         Assert.Equal("{}", await graph.ReadTextAsync("data.json"));
     }
 
@@ -191,12 +244,12 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
             snackbar.Object,
             new SubjectFactory(services, new ConfigurableSubjectSerializer(new TypeProvider(), services)),
             NullLogger.Instance,
-            _permissions,
+            Permissions,
             () => false);
     }
 
     private (IRenderedComponent<IComponent> Page, IRenderedComponent<MarkdownFileEditComponent> Editor) RenderMarkdownEditor(
-        PageTestGraph graph, string shownText)
+        PageTestGraph graph, string shownText, MarkdownFile? file = null)
     {
         // The editor shows its text in a text area, as on a touch device, whose text the script gives.
         var module = JSInterop.SetupModule(MarkdownEditorModule);
@@ -212,7 +265,7 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
             builder.AddAttribute(1, nameof(SectionOutlet.SectionName), "EditActions");
             builder.CloseComponent();
             builder.OpenComponent<MarkdownFileEditComponent>(2);
-            builder.AddAttribute(3, nameof(MarkdownFileEditComponent.Subject), graph.Page);
+            builder.AddAttribute(3, nameof(MarkdownFileEditComponent.Subject), file ?? graph.Page);
             builder.CloseComponent();
         });
         page.WaitForAssertion(() => Assert.NotNull(page.Find("textarea")));

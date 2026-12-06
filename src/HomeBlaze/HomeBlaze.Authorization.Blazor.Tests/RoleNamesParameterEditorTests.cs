@@ -158,6 +158,20 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void WhenTheValueNamesARoleThePersonDoesNotHold_ThenTheEditorNamesIt()
+    {
+        // Arrange
+        _permissions.HeldRoles.Clear();
+        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+
+        // Act
+        var editor = RenderEditor(new[] { BuiltInRoles.ReaderName, "kitchen" });
+
+        // Assert
+        Assert.Contains("You can assign only roles you hold. Not held: kitchen.", editor.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenTheSelectedRolesIncludeTheRolesWithDenyRulesOfThePerson_ThenTheEditorNamesNone()
     {
         // Arrange

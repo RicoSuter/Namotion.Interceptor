@@ -5,7 +5,6 @@ using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
 
@@ -25,10 +24,17 @@ public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime
     /// <summary>Gets the permissions of the viewer, which a test changes before it renders.</summary>
     protected TestUserPermissions Permissions { get; } = new();
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public virtual Task InitializeAsync() => Task.CompletedTask;
 
     // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await DisposeAsync();
+        await DisposeFixturesAsync();
+    }
+
+    /// <summary>Disposes what the test created, after the bUnit services are disposed.</summary>
+    protected virtual ValueTask DisposeFixturesAsync() => ValueTask.CompletedTask;
 
     /// <summary>Registers the subject, so that its members can be checked for the viewer.</summary>
     protected static TSubject Attach<TSubject>(TSubject subject)

@@ -122,7 +122,14 @@ else
 
     private MarkdownFile? File => Subject as MarkdownFile;
 
-    private bool CanChangeFile => File is { } file && Permissions.CanAdministerFileContent(file);
+    // Set when the file is read. A viewer who may edit the page but not administer its content is shown the text as
+    // ReadRawContent gives it, with its secret values hidden, which is saved through ReplaceContentAsync. The mode is kept,
+    // because a raw write of that text would store the hidden values as "***".
+    private bool _savesThroughReplaceContent;
+
+    private bool CanChangeFile => !_savesThroughReplaceContent && File is { } file && Permissions.CanAdministerFileContent(file);
+
+    private bool CanEditText => _savesThroughReplaceContent && File is { } file && Permissions.CanEditPageText(file);
 
     private RegisteredSubjectProperty? ContentMember => File is { } file ? EditPermissions.TryGetContentMember(file) : null;
 
@@ -340,17 +347,35 @@ else
     // after it, so that the regions carry the subjects of the reloaded page.
     private async Task WriteShownTextAsync(string content)
     {
-        if (!CanChangeFile)
+        if (await TryWriteAsync(content, CancellationToken.None) is not { } written)
         {
             Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
             return;
         }
 
-        var written = await File!.WriteAsync(content, CancellationToken.None);
         _originalContent = written;
         await TryShowWrittenTextAsync(content, written);
         await _sourceEditor!.RefreshDecorationsAsync();
         ReportIsDirty();
+    }
+
+    // Writes the text in the mode of the editor and returns the text that was saved, as the editor shows it, or null when
+    // the viewer may no longer change the file in that mode. Replace Content stores the view it was given, with the hidden
+    // secret values restored, so that view is what is saved.
+    private async Task<string?> TryWriteAsync(string content, CancellationToken cancellationToken)
+    {
+        if (CanChangeFile)
+        {
+            return await File!.WriteAsync(content, cancellationToken);
+        }
+
+        if (!CanEditText)
+        {
+            return null;
+        }
+
+        await File!.ReplaceContentAsync(content, Permissions, cancellationToken);
+        return content;
     }
 
     // The write stores plaintext secrets and writes references instead, which the editor then shows, so that its next save
@@ -451,34 +476,52 @@ else
     {
         if (File != null)
         {
-            await using var stream = await File.ReadAsync(CancellationToken.None);
-            using var reader = new StreamReader(stream);
-            _originalContent = await reader.ReadToEndAsync();
+            _savesThroughReplaceContent = !Permissions.CanAdministerFileContent(File) && Permissions.CanEditPageText(File);
+            if (_savesThroughReplaceContent)
+            {
+                // Null while the page was not read yet. An empty editor would remove the text of the page with its next
+                // save, so the editor stays loading.
+                if (File.ReadRawContent() is not { } rawContent)
+                {
+                    return;
+                }
+
+                _originalContent = rawContent;
+            }
+            else
+            {
+                await using var stream = await File.ReadAsync(CancellationToken.None);
+                using var reader = new StreamReader(stream);
+                _originalContent = await reader.ReadToEndAsync();
+            }
+
             SetCurrentContent(_originalContent);
             _isLoaded = true;
         }
     }
 
-    /// <summary>Writes the text of the editor into the file.</summary>
+    /// <summary>
+    /// Writes the text of the editor into the file, or, for a viewer who may only edit the page, replaces its content
+    /// through <see cref="MarkdownFile.ReplaceContentAsync"/>.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The viewer may not change the file, which the host shows; nothing is written.</exception>
+    /// <exception cref="ArgumentException">Replace Content refused the text, such as a change of a block other than a
+    /// layout block, which the host shows; nothing is written.</exception>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (File == null)
             return;
 
-        if (!CanChangeFile)
+        if (!CanChangeFile && !CanEditText)
             throw new InvalidOperationException(AccessDeniedTexts.Administer);
 
         if (_sourceEditor == null || await _sourceEditor.GetTextAsync() is not { } content)
             return;
 
-        // The roles may have changed while the text was read.
-        if (!CanChangeFile)
-            throw new InvalidOperationException(AccessDeniedTexts.Administer);
-
         var contentChangeCount = _contentChangeCount;
 
-        var written = await File.WriteAsync(content, cancellationToken);
+        // The roles may have changed while the text was read.
+        var written = await TryWriteAsync(content, cancellationToken) ?? throw new InvalidOperationException(AccessDeniedTexts.Administer);
 
         _originalContent = written;
 

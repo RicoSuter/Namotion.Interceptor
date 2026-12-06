@@ -52,7 +52,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, "https://example.com/pump.pdf", null), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, "https://example.com/pump.pdf", null), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(new ResolvedMetadataLink("https://example.com/pump.pdf", "https://example.com/pump.pdf", IsExternal: true), link);
@@ -65,7 +65,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, "mailto:service@example.com", null), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, "mailto:service@example.com", null), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(new ResolvedMetadataLink("mailto:service@example.com", "mailto:service@example.com", IsExternal: false), link);
@@ -78,7 +78,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink("Manual", "javascript:alert(1)", null), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink("Manual", "javascript:alert(1)", null), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.True(link.IsBroken);
@@ -93,7 +93,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink("Read me", null, "/Readme.md"), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink("Read me", null, "/Readme.md"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(new ResolvedMetadataLink("Read me", "pages/Readme.md", IsExternal: false), link);
@@ -106,7 +106,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, null, "/Devices"), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, null, "/Devices"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("/browser/Devices", link.Href);
@@ -120,7 +120,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, null, "/Devices/Name"), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, null, "/Devices/Name"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(new ResolvedMetadataLink($"{nameof(MetadataLinkTestFolder)} Name", "/browser/Devices?property=Name", IsExternal: false), link);
@@ -133,7 +133,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink("Name", null, "/Name"), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink("Name", null, "/Name"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("/browser?property=Name", link.Href);
@@ -146,7 +146,7 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver();
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, null, "/Gone/Away"), UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, null, "/Gone/Away"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.True(link.IsBroken);
@@ -158,7 +158,7 @@ public class MetadataLinkResolverTests
     {
         // Arrange
         var resolver = CreateResolver(out var root);
-        var viewer = new TestUserPermissions { CannotShow = { root.Children["Devices"] } };
+        var viewer = new TestUserPermissions { NotVisible = { root.Children["Devices"] } };
 
         // Act
         var hidden = resolver.Resolve(new MetadataLink(null, null, "/Devices"), viewer);
@@ -200,7 +200,7 @@ public class MetadataLinkResolverTests
         var throughPeople = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), viewer);
 
         // Assert
-        Assert.False(resolver.Resolve(new MetadataLink(null, null, "/Owner"), UnrestrictedPermissions.Instance).IsBroken);
+        Assert.False(resolver.Resolve(new MetadataLink(null, null, "/Owner"), FixedPermissions.Unrestricted).IsBroken);
         Assert.Equal(new ResolvedMetadataLink("/Owner", null, IsExternal: false), throughOwner);
         Assert.Equal(new ResolvedMetadataLink("/Owner/Name", null, IsExternal: false), propertyThroughOwner);
         Assert.False(throughPeople.IsBroken);
@@ -214,7 +214,7 @@ public class MetadataLinkResolverTests
         var viewer = new TestUserPermissions { CannotRead = { GetMember(root, nameof(MetadataLinkTestFolder.Owner)) } };
 
         // Act
-        var unrestricted = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), UnrestrictedPermissions.Instance);
+        var unrestricted = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), FixedPermissions.Unrestricted);
         var forViewer = resolver.Resolve(new MetadataLink(null, null, "/People/Alice"), viewer);
 
         // Assert
@@ -235,8 +235,8 @@ public class MetadataLinkResolverTests
         var resolver = CreateResolver(out var root);
 
         // Act
-        var link = resolver.Resolve(new MetadataLink(null, null, path), UnrestrictedPermissions.Instance);
-        var propertyLink = resolver.Resolve(root.Children["Devices"], path.Split('/')[^1], UnrestrictedPermissions.Instance);
+        var link = resolver.Resolve(new MetadataLink(null, null, path), FixedPermissions.Unrestricted);
+        var propertyLink = resolver.Resolve(root.Children["Devices"], path.Split('/')[^1], FixedPermissions.Unrestricted);
 
         // Assert
         Assert.True(link.IsBroken);

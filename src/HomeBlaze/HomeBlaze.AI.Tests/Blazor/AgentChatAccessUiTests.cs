@@ -3,26 +3,21 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.JSInterop;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
-using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
 
-public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
+public sealed class AgentChatAccessUiTests : WidgetAccessTestBase
 {
-    private readonly TestUserPermissions _permissions = new();
     private readonly LlmAgent _agent;
 
     public AgentChatAccessUiTests()
@@ -31,20 +26,13 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
         _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
 
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
     }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     [Fact]
     public void WhenThePersonLacksAnAgentRole_ThenTheChatInputIsReplacedByTheReason()
     {
         // Arrange
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+        Permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
 
         // Act
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
@@ -59,7 +47,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     public void WhenThePersonHoldsTheAgentRoles_ThenTheChatInputIsShown()
     {
         // Arrange
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
 
         // Act
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
@@ -73,12 +61,12 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     public void WhenTheRolesOfThePersonChange_ThenTheChatInputFollows()
     {
         // Arrange
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
 
         // Act
-        _permissions.HeldRoles.Clear();
-        _permissions.RaiseChanged();
+        Permissions.HeldRoles.Clear();
+        Permissions.RaiseChanged();
 
         // Assert
         tab.WaitForAssertion(() => Assert.Empty(tab.FindAll("textarea")));
@@ -90,23 +78,23 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
-        Assert.Equal(1, _permissions.ChangedSubscriberCount);
+        Assert.Equal(1, Permissions.ChangedSubscriberCount);
 
         // Act
         await DisposeComponentsAsync();
 
         // Assert
-        Assert.Equal(0, _permissions.ChangedSubscriberCount);
+        Assert.Equal(0, Permissions.ChangedSubscriberCount);
     }
 
     [Fact]
     public void WhenSendIsClickedAfterTheRolesWereLostWithoutANotification_ThenNoTurnStarts()
     {
         // Arrange
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
         tab.Find("textarea").Input("hello");
-        _permissions.HeldRoles.Clear();
+        Permissions.HeldRoles.Clear();
 
         // Act
         tab.Find("[data-testid='agent-chat-send']").Click();
@@ -122,7 +110,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+        Permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
 
         // Act
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
@@ -137,13 +125,13 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
         var agent = CreateAgentWithOperations();
         var dialogs = Render<MudDialogProvider>();
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, agent));
         var button = page.Find("[data-testid='agent-new-conversation']");
         Assert.False(button.HasAttribute("disabled"));
-        _permissions.HeldRoles.Clear();
+        Permissions.HeldRoles.Clear();
 
         // Act
         button.Click();
@@ -158,7 +146,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         await using var test = await SeedAsync();
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+        Permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
 
         // Act
@@ -184,7 +172,7 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         await using var test = await SeedAsync();
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
 
         // Act
@@ -214,8 +202,8 @@ public sealed class AgentChatAccessUiTests : BunitContext, IAsyncLifetime
         var attachCallsWhileRefused = module.Invocations["attachEnterToSend"].Count;
 
         // Act
-        _permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
-        _permissions.RaiseChanged();
+        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
+        Permissions.RaiseChanged();
         tab.WaitForAssertion(() => Assert.NotEmpty(tab.FindAll("textarea")));
 
         // Assert

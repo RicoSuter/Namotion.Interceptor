@@ -96,35 +96,22 @@ internal static class SessionValidation
             return true;
         }
 
-        var (userStore, userId, securityStamp) = GetSession(context.HttpContext, principal);
-        if (userId is null)
-        {
-            return false;
-        }
-
-        if (userStore.IsSessionAllowed(userId, securityStamp))
+        var userStore = context.HttpContext.RequestServices.GetRequiredService<UserStore>();
+        if (UserIdentity.IsSessionAllowed(principal, userStore))
         {
             return true;
         }
 
-        _ = userStore.RequestStampReload(userId, securityStamp);
+        if (principal.FindFirstValue(HomeBlazeClaimTypes.UserId) is { } userId)
+        {
+            _ = userStore.RequestStampReload(userId, principal.FindFirstValue(HomeBlazeClaimTypes.SecurityStamp));
+        }
+
         return false;
     }
 
-    private static bool IsAllowedByStore(HttpContext context, ClaimsPrincipal principal)
-    {
-        var (userStore, userId, securityStamp) = GetSession(context, principal);
-        return userId is not null && userStore.IsSessionAllowed(userId, securityStamp);
-    }
-
-    private static (UserStore UserStore, string? UserId, string? SecurityStamp) GetSession(HttpContext context, ClaimsPrincipal principal)
-    {
-        var services = context.RequestServices;
-        var claimTypes = services.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity;
-        return (services.GetRequiredService<UserStore>(),
-            principal.FindFirstValue(claimTypes.UserIdClaimType),
-            principal.FindFirstValue(claimTypes.SecurityStampClaimType));
-    }
+    private static bool IsAllowedByStore(HttpContext context, ClaimsPrincipal principal) =>
+        UserIdentity.IsSessionAllowed(principal, context.RequestServices.GetRequiredService<UserStore>());
 
     // The cookie handler writes a renewed cookie only as the response starts, which can be after a password change that a
     // request accepted before it did not see; its cookie with the old stamp would then replace the new cookie in the browser.

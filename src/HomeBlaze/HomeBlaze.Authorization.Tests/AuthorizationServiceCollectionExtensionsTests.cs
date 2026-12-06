@@ -1,7 +1,6 @@
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -18,8 +17,8 @@ public class AuthorizationServiceCollectionExtensionsTests
         services.AddSingleton(CreateRootManager(context));
 
         // Act
-        services.AddHomeBlazeAuthorization(new DefaultPathProvider('/'));
-        services.AddHomeBlazeAuthorization(new DefaultPathProvider('/'));
+        services.AddHomeBlazeAuthorization();
+        services.AddHomeBlazeAuthorization();
         using var serviceProvider = services.BuildServiceProvider();
         var service = serviceProvider.GetRequiredService<AuthorizationService>();
 

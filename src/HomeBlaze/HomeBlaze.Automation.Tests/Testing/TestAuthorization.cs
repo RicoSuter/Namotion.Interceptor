@@ -1,6 +1,5 @@
 using HomeBlaze.Authorization;
 using Namotion.Interceptor.Authorization;
-using Namotion.Interceptor.Registry.Paths;
 
 namespace HomeBlaze.Automation.Tests.Testing;
 
@@ -16,13 +15,10 @@ internal static class TestAuthorization
     /// <summary>The roles of HomeBlaze over an empty graph, for automations outside a graph or with built-in roles only.</summary>
     public static AuthorizationService Shared { get; } = CreateService(new TestGraph());
 
-    /// <summary>
-    /// The roles of HomeBlaze over the graph, with paths separated by <c>/</c>, and the custom roles when given; the provider
-    /// of the tools of agents is internal to another project.
-    /// </summary>
+    /// <summary>The roles of HomeBlaze over the graph, and the custom roles when given.</summary>
     public static AuthorizationService CreateService(TestGraph graph, params AuthorizationRole[] roles)
     {
-        var service = new AuthorizationService(graph.Context, new DefaultPathProvider('/'), () => graph.Root);
+        var service = new AuthorizationService(graph.Context, () => graph.Root);
         if (roles.Length > 0)
         {
             AddRoles(graph, roles);

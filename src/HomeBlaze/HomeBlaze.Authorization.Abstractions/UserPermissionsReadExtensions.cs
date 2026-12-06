@@ -7,8 +7,8 @@ namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
 /// Reads a property of a subject for a user: the getter runs only when the user is shown the property, see
-/// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
-/// is the value is also checked with <see cref="UserPermissionsExtensions.CanShow(IUserPermissions, IInterceptorSubject)"/>.
+/// <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
+/// is the value is also checked with <see cref="UserPermissionsExtensions.IsVisible(IUserPermissions, IInterceptorSubject)"/>.
 /// </summary>
 /// <remarks>
 /// The getter is a lambda that reads one property of its parameter, such as <c>static device => device.Title</c>. The
@@ -72,10 +72,10 @@ public static class UserPermissionsReadExtensions
                 nameof(getter));
         }
 
-        if (CanReadShown(permissions, subject, getterText))
+        if (CanRead(permissions, subject, getterText))
         {
             var candidate = getter(subject);
-            if (candidate is not IInterceptorSubject child || permissions.CanShow(child))
+            if (candidate is not IInterceptorSubject child || permissions.IsVisible(child))
             {
                 value = candidate;
                 return true;
@@ -148,13 +148,13 @@ public static class UserPermissionsReadExtensions
         where TSubject : class
         where TChild : class
     {
-        if (!CanReadShown(permissions, subject, getterText))
+        if (!CanRead(permissions, subject, getterText))
         {
             subjects = [];
             return false;
         }
 
-        subjects = getter(subject) is { } children ? FilterShown(permissions, children) : [];
+        subjects = getter(subject) is { } children ? FilterVisible(permissions, children) : [];
         return true;
     }
 
@@ -180,46 +180,46 @@ public static class UserPermissionsReadExtensions
         where TSubject : class
         where TChild : class
     {
-        if (!CanReadShown(permissions, subject, getterText))
+        if (!CanRead(permissions, subject, getterText))
         {
             subjects = [];
             return false;
         }
 
-        subjects = getter(subject) is { } children ? FilterShownValues(permissions, children) : [];
+        subjects = getter(subject) is { } children ? FilterVisibleValues(permissions, children) : [];
         return true;
     }
 
-    private static bool CanReadShown<TSubject>(IUserPermissions permissions, [NotNullWhen(true)] TSubject? subject, string getterText)
+    private static bool CanRead<TSubject>(IUserPermissions permissions, [NotNullWhen(true)] TSubject? subject, string getterText)
         where TSubject : class
     {
         var propertyName = GetPropertyName(getterText);
         return subject switch
         {
             null => false,
-            IInterceptorSubject interceptorSubject => permissions.CanReadShown(interceptorSubject, propertyName),
+            IInterceptorSubject interceptorSubject => permissions.CanRead(interceptorSubject, propertyName),
             _ => throw new ArgumentException($"The value of type '{subject.GetType()}' that '{getterText}' reads is not a subject.", nameof(subject))
         };
     }
 
-    private static IEnumerable<TChild> FilterShown<TChild>(IUserPermissions permissions, IEnumerable<TChild> children)
+    private static IEnumerable<TChild> FilterVisible<TChild>(IUserPermissions permissions, IEnumerable<TChild> children)
         where TChild : class
     {
         foreach (var child in children)
         {
-            if (child is IInterceptorSubject childSubject && permissions.CanShow(childSubject))
+            if (child is IInterceptorSubject childSubject && permissions.IsVisible(childSubject))
             {
                 yield return child;
             }
         }
     }
 
-    private static IEnumerable<TChild> FilterShownValues<TKey, TChild>(IUserPermissions permissions, IEnumerable<KeyValuePair<TKey, TChild>> children)
+    private static IEnumerable<TChild> FilterVisibleValues<TKey, TChild>(IUserPermissions permissions, IEnumerable<KeyValuePair<TKey, TChild>> children)
         where TChild : class
     {
         foreach (var child in children)
         {
-            if (child.Value is IInterceptorSubject childSubject && permissions.CanShow(childSubject))
+            if (child.Value is IInterceptorSubject childSubject && permissions.IsVisible(childSubject))
             {
                 yield return child.Value;
             }

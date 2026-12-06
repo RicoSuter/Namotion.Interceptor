@@ -188,7 +188,7 @@ public class RegisteredSubjectProperty
     /// <summary>
     /// Gets whether this is the [InlinePaths] property of its subject's type.
     /// </summary>
-    internal bool IsInlinePathsProperty
+    public bool IsInlinePathsProperty
     {
         get
         {

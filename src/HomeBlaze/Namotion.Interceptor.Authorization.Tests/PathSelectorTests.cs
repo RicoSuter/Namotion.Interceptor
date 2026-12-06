@@ -272,7 +272,7 @@ public class PathSelectorTests
     {
         // Arrange
         var home = Create();
-        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/**/IsOn"], types: ["ILight"])]));
+        var policy = Compile(home, Role("Reader", allow: [Rule(Read, paths: ["Rooms[Kitchen]/**/IsOn"], types: [typeof(ILight).FullName!])]));
         var kitchen = home.Rooms["Kitchen"];
 
         // Act

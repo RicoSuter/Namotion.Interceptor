@@ -156,8 +156,9 @@ internal sealed class McpMethodInvoker
                 : null;
     }
 
-    // Confirmation and a user interface come before execute, which the system rules deny on every method requiring
-    // confirmation, so the client is told the actual reason.
+    // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
+    // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
+    // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
     private string? GetCallError(RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)
@@ -170,7 +171,12 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        return _configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name) ? null : GetNotPermittedMessage(methodName, method.Kind);
+        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
+        {
+            return GetNotPermittedMessage(methodName, method.Kind);
+        }
+
+        return null;
     }
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>

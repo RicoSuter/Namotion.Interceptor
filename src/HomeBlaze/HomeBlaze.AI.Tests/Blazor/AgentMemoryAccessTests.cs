@@ -122,7 +122,7 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
         Assert.Empty(tab.FindAll("[data-testid='agent-memory-refusal']"));
     }
 
-    private AgentMemoryEditor CreateEditor(IReadOnlyCollection<string> personRoles, List<string> agentRoles)
+    private AgentMemoryEditor CreateEditor(IReadOnlyCollection<string> personRoles, string[] agentRoles)
     {
         var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = agentRoles };
         var permissions = new TestUserPermissions { HeldRoles = [.. personRoles] };

@@ -27,9 +27,9 @@ public sealed class GpioSubjectWidgetAccessTests : WidgetAccessTestBase
         };
         gpio.AnalogChannels = new Dictionary<int, AnalogChannel> { [0] = new() };
         var shownMarkup = Render<GpioSubjectWidget>(parameters => parameters.Add(widget => widget.Subject, gpio)).Markup;
-        Permissions.CannotShow.Add(gpio.Pins[1]);
-        Permissions.CannotShow.Add(gpio.Pins[3]);
-        Permissions.CannotShow.Add(gpio.AnalogChannels[0]);
+        Permissions.NotVisible.Add(gpio.Pins[1]);
+        Permissions.NotVisible.Add(gpio.Pins[3]);
+        Permissions.NotVisible.Add(gpio.AnalogChannels[0]);
 
         // Act
         var rendered = Render<GpioSubjectWidget>(parameters => parameters.Add(widget => widget.Subject, gpio));

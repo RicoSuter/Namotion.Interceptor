@@ -30,6 +30,16 @@ public partial class TestDoor : IConfigurable
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
+/// <summary>A device with a secret, which the text of a page that the viewer may only edit shows as "***".</summary>
+[InterceptorSubject]
+public partial class TestSecretDevice : IConfigurable
+{
+    [Configuration(IsSecret = true)]
+    public partial string? Password { get; set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
 /// <summary>
 /// An in-memory storage that holds the page <c>page.md</c> with a <see cref="TestDoor"/> named <c>door</c> and value maps,
 /// whose expressions the tests render.

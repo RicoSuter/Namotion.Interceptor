@@ -32,8 +32,8 @@ public static class McpServerConfigurationExtensions
     /// <returns>The property and the key of its last segment, as <see cref="PathExtensions.TryGetPropertyFromPath(PathProviderBase, RegisteredSubject, string)"/> returns them, or null.</returns>
     public static (RegisteredSubjectProperty Property, object? Index)? TryGetReadableProperty(
         this McpServerConfiguration configuration, RegisteredSubject root, string path)
-        => McpSubjectReadability.For(configuration, root.Subject)
-            .GetReadableSubjectsPathProvider(configuration.ToolPathProvider)
+        => McpSubjectVisibility.For(configuration, root.Subject)
+            .GetVisibleSubjectsPathProvider(configuration.ToolPathProvider)
             .TryGetPropertyFromPath(root, path);
 
     /// <summary>
@@ -45,7 +45,7 @@ public static class McpServerConfigurationExtensions
     /// <returns>The subject, or null.</returns>
     public static RegisteredSubject? TryGetReadableSubject(
         this McpServerConfiguration configuration, RegisteredSubject root, string path)
-        => configuration.TryGetReadableSubject(root, path, McpSubjectReadability.For(configuration, root.Subject));
+        => configuration.TryGetReadableSubject(root, path, McpSubjectVisibility.For(configuration, root.Subject));
 
     /// <summary>
     /// Builds the path of <paramref name="subject"/> from <paramref name="root"/> that search lists, which is also the
@@ -74,19 +74,19 @@ public static class McpServerConfigurationExtensions
         return path is not null &&
             configuration.ReadPolicy is { } policy &&
             subject.Subject != root.Subject &&
-            McpSubjectReadability.IsEmptyForPolicy(policy, configuration.PathProvider, subject)
+            McpSubjectVisibility.IsEmptyForPolicy(policy, configuration.PathProvider, subject)
                 ? null
                 : path;
     }
 
     /// <summary>
-    /// <see cref="TryGetReadableSubject(McpServerConfiguration, RegisteredSubject, string)"/> with the readability of
+    /// <see cref="TryGetReadableSubject(McpServerConfiguration, RegisteredSubject, string)"/> with the visibility of
     /// the current call, whose root is <paramref name="root"/>.
     /// </summary>
     internal static RegisteredSubject? TryGetReadableSubject(
-        this McpServerConfiguration configuration, RegisteredSubject root, string path, McpSubjectReadability readability)
-        => readability.GetReadableSubjectsPathProvider(configuration.ToolPathProvider).TryGetSubjectFromPath(root, path) is { } subject &&
-            readability.IsReadableWithPathCheck(subject)
+        this McpServerConfiguration configuration, RegisteredSubject root, string path, McpSubjectVisibility visibility)
+        => visibility.GetVisibleSubjectsPathProvider(configuration.ToolPathProvider).TryGetSubjectFromPath(root, path) is { } subject &&
+            visibility.IsVisibleWithPathCheck(subject)
                 ? subject
                 : null;
 }

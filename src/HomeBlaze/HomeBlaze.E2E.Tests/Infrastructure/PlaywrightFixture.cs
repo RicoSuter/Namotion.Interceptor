@@ -178,9 +178,10 @@ public class PlaywrightFixture : IAsyncLifetime
 
     /// <summary>
     /// Adds a person holding <paramref name="roles"/> as the seeded administrator does in the Users tab, and gives them
-    /// <see cref="Password"/>, so that <see cref="SignedInAs.User"/> signs them in at once.
+    /// <see cref="Password"/>, so that <see cref="SignedInAs.User"/> signs them in at once. Disposing the returned registration
+    /// removes the person again.
     /// </summary>
-    public async Task AddPersonAsync(string userName, params string[] roles)
+    public async Task<IAsyncDisposable> AddPersonAsync(string userName, params string[] roles)
     {
         var result = await CreateAdministration().AddUserAsync(userName, null, roles, CancellationToken.None);
         if (!result.Succeeded)
@@ -189,9 +190,10 @@ public class PlaywrightFixture : IAsyncLifetime
         }
 
         await SetPasswordAsync(userName);
+        return new PersonRegistration(this, userName);
     }
 
-    /// <summary>Removes a person of <see cref="AddPersonAsync"/> as the seeded administrator.</summary>
+    /// <summary>Removes a person of <see cref="AddPersonAsync"/>, or one added through the UI, as the seeded administrator.</summary>
     public async Task RemovePersonAsync(string userName)
     {
         var result = await CreateAdministration().RemoveAsync(userName, CancellationToken.None);
@@ -199,6 +201,11 @@ public class PlaywrightFixture : IAsyncLifetime
         {
             throw new InvalidOperationException($"The person {userName} could not be removed: {result.Error}");
         }
+    }
+
+    private sealed class PersonRegistration(PlaywrightFixture fixture, string userName) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => new(fixture.RemovePersonAsync(userName));
     }
 
     /// <summary>The user administration acting as the seeded administrator, a full administrator.</summary>

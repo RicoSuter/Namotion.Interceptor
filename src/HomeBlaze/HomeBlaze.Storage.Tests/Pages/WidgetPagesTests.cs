@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
@@ -65,7 +66,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         // Assert
         Assert.NotEmpty(widgets);
         Assert.All(widgets, widget => Assert.Equal(MapPath, widget.Map));
-        Assert.All(widgets, widget => Assert.Same(map, resolver.ResolveScopedSubject(widget.Map!, PathStyle.Canonical, widget.Subject)));
+        Assert.All(widgets, widget => Assert.Same(map, resolver.ResolveScopedSubject(widget.Map!, PathStyle.Canonical, widget.Subject, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         Assert.All(widgetPaths, widget => Assert.True(
             widget.Path!.StartsWith(PumpPath + "/", StringComparison.Ordinal) || widget.Path.StartsWith(FanPath + "/", StringComparison.Ordinal),
             widget.Path));
-        Assert.All(widgetPaths, widget => Assert.NotNull(resolver.ResolveScopedProperty(widget.Path!, PathStyle.Canonical, widget.Subject)));
+        Assert.All(widgetPaths, widget => Assert.NotNull(resolver.ResolveScopedProperty(widget.Path!, PathStyle.Canonical, widget.Subject, FixedPermissions.Unrestricted)));
     }
 
     [Fact]

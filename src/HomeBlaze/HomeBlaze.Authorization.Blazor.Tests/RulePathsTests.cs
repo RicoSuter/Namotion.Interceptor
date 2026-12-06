@@ -17,7 +17,7 @@ public sealed class RulePathsTests : IDisposable
     [InlineData("/Devices/Temperature", "Devices/Temperature")] // a value
     [InlineData("/Devices/Child/Password", "Devices/Child/Password")] // a value below a reference
     [InlineData("/Devices/Start", "Devices/Start")] // a method
-    [InlineData("/Devices/Temperature_Minimum", "Devices/Minimum")] // an attribute, as the path provider spells it
+    [InlineData("/Devices/Temperature_Minimum", "Devices/Temperature@Minimum")] // an attribute, as the path provider spells it
     [InlineData("/Nowhere", "Nowhere")] // nothing
     public void WhenAPathIsPicked_ThenTheSubjectsAndWhatHoldsThemGetTheBranchAndOtherMembersTheirPath(string path, string expectedPattern)
     {

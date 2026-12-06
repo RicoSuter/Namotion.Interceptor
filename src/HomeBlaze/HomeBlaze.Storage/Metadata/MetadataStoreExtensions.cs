@@ -18,20 +18,20 @@ public static class MetadataStoreExtensions
     /// later one wins.
     /// </summary>
     /// <param name="folder">An <see cref="IMetadataContainer"/>: a folder, or a storage, whose order is its own.</param>
-    /// <param name="names">The names of the children to show first, as <see cref="ChildOrdering.GetShownNames"/> gives them.</param>
+    /// <param name="names">The names of the children to show first, as <see cref="ChildOrdering.GetOrderedNames"/> gives them.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="InvalidOperationException">
     /// The subject is no folder or storage or is in none, a name is null, given more than once or no child, or the
     /// store refused the write; the message says why.
     /// </exception>
     public static Task SetOrderAsync(this IInterceptorSubject folder, IReadOnlyList<string> names, CancellationToken cancellationToken)
-        => WriteOrderAsync(folder, names, null, cancellationToken);
+        => WriteOrderAsync(folder, names, FixedPermissions.Unrestricted, cancellationToken);
 
     /// <summary>
     /// <see cref="SetOrderAsync(IInterceptorSubject, IReadOnlyList{string}, CancellationToken)"/>, with names that must be
-    /// children that <paramref name="permissions"/> show, or any children without permissions.
+    /// children that <paramref name="permissions"/> show. The children they do not show keep their places.
     /// </summary>
-    internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions? permissions, CancellationToken cancellationToken)
+    internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(names);
         if (names.Any(static name => name is null))

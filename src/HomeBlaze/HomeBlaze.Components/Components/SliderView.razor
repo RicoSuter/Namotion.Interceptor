@@ -20,7 +20,7 @@ else
 {
     var value = property is null ? null : Permissions.GetValue(property);
     var canWrite = isNumber && PropertyWriter.IsWritable(property!, value);
-    var isDenied = canWrite && (range.HasHiddenLimit || !PropertyWriter.MayWrite(Permissions, property!));
+    var isDenied = canWrite && (range.HasHiddenLimit || !Permissions.CanWrite(property!));
     var label = ValueReader.GetLabel(property, Label, Path);
 
     @* The input events of the range input bubble here, so the text follows the thumb while the slider writes only on release.

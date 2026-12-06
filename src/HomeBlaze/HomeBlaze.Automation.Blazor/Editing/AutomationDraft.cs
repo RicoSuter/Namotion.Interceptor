@@ -77,7 +77,7 @@ public sealed class AutomationDraft
 
     // The automation acts for whoever gives it roles, so it must not escape the deny rules of that person, as for an agent they chat with.
     private IEnumerable<AutomationValidationError> CheckRolesWithDenyRules(IUserPermissions editor) =>
-        editor.GetRolesWithDenyRulesMissingFrom(Roles) is { Count: > 0 } missing
+        editor.GetActThrough(Roles).MissingRolesWithDenyRules is { Count: > 0 } missing
             ? [new AutomationValidationError(null, $"The roles must include your roles with deny rules: {string.Join(", ", missing)}.")]
             : [];
 

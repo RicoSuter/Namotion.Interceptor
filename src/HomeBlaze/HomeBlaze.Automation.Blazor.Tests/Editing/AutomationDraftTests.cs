@@ -59,7 +59,7 @@ public class AutomationDraftTests
 
         // Act
         var draft = AutomationDraft.From(automation);
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
         var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent);
         var inputErrors = draft.Rules[0].Actions.SelectMany(action => ActionInputs.Check(action.Value, automation, "k1", expressions)).ToList();
         draft.ApplyTo(automation);
@@ -87,7 +87,7 @@ public class AutomationDraftTests
         // Assert
         Assert.Equal("Rule 3", third.Name);
         Assert.Equal("Rule 5", added.Name);
-        Assert.DoesNotContain(draft.Validate(UnrestrictedPermissions.Instance), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
+        Assert.DoesNotContain(draft.Validate(FixedPermissions.Unrestricted), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey is null && error.Message ==
@@ -228,7 +228,7 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(UnrestrictedPermissions.Instance);
+        var errors = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey == "rule" && error.Message == "action 'set-1': ./Status is read-only");
@@ -258,10 +258,10 @@ public class AutomationDraftTests
         var rule = draft.AddRule();
 
         // Act
-        var incomplete = draft.Validate(UnrestrictedPermissions.Instance);
+        var incomplete = draft.Validate(FixedPermissions.Unrestricted);
         rule.Triggers[0].Value = new PropertyTrigger { Expression = "/Laundry/Plug/Power < 5" };
         rule.AddChangeState("Idle");
-        var complete = draft.Validate(UnrestrictedPermissions.Instance);
+        var complete = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains(incomplete, error => error.RuleKey == rule.Key && error.Message == "it has no action");
@@ -443,9 +443,9 @@ public class AutomationDraftTests
         var item = rule.Actions[^1];
 
         // Act
-        var withoutPath = draft.Validate(UnrestrictedPermissions.Instance);
+        var withoutPath = draft.Validate(FixedPermissions.Unrestricted);
         item.Value = new SetPropertyAction { Id = item.Value.Id, PropertyPath = "/Demo/Motor/TargetSpeed" };
-        var withPath = draft.Validate(UnrestrictedPermissions.Instance);
+        var withPath = draft.Validate(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.DoesNotContain(withoutPath, error => error.Message.Contains("Required"));

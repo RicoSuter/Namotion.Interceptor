@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -277,7 +278,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             }
 
             // Resolve the target subject from path
-            var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical);
+            var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
             if (targetSubject == null)
             {
                 Status = ServiceStatus.Error;

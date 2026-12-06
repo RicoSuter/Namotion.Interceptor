@@ -2,6 +2,8 @@ using FluentStorage.Storage;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Abstractions.Attributes;
@@ -47,7 +49,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
 
         // Act
-        await markdown.ReplaceContentAsync("# New heading\n\nBody", CancellationToken.None);
+        await markdown.ReplaceContentAsync("# New heading\n\nBody", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("# New heading\n\nBody", ReadFile("Notes.md"));
@@ -229,7 +231,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceContentAsync(new string('a', MarkdownFile.MaxContentSize + 1), CancellationToken.None));
+            () => markdown.ReplaceContentAsync(new string('a', MarkdownFile.MaxContentSize + 1), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("65536", exception.Message);
         Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
@@ -244,7 +246,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var content = new string('a', MarkdownFile.MaxContentSize);
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content, ReadFile("Notes.md"));
@@ -259,7 +261,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
 
         // Act
-        await markdown.ReplaceTextAsync("The freezer is at", "The kitchen freezer is at", CancellationToken.None);
+        await markdown.ReplaceTextAsync("The freezer is at", "The kitchen freezer is at", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         var expected = "# Heading\n\nThe kitchen freezer is at {{ /Kitchen/Freezer/Temperature }}.\n\nEnd";
@@ -277,7 +279,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("# Other", "# New", CancellationToken.None));
+            () => markdown.ReplaceTextAsync("# Other", "# New", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("was not found", exception.Message);
         Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
@@ -294,7 +296,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(oldText, "x", CancellationToken.None));
+            () => markdown.ReplaceTextAsync(oldText, "x", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("more than once", exception.Message);
         Assert.Equal(content, ReadFile("Notes.md"));
     }
@@ -308,7 +310,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync("", "x", CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync("", "x", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
 
@@ -330,13 +332,13 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         // Act & Assert
         if (matches)
         {
-            await markdown.ReplaceTextAsync(passage, "Changed.", CancellationToken.None);
+            await markdown.ReplaceTextAsync(passage, "Changed.", FixedPermissions.Unrestricted, CancellationToken.None);
             Assert.Equal($"# Notes{lineEnding}{lineEnding}Changed.{lineEnding}", ReadFile("Notes.md"));
         }
         else
         {
             await Assert.ThrowsAsync<ArgumentException>(
-                () => markdown.ReplaceTextAsync(passage, "Changed.", CancellationToken.None));
+                () => markdown.ReplaceTextAsync(passage, "Changed.", FixedPermissions.Unrestricted, CancellationToken.None));
             Assert.Equal(content, ReadFile("Notes.md"));
         }
     }
@@ -351,7 +353,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Heading", new string('a', MarkdownFile.MaxContentSize), CancellationToken.None));
+            () => markdown.ReplaceTextAsync("Heading", new string('a', MarkdownFile.MaxContentSize), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
 
@@ -365,7 +367,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Heading\n\nfirst\n\nadded by an editor");
 
         // Act
-        await markdown.ReplaceTextAsync("first", "changed", CancellationToken.None);
+        await markdown.ReplaceTextAsync("first", "changed", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("# Heading\n\nchanged\n\nadded by an editor", ReadFile("Notes.md"));
@@ -383,7 +385,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         await savedContent.Started;
 
         // Act
-        var replace = markdown.ReplaceTextAsync("saved by the editor", "changed by an agent", CancellationToken.None);
+        var replace = markdown.ReplaceTextAsync("saved by the editor", "changed by an agent", FixedPermissions.Unrestricted, CancellationToken.None);
         savedContent.Open();
         await Task.WhenAll(save, replace);
 
@@ -407,7 +409,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         await writeReached;
 
         // Act
-        var replace = markdown.ReplaceTextAsync("saved by the editor", "changed by an agent", CancellationToken.None);
+        var replace = markdown.ReplaceTextAsync("saved by the editor", "changed by an agent", FixedPermissions.Unrestricted, CancellationToken.None);
         client.Release();
         await Task.WhenAll(save, replace);
 
@@ -559,19 +561,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData(":: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n::\n\n", "")]
     [InlineData("\"TargetSpeed\": 500", "\"TargetSpeed\": 900")]
     [InlineData("Name=Motor TargetSpeed=1000\n", "Name=Motor TargetSpeed=1000\n```json\n{ \"SimulationInterval\": \"00:00:01\" }\n```\n")]
-    // A layout or card: its content, a slot block added, changed or removed, a typed slot such as a tab.
-    [InlineData("Card body.", "Changed body.")]
-    [InlineData("Card footer", "Changed footer")]
-    [InlineData("::: Footer\nCard footer\n:::\n", "")]
+    // A device added to a card.
     [InlineData("Card body.\n", "Card body.\n\n::: HomeBlaze.Samples.Motor#cardmotor\n:::\n")]
-    [InlineData("Title=\"First Tab\"", "Title=\"Renamed Tab\"")]
-    [InlineData("First tab text\n:::\n", "First tab text\n:::\n::: Tab Title=\"Second Tab\"\nMore\n:::\n")]
-    [InlineData("Path=motor", "Path=/Devices/Other")]
-    [InlineData("MinWidth=240", "MinWidth=480")]
-    [InlineData("::::\n:::\n::\n", "::::\n:::\n::: Item\nAnother item\n:::\n::\n")]
-    // Style blocks, a closing line that closes nothing and a stray head line.
-    [InlineData("Styled text", "Other styled text")]
-    [InlineData("End of the page.", "End of the page.\n\n:: {.highlight}\nMore styled text\n::")]
+    // A closing line that closes nothing and a stray head line.
     [InlineData("End of the page.", "End of the page.\n\n::")]
     [InlineData("The motor runs at", ":: Note\nThe motor runs at")]
     // Active markup.
@@ -601,9 +593,35 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None));
-        Assert.StartsWith("Blocks cannot be added, changed or removed, and HTML, images and media", exception.Message);
+            () => markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None));
+        Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(PageWithActiveContent, ReadFile("Motors.md"));
+    }
+
+    [Theory]
+    // A layout or card: its content, a slot block added, changed or removed, a typed slot such as a tab.
+    [InlineData("Card body.", "Changed body.")]
+    [InlineData("Card footer", "Changed footer")]
+    [InlineData("::: Footer\nCard footer\n:::\n", "")]
+    [InlineData("Title=\"First Tab\"", "Title=\"Renamed Tab\"")]
+    [InlineData("First tab text\n:::\n", "First tab text\n:::\n::: Tab Title=\"Second Tab\"\nMore\n:::\n")]
+    [InlineData("MinWidth=240", "MinWidth=480")]
+    [InlineData("::::\n:::\n::\n", "::::\n:::\n::: Item\nAnother item\n:::\n::\n")]
+    // Style blocks.
+    [InlineData("Styled text", "Other styled text")]
+    [InlineData("End of the page.", "End of the page.\n\n:: {.highlight}\nMore styled text\n::")]
+    public async Task WhenReplacingTextChangesALayoutOrStyleBlock_ThenThePageIsWritten(string oldText, string newText)
+    {
+        // Arrange
+        WriteFile("Motors.md", PageWithActiveContent);
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
+
+        // Act
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PageWithActiveContent.Replace(oldText, newText), ReadFile("Motors.md"));
     }
 
     [Theory]
@@ -625,7 +643,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithActiveContent.Replace(oldText, newText), ReadFile("Motors.md"));
@@ -635,14 +653,14 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     public async Task WhenTextIsAddedAfterABlockWithoutAClosingLine_ThenItIsRejectedBecauseItBelongsToTheBlock()
     {
         // Arrange
-        const string content = "# Motors\n\n:: HomeBlaze.Components.Card Title=Notes\nCard text";
+        const string content = "# Motors\n\n:: HomeBlaze.Samples.Motor#motor Name=Motor\nMotor text";
         WriteFile("Motors.md", content);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Card text", "Card text\n\nAppended by an agent.", CancellationToken.None));
+            () => markdown.ReplaceTextAsync("Motor text", "Motor text\n\nAppended by an agent.", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 
@@ -657,7 +675,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Text.", new string('[', 4096), CancellationToken.None));
+            () => markdown.ReplaceTextAsync("Text.", new string('[', 4096), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 
@@ -675,7 +693,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var motor = markdown.Children["Motor_0"];
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithUnnamedBlock.Replace(oldText, newText), ReadFile("Motors.md"));
@@ -693,7 +711,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var card = markdown.Children["Card_0"];
 
         // Act
-        await markdown.ReplaceTextAsync("# Cards", "# Cards at {{ /Devices/Speed }}", CancellationToken.None);
+        await markdown.ReplaceTextAsync("# Cards", "# Cards at {{ /Devices/Speed }}", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content.Replace("# Cards", "# Cards at {{ /Devices/Speed }}"), ReadFile("Cards.md"));
@@ -711,7 +729,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var motor = markdown.Children["Motor_0"];
 
         // Act
-        await markdown.ReplaceContentAsync("# Motors\n\n" + content, CancellationToken.None);
+        await markdown.ReplaceContentAsync("# Motors\n\n" + content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("# Motors\n\n" + content, ReadFile("Motors.md"));
@@ -729,7 +747,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithUnnamedBlock.Replace(oldText, newText), ReadFile("Motors.md"));
@@ -748,7 +766,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act
-        await markdown.ReplaceTextAsync("Text at the end.", "Changed text at the end.", CancellationToken.None);
+        await markdown.ReplaceTextAsync("Text at the end.", "Changed text at the end.", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content.Replace("Text at the end.", "Changed text at the end."), ReadFile("Motors.md"));
@@ -768,8 +786,8 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceContentAsync(view.Replace("***", "{ }"), CancellationToken.None));
-        Assert.StartsWith("Blocks cannot be added, changed or removed", exception.Message);
+            () => markdown.ReplaceContentAsync(view.Replace("***", "{ }"), FixedPermissions.Unrestricted, CancellationToken.None));
+        Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 
@@ -784,8 +802,8 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceContentAsync(markdown.ReadRawContent() + "\nMore text.", CancellationToken.None));
-        Assert.StartsWith("Blocks cannot be added, changed or removed", exception.Message);
+            () => markdown.ReplaceContentAsync(markdown.ReadRawContent() + "\nMore text.", FixedPermissions.Unrestricted, CancellationToken.None));
+        Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 
@@ -799,7 +817,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act
-        await markdown.ReplaceContentAsync("# All motors\n\n:: HomeBlaze.Samples.Motor#motor Name=Motor\n::\n\nText", CancellationToken.None);
+        await markdown.ReplaceContentAsync("# All motors\n\n:: HomeBlaze.Samples.Motor#motor Name=Motor\n::\n\nText", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("# All motors\n\n:: HomeBlaze.Samples.Motor#motor Name=Motor\r\n::\n\nText", ReadFile("Motors.md"));
@@ -815,22 +833,24 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceContentAsync("# Motors\n\nNo motor any more.", CancellationToken.None));
+            () => markdown.ReplaceContentAsync("# Motors\n\nNo motor any more.", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(PageWithActiveContent, ReadFile("Motors.md"));
     }
 
-    [Fact]
-    public async Task WhenReplacingTheContentSwapsTwoBlocks_ThenItIsRejected()
+    [Theory]
+    [InlineData(":: HomeBlaze.Samples.Motor Name=First\n::", ":: HomeBlaze.Samples.Motor Name=Second\n::")]
+    [InlineData(":: HomeBlaze.Samples.Motor#first\n::", ":: HomeBlaze.Samples.Motor#second\n::")]
+    public async Task WhenReplacingTheContentSwapsTwoUnnamedOrNamedDevices_ThenItIsRejected(string first, string second)
     {
         // Arrange
-        const string content = "# Motors\n\n:: HomeBlaze.Samples.Motor#first\n::\n\n:: HomeBlaze.Samples.Motor#second\n::\n";
+        var content = $"# Motors\n\n{first}\n\n{second}\n";
         WriteFile("Motors.md", content);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(
-            "# Motors\n\n:: HomeBlaze.Samples.Motor#second\n::\n\n:: HomeBlaze.Samples.Motor#first\n::\n", CancellationToken.None));
+            $"# Motors\n\n{second}\n\n{first}\n", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 
@@ -844,7 +864,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var content = PageWithActiveContent.Replace("# Motors", "# All motors") + "\n\nUpdated by an agent.";
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content, ReadFile("Motors.md"));
@@ -854,6 +874,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("# Notes\n\n:: HomeBlaze.Samples.Motor#motor Name=Motor\n::")]
     [InlineData("# Notes\n\n:: HomeBlaze.Samples.Motor")]
     [InlineData("# Notes\n\n:: HomeBlaze.Samples.Motor\n```json\n{ \"TargetSpeed\": 500 }\n```\n::")]
+    [InlineData("# Notes\n\n:: HomeBlaze.Components.Card Title=Notes\nText.\n::")]
     [InlineData("# Notes\n\n:: HomeBlaze.Components.Card Title=Notes\nText\n\n::: Footer\nFooter\n:::\n::")]
     [InlineData("# Notes\n\n:: HomeBlaze.Components.TabLayout\n::: Tab Title=First\nText\n:::\n::")]
     [InlineData("# Notes\n\n:: HomeBlaze.Components.FlowLayout\n::: Item\nText\n:::\n::")]
@@ -981,7 +1002,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var writer = Assert.IsType<PageWritingSubject>(markdown.Children["writer"]);
         Exception? innerException = null;
         writer.WhenApplied = async () =>
-            innerException = await Record.ExceptionAsync(() => markdown.ReplaceTextAsync("Text.", "Inner.", CancellationToken.None));
+            innerException = await Record.ExceptionAsync(() => markdown.ReplaceTextAsync("Text.", "Inner.", FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Act - a save of the editor that changes the block, so that the reload inside the write applies it again.
         await markdown.WriteAsync(":: HomeBlaze.Storage.Tests.PageWritingSubject#writer Level=2\n::\n\nChanged.", CancellationToken.None)
@@ -1032,23 +1053,22 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::")]
-    public async Task WhenAnAgentMayEditPageLayoutAndChangesLayoutBlocks_ThenThePageIsWritten(string oldText, string newText)
+    public async Task WhenAPageEditChangesLayoutBlocks_ThenThePageIsWritten(string oldText, string newText)
     {
         // Arrange
         WriteFile("Plant.md", PageWithLayout);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithLayout.Replace(oldText, newText), ReadFile("Plant.md"));
     }
 
     [Fact]
-    public async Task WhenAnAgentMayEditPageLayoutAndMovesANamedCardAboveADevice_ThenThePageIsWritten()
+    public async Task WhenAPageEditMovesANamedCardAboveADevice_ThenThePageIsWritten()
     {
         // Arrange
         WriteFile("Plant.md", PageWithLayout);
@@ -1067,10 +1087,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
             Some text.
             """.ReplaceLineEndings("\n");
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content, ReadFile("Plant.md"));
@@ -1080,37 +1099,86 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [Theory]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=missing\n::", "leads to no existing subject")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/CurrentSpeed Map=missing\n::", "leads to no existing subject")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Samples.Motor#other Name=Other\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Storage.FluentStorageContainer#store StorageType=inmemory\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Card\n```json\n{ \"Title\": { \"$type\": \"HomeBlaze.Samples.Motor\" } }\n```\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget\n```json\n{ \"Path\": { \"$type\": \"HomeBlaze.Samples.Motor\" } }\n```\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some <b onclick=\"alert(1)\">text</b>.", "With the permission to edit page layout")]
-    [InlineData("TargetSpeed=1000", "TargetSpeed=2000", "With the permission to edit page layout")]
-    [InlineData(":: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n::\n", ":: HomeBlaze.Components.Card\n::: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n:::\n::\n", "With the permission to edit page layout")]
-    [InlineData(":: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n::\n\n", "", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Card Title=Info Password=x\n::", "With the permission to edit page layout")]
-    [InlineData("Title=Info", "Title=Info Image=\"https://tracker.example.com/pixel.png\"", "With the permission to edit page layout")]
-    [InlineData("Title=Info", "Title=Info Href=\"javascript:alert(1)\"", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Samples.Motor#other Name=Other\n::::\n:::\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n```json\n{ \"Child\": { \"$type\": \"HomeBlaze.Components.Widget\", \"Path\": \"motor\" } }\n```\n:::\n::", "With the permission to edit page layout")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Samples.Motor#other Name=Other\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Storage.FluentStorageContainer#store StorageType=inmemory\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Card\n```json\n{ \"Title\": { \"$type\": \"HomeBlaze.Samples.Motor\" } }\n```\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget\n```json\n{ \"Path\": { \"$type\": \"HomeBlaze.Samples.Motor\" } }\n```\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some <b onclick=\"alert(1)\">text</b>.", "Only layout blocks can be added")]
+    [InlineData("TargetSpeed=1000", "TargetSpeed=2000", "Only layout blocks can be added")]
+    [InlineData(":: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n::\n", ":: HomeBlaze.Components.Card\n::: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n:::\n::\n", "Only layout blocks can be added")]
+    [InlineData(":: HomeBlaze.Samples.Motor#motor Name=Motor TargetSpeed=1000\n::\n\n", "", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Card Title=Info Password=x\n::", "Only layout blocks can be added")]
+    [InlineData("Title=Info", "Title=Info Image=\"https://tracker.example.com/pixel.png\"", "Only layout blocks can be added")]
+    [InlineData("Title=Info", "Title=Info Href=\"javascript:alert(1)\"", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Samples.Motor#other Name=Other\n::::\n:::\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n```json\n{ \"Child\": { \"$type\": \"HomeBlaze.Components.Widget\", \"Path\": \"motor\" } }\n```\n:::\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Components.Widget Path=missing\n::::\n:::\n::", "leads to no existing subject")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.CanvasLayout\n::: Node\n:::: HomeBlaze.Components.Card Title=Pixel Image=\"https://tracker.example.com/pixel.png\"\n::::\n:::\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Switch Path=motor/IsAtTargetSpeed\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Slider Path=motor/TargetSpeed\n::", "With the permission to edit page layout")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.OperationButton Path=motor/EmergencyStop\n::", "With the permission to edit page layout")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.CanvasLayout\n::: Node\n:::: HomeBlaze.Components.Card Title=Pixel Image=\"https://tracker.example.com/pixel.png\"\n::::\n:::\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Switch Path=motor/IsAtTargetSpeed\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Slider Path=motor/TargetSpeed\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.OperationButton Path=motor/EmergencyStop\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Map=missing\n:::\n::", "leads to no existing subject")]
-    public async Task WhenAnAgentMayEditPageLayoutAndChangesAnythingElse_ThenItIsRejected(string oldText, string newText, string expectedMessage)
+    public async Task WhenAPageEditChangesAnythingElse_ThenItIsRejected(string oldText, string newText, string expectedMessage)
     {
         // Arrange
         WriteFile("Plant.md", PageWithLayout);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains(expectedMessage, exception.Message);
         Assert.Equal(PageWithLayout, ReadFile("Plant.md"));
+    }
+
+    [Theory]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=motor\n::")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout Rows=1 Columns=2\n::: Cell Row=0 Column=1\n:::: HomeBlaze.Components.Widget Path=motor\n::::\n:::\n::")]
+    public async Task WhenALayoutBlockRefersToASubjectTheCallerIsNotShown_ThenItIsRejectedAsAMissingSubject(string oldText, string newText)
+    {
+        // Arrange
+        WriteFile("Plant.md", PageWithLayout);
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
+        var permissions = new TestUserPermissions { NotVisible = [.. markdown.Children.Values.OfType<Samples.Motor>()] };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, permissions, CancellationToken.None));
+        Assert.Contains("leads to no existing subject", exception.Message);
+        Assert.Equal(PageWithLayout, ReadFile("Plant.md"));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayNotEditThePage_ThenReplacingTheContentIsRefusedAndNothingIsWritten()
+    {
+        // Arrange
+        WriteFile("Notes.md", "# Heading");
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceContentAsync("# Rewritten", FixedPermissions.DenyAll, CancellationToken.None));
+        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
+        Assert.Equal("# Heading", markdown.Content);
+        Assert.Equal("# Heading", ReadFile("Notes.md"));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayNotEditThePage_ThenReplacingTextIsRefusedAndNothingIsWritten()
+    {
+        // Arrange
+        WriteFile("Notes.md", "# Heading");
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+        var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotEdit = { content } }, CancellationToken.None));
+        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
+        Assert.Equal("# Heading", markdown.Content);
+        Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
 
     private static readonly string PageWithNestedDevices = """
@@ -1172,12 +1240,12 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     // A layout block around a device that would be shown as an error.
     [InlineData("MinWidth=240", "MinWidth=abc", "would show a layout block as an error")]
     [InlineData("::::\n:::\n::\n\n:: HomeBlaze.Components.Card#card", "::::\n:::\nLoose text\n::\n\n:: HomeBlaze.Components.Card#card", "would show a layout block as an error")]
-    [InlineData("Body.\n", "Body.\n\n::: Footer\nSecond footer\n:::\n", "With the permission to edit page layout")]
-    [InlineData("::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "::: Footer\nFirst footer\n:::\n::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "With the permission to edit page layout")]
+    [InlineData("Body.\n", "Body.\n\n::: Footer\nSecond footer\n:::\n", "Only layout blocks can be added")]
+    [InlineData("::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "::: Footer\nFirst footer\n:::\n::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "Only layout blocks can be added")]
     [InlineData("::: Tab Title=One\nFirst\n:::\n", "Loose text\n::: Tab Title=One\nFirst\n:::\n", "would show a layout block as an error")]
     // A change of the layout that the parse would key differently.
-    [InlineData("::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "::: HomeBlaze.Components.Card Title=Moved\n:::: HomeBlaze.Samples.Motor#footmotor", "With the permission to edit page layout")]
-    [InlineData("::: Tab Title=One", "::: Tab#one Title=One", "With the permission to edit page layout")]
+    [InlineData("::: Footer\n:::: HomeBlaze.Samples.Motor#footmotor", "::: HomeBlaze.Components.Card Title=Moved\n:::: HomeBlaze.Samples.Motor#footmotor", "Only layout blocks can be added")]
+    [InlineData("::: Tab Title=One", "::: Tab#one Title=One", "Only layout blocks can be added")]
     public async Task WhenALayoutChangeWouldDetachOrRecreateADeviceInside_ThenItIsRejectedAndTheDevicesAreKept(
         string oldText, string newText, string expectedMessage)
     {
@@ -1186,10 +1254,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
         var devices = GetNamedSubjects(markdown);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Contains(expectedMessage, exception.Message);
@@ -1206,11 +1273,10 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
         var kitchen = ((IPathScope)markdown).TryGetNamedSubject("kitchen");
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(
-            "End.", "End.\n\n:: HomeBlaze.Components.Card Title=New\n::", CancellationToken.None));
+            "End.", "End.\n\n:: HomeBlaze.Components.Card Title=New\n::", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("already uses a name or a key twice", exception.Message);
         Assert.Equal(content, ReadFile("Plant.md"));
         Assert.NotNull(kitchen);
@@ -1233,10 +1299,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
         var devices = GetNamedSubjects(markdown);
         var unnamed = GetUnnamedMotor(markdown);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithNestedDevices.Replace(oldText, newText), ReadFile("Plant.md"));
@@ -1275,10 +1340,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
         Assert.Contains("```json\n***\n```", markdown.ReadRawContent()!);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        await markdown.ReplaceTextAsync("Title=A", "Title=B", CancellationToken.None);
+        await markdown.ReplaceTextAsync("Title=A", "Title=B", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(content.Replace("Title=A", "Title=B"), ReadFile("Plant.md"));
@@ -1296,12 +1360,11 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
         var view = markdown.ReadRawContent()!;
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(
-            view.Replace("***", newJson).Replace("Title=A", "Title=B"), CancellationToken.None));
-        Assert.Contains("With the permission to edit page layout", exception.Message);
+            view.Replace("***", newJson).Replace("Title=A", "Title=B"), FixedPermissions.Unrestricted, CancellationToken.None));
+        Assert.Contains("Only layout blocks can be added", exception.Message);
         Assert.Equal(content, ReadFile("Plant.md"));
     }
 
@@ -1337,10 +1400,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Plant.md", PageWithDanglingReferences);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
-        await markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None);
+        await markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal(PageWithDanglingReferences.Replace(oldText, newText), ReadFile("Plant.md"));
@@ -1358,61 +1420,26 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Plant.md", PageWithDanglingReferences);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("leads to no existing subject", exception.Message);
         Assert.Equal(PageWithDanglingReferences, ReadFile("Plant.md"));
     }
 
     [Fact]
-    public async Task WhenAnAgentMayEditPageLayoutAndAddsTextBeforeAnUnnamedDevice_ThenItIsRejected()
+    public async Task WhenAPageEditAddsTextBeforeAnUnnamedDevice_ThenItIsRejected()
     {
         // Arrange
         const string content = "# Plant\n\n:: HomeBlaze.Samples.Motor Name=Unnamed\n::\n";
         WriteFile("Plant.md", content);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(
-            "# Plant", "# Plant\n\n:: HomeBlaze.Components.Card Title=New\n::", CancellationToken.None));
+            "# Plant", "# Plant\n\n:: HomeBlaze.Components.Card Title=New\n::", FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(content, ReadFile("Plant.md"));
-    }
-
-    [Fact]
-    public async Task WhenNoAgentPermissionIsGranted_ThenALayoutBlockIsRefusedAsBefore()
-    {
-        // Arrange
-        WriteFile("Plant.md", PageWithLayout);
-        var storage = await ConnectAsync();
-        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(
-            "Some text.", "Some text.\n\n:: HomeBlaze.Components.Card Title=New\n::", CancellationToken.None));
-        Assert.StartsWith("Blocks cannot be added, changed or removed", exception.Message);
-        Assert.Equal(PageWithLayout, ReadFile("Plant.md"));
-    }
-
-    [Theory]
-    [InlineData("# New\n\n:: HomeBlaze.Components.Card Title=New\nText.\n::", true)]
-    [InlineData("# New\n\n:: HomeBlaze.Components.Widget Path=motor\n::", false)]
-    [InlineData("# New\n\n:: HomeBlaze.Samples.Motor\n::", false)]
-    public async Task WhenAnAgentMayEditPageLayoutAndCreatesAPage_ThenOnlyLayoutBlocksWithAbsoluteReferencesAreAllowed(string content, bool isAllowed)
-    {
-        // Arrange
-        var storage = await ConnectAsync();
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
-
-        // Act
-        var exception = await Record.ExceptionAsync(() => storage.CreateMarkdownFileAsync("New.md", content, CancellationToken.None));
-
-        // Assert
-        Assert.Equal(isAllowed, exception is null);
-        Assert.Equal(isAllowed, File.Exists(GetFullPath("New.md")));
     }
 
     [Fact]
@@ -1442,7 +1469,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         // Act
         await folder.CreateMarkdownFileAsync("Notes.MD", "# Notes", CancellationToken.None);
         var markdown = Assert.IsType<MarkdownFile>(Assert.IsType<VirtualFolder>(storage.Children["Docs"]).Children["Notes.MD"]);
-        await markdown.ReplaceTextAsync("# Notes", "# Changed", CancellationToken.None);
+        await markdown.ReplaceTextAsync("# Notes", "# Changed", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("/Docs/Notes.MD", markdown.FullPath);
@@ -1521,7 +1548,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         // Act
         await storage.CreateMarkdownFileAsync("Notes.md", "# Notes", CancellationToken.None);
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
-        await markdown.ReplaceContentAsync("# Replaced", CancellationToken.None);
+        await markdown.ReplaceContentAsync("# Replaced", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("# Replaced", markdown.Content);

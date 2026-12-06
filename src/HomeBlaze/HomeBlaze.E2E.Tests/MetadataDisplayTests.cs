@@ -372,8 +372,8 @@ public class MetadataDisplayTests
         var storage = (FluentStorageContainer)_fixture.ServerServices.GetRequiredService<RootManager>().Root!;
 
         // Act - the method that agents call.
-        await storage.SetMetadataAsync("Demo/MetadataValues", null, JsonElement.Parse("""{ "tags": ["e2e-agent"] }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
-        await storage.SetMetadataAsync("Demo/MetadataValues", "Fraction", JsonElement.Parse("""{ "notes": "Set by an agent" }"""), UnrestrictedPermissions.Instance, CancellationToken.None);
+        await storage.SetMetadataAsync("Demo/MetadataValues", null, JsonElement.Parse("""{ "tags": ["e2e-agent"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Demo/MetadataValues", "Fraction", JsonElement.Parse("""{ "notes": "Set by an agent" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert - without a reload.
         await Assertions.Expect(pane.GetByTestId("metadata-summary").GetByTestId("metadata-tag")).ToHaveTextAsync("e2e-agent", new() { Timeout = PageLoadTimeout });

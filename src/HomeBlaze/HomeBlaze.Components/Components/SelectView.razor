@@ -22,7 +22,7 @@ else
     var names = _names;
     var isNullable = enumType is not null && Nullable.GetUnderlyingType(property!.Type) is not null;
     var canWrite = enumType is not null && PropertyWriter.IsWritable(property!, value);
-    var isDenied = canWrite && !PropertyWriter.MayWrite(Permissions, property!);
+    var isDenied = canWrite && !Permissions.CanWrite(property!);
     var map = Map;
 
     <div class="select-widget" data-testid="select" title="@(isDenied ? AccessDeniedTexts.Tooltip : null)">

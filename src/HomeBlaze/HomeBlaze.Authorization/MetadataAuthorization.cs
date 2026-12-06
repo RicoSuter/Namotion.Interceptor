@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -14,7 +15,7 @@ public static class MetadataAuthorization
     /// Whether the policy allows to write the metadata of the subject, or of its property
     /// <paramref name="propertyName"/>: decided about the member that holds the metadata or, while there is none, about
     /// the member that the first write adds. False when there can be no such metadata, see
-    /// <see cref="MetadataValues.CanHaveMetadata"/>.
+    /// <see cref="MetadataTargets.CanHaveMetadata"/>.
     /// </summary>
     /// <remarks>
     /// Metadata that does not exist yet is described with its member name as the path segment, so the path provider of
@@ -25,7 +26,7 @@ public static class MetadataAuthorization
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(subject);
 
-        if (!MetadataValues.CanHaveMetadata(subject, propertyName))
+        if (!MetadataTargets.CanHaveMetadata(subject, propertyName))
         {
             return false;
         }

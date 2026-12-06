@@ -153,7 +153,7 @@ public class SubjectPaneDeleteTests
         // Arrange
         var userName = TestNames.Create("operator");
         var roleName = TestNames.Create("deletable");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
         await SaveRoleAsync(roleName);
         var motor = await _fixture.AddStoredMotorAsync();
         try
@@ -181,7 +181,6 @@ public class SubjectPaneDeleteTests
         {
             await motor.DisposeAsync();
             await DeleteRoleAsync(roleName);
-            await _fixture.RemovePersonAsync(userName);
         }
     }
 

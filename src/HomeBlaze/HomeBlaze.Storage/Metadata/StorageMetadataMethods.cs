@@ -3,7 +3,6 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
-using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -33,7 +32,7 @@ internal static class StorageMetadataMethods
     public const string SearchMetadataDescription =
         "Finds the subjects and properties in this storage whose metadata matches every filter that is given, and returns them by path and then " +
         "property, at most the first 100, each with path, the path of the subject relative to this storage, and property, the name of the property or omitted for the " +
-        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as the caller is shown it. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
+        "subject, as SetMetadata takes them. Only metadata the caller may read is searched, as visible to the caller. tag: a tag in tags; key: a key that is set, such as notes; value: equals the whole value of a string, or of a " +
         "string in an array, of key when it is given, else of any key, and never a number or a boolean; path: the path of a subject relative to this " +
         "storage that the results are at or below. Keys match exactly, and tags and values without regard to case. To find text inside notes, use search_markdown. " +
         "Example: tag floor-2 finds everything tagged floor-2.";
@@ -42,13 +41,14 @@ internal static class StorageMetadataMethods
         "Gets the names of the children of this folder or storage that the caller may see, in the order in which they are shown in navigation and in the browser.";
 
     public const string SetOrderDescription =
-        "Sets the order in which the children of this folder or storage are shown: the given names first, in the given order, then the other children in the " +
-        "order in which they are shown now. Each name must be a name that GetOrder returns, given once.";
+        "Sets the order in which the children of this folder or storage are shown: the named children come first, in the given order, then the other " +
+        "children you can see, in the order in which they are shown now; children you cannot see keep their places. Each name must be a name that GetOrder " +
+        "returns, given once.";
 
     /// <summary>
     /// Gets the first <see cref="MaxSearchMetadataMatches"/> subjects and properties at or below <paramref name="start"/>
     /// whose metadata member <paramref name="permissions"/> allow to read on a shown subject, see
-    /// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>, and whose metadata, as <paramref name="permissions"/> show it,
+    /// <see cref="IUserPermissions.CanRead"/>, and whose metadata, as <paramref name="permissions"/> show it,
     /// matches every filter that is given, each with a path through members that <paramref name="permissions"/> allow to
     /// read on shown subjects, and none without such a path; see <see cref="MetadataSearch.Search"/>.
     /// </summary>
@@ -60,50 +60,41 @@ internal static class StorageMetadataMethods
         // the value transformations behind it: for a transformation that adds entries, pass no filters to the search.
         var matches = MetadataSearch.Search(
             storage,
-            member => permissions.CanReadShown(member) &&
+            member => permissions.CanRead(member) &&
                 permissions.GetValue(member) is ImmutableDictionary<string, JsonElement> metadata &&
                 MetadataSearch.IsMatch(metadata, tag, key, value),
             tag: tag,
             key: key,
             value: value,
             start: start,
-            isPathMemberIncluded: permissions.CanReadShown);
+            isPathMemberIncluded: permissions.CanRead);
         return [.. matches.Take(MaxSearchMetadataMatches)];
     }
 
     /// <summary>
     /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show, in the
     /// order in which they are shown: none when they do not allow to read the member that holds the children, else each
-    /// child they show, see <see cref="IUserPermissions.CanShow"/>.
+    /// child they show, see <see cref="IUserPermissions.IsVisible"/>.
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
         [.. StorageOrder.GetChildren(container, permissions)];
-
-    /// <summary>
-    /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show: none when
-    /// they do not allow to read the member that holds the children. An order a caller writes may name only these.
-    /// </summary>
-    public static HashSet<string> GetShownChildNames(IUserPermissions permissions, RegisteredSubject container) =>
-        container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is { } children && permissions.CanRead(children)
-            ? ChildOrdering.GetListedNames(container, permissions, static (permissions, _, child) => permissions.CanShow(child.Subject))
-            : new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
     /// Throws a <see cref="StorageRefusedException"/> when <paramref name="permissions"/> may not set metadata of
     /// <paramref name="subject"/>, found at <paramref name="path"/>, or of its property <paramref name="propertyName"/>:
     /// a subject they do not show, and a property they may not read, is refused as a missing one; metadata that no store
     /// keeps is refused as the write refuses it; and metadata they may not write, see
-    /// <see cref="MetadataWriteAccess.CanWrite"/>, is refused. Null permissions refuse every write.
+    /// <see cref="IUserPermissions.CanWriteMetadata"/>, is refused.
     /// </summary>
-    public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions? permissions)
+    public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions permissions)
     {
         var target = subject.TryGetRegisteredSubject();
-        if (permissions is null || target is null)
+        if (target is null)
         {
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
 
-        if (!permissions.CanShow(target))
+        if (!permissions.IsVisible(target))
         {
             throw new StorageRefusedException(FluentStorageContainer.GetNoSubjectMessage(path));
         }
@@ -127,7 +118,7 @@ internal static class StorageMetadataMethods
             throw new StorageRefusedException(FluentStorageContainer.GetNoPropertyMessage(propertyName));
         }
 
-        if (!MetadataWriteAccess.CanWrite(permissions, target, propertyName))
+        if (!permissions.CanWriteMetadata(target, propertyName))
         {
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
@@ -136,14 +127,13 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Sets the order of the children of <paramref name="folder"/>, a folder or the root of a storage, when
     /// <paramref name="permissions"/> allow to write its metadata; each of <paramref name="names"/> must be a child they
-    /// show, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>. Null permissions refuse every write.
+    /// show, see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// </summary>
     /// <exception cref="StorageRefusedException">The write is refused; the message says why.</exception>
-    public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions? permissions, CancellationToken cancellationToken)
+    public static Task SetOrderAsync(IInterceptorSubject folder, string[] names, IUserPermissions permissions, CancellationToken cancellationToken)
     {
-        if (permissions is null ||
-            folder.TryGetRegisteredSubject() is not { } registered ||
-            !MetadataWriteAccess.CanWrite(permissions, registered, null))
+        if (folder.TryGetRegisteredSubject() is not { } registered ||
+            !permissions.CanWriteMetadata(registered, null))
         {
             throw new StorageRefusedException("The order of the children is not writable, as the metadata of the folder is not.");
         }

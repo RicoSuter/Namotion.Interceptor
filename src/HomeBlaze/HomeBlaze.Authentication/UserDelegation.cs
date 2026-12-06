@@ -1,17 +1,10 @@
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 
 namespace HomeBlaze.Authentication;
 
-/// <summary>
-/// The person who changes a user, with the closure of their roles, whether they are a full administrator, as
-/// <see cref="AuthorizationServiceRoleExtensions.IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string}, IReadOnlySet{string})"/>
-/// decides, and the roles of the closure with deny rules, as
-/// <see cref="AuthorizationServiceRoleExtensions.GetRolesWithDenyRules"/> gives them.
-/// </summary>
-internal sealed record UserActor(string UserId, IReadOnlySet<string> RoleClosure, bool IsFullAdministrator, IReadOnlySet<string> RolesWithDenyRules);
-
-/// <summary>The user being changed.</summary>
-internal sealed record UserTarget(string UserId, bool IsBuiltIn, IReadOnlyCollection<string> Roles, IReadOnlySet<string> RoleClosure);
+/// <summary>The user being changed, with the roles assigned to them.</summary>
+internal sealed record UserTarget(string UserId, bool IsBuiltIn, IReadOnlyCollection<string> Roles);
 
 /// <summary>A change of a user that the delegation rules check.</summary>
 internal enum UserAction
@@ -50,31 +43,29 @@ internal static class UserDelegation
     public const string OwnPasswordResetRefusal = "You cannot reset your own password. Change it in the user menu under Account > Change your password.";
 
     /// <summary>Gets why <paramref name="actor"/> may not do <paramref name="action"/> on <paramref name="target"/>, or null.</summary>
-    /// <param name="actor">The person who changes the user.</param>
+    /// <param name="actorUserId">The id of the person who changes the user.</param>
+    /// <param name="actor">The permissions of the person who changes the user, a <see cref="PrincipalKind.Person"/>.</param>
     /// <param name="target">The user, with the roles they hold before the change; a user to add holds none.</param>
     /// <param name="action">The change.</param>
     /// <param name="newRoles">The roles the change assigns, or null when it assigns none.</param>
-    /// <param name="newRoleClosure">The closure of <paramref name="newRoles"/>; given with them.</param>
     public static string? GetRefusal(
-        UserActor actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles, IReadOnlySet<string>? newRoleClosure)
+        string actorUserId, PrincipalPermissions actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles)
     {
-        if (newRoles is not null)
-        {
-            ArgumentNullException.ThrowIfNull(newRoleClosure);
-        }
-
-        var isOwnAccount = string.Equals(actor.UserId, target.UserId, StringComparison.Ordinal);
+        var isOwnAccount = string.Equals(actorUserId, target.UserId, StringComparison.Ordinal);
         // The reset would end the session of the person before its initial password is shown, leaving them with neither.
         if (isOwnAccount && action == UserAction.Reset)
         {
             return OwnPasswordResetRefusal;
         }
 
-        return (actor.IsFullAdministrator ? null : GetManagerRefusal(actor, target, action, newRoles, isOwnAccount))
-            ?? GetDenyRulesRefusal(actor, target, action, newRoleClosure);
+        var onTarget = actor.GetActThrough(target.Roles);
+        var onNewRoles = newRoles is null ? ActThroughResult.Allowed : actor.GetActThrough(newRoles);
+        return (actor.IsFullAdministrator ? null : GetManagerRefusal(target, action, isOwnAccount, onTarget, onNewRoles))
+            ?? GetDenyRulesRefusal(actor, target, action, newRoles, onTarget, onNewRoles);
     }
 
-    private static string? GetManagerRefusal(UserActor actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles, bool isOwnAccount)
+    private static string? GetManagerRefusal(
+        UserTarget target, UserAction action, bool isOwnAccount, ActThroughResult onTarget, ActThroughResult onNewRoles)
     {
         if (target.IsBuiltIn)
         {
@@ -86,60 +77,41 @@ internal static class UserDelegation
             return action == UserAction.SetRoles ? "You cannot change your own roles." : "You cannot do this to your own account.";
         }
 
-        var notHeld = target.RoleClosure.Where(role => !actor.RoleClosure.Contains(role)).ToList();
-        if (notHeld.Count > 0)
-        {
-            return $"This user holds roles you do not hold: {string.Join(", ", notHeld)}.";
-        }
-
-        if (action == UserAction.SetRoles && newRoles is not null)
-        {
-            var notAssignable = newRoles.Where(role => !actor.RoleClosure.Contains(role)).ToList();
-            if (notAssignable.Count > 0)
-            {
-                return $"You can assign only roles you hold. Not held: {string.Join(", ", notAssignable)}.";
-            }
-        }
-
-        return null;
+        return ActThroughResult.FormatRefusal("This user holds roles you do not hold:", onTarget.MissingRoles)
+            ?? (action == UserAction.SetRoles ? ActThroughResult.FormatRefusal("You can assign only roles you hold. Not held:", onNewRoles.MissingRoles) : null);
     }
 
-    private static string? GetDenyRulesRefusal(UserActor actor, UserTarget target, UserAction action, IReadOnlySet<string>? newRoleClosure)
+    private static string? GetDenyRulesRefusal(
+        PrincipalPermissions actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles, ActThroughResult onTarget, ActThroughResult onNewRoles)
     {
         // A user can do less after such a change than before, so the person cannot escape their deny rules through it.
-        if (OnlyTakesAccessAway(actor, target, action, newRoleClosure))
+        if (OnlyTakesAccessAway(actor, target, action, newRoles))
         {
             return null;
         }
 
-        var notHeldByTarget = RoleDelegation.GetMissingRolesWithDenyRules(actor.RolesWithDenyRules, target.RoleClosure);
-        if (notHeldByTarget.Count > 0)
-        {
-            return $"This user does not hold your roles with deny rules: {string.Join(", ", notHeldByTarget)}.";
-        }
-
-        var notAssigned = newRoleClosure is null ? [] : RoleDelegation.GetMissingRolesWithDenyRules(actor.RolesWithDenyRules, newRoleClosure);
-        return notAssigned.Count > 0
-            ? $"The assigned roles must include your roles with deny rules: {string.Join(", ", notAssigned)}."
-            : null;
+        return ActThroughResult.FormatRefusal("This user does not hold your roles with deny rules:", onTarget.MissingRolesWithDenyRules)
+            ?? ActThroughResult.FormatRefusal("The assigned roles must include your roles with deny rules:", onNewRoles.MissingRolesWithDenyRules);
     }
 
-    private static bool OnlyTakesAccessAway(UserActor actor, UserTarget target, UserAction action, IReadOnlySet<string>? newRoleClosure)
+    private static bool OnlyTakesAccessAway(PrincipalPermissions actor, UserTarget target, UserAction action, IReadOnlyCollection<string>? newRoles)
     {
         switch (action)
         {
             case UserAction.Lock or UserAction.Remove:
                 return true;
 
-            case UserAction.SetRoles when newRoleClosure is not null:
+            case UserAction.SetRoles when newRoles is not null:
+                var newRoleClosure = actor.GetRoleClosure(newRoles);
                 if (newRoleClosure.Count == 0)
                 {
                     return true;
                 }
 
+                var targetRoleClosure = actor.GetRoleClosure(target.Roles);
                 foreach (var role in newRoleClosure)
                 {
-                    if (!target.RoleClosure.Contains(role))
+                    if (!targetRoleClosure.Contains(role))
                     {
                         return false;
                     }
@@ -148,7 +120,7 @@ internal static class UserDelegation
                 // Dropping a role with deny rules lifts its deny rules from the user, which grants access.
                 foreach (var role in actor.RolesWithDenyRules)
                 {
-                    if (target.RoleClosure.Contains(role) && !newRoleClosure.Contains(role))
+                    if (targetRoleClosure.Contains(role) && !newRoleClosure.Contains(role))
                     {
                         return false;
                     }

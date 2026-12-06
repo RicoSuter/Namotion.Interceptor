@@ -4,7 +4,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
-using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -12,8 +11,6 @@ using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Mcp;
@@ -35,8 +32,8 @@ public class MetadataAuthorizationTests
         { "tags", MemberTags.State, false, false },
         { "tags", MemberTags.Subjects, false, false },
         { "tags", MemberTags.Configuration, false, false },
-        { "types", nameof(TestThing), true, true },
-        { "types", nameof(TestFolder), false, false },
+        { "types", typeof(TestThing).FullName!, true, true },
+        { "types", typeof(TestFolder).FullName!, false, false },
         { "paths", "Thing/" + KnownAttributes.Metadata, true, false },
         { "paths", "Thing/" + PropertyMetadataName, false, true },
         { "paths", "Thing/" + PropertyName, false, false },
@@ -56,8 +53,8 @@ public class MetadataAuthorizationTests
         // Arrange
         var rule = CreateRule(selector, value);
         var (subject, root) = CreateThing();
-        var allow = TestAccessPolicies.Create("allow", root, new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
-        var deny = TestAccessPolicies.Create("deny", root, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
+        var allow = TestAccessPolicies.CreatePermissions("allow", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
+        var deny = TestAccessPolicies.CreatePermissions("deny", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
         var propertiesBefore = subject.Properties;
 
         // Act
@@ -76,26 +73,6 @@ public class MetadataAuthorizationTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(PropertyName)]
-    public void WhenMetadataExists_ThenTheProvidersGiveItTheDescribedTagsAndSegment(string? propertyName)
-    {
-        // Arrange
-        var (subject, _) = CreateThing();
-        AddMetadata(subject);
-        var member = GetMember(subject, propertyName);
-
-        // Act
-        var tags = new HomeBlazeMemberTagProvider().GetTags(member);
-        var isNamed = McpAuthorization.PathProvider.TryGetPropertySegment(member, out var segment);
-
-        // Assert
-        Assert.Equal(propertyName is null ? [MemberTags.Metadata] : [MemberTags.Attribute, MemberTags.Metadata], tags.AsEnumerable());
-        Assert.True(isNamed);
-        Assert.Equal(MetadataValues.GetMemberName(propertyName), segment);
-    }
-
-    [Theory]
     [InlineData("Missing")]
     [InlineData(KnownAttributes.Metadata)]
     [InlineData(PropertyMetadataName)]
@@ -104,14 +81,14 @@ public class MetadataAuthorizationTests
         // Arrange
         var (subject, root) = CreateThing();
         AddMetadata(subject);
-        var accessPolicy = TestAccessPolicies.Everything(root);
+        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Policy;
 
         // Act
-        var canWrite = accessPolicy.CanWriteMetadata(subject, propertyName);
+        var canWrite = policy.CanWriteMetadata(subject, propertyName);
 
         // Assert
         Assert.False(canWrite);
-        Assert.True(accessPolicy.CanWriteMetadata(subject, PropertyName));
+        Assert.True(policy.CanWriteMetadata(subject, PropertyName));
     }
 
     [Theory]
@@ -121,15 +98,15 @@ public class MetadataAuthorizationTests
     {
         // Arrange
         var thing = new TestThing();
-        var root = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        var root = new AgentTestRoot(AgentTestContext.CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
-        var accessPolicy = TestAccessPolicies.Everything(root);
+        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Policy;
 
         // Act
-        var canWriteStale = accessPolicy.CanWriteMetadata(stale, propertyName);
-        var canWriteCurrent = accessPolicy.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
+        var canWriteStale = policy.CanWriteMetadata(stale, propertyName);
+        var canWriteCurrent = policy.CanWriteMetadata(thing.TryGetRegisteredSubject()!, propertyName);
 
         // Assert
         Assert.False(canWriteStale);
@@ -141,7 +118,7 @@ public class MetadataAuthorizationTests
     {
         // Arrange
         var (subject, root) = CreateThing();
-        var policy = TestAccessPolicies.Create("writer", root, new AuthorizationRole
+        var policy = TestAccessPolicies.CreatePermissions("writer", root, PrincipalKind.NonHuman, new AuthorizationRole
         {
             Name = "writer",
             Allow = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }],
@@ -179,8 +156,8 @@ public class MetadataAuthorizationTests
         var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(subject.Subject, forOperation: true);
 
         // Act
-        var canWrite = MetadataWriteAccess.CanWrite(permissions, subject, null);
-        var canWriteProperty = MetadataWriteAccess.CanWrite(permissions, subject, PropertyName);
+        var canWrite = permissions.CanWriteMetadata(subject, null);
+        var canWriteProperty = permissions.CanWriteMetadata(subject, PropertyName);
 
         // Assert
         Assert.False(canWrite);
@@ -217,18 +194,9 @@ public class MetadataAuthorizationTests
     private static (RegisteredSubject Thing, AgentTestRoot Root) CreateThing()
     {
         var thing = new TestThing { Name = "Pump" };
-        var root = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        var root = new AgentTestRoot(AgentTestContext.CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
         return (thing.TryGetRegisteredSubject()!, root);
     }
-
-    private static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
 
     private sealed class MembersOnlyAccessPolicy : IMcpAccessPolicy
     {

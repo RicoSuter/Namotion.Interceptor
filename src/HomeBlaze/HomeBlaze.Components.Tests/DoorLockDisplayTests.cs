@@ -45,7 +45,7 @@ public class DoorLockDisplayTests
         string doorIcon, string badgeIcon, Color fill, string subtitle, string description, string? operation)
     {
         // Act
-        var appearance = DoorLockDisplay.Get(lockState, doorState, UnrestrictedPermissions.Instance);
+        var appearance = DoorLockDisplay.Get(lockState, doorState, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(new DoorLockAppearance(doorIcon, badgeIcon, fill, ValueColor.Default, subtitle, description, operation), appearance);
@@ -76,7 +76,7 @@ public class DoorLockDisplayTests
         var map = CreateMap();
 
         // Act
-        var appearance = DoorLockDisplay.Get(lockState, doorState, UnrestrictedPermissions.Instance, map, subject: null, resolver: Resolver);
+        var appearance = DoorLockDisplay.Get(lockState, doorState, FixedPermissions.Unrestricted, map, subject: null, resolver: Resolver);
 
         // Assert
         Assert.Equal(new DoorLockAppearance(doorIcon, badgeIcon, fill, ValueColor.Default, subtitle, description, operation), appearance);
@@ -92,7 +92,7 @@ public class DoorLockDisplayTests
         };
 
         // Act
-        var appearance = DoorLockDisplay.Get(DoorLockState.Locked, DoorState.Closed, UnrestrictedPermissions.Instance, map, subject: null, resolver: Resolver);
+        var appearance = DoorLockDisplay.Get(DoorLockState.Locked, DoorState.Closed, FixedPermissions.Unrestricted, map, subject: null, resolver: Resolver);
 
         // Assert
         Assert.Equal(Color.Info, appearance.Fill.Theme);
@@ -109,10 +109,10 @@ public class DoorLockDisplayTests
         var map = CreateMap();
 
         // Act
-        var appearance = DoorLockDisplay.Get(lockState, doorState, UnrestrictedPermissions.Instance, map, subject: null, resolver: Resolver);
+        var appearance = DoorLockDisplay.Get(lockState, doorState, FixedPermissions.Unrestricted, map, subject: null, resolver: Resolver);
 
         // Assert
-        Assert.Equal(DoorLockDisplay.Get(lockState, doorState, UnrestrictedPermissions.Instance), appearance);
+        Assert.Equal(DoorLockDisplay.Get(lockState, doorState, FixedPermissions.Unrestricted), appearance);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class DoorLockDisplayTests
         foreach (var state in states)
         {
             // Act
-            var appearance = DoorLockDisplay.Get(state, DoorState.Closed, UnrestrictedPermissions.Instance, map, subject: null, resolver: Resolver);
+            var appearance = DoorLockDisplay.Get(state, DoorState.Closed, FixedPermissions.Unrestricted, map, subject: null, resolver: Resolver);
 
             // Assert
             Assert.Equal("mapped", appearance.Subtitle);

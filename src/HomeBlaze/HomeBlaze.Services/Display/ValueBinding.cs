@@ -58,10 +58,10 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
             if (resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
             {
                 // Not resolved as a subject instead, which would follow a reference the viewer may not read.
-                return permissions.CanReadShown(property) ? FromProperty(property, permissions) : default;
+                return permissions.CanRead(property) ? FromProperty(property, permissions) : default;
             }
 
-            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject && permissions.CanShow(subject)
+            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject && permissions.IsVisible(subject)
                 ? new ValueBinding(null, null, subject)
                 : default;
         }

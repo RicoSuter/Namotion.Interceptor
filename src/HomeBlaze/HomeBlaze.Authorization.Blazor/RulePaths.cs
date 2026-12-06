@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -22,10 +23,16 @@ internal static class RulePaths
             return null;
         }
 
-        // As the policy names a member: the provider's segment, or the browse name when the provider excludes it.
-        var segment = pathProvider.TryGetPropertySegment(member, out var providerSegment) ? providerSegment : member.BrowseName;
+        var segment = GetSegment(member, pathProvider);
         return subjectPath.Length == 0 ? segment : string.Concat(subjectPath, pathProvider.PathSeparator.ToString(), segment);
     }
+
+    /// <summary>
+    /// Gets the segment of a member as the policy names it: the provider's segment, or the browse name when the provider
+    /// excludes the member.
+    /// </summary>
+    public static string GetSegment(RegisteredSubjectProperty member, PathProviderBase pathProvider) =>
+        pathProvider.TryGetPropertySegment(member, out var segment) ? segment : member.BrowseName;
 
     /// <summary>
     /// Gets the pattern a path picked in the subject tree, a canonical path, starts as: <c>/**</c> appended to the path of
@@ -36,7 +43,7 @@ internal static class RulePaths
     public static string GetPickedPattern(string path, SubjectPathResolver pathResolver, PathProviderBase pathProvider)
     {
         var separator = pathProvider.PathSeparator.ToString();
-        if (pathResolver.ResolveSubject(path, PathStyle.Canonical)?.TryGetRegisteredSubject() is { } subject &&
+        if (pathResolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)?.TryGetRegisteredSubject() is { } subject &&
             GetSubjectPath(subject, pathProvider) is { } subjectPath)
         {
             return subjectPath.Length == 0 ? "**" : string.Concat(subjectPath, separator, "**");
@@ -73,7 +80,7 @@ internal static class RulePaths
     /// Gets the member that a canonical path names, as the subject tree writes it: the path of its subject, a slash and
     /// the member's name; or null.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveMember(string path, SubjectPathResolver pathResolver)
+    private static RegisteredSubjectProperty? ResolveMember(string path, SubjectPathResolver pathResolver)
     {
         var separatorIndex = path.LastIndexOf('/');
         if (separatorIndex < 0 || separatorIndex == path.Length - 1)
@@ -82,7 +89,7 @@ internal static class RulePaths
         }
 
         var subjectPath = separatorIndex == 0 ? "/" : path[..separatorIndex];
-        return pathResolver.ResolveSubject(subjectPath, PathStyle.Canonical)?.TryGetRegisteredSubject()?.TryGetProperty(path[(separatorIndex + 1)..]);
+        return pathResolver.ResolveSubject(subjectPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)?.TryGetRegisteredSubject()?.TryGetProperty(path[(separatorIndex + 1)..]);
     }
 
     /// <summary>

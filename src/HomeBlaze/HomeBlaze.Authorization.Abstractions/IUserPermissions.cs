@@ -3,14 +3,27 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
-/// What the person of the current circuit, or of the current request outside a circuit, may see and do. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people.
+/// What the person of the current circuit, or of the current request outside a circuit, may see and do. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people. Its member questions include the visibility of the member's subject (see <see cref="IsVisible"/>): a member of a subject that is not visible is neither read, written nor run. This differs from <c>AuthorizationPolicy</c>, where browsing and direct access are separate questions. Writing never requires reading.
 /// </summary>
 public interface IUserPermissions
 {
-    /// <summary>Raised when the answers may have changed, such as after a role change; components render again.</summary>
-    event Action? Changed;
+    /// <summary>Raised when the answers may have changed, such as after a role change; components render again. By default never raised.</summary>
+    event Action? Changed
+    {
+        add
+        {
+            // Answers that never change raise nothing.
+            _ = value;
+        }
 
-    /// <summary>Whether the user may read the value of <paramref name="member"/>.</summary>
+        remove
+        {
+            // Nothing was subscribed.
+            _ = value;
+        }
+    }
+
+    /// <summary>Whether the user may read the value of <paramref name="member"/>; false when its subject is not visible.</summary>
     bool CanRead(RegisteredSubjectProperty member);
 
     /// <summary>
@@ -19,19 +32,29 @@ public interface IUserPermissions
     /// </summary>
     object? GetValue(RegisteredSubjectProperty member) => member.GetValue();
 
-    /// <summary>Whether the user may change the value of <paramref name="member"/>.</summary>
+    /// <summary>
+    /// Whether the user may change the value of <paramref name="member"/>; for a configuration member, whether they may
+    /// administer it; false when its subject is not visible.
+    /// </summary>
     bool CanWrite(RegisteredSubjectProperty member);
 
     /// <summary>
     /// Whether the user may write the metadata of <paramref name="subject"/>, or of its property
     /// <paramref name="propertyName"/>, whether or not it exists yet: as <see cref="CanWrite"/> answers for the member that
-    /// holds it or, while there is none, for the one the first write adds. It adds nothing to the subject. Ask it only
-    /// when there can be such metadata.
+    /// holds it or, while there is none, for the one the first write adds; false when the subject is not visible. It adds
+    /// nothing to the subject. False when there can be no such metadata (see <see cref="MetadataTargets.CanHaveMetadata"/>).
     /// </summary>
     bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
 
-    /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>.</summary>
+    /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>; false when its subject is not visible.</summary>
     bool CanInvoke(RegisteredSubjectProperty member);
+
+    /// <summary>
+    /// Whether the user may edit the page whose content is <paramref name="member"/>, as the action <c>edit</c> allows:
+    /// change its text and its layout blocks, while every other block stays as it is; false when its subject is not
+    /// visible.
+    /// </summary>
+    bool CanEdit(RegisteredSubjectProperty member);
 
     /// <summary>
     /// Whether the user may administer <paramref name="member"/>, such as change a role or a setting that only an
@@ -42,31 +65,15 @@ public interface IUserPermissions
     /// <summary>Whether the user may read the recorded history of <paramref name="member"/>, which requires <see cref="CanRead"/>.</summary>
     bool CanReadHistory(RegisteredSubjectProperty member);
 
-    /// <summary>Whether the subject is shown: some member is readable and a readable chain of parents leads to a root.</summary>
-    bool CanShow(RegisteredSubject subject);
+    /// <summary>Whether the subject is visible: some member is readable and a readable chain of parents leads to a root.</summary>
+    bool IsVisible(RegisteredSubject subject);
 
     /// <summary>
-    /// Whether the user holds every one of <paramref name="roles"/>, counting the roles they include, for the rules that
-    /// depend on roles rather than on members. True for a full administrator; false for an empty set.
+    /// Whether the user may act through a principal holding <paramref name="roles"/>, such as chat with an agent: they hold
+    /// every one of the roles, counting the roles they include (a full administrator holds every role), and the roles,
+    /// counting the roles they include, include each role of the user with deny rules, so that the principal cannot do
+    /// what those rules deny the user. For an empty set, allowed only for a full administrator, and nothing is missing.
     /// </summary>
     /// <param name="roles">The role names, compared ordinally.</param>
-    bool HoldsAllRoles(IReadOnlyCollection<string> roles);
-
-    /// <summary>
-    /// Whether the user may act through a principal holding <paramref name="roles"/>, such as chat with an agent: they
-    /// hold every one of <paramref name="roles"/> (see <see cref="HoldsAllRoles"/>), and the roles, counting the roles
-    /// they include, include each role of the user with deny rules, so that the principal cannot do what those rules
-    /// deny the user. For an empty set, whether the user is a full administrator.
-    /// </summary>
-    /// <param name="roles">The role names, compared ordinally.</param>
-    bool CanActThrough(IReadOnlyCollection<string> roles);
-
-    /// <summary>
-    /// Gets the roles of the user, counting the roles they include, that have deny rules, or whose rules are unknown, and
-    /// that <paramref name="roles"/>, counting the roles they include, lack, ordered by name: the reason
-    /// <see cref="CanActThrough"/> refuses a user who holds all of <paramref name="roles"/>. Empty when there is none, and
-    /// for an empty set.
-    /// </summary>
-    /// <param name="roles">The role names, compared ordinally.</param>
-    IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles);
+    ActThroughResult GetActThrough(IReadOnlyCollection<string> roles);
 }

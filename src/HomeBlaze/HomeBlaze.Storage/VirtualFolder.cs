@@ -134,23 +134,23 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     /// Gets the names of the children of this folder that the reader is shown, in the order in which they are shown, for
     /// agents.
     /// </summary>
-    /// <param name="permissions">The permissions of the reader; null shows no child.</param>
+    /// <param name="permissions">The permissions of the reader.</param>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 3)]
     [Browsable(false)]
-    public string[] GetOrder([FromServices] IUserPermissions? permissions)
-        => permissions is null ? [] : StorageMetadataMethods.GetOrder(this, permissions);
+    public string[] GetOrder([FromServices] IUserPermissions permissions)
+        => StorageMetadataMethods.GetOrder(this, permissions);
 
     /// <summary>
     /// Sets the order of the children of this folder, for agents: see <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
     /// The caller must be allowed to write the metadata of this folder, and each name must be a child the caller is shown.
     /// </summary>
     /// <param name="names">The names of the children to show first.</param>
-    /// <param name="permissions">The permissions of the caller; null refuses every write.</param>
+    /// <param name="permissions">The permissions of the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 4)]
     [Browsable(false)]
-    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions? permissions, CancellationToken cancellationToken)
+    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => StorageMetadataMethods.SetOrderAsync(this, names, permissions, cancellationToken));
 
     /// <summary>

@@ -147,7 +147,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 **Contents**:
 - `IUserPermissions` - Read, write, invoke, administer and history answers per member, scoped per circuit
-- `DenyAllPermissions`, `UnrestrictedPermissions` - The default without sign-in, and the answer for tools without a person
+- `FixedPermissions` - `DenyAll` is the default without sign-in, `Unrestricted` the answer for tools without a person
 - `UserPermissionsExtensions` - Answers by subject and method name, and runs an operation only when the viewer may invoke it
 
 **Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor.Registry`

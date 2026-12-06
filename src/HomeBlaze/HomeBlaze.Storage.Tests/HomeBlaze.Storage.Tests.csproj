@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HomeBlaze.Authorization\HomeBlaze.Authorization.csproj" />
     <ProjectReference Include="..\HomeBlaze.Components\HomeBlaze.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.History.Blazor\HomeBlaze.History.Blazor.csproj" />

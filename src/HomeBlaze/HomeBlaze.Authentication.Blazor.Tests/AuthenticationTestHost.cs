@@ -163,7 +163,7 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         }
 
         builder.Services.AddHomeBlazeServices();
-        builder.Services.AddHomeBlazeAuthorization(new RulePathProvider());
+        builder.Services.AddHomeBlazeAuthorization();
         builder.Services.AddDataProtection();
         builder.Services.AddHomeBlazeAuthentication(builder.Configuration);
         builder.Services.AddHomeBlazeWebAuthentication();
@@ -279,6 +279,23 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         using var response = await browser.PostAsync($"{SignInPath}?userName={Uri.EscapeDataString(userName)}", new Dictionary<string, string>());
         response.EnsureSuccessStatusCode();
         Assert.True(browser.HasSessionCookie);
+    }
+
+    /// <summary>Adds a person with <paramref name="roles"/> and returns a browser signed in as them, without their password.</summary>
+    public async Task<TestBrowser> AddSignedInPersonAsync(string userName, params string[] roles)
+    {
+        var added = await AdministrationAsAdmin.AddUserAsync(userName, null, roles, CancellationToken.None);
+        Assert.True(added.Succeeded, added.Error);
+        var browser = CreateBrowser();
+        await SignInAsync(browser, userName);
+        return browser;
+    }
+
+    /// <summary>Gives the user <paramref name="password"/> and signs <paramref name="browser"/> in as them through the sign-in form.</summary>
+    public async Task SignInWithPasswordAsync(TestBrowser browser, string userName, string password)
+    {
+        await SetPasswordAsync(userName, password);
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await AccountTestForms.SignInAsync(browser, userName, password)));
     }
 
     /// <summary>

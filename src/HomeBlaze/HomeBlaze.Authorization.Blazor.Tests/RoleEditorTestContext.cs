@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -75,11 +76,18 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
     protected static IReadOnlyList<string> GetChips(AngleSharp.Dom.IElement card, string input) =>
         card.QuerySelectorAll($"[data-testid='{input}-chip']").Select(chip => chip.TextContent.Trim()).ToList();
 
-    // The rule cards in the order of the allow rules followed by the deny rules; the boxes in the order read, write, execute, history.
+    // The rule cards in the order of the allow rules followed by the deny rules; the boxes in the order of AuthorizationActions.All.
     protected static IReadOnlyList<bool> GetActionStates(IRenderedComponent<RoleEditComponent> component, int cardIndex) =>
         component.FindComponents<RuleCard>()[cardIndex]
             .FindAll("input[type='checkbox'][data-testid^='rule-action-']")
             .Select(box => ((AngleSharp.Html.Dom.IHtmlInputElement)box).IsChecked)
+            .ToList();
+
+    // The tags whose boxes are checked on the rule card, in the order of MemberTags.All.
+    protected static IReadOnlyList<string> GetCheckedTags(AngleSharp.Dom.IElement card) =>
+        card.QuerySelectorAll("input[type='checkbox'][data-testid^='rule-tag-']")
+            .Where(box => ((AngleSharp.Html.Dom.IHtmlInputElement)box).IsChecked)
+            .Select(box => box.GetAttribute("data-testid")!["rule-tag-".Length..])
             .ToList();
 
     protected static IReadOnlyList<IRenderedComponent<MudCheckBox<bool>>> GetActionBoxes(IRenderedComponent<RoleEditComponent> component, int cardIndex) =>

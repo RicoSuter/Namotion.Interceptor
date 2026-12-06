@@ -76,6 +76,7 @@ public partial class WidgetReadGuardTests
         ["HomeBlaze.Services.RegisteredSubjectMethodExtensions"] = "Reads the declaration of an operation, and whether it is enabled, which the user interface shows for every operation that it shows.",
         ["HomeBlaze.Components.Controls.PropertyWriter"] = "Writes only what the viewer may write, and shows nothing.",
         ["HomeBlaze.Components.ConfigurationPersistenceExtensions"] = "Saves a change that was checked, and shows nothing.",
+        ["HomeBlaze.Components.Operations.OperationInvoker"] = "Runs an operation the viewer may run and reads its declaration, such as its title, and the values that prefill its parameters only when the viewer may read them.",
     };
 
     // The subject types whose members every widget may read, each with the reason.

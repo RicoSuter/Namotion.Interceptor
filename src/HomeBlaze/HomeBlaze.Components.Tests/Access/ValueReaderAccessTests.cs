@@ -104,7 +104,7 @@ public class ValueReaderAccessTests
     {
         // Arrange
         var path = LockPath + "/" + nameof(AccessTestLock.LockState);
-        _permissions.CannotShow.Add(_device.Lock!);
+        _permissions.NotVisible.Add(_device.Lock!);
 
         // Act
         var property = ValueReader.ResolveProperty(_resolver, _device, path, _permissions);
@@ -124,7 +124,7 @@ public class ValueReaderAccessTests
         // Arrange
         var path = WidgetTestGraph.PathOf(nameof(AccessTestDevice.Devices)) + "[0]";
         var shown = ValueBinding.FromPath(_resolver, _device, path, _permissions);
-        _permissions.CannotShow.Add(_device.Devices[0]);
+        _permissions.NotVisible.Add(_device.Devices[0]);
 
         // Act
         var hidden = ValueBinding.FromPath(_resolver, _device, path, _permissions);

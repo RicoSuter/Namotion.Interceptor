@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Testing;
@@ -40,6 +39,6 @@ internal static class TestAutomations
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         var root = new global::HomeBlaze.Authorization.Authorization(context);
-        return new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
+        return new AuthorizationService(context, () => root);
     }
 }

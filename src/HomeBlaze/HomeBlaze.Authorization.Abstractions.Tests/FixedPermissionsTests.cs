@@ -1,4 +1,5 @@
 using System.Reflection;
+using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -13,7 +14,7 @@ public class FixedPermissionsTests
     public void WhenEveryQuestionIsAskedOfDenyAll_ThenEachIsDenied()
     {
         // Act
-        var answers = AskEveryQuestion(DenyAllPermissions.Instance);
+        var answers = AskEveryQuestion(FixedPermissions.DenyAll);
 
         // Assert
         Assert.NotEmpty(answers);
@@ -24,7 +25,7 @@ public class FixedPermissionsTests
     public void WhenEveryQuestionIsAskedOfUnrestricted_ThenEachIsAllowed()
     {
         // Act
-        var answers = AskEveryQuestion(UnrestrictedPermissions.Instance);
+        var answers = AskEveryQuestion(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.NotEmpty(answers);
@@ -32,11 +33,11 @@ public class FixedPermissionsTests
     }
 
     [Fact]
-    public void WhenDenyAllOrUnrestrictedIsAskedForRoleNames_ThenTheyNameNone()
+    public void WhenDenyAllOrUnrestrictedIsAskedForRoleNames_ThenTheyNameNoRoleWithDenyRules()
     {
         // Act
-        var denyAllNames = AskEveryQuestion(DenyAllPermissions.Instance, names: true);
-        var unrestrictedNames = AskEveryQuestion(UnrestrictedPermissions.Instance, names: true);
+        var denyAllNames = AskEveryQuestion(FixedPermissions.DenyAll, names: true);
+        var unrestrictedNames = AskEveryQuestion(FixedPermissions.Unrestricted, names: true);
 
         // Assert
         Assert.NotEmpty(denyAllNames);
@@ -44,10 +45,37 @@ public class FixedPermissionsTests
         Assert.All(unrestrictedNames, answer => Assert.True(answer.Value, answer.Key));
     }
 
+    [Fact]
+    public void WhenThereCanBeNoSuchMetadata_ThenUnrestrictedPermissionsMayNotWriteIt()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithRegistry();
+        var registered = new FixedPermissionsTestSubject(context).TryGetRegisteredSubject()!;
+
+        // Act
+        var canWriteMetadataOfTheMetadata = FixedPermissions.Unrestricted.CanWriteMetadata(registered, KnownAttributes.Metadata);
+        var canWriteMetadataOfTheSubject = FixedPermissions.Unrestricted.CanWriteMetadata(registered, null);
+
+        // Assert
+        Assert.False(canWriteMetadataOfTheMetadata);
+        Assert.True(canWriteMetadataOfTheSubject);
+    }
+
+    [Fact]
+    public void WhenDenyAllIsAskedToActThroughRoles_ThenItIsRefusedNamingEachRole()
+    {
+        // Act
+        var result = FixedPermissions.DenyAll.GetActThrough(["x"]);
+
+        // Assert
+        Assert.False(result.IsAllowed);
+        Assert.Equal(["x"], result.MissingRoles);
+    }
+
     // Calls every method of IUserPermissions with a registered member, its subject, the name of a property or a set of roles; a method that takes
-    // anything else, or answers with anything but a decision or role names, fails the test, so that a new question is
-    // answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead allows. With
-    // names, gives for each method answering with role names whether it named none.
+    // anything else, or answers with anything but a decision or an act-through result, fails the test, so that a new
+    // question is answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead
+    // allows. With names, gives for each method answering with an act-through result whether it named no role with deny rules.
     private static Dictionary<string, bool> AskEveryQuestion(IUserPermissions permissions, bool names = false)
     {
         var subject = new FixedPermissionsTestSubject(InterceptorSubjectContext.Create().WithRegistry());
@@ -71,11 +99,11 @@ public class FixedPermissionsTests
             {
                 answers[method.Name] = decision;
             }
-            else if (answer is IReadOnlyList<string> roleNames && names)
+            else if (answer is ActThroughResult result)
             {
-                answers[method.Name] = roleNames.Count == 0;
+                answers[method.Name] = names ? result.MissingRolesWithDenyRules.Count == 0 : result.IsAllowed;
             }
-            else if (answer is not (bool or IReadOnlyList<string>))
+            else if (answer is not bool)
             {
                 throw new InvalidOperationException($"{method.Name} answers with a {method.ReturnType.Name}, which this test cannot check.");
             }

@@ -1,6 +1,7 @@
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
+using HomeBlaze.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Namotion.Interceptor.Authorization;
@@ -10,15 +11,14 @@ namespace HomeBlaze.Authentication;
 
 /// <summary>
 /// Stores custom roles in the authentication database and projects them into <see cref="AuthorizationSubject.Roles"/>.
-/// A change is validated against the roles of every principal, the users and those of every
-/// <see cref="IRoleNameReferences"/>, and committed before the projection changes. A change is also refused when it would
+/// A change is validated against the roles of every principal: the users, and the principals in the graph (see
+/// <see cref="IPrincipal"/>), and committed before the projection changes. A change is also refused when it would
 /// take the last full administrator away, as for a change of users, see <see cref="FullAdministrators"/>. Changes run one
 /// at a time, together with the changes of users, through the <see cref="AuthorizationChangeGate"/>. Thread-safe.
 /// </summary>
 /// <remarks>
 /// A rename is validated as if every principal had the new name. Users hold their roles by database row, so the rename
-/// reaches them with the row. Every other principal, such as an agent, is validated and renamed only through an
-/// <see cref="IRoleNameReferences"/>, so it must be held by one.
+/// reaches them with the row. Every other principal, such as an agent, is validated, counted and renamed through the graph.
 /// </remarks>
 public sealed class RoleStore : IRoleStore
 {
@@ -26,7 +26,7 @@ public sealed class RoleStore : IRoleStore
 
     private readonly IDbContextFactory<AuthenticationDbContext> _contextFactory;
     private readonly AuthorizationService _authorizationService;
-    private readonly IReadOnlyList<IRoleNameReferences> _references;
+    private readonly RootManager? _rootManager;
     private readonly Func<IEnumerable<PrincipalRoleSet>> _userRoleSets;
     private readonly Func<IReadOnlyCollection<PersonRoleSet>> _personRoleSets;
     private readonly AuthorizationProjection _projection;
@@ -37,7 +37,10 @@ public sealed class RoleStore : IRoleStore
 
     /// <param name="contextFactory">Creates a context of the authentication database per operation.</param>
     /// <param name="authorizationService">Validates a change.</param>
-    /// <param name="references">The places outside the database that name roles.</param>
+    /// <param name="rootManager">
+    /// Writes the configuration of a principal whose roles a rename changes; null where the host has no root manager, and
+    /// a rename then names each principal it could not save.
+    /// </param>
     /// <param name="userRoleSets">Gets the role names of every user.</param>
     /// <param name="personRoleSets">Gets the role names of every user who is a person, and whether they are locked out.</param>
     /// <param name="projection">Shows the stored roles in the graph.</param>
@@ -45,7 +48,7 @@ public sealed class RoleStore : IRoleStore
     internal RoleStore(
         IDbContextFactory<AuthenticationDbContext> contextFactory,
         AuthorizationService authorizationService,
-        IEnumerable<IRoleNameReferences> references,
+        RootManager? rootManager,
         Func<IEnumerable<PrincipalRoleSet>> userRoleSets,
         Func<IReadOnlyCollection<PersonRoleSet>> personRoleSets,
         AuthorizationProjection projection,
@@ -53,7 +56,6 @@ public sealed class RoleStore : IRoleStore
     {
         ArgumentNullException.ThrowIfNull(contextFactory);
         ArgumentNullException.ThrowIfNull(authorizationService);
-        ArgumentNullException.ThrowIfNull(references);
         ArgumentNullException.ThrowIfNull(userRoleSets);
         ArgumentNullException.ThrowIfNull(personRoleSets);
         ArgumentNullException.ThrowIfNull(projection);
@@ -61,7 +63,7 @@ public sealed class RoleStore : IRoleStore
 
         _contextFactory = contextFactory;
         _authorizationService = authorizationService;
-        _references = [.. references];
+        _rootManager = rootManager;
         _userRoleSets = userRoleSets;
         _personRoleSets = personRoleSets;
         _projection = projection;
@@ -200,7 +202,7 @@ public sealed class RoleStore : IRoleStore
                 return new RoleChangeResult(false, GetChangedMessage(name));
             }
 
-            if (_references.Any(references => references.IsUsed(name)) ||
+            if (_authorizationService.GetPrincipalsNaming(name).Count > 0 ||
                 _userRoleSets().Any(roleSet => roleSet.RoleNames.Contains(name, StringComparer.Ordinal)))
             {
                 return new RoleChangeResult(false, $"The role '{name}' is used by users or agents; remove it from them first.");
@@ -279,8 +281,8 @@ public sealed class RoleStore : IRoleStore
             Publish(ApplyChanges(roles, changes, stamps));
             EventLog.RoleSaved(role.Name, originalName, renamedFrom, actor);
 
-            var referencesWarning = renamedFrom is null ? null : await RenameReferencesAsync(renamedFrom, role.Name);
-            return new RoleChangeResult(true, null, JoinWarnings(usersWarning, referencesWarning), stamps[role.Name]);
+            var principalsWarning = renamedFrom is null ? null : await RenamePrincipalsAsync(renamedFrom, role.Name);
+            return new RoleChangeResult(true, null, JoinWarnings(usersWarning, principalsWarning), stamps[role.Name]);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -451,25 +453,14 @@ public sealed class RoleStore : IRoleStore
         }
     }
 
-    // Returns what could not be renamed, after trying every place; the role is already renamed in the database.
-    private async Task<string?> RenameReferencesAsync(string oldName, string newName)
+    // Returns what could not be saved, after trying every principal; the role is already renamed in the database.
+    private async Task<string?> RenamePrincipalsAsync(string oldName, string newName)
     {
-        List<string>? errors = null;
-        foreach (var references in _references)
-        {
-            try
-            {
-                await references.RenameAsync(oldName, newName, CancellationToken.None);
-            }
-            catch (Exception exception)
-            {
-                (errors ??= []).Add(exception.Message);
-            }
-        }
-
+        var errors = await GraphPrincipals.RenameRoleAsync(_authorizationService.GetPrincipalsNaming(oldName), oldName, newName, _rootManager);
         return errors is null
             ? null
-            : $"The role was renamed to '{newName}' and the principals use the new name, but it could not be saved everywhere: {string.Join(" ", errors)} Their saved configuration may still name '{oldName}', which applies after a restart.";
+            : $"The role was renamed to '{newName}' and the principals use the new name, but it could not be saved everywhere: " +
+              $"{string.Join(" ", errors)} Their saved configuration may still name '{oldName}', which applies after a restart.";
     }
 
     // The caller holds _gate. Projected before the stamps are published: an editor that reads a new stamp then finds the
@@ -482,8 +473,8 @@ public sealed class RoleStore : IRoleStore
     }
 
     private List<PrincipalRoleSet> GetPrincipalRoleSets() =>
-        _references
-            .SelectMany(references => references.GetRoleSets())
+        _authorizationService.GetPrincipals()
+            .Select(principal => new PrincipalRoleSet(GraphPrincipals.GetName(principal), principal.Roles))
             .Concat(_userRoleSets())
             .ToList();
 }

@@ -20,7 +20,8 @@ public class HomeBlazeMemberTagProviderTests
     [InlineData("Start", MemberTags.Operation)]
     [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
     [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]
-    [InlineData("Rewrite", MemberTags.PageText)]
+    [InlineData("Rewrite", MemberTags.Operation)]
+    [InlineData("Pair", MemberTags.Operation, MemberTags.RequiresUserInterface)]
     [InlineData(nameof(TagTestSubject.Child), MemberTags.Subjects)]
     public void WhenAMemberHasMarkers_ThenItIsTaggedWithTheirTags(string memberName, params string[] expectedTags)
     {
@@ -38,6 +39,7 @@ public class HomeBlazeMemberTagProviderTests
     public void WhenASecretConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfigurationAndSecret()
     {
         // Arrange
+        // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
         var context = InterceptorSubjectContext.Create().WithRegistry();
         var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Password))!;
 
@@ -53,6 +55,7 @@ public class HomeBlazeMemberTagProviderTests
     public void WhenAConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfiguration()
     {
         // Arrange
+        // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
         var context = InterceptorSubjectContext.Create().WithRegistry();
         var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Host))!;
 

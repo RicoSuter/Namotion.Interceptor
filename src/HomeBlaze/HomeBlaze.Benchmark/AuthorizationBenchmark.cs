@@ -25,8 +25,10 @@ public class AuthorizationBenchmark
 
     private AuthorizationPolicy _policy;
     private AuthorizationPolicy _readPathDenyPolicy;
+    private AuthorizationPolicy _sharedPolicy;
     private RegisteredSubjectProperty _lampBrightness;
     private RegisteredSubjectProperty _restrictedLampBrightness;
+    private RegisteredSubjectProperty _sharedLampBrightness;
     private RegisteredSubject[] _subjects;
 
     [GlobalSetup]
@@ -56,7 +58,7 @@ public class AuthorizationBenchmark
         {
             new() { Tags = ["state"], Actions = [PermissionAction.Read] },
             new() { Tags = ["subjects"], Actions = [PermissionAction.Read] },
-            new() { Types = ["ILamp"], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
+            new() { Types = [typeof(ILamp).FullName!], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
         };
         var deny = new List<PermissionRule>();
         for (var i = 0; i < 10; i++)
@@ -69,6 +71,15 @@ public class AuthorizationBenchmark
 
         var role = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
         _policy = AuthorizationDefinition.Create([role], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, building, new TagProvider()).Compile(["Operator"]);
+
+        var sharedLamp = new Lamp();
+        var sharedBuilding = new SharedBuilding(context)
+        {
+            Floors = new Dictionary<string, Floor> { ["Floor5"] = new Floor { Lamps = new Dictionary<string, Lamp> { ["Lamp4"] = sharedLamp } } },
+            Favorites = new Dictionary<string, Lamp> { ["Shared"] = sharedLamp }
+        };
+        _sharedPolicy = AuthorizationDefinition.Create([role], [], [PermissionAction.Read, PermissionAction.Write, Execute], DefaultPathProvider.Instance, sharedBuilding, new TagProvider()).Compile(["Operator"]);
+        _sharedLampBrightness = Member(sharedLamp, nameof(Lamp.Brightness));
 
         deny.Add(new PermissionRule { Paths = ["Floors[Floor49].**"], Actions = [PermissionAction.Read] });
         var readPathDenyRole = new AuthorizationRole { Name = "Operator", Allow = [.. allow], Deny = [.. deny] };
@@ -96,6 +107,10 @@ public class AuthorizationBenchmark
     /// <summary>The deny rules have only path selectors, so the subject's paths are enumerated to prove none matches; this is the cost of path-only deny rules.</summary>
     [Benchmark]
     public bool WriteNotUnderDeniedPath() => _policy.CanWrite(_lampBrightness);
+
+    /// <summary>As <see cref="WriteNotUnderDeniedPath"/>, on a small graph of its own where the lamp is also held in the favorites, so both of its paths are searched.</summary>
+    [Benchmark]
+    public bool WriteNotUnderDeniedPathWithTwoParents() => _sharedPolicy.CanWrite(_sharedLampBrightness);
 
     /// <summary>Stops at the first matching path deny rule.</summary>
     [Benchmark]
@@ -174,6 +189,20 @@ public partial class Building
     }
 
     public partial Dictionary<string, Floor> Floors { get; set; }
+}
+
+[InterceptorSubject]
+public partial class SharedBuilding
+{
+    public SharedBuilding()
+    {
+        Floors = [];
+        Favorites = [];
+    }
+
+    public partial Dictionary<string, Floor> Floors { get; set; }
+
+    public partial Dictionary<string, Lamp> Favorites { get; set; }
 }
 
 [InterceptorSubject]

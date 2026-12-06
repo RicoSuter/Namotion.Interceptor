@@ -13,7 +13,7 @@ public sealed class RuleExpressions(Automation automation, string ruleKey, bool 
 {
     internal Automation Automation => automation;
 
-    private IUserPermissions Permissions => permissions ?? DenyAllPermissions.Instance;
+    private IUserPermissions Permissions => permissions ?? FixedPermissions.DenyAll;
 
     /// <summary>Whether the rule has an event trigger, so that the expressions of its actions may read <c>event</c> and <c>subject</c>.</summary>
     internal bool AllowsEvent => allowsEvent;

@@ -1,13 +1,12 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HistoryChart))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
-@implements IDisposable
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Components
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Services
-@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Services.Display
 @using Namotion.Interceptor
 @using Namotion.Interceptor.Registry.Abstractions
@@ -17,7 +16,6 @@
 @inject TimeProvider TimeProvider
 @inject IInterceptorSubjectContext RootContext
 @inject IDialogService DialogService
-@inject IUserPermissions Permissions
 
 @if (Subject is HistoryChart chart)
 {
@@ -275,14 +273,14 @@
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         _refresh = new HistoryChartRefresh(TimeProvider, OnRefreshDue);
         TimeZone.Changed += OnTimeZoneChanged;
-        Permissions.Changed += OnPermissionsChanged;
     }
 
     // The shown data can hold series the viewer may no longer read, so it is dropped at once for the placeholder, and the
     // series are resolved and queried again for the new access, also when the chart is unchanged.
-    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
     {
         _queryCancellation?.Cancel();
         _data = null;
@@ -638,15 +636,19 @@
         }
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _isDisposed = true;
-        TimeZone.Changed -= OnTimeZoneChanged;
-        Permissions.Changed -= OnPermissionsChanged;
-        _refresh?.Dispose();
+        if (disposing)
+        {
+            _isDisposed = true;
+            TimeZone.Changed -= OnTimeZoneChanged;
+            _refresh?.Dispose();
 
-        // Cancel before disposing: disposing does not cancel the token of a running query.
-        _queryCancellation?.Cancel();
-        _queryCancellation?.Dispose();
+            // Cancel before disposing: disposing does not cancel the token of a running query.
+            _queryCancellation?.Cancel();
+            _queryCancellation?.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }

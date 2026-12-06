@@ -88,7 +88,6 @@ public static class AutomationPreview
     private static AutomationEvaluation CreateEvaluation(Automation automation, string? ruleKey, IUserPermissions permissions)
     {
         return new AutomationEvaluation(
-            automation.PathResolver, GetAnchor(automation, ruleKey), automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone,
-            permissions: permissions);
+            automation.PathResolver, GetAnchor(automation, ruleKey), automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, permissions);
     }
 }

@@ -14,27 +14,28 @@ internal sealed class AutomationEvaluation
 {
     private List<string>? _missingPaths;
     private readonly TimeZoneInfo _timeZone;
-    private readonly IUserPermissions? _permissions;
+    private readonly IUserPermissions _permissions;
     private TimeSpan? _timeOfDay;
 
     /// <param name="resolver">Resolves the paths of expressions.</param>
     /// <param name="rule">The rule that relative paths start at.</param>
     /// <param name="now">The instant of the evaluation.</param>
     /// <param name="timeZone">The zone that <c>time</c> is read in.</param>
-    /// <param name="capturedEvent">The event behind <c>event</c> and <c>subject</c>, or null.</param>
-    /// <param name="values">The observed values that paths read instead of the graph, or null to read the graph.</param>
     /// <param name="permissions">
     /// The permissions of the caller, for evaluations shown to a caller; a property they do not allow to read is missing, and
-    /// so is a value map they do not allow to read. Null, as for the runtime, reads every property an expression may read.
+    /// so is a value map they do not allow to read. <see cref="FixedPermissions.Unrestricted"/> for the runtime, which reads
+    /// every property an expression may read.
     /// </param>
+    /// <param name="capturedEvent">The event behind <c>event</c> and <c>subject</c>, or null.</param>
+    /// <param name="values">The observed values that paths read instead of the graph, or null to read the graph.</param>
     public AutomationEvaluation(
         SubjectPathResolver resolver,
         AutomationRule rule,
         DateTimeOffset now,
         TimeZoneInfo timeZone,
+        IUserPermissions permissions,
         CapturedEvent? capturedEvent = null,
-        ObservedValues? values = null,
-        IUserPermissions? permissions = null)
+        ObservedValues? values = null)
     {
         Resolver = resolver;
         Rule = rule;
@@ -63,10 +64,10 @@ internal sealed class AutomationEvaluation
     public IReadOnlyList<string> MissingPaths => _missingPaths ?? (IReadOnlyList<string>)[];
 
     /// <summary>Gets whether the caller of the evaluation may read the property.</summary>
-    public bool CanRead(RegisteredSubjectProperty property) => _permissions?.CanRead(property) ?? true;
+    public bool CanRead(RegisteredSubjectProperty property) => _permissions.CanRead(property);
 
     /// <summary>The permissions that value maps are read with: those of the caller, or every property for the runtime.</summary>
-    public IUserPermissions MapPermissions => _permissions ?? UnrestrictedPermissions.Instance;
+    public IUserPermissions MapPermissions => _permissions;
 
     public bool? EvaluateCondition(ParsedExpression expression)
     {

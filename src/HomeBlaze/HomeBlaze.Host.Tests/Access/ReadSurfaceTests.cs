@@ -4,32 +4,22 @@ using System.Text.RegularExpressions;
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Metadata;
-using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Host.Components.Browser;
-using HomeBlaze.Host.Components.Dialogs;
 using HomeBlaze.Host.Components.Layout;
-using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services.Display;
 using HomeBlaze.Host.Services.Navigation;
 using HomeBlaze.Services;
-using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
-using HomeBlaze.Storage.Blazor.Files;
 using HomeBlaze.Storage.Blazor.Tests;
 using HomeBlaze.Storage.Files;
-using HomeBlaze.Storage.Metadata;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -68,34 +58,20 @@ public partial class TagFilterHolder
 /// The navigation, the subject browser, the property panel and the tag filter show only the subjects, members and history
 /// the viewer may see.
 /// </summary>
-public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
+public sealed partial class ReadSurfaceTests : BrowserTestContext
 {
     private const string Tag = "kitchen";
 
-    private readonly TestUserPermissions _permissions = new();
     private PageTestGraph _graph = null!;
     private JsonFile _data = null!;
     private MarkdownFile _otherPage = null!;
 
     public ReadSurfaceTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        Services.AddSingleton<IUserPermissions>(_permissions);
-        Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
-        Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(MarkdownFileEditComponent).Assembly)));
-        Services.AddSingleton<PropertyRowLayoutService>();
-        Services.AddSingleton<MetadataLinkResolver>();
-        Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
         Services.AddSingleton<NavigationItemResolver>();
-        Services.AddSingleton(TimeProvider.System);
-        Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-        Services.AddSingleton<BrowserPreferences>();
-        AddBunitPersistentComponentState();
     }
 
-    public async Task InitializeAsync()
+    public override async Task InitializeAsync()
     {
         _graph = await PageTestGraph.CreateAsync("Some text.");
         _otherPage = await _graph.AddPageAsync("other.md", "Other text.");
@@ -106,16 +82,13 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_graph.Services.GetRequiredService<SubjectPathResolver>());
     }
 
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
-
     private MarkdownFile Page => _graph.Page;
 
     [Fact]
     public void WhenTheViewerMayNotSeeAPage_ThenTheNavigationMenuDoesNotListIt()
     {
         // Arrange
-        _permissions.CannotShow.Add(Page);
+        Permissions.NotVisible.Add(Page);
 
         // Act
         var menu = RenderNavigationMenu();
@@ -130,7 +103,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMaySeeNothing_ThenTheNavigationMenuListsOnlyTheBrowser()
     {
         // Arrange
-        Services.AddSingleton<IUserPermissions>(DenyAllPermissions.Instance);
+        Services.AddSingleton<IUserPermissions>(FixedPermissions.DenyAll);
 
         // Act
         var menu = RenderNavigationMenu();
@@ -147,8 +120,8 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         Assert.Contains(GetLinks(menu), link => link.Contains("page.md", StringComparison.Ordinal));
 
         // Act
-        _permissions.CannotShow.Add(Page);
-        _permissions.RaiseChanged();
+        Permissions.NotVisible.Add(Page);
+        Permissions.RaiseChanged();
 
         // Assert
         menu.WaitForAssertion(() => Assert.DoesNotContain(GetLinks(menu), link => link.Contains("page.md", StringComparison.Ordinal)));
@@ -158,7 +131,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotReadAMember_ThenThePropertyPanelDoesNotListIt()
     {
         // Arrange
-        _permissions.CannotRead.Add(_graph.DoorIsOpen);
+        Permissions.CannotRead.Add(_graph.DoorIsOpen);
 
         // Act
         var panel = RenderPanel(_graph.Door);
@@ -174,7 +147,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         _ = new EmptyHistoryStore(((IInterceptorSubject)_graph.Storage).Context);
-        _permissions.CannotReadHistory.Add(_graph.DoorIsOpen);
+        Permissions.CannotReadHistory.Add(_graph.DoorIsOpen);
 
         // Act
         var panel = RenderPanel(_graph.Door);
@@ -190,7 +163,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var createMarkdownFile = ((IInterceptorSubject)_graph.Storage).TryGetMethodMember(nameof(FluentStorageContainer.CreateMarkdownFileAsync))!;
-        _permissions.CannotRead.Add(createMarkdownFile);
+        Permissions.CannotRead.Add(createMarkdownFile);
 
         // Act
         var panel = RenderPanel(_graph.Storage);
@@ -205,7 +178,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotSeeAChild_ThenThePropertyPanelDoesNotListIt()
     {
         // Arrange
-        _permissions.CannotShow.Add(Page);
+        Permissions.NotVisible.Add(Page);
 
         // Act
         var panel = RenderPanel(_graph.Storage);
@@ -220,7 +193,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public void WhenTheViewerMayNotSeeASubject_ThenItsPaneInTheBrowserRendersAsForAPathThatLeadsNowhere()
     {
         // Arrange
-        _permissions.CannotShow.Add(Page);
+        Permissions.NotVisible.Add(Page);
 
         // Act
         var hidden = Normalize(RenderBrowser("page.md").Markup);
@@ -237,7 +210,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var shown = RenderBrowser("other.md").FindAll("[data-testid='subject-pane']").Count;
-        _permissions.CannotShow.Add(_graph.Storage);
+        Permissions.NotVisible.Add(_graph.Storage);
 
         // Act
         var browser = RenderBrowser("other.md");
@@ -255,8 +228,8 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         Assert.Equal(2, browser.FindAll("[data-testid='subject-pane']").Count);
 
         // Act
-        _permissions.CannotShow.Add(Page);
-        _permissions.RaiseChanged();
+        Permissions.NotVisible.Add(Page);
+        Permissions.RaiseChanged();
 
         // Assert
         browser.WaitForAssertion(() => Assert.Single(browser.FindAll("[data-testid='subject-pane']")));
@@ -268,7 +241,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         // Arrange
         SetTag(Page);
         SetTag(_data);
-        _permissions.CannotShow.Add(Page);
+        Permissions.NotVisible.Add(Page);
         var provider = Render<MudDialogProvider>();
 
         // Act
@@ -284,10 +257,10 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public async Task WhenAChildTheViewerMayNotSeeIsBetweenTheReorderedChildren_ThenItKeepsItsPlace()
     {
         // Arrange
-        _permissions.CannotShow.Add(_otherPage);
+        Permissions.NotVisible.Add(_otherPage);
         var panel = RenderPanel(_graph.Storage);
         await panel.Find("[data-testid='reorder-children-button']").ClickAsync(new MouseEventArgs());
-        Assert.Equal(["data.json", "other.md", "page.md"], ChildOrdering.GetShownNames(_graph.Storage));
+        Assert.Equal(["data.json", "other.md", "page.md"], ChildOrdering.GetOrderedNames(_graph.Storage));
 
         // Act
         await panel.InvokeAsync(() => panel.Instance.OnChildDropped("page.md", "data.json"));
@@ -302,7 +275,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var shown = RenderSummary("/other.md");
-        _permissions.CannotShow.Add(_otherPage);
+        Permissions.NotVisible.Add(_otherPage);
 
         // Act
         var hidden = RenderSummary("/other.md");
@@ -319,7 +292,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         // Arrange
         var doorPath = _graph.Services.GetRequiredService<SubjectPathResolver>().GetPath(_graph.Door, PathStyle.Canonical);
         var shown = RenderSummary($"{doorPath}/{nameof(TestDoor.IsOpen)}");
-        _permissions.CannotRead.Add(_graph.DoorIsOpen);
+        Permissions.CannotRead.Add(_graph.DoorIsOpen);
 
         // Act
         var hidden = RenderSummary($"{doorPath}/{nameof(TestDoor.IsOpen)}");
@@ -334,7 +307,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     public async Task WhenAMetadataLinkInTheSummaryDialogLeadsToASubjectTheViewerMayNotSee_ThenItRendersLikeALinkThatLeadsNowhere()
     {
         // Arrange
-        _permissions.CannotShow.Add(_otherPage);
+        Permissions.NotVisible.Add(_otherPage);
         var provider = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
@@ -357,7 +330,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         // Arrange
         SetTag(Page);
         var shown = RenderPanel(Page).FindAll("[data-testid='metadata-tag']").Count;
-        _permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
+        Permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
 
         // Act
         var panel = RenderPanel(Page);
@@ -373,7 +346,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         // Arrange
         SetTag(Page);
         SetTag(_data);
-        _permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
+        Permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
         var provider = Render<MudDialogProvider>();
 
         // Act
@@ -390,7 +363,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var (first, _) = AddTaggedSubjectWithTwoHolders();
-        _permissions.CannotRead.Add(first.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
+        Permissions.CannotRead.Add(first.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
         var provider = Render<MudDialogProvider>();
 
         // Act
@@ -407,8 +380,8 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var (first, second) = AddTaggedSubjectWithTwoHolders();
-        _permissions.CannotRead.Add(first.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
-        _permissions.CannotRead.Add(second.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
+        Permissions.CannotRead.Add(first.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
+        Permissions.CannotRead.Add(second.TryGetRegisteredSubject()!.TryGetProperty(nameof(TagFilterHolder.Content))!);
         var provider = Render<MudDialogProvider>();
 
         // Act
@@ -426,7 +399,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         var provider = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         await provider.InvokeAsync(() => MetadataEditDialog.ShowAsync(dialogService, Page, "Readable"));
-        _permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
+        Permissions.CannotRead.Add(Page.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!);
 
         // Act
         await provider.InvokeAsync(() => MetadataEditDialog.ShowAsync(dialogService, Page, "Hidden"));
@@ -444,7 +417,7 @@ public sealed partial class ReadSurfaceTests : BunitContext, IAsyncLifetime
         // Arrange
         SetMetadata(_otherPage, ImmutableDictionary<string, JsonElement>.Empty.Add(MetadataKeys.Tags, JsonSerializer.SerializeToElement(new[] { "hidden-tag" })));
         SetTag(_data);
-        _permissions.CannotShow.Add(_otherPage);
+        Permissions.NotVisible.Add(_otherPage);
         var provider = Render<MudDialogProvider>();
 
         // Act

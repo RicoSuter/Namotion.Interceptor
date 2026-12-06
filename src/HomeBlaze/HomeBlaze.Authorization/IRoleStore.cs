@@ -52,20 +52,3 @@ public readonly record struct RoleChangeResult(bool Succeeded, string? Error, st
 /// <param name="Principal">Names the principal, such as an agent's title or a user name.</param>
 /// <param name="RoleNames">The names of the roles the principal holds.</param>
 public readonly record struct PrincipalRoleSet(string Principal, IReadOnlyCollection<string> RoleNames);
-
-/// <summary>A place outside the authentication database that names roles, such as an agent's configuration.</summary>
-public interface IRoleNameReferences
-{
-    /// <summary>The role sets of every principal this place holds.</summary>
-    IEnumerable<PrincipalRoleSet> GetRoleSets();
-
-    /// <summary>Whether any principal names <paramref name="roleName"/>.</summary>
-    bool IsUsed(string roleName);
-
-    /// <summary>
-    /// Renames <paramref name="oldName"/> to <paramref name="newName"/> in every principal: first in
-    /// memory, so that the principals use the new name even when persisting fails, then persistently.
-    /// </summary>
-    /// <exception cref="Exception">Persisting failed; the message names the principals whose saved roles may still name <paramref name="oldName"/>.</exception>
-    Task RenameAsync(string oldName, string newName, CancellationToken cancellationToken);
-}

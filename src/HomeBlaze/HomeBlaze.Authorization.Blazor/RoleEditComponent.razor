@@ -2,24 +2,23 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 
-@using System.Reactive.Concurrency
-@using System.Reactive.Linq
 @using HomeBlaze.Authorization.Abstractions
-@using Namotion.Interceptor.Tracking
+@using HomeBlaze.Components.Operations
 
 @inject AuthorizationService AuthorizationService
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
 @inject SubjectTypeCatalog TypeCatalog
 
-@if (Role is { } role)
+@if (Role is not null)
 {
     var checks = GetChecks();
     var currentRole = GetCurrentRole();
     var canSave = currentRole is not null && Permissions.CanInvokeEditOperation(currentRole);
     var shownSaveError = _saveError ?? (currentRole is null && _name is not null ? GetChangedMessage(_name) : null);
     var canAdministerRoles = Permissions.CanAdministerRoles(_authorization);
-    var usedByAgents = GetCountedRole(currentRole, role).UsedByAgents;
+    var usedByAgents = _name is null ? 0 : AuthorizationService.GetPrincipalsNaming(_name).Count;
     <div class="role-edit" data-testid="role-edit">
         @if (checks.Preview.Error is { } error)
         {
@@ -161,8 +160,6 @@
 </style>
 
 @code {
-    private const string NotFullAdministratorMessage = "Only a full administrator can change roles.";
-
     private const string CouldNotSaveMessage = "The role could not be saved.";
 
     private const string NotFullAdministratorPreviewMessage = "Only a full administrator can preview roles.";
@@ -188,7 +185,6 @@
     private PrincipalKind _checkedKind;
     private IReadOnlyList<string>? _checkedRoleNames;
     private RoleChecks _checks = new(default, null);
-    private IDisposable? _usedBySubscription;
     private bool _isDisposed;
 
     [Parameter]
@@ -240,38 +236,29 @@
         (_authorization, _name) = role.FindParent();
         _excluded = _name is null ? [] : [_name];
         // Normalized as the selector shows it, so saving without a change writes what was shown. Reading the role
-        // names also writes the role's status and agent count.
+        // names also writes the role's status.
         _includes = RoleSelector.Normalize(role.Includes ?? []);
         _allow = (role.Allow ?? []).Select(rule => new RuleEntry(rule)).ToList();
         _deny = (role.Deny ?? []).Select(rule => new RuleEntry(rule)).ToList();
         _typeNames = TypeCatalog.GetTypeNames();
         _wasValid = IsValid;
         AuthorizationService.PoliciesChanged += OnPoliciesChanged;
-
-        // The filter runs inside each write of the graph; the rest runs off it, which every other writer waits for. Any
-        // role counts, as the store replaces the role subjects and the count of the new subject may be written before
-        // this component knows it.
-        _usedBySubscription = ((IInterceptorSubject)role).Context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Where(static change => change.Property.Subject is Role && change.Property.Name == nameof(Role.UsedByAgents))
-            .ObserveOn(Scheduler.Default)
-            .Subscribe(_ => Refresh(), _ => { });
     }
 
     public void Dispose()
     {
         _isDisposed = true;
         AuthorizationService.PoliciesChanged -= OnPoliciesChanged;
-        _usedBySubscription?.Dispose();
     }
 
     /// <summary>
     /// Saves the edited role by invoking the edit operation of the role, see <see cref="Role.EditAsync"/>, when the viewer may.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The role was not saved: it has invalid rules, which the host does not save, or the viewer may not invoke the edit
-    /// operation, the role changed since it was loaded or the store refused it, in which case the reason is shown as well,
-    /// and the edits are kept. The host keeps the dialog open and shows the message.
+    /// The role was not saved: it has invalid rules, which the host does not save, the role changed since it was loaded, in
+    /// which case the reason is shown as well, or the viewer may not invoke the edit operation or the store refused it, which
+    /// the "Not allowed" message box or the error dialog shows. The edits are kept. The host keeps the dialog open and shows
+    /// the message.
     /// </exception>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
@@ -298,14 +285,12 @@
         }
 
         var editedRole = GetEditedRole();
-        var invocation = await Permissions.TryInvokeAsync(
-            role, nameof(Role.EditAsync), [editedRole.Includes, editedRole.Allow, editedRole.Deny], ServiceProvider, cancellationToken);
-        switch (invocation.Outcome)
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, role, nameof(Role.EditAsync), [editedRole.Includes, editedRole.Allow, editedRole.Deny], cancellationToken);
+        if (invocation.Outcome != PermittedOperationOutcome.Completed)
         {
-            case PermittedOperationOutcome.Denied:
-                throw ShowSaveError(NotFullAdministratorMessage);
-            case PermittedOperationOutcome.Failed:
-                throw ShowSaveError(invocation.Exception?.Message ?? CouldNotSaveMessage);
+            // The invoker has shown the refusal or failure; the throw keeps the dialog open with the edits.
+            throw new InvalidOperationException(CouldNotSaveMessage, invocation.Exception);
         }
 
         // The store replaced every role subject. A subject that holds other rules than the saved ones comes from a change
@@ -342,12 +327,6 @@
         return null;
     }
 
-    // The subject whose agent count is shown: the current one, else the one that holds the role now, as the count goes
-    // by name, else the opened one.
-    private Role GetCountedRole(Role? currentRole, Role openedRole) =>
-        currentRole ??
-        (_authorization is not null && _name is not null && _authorization.Roles.TryGetValue(_name, out var role) ? role : openedRole);
-
     private static string GetChangedMessage(string name) => $"The role '{name}' changed since you opened it.";
 
     private static bool HasRules(Role role, IEnumerable<string> includes, IEnumerable<PermissionRule> allow, IEnumerable<PermissionRule> deny) =>
@@ -372,16 +351,6 @@
             if (!_isDisposed && !ReferenceEquals(AuthorizationService.GetRoleNames(), _checkedRoleNames))
             {
                 _checkedRole = null;
-                StateHasChanged();
-            }
-        });
-
-    // Called on the thread pool, also right after this component was disposed.
-    private void Refresh() =>
-        _ = InvokeAsync(() =>
-        {
-            if (!_isDisposed)
-            {
                 StateHasChanged();
             }
         });
@@ -431,7 +400,7 @@
     private static RenderFragment RenderFieldHint() => __builder =>
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2" data-testid="role-edit-field-hint">
-            In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.
+            In each field, press Enter, click Add or leave the field to add the typed text.
         </MudText>
     };
 

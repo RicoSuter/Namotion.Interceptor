@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using FluentStorage.Storage;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Files;
@@ -245,7 +246,7 @@ public class StorageReconcilerTests : StorageTestBase
         // Assert
         Assert.Equal(["Dishwasher", "Freezer"], house.Children.Keys.Order());
         Assert.Same(device, house.Children["Dishwasher"]);
-        Assert.Equal("Dishwasher", resolver.ResolveScopedValue("/House/Dishwasher/Name", PathStyle.Canonical, storage));
+        Assert.Equal("Dishwasher", resolver.ResolveScopedValue("/House/Dishwasher/Name", PathStyle.Canonical, storage, FixedPermissions.Unrestricted));
     }
 
     [Fact]

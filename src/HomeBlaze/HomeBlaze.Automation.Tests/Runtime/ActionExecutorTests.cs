@@ -1,4 +1,5 @@
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -7,17 +8,23 @@ using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
 
-public class ActionExecutorTests
+public sealed class ActionExecutorTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 6, 12, 0, 0, TimeSpan.Zero);
 
     private readonly RuleGraph _graph = new();
     private readonly FakeTimeProvider _time = new(Now);
+    private readonly AuthorizationService _authorization;
 
-    private ActionExecutor CreateExecutor() => new(_graph.Resolver, TestAuthorization.Shared, serviceProvider: null, _time);
+    // Over the graph of the test, so that the permissions an operation gets see its subjects as visible.
+    public ActionExecutorTests() => _authorization = TestAuthorization.CreateService(_graph.Graph);
+
+    public void Dispose() => _authorization.Dispose();
+
+    private ActionExecutor CreateExecutor() => new(_graph.Resolver, _authorization, serviceProvider: null, _time);
 
     private ActionScope CreateScope(IReadOnlyList<string>? roles = null) =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), AllowsEvent: false, Roles: roles ?? TestAuthorization.Everything);
+        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: roles ?? TestAuthorization.Everything);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };
@@ -91,7 +98,10 @@ public class ActionExecutorTests
     {
         // Arrange
         var executor = CreateExecutor();
-        var position = _graph.Blinds.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestBlinds.Position))!;
+        var blinds = _graph.Blinds.TryGetRegisteredSubject()!;
+        var position = blinds.TryGetProperty(nameof(TestBlinds.Position))!;
+        var open = blinds.TryGetProperty(nameof(TestBlinds.Open))!;
+        var label = blinds.TryGetProperty(nameof(TestBlinds.Label))!;
 
         // Act
         var everything = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
@@ -102,12 +112,13 @@ public class ActionExecutorTests
         // Assert
         Assert.True(everything.IsSuccess, everything.Message);
         Assert.True(custom.IsSuccess, custom.Message);
-        Assert.IsType<AutomationPermissions>(everythingPermissions);
+        Assert.IsType<PrincipalPermissions>(everythingPermissions);
         Assert.NotSame(everythingPermissions, operatorPermissions);
         Assert.NotNull(operatorPermissions);
         Assert.True(operatorPermissions.CanWrite(position));
+        Assert.True(operatorPermissions.CanInvoke(open));
+        Assert.False(operatorPermissions.CanWrite(label));
         Assert.False(operatorPermissions.CanAdminister(position));
-        Assert.False(operatorPermissions.HoldsAllRoles([BuiltInRoles.OperatorName]));
     }
 
     [Fact]

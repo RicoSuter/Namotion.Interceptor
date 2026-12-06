@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 
 namespace HomeBlaze.Services.Tests;
@@ -229,7 +230,7 @@ public class SubjectPathResolverGetPathTests : SubjectPathResolverTestBase
         Assert.Equal("/Child", pathForProperty);
 
         // Resolving /Child should give the property, not the dictionary entry
-        var resolved = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var resolved = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         Assert.Same(childProperty, resolved);
     }
 
