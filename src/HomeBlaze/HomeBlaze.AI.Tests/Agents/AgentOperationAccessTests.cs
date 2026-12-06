@@ -93,7 +93,8 @@ public class AgentOperationAccessTests
         var storage = CreateStorage(services);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Storage"] = storage };
         storage.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
-        agent.TryGetRegisteredSubject()!.AddProperty("Inner", typeof(AgentTestRoot), _ => new AgentTestRoot(), null);
+        var inner = new AgentTestRoot();
+        agent.TryGetRegisteredSubject()!.AddProperty("Inner", typeof(AgentTestRoot), _ => inner, null);
         var invokeOperation = CreateTools(services, root, isAgent)["invoke_operation"];
         object parameters = property is null
             ? new { path, values = new { navTitle = "x" } }

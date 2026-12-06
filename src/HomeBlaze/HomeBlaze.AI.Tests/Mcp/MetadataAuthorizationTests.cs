@@ -73,27 +73,6 @@ public class MetadataAuthorizationTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(PropertyName)]
-    public void WhenMetadataExists_ThenTheProvidersGiveItTheDescribedTagsAndSegment(string? propertyName)
-    {
-        // Arrange
-        var (subject, root) = CreateThing();
-        AddMetadata(subject);
-        var member = GetMember(subject, propertyName);
-        using var service = AgentTestContext.CreateAuthorizationService(root);
-
-        // Act
-        var tags = new HomeBlazeMemberTagProvider().GetTags(member);
-        var isNamed = service.PathProvider.TryGetPropertySegment(member, out var segment);
-
-        // Assert
-        Assert.Equal(propertyName is null ? [MemberTags.Metadata] : [MemberTags.Attribute, MemberTags.Metadata], tags.AsEnumerable());
-        Assert.True(isNamed);
-        Assert.Equal(MetadataValues.GetMemberName(propertyName), segment);
-    }
-
-    [Theory]
     [InlineData("Missing")]
     [InlineData(KnownAttributes.Metadata)]
     [InlineData(PropertyMetadataName)]

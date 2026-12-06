@@ -32,4 +32,8 @@
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="..\HomeBlaze.AI.Tests\Mcp\TestAccessPolicies.cs" Link="Shared\TestAccessPolicies.cs" />
+    </ItemGroup>
+
 </Project>

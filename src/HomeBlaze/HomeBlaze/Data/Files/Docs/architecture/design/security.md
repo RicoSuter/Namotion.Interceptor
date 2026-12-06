@@ -17,7 +17,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 | Part | Implementation |
 |------|----------------|
 | Actions | `read`, `write` (built into the library), `execute` and `history` (`AuthorizationActions`) |
-| Tags | `HomeBlazeMemberTagProvider` tags members from the existing markers: `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `subjects`, `attribute`, `metadata`. No subject type needs an attribute of its own. The tags of a member are cached until an attribute is added to it, and only a property of type `MethodMetadata` is read |
+| Tags | `HomeBlazeMemberTagProvider` tags members from the existing markers: `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `requires-user-interface`, `subjects`, `attribute`, `metadata`, `page-text`. No subject type needs an attribute of its own. The tags of a member are cached until an attribute is added to it, and only a property of type `MethodMetadata` is read |
 | Built-in roles | `reader` (read and history on every member, execute on queries), `operator` (`reader`, write on every member, execute on operations but not on those tagged `page-text`), `agent` (`operator` and execute on `page-text`) and `everything` in code (`BuiltInRoles`), always present, not editable, names reserved. They are broad: `operator` allows every write and operation the system rules leave but the page text operations, so `AllowedTools` decides what an agent does; restriction is the job of custom roles |
 | Custom roles | The `Roles` dictionary of the single `Authorization` subject, a `[Configuration, InlinePaths]` dictionary of `Role` subjects with `Includes`, `Allow` and `Deny`, stored in a JSON file such as `Files/Authorization.json` |
 | System rules | `SystemRules`, compiled into every policy as the library's system deny rules |
@@ -26,7 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. `LlmAgent` is named by its full type name, since `HomeBlaze.Authorization` does not reference `HomeBlaze.AI`. `McpMethodInvoker` has its own refusals of an operation that requires confirmation or a user interface, checked before the policy, so the client is told the actual reason. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
+`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. The policy decides an operation that requires confirmation or a user interface through its tag and system rule. `McpMethodInvoker` refuses such an operation as well, before it asks the policy, so the client is told the actual reason and a configuration without the policy, such as `AllowAllMcpAccessPolicy`, still fails closed. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
 
 ### Policies
 
@@ -44,7 +44,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 | Principal | Policy |
 |-----------|--------|
 | Built-in agent | Its `Roles`, default `["operator"]`, which allows every write and operation the system rules leave except the page text operations (`agent` adds them), so `AllowedTools` is the gate of an agent with the default. A chat turn and a background run take `AllowedTools` once; each tool call, also one through the agent MCP route of the Claude CLI provider, fetches the policy of the current `Roles` (`AuthorizationMcpAccessPolicy.BeginCall`, cached per compiled snapshot) and decides the whole call with it, so a removed role is refused at the next call while a call stays consistent. Roles that yield `DenyAll`, also an empty list, show "Invalid roles: ..." in the agent's status, and the turn runs with tools that deny everything |
-| Watch paths of an agent | The agent's `Roles`, read when a background run starts, so the background message holds only what the agent's tools may read, and a watched change starts a run only when the roles allow to read the property and show its subject |
+| Watch paths of an agent | The agent's `Roles`, read when a background run starts, so the background message holds only what the agent's tools may read, and a watched change starts a run only when the agent's tools read the property, that is `get_property` resolves its path back to it |
 | External `/mcp` | `everything` with the system rules, and `McpServer:ReadOnly` |
 | People in the browser | No policy yet |
 

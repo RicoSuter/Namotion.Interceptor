@@ -24,6 +24,8 @@ internal static class HomeBlazeMcpConfigurationFactory
 {
     private const string PathPrefix = "/";
 
+    private static readonly StateAttributePathProvider PathProvider = new();
+
     /// <summary>The refusal of a call of SetMetadata whose arguments do not have the shape of the method.</summary>
     internal const string SetMetadataArgumentsMessage =
         "SetMetadata takes path, a string, an optional property and values, a JSON object, for example {\"path\": \"Devices/Pump\", \"values\": {\"navTitle\": \"Pump\"}}.";
@@ -64,10 +66,9 @@ internal static class HomeBlazeMcpConfigurationFactory
             .Where(type => !BrowsableExtensions.IsBrowsable(type))
             .ToArray();
 
-        var readConfiguration = CreateReadConfiguration(accessPolicy);
         var configuration = new McpServerConfiguration
         {
-            PathProvider = readConfiguration.PathProvider,
+            PathProvider = PathProvider,
             PathPrefix = PathPrefix,
             ExcludeTypes = excludeTypes,
             TypeProviders = typeProviders,
@@ -77,7 +78,7 @@ internal static class HomeBlazeMcpConfigurationFactory
                 ["search"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint + " " + HomeBlazeMcpInstructions.PercentFractionsSearchHint,
                 ["set_property"] = HomeBlazeMcpInstructions.ChangeCaution + " " + HomeBlazeMcpInstructions.ConfigurationWriteHint
             },
-            AccessPolicy = readConfiguration.AccessPolicy,
+            AccessPolicy = accessPolicy,
             IsReadOnly = isReadOnly
         };
 
@@ -115,7 +116,7 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// </summary>
     public static McpServerConfiguration CreateReadConfiguration(IMcpAccessPolicy accessPolicy) => new()
     {
-        PathProvider = new StateAttributePathProvider(),
+        PathProvider = PathProvider,
         AccessPolicy = accessPolicy
     };
 

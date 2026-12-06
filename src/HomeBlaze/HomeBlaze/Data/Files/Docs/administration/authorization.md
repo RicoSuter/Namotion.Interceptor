@@ -66,6 +66,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `query` | A method marked `[Query]` |
 | `operation` | A method marked `[Operation]`, unless it has `page-text` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
+| `requires-user-interface` | An operation that requires a user interface, such as a dialog, which also has `operation` |
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
@@ -196,7 +197,8 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Members tagged `secret` | `read`, `write`, `history` | Reading or changing passwords and API keys |
 | Members tagged `configuration` | `write` | Changing the settings of devices, services and agents through `set_property` |
 | Members tagged `requires-confirmation` | `execute` | Running an operation that a person must confirm, such as unlocking a door |
-| Agents (`LlmAgent`) | All four | Reading, starting, resetting or changing agents, including themselves |
+| Members tagged `requires-user-interface` | `execute` | Running an operation that needs a user interface, such as a dialog |
+| Principals (`IPrincipal`), such as agents | All four | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | All four | Reading or granting themselves roles |
 
 They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
@@ -258,7 +260,7 @@ Clients of `/mcp` use the role `everything` with the system rules, and `McpServe
 
 ## Watch Paths
 
-The state a background run receives from the agent's `WatchPaths` is read with the agent's roles, as the tools read it, so the state of agents and whatever else the roles hide stays out. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the roles hide starts no background run either, so the timing of runs does not tell when a hidden value changes.
+The state a background run receives from the agent's `WatchPaths` is read with the agent's roles, as the tools read it, so the state of agents and whatever else the roles hide stays out. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the agent's tools do not show starts no background run either, so the timing of runs does not tell when a hidden value changes.
 
 ---
 

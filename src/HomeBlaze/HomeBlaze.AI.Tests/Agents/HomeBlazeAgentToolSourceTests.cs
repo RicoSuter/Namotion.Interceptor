@@ -39,7 +39,8 @@ public class HomeBlazeAgentToolSourceTests
                 }
             }
         };
-        var accessPolicy = McpAuthorization.GetAccessPolicy(new AuthorizationService(context, () => root), ["nocellar"]);
+        using var authorizationService = new AuthorizationService(context, () => root);
+        var accessPolicy = McpAuthorization.GetAccessPolicy(authorizationService, ["nocellar"]);
 
         // Act
         var canRead = HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, root);
