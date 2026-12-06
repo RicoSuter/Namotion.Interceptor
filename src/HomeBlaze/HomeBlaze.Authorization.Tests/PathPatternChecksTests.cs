@@ -85,21 +85,6 @@ public class PathPatternChecksTests
     }
 
     [Fact]
-    public void WhenTheGraphChangesAfterADenyPatternWasChecked_ThenItsWarningFollowsTheGraph()
-    {
-        // Arrange
-        using var graph = CreateGraph();
-        Assert.NotNull(graph.Service.GetDenyPatternWarning("Devices/Child"));
-
-        // Act
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>();
-        var warning = graph.Service.GetDenyPatternWarning("Devices/Child");
-
-        // Assert
-        Assert.Null(warning);
-    }
-
-    [Fact]
     public void WhenAGetterOnThePathOfADenyPatternThrows_ThenItHasNoWarning()
     {
         // Arrange

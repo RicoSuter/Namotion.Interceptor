@@ -80,7 +80,7 @@ public sealed class AuthorizationService : IDisposable
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatterns = new PathPatterns(rootProvider, _pathProvider, _graphObserver);
+        _pathPatterns = new PathPatterns(rootProvider, _pathProvider);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);

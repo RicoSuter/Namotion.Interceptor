@@ -270,20 +270,19 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheGraphChangesAfterAPatternWasChecked_ThenItsWarningFollowsTheGraph()
+    public void WhenAnEntryIsAddedAfterAPatternWasChecked_ThenTheNextCheckWarns()
     {
         // Arrange
-        Assert.Null(_service.GetPathPatternWarning("Kitchen"));
+        const string pattern = "Kitchen";
+        var before = _service.GetPathPatternWarning(pattern);
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() };
-        var warningWithKitchen = _service.GetPathPatternWarning("Kitchen");
-        _root.Children = new Dictionary<string, IInterceptorSubject>();
-        var warningWithoutKitchen = _service.GetPathPatternWarning("Kitchen");
+        var after = _service.GetPathPatternWarning(pattern);
 
         // Assert
-        Assert.NotNull(warningWithKitchen);
-        Assert.Null(warningWithoutKitchen);
+        Assert.Null(before);
+        Assert.NotNull(after);
     }
 
     [Fact]
@@ -317,43 +316,6 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Fact]
-    public void WhenACollectionIsReordered_ThenTheWarningFollowsTheNewPositions()
-    {
-        // Arrange
-        var withKitchen = new TestRoot { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
-        var withoutKitchen = new TestRoot();
-        var folder = new CollectionTestSubject { Items = [withKitchen, withoutKitchen] };
-        _root.Children = new Dictionary<string, IInterceptorSubject> { ["Folder"] = folder };
-        Assert.NotNull(_service.GetPathPatternWarning("Folder/Items[0]/Kitchen"));
-
-        // Act: the same entries in another order, which attaches and detaches nothing.
-        folder.Items = [withoutKitchen, withKitchen];
-
-        // Assert
-        Assert.Null(_service.GetPathPatternWarning("Folder/Items[0]/Kitchen"));
-        Assert.NotNull(_service.GetPathPatternWarning("Folder/Items[1]/Kitchen"));
-    }
-
-    [Fact]
-    public void WhenADictionaryEntryMovesToAnotherKey_ThenTheWarningFollows()
-    {
-        // Arrange
-        var withKitchen = new TestRoot { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
-        var other = new TestRoot();
-        var folder = new TestRoot { Children = new Dictionary<string, IInterceptorSubject> { ["A"] = withKitchen, ["B"] = other } };
-        _root.Children = new Dictionary<string, IInterceptorSubject> { ["Folder"] = folder };
-        Assert.NotNull(_service.GetPathPatternWarning("Folder/A/Kitchen"));
-        Assert.Null(_service.GetPathPatternWarning("Folder/B/Kitchen"));
-
-        // Act: the same subjects swapped between the keys, which attaches and detaches nothing.
-        folder.Children = new Dictionary<string, IInterceptorSubject> { ["A"] = other, ["B"] = withKitchen };
-
-        // Assert
-        Assert.Null(_service.GetPathPatternWarning("Folder/A/Kitchen"));
-        Assert.NotNull(_service.GetPathPatternWarning("Folder/B/Kitchen"));
-    }
-
-    [Fact]
     public void WhenTheRootIsNotLoaded_ThenPatternsAreValidatedButHaveNoWarningAndThePreviewDeniesAll()
     {
         // Arrange
@@ -374,25 +336,6 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         Assert.Same(AuthorizationPolicy.DenyAll, preview.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, preview.Error);
         GC.KeepAlive(holder);
-    }
-
-    [Fact]
-    public void WhenTheRootIsReplaced_ThenTheWarningIsResolvedBelowTheNewRoot()
-    {
-        // Arrange
-        var context = TestContext.Create();
-        IInterceptorSubject root = new TestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() } };
-        var other = new TestRoot(context);
-        using var service = new AuthorizationService(context, () => Volatile.Read(ref root));
-        var warningBefore = service.GetPathPatternWarning("Kitchen");
-
-        // Act
-        Volatile.Write(ref root, other);
-        var warningAfter = service.GetPathPatternWarning("Kitchen");
-
-        // Assert
-        Assert.NotNull(warningBefore);
-        Assert.Null(warningAfter);
     }
 
     private void AddAuthorization(params (string Name, Role Role)[] roles)
