@@ -18,7 +18,7 @@ public static class BuiltInRoles
     public const string EverythingName = "everything";
 
     /// <summary>
-    /// Reads every member and its history and executes queries. Secrets stay unreadable through the system rules.
+    /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. Secrets stay unreadable through the system rules.
     /// </summary>
     public static AuthorizationRole Reader { get; } = new()
     {
@@ -32,8 +32,8 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// Includes <see cref="Reader"/>, writes every member and executes operations. Configuration, secrets and operations
-    /// that require confirmation stay blocked through the system rules.
+    /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. Configuration cannot be written,
+    /// secrets stay unreadable and operations that require confirmation stay blocked through the system rules.
     /// </summary>
     public static AuthorizationRole Operator { get; } = new()
     {
@@ -47,7 +47,7 @@ public static class BuiltInRoles
     };
 
     /// <summary>
-    /// Allows every action on every member; the system rules still apply.
+    /// The built-in role <see cref="EverythingName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply.
     /// </summary>
     public static AuthorizationRole Everything { get; } = new()
     {
