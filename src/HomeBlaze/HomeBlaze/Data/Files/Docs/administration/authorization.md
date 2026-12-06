@@ -108,11 +108,10 @@ A role has these settings, each optional:
 | `allow` | Rules whose matches are allowed |
 | `deny` | Rules whose matches are denied, whichever role allowed them |
 
-The property panel of a role shows three values:
+The property panel of a role shows two values:
 
 - **`Status`**: why the role cannot be used, or empty. "The name 'reader' is reserved for a built-in role." for the name of a built-in role, where agents naming `reader` keep the built-in role; "The role name is not valid." with the rule for a name that breaks it; or why the rules do not compile, such as "Role 'light-operator' includes 'readers', which is not defined.", "Action 'run' of role 'light-operator' is not a known action." or "Path pattern '/Devices/**' of role 'light-operator' starts with the path separator '/'; patterns start at the root, so remove the leading separator.".
 - **`Warning`**: hints about rules that likely do not do what they say, or empty; the role stays usable. "Path pattern 'Devices/Kitchen' names a subject, not a member, and matches nothing; use 'Devices/Kitchen/**' for the subject and everything below it, or 'Devices/Kitchen/*' for its members." for a pattern without a wildcard that names an entry of a folder. The patterns are checked against the graph when the roles change, so a subject that appears later is found at the next change of a role.
-- **`UsedByAgents`**: the number of started agents that name the role.
 
 Role names, of the built-in and of custom roles, use lowercase letters `a-z`, digits `0-9`, `.`, `-` and `_`, start with a letter or a digit and have 1 to 64 characters, such as `light-operator`. They compare exactly, so `Reader` is not the role `reader`. A change of the file applies to the next tool call of each agent, also within a running turn.
 

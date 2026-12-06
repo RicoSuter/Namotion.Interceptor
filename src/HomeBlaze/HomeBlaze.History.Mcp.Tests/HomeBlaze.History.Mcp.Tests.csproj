@@ -25,7 +25,9 @@
         <ProjectReference Include="..\HomeBlaze.History.Mcp\HomeBlaze.History.Mcp.csproj" />
         <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
         <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
-        <!-- For StateAttributePathProvider, the path provider the host actually hands this tool. -->
+        <!-- For StateAttributePathProvider, the path provider the host hands this tool. -->
+        <ProjectReference Include="..\HomeBlaze.Authorization\HomeBlaze.Authorization.csproj" />
+        <!-- For AuthorizationMcpAccessPolicy, the access policy the host hands this tool. -->
         <ProjectReference Include="..\HomeBlaze.AI\HomeBlaze.AI.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>

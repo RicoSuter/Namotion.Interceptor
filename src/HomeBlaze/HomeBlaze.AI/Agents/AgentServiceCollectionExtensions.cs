@@ -28,7 +28,7 @@ public static class AgentServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<AgentTurnTokenRegistry>();
         services.TryAddSingleton<IAgentToolSource, HomeBlazeAgentToolSource>();
-        services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+        services.AddHomeBlazeAuthorization();
         services.TryAddSingleton<IAgentEndpointAddress>(serviceProvider => serviceProvider.GetRequiredService<AgentMcpListener>());
         services.TryAddSingleton<AgentServices>();
         return services;

@@ -81,13 +81,14 @@ public class MetadataAuthorizationTests
     public void WhenMetadataExists_ThenTheProvidersGiveItTheDescribedTagsAndSegment(string? propertyName)
     {
         // Arrange
-        var (subject, _) = CreateThing();
+        var (subject, root) = CreateThing();
         AddMetadata(subject);
         var member = GetMember(subject, propertyName);
+        using var service = new AuthorizationService(((IInterceptorSubject)root).Context, () => root);
 
         // Act
         var tags = new HomeBlazeMemberTagProvider().GetTags(member);
-        var isNamed = McpAuthorization.PathProvider.TryGetPropertySegment(member, out var segment);
+        var isNamed = service.PathProvider.TryGetPropertySegment(member, out var segment);
 
         // Assert
         Assert.Equal(propertyName is null ? [MemberTags.Metadata] : [MemberTags.Attribute, MemberTags.Metadata], tags.AsEnumerable());

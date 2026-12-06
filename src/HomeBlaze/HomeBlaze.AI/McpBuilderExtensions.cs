@@ -49,7 +49,7 @@ public static class McpBuilderExtensions
         bool isReadOnly = true)
     {
         builder.Services.Configure<McpServerOptions>(options => options.ServerInstructions ??= HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly));
-        builder.Services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+        builder.Services.AddHomeBlazeAuthorization();
         return builder.WithSubjectRegistryTools(
             HomeBlazeMcpConfigurationFactory.GetLoadedRoot,
             serviceProvider => CreateServerConfiguration(

@@ -47,12 +47,14 @@ public sealed class AuthorizationDefinition
     /// <param name="pathProvider">Defines path syntax and builds the paths that patterns are matched against.</param>
     /// <param name="root">The root subject of the application graph. Paths start at this instance while it is registered and parentless.</param>
     /// <param name="tagProvider">Supplies the tags of members; required when a rule selects tags.</param>
+    /// <param name="knownTags">Every tag a rule may name, compared ignoring case; null accepts any tag.</param>
     /// <exception cref="AuthorizationException">
     /// A role is null, has no name, has a name with leading or trailing whitespace or a control or format character, or
     /// is defined more than once.
     /// A system deny rule is invalid, as listed for rules under <see cref="Compile"/>.
     /// A known action has no name, has a name with leading or trailing whitespace or a control or format character, or
     /// there are more than 64 known actions.
+    /// A known tag is empty, has leading or trailing whitespace or a control or format character.
     /// </exception>
     public static AuthorizationDefinition Create(
         IReadOnlyCollection<AuthorizationRole> roles,
@@ -60,7 +62,8 @@ public sealed class AuthorizationDefinition
         IReadOnlyCollection<PermissionAction> knownActions,
         PathProviderBase pathProvider,
         IInterceptorSubject root,
-        IMemberTagProvider? tagProvider = null)
+        IMemberTagProvider? tagProvider = null,
+        IReadOnlyCollection<string>? knownTags = null)
     {
         ArgumentNullException.ThrowIfNull(roles);
         ArgumentNullException.ThrowIfNull(systemDenyRules);
@@ -71,13 +74,15 @@ public sealed class AuthorizationDefinition
         var rolesByName = RoleClosure.Index(OrEmpty(roles));
         var actionBits = PolicyCompiler.BuildActionBits(OrEmpty(knownActions));
 
+        var tags = KnownTags.Create(knownTags is null ? null : OrEmpty(knownTags));
+
         var hasTagProvider = tagProvider is not null;
-        var systemDeny = PolicyCompiler.CompileRules(role: null, [.. OrEmpty(systemDenyRules)], actionBits, pathProvider, hasTagProvider);
+        var systemDeny = PolicyCompiler.CompileRules(role: null, [.. OrEmpty(systemDenyRules)], actionBits, pathProvider, hasTagProvider, tags);
 
         var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.Ordinal);
         foreach (var role in rolesByName.Values)
         {
-            compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, hasTagProvider));
+            compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, hasTagProvider, tags));
         }
 
         return new AuthorizationDefinition(
@@ -96,8 +101,8 @@ public sealed class AuthorizationDefinition
     /// whitespace or a control or format character, or names no role of the definition; includes form a cycle, or are
     /// nested more than 64 levels deep.
     /// A rule of those roles is null, has no actions, names an unknown action, has a path pattern, type or tag value that
-    /// is empty, has leading or trailing whitespace or contains a control or format character, or selects tags while no
-    /// tag provider is given.
+    /// is empty, has leading or trailing whitespace or contains a control or format character, selects tags while no
+    /// tag provider is given, or names a tag that is not known.
     /// A path pattern of those rules starts with the provider's separator, '.' or '/', is malformed, has an empty segment (a doubled
     /// or trailing separator), has a segment with leading or trailing whitespace, or matches no member because its last
     /// segment has an index.
@@ -133,14 +138,14 @@ public sealed class AuthorizationDefinition
         => items is ImmutableArray<T> { IsDefault: true } ? [] : items;
 
     private static CompiledRole CompileRole(
-        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, bool hasTagProvider)
+        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, bool hasTagProvider, KnownTags? knownTags)
     {
         try
         {
             return new CompiledRole(
                 role,
-                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, hasTagProvider),
-                PolicyCompiler.CompileRules(role, role.Deny, actionBits, pathProvider, hasTagProvider),
+                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, hasTagProvider, knownTags),
+                PolicyCompiler.CompileRules(role, role.Deny, actionBits, pathProvider, hasTagProvider, knownTags),
                 Error: null);
         }
         catch (AuthorizationException exception)

@@ -206,7 +206,7 @@ internal static class AgentTestContext
         var graphContext = context.TryGetService<ISubjectRegistry>() is not null
             ? context
             : InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        return new AuthorizationService(graphContext, McpAuthorization.PathProvider, () => root);
+        return new AuthorizationService(graphContext, () => root);
     }
 
     /// <summary>Creates an agent that is not attached to a graph.</summary>

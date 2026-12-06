@@ -20,7 +20,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -83,11 +83,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private string? _storageName;
     private volatile bool _isStorageLoaded;
 
-    // Guards _isPrincipalReported and the reports to the authorization service, so a report of changed roles never
-    // overtakes the removal at the end of a run, or the reverse.
-    private readonly Lock _principalLock = new();
-    private bool _isPrincipalReported;
-
     public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
     {
         _services = services;
@@ -134,6 +129,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// </summary>
     [Configuration]
     public partial List<string> Roles { get; set; }
+
+    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
 
     /// <summary>
     /// The time a turn may take. Zero or less, or more than <see cref="MaximumTurnTimeout"/> (about 24.8 days), means no
@@ -327,7 +324,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             WriteStatus(ServiceStatus.Starting, null);
         }
 
-        ReportPrincipal(generation, isRunning: true);
         _services.AuthorizationService.PoliciesChanged += OnPoliciesChanged;
         try
         {
@@ -337,8 +333,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         {
             _services.AuthorizationService.PoliciesChanged -= OnPoliciesChanged;
         }
-
-        ReportPrincipal(generation, isRunning: false);
     }
 
     private async Task ExecuteRunAsync(int generation, CancellationToken stoppingToken)
@@ -416,17 +410,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
     partial void OnRolesChanging(ref List<string> newValue, ref bool cancel) => newValue ??= [BuiltInRoles.OperatorName];
-
-    partial void OnRolesChanged(List<string> newValue)
-    {
-        lock (_principalLock)
-        {
-            if (_isPrincipalReported)
-            {
-                SetPrincipalRoles(newValue);
-            }
-        }
-    }
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
@@ -670,37 +653,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     private static string? GetRolesError(AuthorizationResult result) =>
         result.Error is { } error ? InvalidRolesStatusPrefix + error : null;
-
-    /// <summary>
-    /// Reports the roles of a run that starts, or their removal when it ends, unless a newer run has started meanwhile,
-    /// which reports its own.
-    /// </summary>
-    private void ReportPrincipal(int generation, bool isRunning)
-    {
-        lock (_principalLock)
-        {
-            if (generation != Volatile.Read(ref _runGeneration))
-            {
-                return;
-            }
-
-            _isPrincipalReported = isRunning;
-            SetPrincipalRoles(isRunning ? Roles : null);
-        }
-    }
-
-    // The caller holds _principalLock. The counts of roles are informational, so a failure must not stop the agent.
-    private void SetPrincipalRoles(List<string>? roles)
-    {
-        try
-        {
-            _services.AuthorizationService.SetPrincipalRoles(this, roles);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "The roles of agent {Agent} could not be reported.", Title);
-        }
-    }
 
     private void OnPauseLifted()
     {

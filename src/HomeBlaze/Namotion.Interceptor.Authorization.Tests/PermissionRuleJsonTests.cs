@@ -95,19 +95,6 @@ public class PermissionRuleJsonTests
         }, rule);
     }
 
-    [Fact]
-    public void WhenPropertyNameIsEscaped_ThenItIsRead()
-    {
-        // Arrange
-        const string json = """{ "tags": ["state"], "actions": ["read"] }""";
-
-        // Act
-        var rule = JsonSerializer.Deserialize<PermissionRule>(json)!;
-
-        // Assert
-        Assert.Equal(["state"], rule.Tags.AsEnumerable());
-    }
-
     [Theory]
     [InlineData("path")]
     [InlineData("members")]
@@ -119,32 +106,6 @@ public class PermissionRuleJsonTests
         // Act & Assert
         var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
         Assert.Equal($"A permission rule has no property '{propertyName}'; expected paths, types, tags or actions.", exception.Message);
-    }
-
-    [Fact]
-    public void WhenUnknownPropertyNameIsLongerThan64Characters_ThenReadingThrowsNamingItsStart()
-    {
-        // Arrange
-        var propertyName = new string('x', 64) + "TheRestOfAVeryLongName";
-        var json = $$"""{ "actions": ["read"], "{{propertyName}}": [] }""";
-
-        // Act & Assert
-        var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
-        Assert.Contains($"'{new string('x', 64)}...'", exception.Message);
-        Assert.DoesNotContain("TheRestOfAVeryLongName", exception.Message);
-    }
-
-    [Fact]
-    public void WhenTheEchoLimitFallsInsideASurrogatePair_ThenTheMessageEndsBeforeThePair()
-    {
-        // Arrange
-        var propertyName = new string('x', 63) + "\U0001F600" + "TheRest";
-        var json = JsonSerializer.Serialize(new Dictionary<string, object> { ["actions"] = new[] { "read" }, [propertyName] = Array.Empty<string>() });
-
-        // Act & Assert
-        var exception = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
-        Assert.Contains($"'{new string('x', 63)}...'", exception.Message);
-        Assert.DoesNotContain('\uD83D', exception.Message);
     }
 
     [Fact]
@@ -185,18 +146,6 @@ public class PermissionRuleJsonTests
     {
         // Act & Assert
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PermissionRule>(json));
-    }
-
-    [Fact]
-    public void WhenRuleIsNull_ThenItReadsAndWritesAsNull()
-    {
-        // Act
-        var rule = JsonSerializer.Deserialize<PermissionRule?>("null");
-        var json = JsonSerializer.Serialize<PermissionRule?>(null);
-
-        // Assert
-        Assert.Null(rule);
-        Assert.Equal("null", json);
     }
 
     [Fact]

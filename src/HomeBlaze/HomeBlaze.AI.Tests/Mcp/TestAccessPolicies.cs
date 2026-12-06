@@ -26,11 +26,12 @@ internal static class TestAccessPolicies
     /// </summary>
     public static AuthorizationMcpAccessPolicy Create(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
+        using var service = new AuthorizationService(root.Context, () => root);
         var policy = AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, .. customRoles],
             SystemRules.Rules,
             AuthorizationActions.All,
-            McpAuthorization.PathProvider,
+            service.PathProvider,
             root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]);
         return new(() => policy);

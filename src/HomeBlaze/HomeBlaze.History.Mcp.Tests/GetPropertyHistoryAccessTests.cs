@@ -170,11 +170,12 @@ public class GetPropertyHistoryAccessTests
 
     private static AuthorizationMcpAccessPolicy CreatePolicy(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
+        using var service = new AuthorizationService(root.Context, () => root);
         var policy = AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, .. customRoles],
             SystemRules.Rules,
             AuthorizationActions.All,
-            new StateAttributePathProvider(),
+            service.PathProvider,
             root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]);
         return new(() => policy);

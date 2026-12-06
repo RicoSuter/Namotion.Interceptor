@@ -13,8 +13,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
-/// operations and whether they require confirmation, operations that rewrite page text, properties holding subjects,
-/// attributes and metadata.
+/// operations and whether they require confirmation or a user interface, operations that rewrite page text,
+/// properties holding subjects, attributes and metadata.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -22,8 +22,9 @@ namespace HomeBlaze.Authorization;
 /// </remarks>
 public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 {
-    // In the order of the bits of Markers.
-    private static readonly string[] TagNames =
+    /// <summary>Gets the tags members can carry, in the order of their bits.</summary>
+    // In the order of the bits of Markers; declared before TagsByMarkers, which is sized from it.
+    internal static ImmutableArray<string> KnownTags { get; } =
     [
         MemberTags.State,
         MemberTags.Configuration,
@@ -34,13 +35,11 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         MemberTags.Subjects,
         MemberTags.Attribute,
         MemberTags.Metadata,
+        MemberTags.RequiresUserInterface,
         MemberTags.PageText
     ];
 
-    private static readonly string[]?[] TagsByMarkers = new string[]?[1 << TagNames.Length];
-
-    /// <summary>The tags members can carry, separated by commas.</summary>
-    internal static readonly string KnownTagList = string.Join(", ", TagNames);
+    private static readonly string[]?[] TagsByMarkers = new string[]?[1 << KnownTags.Length];
 
     [Flags]
     private enum Markers
@@ -55,26 +54,13 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        PageText = 1 << 9
+        RequiresUserInterface = 1 << 9,
+        PageText = 1 << 10
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
     // registered while a subject attaches, so a changed number computes them again.
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
-
-    /// <summary>Whether members can carry <paramref name="tag"/>, ignoring case as rules match tags.</summary>
-    internal static bool IsKnownTag(string tag)
-    {
-        foreach (var name in TagNames)
-        {
-            if (string.Equals(name, tag, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
@@ -163,7 +149,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         }
 
         var kind = IsPageText(member) ? Markers.PageText : Markers.Operation;
-        return method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        var markers = method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        return method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
     }
 
     // The attributes of the method are the reflection attributes of the member that holds it.
@@ -182,12 +169,12 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 
     private static string[] CreateTags(int index)
     {
-        var tags = new List<string>(TagNames.Length);
-        for (var bit = 0; bit < TagNames.Length; bit++)
+        var tags = new List<string>(KnownTags.Length);
+        for (var bit = 0; bit < KnownTags.Length; bit++)
         {
             if ((index & (1 << bit)) != 0)
             {
-                tags.Add(TagNames[bit]);
+                tags.Add(KnownTags[bit]);
             }
         }
 
