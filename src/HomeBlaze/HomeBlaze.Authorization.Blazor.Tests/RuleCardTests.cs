@@ -474,41 +474,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.True(component.Instance.IsValid);
     }
 
-    [Theory]
-    [InlineData("rule-types", "ILight, ISwitch", new[] { "ILight", "ISwitch" })]
-    public async Task WhenTextWithCommasIsEntered_ThenEachPartIsAddedAsAChip(string input, string text, string[] expectedChips)
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", input, text);
-
-        // Assert
-        Assert.Equal(expectedChips, GetChips(GetCards(component, "allow")[0], input));
-        Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public async Task WhenTextWithCommasHasAnInvalidPart_ThenNothingIsAddedAndThePartsErrorIsShown()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", "ILight, I Switch");
-
-        // Assert
-        Assert.Contains("A type name contains no whitespace.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
-        Assert.False(component.Instance.IsValid);
-    }
-
     [Fact]
     public async Task WhenAPathWithACommaIsEntered_ThenItIsAddedAsOneChip()
     {
@@ -523,56 +488,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public async Task WhenPathsSeparatedByACommaAreTyped_ThenTheFieldWarnsToAddEachPathOnItsOwn()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "**/TurnOn, **/TurnOff");
-
-        // Assert
-        Assert.Equal(
-            "Looks like several paths separated by a comma, which is part of a path here; add each path on its own.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']").TextContent);
-    }
-
-    [Fact]
-    public async Task WhenPathsSeparatedByACommaAndASpaceAreEntered_ThenTheErrorSaysToAddEachPathOnItsOwn()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**, /Kitchen/**");
-
-        // Assert
-        Assert.Contains(
-            "has a segment with leading or trailing whitespace. Looks like several paths separated by a comma, which is part of a path here; add each path on its own.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-paths"));
-    }
-
-    [Fact]
-    public async Task WhenAPathWithACommaInANameIsTyped_ThenTheFieldDoesNotWarn()
-    {
-        // Arrange
-        var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
-        var component = RenderEditor(role);
-
-        // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/Living room, left/**");
-
-        // Assert
-        Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
     }
 
     [Fact]
@@ -613,7 +528,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("Types", "ILight,ISwitch", "Contains a comma, which separates values; remove it and add each part on its own.")]
     [InlineData("Types", "I Light", "A type name contains no whitespace.")]
     [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]
     public void WhenALoadedValueWouldBeRejected_ThenItIsAnErrorChipAndTheRoleIsInvalid(string selector, string value, string expectedError)
@@ -692,7 +606,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Contains("**/TurnOn a member by name anywhere", paths.HelperText);
         Assert.All(inputs, input => Assert.DoesNotContain("click Add", input.Instance.HelperText));
         Assert.All(component.FindAll("[data-testid='role-edit-field-hint']"), hint => Assert.Equal(
-            "In each field, press Enter, click Add or leave the field to add the typed text. Types take several values separated by commas.",
+            "In each field, press Enter, click Add or leave the field to add the typed text.",
             hint.TextContent.Trim()));
         Assert.Equal(2, component.FindAll("[data-testid='role-edit-field-hint']").Count);
     }
