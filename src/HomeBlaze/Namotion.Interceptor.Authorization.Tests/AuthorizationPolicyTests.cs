@@ -360,6 +360,26 @@ public class AuthorizationPolicyTests
     }
 
     [Fact]
+    public void WhenAMemberBelowASubjectWithTwoParentsIsEvaluatedAgain_ThenNothingIsAllocated()
+    {
+        // Arrange: the kitchen is held by Home.Rooms and by the bedroom's Neighbor, and the deny with paths needs the
+        // paths of both, so the search for several parents runs.
+        var home = CreateWithNeighborFirst();
+        var member = Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.IsOn));
+        var policy = Compile(home, Role("Writer", allow: [Rule(Write)], deny: [Rule(Write, paths: ["Rooms[Garage]/**"])]));
+        Assert.True(policy.CanWrite(member));
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var canWrite = policy.CanWrite(member);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.True(canWrite);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void WhenPolicyIsDenyAll_ThenEverythingIsDeniedForAnyAction()
     {
         // Arrange

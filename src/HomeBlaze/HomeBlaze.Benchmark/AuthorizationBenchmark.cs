@@ -27,6 +27,7 @@ public class AuthorizationBenchmark
     private AuthorizationPolicy _readPathDenyPolicy;
     private RegisteredSubjectProperty _lampBrightness;
     private RegisteredSubjectProperty _restrictedLampBrightness;
+    private RegisteredSubjectProperty _sharedLampBrightness;
     private RegisteredSubject[] _subjects;
 
     [GlobalSetup]
@@ -51,6 +52,7 @@ public class AuthorizationBenchmark
         }
 
         building.Floors = floors;
+        building.Favorites = new Dictionary<string, Lamp> { ["Shared"] = building.Floors["Floor5"].Lamps["Lamp4"] };
 
         var allow = new List<PermissionRule>
         {
@@ -76,6 +78,7 @@ public class AuthorizationBenchmark
 
         _lampBrightness = Member(building.Floors["Floor5"].Lamps["Lamp3"], nameof(Lamp.Brightness));
         _restrictedLampBrightness = Member(building.Floors["Floor45"].Lamps["Lamp3"], nameof(Lamp.Brightness));
+        _sharedLampBrightness = Member(building.Floors["Floor5"].Lamps["Lamp4"], nameof(Lamp.Brightness));
 
         var subjects = new List<RegisteredSubject> { building.TryGetRegisteredSubject()! };
         foreach (var floor in building.Floors.Values)
@@ -96,6 +99,10 @@ public class AuthorizationBenchmark
     /// <summary>The deny rules have only path selectors, so the subject's paths are enumerated to prove none matches; this is the cost of path-only deny rules.</summary>
     [Benchmark]
     public bool WriteNotUnderDeniedPath() => _policy.CanWrite(_lampBrightness);
+
+    /// <summary>As <see cref="WriteNotUnderDeniedPath"/>, for a lamp that is also held in the favorites, so both of its paths are searched.</summary>
+    [Benchmark]
+    public bool WriteNotUnderDeniedPathWithTwoParents() => _policy.CanWrite(_sharedLampBrightness);
 
     /// <summary>Stops at the first matching path deny rule.</summary>
     [Benchmark]
@@ -171,9 +178,12 @@ public partial class Building
     public Building()
     {
         Floors = [];
+        Favorites = [];
     }
 
     public partial Dictionary<string, Floor> Floors { get; set; }
+
+    public partial Dictionary<string, Lamp> Favorites { get; set; }
 }
 
 [InterceptorSubject]

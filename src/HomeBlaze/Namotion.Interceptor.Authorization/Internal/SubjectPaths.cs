@@ -58,7 +58,7 @@ internal static class SubjectPaths
         {
             followedSingleParents = false;
             frames.Clear();
-            BuildChains(subject, parents, (long)maxPaths * Limits.ParentLinksPerPath, frames, ref builder);
+            BuildChains(subject, parents, (long)maxPaths * Limits.ParentLinksPerPath, paths, ref builder);
         }
 
         return builder.IsComplete;
@@ -99,18 +99,24 @@ internal static class SubjectPaths
 
     /// <summary>
     /// Iterative depth-first search over every chain of parents from <paramref name="subject"/> to a subject without
-    /// parents, handing each complete chain (leaf-first in <paramref name="frames"/>) to <paramref name="builder"/>.
+    /// parents, handing each complete chain (leaf-first in the store's frames) to <paramref name="builder"/>.
     /// Cycles are pruned per branch. Owners are not memoized, because every chain is wanted, so the number of parent
     /// links taken is bounded by <paramref name="budget"/> instead.
     /// </summary>
     private static void BuildChains(
-        RegisteredSubject subject, ImmutableArray<SubjectPropertyParent> parents, long budget,
-        List<SubjectPropertyParent> frames, ref ChainBuilder builder)
+        RegisteredSubject subject, ImmutableArray<SubjectPropertyParent> parents, long budget, PathStore paths, ref ChainBuilder builder)
     {
-        var visiting = new HashSet<RegisteredSubject> { subject };
+        var frames = paths.Frames;
+        var visiting = paths.Visiting;
+        var stack = paths.SearchStack;
+
+        // A search that stopped early leaves its branch behind.
+        visiting.Clear();
+        stack.Clear();
+        visiting.Add(subject);
 
         // stack[i + 1] expands the owner frames[i] leads into; stack[0] is the subject, which has no frame.
-        var stack = new List<SearchFrame>(8) { new(subject, parents) };
+        stack.Add(new SearchFrame(subject, parents));
         while (stack.Count > 0)
         {
             var topIndex = stack.Count - 1;
@@ -173,7 +179,7 @@ internal static class SubjectPaths
         return true;
     }
 
-    private readonly record struct SearchFrame(RegisteredSubject Owner, ImmutableArray<SubjectPropertyParent> Parents, int NextParentIndex = 0);
+    internal readonly record struct SearchFrame(RegisteredSubject Owner, ImmutableArray<SubjectPropertyParent> Parents, int NextParentIndex = 0);
 
     /// <summary>
     /// Collects the paths of complete chains and tracks whether every chain was built. A mutable struct, so it is
