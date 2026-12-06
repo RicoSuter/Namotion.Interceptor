@@ -30,6 +30,7 @@
     <ItemGroup>
         <Compile Include="..\HomeBlaze.Authorization.Tests\RecordingConfigurationWriter.cs" Link="RecordingConfigurationWriter.cs" />
         <Compile Include="..\HomeBlaze.Authorization.Tests\StatusAssert.cs" Link="StatusAssert.cs" />
+        <Compile Include="..\HomeBlaze.Authorization.Tests\TestRoot.cs" Link="TestRoot.cs" />
         <Compile Include="..\HomeBlaze.Authorization.Tests\Subjects\TestPrincipal.cs" Link="Subjects\TestPrincipal.cs" />
     </ItemGroup>
 

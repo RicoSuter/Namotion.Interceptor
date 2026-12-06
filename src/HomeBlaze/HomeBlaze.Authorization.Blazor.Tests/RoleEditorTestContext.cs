@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Tests;
 using Bunit;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;

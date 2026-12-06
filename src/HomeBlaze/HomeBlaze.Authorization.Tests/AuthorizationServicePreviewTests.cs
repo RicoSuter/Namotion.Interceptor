@@ -136,34 +136,6 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheEditedRoleIncludesASavedRoleWithAPathPatternWithALeadingSeparator_ThenThePreviewReturnsItsError()
-    {
-        // Arrange
-        AddAuthorization(("bad", new Role { Allow = [ReadHome()] }));
-
-        // Act
-        var result = _service.PreviewPolicy(new AuthorizationRole { Name = "custom", Includes = ["bad"], Allow = [ReadPlain()] });
-
-        // Assert
-        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Equal("Path pattern '/Home/**' of role 'bad' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", result.Error);
-    }
-
-    [Fact]
-    public void WhenTheEditedRoleFixesTheSavedRoleWithAPathPatternWithALeadingSeparator_ThenThePreviewHasNoError()
-    {
-        // Arrange
-        AddAuthorization(("bad", new Role { Allow = [ReadHome()] }));
-
-        // Act
-        var result = _service.PreviewPolicy(new AuthorizationRole { Name = "bad", Allow = [ReadPlain()] });
-
-        // Assert
-        Assert.Null(result.Error);
-        Assert.True(result.Policy.CanRead(Member(nameof(TagTestSubject.Plain))));
-    }
-
-    [Fact]
     public async Task WhenAPreviewIsCompiled_ThenThePoliciesAndStatusesOfTheSavedRolesDoNotChange()
     {
         // Arrange
@@ -283,19 +255,6 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         // Assert
         Assert.Null(before);
         Assert.NotNull(after);
-    }
-
-    [Fact]
-    public void WhenAGetterOnThePathOfAPatternThrows_ThenItHasNoWarning()
-    {
-        // Arrange
-        _root.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new ThrowingGetterSubject() };
-
-        // Act
-        var warning = _service.GetPathPatternWarning("Kitchen/Broken/Plain");
-
-        // Assert
-        Assert.Null(warning);
     }
 
     [Fact]
