@@ -1,7 +1,6 @@
 @* A list of texts shown as chips, with a field that adds the typed text on Enter, with its Add button or when it loses
-   focus, or a picked suggestion. Text that is typed
-   and invalid stays in the field with its error, see HasInvalidText. A picked text goes into the field to be edited before
-   it is added. Backspace in the empty field removes the last chip. *@
+   focus, or a picked suggestion. Text that is typed and invalid stays in the field with its error, see HasInvalidText. A picked
+   text goes into the field to be edited before it is added. Backspace in the empty field removes the last chip. *@
 @implements IHandleEvent
 
 <div data-testid="@TestId">
@@ -146,8 +145,7 @@
 
     /// <summary>
     /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared ordinally, it
-    /// has leading or trailing whitespace, which typed text
-    /// never has but a file can, or <paramref name="validator"/> rejects it.
+    /// has leading or trailing whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
     /// </summary>
     internal static string? GetValueError(
         IReadOnlyList<string> values, int index, Func<string, string?>? validator)

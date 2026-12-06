@@ -510,7 +510,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("rule-types", "I Light", "A type name contains no whitespace.")]
+    [InlineData("rule-types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
     public async Task WhenANameWithWhitespaceIsEntered_ThenItIsRejected(string input, string text, string expectedError)
     {
         // Arrange
@@ -528,7 +528,8 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("Types", "I Light", "A type name contains no whitespace.")]
+    [InlineData("Types", "ILight,ISwitch", "A type name contains no whitespace or comma; add each type on its own.")]
+    [InlineData("Types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]
     public void WhenALoadedValueWouldBeRejected_ThenItIsAnErrorChipAndTheRoleIsInvalid(string selector, string value, string expectedError)
     {

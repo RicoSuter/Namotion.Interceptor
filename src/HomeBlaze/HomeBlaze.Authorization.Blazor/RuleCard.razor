@@ -138,8 +138,9 @@
 
     private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
-    // No type name has whitespace, so a rule naming one would never match.
-    private static string? ValidateTypeName(string name) => name.Any(char.IsWhiteSpace) ? "A type name contains no whitespace." : null;
+    // No type name has whitespace or a comma, so a rule naming one would never match.
+    private static string? ValidateTypeName(string name) =>
+        name.Any(character => char.IsWhiteSpace(character) || character == ',') ? "A type name contains no whitespace or comma; add each type on its own." : null;
 
     // Only a warning, as a rule may name a type that is not loaded yet, or a full name, whose simple name is checked.
     private string? WarnTypeName(string name)
