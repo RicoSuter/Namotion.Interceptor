@@ -112,12 +112,8 @@ public class AuthorizationRoleTests
             await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToBeVisibleAsync();
             await Assertions.Expect(roleDialog.GetByTestId("role-edit-allow-empty")).ToHaveCountAsync(0);
             var rule = roleDialog.GetByTestId("role-edit-allow-rule-0");
-            await rule.GetByTestId("rule-tags").Locator("input").FillAsync(MemberTags.State);
-            await rule.Page.Locator(".mud-popover-open .mud-list-item")
-                .Filter(new() { HasTextString = MemberTags.State })
-                .First
-                .ClickAsync();
-            await Assertions.Expect(rule.GetByTestId("rule-tags-chip")).ToHaveTextAsync(MemberTags.State);
+            await rule.GetByTestId($"rule-tag-{MemberTags.State}").CheckAsync();
+            await Assertions.Expect(rule.GetByTestId($"rule-tag-{MemberTags.State}")).ToBeCheckedAsync();
             await rule.GetByTestId("rule-action-read").CheckAsync();
             await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToHaveCountAsync(0);
 

@@ -51,7 +51,7 @@
         {
             var position = index;
             var value = Values[position];
-            if (GetValueError(Values, position, Validator, Comparer, SplitsAtCommas) is { } error)
+            if (GetValueError(Values, position, Validator, SplitsAtCommas) is { } error)
             {
                 <StatusChip Text="@value" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="@error"
                             TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
@@ -131,10 +131,6 @@
     [Parameter]
     public bool SplitsAtCommas { get; set; } = true;
 
-    /// <summary>Compares the texts to find one that is added already.</summary>
-    [Parameter]
-    public StringComparer Comparer { get; set; } = StringComparer.Ordinal;
-
     /// <summary>
     /// Picks a text, such as from a dialog, or returns null; shown as a button in a plain text field. The text replaces
     /// the text in the field, to be edited and added from there.
@@ -156,17 +152,17 @@
     internal bool HasInvalidText => _error is not null;
 
     /// <summary>
-    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared with
-    /// <paramref name="comparer"/>, it holds a comma while <paramref name="splitsAtCommas"/>, it has leading or trailing
-    /// whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
+    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared ordinally, it
+    /// holds a comma while <paramref name="splitsAtCommas"/>, it has leading or trailing whitespace, which typed text
+    /// never has but a file can, or <paramref name="validator"/> rejects it.
     /// </summary>
     internal static string? GetValueError(
-        IReadOnlyList<string> values, int index, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
+        IReadOnlyList<string> values, int index, Func<string, string?>? validator, bool splitsAtCommas)
     {
         var value = values[index];
         for (var other = 0; other < index; other++)
         {
-            if (comparer.Equals(values[other], value))
+            if (string.Equals(values[other], value, StringComparison.Ordinal))
             {
                 return "Listed twice.";
             }
@@ -189,11 +185,11 @@
     /// Gets whether no value is invalid, see <see cref="GetValueError"/>.
     /// </summary>
     internal static bool AreValid(
-        IReadOnlyList<string> values, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
+        IReadOnlyList<string> values, Func<string, string?>? validator, bool splitsAtCommas)
     {
         for (var index = 0; index < values.Count; index++)
         {
-            if (GetValueError(values, index, validator, comparer, splitsAtCommas) is not null)
+            if (GetValueError(values, index, validator, splitsAtCommas) is not null)
             {
                 return false;
             }
@@ -317,7 +313,7 @@
         _warning = null;
         await ReportInvalidTextAsync();
         var values = Values.ToList();
-        foreach (var part in parts.Where(part => !values.Contains(part, Comparer)))
+        foreach (var part in parts.Where(part => !values.Contains(part, StringComparer.Ordinal)))
         {
             values.Add(part);
         }
@@ -487,7 +483,7 @@
     // The suggestions that contain the text and are not added yet, after the text itself unless it is one of them.
     private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
     {
-        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion, Comparer));
+        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion, StringComparer.Ordinal));
         if (string.IsNullOrWhiteSpace(text))
         {
             return Task.FromResult(suggestions);
@@ -495,6 +491,6 @@
 
         var typed = text.Trim();
         var matches = suggestions.Where(suggestion => suggestion.Contains(typed, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(Suggestions?.Contains(typed, Comparer) == true ? matches : matches.Prepend(typed));
+        return Task.FromResult(Suggestions?.Contains(typed, StringComparer.Ordinal) == true ? matches : matches.Prepend(typed));
     }
 }

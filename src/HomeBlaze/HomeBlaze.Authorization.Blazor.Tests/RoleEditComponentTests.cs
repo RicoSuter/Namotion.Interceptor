@@ -39,7 +39,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal([true, false, true, false], GetActionStates(component, 0));
 
         var denyCard = Assert.Single(GetCards(component, "deny"));
-        Assert.Equal([MemberTags.Secret], GetChips(denyCard, "rule-tags"));
+        Assert.True(((AngleSharp.Html.Dom.IHtmlInputElement)denyCard.QuerySelector($"input[data-testid='rule-tag-{MemberTags.Secret}']")!).IsChecked);
         Assert.True(component.Instance.IsValid);
         Assert.False(component.Instance.IsDirty);
     }

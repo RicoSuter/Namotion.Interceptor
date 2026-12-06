@@ -1,4 +1,4 @@
-@* Edits one rule of a role: a chip field per selector, a checkbox per action, and a button to remove the rule. *@
+@* Edits one rule of a role: a chip field for the paths and the types, a checkbox per tag and per action, and a button to remove the rule. *@
 
 @inject AuthorizationService AuthorizationService
 @inject IDialogService DialogService
@@ -17,12 +17,20 @@
                            Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
                            Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" SplitsAtCommas="@NamesSplitAtCommas" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
         </MudItem>
-        <MudItem xs="12" md="6">
-            <ChipListInput @ref="_tags" Label="Tags" HelperText="Tags a member must all carry."
-                           Values="@_rule.Tags" ValuesChanged="@(values => ChangeAsync(_rule with { Tags = [.. values] }))"
-                           Suggestions="@TagSuggestions" Validator="@ValidateTag" SplitsAtCommas="@NamesSplitAtCommas" Comparer="@StringComparer.OrdinalIgnoreCase" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-tags" />
-        </MudItem>
     </MudGrid>
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+        <MudText Typo="Typo.body2" Class="mr-2">Tags a member must all carry</MudText>
+        @foreach (var tag in MemberTags.All)
+        {
+            <MudCheckBox T="bool" Label="@tag" Value="@HasTag(tag)" Color="Color.Primary" Dense="true"
+                         ValueChanged="@((bool isChecked) => ToggleTagAsync(tag, isChecked))" data-testid="@($"rule-tag-{tag}")" />
+        }
+        @foreach (var tag in _rule.Tags.Where(tag => !IsKnownTag(tag)))
+        {
+            <StatusChip Text="@tag" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline" Tooltip="Unknown tag"
+                        OnRemove="@(() => ToggleTagAsync(tag, false))" TestId="rule-tag-unknown" />
+        }
+    </MudStack>
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
         <MudText Typo="Typo.body2" Class="mr-2">Actions</MudText>
         @foreach (var action in AuthorizationActions.All)
@@ -64,13 +72,9 @@
     private const string SeveralPathsHint =
         "Looks like several paths separated by a comma, which is part of a path here; add each path on its own.";
 
-    // Boxed once rather than on each render.
-    private static readonly IReadOnlyList<string> TagSuggestions = MemberTags.All;
-
     private PermissionRule _rule = null!;
     private ChipListInput? _paths;
     private ChipListInput? _types;
-    private ChipListInput? _tags;
     private bool _reportedInvalidText;
 
     [Parameter, EditorRequired]
@@ -103,21 +107,21 @@
 
     /// <summary>
     /// Gets whether a rule can be saved: it has at least one action, every action is known, every path pattern is valid,
-    /// every tag is one of <see cref="MemberTags"/> and no selector lists a value twice.
+    /// every tag is one of <see cref="MemberTags"/> and no path or type is listed twice.
     /// </summary>
     internal static bool IsValid(PermissionRule rule, AuthorizationService authorizationService) =>
         !rule.Actions.IsEmpty &&
         rule.Actions.All(IsKnownAction) &&
-        ChipListInput.AreValid(rule.Paths, authorizationService.ValidatePathPattern, StringComparer.Ordinal, PathsSplitAtCommas) &&
-        ChipListInput.AreValid(rule.Types, ValidateTypeName, StringComparer.Ordinal, NamesSplitAtCommas) &&
-        ChipListInput.AreValid(rule.Tags, ValidateTag, StringComparer.OrdinalIgnoreCase, NamesSplitAtCommas);
+        rule.Tags.All(IsKnownTag) &&
+        ChipListInput.AreValid(rule.Paths, authorizationService.ValidatePathPattern, PathsSplitAtCommas) &&
+        ChipListInput.AreValid(rule.Types, ValidateTypeName, NamesSplitAtCommas);
 
     /// <summary>
     /// Gets whether a selector field holds typed text that is invalid, which keeps the rule from being saved, as it is
     /// neither added nor dropped.
     /// </summary>
     internal bool HasInvalidText =>
-        _paths?.HasInvalidText == true || _types?.HasInvalidText == true || _tags?.HasInvalidText == true;
+        _paths?.HasInvalidText == true || _types?.HasInvalidText == true;
 
     private bool AppliesToEveryMember =>
         (_rule.Paths.IsEmpty || _rule.Paths.Any(path => RulePaths.MatchesEveryMember(path, AuthorizationService.PathProvider))) &&
@@ -128,7 +132,7 @@
     /// </summary>
     internal async Task CommitTextAsync()
     {
-        foreach (var input in new[] { _paths, _types, _tags }.OfType<ChipListInput>())
+        foreach (var input in new[] { _paths, _types }.OfType<ChipListInput>())
         {
             await input.CommitTextAsync();
         }
@@ -138,21 +142,12 @@
 
     private static bool IsKnownAction(PermissionAction action) => AuthorizationActions.All.Contains(action);
 
-    // Tags compare ignoring case; no member carries another tag, so a rule naming one would never match.
-    private static string? ValidateTag(string tag)
-    {
-        if (HasWhiteSpace(tag))
-        {
-            return "A tag contains no whitespace.";
-        }
+    private static bool IsKnownTag(string tag) => MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
-        return MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase) ? null : $"Unknown tag; use one of {string.Join(", ", MemberTags.All)}.";
-    }
+    private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
     // No type name has whitespace, so a rule naming one would never match.
-    private static string? ValidateTypeName(string name) => HasWhiteSpace(name) ? "A type name contains no whitespace." : null;
-
-    private static bool HasWhiteSpace(string text) => text.Any(char.IsWhiteSpace);
+    private static string? ValidateTypeName(string name) => name.Any(char.IsWhiteSpace) ? "A type name contains no whitespace." : null;
 
     // Only a warning, as a rule may name a type that is not loaded yet, or a full name, whose simple name is checked.
     private string? WarnTypeName(string name)
@@ -221,6 +216,13 @@
 
     private Task ToggleActionAsync(PermissionAction action, bool isChecked) =>
         ChangeAsync(_rule with { Actions = isChecked ? _rule.Actions.Add(action) : _rule.Actions.Remove(action) });
+
+    // Tags compare ignoring case, so a checked tag replaces every spelling of it.
+    private Task ToggleTagAsync(string tag, bool isChecked)
+    {
+        var tags = _rule.Tags.Where(existing => !string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase));
+        return ChangeAsync(_rule with { Tags = isChecked ? [.. tags, tag] : [.. tags] });
+    }
 
     // Subjects and every member a rule can match can be picked; the pattern goes into the field to be edited first.
     private async Task<string?> PickPathAsync()

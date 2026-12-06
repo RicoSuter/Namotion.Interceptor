@@ -19,7 +19,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Arrange
         var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn"], Tags = ["state"], Actions = [PermissionAction.Read, new PermissionAction("run")] }];
+        role.Allow = [new PermissionRule { Paths = ["**/TurnOn"], Actions = [PermissionAction.Read, new PermissionAction("run")] }];
 
         // Act
         var component = RenderEditor(role);
@@ -27,7 +27,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         // Assert
         var removeButtons = component.FindAll(".mud-chip .mud-chip-close-button");
         Assert.Equal(
-            ["Remove reader", "Remove **/TurnOn", "Remove state", "Remove run"],
+            ["Remove reader", "Remove **/TurnOn", "Remove run"],
             removeButtons.Select(button => button.GetAttribute("aria-label")));
         Assert.All(removeButtons, button => Assert.Null(button.GetAttribute("tabindex")));
     }
