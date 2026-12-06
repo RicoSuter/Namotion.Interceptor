@@ -30,7 +30,7 @@ public class AuthorizationPersistenceTests
     public void WhenAnAuthorizationWithRolesIsSerializedAndLoaded_ThenTheRulesRoundTrip()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var role = CreateRole(context);
         var authorization = new Authorization(context)
         {
@@ -53,7 +53,7 @@ public class AuthorizationPersistenceTests
     public void WhenAnAuthorizationIsSerialized_ThenRolesAreKeyedByNameWithRulesAsObjectsAndActionsAsNames()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var authorization = new Authorization(context)
         {
             Roles = new Dictionary<string, Role> { ["myrole"] = CreateRole(context) }
@@ -84,7 +84,7 @@ public class AuthorizationPersistenceTests
     public void WhenRolesAreInlinePaths_ThenARoleResolvesAtTheAuthorizationPathAndItsName()
     {
         // Arrange
-        var context = CreateContext();
+        var context = TestContext.Create();
         var role = CreateRole(context);
         var root = new TestRoot(context)
         {
@@ -108,15 +108,6 @@ public class AuthorizationPersistenceTests
         Assert.Same(role, resolvedByRegistry?.Subject);
         Assert.Equal("/Authorization/myrole", path);
     }
-
-    private static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
 
     private static Role CreateRole(IInterceptorSubjectContext context) =>
         new(context)

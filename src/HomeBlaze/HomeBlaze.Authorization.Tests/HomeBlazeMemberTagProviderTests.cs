@@ -37,6 +37,7 @@ public class HomeBlazeMemberTagProviderTests
     public void WhenASecretConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfigurationAndSecret()
     {
         // Arrange
+        // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
         var context = InterceptorSubjectContext.Create().WithRegistry();
         var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Password))!;
 
@@ -52,6 +53,7 @@ public class HomeBlazeMemberTagProviderTests
     public void WhenAConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfiguration()
     {
         // Arrange
+        // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
         var context = InterceptorSubjectContext.Create().WithRegistry();
         var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Host))!;
 

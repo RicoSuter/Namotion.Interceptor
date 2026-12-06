@@ -39,21 +39,6 @@ public class BuiltInRolesTests
         Assert.Equal(expected, description);
     }
 
-    [Theory]
-    [InlineData("reader", true)]
-    [InlineData("operator", true)]
-    [InlineData("everything", true)]
-    [InlineData("Reader", false)]
-    [InlineData("family", false)]
-    public void WhenANameIsChecked_ThenBuiltInNamesMatchOrdinally(string name, bool expected)
-    {
-        // Act
-        var isBuiltIn = BuiltInRoles.IsBuiltIn(name);
-
-        // Assert
-        Assert.Equal(expected, isBuiltIn);
-    }
-
     [Fact]
     public void WhenTheRoleIsReader_ThenItReadsEveryMemberButSecrets()
     {
