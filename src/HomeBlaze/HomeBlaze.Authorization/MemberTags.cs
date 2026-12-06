@@ -31,4 +31,7 @@ public static class MemberTags
 
     /// <summary>The metadata of a subject or, as an attribute, of a property.</summary>
     public const string Metadata = "metadata";
+
+    /// <summary>An operation that only a person at a user interface can complete.</summary>
+    public const string RequiresUserInterface = "requires-user-interface";
 }

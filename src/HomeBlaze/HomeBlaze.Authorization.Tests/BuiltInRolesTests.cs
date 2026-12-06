@@ -166,6 +166,24 @@ public class BuiltInRolesTests
     }
 
     [Fact]
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyExecutingAnOperationThatRequiresAUserInterface()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.EverythingName, subject.Subject);
+        var pair = subject.TryGetProperty("Pair")!;
+        var start = subject.TryGetProperty("Start")!;
+
+        // Act
+        var canPair = policy.IsAllowed(pair, AuthorizationActions.Execute);
+        var canStart = policy.IsAllowed(start, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.False(canPair);
+        Assert.True(canStart);
+    }
+
+    [Fact]
     public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnTheAuthorizationAndItsRoles()
     {
         // Arrange

@@ -15,13 +15,14 @@ public static class SystemRules
 
     /// <summary>
     /// Denies reading, writing and the history of secrets, writing configuration, executing operations that require
-    /// confirmation, and every action on agents and on the authorization and its roles.
+    /// confirmation or a user interface, and every action on agents and on the authorization and its roles.
     /// </summary>
     public static ImmutableArray<PermissionRule> Rules { get; } =
     [
         new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.History] },
         new PermissionRule { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] },
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
+        new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Types = [LlmAgentTypeName], Actions = AuthorizationActions.All },
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!], Actions = AuthorizationActions.All }
     ];

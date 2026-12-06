@@ -38,4 +38,7 @@ public partial class TagTestSubject
 
     [Operation(RequiresConfirmation = true)]
     public Task ResetAsync() => Task.CompletedTask;
+
+    [Operation(RequiresUserInterface = true)]
+    public Task PairAsync() => Task.CompletedTask;
 }
