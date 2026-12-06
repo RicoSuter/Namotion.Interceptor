@@ -179,8 +179,10 @@ internal sealed class McpMethodInvoker
                 : null;
     }
 
-    // The arguments are empty when they could not be read. Confirmation and a user interface come before execute, which
-    // the system rules deny on every method requiring confirmation, so the client is told the actual reason.
+    // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
+    // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
+    // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
+    // The arguments are empty when they could not be read.
     private string? GetCallError(
         RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method, object?[] arguments)
     {
