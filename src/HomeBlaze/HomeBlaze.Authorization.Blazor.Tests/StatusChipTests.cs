@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using MudBlazor.Services;
 using Xunit;
@@ -19,7 +20,7 @@ public sealed class StatusChipTests : BunitContext, IAsyncLifetime
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     [Fact]
-    public void WhenTheChipHasAnErrorAndARemoveCallback_ThenItShowsBothAndRemoves()
+    public async Task WhenTheChipHasAnErrorAndARemoveCallback_ThenItShowsBothAndRemoves()
     {
         // Arrange
         var removed = false;
@@ -30,7 +31,9 @@ public sealed class StatusChipTests : BunitContext, IAsyncLifetime
             .Add(parameter => parameter.OnRemove, () => removed = true));
 
         // Act
-        chip.Find("[data-testid='role-reader'] [aria-label='Remove reader']").Click();
+        // Click does not wait for the handler: the batch timer of the MudBlazor popover service ticks on the
+        // dispatcher, and a click queued behind a tick runs after the assertions.
+        await chip.Find("[data-testid='role-reader'] [aria-label='Remove reader']").ClickAsync(new MouseEventArgs());
 
         // Assert
         Assert.True(removed);
