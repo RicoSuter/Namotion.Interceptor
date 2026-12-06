@@ -18,7 +18,7 @@
     var canSave = currentRole is not null && Permissions.CanInvokeEditOperation(currentRole);
     var shownSaveError = _saveError ?? (currentRole is null && _name is not null ? GetChangedMessage(_name) : null);
     var canAdministerRoles = Permissions.CanAdministerRoles(_authorization);
-    var usedByAgents = _name is null ? 0 : AuthorizationService.GetPrincipalsNaming(_name).Count;
+    var usedBy = _name is null ? 0 : AuthorizationService.GetPrincipalsNaming(_name).Count;
     <div class="role-edit" data-testid="role-edit">
         @if (checks.Preview.Error is { } error)
         {
@@ -33,7 +33,7 @@
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" data-testid="role-edit-save-error">@saveError</MudAlert>
         }
         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="role-edit-used-by">
-            Used by @usedByAgents @(usedByAgents == 1 ? "agent" : "agents")
+            Used by @usedBy @(usedBy == 1 ? "agent or automation" : "agents and automations")
         </MudText>
 
         @* Kept alive, so that switching tabs keeps the text typed into a rule and the subject chosen for the preview. A tab

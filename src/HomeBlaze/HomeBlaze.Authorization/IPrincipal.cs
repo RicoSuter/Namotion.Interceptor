@@ -1,7 +1,7 @@
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// A subject in the graph that holds roles in its configuration, such as an agent. It is found by
+/// A subject in the graph that holds roles in its configuration, such as an agent or an automation. It is found by
 /// <see cref="AuthorizationService.GetPrincipals"/>; the role store validates role changes against its roles, refuses to
 /// delete a role it names, and renames a role in it by setting <see cref="Roles"/> and writing its configuration. The
 /// system rules deny every action on agents, see <see cref="IAgentPrincipal"/>.

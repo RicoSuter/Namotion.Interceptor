@@ -23,7 +23,7 @@ namespace HomeBlaze.Automation;
 [SubjectIcon("AutoMode")]
 [InterceptorSubject]
 public partial class Automation : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider,
-    IObservable<AutomationStateChangedEvent>, ILifecycleHandler
+    IObservable<AutomationStateChangedEvent>, ILifecycleHandler, IPrincipal
 {
     private readonly ILogger<Automation> _logger;
     private readonly Subject<AutomationStateChangedEvent> _stateChanged = new();
@@ -70,7 +70,8 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
 
     /// <summary>
     /// The names of the roles that decide which operations the rules may call and which properties they may write, see
-    /// <see cref="AutomationTargets"/>; a state change needs no role. Replaced as a whole, never changed in place.
+    /// <see cref="AutomationTargets"/>; a state change needs no role. Replaced as a whole, never changed in place. A rename of
+    /// a role renames it here and saves the automation, see <see cref="IPrincipal"/>.
     /// </summary>
     [Configuration]
     public partial string[] Roles { get; set; }

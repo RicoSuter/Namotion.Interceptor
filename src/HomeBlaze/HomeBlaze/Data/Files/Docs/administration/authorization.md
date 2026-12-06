@@ -226,11 +226,11 @@ To add a role:
 
 To rename a role:
 
-1. Click "Rename" in its pane. The dialog first says what a rename does: "Gives the role another name and keeps its rules. The roles, users and agents that name it are given the new name as well.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
+1. Click "Rename" in its pane. The dialog first says what a rename does: "Gives the role another name and keeps its rules. The roles, users, agents and automations that name it are given the new name as well.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
 2. Type the new name into the field "Name".
 3. Click "Execute" to rename the role, or "Cancel" to keep it. The role keeps its rules and is saved at once.
 
-To delete a role, click the Delete button in its pane. The confirmation asks "Delete 'light-operator'?" with the name of the role and warns "Deletes the role. Refused while users or agents hold it, or while other roles that are in use include it.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
+To delete a role, click the Delete button in its pane. The confirmation asks "Delete 'light-operator'?" with the name of the role and warns "Deletes the role. Refused while users, agents or automations hold it, or while other roles that are in use include it.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
 
 The name is checked when "Execute" is clicked. An invalid name changes nothing and shows "Add Role failed with an error." or "Rename failed with an error." with the reason:
 
@@ -245,13 +245,12 @@ A change is saved in the authentication database before the roles below the `Aut
 
 ### Roles That People and Agents Use
 
-Users, agents and the custom roles that include a role name it. A rename keeps them working, a deletion is refused while they use it:
+Users, agents, automations and the custom roles that include a role name it. A rename keeps them working, a deletion is refused while they use it:
 
-- **Rename**: the role keeps its rules and its assignments. The users, the agents and the roles that include it take over the new name at once, so the old name is free afterwards. Every agent in the graph that names the role, running or not, gets the new name and its file is saved. When the file of such an agent cannot be saved, "Rename" fails with a message that says the role was renamed and names each such agent; the agent uses the new name until the next start, and its file keeps the old name until it is saved. Another role or an agent that names a name later, such as a role that is added under the old name, gets the rules of the role of that name.
-- **Delete**: the Delete button is refused while a user or an agent in the graph, running or not, names the role: the error dialog says "Delete failed with an error." and "The role 'light-operator' is used by users or agents; remove it from them first."
-- **Never a broken principal**: a save, rename or deletion that would make the roles of any user, agent or the built-in users fail to compile, or name a role that does not exist, is refused with the reason, and so is a change that would take the last full administrator away, see [People and Users](#people-and-users). One broken role therefore never leaves an administrator without access.
+- **Rename**: the role keeps its rules and its assignments. The users, the agents, the automations and the roles that include it take over the new name at once, so the old name is free afterwards. Every agent and automation in the graph that names the role, running or not, gets the new name and its file is saved. When the file of such an agent or automation cannot be saved, "Rename" fails with a message that says the role was renamed and names each of them; it uses the new name until the next start, and its file keeps the old name until it is saved. Another role, an agent or an automation that names a name later, such as a role that is added under the old name, gets the rules of the role of that name.
+- **Delete**: the Delete button is refused while a user, or an agent or an automation in the graph, running or not, names the role: the error dialog says "Delete failed with an error." and "The role 'light-operator' is used by users, agents or automations; remove it from them first."
+- **Never a broken principal**: a save, rename or deletion that would make the roles of any user, agent, automation or the built-in users fail to compile, or name a role that does not exist, is refused with the reason, and so is a change that would take the last full administrator away, see [People and Users](#people-and-users). One broken role therefore never leaves an administrator without access.
 - **Includes**: a custom role that includes a deleted role shows the status "Role '...' includes 'light-operator', which is not defined." and cannot be used until its includes are changed. A deletion that would leave a role in use in that state is refused, as it would break the principals that use that role.
-- **Automations**: an automation names roles in its `Roles` too, but is not counted: a rename leaves the old name in its `Roles`, and a deletion is not refused for it, see [Automations](#automations).
 
 ### Status and Usage
 
@@ -270,7 +269,7 @@ When a role was changed by someone else since you opened its dialog, "Save" does
 
 ## Editing a Role
 
-Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents", which counts every agent in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number of agents is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names a role that cannot be used. The dialog keeps its height, and only the content of the active tab scrolls.
+Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents and automations", which counts every agent and automation in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names a role that cannot be used. The dialog keeps its height, and only the content of the active tab scrolls.
 
 This builds the role `light-operator`, which switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -532,7 +531,7 @@ A change of the agent's roles applies to its open pages at once: a person who ma
 An automation names its roles in `Roles`, as an agent does, and has none by default, so it calls no operation and writes no property until a role allows it. What its roles allow, when they are checked, what they do not decide, such as reading and the values its run records show, and who may create or change an automation are described in [Authorization](automation.md#authorization) of the automation guide.
 
 - **Edit form**: the field "Roles" on the tab General of its edit dialog, the same picker as for agents. Unlike an agent, an automation may have no roles; the dialog then lists every action that calls an operation or writes a property as refused.
-- **Usage**: `UsedByAgents` does not count automations, and the dialogs of Rename and Delete do not name them. An automation that names a renamed or deleted role refuses its calls and writes with "the roles of the automation cannot be used: Role '...' is not defined." until it is given the new name.
+- **Usage**: an automation is counted, renamed and protected from deletes as an agent is, see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
 
 ---
 

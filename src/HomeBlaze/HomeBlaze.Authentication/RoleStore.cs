@@ -205,7 +205,7 @@ public sealed class RoleStore : IRoleStore
             if (_authorizationService.GetPrincipalsNaming(name).Count > 0 ||
                 _userRoleSets().Any(roleSet => roleSet.RoleNames.Contains(name, StringComparer.Ordinal)))
             {
-                return new RoleChangeResult(false, $"The role '{name}' is used by users or agents; remove it from them first.");
+                return new RoleChangeResult(false, $"The role '{name}' is used by users, agents or automations; remove it from them first.");
             }
 
             var updated = new Dictionary<string, (AuthorizationRole Role, string Stamp)>(roles, StringComparer.Ordinal);

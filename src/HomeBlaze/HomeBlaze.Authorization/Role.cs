@@ -142,7 +142,7 @@ public partial class Role : ITitleProvider, IIconProvider
     /// name that cannot name a custom role or names another role. Also thrown with the warning when the
     /// rename was committed but could not be saved everywhere.
     /// </exception>
-    [Operation(Title = "Rename", Description = "Gives the role another name and keeps its rules. The roles, users and agents that name it are given the new name as well.", Icon = "DriveFileRenameOutline", RequiresConfirmation = true, RequiresAdministration = true)]
+    [Operation(Title = "Rename", Description = "Gives the role another name and keeps its rules. The roles, users, agents and automations that name it are given the new name as well.", Icon = "DriveFileRenameOutline", RequiresConfirmation = true, RequiresAdministration = true)]
     public Task RenameAsync(string name, [FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
         RoleEdits.RenameAsync(this, name, roleStore, cancellationToken);
 
@@ -151,7 +151,7 @@ public partial class Role : ITitleProvider, IIconProvider
     /// principal would lose its permissions.
     /// </summary>
     /// <exception cref="InvalidOperationException">No <see cref="Authorization"/> holds the role, or the store refused the delete.</exception>
-    [Operation(Title = "Delete", Description = "Deletes the role. Refused while users or agents hold it, or while other roles that are in use include it.", Icon = "Delete", RequiresConfirmation = true, RequiresAdministration = true, Purpose = OperationPurpose.Delete)]
+    [Operation(Title = "Delete", Description = "Deletes the role. Refused while users, agents or automations hold it, or while other roles that are in use include it.", Icon = "Delete", RequiresConfirmation = true, RequiresAdministration = true, Purpose = OperationPurpose.Delete)]
     public Task DeleteAsync([FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
         RoleEdits.DeleteAsync(this, roleStore, cancellationToken);
 

@@ -87,6 +87,18 @@ public sealed class AutomationWriteAccessTests : IDisposable
         // Assert
         Assert.True(canReset);
         Assert.False(canWriteRoles);
+        Assert.True(policy.IsVisible(_automation.TryGetRegisteredSubject()!));
+        Assert.True(policy.CanRead(_automation.TryGetRegisteredProperty(nameof(Automation.CurrentState))!));
+    }
+
+    [Fact]
+    public void WhenAnAutomationNamesARole_ThenItIsFoundAsAPrincipalNamingIt()
+    {
+        // Act
+        var principals = _service.GetPrincipalsNaming(BuiltInRoles.OperatorName);
+
+        // Assert
+        Assert.Same(_automation, Assert.Single(principals));
     }
 
     private static IEnumerable<RegisteredSubjectProperty> ConfigurationMembers(IInterceptorSubject subject) =>

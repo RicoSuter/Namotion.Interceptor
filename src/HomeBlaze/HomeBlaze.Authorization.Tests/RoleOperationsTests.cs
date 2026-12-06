@@ -326,7 +326,7 @@ public sealed class RoleOperationsTests
     public async Task WhenTheStoreRefusesTheDelete_ThenDeletingThrowsItsErrorAndTheRoleStays()
     {
         // Arrange
-        _roleStore.Refusal = "The role 'kitchen' is used by users or agents; remove it from them first.";
+        _roleStore.Refusal = "The role 'kitchen' is used by users, agents or automations; remove it from them first.";
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
