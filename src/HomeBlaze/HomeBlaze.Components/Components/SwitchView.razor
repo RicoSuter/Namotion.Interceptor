@@ -34,7 +34,7 @@
         else
         {
             canToggle = PropertyWriter.IsWritable(property, value);
-            isDenied = canToggle && !PropertyWriter.MayWrite(Permissions, property);
+            isDenied = canToggle && !Permissions.CanWrite(property);
         }
     }
 

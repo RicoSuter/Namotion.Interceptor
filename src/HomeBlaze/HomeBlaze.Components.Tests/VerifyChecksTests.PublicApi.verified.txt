@@ -1671,7 +1671,6 @@ namespace HomeBlaze.Components.Controls
         public void Dispose() { }
         public bool TryWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, object? value) { }
         public static bool IsWritable(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, object? currentValue) { }
-        public static bool MayWrite(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }
 }
 namespace HomeBlaze.Components.Dialogs

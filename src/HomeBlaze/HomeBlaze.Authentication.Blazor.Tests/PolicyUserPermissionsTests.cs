@@ -51,6 +51,20 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
+    public async Task WhenAMemberIsConfiguration_ThenOnlyAFullAdministratorMayWriteIt()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        var host = graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestDevice.Host))!;
+        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
+        var theOperator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.OperatorName], PrincipalKind.Person);
+
+        // Act & Assert
+        Assert.True(administrator.CanWrite(host));
+        Assert.False(theOperator.CanWrite(host));
+    }
+
+    [Fact]
     public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
     {
         // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running

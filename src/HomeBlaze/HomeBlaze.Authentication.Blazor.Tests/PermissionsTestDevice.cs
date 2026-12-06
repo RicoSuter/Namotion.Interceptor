@@ -3,7 +3,7 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Authentication.Blazor.Tests;
 
-/// <summary>A device with two state values and an operation.</summary>
+/// <summary>A device with two state values, a configuration value and an operation.</summary>
 [InterceptorSubject]
 public partial class PermissionsTestDevice
 {
@@ -12,6 +12,9 @@ public partial class PermissionsTestDevice
 
     [State]
     public partial string? Name { get; set; }
+
+    [Configuration]
+    public partial string? Host { get; set; }
 
     [Operation]
     public Task ResetAsync() => Task.CompletedTask;

@@ -106,8 +106,7 @@
 
     private RegisteredSubjectProperty? TargetSpeedProperty => Subject?.TryGetRegisteredProperty(nameof(Motor.TargetSpeed));
 
-    // A configuration property, which only a viewer who may administer it changes.
-    private bool CanChangeTargetSpeed => TargetSpeedProperty is { } property && PropertyWriter.MayWrite(Permissions, property);
+    private bool CanChangeTargetSpeed => TargetSpeedProperty is { } property && Permissions.CanWrite(property);
 
     // The writer checks the viewer again, shows a refusal and persists the configuration of the motor.
     private void OnTargetSpeedChanged(int newSpeed)

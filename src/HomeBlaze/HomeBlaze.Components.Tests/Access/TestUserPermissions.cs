@@ -7,7 +7,8 @@ namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
 /// A viewer that may do everything except what the sets name. A member of a subject in <see cref="NotVisible"/> is neither
-/// read, written nor run, and its metadata is not written. A member it may not read has no readable history either.
+/// read, written nor run, and its metadata is not written. A configuration member is written only when the viewer may
+/// administer it. A member it may not read has no readable history either.
 /// A method that requires administration runs only when the viewer may administer its member.
 /// Linked into HomeBlaze.AI.Tests, HomeBlaze.Authorization.Blazor.Tests, HomeBlaze.Automation.Blazor.Tests,
 /// HomeBlaze.History.Blazor.Tests, HomeBlaze.Host.Services.Tests, HomeBlaze.Host.Tests, HomeBlaze.Installation.Tests,
@@ -55,7 +56,8 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public object? GetValue(RegisteredSubjectProperty member) => ShownValues.TryGetValue(member, out var value) ? value : member.GetValue();
 
-    public bool CanWrite(RegisteredSubjectProperty member) => !CannotWrite.Contains(member) && IsVisible(member.Parent);
+    public bool CanWrite(RegisteredSubjectProperty member) =>
+        IsVisible(member.Parent) && (member.IsConfigurationProperty() ? CanAdminister(member) : !CannotWrite.Contains(member));
 
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
         !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject) &&

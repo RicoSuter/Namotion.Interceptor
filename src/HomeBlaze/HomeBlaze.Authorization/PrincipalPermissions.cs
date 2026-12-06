@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -149,11 +150,13 @@ public sealed class PrincipalPermissions : IUserPermissions
     private bool DecideCanRead(RegisteredSubjectProperty member) => _policy.CanRead(member) || IsAdministeredUserMember(member);
 
     /// <summary>
-    /// Whether the member may be written: as the policy allows, within the scope of <see cref="IRoleScopedSubject"/>, and the
-    /// subject is visible, see <see cref="IsVisible"/>.
+    /// Whether the member may be written: never when its subject is not visible, see <see cref="IsVisible"/>; a
+    /// configuration member when it may be administered, see <see cref="CanAdminister"/>, any other as the policy allows,
+    /// within the scope of <see cref="IRoleScopedSubject"/>.
     /// </summary>
     public bool CanWrite(RegisteredSubjectProperty member) =>
-        IsVisible(member.Parent) && IsSharedWithPrincipal(member) && _policy.CanWrite(member);
+        IsVisible(member.Parent) &&
+        (member.IsConfigurationProperty() ? CanAdminister(member) : IsSharedWithPrincipal(member) && _policy.CanWrite(member));
 
     /// <summary>
     /// Whether the metadata may be written, decided as <see cref="CanWrite"/> decides about the member that holds it, also

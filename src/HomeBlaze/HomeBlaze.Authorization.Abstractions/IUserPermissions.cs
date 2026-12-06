@@ -32,7 +32,10 @@ public interface IUserPermissions
     /// </summary>
     object? GetValue(RegisteredSubjectProperty member) => member.GetValue();
 
-    /// <summary>Whether the user may change the value of <paramref name="member"/>; false when its subject is not visible.</summary>
+    /// <summary>
+    /// Whether the user may change the value of <paramref name="member"/>; for a configuration member, whether they may
+    /// administer it; false when its subject is not visible.
+    /// </summary>
     bool CanWrite(RegisteredSubjectProperty member);
 
     /// <summary>
