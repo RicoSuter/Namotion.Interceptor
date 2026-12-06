@@ -31,7 +31,13 @@ public sealed record PermissionRule
     /// </remarks>
     public ImmutableArray<string> Paths { get; init => field = value.IsDefault ? [] : value; } = [];
 
-    /// <summary>Gets the full or simple names of types or interfaces the member's subject is assignable to; empty for any type.</summary>
+    /// <summary>
+    /// Gets the full names of types or interfaces the member's subject is assignable to, as <see cref="Type.FullName"/>
+    /// spells them and compared case-sensitively, such as <c>MyApp.Devices.ILight</c> or <c>MyApp.Outer+Nested</c> for a
+    /// nested type; empty for any type. A name without a <c>.</c> makes the rule fail to compile, and so does a generic
+    /// type, a name with <c>`</c>, <c>&lt;</c>, <c>&gt;</c>, <c>[</c>, <c>]</c> or <c>,</c>, which cannot be selected by
+    /// type.
+    /// </summary>
     /// <remarks>
     /// In a trimmed application, trimming can remove the implementation of an interface that no code uses, so a rule
     /// naming such an interface may not match.
