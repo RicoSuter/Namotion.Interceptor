@@ -5,7 +5,7 @@ using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
-namespace HomeBlaze.AI.Mcp;
+namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Exposes [State] properties via MCP, and metadata where it has a value: that of a subject as its property

@@ -422,12 +422,6 @@ namespace HomeBlaze.AI.Mcp
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazeMcpToolProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Func<HomeBlaze.AI.McpToolProviderContext, Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider> create) { }
     }
-    public class StateAttributePathProvider : Namotion.Interceptor.Registry.Paths.PathProviderBase
-    {
-        public StateAttributePathProvider() { }
-        public override char PathSeparator { get; }
-        public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
-    }
 }
 namespace HomeBlaze.AI
 {

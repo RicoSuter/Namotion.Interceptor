@@ -4,7 +4,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -23,7 +22,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         _context = TestContext.Create();
         _root = new TestRoot(_context);
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _root);
+        _service = new AuthorizationService(_context, () => _root);
         _subject = new TagTestSubject(_context).TryGetRegisteredSubject()!;
     }
 
@@ -686,7 +685,7 @@ public sealed class AuthorizationServiceTests : IDisposable
                 }
             }
         };
-        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
+        using var service = new AuthorizationService(context, () => null);
 
         // Act
         var builtIn = service.GetPolicy([BuiltInRoles.ReaderName]);
@@ -709,7 +708,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         var context = TestContext.Create();
         IInterceptorSubject? root = null;
-        using var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => Volatile.Read(ref root));
+        using var service = new AuthorizationService(context, () => Volatile.Read(ref root));
         var before = service.GetPolicy([BuiltInRoles.ReaderName]);
         var raised = 0;
         service.PoliciesChanged += () => Interlocked.Increment(ref raised);
@@ -751,7 +750,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CreateAndDisposeService(IInterceptorSubjectContext context)
     {
-        var service = new AuthorizationService(context, new DefaultPathProvider('/'), () => null);
+        var service = new AuthorizationService(context, () => null);
         service.Dispose();
         return new WeakReference(service);
     }

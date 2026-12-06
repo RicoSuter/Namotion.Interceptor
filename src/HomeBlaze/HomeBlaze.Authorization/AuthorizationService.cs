@@ -32,7 +32,7 @@ public sealed class AuthorizationService : IDisposable
     internal const string GraphNotLoadedError = "The graph is not loaded yet.";
 
     private readonly ISubjectRegistry _registry;
-    private readonly PathProviderBase _pathProvider;
+    private readonly PathProviderBase _pathProvider = RulePathProvider.Instance;
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
@@ -57,11 +57,6 @@ public sealed class AuthorizationService : IDisposable
     /// The context of the graph. Its registry finds the <see cref="Authorization"/> subjects; the service registers a
     /// lifecycle handler in it and observes its property changes.
     /// </param>
-    /// <param name="pathProvider">
-    /// The provider that path patterns in rules are parsed with and matched against. It must be the provider of the tools
-    /// that show the graph to the principals, so that a pattern matches the paths a principal sees; it is given here
-    /// because those tools are registered by another project, which supplies it.
-    /// </param>
     /// <param name="rootProvider">
     /// Gets the root subject of the graph, at which path patterns start, or <c>null</c> while it is not loaded; every
     /// policy then denies everything. It is called on every request for policies or roles and by the background update of
@@ -73,16 +68,13 @@ public sealed class AuthorizationService : IDisposable
     /// <param name="logger">Logs a failed background update of the statuses.</param>
     public AuthorizationService(
         IInterceptorSubjectContext context,
-        PathProviderBase pathProvider,
         Func<IInterceptorSubject?> rootProvider,
         ILogger<AuthorizationService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(pathProvider);
         ArgumentNullException.ThrowIfNull(rootProvider);
 
         _registry = context.GetService<ISubjectRegistry>();
-        _pathProvider = pathProvider;
         _rootProvider = rootProvider;
         _logger = logger;
 
@@ -94,6 +86,9 @@ public sealed class AuthorizationService : IDisposable
 
         Invalidate();
     }
+
+    /// <summary>Gets the path provider that path patterns of rules are parsed with and matched against.</summary>
+    public PathProviderBase PathProvider => _pathProvider;
 
     /// <summary>
     /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/>, a

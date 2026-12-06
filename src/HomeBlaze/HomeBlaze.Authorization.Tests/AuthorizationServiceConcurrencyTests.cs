@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
@@ -55,7 +54,7 @@ public sealed class AuthorizationServiceConcurrencyTests
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
         context.AddService<ISubjectRegistry>(registry);
-        return new AuthorizationService(context, new DefaultPathProvider('/'), () => root);
+        return new AuthorizationService(context, () => root);
     }
 
     /// <summary>
