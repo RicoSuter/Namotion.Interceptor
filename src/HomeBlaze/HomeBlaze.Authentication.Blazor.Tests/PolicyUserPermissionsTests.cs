@@ -53,15 +53,24 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenAMemberIsConfiguration_ThenOnlyAFullAdministratorMayWriteIt()
     {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        // Arrange: administer on everything without the role everything makes no full administrator, only one of users
+        var userAdministratorRole = new AuthorizationRole
+        {
+            Name = "useradministrator",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["**"], Actions = [AuthorizationActions.Administer] }]
+        };
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [userAdministratorRole]);
         var host = graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestDevice.Host))!;
         var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
         var theOperator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.OperatorName], PrincipalKind.Person);
+        var userAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [userAdministratorRole.Name], PrincipalKind.Person);
 
         // Act & Assert
         Assert.True(administrator.CanWrite(host));
         Assert.False(theOperator.CanWrite(host));
+        Assert.True(userAdministrator.Policy.IsAllowed(host, AuthorizationActions.Administer));
+        Assert.False(userAdministrator.CanWrite(host));
     }
 
     [Fact]

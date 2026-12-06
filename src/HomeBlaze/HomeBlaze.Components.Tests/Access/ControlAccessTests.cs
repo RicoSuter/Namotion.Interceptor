@@ -74,21 +74,6 @@ public sealed class ControlAccessTests : BunitContext, IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(ConfiguringControls))]
-    public void WhenTheUserMayAdministerAConfigurationProperty_ThenTheControlIsEnabledWhateverWriteAllows(Type widgetType, string member)
-    {
-        // Arrange
-        _permissions.CannotWrite.Add(_graph.GetProperty(member));
-
-        // Act
-        var rendered = Render(widgetType, member);
-
-        // Assert
-        Assert.Empty(rendered.FindAll("[disabled]"));
-        Assert.Empty(rendered.FindAll($"[title='{DeniedTooltip}']"));
-    }
-
-    [Theory]
-    [MemberData(nameof(ConfiguringControls))]
     public void WhenTheUserMayNotAdministerAConfigurationProperty_ThenTheControlIsDisabledWithTheReason(Type widgetType, string member)
     {
         // Arrange
