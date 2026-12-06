@@ -171,7 +171,9 @@ public static class SubjectPathResolverScopeExtensions
 
     /// <summary>
     /// Resolves the value for display of the property that <see cref="ResolveScopedDisplayableProperty"/> finds for the
-    /// path, so the value of a property that is not displayable is never returned. The property itself is not checked.
+    /// path, as the viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when the viewer may not read the
+    /// property, see <see cref="IUserPermissions.CanRead"/>. The value of a property that is not displayable is never
+    /// returned.
     /// </summary>
     public static object? ResolveScopedValue(
         this SubjectPathResolver resolver,
@@ -179,7 +181,9 @@ public static class SubjectPathResolverScopeExtensions
         PathStyle style,
         IInterceptorSubject from,
         IUserPermissions permissions) =>
-        resolver.ResolveScopedDisplayableProperty(path, style, from, permissions)?.GetValue();
+        resolver.ResolveScopedDisplayableProperty(path, style, from, permissions) is { } property && permissions.CanRead(property)
+            ? permissions.GetValue(property)
+            : null;
 
     // A name stands for a subject somewhere below the scope, so a path through it reads the members that hold the subject
     // on the way up to the scope. A subject held by more than one parent tries each link the viewer may read.

@@ -245,22 +245,6 @@ public static class ValueReader
         }
     }
 
-    // The path of a property is written by the author of a page, and a malformed one must not take the page down. This
-    // holds for ResolveProperty above as well.
-    // Checks nothing for the viewer: only for Widget.ResolvedSubject, which no viewer sees. A path a widget shows resolves
-    // through the overload with a viewer.
-    internal static IInterceptorSubject? ResolveSubjectUnchecked(SubjectPathResolver resolver, IInterceptorSubject widget, string path)
-    {
-        try
-        {
-            return resolver.ResolveScopedSubjectUnchecked(path, PathStyle.Canonical, widget);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     /// <summary>
     /// Resolves the path of a widget to a subject, or to null when it leads nowhere, ends at a property the viewer may not
     /// read, whose reference is not followed, or ends at a subject the viewer may not see.
@@ -271,6 +255,8 @@ public static class ValueReader
         return subject is not null && permissions.IsVisible(subject) ? subject : null;
     }
 
+    // The path is written by the author of a page, and a malformed one must not take the page down. This holds for
+    // ResolveProperty above as well.
     private static IInterceptorSubject? ResolveSubjectThroughReadableProperty(
         SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
     {

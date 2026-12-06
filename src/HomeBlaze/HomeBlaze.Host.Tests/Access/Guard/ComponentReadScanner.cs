@@ -18,7 +18,8 @@ internal readonly record struct UncheckedRead(Type Reader, Type SubjectType, str
 /// those of the methods it calls and of the components it renders. A lambda that the component only passes as the getter of
 /// a read method of the permissions, such as <c>static device => device.Title</c>, reads checked when it reads only the
 /// property that the constant source text passed with it names, and when <c>Read</c> or <c>TryRead</c> do not get a value
-/// that holds subjects, such as a collection of them.
+/// that holds subjects, such as a collection of them. A call of a method whose name ends in <c>Unchecked</c> of a type whose
+/// code is not followed is an unchecked read as well.
 /// </summary>
 /// <param name="assemblies">The assemblies whose code is followed.</param>
 /// <param name="subjectTypes">The types whose members are members of subjects.</param>
@@ -51,9 +52,20 @@ internal sealed class ComponentReadScanner(IReadOnlySet<Assembly> assemblies, Su
         getters.ExceptWith(visited.Values.SelectMany(reads => reads.OtherLambdas));
         return visited
             .Where(pair => !getters.Contains(pair.Key))
-            .SelectMany(pair => pair.Value.UncheckedReads.Select(read => new UncheckedRead(GetOutermostType(pair.Key.DeclaringType!), read.SubjectType, read.Member)))
+            .SelectMany(pair => pair.Value.UncheckedReads
+                .Select(read => new UncheckedRead(GetOutermostType(pair.Key.DeclaringType!), read.SubjectType, read.Member))
+                .Concat(GetUncheckedHelperCalls(pair.Key)))
             .ToHashSet();
     }
+
+    // A type whose code is not followed is trusted to check, except for its methods that say in their name that they do not.
+    private IEnumerable<UncheckedRead> GetUncheckedHelperCalls(MethodBase method) =>
+        MethodInstruction.Decode(method).Values
+            .Select(instruction => instruction.Operand)
+            .OfType<MethodBase>()
+            .Where(used => used.Name.EndsWith("Unchecked", StringComparison.Ordinal) &&
+                           used.DeclaringType is { } type && assemblies.Contains(type.Assembly) && !IsFollowed(type))
+            .Select(used => new UncheckedRead(GetOutermostType(method.DeclaringType!), used.DeclaringType!, used.Name + "()"));
 
     private MethodReads GetReads(MethodBase method)
     {

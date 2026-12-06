@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
@@ -58,7 +59,7 @@ public class PageWidgetsPageTests
         Assert.Empty(subjects.OfType<Motor>());
         var shown = subjects.OfType<Widget>().Where(widget => widget.Path != PathToNothing).ToList();
         Assert.NotEmpty(shown);
-        Assert.All(shown, widget => Assert.Contains(Assert.IsType<Motor>(widget.ResolvedSubject).Name, new[] { "Pump", "Fan" }));
+        Assert.All(shown, widget => Assert.Contains(Assert.IsType<Motor>(widget.ResolveSubject(widget.Path, FixedPermissions.Unrestricted)).Name, new[] { "Pump", "Fan" }));
     }
 
     [Fact]
@@ -69,6 +70,6 @@ public class PageWidgetsPageTests
 
         // Assert
         var widgets = fixture.Pages.SelectMany(page => DocumentationFolderFixture.FindSubjects(page)).OfType<Widget>();
-        Assert.Equal([PathToNothing], widgets.Where(widget => widget.ResolvedSubject is null).Select(widget => widget.Path));
+        Assert.Equal([PathToNothing], widgets.Where(widget => widget.ResolveSubject(widget.Path, FixedPermissions.Unrestricted) is null).Select(widget => widget.Path));
     }
 }

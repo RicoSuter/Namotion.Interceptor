@@ -1031,23 +1031,20 @@ Use paths to reference subjects in the object graph. See [Paths](../administrati
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject`, passes itself and resolves for each viewer with the permissions of that viewer, which its component has as `Permissions`:
 
 ```csharp
-[Derived]
-public IInterceptorSubject? ResolvedSubject => ResolveSubject();
-
-private IInterceptorSubject? ResolveSubject()
+public IInterceptorSubject? ResolveSubject(IUserPermissions permissions)
 {
     if (string.IsNullOrEmpty(Path))
         return null;
 
     // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
-    return _pathResolver.ResolveScopedSubjectUnchecked(Path, PathStyle.Canonical, this);
+    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, permissions);
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. `ResolveScopedSubjectUnchecked` checks no permission and serves a value that no viewer sees, such as this derived property; a result shown to a viewer resolves with `ResolveScopedSubject` and the permissions of that viewer.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. They return null unless the viewer may read every member the path reads through, and `ResolveScopedValue` also the property it ends at. Do not keep the result in a `[Derived]` or other public property: it is the same for every viewer, and page expressions and the MCP tools read it, so it would show a subject or value to a viewer who may not read it. `ResolveScopedSubjectUnchecked` checks no permission, so its result must never be shown or returned to a viewer.
 
 ### Path Properties
 

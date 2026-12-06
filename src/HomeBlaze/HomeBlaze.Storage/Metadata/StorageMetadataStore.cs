@@ -94,7 +94,7 @@ internal sealed class StorageMetadataStore
         }, FixedPermissions.Unrestricted, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.
-    // An order in them may name only the children that the permissions show.
+    // An order in them may name only the children that the permissions show, and the hidden children keep their slots.
     private async Task WriteMetadataAsync(
         IInterceptorSubject subject, string? propertyName, Func<JsonElement> getValues, IUserPermissions permissions, CancellationToken cancellationToken)
     {
@@ -109,9 +109,9 @@ internal sealed class StorageMetadataStore
             var written = StorageMetadataWriter.Merge(content, target, values);
 
             // After the writer accepted the values, so that their keys and names can be read.
-            if (target.IsContainer && StorageOrder.GetError(subject, values, permissions) is { } orderError)
+            if (target.IsContainer && StorageOrder.KeepHiddenPositions(subject, values, permissions) is { } orderedValues)
             {
-                throw new StorageRefusedException(orderError);
+                written = StorageMetadataWriter.Merge(content, target, orderedValues);
             }
 
             await WriteMetadataFileAsync(connection, target.FilePath, written, token);

@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor.Registry;
 
@@ -59,5 +60,25 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         Assert.Equal("Name@Unit", attribute.Name);
         Assert.Equal("rpm", value);
         Assert.Same(attribute, property);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotReadTheProperty_ThenNoValueIsResolved()
+    {
+        // Arrange
+        var child = new TestContainer(Context) { Name = "Motor" };
+        var root = new TestContainer(Context) { Name = "Root", Child = child };
+        RootManager.Root = root;
+        var permissions = new TestUserPermissions { CannotRead = { child.TryGetRegisteredProperty(nameof(TestContainer.Name))! } };
+
+        // Act
+        var value = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, permissions);
+        var deniedValue = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, FixedPermissions.DenyAll);
+        var unrestrictedValue = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Null(value);
+        Assert.Null(deniedValue);
+        Assert.Equal("Motor", unrestrictedValue);
     }
 }
