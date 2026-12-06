@@ -1,3 +1,5 @@
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Tests.Subjects;
@@ -90,6 +92,30 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenWritingAPrincipalThrows_ThenTheRenameIsStillAppliedAndTheErrorIsReported()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        var first = new ApplyRecordingPrincipal { Roles = ["family"] };
+        var second = new ApplyRecordingPrincipal { Roles = ["family"] };
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["First"] = first, ["Second"] = second };
+        _folder.WriteException = new IOException("The disk is full.");
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Contains("The disk is full.", result.Warning);
+        Assert.Contains("could not be saved everywhere", result.Warning);
+        Assert.All([first, second], principal =>
+        {
+            Assert.Equal(["household"], principal.Roles);
+            Assert.Equal(["household"], principal.AppliedRoles ?? []);
+        });
+    }
+
+    [Fact]
     public async Task WhenAnAgentNamesARole_ThenDeletingItIsRefused()
     {
         // Arrange
@@ -156,11 +182,36 @@ public partial class RecordingFolder : IConfigurationWriter
     /// <summary>Whether a write succeeds.</summary>
     public bool IsWriting { get; set; } = true;
 
+    /// <summary>The exception a write throws, none when null.</summary>
+    public Exception? WriteException { get; set; }
+
     public List<IInterceptorSubject> Written { get; } = [];
 
     public Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
         Written.Add(subject);
-        return Task.FromResult(IsWriting);
+        return WriteException is null ? Task.FromResult(IsWriting) : Task.FromException<bool>(WriteException);
+    }
+}
+
+/// <summary>A principal that records the roles it held when its configuration was last applied.</summary>
+[InterceptorSubject]
+public partial class ApplyRecordingPrincipal : IPrincipal, IConfigurable
+{
+    public ApplyRecordingPrincipal()
+    {
+        Roles = [];
+    }
+
+    [Configuration]
+    public partial string[] Roles { get; set; }
+
+    /// <summary>The roles when the configuration was last applied, null before.</summary>
+    public string[]? AppliedRoles { get; private set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
+    {
+        AppliedRoles = Roles;
+        return Task.CompletedTask;
     }
 }
