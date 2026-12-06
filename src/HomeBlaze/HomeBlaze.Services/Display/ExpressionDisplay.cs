@@ -167,17 +167,12 @@ public static class ExpressionDisplay
     }
 
     // A map that the caller may not reach reads as a missing one, so that neither its texts nor its existence are shown.
-    // It is reachable when it is shown and a member of it may be read: a member below a hidden subject may be readable.
+    // It is reachable when a member of it may be read.
     private static bool IsReadable(IInterceptorSubject map, IUserPermissions permissions)
     {
         if (map.TryGetRegisteredSubject() is not { } registered)
         {
             return true;
-        }
-
-        if (!permissions.IsVisible(registered))
-        {
-            return false;
         }
 
         foreach (var property in registered.Properties)

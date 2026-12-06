@@ -18,9 +18,9 @@ namespace HomeBlaze.AI.Mcp;
 /// may be read when its path from the root resolves back to it through the readable resolution of the tools, so every
 /// property on the path must be readable and every subject it passes visible as well, as for get_property. Unlike the
 /// tools, every member is named on a path, so that an expression may read a member the tools do not list, such as a
-/// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it. A subject
-/// is visible when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
-/// configuration is neither readable nor visible. A readable value is shown as the tools return it, after the value
+/// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it; and no
+/// member of a subject that is not visible. A subject is visible when the tools list it. A member of a subject, and a
+/// subject, below a subject of an excluded type of the configuration is neither readable nor visible. A readable value is shown as the tools return it, after the value
 /// transformations of the configuration. For an operation, a member is readable only when the tools list it, and metadata
 /// is writable as the policy allows; for a query, nothing is writable.
 /// </summary>
@@ -127,8 +127,11 @@ internal sealed class McpPageReadAccess
         private readonly Lock _lock = new();
 
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
+        // The path of a member names every member, so a member of a subject the tools hide may resolve; the visibility of
+        // its subject is checked as well.
         public bool CanRead(RegisteredSubjectProperty member) =>
             (!_forOperation || _access._configuration.PathProvider.IsPropertyEffectivelyIncluded(member)) &&
+            IsVisible(member.Parent) &&
             GetCached(_canRead, member, static (access, property, root) => access.CanRead(property, root));
 
         public object? GetValue(RegisteredSubjectProperty member) => _access.GetValue(member);
