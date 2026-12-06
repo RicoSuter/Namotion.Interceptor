@@ -391,7 +391,6 @@ Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. What
 | `edit_markdown` | off | Replaces one passage of a page, see [Changing pages](#changing-pages) |
 | `write_markdown` | off | Replaces the whole text of a page |
 | `create_markdown` | off | Creates a page in a folder |
-| `edit_page_layout` | off | No tool: lets the page tools change layout blocks, see [Editing page layout](#editing-page-layout) |
 | `update_memory` | always | Changes the agent's memory |
 | `web_search`, `web_fetch` | off | Search the web and load pages, see [Web tools](#web-tools) |
 
@@ -430,11 +429,11 @@ An agent with `invoke_operation` finds `INotificationPublisher` with `list_types
 | `write_markdown` | `ReplaceContent` | Replaces the whole source |
 | `create_markdown` | `CreateMarkdownFile` of a storage or folder | Creates a file with a plain name ending in `.md` |
 
-Each tool can be allowed on its own; the edit form marks them "Changes pages and documents". `invoke_operation` reaches the operations too, so it can change pages with the three tools off. `ReplaceText` and `ReplaceContent` are tagged `page-text`, which the default role `operator` does not allow: to let an agent change pages, enable these tools and give it the role `agent`, which adds `execute` on that tag to `operator`, see [Authorization](authorization.md#tags). They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
+Each tool can be allowed on its own; the edit form marks them "Changes pages and documents". `invoke_operation` reaches the operations too, so it can change pages with the three tools off. `ReplaceText` and `ReplaceContent` need `edit` on the page, which the default role `operator` does not allow: to let an agent change pages, enable these tools and give it the role `agent`, which adds `edit` to `operator`, or a custom role with `edit` on the pages it may change, see [Authorization](authorization.md#actions). They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
 
-The operations change text only and refuse:
+The operations change the text and the layout blocks and refuse:
 
-- **Changing blocks**: adding, changing, removing or moving any [block](pages.md#blocks), with its arguments, `json` block and everything inside, because a block creates or configures running subjects. Slot blocks such as `Footer` and style blocks such as `:: {.note}` count. Text directly after a block without a closing line belongs to it.
+- **Changing blocks**: adding, changing, removing or moving any [block](pages.md#blocks) other than a layout block, with its arguments, `json` block and everything inside, because a block creates or configures running subjects. Slot blocks such as `Footer` and style blocks such as `:: {.note}` count. Text directly after a block without a closing line belongs to it.
 - **Active content**: raw HTML, images and media, math and diagram blocks, element attributes such as `{onclick=...}`, abbreviation definitions such as `*[HB]: HomeBlaze` (which change text inside blocks and expressions), and links other than http, https and mailto. Active content a page already has may stay or be removed. One gap remains: an agent can add a link reference definition with an http or https address, which changes where a `[text][label]` link inside a block leads.
 - **Large pages**: more than 64 KB of source, counted with `***` for hidden values.
 
@@ -448,12 +447,12 @@ Before you allow page changes:
 
 #### Editing page layout
 
-`edit_page_layout` ("Changes page layout" in the edit form, off by default, needs a Markdown tool) lets that agent's Markdown tools and `invoke_operation` add, change, remove and move layout blocks. The page editor, other callers and the external MCP server keep the rules above.
+With `edit` on a page, the Markdown tools and `invoke_operation` may add, change, remove and move its layout blocks. A new page from `create_markdown` takes text only.
 
 - **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
 - **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject.
-- **Everything else stays**: every other block and its subject stay as they are, and a change that would show an error box is refused.
+- **Everything else stays**: every other block and its subject stay as they are and in the same order, and a change that would show an error box is refused.
 - **Review**: a `Widget` can show any existing subject, with its operation controls, under any title, so a page can present a device misleadingly. A refused `Widget` path tells whether a subject exists, as browsing does.
 
 [AI Integration](../architecture/design/ai.md#page-write-rules) lists every rule.
@@ -477,7 +476,7 @@ Before you allow page changes:
 ## Security
 
 - **Prompt injection**: names and values from the graph, pages and documents reach the model and can try to steer it. The prompt calls them data, but the real defense is the tool scope: allow `invoke_operation` and `set_property` only to agents whose inputs you trust, and narrow what they reach with a [custom role](authorization.md#custom-roles).
-- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. Allow page changes, including through `invoke_operation`, only to agents whose inputs you trust. No agent can add HTML, scripts or other active content, and with `edit_page_layout` it can rearrange a page and show any subject on it, but not create, change or remove a device.
+- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. Allow page changes, including through `invoke_operation`, only to agents whose inputs you trust. No agent can add HTML, scripts or other active content, and with `edit` on a page it can rearrange the page and show any subject on it, but not create, change or remove a device.
 - **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Do not combine them with `invoke_operation`, `set_property` or the page tools unless you accept that risk; a read-only agent can at worst report something wrong.
 - **Privacy and local network**: a web request tells the site or search provider what the agent looked up. An agent on the Claude CLI provider with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
 - **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of a provider is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.

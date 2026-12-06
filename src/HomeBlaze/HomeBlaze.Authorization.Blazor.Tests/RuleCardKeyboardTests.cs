@@ -266,7 +266,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "Rol");
+        var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
         await FindInput(component, "rule-types").BlurAsync(new FocusEventArgs());
 
         // Act
@@ -274,8 +274,8 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         await component.InvokeAsync(autocomplete.Instance.CloseMenuAsync);
 
         // Assert
-        Assert.Equal(["Rol"], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
-        Assert.Equal(["Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     private static AngleSharp.Dom.IElement FindInput(IRenderedComponent<RoleEditComponent> component, string input) =>

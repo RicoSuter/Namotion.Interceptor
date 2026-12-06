@@ -19,7 +19,7 @@ public static class MemberTags
     /// <summary>A method marked with <c>[Query]</c>.</summary>
     public const string Query = "query";
 
-    /// <summary>A method marked with <c>[Operation]</c>, unless it is marked <c>[PageText]</c>.</summary>
+    /// <summary>A method marked with <c>[Operation]</c>.</summary>
     public const string Operation = "operation";
 
     /// <summary>An operation that requires the confirmation of a person.</summary>
@@ -37,12 +37,7 @@ public static class MemberTags
     /// <summary>An operation that only a person at a user interface can complete.</summary>
     public const string RequiresUserInterface = "requires-user-interface";
 
-    /// <summary>
-    /// An operation marked <c>[PageText]</c>, which rewrites the text of a page; it does not have <see cref="Operation"/>.
-    /// </summary>
-    public const string PageText = "page-text";
-
     /// <summary>Every tag, in the order above.</summary>
     public static readonly ImmutableArray<string> All =
-        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, PageText];
+        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface];
 }

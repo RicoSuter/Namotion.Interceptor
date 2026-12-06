@@ -42,7 +42,7 @@ public class CaseRuleTests
         // Arrange
         var home = Create();
         var ssid = Member(home.Wifi!, nameof(Wifi.Ssid));
-        var differentCase = Compile(Role("Reader", allow: [Rule(Read, types: [nameof(Wifi).ToLowerInvariant()])]));
+        var differentCase = Compile(Role("Reader", allow: [Rule(Read, types: [typeof(Wifi).FullName!.ToLowerInvariant()])]));
         var sameCase = Compile(Role("Reader", allow: [Rule(Read, types: [typeof(Wifi).FullName!])]));
 
         // Act

@@ -116,7 +116,7 @@ public class AuthorizationPersistenceTests
                 new PermissionRule
                 {
                     Paths = ["Home/**/TurnOn", "Home/**/Brightness"],
-                    Types = ["ILight"],
+                    Types = ["Devices.ILight"],
                     Tags = ["state"],
                     Actions = [PermissionAction.Read, Execute]
                 }

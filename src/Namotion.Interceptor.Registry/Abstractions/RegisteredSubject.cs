@@ -331,21 +331,25 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        // Before the metadata is added, which would replace that of the existing property while the registered property
-        // keeps its type, so that the lifecycle and the registry would disagree about which children it holds.
-        if (Subject.Properties.ContainsKey(name))
+        // Checked and added under the subject's lock, which AddProperties takes as well (re-entrant, no new lock order),
+        // so that two adds of one name cannot both pass the check: the second would replace the metadata of the first
+        // while the registered property keeps its type, and the lifecycle and the registry would disagree.
+        lock (Subject.SyncRoot)
         {
-            throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
-        }
+            if (Subject.Properties.ContainsKey(name))
+            {
+                throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+            }
 
-        Subject.AddProperties(new SubjectPropertyMetadata(
-            name,
-            type,
-            attributes,
-            getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
-            setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
-            isIntercepted: true,
-            isDynamic: true));
+            Subject.AddProperties(new SubjectPropertyMetadata(
+                name,
+                type,
+                attributes,
+                getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
+                setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
+                isIntercepted: true,
+                isDynamic: true));
+        }
 
         var hasFailed = true;
         try

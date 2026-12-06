@@ -27,7 +27,7 @@ public class AuthorizationRoleTests
     private const string AgentPath = "Agents/TestAgent";
     private const string RoleName = "state-reader";
     private const string RenamedRoleName = "state-watcher";
-    private const string TypeName = "IConfigurable";
+    private static readonly string TypeName = typeof(IConfigurable).FullName!;
 
     private readonly PlaywrightFixture _fixture;
     private readonly ITestOutputHelper _output;

@@ -278,14 +278,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/*");
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", typeof(TestDevice).FullName!);
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
         Assert.Equal(
-            [new PermissionRule { Paths = ["Devices/*"], Types = ["TestDevice"], Actions = [PermissionAction.Read] }],
+            [new PermissionRule { Paths = ["Devices/*"], Types = [typeof(TestDevice).FullName!], Actions = [PermissionAction.Read] }],
             Graph.GetRole("kitchen").Allow);
     }
 

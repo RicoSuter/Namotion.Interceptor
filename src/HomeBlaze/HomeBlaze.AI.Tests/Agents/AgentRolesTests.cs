@@ -49,7 +49,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenTheRolesAreSetToNull_ThenTheyAreOperator()
+    public void WhenTheRolesAreSetToNull_ThenTheAgentHasNoRoles()
     {
         // Arrange
         var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
@@ -58,7 +58,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         agent.Roles = null!;
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Empty(agent.Roles);
     }
 
     [Fact]
@@ -258,14 +258,21 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Contains("'missing'", test.Agent.StatusMessage);
     }
 
-    [Fact]
-    public async Task WhenNoRolesAreAssigned_ThenTheAgentShowsTheError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenNoRolesAreAssigned_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(bool setToNull)
     {
-        // Act
+        // Arrange
         await using var test = await AgentTestContext.StartAsync(
-            agent => agent.Roles = []);
+            agent => agent.Roles = setToNull ? null! : []);
+
+        // Act
+        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
 
         // Assert
+        var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
+        Assert.Same(AuthorizationPolicy.DenyAll, policy.Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
         Assert.Contains("Invalid roles: No roles are assigned.", test.Agent.StatusMessage);
     }
@@ -568,7 +575,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(AuthorizationBlocks))]
-    public async Task WhenAnAgentWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesItAlsoWithThePageLayoutPermission(string block)
+    public async Task WhenAnAgentThatEditsPagesWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesIt(string block)
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -591,7 +598,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = [BuiltInRoles.AgentName],
-            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission]
+            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -601,7 +608,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Assert
         Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
         Assert.Equal(4, results.Count);
-        Assert.All(results, result => Assert.Contains("With the permission to edit page layout", result));
+        Assert.Contains("Blocks cannot be added", results[0]);
+        Assert.All(results.Skip(1), result => Assert.Contains("Only layout blocks can be added", result));
         var knownSubjects = ((IInterceptorSubject)graph.Root).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys;
         Assert.Single(knownSubjects.OfType<Authorization.Authorization>());
         Assert.Empty(knownSubjects.OfType<Role>());

@@ -83,7 +83,7 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 Every tool decides with the access policy of its configuration, an `AuthorizationPolicy` of the client's roles with the [system rules](security.md#system-rules), which apply to the agents and to the external `/mcp` server alike. The roles are in [Authorization](../../administration/authorization.md).
 
 - **Configuration**: the system rule that denies `write` on `[configuration]` makes `set_property` refuse a property marked `[Configuration]`, also when it is `[State]` as well, and the `set_property` description says so. The rule decides about members, not about what a method does, so an operation that the policy allows to execute can still change a `[Configuration]` property as part of its work.
-- **Agents**: the system rule that denies every action on principals (`IPrincipal`), which agents are, hides every agent and the subjects inside it from the tools, so no client reads their state, runs their operations, such as Run now, or changes their metadata. A call that names one gets the answer of a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`. The agents' settings are configuration, which the tools do not list.
+- **Agents**: the system rule that denies every action on agents (`IAgentPrincipal`) hides every agent and the subjects inside it from the tools, so no client reads their state, runs their operations, such as Run now, or changes their metadata. A call that names one gets the answer of a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`. The agents' settings are configuration, which the tools do not list.
 - **Roles**: the system rule on `Authorization` and `Role` keeps every client from reading or changing the roles, so no agent grants itself more.
 - **Metadata**: `SetMetadata` of a storage is refused for arguments that do not have the shape of the method, for a target that the tools do not list, and without `write` on the metadata member of the target. A result filter of `McpMethodInvoker` leaves out every match of `SearchMetadata` that the tools do not list or whose metadata member the policy does not allow to read, then returns at most the first 100, see [Metadata: Agents](../../administration/metadata.md#agents).
 - **Confirmation**: the system rule that denies `execute` on `[requires-confirmation]` keeps operations marked `[Operation(RequiresConfirmation = true)]` from running through MCP. `McpMethodInvoker` refuses them with a message of its own before it asks the policy and before a problem with the arguments, so the client is told the actual reason. MCP elicitation, the server asking the client's user to confirm during a call, would allow them for clients that support it. It is not implemented, and the Claude CLI provider runs `claude` non-interactively, which could not answer it.
@@ -105,7 +105,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 
 #### Page Write Rules
 
-`ReplaceText`, `ReplaceContent` and `CreateMarkdownFile` (`MarkdownWriteRules`) change text only:
+`ReplaceText`, `ReplaceContent` and `CreateMarkdownFile` (`MarkdownWriteRules`) change text only, apart from the layout blocks below:
 
 - **Blocks**: a block runs from a head line of two or more colons, such as `:: HomeBlaze.Samples.Motor#motor TargetSpeed=1000`, to its closing line. Widget, slot (`Footer`, `Item`, `Tab`) and style blocks such as `:: {.note}` stay exactly as they are and in order, with arguments, `json` block and everything inside, text included.
 - **Text after a block**: text directly after a block without a closing line belongs to it. Text before a block, between closed blocks and after the last closing line can change.
@@ -115,13 +115,13 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - **Size**: at most 64 KB of source with hidden values as `***`, so the limit reveals nothing about them.
 - **Write path**: the page editor's, so an open page updates as after a save, see the write lock in [Storage](storage.md). JSON and other files have no such operations.
 
-With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks. The page editor, other callers of the operations and the external MCP server keep the rules above.
+With `edit` on a page, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks; `create_markdown` takes text only.
 
 - **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.
 - **Links and media**: a card's `Href` must be relative or use http, https or mailto. A card with an `Image` is no layout block, because a picture loads content from another site.
-- **Subject paths**, such as a `Widget`'s `Path` or the `Map` of a value widget or `Value` row, must lead to an existing subject when their block is new or changed, so a new map and its widget take two edits; on a new page the path must be absolute. An unchanged block may keep a path that leads nowhere.
-- **Every other block** stays exactly as `ReadRawContent` shows it.
+- **Subject paths**, such as a `Widget`'s `Path` or the `Map` of a value widget or `Value` row, must lead to an existing subject, or start with a `#name` declared in the same edit, when their block is new or changed. An unchanged block may keep a path that leads nowhere.
+- **Every other block** stays exactly as `ReadRawContent` shows it and in the same order among the other blocks that are no layout blocks, also a block with a `#name`.
   - It and every block around it keep the key by which the page finds their subject: the `#name`, or type and position among the blocks of the content around it (slot blocks not counted), or slot and position among the unnamed blocks of that slot. No subject is created again or reconfigured.
   - Blocks inside a non-layout block never change.
   - A block of an uninstalled type or in error stays as shown, while the layout around it can change.

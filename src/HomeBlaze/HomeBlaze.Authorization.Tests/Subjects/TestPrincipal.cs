@@ -3,7 +3,7 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Authorization.Tests.Subjects;
 
-/// <summary>A principal in the graph, as an agent is.</summary>
+/// <summary>A principal in the graph that is no agent, as an automation is.</summary>
 [InterceptorSubject]
 public partial class TestPrincipal : IPrincipal
 {

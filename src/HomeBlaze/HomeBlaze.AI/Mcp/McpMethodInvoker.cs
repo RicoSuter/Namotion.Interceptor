@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
+using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
@@ -201,6 +202,11 @@ internal sealed class McpMethodInvoker
             return GetNotPermittedMessage(methodName, method.Kind);
         }
 
+        if (IsPageRewriteRefused(subject, methodProperty))
+        {
+            return "This page is not editable. The access policy does not allow it.";
+        }
+
         if (method.Kind == MethodKind.Operation && _operationFilter?.Invoke(subject, method, arguments) is { } filterError)
         {
             return filterError;
@@ -208,6 +214,13 @@ internal sealed class McpMethodInvoker
 
         return null;
     }
+
+    // Rewriting a page also needs edit on its content. Moves into the operations once they can ask their caller.
+    private bool IsPageRewriteRefused(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
+        subject.Subject is MarkdownFile &&
+        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName &&
+        (subject.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
+         !_configuration.IsAllowed(content, AuthorizationActions.Edit.Name));
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
     internal static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
