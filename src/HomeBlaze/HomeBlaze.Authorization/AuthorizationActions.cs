@@ -15,8 +15,8 @@ public static class AuthorizationActions
     public static readonly PermissionAction History = new("history");
 
     /// <summary>
-    /// Administering: managing users, and the administration a full administrator does. Agents and MCP clients are
-    /// always denied it.
+    /// Administering: managing users, and the administration a full administrator does. Agents, automations and MCP
+    /// clients are always denied it.
     /// </summary>
     public static readonly PermissionAction Administer = new("administer");
 

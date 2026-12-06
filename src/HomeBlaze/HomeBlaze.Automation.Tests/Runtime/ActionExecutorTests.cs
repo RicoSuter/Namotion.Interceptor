@@ -4,6 +4,7 @@ using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
@@ -126,7 +127,8 @@ public sealed class ActionExecutorTests : IDisposable
     {
         // Arrange
         var executor = CreateExecutor();
-        var scope = CreateScope([BuiltInRoles.OperatorName]);
+        TestAuthorization.AddRoles(_graph.Graph, new AuthorizationRole { Name = TestAuthorization.StormBlinds, Includes = [BuiltInRoles.OperatorName] });
+        var scope = CreateScope([TestAuthorization.StormBlinds]);
 
         // Act
         await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), scope, CancellationToken.None);
@@ -136,11 +138,14 @@ public sealed class ActionExecutorTests : IDisposable
         TestAuthorization.AddRoles(_graph.Graph, TestAuthorization.DenyOpen());
         await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), scope, CancellationToken.None);
         var afterChange = _graph.Blinds.InspectedPermissions;
+        var open = await executor.InvokeOperationAsync(Invoke("/Blinds/Open"), scope, CancellationToken.None);
 
         // Assert
         Assert.NotNull(first);
         Assert.Same(first, second);
         Assert.NotSame(first, afterChange);
+        Assert.Equal("/Blinds/Open: the role 'storm-blinds' denies calling it", open.Message);
+        Assert.Equal(0, _graph.Blinds.OpenCount);
     }
 
     [Fact]

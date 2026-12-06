@@ -203,7 +203,7 @@ public sealed class AutomationTargetsTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheSubjectOfATargetIsNotShownToTheAutomation_ThenTheTargetIsRefusedAsMissing()
+    public void WhenTheSubjectOfATargetIsNotVisibleToTheAutomation_ThenTheTargetIsRefusedAsMissing()
     {
         // Arrange
         TestAuthorization.AddRoles(_graph, new AuthorizationRole

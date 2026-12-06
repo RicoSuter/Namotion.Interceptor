@@ -6,11 +6,11 @@ namespace HomeBlaze.Automation.Tests.Testing;
 /// <summary>The roles of HomeBlaze over a test graph, with custom roles in an <c>Authorization</c> subject at <c>/Authorization</c>.</summary>
 internal static class TestAuthorization
 {
-    /// <summary>The roles of the automations of the tests that need no other: <c>everything</c>.</summary>
-    public static readonly string[] Everything = [BuiltInRoles.EverythingName];
-
     /// <summary>The name of the role of <see cref="DenyOpen"/>.</summary>
     public const string StormBlinds = "storm-blinds";
+
+    /// <summary>The roles of the automations of the tests that need no other: <c>everything</c>.</summary>
+    public static readonly string[] Everything = [BuiltInRoles.EverythingName];
 
     /// <summary>The roles of HomeBlaze over an empty graph, for automations outside a graph or with built-in roles only.</summary>
     public static AuthorizationService Shared { get; } = CreateService(new TestGraph());

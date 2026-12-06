@@ -120,7 +120,7 @@ internal sealed class ActionExecutor(
         var property = resolver.ResolveTarget(path, scope.Rule);
         if (property?.TryGetMethodMetadata() is not { } method)
         {
-            error = $"No operation at {path}";
+            error = AutomationTargets.DescribeMissing(path, isWrite: false);
             return false;
         }
 
@@ -148,7 +148,7 @@ internal sealed class ActionExecutor(
         var path = action.PropertyPath;
         if (resolver.ResolveTarget(path, scope.Rule) is not { } property)
         {
-            error = $"No property at {path}";
+            error = AutomationTargets.DescribeMissing(path, isWrite: true);
             return false;
         }
 

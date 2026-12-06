@@ -10,7 +10,7 @@ namespace HomeBlaze.Automation;
 /// <summary>
 /// Decides which operations an automation may call and which properties it may write: what an automation never does, and
 /// what its roles do not allow. A call needs <c>execute</c> on the operation and a write needs <c>write</c> on the
-/// property, of a subject the automation may see, with the system rules of non-human principals on top; roles that cannot
+/// property, of a subject visible to the automation, with the system rules of non-human principals on top; roles that cannot
 /// be used, an empty list included, allow nothing. The automation applies the same checks before each action, and the
 /// editor when it validates a configuration and when it offers targets.
 /// </summary>
@@ -62,7 +62,7 @@ public static class AutomationTargets
     /// null. Always what an automation never does, whatever its roles allow, as <see cref="CanCall"/> and
     /// <see cref="CanWrite"/> decide it; with <paramref name="checkEnabled"/> also a disabled operation, and with
     /// <paramref name="checkRoles"/> also what the roles refuse. With <paramref name="checkRoles"/> and roles that can be
-    /// used, a target on a subject the automation is not shown is refused as missing before anything else.
+    /// used, a target on a subject that is not visible to the automation is refused as missing before anything else.
     /// </summary>
     internal static string? GetRefusal(
         string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite, bool checkRoles, bool checkEnabled = false)
@@ -70,7 +70,7 @@ public static class AutomationTargets
         // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
         if (checkRoles && permissions.Error is null && !permissions.IsVisible(member.Parent))
         {
-            return isWrite ? $"No property at {path}" : $"No operation at {path}";
+            return DescribeMissing(path, isWrite);
         }
 
         return isWrite ? GetWriteRefusal(path, member, permissions, checkRoles) : GetCallRefusal(path, member, permissions, checkRoles, checkEnabled);
@@ -91,7 +91,7 @@ public static class AutomationTargets
     {
         if (member.TryGetMethodMetadata() is not { } method)
         {
-            return $"No operation at {path}";
+            return DescribeMissing(path, isWrite: false);
         }
 
         // The system rules deny these calls as well; checked first, so that they stay refused whatever the policy allows
@@ -186,6 +186,9 @@ public static class AutomationTargets
         // IRoleScopedSubject.
         return decision.IsAllowed ? $"{path}: the automation may not act on it" : $"{path}: no role of the automation allows {verb} it";
     }
+
+    // Also the refusal of a target that is not visible, so that it tells nothing more than one that does not resolve.
+    internal static string DescribeMissing(string path, bool isWrite) => isWrite ? $"No property at {path}" : $"No operation at {path}";
 
     private static string DescribeRolesError(string error) => $"the roles of the automation cannot be used: {error}";
 

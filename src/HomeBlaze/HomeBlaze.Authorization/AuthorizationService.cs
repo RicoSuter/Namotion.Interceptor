@@ -103,7 +103,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
-    /// roles of the single <see cref="Authorization"/> subject, the system rules of agents and MCP clients (<see cref="PrincipalKind.NonHuman"/>) and the known actions. Results are cached
+    /// roles of the single <see cref="Authorization"/> subject, the system rules of agents, automations and MCP clients (<see cref="PrincipalKind.NonHuman"/>) and the known actions. Results are cached
     /// per distinct set of names, ignoring order, until an <see cref="Authorization"/>, a <see cref="Role"/> or the root of
     /// the graph changes.
     /// </summary>
