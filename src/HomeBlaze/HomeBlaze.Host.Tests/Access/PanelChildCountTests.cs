@@ -121,6 +121,20 @@ public sealed class PanelChildCountTests : BunitContext, IAsyncLifetime
         panel.WaitForAssertion(() => Assert.Equal("3", GetBoxCount(panel)));
     }
 
+    [Fact]
+    public async Task WhenThePanelIsDisposed_ThenNothingListensForChanges()
+    {
+        // Arrange
+        RenderPanel();
+        Assert.NotEqual(0, _permissions.ChangedSubscriberCount);
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.Equal(0, _permissions.ChangedSubscriberCount);
+    }
+
     private IRenderedComponent<SubjectPropertyPanel> RenderPanel() =>
         Render<SubjectPropertyPanel>(parameters => parameters
             .Add(panel => panel.Subject, _graph.Storage)

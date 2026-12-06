@@ -82,16 +82,18 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenAComponentOverridesTheReactionToChangedPermissions_ThenItRunsOnTheRenderThread()
+    public async Task WhenAComponentOverridesTheReactionToChangedPermissions_ThenItRunsOnTheRenderThread()
     {
         // Arrange
-        var component = Render<ReactingComponent>();
+        var component = Render<ReactingComponent>(parameters => parameters
+            .Add(reacting => reacting.RenderDispatcher, Renderer.Dispatcher));
 
         // Act
-        _permissions.RaiseChanged();
+        await Task.Run(_permissions.RaiseChanged);
 
         // Assert
         component.WaitForAssertion(() => Assert.Equal(1, component.Instance.ReactionCount));
+        Assert.Equal(1, component.Instance.ReactionOnRenderThreadCount);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -136,9 +138,22 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
 
     private sealed class ReactingComponent : PermissionsComponentBase
     {
+        [Parameter]
+        public Dispatcher RenderDispatcher { get; set; } = null!;
+
         public int ReactionCount { get; private set; }
 
-        protected override void OnPermissionsChanged() => _ = InvokeAsync(() => ReactionCount++);
+        public int ReactionOnRenderThreadCount { get; private set; }
+
+        protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
+        {
+            if (RenderDispatcher.CheckAccess())
+            {
+                ReactionOnRenderThreadCount++;
+            }
+
+            ReactionCount++;
+        });
     }
 
     private sealed class UnmeasuredDiagram : CanvasDiagram
