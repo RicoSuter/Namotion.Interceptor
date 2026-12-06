@@ -26,6 +26,20 @@ public class BuiltInRolesTests
     }
 
     [Theory]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
+    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
+    [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
+    [InlineData("custom", null)]
+    public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
+    {
+        // Act
+        var description = BuiltInRoles.GetDescription(name);
+
+        // Assert
+        Assert.Equal(expected, description);
+    }
+
+    [Theory]
     [InlineData("reader", true)]
     [InlineData("operator", true)]
     [InlineData("everything", true)]
