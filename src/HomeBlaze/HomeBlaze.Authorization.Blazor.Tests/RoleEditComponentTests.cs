@@ -437,7 +437,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
 
         // Assert
-        Assert.IsType<InvalidOperationException>(exception);
+        Assert.IsType<ReportedSaveFailureException>(exception);
         Assert.Empty(Graph.RoleStore.Saves);
         await dialogProvider.WaitForAssertionAsync(
             () => Assert.Contains("not part of an Authorization subject", dialogProvider.FindComponent<MethodErrorDialog>().Markup), TestTimeouts.Default);
@@ -532,7 +532,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
 
         // Assert
-        Assert.IsType<InvalidOperationException>(exception);
+        Assert.IsType<ReportedSaveFailureException>(exception);
         await dialogProvider.WaitForAssertionAsync(
             () => Assert.Contains("changed since you opened it", dialogProvider.FindComponent<MethodErrorDialog>().Markup), TestTimeouts.Default);
         Assert.Empty(component.FindAll("[data-testid='role-edit-save-error']"));
@@ -549,7 +549,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         ISubjectEditComponent editComponent = component.Instance;
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<ReportedSaveFailureException>(
             () => component.InvokeAsync(() => editComponent.SaveAsync(CancellationToken.None)));
         Assert.Equal("changed since you opened it", exception.InnerException?.Message);
     }
@@ -596,7 +596,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(AccessDeniedTexts.Title, title);
-        Assert.IsType<InvalidOperationException>(exception);
+        Assert.IsType<ReportedSaveFailureException>(exception);
         Assert.Empty(Graph.RoleStore.Saves);
         Assert.Empty(component.FindAll("[data-testid='role-edit-save-error']"));
     }

@@ -28,13 +28,13 @@ The Wallbox integration supports Pulsar MAX, Pulsar Plus, Commander 2, Quasar, a
 | `Unlock` | Unlock the charger (requires confirmation) |
 | `Set Maximum Charging Current` | Set maximum charging current (6-32A) |
 | `Set Energy Price` | Set energy price per kWh |
-| `Set ICP Max Current` | Set grid maximum current (requires confirmation) |
+| `Set ICP Max Current` | Set grid maximum current (requires administration and confirmation) |
 | `Set Eco-Smart Mode` | Set solar charging mode (Disabled, Eco, Full Solar) |
-| `Reboot` | Reboot the charger (requires confirmation) |
-| `Update Firmware` | Trigger firmware update (requires confirmation) |
+| `Reboot` | Reboot the charger (requires administration and confirmation) |
+| `Update Firmware` | Trigger firmware update (requires administration and confirmation) |
 | `Toggle/Lock/Unlock Charge Port` | Control the vehicle charge port lock; toggle and unlock require confirmation |
 
-Operations that require confirmation cannot be called through MCP, neither by [AI agents](../administration/ai-agents.md#tools-and-permissions) nor by external clients. The charger has no charge port lock API: the Type 2 connector latch releases whenever a session is paused, so `Pause Charging`, which needs no confirmation, also releases it while the car is charging.
+Operations that require administration run only for a full administrator, see [Administration](../administration/authorization.md#administration), as they change the house installation or the charger itself. Operations that require confirmation cannot be called through MCP, neither by [AI agents](../administration/ai-agents.md#tools-and-permissions) nor by external clients. The charger has no charge port lock API: the Type 2 connector latch releases whenever a session is paused, so `Pause Charging`, which needs no confirmation, also releases it while the car is charging.
 
 ## State Properties
 

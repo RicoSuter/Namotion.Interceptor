@@ -255,10 +255,12 @@
     /// Saves the edited role by invoking the edit operation of the role, see <see cref="Role.EditAsync"/>, when the viewer may.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The role was not saved: it has invalid rules, which the host does not save, the role changed since it was loaded, in
-    /// which case the reason is shown as well, or the viewer may not invoke the edit operation or the store refused it, which
-    /// the "Not allowed" message box or the error dialog shows. The edits are kept. The host keeps the dialog open and shows
-    /// the message.
+    /// The role was not saved: it has invalid rules, which the host does not save, or the role changed since it was loaded, in
+    /// which case the reason is shown as well. The edits are kept. The host keeps the dialog open and shows the message.
+    /// </exception>
+    /// <exception cref="ReportedSaveFailureException">
+    /// The viewer may not invoke the edit operation or the store refused it, which the "Not allowed" message box or the error
+    /// dialog has shown. The edits are kept, and the host keeps the dialog open.
     /// </exception>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
@@ -290,7 +292,7 @@
         if (invocation.Outcome != PermittedOperationOutcome.Completed)
         {
             // The invoker has shown the refusal or failure; the throw keeps the dialog open with the edits.
-            throw new InvalidOperationException(CouldNotSaveMessage, invocation.Exception);
+            throw new ReportedSaveFailureException(CouldNotSaveMessage, invocation.Exception);
         }
 
         // The store replaced every role subject. A subject that holds other rules than the saved ones comes from a change

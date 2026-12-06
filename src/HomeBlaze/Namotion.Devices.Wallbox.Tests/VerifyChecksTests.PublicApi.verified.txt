@@ -166,7 +166,7 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="Pause", Title="Pause Charging")]
         public System.Threading.Tasks.Task PauseChargingAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Reboot")]
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresAdministration=true, RequiresConfirmation=true, Title="Reboot")]
         [System.ComponentModel.Category("Device")]
         public System.Threading.Tasks.Task RebootAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Title="Resume Charging")]
@@ -177,7 +177,7 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Energy Price")]
         [System.ComponentModel.Category("Energy")]
         public System.Threading.Tasks.Task SetEnergyPriceAsync(decimal pricePerKwh, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Set ICP Max Current")]
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresAdministration=true, RequiresConfirmation=true, Title="Set ICP Max Current")]
         [System.ComponentModel.Category("Charging")]
         public System.Threading.Tasks.Task SetIcpMaxCurrentAsync(int amperes, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Title="Set Maximum Charging Current")]
@@ -193,7 +193,7 @@ namespace Namotion.Devices.Wallbox
         [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Unlock Charge Port")]
         [System.ComponentModel.Category("Lock")]
         public System.Threading.Tasks.Task UnlockChargePortAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true, Title="Update Firmware")]
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresAdministration=true, RequiresConfirmation=true, Title="Update Firmware")]
         [System.ComponentModel.Category("Device")]
         public System.Threading.Tasks.Task UpdateFirmwareAsync(System.Threading.CancellationToken cancellationToken) { }
     }

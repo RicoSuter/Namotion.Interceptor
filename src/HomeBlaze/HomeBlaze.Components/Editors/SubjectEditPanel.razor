@@ -289,7 +289,8 @@
     /// the user, or the hosted Edit component saved through the edit operation of the subject, which persists the changes.
     /// False when the edits were not applied, which is reported to the user, and nothing was persisted:
     /// either the viewer may not save the editor, see <see cref="CanSave"/>, <see cref="ApplyChangesAsync"/> returned
-    /// false, or the edit component failed while saving. Also false when the roles changed between the apply and the
+    /// false, or the edit component failed while saving, which it may have reported itself, see
+    /// <see cref="ReportedSaveFailureException"/>. Also false when the roles changed between the apply and the
     /// persist, so that <see cref="TryPersistAsync"/> refused.
     /// </returns>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken)
@@ -304,6 +305,10 @@
         try
         {
             isApplied = await ApplyChangesAsync(cancellationToken);
+        }
+        catch (ReportedSaveFailureException)
+        {
+            return false;
         }
         catch (Exception ex)
         {

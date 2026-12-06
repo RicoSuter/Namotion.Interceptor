@@ -39,12 +39,24 @@
                   Class="mt-4" />
 
     <MudTextField @bind-Value="_password"
-                  Label="@(_hasPassword ? "Password (leave empty to keep the current one)" : "Password (optional)")"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Password (optional)"
                   InputType="InputType.Password"
                   UserAttributes="_passwordAttributes"
+                  HelperText="@PasswordHelperText"
+                  Disabled="@IsPasswordRemoved"
                   Immediate="true"
-                  OnKeyUp="OnFieldChanged"
                   Class="mt-4" />
+
+    @if (IsPasswordKept)
+    {
+        <MudSwitch T="bool"
+                   @bind-Value="_removePassword"
+                   @bind-Value:after="OnFieldChanged"
+                   Label="Remove the stored password"
+                   Color="Color.Primary"
+                   Class="mt-2" />
+    }
 
     <MudCheckBox @bind-Value="_acceptUntrustedServerCertificates"
                  @bind-Value:after="OnFieldChanged"
@@ -92,7 +104,7 @@
     private string? _rootPath;
     private string? _username;
     private string? _password;
-    private bool _hasPassword;
+    private bool _removePassword;
     private bool _acceptUntrustedServerCertificates;
     private int? _samplingInterval;
     private bool _isEnabled = true;
@@ -114,12 +126,26 @@
                            _serverUrl != _originalServerUrl ||
                            _rootPath != _originalRootPath ||
                            _username != _originalUsername ||
-                           IsPasswordChanged ||
+                           !string.IsNullOrEmpty(_password) ||
+                           IsPasswordRemoved ||
                            _acceptUntrustedServerCertificates != _originalAcceptUntrustedServerCertificates ||
                            _samplingInterval != _originalSamplingInterval ||
                            _isEnabled != _originalIsEnabled;
 
-    private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
+    private bool HasStoredPassword => !string.IsNullOrEmpty(ClientSubject?.Password);
+
+    // The stored password is kept only for the server it was stored with, so that it is never sent to another server.
+    private bool IsPasswordKept => HasStoredPassword && _serverUrl == ClientSubject?.ServerUrl;
+
+    private bool IsPasswordRemoved => IsPasswordKept && _removePassword;
+
+    private string PasswordHelperText => (IsPasswordKept, HasStoredPassword) switch
+    {
+        _ when IsPasswordRemoved => "Saving removes the current password",
+        (true, _) => "Leave empty to keep the current password",
+        (false, true) => "Enter the password again: the server URL has changed, so saving removes the current password",
+        _ => "Leave empty when the server requires no password"
+    };
 
     public string PreferredDialogSize => "Medium";
 
@@ -134,7 +160,6 @@
             _serverUrl = ClientSubject.ServerUrl ?? string.Empty;
             _rootPath = ClientSubject.RootPath;
             _username = ClientSubject.Username;
-            _hasPassword = !string.IsNullOrEmpty(ClientSubject.Password);
             _acceptUntrustedServerCertificates = ClientSubject.AcceptUntrustedServerCertificates;
             _samplingInterval = ClientSubject.SamplingInterval;
             _isEnabled = ClientSubject.IsEnabled;
@@ -159,16 +184,27 @@
     {
         if (ClientSubject != null && IsValid)
         {
+            // Read before the password is removed, which changes IsPasswordRemoved.
+            var password = IsPasswordRemoved ? null : _password;
+
             ClientSubject.Name = _name;
+
+            // Removed before the server URL changes: a connection in between must not send the password to the new server.
+            if (!IsPasswordKept || _removePassword)
+            {
+                ClientSubject.Password = null;
+            }
+
             ClientSubject.ServerUrl = _serverUrl;
             ClientSubject.RootPath = _rootPath;
             ClientSubject.Username = _username;
-            if (IsPasswordChanged)
+            if (!string.IsNullOrEmpty(password))
             {
-                ClientSubject.Password = _password;
-                _hasPassword = true;
-                _password = null;
+                ClientSubject.Password = password;
             }
+
+            _password = null;
+            _removePassword = false;
 
             ClientSubject.AcceptUntrustedServerCertificates = _acceptUntrustedServerCertificates;
             ClientSubject.SamplingInterval = _samplingInterval;
