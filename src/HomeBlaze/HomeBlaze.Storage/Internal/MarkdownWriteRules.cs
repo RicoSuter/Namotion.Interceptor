@@ -104,20 +104,15 @@ internal static partial class MarkdownWriteRules
     /// Ensures that the new source of a page keeps its blocks and old subject(name) code blocks exactly as they are and in
     /// the same order, which keeps the key of every block (see <see cref="MarkdownSubjectKeys"/>), and adds none of the
     /// <see cref="MarkdownFile.ActiveContent"/> that the old source does not already contain. A new page passes an empty
-    /// old source. With <paramref name="layout"/>, layout blocks (<see cref="MarkdownPageLayout"/>) may change, every
-    /// other block must stay as it is, inside the same blocks and at the same position, and each reference path of a
-    /// layout block that is new or changed must lead to a subject.
+    /// old source.
     /// </summary>
     /// <exception cref="ArgumentException">The new source adds, changes, removes or moves a block, or adds such content.</exception>
-    public static void EnsureActiveContentUnchanged(string oldSource, string newSource, string parameterName, PageLayoutRules? layout = null)
-    {
-        var oldPage = MarkdownPageParser.Parse(oldSource);
-        EnsureActiveContentUnchanged(oldPage, layout is null ? null : AnalyzeLayout(oldPage, layout), newSource, parameterName, layout);
-    }
+    public static void EnsureActiveContentUnchanged(string oldSource, string newSource, string parameterName)
+        => EnsureActiveContentUnchanged(MarkdownPageParser.Parse(oldSource), null, newSource, parameterName, layout: null);
 
     /// <summary>
     /// Ensures that the source, read with <paramref name="pipeline"/>, holds no block and none of the
-    /// <see cref="MarkdownFile.ActiveContent"/>, as <see cref="EnsureActiveContentUnchanged(string, string, string, PageLayoutRules?)"/>
+    /// <see cref="MarkdownFile.ActiveContent"/>, as <see cref="EnsureActiveContentUnchanged(string, string, string)"/>
     /// with an empty old source.
     /// </summary>
     /// <exception cref="ArgumentException">The source holds a block or such content.</exception>
@@ -134,7 +129,8 @@ internal static partial class MarkdownWriteRules
 
         if (layout is not null)
         {
-            // The units are kept by their place among the blocks, not by their order on the page, so layout can move.
+            // Every other block keeps its text, its place among the blocks and its order on the page; only the layout
+            // blocks around them may change.
             if (!GetUnitKeys(oldContent.Units).SequenceEqual(GetUnitKeys(newContent.Units), StringComparer.Ordinal) ||
                 !IsContainedIn(newContent.ActiveMarkup, oldContent.ActiveMarkup))
             {
@@ -166,7 +162,7 @@ internal static partial class MarkdownWriteRules
     }
 
     private static IEnumerable<string> GetUnitKeys(List<UnitText> units) =>
-        units.Select(unit => unit.Identity + "\n" + unit.Text).Order(StringComparer.Ordinal);
+        units.Select(unit => unit.Identity + "\n" + unit.Text);
 
     /// <summary>
     /// Ensures that every layout block of the new page would be built, so that none turns into an error box and detaches
@@ -302,36 +298,36 @@ internal static partial class MarkdownWriteRules
     /// <summary>
     /// Gets the source to write for a page whose current source is <paramref name="source"/> when a change was made to
     /// <paramref name="redactedSource"/>, the view of the page with secret values hidden by <paramref name="redactions"/>,
-    /// and gave <paramref name="newContent"/>. Each block that must stay (every block, or with <paramref name="layout"/>
-    /// every block that is no layout block) and each old subject(name) code block must be exactly as in the view and gets
-    /// its text from the source back, so a hidden value is kept and a guessed one is not accepted.
+    /// and gave <paramref name="newContent"/>. Each block that is no layout block (<see cref="MarkdownPageLayout"/>) and
+    /// each old subject(name) code block must be exactly as in the view, in the same order, inside the same blocks and at
+    /// the same position, and gets its text from the source back, so a hidden value is kept and a guessed one is not
+    /// accepted. Layout blocks may be added, changed, removed and moved, and each reference path of a layout block that
+    /// is new or changed must lead to a subject.
     /// </summary>
-    /// <exception cref="ArgumentException">The new content changes such a unit of the view or breaks another rule of
-    /// <see cref="EnsureActiveContentUnchanged(string, string, string, PageLayoutRules?)"/>.</exception>
+    /// <exception cref="ArgumentException">The new content changes such a unit of the view, adds active content
+    /// (<see cref="MarkdownFile.ActiveContent"/>) the page does not already contain, or would show a layout block as an
+    /// error.</exception>
     public static string RestoreBlocks(
         string source,
         string redactedSource,
         IReadOnlyList<EmbeddedSubjectRedaction.Redaction> redactions,
         string newContent,
         string parameterName,
-        PageLayoutRules? layout = null)
+        PageLayoutRules layout)
     {
-        var message = layout is null ? ActiveContentMessage : LayoutMessage;
-
         // Every redaction is inside a unit, so a unit of the source maps to the view by the redactions before its end.
         var page = MarkdownPageParser.Parse(source);
         var newPage = MarkdownPageParser.Parse(newContent);
-        var analysis = layout is null ? null : AnalyzeLayout(page, layout);
+        var analysis = AnalyzeLayout(page, layout);
         var units = GetUnits(page, analysis);
-        var newUnits = GetUnits(newPage, layout is null ? null : AnalyzeLayout(newPage, layout));
+        var newUnits = GetUnits(newPage, AnalyzeLayout(newPage, layout));
         if (units.Count != newUnits.Count)
         {
-            throw new ArgumentException(message, parameterName);
+            throw new ArgumentException(LayoutMessage, parameterName);
         }
 
         // A unit of the new content takes the source text of the next unit of the view that it repeats, so units in the
-        // same order match one to one. Layout around the units can move them, and without the permission a moved unit
-        // fails the check of the result below.
+        // same order match one to one. A moved unit fails the check of the result below.
         var unmatched = new Dictionary<string, Queue<MarkdownSpan>>(StringComparer.Ordinal);
         foreach (var unit in units)
         {
@@ -339,7 +335,7 @@ internal static partial class MarkdownWriteRules
             var end = MapToView(unit.Span.End, redactions);
             if (start < 0 || end < start || end > redactedSource.Length)
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             var viewKey = unit.Identity + "\n" + unit.Kind + ":" + NormalizeLineEndings(redactedSource[start..end]);
@@ -357,7 +353,7 @@ internal static partial class MarkdownWriteRules
             if (!unmatched.TryGetValue(newUnits[index].Identity + "\n" + newUnits[index].Text, out var spans) ||
                 !spans.TryDequeue(out var span))
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             matchedSourceSpans[index] = span;
@@ -371,7 +367,7 @@ internal static partial class MarkdownWriteRules
             if (newSpan.Start < copied)
             {
                 // Units overlap only on a page that the parser does not read as usual.
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             var span = matchedSourceSpans[index];

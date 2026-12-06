@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
@@ -96,6 +97,48 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Assert
         Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
         Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorRunsReplaceContentThroughInvokeOperation_ThenItIsRefusedAndNothingIsWritten()
+    {
+        // Arrange
+        var (root, storage, services) = await CreateGraphAsync();
+        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Operator(root));
+
+        // Act
+        var result = await CallAsync(tools["invoke_operation"], new
+        {
+            path = NotesPath, method = "ReplaceContent", parameters = new { content = "# Rewritten" }
+        });
+
+        // Assert
+        Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+    }
+
+    [Theory]
+    [InlineData("/Storage/Docs/Readme.md", "Docs/Readme.md", true)]
+    [InlineData(NotesPath, "Notes.md", false)]
+    public async Task WhenACustomRoleAllowsEditOnlyBelowDocs_ThenOnlyPagesThereAreWritten(string path, string file, bool isAllowed)
+    {
+        // Arrange
+        var (root, _, services) = await CreateGraphAsync();
+        var docsEditor = new AuthorizationRole
+        {
+            Name = "docs-editor",
+            Includes = [BuiltInRoles.OperatorName],
+            Allow = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [AuthorizationActions.Edit] }]
+        };
+        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Create(docsEditor.Name, root, docsEditor));
+        var before = ReadFile(file);
+
+        // Act
+        var result = await CallAsync(tools["write_markdown"], new { path, content = "# Rewritten" });
+
+        // Assert
+        Assert.Equal(isAllowed, result.TryGetProperty("success", out _));
+        Assert.Equal(isAllowed ? "# Rewritten" : before, ReadFile(file));
     }
 
     [Theory]

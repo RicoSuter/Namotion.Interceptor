@@ -835,18 +835,20 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         Assert.Equal(PageWithActiveContent, ReadFile("Motors.md"));
     }
 
-    [Fact]
-    public async Task WhenReplacingTheContentSwapsTwoBlocks_ThenItIsRejected()
+    [Theory]
+    [InlineData(":: HomeBlaze.Samples.Motor Name=First\n::", ":: HomeBlaze.Samples.Motor Name=Second\n::")]
+    [InlineData(":: HomeBlaze.Samples.Motor#first\n::", ":: HomeBlaze.Samples.Motor#second\n::")]
+    public async Task WhenReplacingTheContentSwapsTwoUnnamedOrNamedDevices_ThenItIsRejected(string first, string second)
     {
         // Arrange
-        const string content = "# Motors\n\n:: HomeBlaze.Samples.Motor Name=First\n::\n\n:: HomeBlaze.Samples.Motor Name=Second\n::\n";
+        var content = $"# Motors\n\n{first}\n\n{second}\n";
         WriteFile("Motors.md", content);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Motors.md"]);
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(
-            "# Motors\n\n:: HomeBlaze.Samples.Motor Name=Second\n::\n\n:: HomeBlaze.Samples.Motor Name=First\n::\n", CancellationToken.None));
+            $"# Motors\n\n{second}\n\n{first}\n", CancellationToken.None));
         Assert.Equal(content, ReadFile("Motors.md"));
     }
 

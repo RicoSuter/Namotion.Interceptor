@@ -217,7 +217,8 @@ internal sealed class McpMethodInvoker
 
     // Rewriting a page also needs edit on its content. Moves into the operations once they can ask their caller.
     private bool IsPageRewriteRefused(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
-        subject.Subject is MarkdownFile && methodProperty.Name is "ReplaceContent" or "ReplaceText" &&
+        subject.Subject is MarkdownFile &&
+        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName &&
         (subject.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
          !_configuration.IsAllowed(content, AuthorizationActions.Edit.Name));
 

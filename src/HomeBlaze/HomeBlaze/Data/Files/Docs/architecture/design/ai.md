@@ -121,7 +121,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.
 - **Links and media**: a card's `Href` must be relative or use http, https or mailto. A card with an `Image` is no layout block, because a picture loads content from another site.
 - **Subject paths**, such as a `Widget`'s `Path` or the `Map` of a value widget or `Value` row, must lead to an existing subject when their block is new or changed, so a new map and its widget take two edits; on a new page the path must be absolute. An unchanged block may keep a path that leads nowhere.
-- **Every other block** stays exactly as `ReadRawContent` shows it.
+- **Every other block** stays exactly as `ReadRawContent` shows it and in the same order among the other blocks that are no layout blocks, also a block with a `#name`.
   - It and every block around it keep the key by which the page finds their subject: the `#name`, or type and position among the blocks of the content around it (slot blocks not counted), or slot and position among the unnamed blocks of that slot. No subject is created again or reconfigured.
   - Blocks inside a non-layout block never change.
   - A block of an uninstalled type or in error stays as shown, while the layout around it can change.
