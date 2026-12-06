@@ -95,13 +95,42 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
+    public async Task WhenAConfigurationMemberIsRoleScoped_ThenAFullAdministratorOutsideTheScopeCannotWriteIt()
+    {
+        // Arrange: kid has deny rules that the scope roles lack, so the full administrator holding it may not act through them
+        var kidRole = new AuthorizationRole
+        {
+            Name = "kid",
+            Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [PermissionAction.Write] }]
+        };
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [kidRole]);
+        var scoped = new PermissionsTestScopedDevice { ScopedMemberName = nameof(PermissionsTestScopedDevice.Host), ScopeRoles = [BuiltInRoles.OperatorName] };
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Scoped"] = scoped };
+        var host = scoped.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestScopedDevice.Host))!;
+        var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName, kidRole.Name], PrincipalKind.Person);
+        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
+        Assert.True(outsideAdministrator.IsFullAdministrator);
+        Assert.True(outsideAdministrator.CanAdminister(host));
+
+        // Act
+        var outsideAdministratorCanWrite = outsideAdministrator.CanWrite(host);
+        var administratorCanWrite = administrator.CanWrite(host);
+
+        // Assert
+        Assert.False(outsideAdministratorCanWrite);
+        Assert.True(administratorCanWrite);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvokedNorEdited()
     {
         // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running
+        // and the role allows editing
         var hidden = new AuthorizationRole
         {
             Name = "no-device",
             Includes = [BuiltInRoles.OperatorName],
+            Allow = [new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [AuthorizationActions.Edit] }],
             Deny = [new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(["no-device"], [hidden]);
@@ -111,6 +140,7 @@ public class PolicyUserPermissionsTests
         var policy = graph.AuthorizationService.GetPolicy(["no-device"], PrincipalKind.Person).Policy;
         Assert.True(policy.CanWrite(temperature));
         Assert.True(policy.IsAllowed(reset, AuthorizationActions.Execute));
+        Assert.True(policy.IsAllowed(temperature, AuthorizationActions.Edit));
 
         // Act & Assert
         Assert.False(graph.Permissions.IsVisible(device));
@@ -118,6 +148,7 @@ public class PolicyUserPermissionsTests
         Assert.False(graph.Permissions.CanWrite(temperature));
         Assert.False(graph.Permissions.CanWriteMetadata(device, null));
         Assert.False(graph.Permissions.CanInvoke(reset));
+        Assert.False(graph.Permissions.CanEdit(temperature));
         Assert.False(graph.Permissions.CanReadHistory(temperature));
     }
 

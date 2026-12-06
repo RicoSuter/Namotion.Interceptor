@@ -630,6 +630,37 @@ public class UserStoreTests
     }
 
     [Fact]
+    public async Task WhenTwoFullAdministratorsDemoteThemselvesAtOnce_ThenExactlyOneIsRefused()
+    {
+        // Arrange: each demotes their own account, so the later demotion is refused as the last one whichever runs first
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        var bossUserId = graph.UserStore.GetUserId("boss")!;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adminDemotion = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
+        });
+        var bossDemotion = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.AdministrationAs(bossUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
+        });
+
+        // Act
+        start.SetResult();
+        var results = await Task.WhenAll(adminDemotion, bossDemotion);
+
+        // Assert
+        Assert.Single(results, result => result.Succeeded);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, Assert.Single(results, result => !result.Succeeded).Error);
+        Assert.Single(
+            [graph.AdminUserId, bossUserId],
+            userId => graph.UserStore.GetRoles(userId).SequenceEqual([BuiltInRoles.EverythingName]));
+    }
+
+    [Fact]
     public async Task WhenTheOnlyOtherFullAdministratorIsLocked_ThenTheyDoNotCount()
     {
         // Arrange
