@@ -69,6 +69,11 @@ public class EditPermissionsTests
         var canEdit = permissions.CanEdit(subject, hasEditComponent);
 
         // Assert
+        if (editOperation == EditOperation.Allowed)
+        {
+            Assert.True(permissions.CanInvoke(GetMember(subject, "Save")));
+        }
+
         Assert.Equal(expected, canEdit);
     }
 
