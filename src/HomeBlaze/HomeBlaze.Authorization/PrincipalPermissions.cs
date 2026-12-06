@@ -2,25 +2,22 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using AuthorizationService = HomeBlaze.Authorization.AuthorizationService;
-using AuthorizationSubject = HomeBlaze.Authorization.Authorization;
 
-namespace HomeBlaze.Authentication.Blazor;
+namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// What a principal may see and do, decided with its compiled policy and the scope of administration: the single place of
-/// these rules for <see cref="PolicyUserPermissions"/> and for the permissions of a request outside a circuit, see
-/// <see cref="RequestUserPermissionsFactory"/>. Its policy and roles never change; the answers about subjects and members
-/// it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
+/// What a principal may see and do, decided with the policy of its roles and kind from one authorization snapshot: people,
+/// visitors, agents, the <c>/mcp</c> client and automations. Person-only rules (full administrator, user management, members
+/// of a role-scoped subject) apply to <see cref="PrincipalKind.Person"/>. Its answers never change; the answers about
+/// subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
 /// </summary>
-internal sealed class PermissionDecisions : IUserPermissions
+public sealed class PrincipalPermissions : IUserPermissions
 {
     // The property name of Authorization.AddUserAsync, which method properties register without the suffix.
     private const string AddUserMemberName = "AddUser";
@@ -28,10 +25,9 @@ internal sealed class PermissionDecisions : IUserPermissions
     // The render thread and the menu timer of a circuit.
     private const int MemoConcurrencyLevel = 2;
 
-    private readonly AuthorizationService? _authorizationService;
+    private readonly AuthorizationService _authorizationService;
 
-    // Null for DenyAll only.
-    private readonly PrincipalPolicy? _principal;
+    private readonly PrincipalPolicy _principal;
 
     private readonly AuthorizationPolicy _policy;
 
@@ -45,37 +41,40 @@ internal sealed class PermissionDecisions : IUserPermissions
     // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
     private ConditionalWeakTable<IReadOnlyCollection<string>, IReadOnlyList<string>>? _missingRolesWithDenyRules;
 
-    private PermissionDecisions(AuthorizationService? authorizationService, PrincipalPolicy? principal)
+    private PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
     {
         _authorizationService = authorizationService;
         _principal = principal;
-        _policy = principal?.Policy ?? AuthorizationPolicy.DenyAll;
-        _isPerson = principal?.Kind == PrincipalKind.Person;
+        _policy = principal.Policy;
+        _isPerson = principal.Kind == PrincipalKind.Person;
     }
 
-    /// <summary>Decisions that deny everything.</summary>
-    public static PermissionDecisions DenyAll { get; } = new(null, null);
+    /// <summary>The policy of the principal, see <see cref="PrincipalPolicy.Policy"/>.</summary>
+    public AuthorizationPolicy Policy => _policy;
+
+    /// <summary>Why the roles do not compile into a policy, or null, see <see cref="PrincipalPolicy.Error"/>.</summary>
+    public string? Error => _principal.Error;
 
     /// <summary>Whether the principal is a full administrator, see <see cref="PrincipalPolicy.IsFullAdministrator"/>.</summary>
-    public bool IsFullAdministrator => _principal?.IsFullAdministrator ?? false;
+    public bool IsFullAdministrator => _principal.IsFullAdministrator;
+
+    /// <summary>The roles of the principal with deny rules, see <see cref="PrincipalPolicy.RolesWithDenyRules"/>.</summary>
+    public IReadOnlySet<string> RolesWithDenyRules => _principal.RolesWithDenyRules;
 
     /// <summary>
-    /// Creates the decisions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from one
+    /// Creates the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from one
     /// <see cref="PrincipalPolicy"/>; they deny everything when the roles do not compile.
     /// </summary>
-    public static PermissionDecisions Create(
-        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind) =>
-        new(authorizationService, authorizationService.GetPrincipal(roles, kind));
+    public static PrincipalPermissions Create(
+        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationService);
 
-    /// <summary>
-    /// Creates the decisions of a principal from the inputs of its policy: those of
-    /// <see cref="Create(AuthorizationService, IReadOnlyCollection{string}, PrincipalKind)"/>, and
-    /// <see cref="DenyAll"/> for a person who must change their password.
-    /// </summary>
-    public static PermissionDecisions Create(
-        AuthorizationService authorizationService,
-        (IReadOnlyCollection<string> Roles, PrincipalKind Kind, bool MustChangePassword) inputs) =>
-        inputs.MustChangePassword ? DenyAll : Create(authorizationService, inputs.Roles, inputs.Kind);
+        return new(authorizationService, authorizationService.GetPrincipal(roles, kind));
+    }
+
+    /// <summary>Gets the role closure of <paramref name="roles"/>, see <see cref="PrincipalPolicy.GetRoleClosure"/>.</summary>
+    public IReadOnlySet<string> GetRoleClosure(IReadOnlyCollection<string> roles) => _principal.GetRoleClosure(roles);
 
     /// <summary>
     /// Gets the value of the member as the principal is shown it: the order in the metadata of a folder and its
@@ -87,11 +86,6 @@ internal sealed class PermissionDecisions : IUserPermissions
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles)
     {
         if (roles.Count == 0)
-        {
-            return false;
-        }
-
-        if (_principal is null)
         {
             return false;
         }
@@ -125,7 +119,7 @@ internal sealed class PermissionDecisions : IUserPermissions
     public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles)
     {
         // Only a principal with such roles needs the closure of the others, so that the usual answer allocates nothing.
-        if (_principal is not { RolesWithDenyRules.Count: > 0 } principal || roles.Count == 0)
+        if (_principal.RolesWithDenyRules.Count == 0 || roles.Count == 0)
         {
             return [];
         }
@@ -133,13 +127,13 @@ internal sealed class PermissionDecisions : IUserPermissions
         // Only an immutable set can be remembered by reference, such as the scope roles of an agent.
         if (roles is not ImmutableArray<string>)
         {
-            return RoleDelegation.GetMissingRolesWithDenyRules(principal.RolesWithDenyRules, principal.GetRoleClosure(roles));
+            return RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
         }
 
         var remembered = LazyInitializer.EnsureInitialized(ref _missingRolesWithDenyRules);
         if (!remembered.TryGetValue(roles, out var missing))
         {
-            missing = RoleDelegation.GetMissingRolesWithDenyRules(principal.RolesWithDenyRules, principal.GetRoleClosure(roles));
+            missing = RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
             remembered.AddOrUpdate(roles, missing);
         }
 
@@ -155,7 +149,7 @@ internal sealed class PermissionDecisions : IUserPermissions
     public bool CanRead(RegisteredSubjectProperty member) =>
         // The scope roles of a subject are a value, which the graph version does not follow, so they are not remembered.
         IsSharedWithPrincipal(member) &&
-        Remember(ref _readMemo, member, static (decisions, readMember) => decisions.DecideCanRead(readMember)) &&
+        Remember(ref _readMemo, member, static (permissions, readMember) => permissions.DecideCanRead(readMember)) &&
         IsVisible(member.Parent);
 
     private bool DecideCanRead(RegisteredSubjectProperty member) => _policy.CanRead(member) || IsAdministeredUserMember(member);
@@ -190,19 +184,14 @@ internal sealed class PermissionDecisions : IUserPermissions
     /// </summary>
     /// <remarks>Remembered per subject until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
     public bool IsVisible(RegisteredSubject subject) =>
-        Remember(ref _visibleMemo, subject, static (decisions, visibleSubject) => decisions.DecideIsVisible(visibleSubject));
+        Remember(ref _visibleMemo, subject, static (permissions, visibleSubject) => permissions.DecideIsVisible(visibleSubject));
 
     private bool DecideIsVisible(RegisteredSubject subject) => _policy.IsVisible(subject) || IsVisibleAdministeredUser(subject);
 
     // Answers from the memo of the current graph version, deciding and remembering on a miss.
-    private bool Remember<TKey>(ref DecisionMemo<TKey>? memoField, TKey key, Func<PermissionDecisions, TKey, bool> decide)
+    private bool Remember<TKey>(ref DecisionMemo<TKey>? memoField, TKey key, Func<PrincipalPermissions, TKey, bool> decide)
         where TKey : class
     {
-        if (_authorizationService is null)
-        {
-            return decide(this, key);
-        }
-
         // Read before the graph, so that an answer decided while the graph changes is kept for the older version only.
         var graphVersion = _authorizationService.GraphVersion;
         var memo = Volatile.Read(ref memoField);
@@ -294,7 +283,7 @@ internal sealed class PermissionDecisions : IUserPermissions
 
     private static bool IsUserManagementMember(RegisteredSubjectProperty member) =>
         member.Subject is User ||
-        (member.Subject is AuthorizationSubject && member.Name is nameof(AuthorizationSubject.Users) or AddUserMemberName);
+        (member.Subject is Authorization && member.Name is nameof(Authorization.Users) or AddUserMemberName);
 
     // Only a property of the type that methods are registered with is read, so that the getter of another property,
     // which may be expensive or throw, is never called.

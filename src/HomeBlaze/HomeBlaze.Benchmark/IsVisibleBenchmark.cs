@@ -39,7 +39,7 @@ public class IsVisibleBenchmark
 
     private AuthorizationService _authorizationService;
     private IReadOnlyCollection<string> _roles;
-    private PermissionDecisions _decisions;
+    private PrincipalPermissions _decisions;
     private RegisteredSubject[] _subjects;
     private ShowFolder _root;
     private SubjectPathResolver _resolver;
@@ -86,7 +86,7 @@ public class IsVisibleBenchmark
         ]);
 
         _roles = Role == "Everything" ? [BuiltInRoles.EverythingName] : [ScopedRoleName];
-        _decisions = PermissionDecisions.Create(_authorizationService, _roles, PrincipalKind.Person);
+        _decisions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person);
         if (_authorizationService.GetPolicy(_roles, PrincipalKind.Person).Error is { } error)
         {
             throw new InvalidOperationException(error);
@@ -124,7 +124,7 @@ public class IsVisibleBenchmark
     /// </summary>
     [Benchmark]
     public int IsVisibleEverySubjectWithNewDecisions() =>
-        CountVisible(PermissionDecisions.Create(_authorizationService, _roles, PrincipalKind.Person));
+        CountVisible(PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person));
 
     /// <summary>
     /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of
@@ -133,7 +133,7 @@ public class IsVisibleBenchmark
     [Benchmark]
     public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _decisions);
 
-    private int CountVisible(PermissionDecisions decisions)
+    private int CountVisible(PrincipalPermissions decisions)
     {
         var visible = 0;
         foreach (var subject in _subjects)

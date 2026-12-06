@@ -43,12 +43,12 @@ internal sealed partial class RequestUserPermissionsFactory : IRequestUserPermis
         try
         {
             var inputs = UserIdentity.From(user, _userIdClaimType).GetPolicyInputs(_userStore);
-            return PermissionDecisions.Create(_authorizationService, inputs);
+            return PersonPermissions.Create(_authorizationService, inputs);
         }
         catch (Exception exception)
         {
             LogComputeFailed(_logger, exception);
-            return PermissionDecisions.DenyAll;
+            return FixedPermissions.DenyAll;
         }
     }
 

@@ -272,14 +272,29 @@ public class PolicyUserPermissionsTests
 
         // Act
         var policy = graph.AuthorizationService.GetPolicy([BuiltInRoles.EverythingName]).Policy;
-        var decisions = PermissionDecisions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
 
         // Assert
         Assert.False(policy.CanRead(userName));
         Assert.False(policy.IsVisible(admin));
-        Assert.False(decisions.CanRead(userName));
-        Assert.False(decisions.CanReadHistory(userName));
-        Assert.False(decisions.IsVisible(admin));
+        Assert.False(permissions.CanRead(userName));
+        Assert.False(permissions.CanReadHistory(userName));
+        Assert.False(permissions.IsVisible(admin));
+    }
+
+    [Fact]
+    public async Task WhenANonHumanPrincipalHoldsEverything_ThenItCannotAdministerUsers()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        var user = await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
+
+        // Act
+        var canAdminister = permissions.CanAdminister(user.TryGetRegisteredSubject()!.TryGetProperty(nameof(User.Roles))!);
+
+        // Assert
+        Assert.False(canAdminister);
     }
 
     [Fact]

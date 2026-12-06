@@ -23,7 +23,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     private readonly Lock _computeLock = new();
 
     // Replaced as a whole under _computeLock, so that a computation from older inputs never overwrites a newer one.
-    private volatile PermissionDecisions _decisions = PermissionDecisions.DenyAll;
+    private volatile IUserPermissions _decisions = FixedPermissions.DenyAll;
 
     public PolicyUserPermissions(AuthorizationService authorizationService, CurrentUser currentUser, ILogger<PolicyUserPermissions> logger)
     {
@@ -111,12 +111,12 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
         {
             try
             {
-                _decisions = PermissionDecisions.Create(_authorizationService, _currentUser.GetPolicyInputs());
+                _decisions = PersonPermissions.Create(_authorizationService, _currentUser.GetPolicyInputs());
             }
             catch (Exception exception)
             {
                 LogComputeFailed(_logger, exception);
-                _decisions = PermissionDecisions.DenyAll;
+                _decisions = FixedPermissions.DenyAll;
             }
         }
     }
