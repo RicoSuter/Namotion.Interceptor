@@ -191,7 +191,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 
 ### Previewing a Role
 
-The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules). It shows what the roles allow; the agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing.
+The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules). The agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing.
 
 1. Click the tab "Preview".
 2. Type the path of a subject into the field "Subject", such as `/Devices/Bedroom/CeilingLight`, or click the search button next to it, named "Browse Subject" for screen readers, pick the subject in "Select Path" and click "OK".
