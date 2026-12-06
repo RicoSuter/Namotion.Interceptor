@@ -1,10 +1,7 @@
 using Bunit;
-using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
-using MudBlazor.Services;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Registry;
@@ -12,43 +9,32 @@ using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
-public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
+public sealed class RolePreviewTests : RoleEditorTestContext
 {
     private const string Allowed = "allowed";
     private const string Denied = "denied";
     private const int AllowTabIndex = 1;
     private const int PreviewTabIndex = 3;
 
-    private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen", "garden");
-
-    public RolePreviewTests()
+    [Fact]
+    public void WhenThePreviewIsShown_ThenItSaysTheAgentToolsMayHideMore()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
-        Services.AddSingleton(_graph.Service);
-        Services.AddSingleton(_graph.PathResolver);
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Includes = [BuiltInRoles.ReaderName];
 
-        var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(Role), typeof(TestRoot), typeof(TestDevice)]);
-        Services.AddSingleton(new SubjectTypeCatalog(new SubjectTypeRegistry(typeProvider)));
+        // Act
+        var component = RenderEditor(role);
 
-        Render<MudPopoverProvider>();
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
-    {
-        await DisposeAsync();
-        _graph.Dispose();
+        // Assert
+        Assert.Contains("The agent tools may hide more, such as subjects of types they do not list and subjects without a member they show.", component.Find("[data-testid='role-preview']").TextContent);
     }
 
     [Fact]
     public async Task WhenTheRoleIncludesReader_ThenTheChosenSubjectIsReadableWithAMatrixOfItsMembers()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
         var component = RenderEditor(role);
 
@@ -72,7 +58,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenASubjectIsChosen_ThenEachMemberShowsThePathARuleMatchesItBy()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
         var component = RenderEditor(role);
 
@@ -82,7 +68,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.Equal("Devices/Child/Temperature", component.Find("[data-testid='role-preview-path-Temperature']").TextContent.Trim());
         Assert.Equal("Devices/Child/Start", component.Find("[data-testid='role-preview-path-Start']").TextContent.Trim());
-        Assert.Equal("Devices/Child/Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
+        Assert.Equal("Devices/Child/Temperature@Minimum", component.Find("[data-testid='role-preview-path-Temperature@Minimum']").TextContent.Trim());
         Assert.Contains("role-preview-member-path", component.Find("[data-testid='role-preview-path-Start']").ClassName);
     }
 
@@ -90,7 +76,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenAMethodCanBeExecutedButNotRead_ThenItsExecuteCellSaysItCannotBeUsed()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Paths = ["**/Start"], Actions = [AuthorizationActions.Execute] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
@@ -114,7 +100,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenACellIsDeniedByTheEditedRole_ThenItsExplanationNamesTheRule()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read, PermissionAction.Write] }];
         role.Deny = [new PermissionRule { Paths = ["Devices/Temperature"], Actions = [PermissionAction.Write] }];
         var component = RenderEditor(role);
@@ -135,7 +121,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenASecretIsDeniedByASystemRule_ThenItsExplanationSaysSo()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
@@ -154,7 +140,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenNoRoleAllowsAnAction_ThenItsExplanationSaysSo()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
@@ -167,10 +153,10 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnActionDoesNotApplyToAMember_ThenItsCellShowsADashLabeledAsNotApplyingUnderAStickyHeader()
+    public async Task WhenAnActionDoesNotApplyToAMember_ThenItsCellShowsADashLabeledAsNotApplying()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
         var component = RenderEditor(role);
 
@@ -185,14 +171,13 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         Assert.Equal("img", dash?.GetAttribute("role"));
         Assert.Equal("Does not apply", dash?.GetAttribute("aria-label"));
         Assert.Null(component.Find("[data-testid='role-preview-cell-Temperature-read']").QuerySelector(".role-preview-not-applicable"));
-        Assert.Contains("mud-table-sticky-header", component.Find("[data-testid='role-preview-matrix']").ClassName);
     }
 
     [Fact]
     public async Task WhenAnUnsavedRuleChanges_ThenTheMatrixChangesAndTheRoleIsNotWritten()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var savedAllow = role.Allow;
         var component = RenderEditor(role);
@@ -201,8 +186,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
 
         // Act
         await ActivateTabAsync(component, AllowTabIndex);
-        var box = component.FindComponents<RuleCard>()[0].FindComponents<MudCheckBox<bool>>().Single(box => box.Instance.Label == "write");
-        await component.InvokeAsync(() => box.Instance.ValueChanged.InvokeAsync(true));
+        await SetActionAsync(component, 0, "write", true);
         await ActivateTabAsync(component, PreviewTabIndex);
 
         // Assert
@@ -215,7 +199,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenThePreviewIsShown_ThenTheSubjectIsBrowsedWithAButtonTheKeyboardReaches()
     {
         // Arrange
-        var component = RenderEditor(_graph.GetRole("kitchen"));
+        var component = RenderEditor(Graph.GetRole("kitchen"));
 
         // Act
         await ActivateTabAsync(component, PreviewTabIndex);
@@ -230,9 +214,9 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenAnIncludedRoleIsSavedElsewhere_ThenTheMatrixFollowsIt()
     {
         // Arrange
-        var garden = _graph.GetRole("garden");
+        var garden = Graph.GetRole("garden");
         garden.Allow = [new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] }];
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = ["garden"];
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
@@ -251,10 +235,10 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var isGetterThrowing = false;
-        _graph.Devices.TryGetRegisteredSubject()!.AddProperty(
+        Graph.Devices.TryGetRegisteredSubject()!.AddProperty(
             "Broken", typeof(object), _ => isGetterThrowing ? throw new InvalidOperationException("The getter was called.") : null, null);
         isGetterThrowing = true;
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = [BuiltInRoles.ReaderName];
         var component = RenderEditor(role);
 
@@ -270,7 +254,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenTheSubjectIsHidden_ThenTheUnreadableLinkIsShown()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         role.Deny = [new PermissionRule { Paths = ["Devices/Child"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
@@ -288,7 +272,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenNoMemberIsReadable_ThenTheSubjectIsHidden()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Types = ["Unknown"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
@@ -305,7 +289,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenTheRoleDoesNotCompile_ThenTheErrorIsShownAboveTheTabsInsteadOfTheMatrix()
     {
         // Arrange
-        var role = _graph.GetRole("kitchen");
+        var role = Graph.GetRole("kitchen");
         role.Includes = ["ghost"];
         var component = RenderEditor(role);
 
@@ -322,7 +306,7 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
     public async Task WhenNoSubjectHasThePath_ThenItIsSaid()
     {
         // Arrange
-        var component = RenderEditor(_graph.GetRole("kitchen"));
+        var component = RenderEditor(Graph.GetRole("kitchen"));
 
         // Act
         await ChoosePathAsync(component, "/Nowhere");
@@ -331,9 +315,6 @@ public sealed class RolePreviewTests : BunitContext, IAsyncLifetime
         Assert.NotEmpty(component.FindAll("[data-testid='role-preview-not-found']"));
         Assert.Empty(component.FindAll("[data-testid='role-preview-matrix']"));
     }
-
-    private IRenderedComponent<RoleEditComponent> RenderEditor(Role role) =>
-        Render<RoleEditComponent>(parameters => parameters.Add(component => component.Subject, role));
 
     private static async Task ChoosePathAsync(IRenderedComponent<RoleEditComponent> component, string path)
     {

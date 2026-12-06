@@ -24,7 +24,8 @@ internal sealed class RoleCompiler
     public RoleCompiler(ImmutableArray<AuthorizationRole> roles, PathProviderBase pathProvider, IInterceptorSubject root)
     {
         _definition = new Lazy<AuthorizationDefinition>(() =>
-            AuthorizationDefinition.Create(roles, SystemRules.Rules, AuthorizationActions.All, pathProvider, root, TagProvider));
+            AuthorizationDefinition.Create(roles, SystemRules.Rules, AuthorizationActions.All, pathProvider, root, TagProvider,
+                knownTags: MemberTags.All));
     }
 
     /// <summary>Compiles the policy of a principal holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>

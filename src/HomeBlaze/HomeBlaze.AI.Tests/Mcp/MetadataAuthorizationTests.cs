@@ -4,7 +4,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Authorization;
-using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -12,8 +11,6 @@ using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Mcp;
@@ -76,26 +73,6 @@ public class MetadataAuthorizationTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(PropertyName)]
-    public void WhenMetadataExists_ThenTheProvidersGiveItTheDescribedTagsAndSegment(string? propertyName)
-    {
-        // Arrange
-        var (subject, _) = CreateThing();
-        AddMetadata(subject);
-        var member = GetMember(subject, propertyName);
-
-        // Act
-        var tags = new HomeBlazeMemberTagProvider().GetTags(member);
-        var isNamed = McpAuthorization.PathProvider.TryGetPropertySegment(member, out var segment);
-
-        // Assert
-        Assert.Equal(propertyName is null ? [MemberTags.Metadata] : [MemberTags.Attribute, MemberTags.Metadata], tags.AsEnumerable());
-        Assert.True(isNamed);
-        Assert.Equal(MetadataValues.GetMemberName(propertyName), segment);
-    }
-
-    [Theory]
     [InlineData("Missing")]
     [InlineData(KnownAttributes.Metadata)]
     [InlineData(PropertyMetadataName)]
@@ -121,7 +98,7 @@ public class MetadataAuthorizationTests
     {
         // Arrange
         var thing = new TestThing();
-        var root = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        var root = new AgentTestRoot(AgentTestContext.CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
@@ -216,18 +193,9 @@ public class MetadataAuthorizationTests
     private static (RegisteredSubject Thing, AgentTestRoot Root) CreateThing()
     {
         var thing = new TestThing { Name = "Pump" };
-        var root = new AgentTestRoot(CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
+        var root = new AgentTestRoot(AgentTestContext.CreateContext()) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
         return (thing.TryGetRegisteredSubject()!, root);
     }
-
-    private static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
 
     private sealed class MembersOnlyAccessPolicy : IMcpAccessPolicy
     {

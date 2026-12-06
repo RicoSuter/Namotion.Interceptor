@@ -1,7 +1,6 @@
 @* A list of texts shown as chips, with a field that adds the typed text on Enter, with its Add button or when it loses
-   focus, or a picked suggestion. Typed text is split at commas into several values, see SplitsAtCommas. Text that is typed
-   and invalid stays in the field with its error, see HasInvalidText. A picked text goes into the field to be edited before
-   it is added. Backspace in the empty field removes the last chip. *@
+   focus, or a picked suggestion. Text that is typed and invalid stays in the field with its error, see HasInvalidText. A picked
+   text goes into the field to be edited before it is added. Backspace in the empty field removes the last chip. *@
 @implements IHandleEvent
 
 <div data-testid="@TestId">
@@ -51,30 +50,9 @@
         {
             var position = index;
             var value = Values[position];
-            if (GetValueError(Values, position, Validator, Comparer, SplitsAtCommas) is { } error)
-            {
-                <MudTooltip Text="@error">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
-            }
-            else if (Warning?.Invoke(value) is { } warning)
-            {
-                <MudTooltip Text="@warning">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Icon="@Icons.Material.Filled.WarningAmber"
-                             Class="ma-0" data-testid="@($"{TestId}-chip")">
-                        @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                    </MudChip>
-                </MudTooltip>
-            }
-            else
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" data-testid="@($"{TestId}-chip")">
-                    @value<ChipRemoveButton Value="@value" OnRemove="@(() => RemoveChipAsync(position))" />
-                </MudChip>
-            }
+            var error = GetValueError(Values, position, Validator);
+            <StatusChip Text="@value" Error="@error" Warning="@(error is null ? Warning?.Invoke(value) : null)"
+                        TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
         }
     </MudStack>
 </div>
@@ -135,17 +113,6 @@
     public Func<string, string?>? Warning { get; set; }
 
     /// <summary>
-    /// Whether typed text is split at commas into several values, and a value with a comma is invalid; true by default.
-    /// When false, the whole text is one value.
-    /// </summary>
-    [Parameter]
-    public bool SplitsAtCommas { get; set; } = true;
-
-    /// <summary>Compares the texts to find one that is added already.</summary>
-    [Parameter]
-    public StringComparer Comparer { get; set; } = StringComparer.Ordinal;
-
-    /// <summary>
     /// Picks a text, such as from a dialog, or returns null; shown as a button in a plain text field. The text replaces
     /// the text in the field, to be edited and added from there.
     /// </summary>
@@ -166,25 +133,19 @@
     internal bool HasInvalidText => _error is not null;
 
     /// <summary>
-    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared with
-    /// <paramref name="comparer"/>, it holds a comma while <paramref name="splitsAtCommas"/>, it has leading or trailing
-    /// whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
+    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared ordinally, it
+    /// has leading or trailing whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
     /// </summary>
-    internal static string? GetValueError(
-        IReadOnlyList<string> values, int index, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
+    private static string? GetValueError(
+        IReadOnlyList<string> values, int index, Func<string, string?>? validator)
     {
         var value = values[index];
         for (var other = 0; other < index; other++)
         {
-            if (comparer.Equals(values[other], value))
+            if (string.Equals(values[other], value, StringComparison.Ordinal))
             {
                 return "Listed twice.";
             }
-        }
-
-        if (splitsAtCommas && value.Contains(','))
-        {
-            return "Contains a comma, which separates values; remove it and add each part on its own.";
         }
 
         if (value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1])))
@@ -199,11 +160,11 @@
     /// Gets whether no value is invalid, see <see cref="GetValueError"/>.
     /// </summary>
     internal static bool AreValid(
-        IReadOnlyList<string> values, Func<string, string?>? validator, StringComparer comparer, bool splitsAtCommas)
+        IReadOnlyList<string> values, Func<string, string?>? validator)
     {
         for (var index = 0; index < values.Count; index++)
         {
-            if (GetValueError(values, index, validator, comparer, splitsAtCommas) is not null)
+            if (GetValueError(values, index, validator) is not null)
             {
                 return false;
             }
@@ -304,20 +265,19 @@
         }
     }
 
-    // Returns whether the text was taken, added now or before; a text with an invalid part stays in the field with the
-    // error of that part, and none of its parts is added.
+    // Returns whether the text was taken, added now or before; an invalid text stays in the field with its error.
     private async Task<bool> AddAsync(string? text)
     {
-        var parts = SplitText(text);
-        if (parts.Length == 0)
+        if (string.IsNullOrWhiteSpace(text))
         {
             return false;
         }
 
-        _error = GetTextError(parts);
+        var value = text.Trim();
+        _error = Validator?.Invoke(value);
         if (_error is not null)
         {
-            _text = text!.Trim();
+            _text = value;
             _warning = null;
             await ReportInvalidTextAsync();
             return false;
@@ -326,15 +286,9 @@
         _text = null;
         _warning = null;
         await ReportInvalidTextAsync();
-        var values = Values.ToList();
-        foreach (var part in parts.Where(part => !values.Contains(part, Comparer)))
+        if (!Values.Contains(value))
         {
-            values.Add(part);
-        }
-
-        if (values.Count > Values.Count)
-        {
-            await ValuesChanged.InvokeAsync(values);
+            await ValuesChanged.InvokeAsync([.. Values, value]);
         }
 
         return true;
@@ -343,40 +297,11 @@
     private void SetText(string? text)
     {
         _text = text;
-        var parts = SplitText(text);
-        _error = GetTextError(parts);
+        var value = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        _error = value is null ? null : Validator?.Invoke(value);
 
         // A field with suggestions offers the values while typing, so that text not completed yet warns of nothing.
-        _warning = _error is null && Suggestions is null && Warning is { } warning
-            ? parts.Select(warning).FirstOrDefault(partWarning => partWarning is not null)
-            : null;
-    }
-
-    // The parts between commas, or the whole text unless SplitsAtCommas; trimmed, without empty ones.
-    private string[] SplitText(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return [];
-        }
-
-        return SplitsAtCommas ? text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [text.Trim()];
-    }
-
-    private string? GetTextError(string[] parts)
-    {
-        if (Validator is { } validator)
-        {
-            foreach (var part in parts)
-            {
-                if (validator(part) is { } error)
-                {
-                    return error;
-                }
-            }
-        }
-
-        return null;
+        _warning = value is not null && _error is null && Suggestions is null ? Warning?.Invoke(value) : null;
     }
 
     private Task RemoveAtAsync(int index) => ValuesChanged.InvokeAsync([.. Values.Take(index), .. Values.Skip(index + 1)]);
@@ -497,7 +422,7 @@
     // The suggestions that contain the text and are not added yet, after the text itself unless it is one of them.
     private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
     {
-        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion, Comparer));
+        var suggestions = (Suggestions ?? []).Where(suggestion => !Values.Contains(suggestion));
         if (string.IsNullOrWhiteSpace(text))
         {
             return Task.FromResult(suggestions);
@@ -505,6 +430,6 @@
 
         var typed = text.Trim();
         var matches = suggestions.Where(suggestion => suggestion.Contains(typed, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(Suggestions?.Contains(typed, Comparer) == true ? matches : matches.Prepend(typed));
+        return Task.FromResult(Suggestions?.Contains(typed) == true ? matches : matches.Prepend(typed));
     }
 }

@@ -7,7 +7,6 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
@@ -39,7 +38,7 @@ public sealed class RoleOperationsTests : IDisposable
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             _context,
             new SubjectPathResolver(_context, () => null));
-        _service = new AuthorizationService(_context, new DefaultPathProvider('/'), () => _writer);
+        _service = new AuthorizationService(_context, () => _writer);
         _authorization = new Authorization
         {
             Roles = new Dictionary<string, Role>(StringComparer.Ordinal)
@@ -476,6 +475,20 @@ public sealed class RoleOperationsTests : IDisposable
         var exception = Assert.Throws<InvalidOperationException>(
             () => _authorization.EditRole(_authorization.Roles["kitchen"], include is null ? [] : [include], allow, [], _service));
         Assert.Contains(expectedError, exception.Message);
+        Assert.Same(previousRoles, _authorization.Roles);
+    }
+
+    [Fact]
+    public void WhenAnEditDeniesAnUnknownTag_ThenItIsRefusedWithTheErrorAndChangesNothing()
+    {
+        // Arrange
+        var previousRoles = _authorization.Roles;
+        var deny = new PermissionRule { Tags = ["operations"], Actions = [AuthorizationActions.Execute] };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => _authorization.EditRole(_authorization.Roles["kitchen"], [BuiltInRoles.OperatorName], [], [deny], _service));
+        Assert.Contains("Tag 'operations' of role 'kitchen' is unknown", exception.Message);
         Assert.Same(previousRoles, _authorization.Roles);
     }
 

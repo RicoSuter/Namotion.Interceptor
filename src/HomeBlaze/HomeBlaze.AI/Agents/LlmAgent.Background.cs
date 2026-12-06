@@ -3,8 +3,8 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Mcp;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Change;
 
 namespace HomeBlaze.AI.Agents;
@@ -64,12 +64,14 @@ public partial class LlmAgent
 
     private void RequestRunOnWatchedChange(ReadOnlySpan<SubjectPropertyChange> changes, ISubjectPathResolver resolver, string[] watchPaths)
     {
-        AuthorizationPolicy? policy = null;
+        Func<RegisteredSubjectProperty, bool>? canRead = null;
         foreach (var change in changes)
         {
+            // A change the tools do not show starts no run, so that the timing of runs does not tell when a hidden value changes.
             var subjectPath = resolver.GetPath(change.Property.Subject, PathStyle.Canonical);
             if (subjectPath is not null && AgentWatchPaths.Matches(subjectPath, change.Property.Name, watchPaths) &&
-                IsReadable(change.Property, policy ??= _services.AuthorizationService.GetPolicy(Roles).Policy))
+                change.Property.TryGetRegisteredProperty() is { } member &&
+                (canRead ??= _services.ToolSource.CreateReadCheck(McpAuthorization.GetAccessPolicy(_services.AuthorizationService, Roles)))(member))
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
@@ -85,10 +87,6 @@ public partial class LlmAgent
             }
         }
     }
-
-    // A change the roles hide starts no run, so that the timing of runs does not tell when a hidden value changes.
-    private static bool IsReadable(PropertyReference property, AuthorizationPolicy policy)
-        => property.TryGetRegisteredProperty() is { } member && policy.CanRead(member) && policy.IsVisible(member.Parent);
 
     /// <summary>
     /// Whether a change request could start a run: the agent runs and no run is pending, since a request would

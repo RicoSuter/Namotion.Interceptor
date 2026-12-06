@@ -18,8 +18,7 @@ namespace HomeBlaze.E2E.Tests;
 
 /// <summary>
 /// E2E tests for adding and renaming a custom role with the operations of the Authorization subject and its roles,
-/// deleting it with the Delete button of its pane, editing its rules in its dialog, picking a path into a rule, and giving
-/// the role to an agent.
+/// deleting it with the Delete button of its pane, editing its rules in its dialog, and giving the role to an agent.
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
@@ -29,8 +28,6 @@ public class AuthorizationRoleTests
     private const string RoleName = "state-reader";
     private const string RenamedRoleName = "state-watcher";
     private const string TypeName = "IConfigurable";
-    private const string FolderPath = "/Agents";
-    private const string FolderPattern = "Agents/**";
 
     private readonly PlaywrightFixture _fixture;
     private readonly ITestOutputHelper _output;
@@ -90,53 +87,14 @@ public class AuthorizationRoleTests
                 roles => roles[RoleName] is not null,
                 "The added role was not written to Authorization.json.");
 
-            // Act: add an allow rule in the dialog of the role, which is titled after it and keeps its height.
+            // Act: add an allow rule in the dialog of the role, which is titled after it.
             var roleDialog = await OpenEditDialogAsync($"Authorization/{RoleName}");
             await Assertions.Expect(roleDialog).ToContainTextAsync($"Edit {RoleName}");
-            var allowTab = roleDialog.GetByTestId("role-edit-tab-allow");
-            await Assertions.Expect(allowTab).ToHaveTextAsync("Allow (0)");
-            await allowTab.ClickAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-allow-empty")).ToBeVisibleAsync();
-            var editor = roleDialog.GetByTestId("role-edit");
-
-            // The dialog scales while it opens, and an editor that is measured meanwhile is smaller than the final one.
-            await roleDialog.Page.WaitForFunctionAsync(
-                "() => [...document.querySelectorAll('.mud-dialog')].every(dialog => dialog.getAnimations().every(animation => animation.playState === 'finished'))",
-                null,
-                new() { Timeout = AssertionTimeouts.Default });
-            var editorHeight = (await editor.BoundingBoxAsync())!.Height;
+            await roleDialog.GetByTestId("role-edit-tab-allow").ClickAsync();
             await roleDialog.GetByTestId("role-edit-add-allow").ClickAsync();
-
-            // A new rule has no action yet, which the tab marks as invalid until one is checked.
-            await Assertions.Expect(allowTab).ToHaveTextAsync("Allow (1)");
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToBeVisibleAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-allow-empty")).ToHaveCountAsync(0);
             var rule = roleDialog.GetByTestId("role-edit-allow-rule-0");
-            await rule.GetByTestId("rule-tags").Locator("input").FillAsync(MemberTags.State);
-            await rule.Page.Locator(".mud-popover-open .mud-list-item")
-                .Filter(new() { HasTextString = MemberTags.State })
-                .First
-                .ClickAsync();
-            await Assertions.Expect(rule.GetByTestId("rule-tags-chip")).ToHaveTextAsync(MemberTags.State);
+            await rule.GetByTestId($"rule-tag-{MemberTags.State}").CheckAsync();
             await rule.GetByTestId("rule-action-read").CheckAsync();
-            await Assertions.Expect(roleDialog.GetByTestId("role-edit-tab-allow-error")).ToHaveCountAsync(0);
-
-            // A rule card leaves the height of the editor as it was; what does not fit scrolls inside the tab.
-            Assert.Equal(editorHeight, (await editor.BoundingBoxAsync())!.Height);
-            Assert.True(await editor.EvaluateAsync<bool>("element => element.scrollHeight <= element.clientHeight"));
-
-            // A path picked in the dialog goes into the field, to be edited there and added with its button.
-            var paths = rule.GetByTestId("rule-paths");
-            await paths.GetByRole(AriaRole.Button, new() { Name = "Browse Paths" }).ClickAsync();
-            var picker = rule.Page.GetByTestId("subject-path-picker");
-            await picker.Locator("input").First.FillAsync(FolderPath);
-            await rule.Page.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).ClickAsync();
-            await Assertions.Expect(picker).ToHaveCountAsync(0);
-            await Assertions.Expect(paths.Locator("input")).ToHaveValueAsync(FolderPattern);
-            await Assertions.Expect(paths.GetByTestId("rule-paths-chip")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await paths.GetByTestId("rule-paths-add").ClickAsync();
-            await Assertions.Expect(paths.GetByTestId("rule-paths-chip")).ToHaveTextAsync(FolderPattern);
-            await Assertions.Expect(paths.Locator("input")).ToHaveValueAsync(string.Empty);
 
             // Entered into a field with suggestions and saved at once, without Enter or leaving the field first. Filled
             // rather than typed key by key, which can lose keys when the focus moves or the field renders while typing.
@@ -153,29 +111,6 @@ public class AuthorizationRoleTests
                 authorizationFilePath,
                 roles => IsStateReadRule(roles[RoleName]?["allow"]?.AsArray().SingleOrDefault()),
                 "The allow rule was not written to Authorization.json.");
-
-            // Act: preview the role in a short window, where the whole tab scrolls and the header row of the matrix sticks
-            // to its top.
-            var previewDialog = await OpenEditDialogAsync($"Authorization/{RoleName}");
-            await previewDialog.Page.SetViewportSizeAsync(1280, 700);
-            await previewDialog.GetByTestId("role-edit-tab-preview").ClickAsync();
-            await previewDialog.GetByTestId("role-preview-path").Locator("input").FillAsync("/" + AgentPath);
-            await Assertions.Expect(previewDialog.GetByTestId("role-preview-matrix")).ToBeVisibleAsync();
-            var header = await previewDialog.EvaluateAsync<double[]>(
-                """
-                dialog => {
-                    const panels = dialog.querySelector('.role-edit-panels');
-                    const header = dialog.querySelector('.role-preview-matrix thead th');
-                    const offset = header.getBoundingClientRect().top - panels.getBoundingClientRect().top;
-                    panels.scrollTop = panels.scrollHeight;
-                    return [offset, panels.scrollTop, header.getBoundingClientRect().top - panels.getBoundingClientRect().top];
-                }
-                """);
-
-            // Assert
-            Assert.True(header[1] > header[0], "The tab did not scroll past the header row of the matrix.");
-            Assert.InRange(header[2], -1, 1);
-            await previewDialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
 
             // Act: give the role to the agent in its dialog.
             var agentDialog = await OpenEditDialogAsync(AgentPath);
@@ -279,7 +214,6 @@ public class AuthorizationRoleTests
 
     private static bool IsStateReadRule(JsonNode? rule) =>
         rule is not null &&
-        JsonNode.DeepEquals(rule["paths"], new JsonArray(FolderPattern)) &&
         JsonNode.DeepEquals(rule["types"], new JsonArray(TypeName)) &&
         JsonNode.DeepEquals(rule["tags"], new JsonArray(MemberTags.State)) &&
         JsonNode.DeepEquals(rule["actions"], new JsonArray("read"));

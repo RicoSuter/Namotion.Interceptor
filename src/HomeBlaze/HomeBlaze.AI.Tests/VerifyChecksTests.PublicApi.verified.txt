@@ -296,6 +296,7 @@ namespace HomeBlaze.AI.Agents
     }
     public interface IAgentToolSource
     {
+        System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool> CreateReadCheck(Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
         System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
     }
     public interface ILlmProvider
@@ -311,7 +312,7 @@ namespace HomeBlaze.AI.Agents
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compa" +
         "tible endpoint or the Claude CLI.")]
-    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Authorization.IPrincipal, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string AnsweringStatusMessage = "Answering";
         public const string BackgroundRunStatusMessage = "Running";
@@ -435,17 +436,6 @@ namespace HomeBlaze.AI.Mcp
     public static class McpToolProviderServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazeMcpToolProvider(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Func<HomeBlaze.AI.McpToolProviderContext, Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider> create) { }
-    }
-    public class RulePathProvider : HomeBlaze.AI.Mcp.StateAttributePathProvider
-    {
-        public RulePathProvider() { }
-        public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
-    }
-    public class StateAttributePathProvider : Namotion.Interceptor.Registry.Paths.PathProviderBase
-    {
-        public StateAttributePathProvider() { }
-        public override char PathSeparator { get; }
-        public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
 }
 namespace HomeBlaze.AI

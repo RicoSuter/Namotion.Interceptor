@@ -40,25 +40,10 @@ internal static class PathPatternChecks
 
     // A pattern without a wildcard that resolves to an entry of a dictionary or collection, such as a device in a folder,
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
-    // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
-    // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
-    // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create, so no pattern is resolved
-    // below a root with parents.
     public static string? GetWarning(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
-        if (root.Parents.Length > 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            return JoinWarnings(role, pattern => pattern.Contains('*') ? null : GetEntryWarning(pattern, root, pathProvider));
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return TryCheck(root, (role, root, pathProvider), static state =>
+            JoinWarnings(state.role, pattern => pattern.Contains('*') ? null : GetEntryWarning(pattern, state.root, state.pathProvider)));
     }
 
     /// <summary>
@@ -67,20 +52,7 @@ internal static class PathPatternChecks
     /// </summary>
     public static string? GetWarning(string pattern, RegisteredSubject root, PathProviderBase pathProvider)
     {
-        if (root.Parents.Length > 0)
-        {
-            return null;
-        }
-
-        // Left out when resolving fails, as for a role.
-        try
-        {
-            return GetEntryWarning(pattern, root, pathProvider);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return TryCheck(root, (pattern, root, pathProvider), static state => GetEntryWarning(state.pattern, state.root, state.pathProvider));
     }
 
     /// <summary>
@@ -91,6 +63,24 @@ internal static class PathPatternChecks
     /// </summary>
     public static string? GetDenyWarning(string pattern, RegisteredSubject root, PathProviderBase pathProvider)
     {
+        return TryCheck(root, (pattern, root, pathProvider), static state =>
+        {
+            if (state.pathProvider.TryGetPropertyFromPath(state.root, state.pattern) is { Index: null, Property.CanContainSubjects: true })
+            {
+                var separator = state.pathProvider.PathSeparator;
+                return $"Path pattern '{state.pattern}' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '{state.pattern}{separator}**' to deny everything below it as well.";
+            }
+
+            return null;
+        });
+    }
+
+    // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
+    // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
+    // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create, so no pattern is resolved
+    // below a root with parents.
+    private static string? TryCheck<TState>(RegisteredSubject root, TState state, Func<TState, string?> check)
+    {
         if (root.Parents.Length > 0)
         {
             return null;
@@ -98,26 +88,16 @@ internal static class PathPatternChecks
 
         try
         {
-            if (pathProvider.TryGetPropertyFromPath(root, pattern) is { Index: null, Property.CanContainSubjects: true })
-            {
-                var separator = pathProvider.PathSeparator;
-                return $"Path pattern '{pattern}' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use '{pattern}{separator}**' to deny everything below it as well.";
-            }
-
-            return null;
+            return check(state);
         }
         catch (Exception)
         {
-            // As for the warning of an entry: the graph can change while it is read and the getters on the path can throw.
             return null;
         }
     }
 
-    /// <summary>
-    /// Joins the warnings <paramref name="getWarning"/> gives the path patterns of <paramref name="role"/>, each once, allow
-    /// rules first; null without any.
-    /// </summary>
-    public static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
+    // Joins the warnings getWarning gives the path patterns of role, each once, allow rules first; null without any.
+    private static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
     {
         List<string>? warnings = null;
         foreach (var rule in role.Allow.Concat(role.Deny))

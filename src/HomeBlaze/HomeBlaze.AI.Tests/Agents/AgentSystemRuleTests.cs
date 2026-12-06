@@ -1,5 +1,7 @@
-using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Agents;
@@ -7,12 +9,28 @@ namespace HomeBlaze.AI.Tests.Agents;
 public class AgentSystemRuleTests
 {
     [Fact]
-    public void WhenTheSystemRulesNameTheAgentType_ThenTheNameIsTheFullNameOfTheType()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEveryActionOnAnAgent()
     {
-        // Act
-        var fullName = typeof(LlmAgent).FullName;
+        // Arrange
+        var root = new AgentTestRoot(AgentTestContext.CreateContext());
+        var services = AgentTestContext.CreateServices(root);
+        var agent = AgentTestContext.CreateAgent(services);
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
+        var subject = agent.TryGetRegisteredSubject()!;
 
-        // Assert: the rule names the type by a string, so a rename of the type would silently disable it.
-        Assert.Equal(SystemRules.LlmAgentTypeName, fullName);
+        // Act
+        var policy = services.AuthorizationService.GetPolicy([BuiltInRoles.EverythingName]).Policy;
+
+        // Assert
+        Assert.NotEmpty(subject.Properties);
+        foreach (var member in subject.Properties)
+        {
+            foreach (var action in AuthorizationActions.All)
+            {
+                Assert.False(policy.IsAllowed(member, action), $"{member.Name}: {action}");
+            }
+        }
+
+        Assert.False(policy.IsVisible(subject));
     }
 }

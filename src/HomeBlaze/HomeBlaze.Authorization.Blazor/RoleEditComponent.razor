@@ -2,17 +2,13 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 
-@using System.Reactive.Concurrency
-@using System.Reactive.Linq
-@using Namotion.Interceptor.Tracking
-
 @inject AuthorizationService AuthorizationService
 @inject SubjectTypeCatalog TypeCatalog
 
-@if (Role is { } role)
+@if (Role is not null)
 {
     var checks = GetChecks();
-    var usedByAgents = GetCountedRole(role).UsedByAgents;
+    var usedByAgents = _name is null ? 0 : AuthorizationService.GetPrincipalsNaming(_name).Count;
     <div class="role-edit" data-testid="role-edit">
         @if (checks.Preview.Error is { } error)
         {
@@ -142,14 +138,6 @@
 </style>
 
 @code {
-    private static readonly (string Name, string Description)[] BuiltInRoleDescriptions =
-    [
-        (BuiltInRoles.ReaderName, "Reads every member and its history and executes queries."),
-        (BuiltInRoles.OperatorName, $"Includes {BuiltInRoles.ReaderName}, writes every member and executes operations, but not those that rewrite page text."),
-        (BuiltInRoles.AgentName, $"Includes {BuiltInRoles.OperatorName} and executes the operations that rewrite page text."),
-        (BuiltInRoles.EverythingName, "Allows every action on every member.")
-    ];
-
     private string? _name;
 
     // Saving replaces the role, but not the Authorization that holds it.
@@ -168,7 +156,6 @@
     private AuthorizationRole? _checkedRole;
     private IReadOnlyList<string>? _checkedRoleNames;
     private RoleChecks _checks = new(default, null);
-    private IDisposable? _usedBySubscription;
     private bool _isDisposed;
 
     [Parameter]
@@ -219,28 +206,19 @@
         _heldRole = role;
         _excluded = _name is null ? [] : [_name];
         // Normalized as the selector shows it, so saving without a change writes what was shown. Reading the role
-        // names also writes the role's status and agent count.
+        // names also writes the role's status.
         _includes = RoleSelector.Normalize(role.Includes ?? []);
         _allow = (role.Allow ?? []).Select(rule => new RuleEntry(rule)).ToList();
         _deny = (role.Deny ?? []).Select(rule => new RuleEntry(rule)).ToList();
         _typeNames = TypeCatalog.GetTypeNames();
         _wasValid = IsValid;
         AuthorizationService.PoliciesChanged += OnPoliciesChanged;
-
-        // The filter runs inside each write of the graph; the rest runs off it, which every other writer waits for. Any
-        // role counts, as an edit replaces the role and the count of the new one may be written before it is read here.
-        _usedBySubscription = ((IInterceptorSubject)role).Context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Where(static change => change.Property.Subject is Role && change.Property.Name == nameof(Role.UsedByAgents))
-            .ObserveOn(Scheduler.Default)
-            .Subscribe(_ => Refresh(), _ => { });
     }
 
     public void Dispose()
     {
         _isDisposed = true;
         AuthorizationService.PoliciesChanged -= OnPoliciesChanged;
-        _usedBySubscription?.Dispose();
     }
 
     /// <summary>
@@ -280,10 +258,6 @@
         IsDirtyChanged?.Invoke(false);
     }
 
-    // The count goes by name, so it is that of the role held under the name now, else that of the opened one.
-    private Role GetCountedRole(Role openedRole) =>
-        _name is not null && _authorization?.Roles is { } roles && roles.TryGetValue(_name, out var role) ? role : openedRole;
-
     // Another role saved meanwhile, such as an included one, changes the checks of the same edited role. Raised on the
     // thread pool, also right after this component was disposed, and also for the roles this component checked already,
     // which then render nothing new.
@@ -293,16 +267,6 @@
             if (!_isDisposed && !ReferenceEquals(AuthorizationService.GetRoleNames(), _checkedRoleNames))
             {
                 _checkedRole = null;
-                StateHasChanged();
-            }
-        });
-
-    // Called on the thread pool, also right after this component was disposed.
-    private void Refresh() =>
-        _ = InvokeAsync(() =>
-        {
-            if (!_isDisposed)
-            {
                 StateHasChanged();
             }
         });
@@ -351,7 +315,7 @@
     private static RenderFragment RenderFieldHint() => __builder =>
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2" data-testid="role-edit-field-hint">
-            In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.
+            In each field, press Enter, click Add or leave the field to add the typed text.
         </MudText>
     };
 
@@ -383,9 +347,9 @@
             <MudText Typo="Typo.subtitle2" Class="mt-6">Built-in roles</MudText>
             <MudText Typo="Typo.body2" Class="mb-2">Defined in code, always available and not editable. The system rules apply to every role.</MudText>
             <MudStack Spacing="1">
-                @foreach (var (name, description) in BuiltInRoleDescriptions)
+                @foreach (var name in BuiltInRoles.All.Select(role => role.Name))
                 {
-                    <MudText Typo="Typo.body2" data-testid="@($"role-edit-builtin-role-{name}")"><b>@name</b>: @description</MudText>
+                    <MudText Typo="Typo.body2" data-testid="@($"role-edit-builtin-role-{name}")"><b>@name</b>: @BuiltInRoles.GetDescription(name)</MudText>
                 }
             </MudStack>
         </div>

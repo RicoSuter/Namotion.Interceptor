@@ -711,30 +711,25 @@ public sealed class AgentRolesTests : IAsyncLifetime
     };
 
     [Fact]
-    public async Task WhenAnAgentNamesACustomRole_ThenItsUsedByAgentsFollowsTheRolesAndResetsWhenTheAgentIsRemoved()
+    public async Task WhenAnAgentNamesACustomRole_ThenItIsFoundAsAPrincipalUntilItIsRemoved()
     {
         // Arrange
         var role = new Role { Includes = [BuiltInRoles.ReaderName] };
         var graph = await CreateGraphAsync("# Notes", ("custom", role));
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
+        var service = graph.AgentServices.AuthorizationService;
 
         // Act
-        await AttachAndWaitForStartAsync(graph, agent);
-        var countWhenStarted = role.UsedByAgents;
-        agent.Roles = [BuiltInRoles.OperatorName];
-        var countAfterChange = role.UsedByAgents;
-        agent.Roles = ["custom", BuiltInRoles.ReaderName];
-        var countAfterChangeBack = role.UsedByAgents;
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Agent"] = agent };
+        var principalsWhenAttached = service.GetPrincipalsNaming("custom");
         graph.Root.Children = graph.Root.Children
             .Where(child => child.Key != "Agent")
             .ToDictionary(child => child.Key, child => child.Value);
+        var principalsWhenRemoved = service.GetPrincipalsNaming("custom");
 
         // Assert
-        Assert.Equal(1, countWhenStarted);
-        Assert.Equal(0, countAfterChange);
-        Assert.Equal(1, countAfterChangeBack);
-        await AsyncTestHelpers.WaitUntilAsync(() => role.UsedByAgents == 0, message: "The removed agent should no longer count.");
-        Assert.Equal(ServiceStatus.Stopped, agent.Status);
+        Assert.Same(agent, Assert.Single(principalsWhenAttached));
+        Assert.Empty(principalsWhenRemoved);
     }
 
     // Devices/Kitchen and Devices/Cellar, each with a child.
@@ -818,7 +813,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         services.AddSingleton(pathResolver);
         services.AddSingleton<MarkdownContentParser>();
         // Over the root of this graph, which has no RootManager to take it from.
-        services.AddSingleton(_ => new AuthorizationService(context, McpAuthorization.PathProvider, () => root));
+        services.AddSingleton(_ => new AuthorizationService(context, () => root));
         var serviceProvider = services.BuildServiceProvider();
         _disposables.Add(serviceProvider);
 
@@ -897,6 +892,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
             var configuration = HomeBlazeMcpConfigurationFactory.Create(serviceProvider, root, isReadOnly, accessPolicy);
             return new McpToolFactory(root, configuration).CreateTools();
         }
+
+        public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+            HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, root());
     }
 
     private sealed class AsyncDisposable(Func<ValueTask> dispose) : IAsyncDisposable

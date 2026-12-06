@@ -206,17 +206,20 @@ public class AuthorizationPolicyTests
         Assert.Equal("A rule of role 'Reader' has no actions.", exception.Message);
     }
 
-    [Fact]
-    public void WhenRuleHasAnEmptySelectorValue_ThenCompileThrows()
+    [Theory]
+    [InlineData("tag")]
+    [InlineData("path")]
+    public void WhenRuleHasAnEmptySelectorValue_ThenCompileThrows(string kind)
     {
         // Arrange
-        var role = Role("Reader", allow: [Rule(Read, tags: [" "])]);
+        var rule = kind == "tag" ? Rule(Read, tags: [" "]) : Rule(Read, paths: [" "]);
+        var role = Role("Reader", allow: [rule]);
 
         // Act
         var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
 
         // Assert
-        Assert.Equal("A rule of role 'Reader' has an empty tag.", exception.Message);
+        Assert.Equal($"A rule of role 'Reader' has an empty {kind}.", exception.Message);
     }
 
     [Fact]

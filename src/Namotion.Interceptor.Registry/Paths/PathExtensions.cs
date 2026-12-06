@@ -277,6 +277,27 @@ public static class PathExtensions
         => segment != ownSegment && property.IsInlinePathsProperty;
 
     /// <summary>
+    /// Gets whether the key text of an [InlinePaths] property has a bare spelling: a non-empty name that contains neither
+    /// the path separator nor the index-open character and differs from the property's own segment. A path that
+    /// <see cref="TryGetPath(RegisteredSubjectProperty, PathProviderBase, IInterceptorSubject?, object?)"/> builds uses the
+    /// bare spelling only while the text also resolves to the property.
+    /// </summary>
+    /// <param name="pathProvider">The path provider.</param>
+    /// <param name="keyText">The key as formatted for a path, see <see cref="FormatPathIndex"/>.</param>
+    /// <param name="ownSegment">The segment of the [InlinePaths] property.</param>
+    /// <returns>True when the key has a bare spelling; otherwise, false.</returns>
+    public static bool IsBareInlineKeySpelling(this PathProviderBase pathProvider, string keyText, string ownSegment)
+    {
+        ArgumentNullException.ThrowIfNull(pathProvider);
+        ArgumentNullException.ThrowIfNull(keyText);
+        ArgumentNullException.ThrowIfNull(ownSegment);
+
+        return keyText.Length > 0 &&
+            keyText.AsSpan().IndexOfAny(pathProvider.PathSeparator, pathProvider.IndexOpen) < 0 &&
+            keyText != ownSegment;
+    }
+
+    /// <summary>
     /// Gets all properties from a collection of paths, resolved as <see cref="TryGetPropertyFromPath(PathProviderBase, RegisteredSubject, string)"/> does.
     /// </summary>
     /// <param name="pathProvider">The path provider to use.</param>
@@ -449,7 +470,7 @@ public static class PathExtensions
             builder.Append(characters.Separator);
         }
 
-        if (CanBuildBareInlineKey(pathProvider, characters, property, text, ownSegment))
+        if (CanBuildBareInlineKey(pathProvider, property, text, ownSegment))
         {
             builder.Append(text);
             return true;
@@ -479,10 +500,8 @@ public static class PathExtensions
     /// non-empty name, resolves to the inline property and is not that property's own segment.
     /// </summary>
     private static bool CanBuildBareInlineKey(
-        PathProviderBase pathProvider, PathCharacters characters, RegisteredSubjectProperty property, string text, string ownSegment)
-        => text.Length > 0 &&
-           text.AsSpan().IndexOfAny(characters.Separator, characters.IndexOpen) < 0 &&
-           text != ownSegment &&
+        PathProviderBase pathProvider, RegisteredSubjectProperty property, string text, string ownSegment)
+        => pathProvider.IsBareInlineKeySpelling(text, ownSegment) &&
            pathProvider.TryGetPropertyFromSegment(property.Parent, text, out var keyProperty) &&
            keyProperty.Name == property.Name;
 

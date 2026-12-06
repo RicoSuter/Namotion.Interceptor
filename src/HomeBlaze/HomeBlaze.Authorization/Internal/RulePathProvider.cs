@@ -2,18 +2,21 @@ using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.AI.Mcp;
+namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// The path provider that the path patterns of roles are matched with: the segments of
-/// <see cref="StateAttributePathProvider"/>, and for every other attribute the name of its property, <c>@</c> and its own
-/// name, such as <c>Temperature@Unit</c>, also for one declared in C#, and for the metadata of a subject
-/// <c>HomeBlaze:Metadata</c>. The tools list metadata only while it has a value, but a
-/// rule names a member by the same path whatever its value, so that a write of metadata that does not exist yet is
-/// decided as a later write is.
+/// The path provider that rule paths are matched with: the paths of <see cref="StateAttributePathProvider"/>, and a path
+/// for every attribute and metadata member, whatever its value.
 /// </summary>
-public class RulePathProvider : StateAttributePathProvider
+internal sealed class RulePathProvider : StateAttributePathProvider
 {
+    private RulePathProvider()
+    {
+    }
+
+    /// <summary>Gets the single instance.</summary>
+    public static RulePathProvider Instance { get; } = new();
+
     public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
         if (base.TryGetPropertySegment(property, out segment))

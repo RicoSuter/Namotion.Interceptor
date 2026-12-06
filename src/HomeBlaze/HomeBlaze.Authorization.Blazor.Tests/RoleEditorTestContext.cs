@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
@@ -73,6 +74,13 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
         component.FindComponents<RuleCard>()[cardIndex]
             .FindAll("input[type='checkbox'][data-testid^='rule-action-']")
             .Select(box => ((AngleSharp.Html.Dom.IHtmlInputElement)box).IsChecked)
+            .ToList();
+
+    // The tags whose boxes are checked on the rule card, in the order of MemberTags.All.
+    protected static IReadOnlyList<string> GetCheckedTags(AngleSharp.Dom.IElement card) =>
+        card.QuerySelectorAll("input[type='checkbox'][data-testid^='rule-tag-']")
+            .Where(box => ((AngleSharp.Html.Dom.IHtmlInputElement)box).IsChecked)
+            .Select(box => box.GetAttribute("data-testid")!["rule-tag-".Length..])
             .ToList();
 
     protected static IReadOnlyList<IRenderedComponent<MudCheckBox<bool>>> GetActionBoxes(IRenderedComponent<RoleEditComponent> component, int cardIndex) =>

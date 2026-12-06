@@ -54,12 +54,6 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
     public partial string? Warning { get; internal set; }
 
     /// <summary>
-    /// The number of agents whose roles name this role.
-    /// </summary>
-    [State]
-    public partial int UsedByAgents { get; internal set; }
-
-    /// <summary>
     /// The name of the role, its key in <see cref="Authorization.Roles"/>, or null while no <see cref="Authorization"/> holds it.
     /// </summary>
     public string? Title => FindParent().Name;
@@ -74,7 +68,6 @@ public partial class Role : IConfigurable, ITitleProvider, IIconProvider
         Deny = [];
         Status = null;
         Warning = null;
-        UsedByAgents = 0;
     }
 
     /// <summary>
