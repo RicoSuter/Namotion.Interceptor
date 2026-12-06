@@ -16,7 +16,7 @@ namespace HomeBlaze.AI.Mcp;
 /// The permissions of the caller of a method under the access policy of a tool configuration, such as the reader of a
 /// page that a query evaluates or the writer of the metadata that an operation sets: a property
 /// may be read when its path from the root resolves back to it through the readable resolution of the tools, so every
-/// property on the path must be readable and every subject it passes readable as well, as for get_property. Unlike the
+/// property on the path must be readable and every subject it passes visible as well, as for get_property. Unlike the
 /// tools, every member is named on a path, so that an expression may read a member the tools do not list, such as a
 /// derived title; a member that holds metadata, of its subject or of a property, only when the tools list it. A subject
 /// is shown when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
@@ -28,13 +28,11 @@ internal sealed class McpPageReadAccess
 {
     private readonly McpServerConfiguration _configuration;
     private readonly McpServerConfiguration _memberConfiguration;
-    private readonly PathProviderBase _memberPathProvider;
 
-    private McpPageReadAccess(McpServerConfiguration configuration, McpServerConfiguration memberConfiguration, PathProviderBase memberPathProvider)
+    private McpPageReadAccess(McpServerConfiguration configuration, McpServerConfiguration memberConfiguration)
     {
         _configuration = configuration;
         _memberConfiguration = memberConfiguration;
-        _memberPathProvider = memberPathProvider;
     }
 
     /// <summary>
@@ -42,11 +40,9 @@ internal sealed class McpPageReadAccess
     /// </summary>
     public static McpPageReadAccess Create(McpServerConfiguration configuration)
     {
-        var pathProvider = new MemberPathProvider(configuration.PathProvider);
         return new McpPageReadAccess(
             configuration,
-            new McpServerConfiguration { PathProvider = pathProvider, AccessPolicy = configuration.AccessPolicy },
-            pathProvider);
+            new McpServerConfiguration { PathProvider = new MemberPathProvider(configuration.PathProvider), AccessPolicy = configuration.AccessPolicy });
     }
 
     /// <summary>
@@ -60,20 +56,24 @@ internal sealed class McpPageReadAccess
     /// </param>
     public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation) => new Permissions(this, root, forOperation);
 
-    private bool CanRead(RegisteredSubjectProperty property, IInterceptorSubject root)
+    /// <summary>
+    /// Whether the path of <paramref name="property"/> from <paramref name="root"/>, built with the path provider of
+    /// <paramref name="configuration"/>, resolves back to it with
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>, as get_property resolves.
+    /// </summary>
+    internal static bool IsReadableByPath(McpServerConfiguration configuration, IInterceptorSubject root, RegisteredSubjectProperty property)
     {
-        if ((property.IsMetadata() && !_configuration.PathProvider.IsPropertyEffectivelyIncluded(property)) ||
-            IsOfExcludedType(property.Parent, root, _configuration.ExcludeTypes))
-        {
-            return false;
-        }
-
         // A property for which no path is built cannot be resolved, so it fails closed.
         return root.TryGetRegisteredSubject() is { } registeredRoot &&
-            property.TryGetPath(_memberPathProvider, root) is { } path &&
-            _memberConfiguration.TryGetReadableProperty(registeredRoot, path) is { Index: null } resolved &&
+            property.TryGetPath(configuration.PathProvider, root) is { } path &&
+            configuration.TryGetReadableProperty(registeredRoot, path) is { Index: null } resolved &&
             ReferenceEquals(resolved.Property, property);
     }
+
+    private bool CanRead(RegisteredSubjectProperty property, IInterceptorSubject root) =>
+        (!property.IsMetadata() || _configuration.PathProvider.IsPropertyEffectivelyIncluded(property)) &&
+        !IsOfExcludedType(property.Parent, root, _configuration.ExcludeTypes) &&
+        IsReadableByPath(_memberConfiguration, root, property);
 
     // A subject is shown when the tools build a path for it, which is exactly when search lists it, and browse lists it
     // in the tree, which leaves out what is below a subject of an excluded type.

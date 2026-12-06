@@ -64,21 +64,26 @@ public partial class SubjectTypeCatalog
     }
 
     /// <summary>
-    /// Gets the simple names of the registered subject types and of the interfaces marked with
-    /// <see cref="SubjectAbstractionAttribute"/> that they implement, distinct by ordinal comparison, as type names match
-    /// case-sensitively, and ordered ignoring case.
+    /// Gets the full names of the registered subject types and of the interfaces marked with
+    /// <see cref="SubjectAbstractionAttribute"/> that they implement, as authorization rules name them, distinct by ordinal
+    /// comparison, as type names match case-sensitively, and ordered ignoring case.
     /// </summary>
     public IReadOnlyList<string> GetTypeNames()
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in _typeRegistry.RegisteredTypes)
         {
-            names.Add(type.Name);
+            if (type.FullName is { } typeName)
+            {
+                names.Add(typeName);
+            }
+
             foreach (var implementedInterface in type.GetInterfaces())
             {
-                if (implementedInterface.IsDefined(typeof(SubjectAbstractionAttribute), false))
+                if (implementedInterface.FullName is { } interfaceName &&
+                    implementedInterface.IsDefined(typeof(SubjectAbstractionAttribute), false))
                 {
-                    names.Add(implementedInterface.Name);
+                    names.Add(interfaceName);
                 }
             }
         }

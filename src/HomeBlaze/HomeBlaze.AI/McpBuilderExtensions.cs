@@ -45,7 +45,7 @@ public static class McpBuilderExtensions
     public static IMcpServerBuilder WithHomeBlazeMcpTools(this IMcpServerBuilder builder)
     {
         builder.Services.Configure<McpServerOptions>(options => options.ServerInstructions ??= HomeBlazeMcpInstructions.ServerInstructions);
-        builder.Services.AddHomeBlazeAuthorization(McpAuthorization.PathProvider);
+        builder.Services.AddHomeBlazeAuthorization();
         return builder.WithSubjectRegistryTools(
             HomeBlazeMcpConfigurationFactory.GetLoadedRoot,
             serviceProvider => CreateServerConfiguration(

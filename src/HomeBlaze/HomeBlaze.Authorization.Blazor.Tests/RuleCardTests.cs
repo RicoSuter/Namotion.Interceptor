@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Components.Inputs;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Testing;
@@ -70,13 +71,13 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", typeof(TestDevice).FullName!);
 
         // Act
         await component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types-add']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal(["TestDevice"], GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.Equal([typeof(TestDevice).FullName!], GetChips(GetCards(component, "allow")[0], "rule-types"));
     }
 
     [Fact]
@@ -117,20 +118,74 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenATagIsNotAMemberTag_ThenItIsRejected()
+    public async Task WhenATagIsChecked_ThenTheRuleSelectsIt()
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-tags", "colour");
+        await component.Find("[data-testid='role-edit-allow-rule-0'] input[data-testid='rule-tag-state']").ChangeAsync(new ChangeEventArgs { Value = true });
 
         // Assert
-        Assert.Contains(
-            "Unknown tag; use one of state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, administration, page-text.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tags']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-tags"));
+        Assert.Equal([MemberTags.State], component.Instance.GetEditedRole().Allow[0].Tags.ToArray());
+    }
+
+    [Fact]
+    public void WhenALoadedTagIsInAnotherCase_ThenItsCheckboxIsCheckedAndTheRoleIsValid()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Tags = ["STATE"], Actions = [PermissionAction.Read] }]);
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert
+        Assert.Equal([MemberTags.State], GetCheckedTags(GetCards(component, "allow")[0]));
+        Assert.True(component.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenATagLoadedInAnotherCaseIsUnchecked_ThenEverySpellingOfItIsRemoved()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Tags = ["STATE", "state", "Secret"], Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+
+        // Act
+        await component.Find("[data-testid='role-edit-allow-rule-0'] input[data-testid='rule-tag-state']").ChangeAsync(new ChangeEventArgs { Value = false });
+
+        // Assert
+        Assert.Equal(["Secret"], component.Instance.GetEditedRole().Allow[0].Tags.ToArray());
+    }
+
+    [Fact]
+    public void WhenALoadedTagIsUnknown_ThenItIsAnErrorChip()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Tags = ["operations"], Actions = [PermissionAction.Read] }]);
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert
+        var chip = component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-tag-unknown']");
+        Assert.Contains("mud-chip-color-error", chip.ClassName);
+        Assert.Equal("Unknown tag", Assert.Single(component.FindComponent<RuleCard>().FindComponents<MudTooltip>()).Instance.Text);
+    }
+
+    [Fact]
+    public async Task WhenTheChipOfAnUnknownTagIsRemoved_ThenTheTagIsRemoved()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Tags = ["operations"], Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+
+        // Act
+        await component.Find("[data-testid='role-edit-allow-rule-0'] button[aria-label='Remove operations']").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Empty(component.Instance.GetEditedRole().Allow[0].Tags);
     }
 
     [Fact]
@@ -146,7 +201,15 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var suggestions = await search("o", CancellationToken.None)!;
 
         // Assert
-        Assert.Equal(["o", nameof(HomeBlaze.Abstractions.IIconProvider), nameof(HomeBlaze.Abstractions.ITitleProvider), "Role", "TestRoot"], suggestions);
+        Assert.Equal(
+            [
+                "o",
+                typeof(HomeBlaze.Abstractions.IIconProvider).FullName!,
+                typeof(HomeBlaze.Abstractions.ITitleProvider).FullName!,
+                typeof(Role).FullName!,
+                typeof(TestRoot).FullName!
+            ],
+            suggestions);
     }
 
     [Fact]
@@ -159,10 +222,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var autocomplete = typeInput.FindComponent<MudAutocomplete<string>>();
 
         // Act
-        await component.InvokeAsync(() => autocomplete.Instance.ValueChanged.InvokeAsync("TestRoot"));
+        await component.InvokeAsync(() => autocomplete.Instance.ValueChanged.InvokeAsync(typeof(TestRoot).FullName!));
 
         // Assert
-        Assert.Equal(["TestRoot"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal([typeof(TestRoot).FullName!], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     [Fact]
@@ -190,15 +253,14 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
         await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/*");
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-tags", "state");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", typeof(TestDevice).FullName!);
 
         // Act
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
         Assert.Equal(
-            [new PermissionRule { Paths = ["Devices/*"], Types = ["TestDevice"], Tags = ["state"], Actions = [PermissionAction.Read] }],
+            [new PermissionRule { Paths = ["Devices/*"], Types = [typeof(TestDevice).FullName!], Actions = [PermissionAction.Read] }],
             Graph.GetRole("kitchen").Allow);
     }
 
@@ -395,40 +457,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Equal(["**/TurnOn"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
     }
 
-    [Theory]
-    [InlineData("rule-types", "ILight, ISwitch", new[] { "ILight", "ISwitch" })]
-    [InlineData("rule-tags", "state, STATE, Secret", new[] { "state", "Secret" })]
-    public async Task WhenTextWithCommasIsEntered_ThenEachPartIsAddedAsAChip(string input, string text, string[] expectedChips)
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", input, text);
-
-        // Assert
-        Assert.Equal(expectedChips, GetChips(GetCards(component, "allow")[0], input));
-        Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public async Task WhenTextWithCommasHasAnInvalidPart_ThenNothingIsAddedAndThePartsErrorIsShown()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", "ILight, I Switch");
-
-        // Assert
-        Assert.Contains("A type name contains no whitespace.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
-        Assert.False(component.Instance.IsValid);
-    }
-
     [Fact]
     public async Task WhenAPathWithACommaIsEntered_ThenItIsAddedAsOneChip()
     {
@@ -442,53 +470,6 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         Assert.Equal(["Devices/Living room, left/**"], GetChips(GetCards(component, "allow")[0], "rule-paths"));
         Assert.True(component.Instance.IsValid);
-    }
-
-    [Fact]
-    public async Task WhenPathsSeparatedByACommaAreTyped_ThenTheFieldWarnsToAddEachPathOnItsOwn()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
-        var component = RenderEditor(role);
-
-        // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "**/TurnOn, **/TurnOff");
-
-        // Assert
-        Assert.Equal(
-            "Looks like several paths separated by a comma, which is part of a path here; add each path on its own.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']").TextContent);
-    }
-
-    [Fact]
-    public async Task WhenPathsSeparatedByACommaAndASpaceAreEntered_ThenTheErrorSaysToAddEachPathOnItsOwn()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
-        var component = RenderEditor(role);
-
-        // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/**, /Kitchen/**");
-
-        // Assert
-        Assert.Contains(
-            "has a segment with leading or trailing whitespace. Looks like several paths separated by a comma, which is part of a path here; add each path on its own.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-paths"));
-    }
-
-    [Fact]
-    public async Task WhenAPathWithACommaInANameIsTyped_ThenTheFieldDoesNotWarn()
-    {
-        // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
-        var component = RenderEditor(role);
-
-        // Act
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-paths", "Devices/Living room, left/**");
-
-        // Assert
-        Assert.Empty(component.FindAll("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-paths-text-warning']"));
     }
 
     [Fact]
@@ -509,20 +490,60 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("rule-types", "I Light", "A type name contains no whitespace.")]
-    [InlineData("rule-tags", "requires confirmation", "A tag contains no whitespace.")]
-    public async Task WhenANameWithWhitespaceIsEntered_ThenItIsRejected(string input, string text, string expectedError)
+    [InlineData("I Light")]
+    [InlineData("ILight,ISwitch")]
+    public async Task WhenATypeNameWithWhitespaceOrACommaIsEntered_ThenItIsRejected(string text)
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
         var component = RenderEditor(role);
 
         // Act
-        await EnterTextAsync(component, "role-edit-allow-rule-0", input, text);
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains(expectedError, component.Find($"[data-testid='role-edit-allow-rule-0'] [data-testid='{input}']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], input));
+        Assert.Contains("A type name contains no whitespace or comma; add each type on its own.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Theory]
+    [InlineData("ILight")]
+    [InlineData("TestRoot")]
+    public async Task WhenATypeNameWithoutItsNamespaceIsEntered_ThenItIsRejected(string text)
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+
+        // Act
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+
+        // Assert
+        Assert.Contains("Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Theory]
+    [InlineData("System.Collections.Generic.List`1")]
+    [InlineData("System.Nullable<System.Int32>")]
+    [InlineData("System.Int32[]")]
+    public async Task WhenAGenericTypeNameIsEntered_ThenItIsRejected(string text)
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+
+        // Act
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+
+        // Assert
+        Assert.Contains("Generic types cannot be selected by type; use paths or tags.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);
     }
 
@@ -530,7 +551,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     public void WhenATypeIsNotKnown_ThenItsChipWarnsWithoutMakingTheRoleInvalid()
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = ["TestRoot", "HomeBlaze.Authorization.Role", "Testroot"], Actions = [PermissionAction.Read] }]);
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!, typeof(TestRoot).FullName!.ToLowerInvariant()], Actions = [PermissionAction.Read] }]);
 
         // Act
         var component = RenderEditor(role);
@@ -556,8 +577,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         var inputs = component.FindComponents<ChipListInput>();
-        Assert.Equal(["rule-paths", "rule-types", "rule-tags"], inputs.Select(input => input.Instance.TestId));
-        Assert.Contains("case-sensitive", inputs.Single(input => input.Instance.TestId == "rule-types").Instance.HelperText);
+        Assert.Equal(["rule-paths", "rule-types"], inputs.Select(input => input.Instance.TestId));
+        var typesHelperText = inputs.Single(input => input.Instance.TestId == "rule-types").Instance.HelperText;
+        Assert.Contains("by full name", typesHelperText);
+        Assert.Contains("case-sensitive", typesHelperText);
     }
 
     [Fact]
@@ -577,7 +600,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         Assert.Contains("**/TurnOn a member by name anywhere", paths.HelperText);
         Assert.All(inputs, input => Assert.DoesNotContain("click Add", input.Instance.HelperText));
         Assert.All(component.FindAll("[data-testid='role-edit-field-hint']"), hint => Assert.Equal(
-            "In each field, press Enter, click Add or leave the field to add the typed text. Types and Tags take several values separated by commas.",
+            "In each field, press Enter, click Add or leave the field to add the typed text.",
             hint.TextContent.Trim()));
         Assert.Equal(2, component.FindAll("[data-testid='role-edit-field-hint']").Count);
     }

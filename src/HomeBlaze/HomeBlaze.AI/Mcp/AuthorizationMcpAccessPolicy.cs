@@ -7,8 +7,8 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
-/// An <see cref="AuthorizationPolicy"/> as the access policy of the MCP tools. The actions <c>read</c>, <c>write</c>,
-/// <c>execute</c> and <c>history</c> are matched ignoring case; any other action is denied.
+/// An <see cref="AuthorizationPolicy"/> as the access policy of the MCP tools. The actions of
+/// <see cref="AuthorizationActions.All"/> are matched ignoring case; any other action is denied.
 /// </summary>
 public sealed class AuthorizationMcpAccessPolicy : IMcpMetadataAccessPolicy
 {

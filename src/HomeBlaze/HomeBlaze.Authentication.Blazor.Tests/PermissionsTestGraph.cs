@@ -99,7 +99,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         services.AddSingleton(context);
         // Over the root of this graph, which has no RootManager to take it from.
         services.AddSingleton(serviceProvider => new AuthorizationService(
-            context, new RulePathProvider(), () => root, serviceProvider.GetService<ILogger<AuthorizationService>>()));
+            context, () => root, serviceProvider.GetService<ILogger<AuthorizationService>>()));
         services.AddHomeBlazeAuthentication(configuration);
         services.AddHomeBlazeWebAuthentication();
         var provider = services.BuildServiceProvider();

@@ -15,7 +15,7 @@ public sealed class DenyRuleMatcherTests : IDisposable
     public DenyRuleMatcherTests()
     {
         var context = TestContext.Create();
-        _service = new AuthorizationService(context, new DefaultPathProvider('/'), () => _root);
+        _service = new AuthorizationService(context, () => _root);
         _root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = new TagTestSubject() }

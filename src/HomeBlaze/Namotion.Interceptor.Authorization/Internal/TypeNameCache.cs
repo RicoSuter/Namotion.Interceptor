@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Namotion.Interceptor.Authorization.Internal;
 
 /// <summary>
-/// The simple and full names of a runtime type, its base types and its interfaces, cached per type. The cache does not
+/// The full names of a runtime type, its base types and its interfaces, cached per type. The cache does not
 /// keep a type alive, so a collectible load context can still unload.
 /// </summary>
 internal sealed class TypeNameCache
@@ -33,20 +33,19 @@ internal sealed class TypeNameCache
         var names = new HashSet<string>(StringComparer.Ordinal);
         for (var current = type; current is not null; current = current.BaseType)
         {
-            AddNames(names, current);
+            AddFullName(names, current);
         }
 
         foreach (var interfaceType in type.GetInterfaces())
         {
-            AddNames(names, interfaceType);
+            AddFullName(names, interfaceType);
         }
 
         return names.ToFrozenSet(StringComparer.Ordinal);
     }
 
-    private static void AddNames(HashSet<string> names, Type type)
+    private static void AddFullName(HashSet<string> names, Type type)
     {
-        names.Add(type.Name);
         if (type.FullName is not null)
         {
             names.Add(type.FullName);

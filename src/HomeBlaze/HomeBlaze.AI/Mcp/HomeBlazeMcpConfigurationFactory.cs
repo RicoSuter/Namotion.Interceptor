@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Metadata;
@@ -22,6 +23,8 @@ namespace HomeBlaze.AI.Mcp;
 internal static class HomeBlazeMcpConfigurationFactory
 {
     private const string PathPrefix = "/";
+
+    private static readonly StateAttributePathProvider PathProvider = new();
 
     /// <summary>
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
@@ -58,7 +61,7 @@ internal static class HomeBlazeMcpConfigurationFactory
 
         var configuration = new McpServerConfiguration
         {
-            PathProvider = new StateAttributePathProvider(),
+            PathProvider = PathProvider,
             PathPrefix = PathPrefix,
             ExcludeTypes = excludeTypes,
             TypeProviders = typeProviders,
@@ -92,6 +95,17 @@ internal static class HomeBlazeMcpConfigurationFactory
 
         return configuration;
     }
+
+    /// <summary>
+    /// Creates a configuration with the settings of <see cref="Create"/> that decide what the tools read, the path
+    /// provider and <paramref name="accessPolicy"/>, for the read checks of
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>; it offers no tools.
+    /// </summary>
+    public static McpServerConfiguration CreateReadConfiguration(IMcpAccessPolicy accessPolicy) => new()
+    {
+        PathProvider = PathProvider,
+        AccessPolicy = accessPolicy
+    };
 
     /// <summary>
     /// Resolves the root subject. The root is loaded by a background service, so a request arriving before it

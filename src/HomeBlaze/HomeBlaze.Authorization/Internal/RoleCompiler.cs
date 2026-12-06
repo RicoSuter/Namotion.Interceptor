@@ -29,7 +29,8 @@ internal sealed class RoleCompiler
         foreach (var kind in kinds)
         {
             _definitions[(int)kind] = new Lazy<AuthorizationDefinition>(() =>
-                AuthorizationDefinition.Create(roles, SystemRules.For(kind), AuthorizationActions.All, pathProvider, root, TagProvider));
+                AuthorizationDefinition.Create(roles, SystemRules.For(kind), AuthorizationActions.All, pathProvider, root, TagProvider,
+                    knownTags: MemberTags.All));
         }
     }
 

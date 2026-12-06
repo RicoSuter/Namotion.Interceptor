@@ -12,7 +12,7 @@
 @inject SubjectPathResolver PathResolver
 @inject IUserPermissions Permissions
 
-<div class="role-preview">
+<div class="role-preview" data-testid="role-preview">
     <MudGrid Spacing="2">
         <MudItem xs="12" md="8">
             <div data-testid="role-preview-path">
@@ -30,8 +30,7 @@
         </MudItem>
     </MudGrid>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-        What the role allows on the chosen subject, its unsaved changes included, with the other roles it includes and the
-        system rules of the chosen kind of principal.
+        What the role allows on the chosen subject, its unsaved changes included, with the other roles it includes and the system rules of the chosen kind of principal. The agent tools may hide more, such as subjects of types they do not list and subjects without a member they show.
     </MudText>
 
     @if (_isRefused)
@@ -278,7 +277,7 @@
         }
 
         var policy = Result.Policy;
-        var members = GetMembers(subject);
+        var members = GetMembers(subject, AuthorizationService.PathProvider);
         _subjectDecision = policy.ExplainVisibility(subject);
         _subjectText = DescribeSubject(_subjectDecision);
         _rows = members.Select(member => CreateRow(member, policy, AuthorizationService.PathProvider)).ToList();
@@ -286,7 +285,7 @@
     }
 
     // The members a deny rule of the role matches among those of the subject; when none, whether it matches any existing
-    // member at all, which the service answers from its cache. A rule that matches none can still deny a write: that of
+    // member at all, which the service answers from the graph. A rule that matches none can still deny a write: that of
     // metadata, which adds its member.
     private List<DenyMatch> MatchDenyRules(AuthorizationRole role, List<MemberEntry> members)
     {
@@ -344,8 +343,8 @@
         return "Hidden: no chain of parents leads to the root.";
     }
 
-    // The properties, then the methods, then the attributes of each, as the policy names them.
-    private static List<MemberEntry> GetMembers(RegisteredSubject subject)
+    // The properties, then the methods, then the attributes of each, named by the segments of the path provider.
+    private static List<MemberEntry> GetMembers(RegisteredSubject subject, PathProviderBase pathProvider)
     {
         var properties = new List<RegisteredSubjectProperty>();
         var methods = new List<RegisteredSubjectProperty>();
@@ -363,13 +362,13 @@
         members.AddRange(methods.Select(method => new MemberEntry(method, method.Name, IsMethod: true)));
         foreach (var property in properties.Concat(methods))
         {
-            AddAttributes(property, property.Name, members);
+            AddAttributes(property, pathProvider, members);
         }
 
         return members;
     }
 
-    private static void AddAttributes(RegisteredSubjectProperty property, string name, List<MemberEntry> members)
+    private static void AddAttributes(RegisteredSubjectProperty property, PathProviderBase pathProvider, List<MemberEntry> members)
     {
         foreach (var attribute in property.Attributes)
         {
@@ -378,9 +377,8 @@
                 continue;
             }
 
-            var attributeName = $"{name}@{attribute.BrowseName}";
-            members.Add(new MemberEntry(attribute, attributeName, IsMethod: false));
-            AddAttributes(attribute, attributeName, members);
+            members.Add(new MemberEntry(attribute, RulePaths.GetSegment(attribute, pathProvider), IsMethod: false));
+            AddAttributes(attribute, pathProvider, members);
         }
     }
 

@@ -534,5 +534,5 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
     // These hosts load no graph, so the service gets no root instead of the RootManager that AddHomeBlazeAgents reads it from.
     private static void AddAuthorizationWithoutGraph(IServiceCollection services) =>
         services.AddSingleton(serviceProvider => new AuthorizationService(
-            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), McpAuthorization.PathProvider, () => null));
+            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), () => null));
 }

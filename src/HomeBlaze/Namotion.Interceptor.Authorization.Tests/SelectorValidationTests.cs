@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 
@@ -6,94 +7,94 @@ namespace Namotion.Interceptor.Authorization.Tests;
 public class SelectorValidationTests
 {
     [Theory]
-    [InlineData("**/Password ")]
-    [InlineData(" **/Password")]
-    [InlineData("**/Pass\u200Bword")]
-    [InlineData("**/Pass\u0007word")]
-    [InlineData("\u200BWifi/**")]
-    public void WhenAPathSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
+    [InlineData("path", "**/Password ")]
+    [InlineData("path", " **/Password")]
+    [InlineData("path", "**/Pass\u200Bword")]
+    [InlineData("path", "**/Pass\u0007word")]
+    [InlineData("path", "\u200BWifi/**")]
+    [InlineData("type", "Light ")]
+    [InlineData("type", " Light")]
+    [InlineData("type", "Li\u200Bght")]
+    [InlineData("tag", "secret ")]
+    [InlineData("tag", " secret")]
+    [InlineData("tag", "sec\u200Bret")]
+    [InlineData("role", "System ")]
+    [InlineData("role", " Admin")]
+    [InlineData("role", "Ad\u200Bmin")]
+    [InlineData("include", "Base ")]
+    [InlineData("include", " Base")]
+    [InlineData("include", "Ba\u200Bse")]
+    [InlineData("action", "execute ")]
+    [InlineData("action", " execute")]
+    [InlineData("action", "exe\u200Bcute")]
+    [InlineData("known tag", "state ")]
+    [InlineData("known tag", "st\u200Bate")]
+    public void WhenANameOrSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenItIsRejectedNamingIt(string place, string value)
     {
         // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], paths: [value])]);
+        Action create = place switch
+        {
+            "path" => () => Compile(Role("Reader", deny: [Rule([PermissionAction.Read], paths: [value])])),
+            "type" => () => Compile(Role("Reader", deny: [Rule([PermissionAction.Read], types: [value])])),
+            "tag" => () => Compile(Role("Reader", deny: [Rule([PermissionAction.Read], tags: [value])])),
+            "role" => () => Compile(Role(value)),
+            "include" => () => Compile([Role("Base"), Role("Agent", includes: [value])], ["Agent"], systemDeny: []),
+            "action" => () => AuthorizationDefinition.Create([], [], [new PermissionAction(value)], SlashPaths, new Models.Home()),
+            "known tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), knownTags: [value]),
+            _ => throw new ArgumentOutOfRangeException(nameof(place), place, null)
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(create);
+        Assert.Contains($"'{value}'", exception.Message);
+        Assert.Contains("leading or trailing whitespace or an invisible character", exception.Message);
+    }
+
+    private const string NotAFullName = "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.";
+    private const string AGenericType = "which names a generic type; generic types cannot be selected by type, use paths or tags.";
+
+    [Theory]
+    [InlineData("ILight", NotAFullName)]
+    [InlineData("Light", NotAFullName)]
+    [InlineData("Outer+Nested", NotAFullName)]
+    [InlineData("MyApp.Box`1", AGenericType)]
+    [InlineData("MyApp.IBox<int>", AGenericType)]
+    [InlineData("MyApp.Box`1[[System.Int32, System.Private.CoreLib]]", AGenericType)]
+    public void WhenATypeIsNotAFullNameOrIsGeneric_ThenTheRoleFailsToCompileNamingIt(string typeName, string reason)
+    {
+        // Arrange
+        var role = Role("Reader", deny: [Rule([PermissionAction.Read], types: [typeName])]);
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Equal($"A rule of role 'Reader' has the path '{value}' with leading or trailing whitespace or an invisible character.", exception.Message);
+        Assert.Equal($"A rule of role 'Reader' has the type '{typeName}', {reason}", exception.Message);
+    }
+
+    [Fact]
+    public void WhenASystemRuleNamesATypeWithoutItsNamespace_ThenTheDefinitionFailsToCreate()
+    {
+        // Arrange
+        ImmutableArray<PermissionRule> systemDeny = [Rule([PermissionAction.Read], types: [nameof(Models.Wifi)])];
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => AuthorizationDefinition.Create([], systemDeny, KnownActions, SlashPaths, new Models.Home()));
+        Assert.Equal($"A rule of the system rules has the type 'Wifi', {NotAFullName}", exception.Message);
     }
 
     [Theory]
-    [InlineData("Light ")]
-    [InlineData(" Light")]
-    [InlineData("Li\u200Bght")]
-    public void WhenATypeSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
+    [InlineData("include", "Role 'Agent {1}' includes ' Base', which has leading or trailing whitespace or an invisible character.")]
+    [InlineData("path", "A rule of role 'Agent {1}' has the path ' Base' with leading or trailing whitespace or an invisible character.")]
+    public void WhenTheOwnerOfAnInvalidNameHasBracesInItsName_ThenTheMessageNamesItAsWritten(string place, string expectedMessage)
     {
         // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], types: [value])]);
+        var owner = place == "include"
+            ? Role("Agent {1}", includes: [" Base"])
+            : Role("Agent {1}", deny: [Rule([PermissionAction.Read], paths: [" Base"])]);
 
         // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("type", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("secret ")]
-    [InlineData(" secret")]
-    [InlineData("sec\u200Bret")]
-    public void WhenATagSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string value)
-    {
-        // Arrange
-        var role = Role("Reader", deny: [Rule([PermissionAction.Read], tags: [value])]);
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains("'Reader'", exception.Message);
-        Assert.Contains("tag", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("System ")]
-    [InlineData(" Admin")]
-    [InlineData("Ad\u200Bmin")]
-    public void WhenARoleNameHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string name)
-    {
-        // Arrange
-        var role = Role(name);
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
-        Assert.Contains($"'{name}'", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("execute ")]
-    [InlineData(" execute")]
-    [InlineData("exe\u200Bcute")]
-    public void WhenAKnownActionHasOuterWhitespaceOrAnInvisibleCharacter_ThenCreateThrows(string name)
-    {
-        // Arrange
-        PermissionAction[] knownActions = [new(name)];
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => AuthorizationDefinition.Create([], [], knownActions, SlashPaths, new Models.Home()));
-        Assert.Contains($"'{name}'", exception.Message);
-        Assert.Contains("whitespace or an invisible", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("Base ")]
-    [InlineData(" Base")]
-    [InlineData("Ba\u200Bse")]
-    public void WhenAnIncludeNameHasOuterWhitespaceOrAnInvisibleCharacter_ThenCompileThrows(string include)
-    {
-        // Arrange
-        var roles = new[] { Role("Base"), Role("Agent", includes: [include]) };
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => Compile(roles, ["Agent"], systemDeny: []));
-        Assert.Contains($"'{include}'", exception.Message);
-        Assert.Contains("whitespace or an invisible", exception.Message);
-        Assert.Contains("'Agent'", exception.Message);
+        var exception = Assert.Throws<AuthorizationException>(() => Compile([Role("Base"), owner], ["Agent {1}"], systemDeny: []));
+        Assert.Equal(expectedMessage, exception.Message);
     }
 
     [Theory]
@@ -102,7 +103,6 @@ public class SelectorValidationTests
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.*")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.Light")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Outer+Nested")]
-    [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Generic`1")]
     [InlineData("tag", "secret-data")]
     [InlineData("tag", "area:kitchen")]
     [InlineData("tag", "gr\u00FC\u00DFe")]

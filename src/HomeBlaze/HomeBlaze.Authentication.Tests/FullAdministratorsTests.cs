@@ -98,6 +98,6 @@ public class FullAdministratorsTests
     {
         var context = TestContext.Create();
         var root = new TestRoot(context);
-        return new AuthorizationService(context, new RulePathProvider(), () => root);
+        return new AuthorizationService(context, () => root);
     }
 }

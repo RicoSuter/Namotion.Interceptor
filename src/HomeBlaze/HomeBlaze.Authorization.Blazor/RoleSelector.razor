@@ -21,21 +21,8 @@
 <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
     @foreach (var role in _selected)
     {
-        if (IsKnownRole(role))
-        {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" data-testid="@($"{TestId}-{role}")">
-                @role<ChipRemoveButton Value="@role" OnRemove="@(() => RemoveAsync(role))" />
-            </MudChip>
-        }
-        else
-        {
-            <MudTooltip Text="@GetRoleError(role)">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
-                         Class="ma-0" data-testid="@($"{TestId}-{role}")">
-                    @role<ChipRemoveButton Value="@role" OnRemove="@(() => RemoveAsync(role))" />
-                </MudChip>
-            </MudTooltip>
-        }
+        <StatusChip Text="@role" Error="@(IsKnownRole(role) ? null : GetRoleError(role))"
+                    TestId="@($"{TestId}-{role}")" OnRemove="@(() => RemoveAsync(role))" />
     }
 </MudStack>
 

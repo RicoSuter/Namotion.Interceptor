@@ -112,9 +112,8 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
 
         var context = TestContext.Create();
-        // The path provider of the application, an instance like the one of the MCP tools.
         TestRoot? root = null;
-        var authorizationService = new AuthorizationService(context, new RulePathProvider(), () => root);
+        var authorizationService = new AuthorizationService(context, () => root);
         root = new TestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = new AuthorizationSubject() }
@@ -123,7 +122,7 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         var projection = new AuthorizationProjection();
         projection.Attach((AuthorizationSubject)root.Children["Authorization"]);
 
-        var references = new TestRoleNameReferences(authorizationService);
+        var references = new TestRoleNameReferences();
         var gate = new AuthorizationChangeGate();
         UserStore? userStore = null;
         var roleStore = new RoleStore(
@@ -326,8 +325,8 @@ internal sealed class TestPrincipal(string name, IReadOnlyList<string> roleNames
     public IReadOnlyList<string> Current { get; set; } = roleNames;
 }
 
-/// <summary>Principals outside the database, such as agents, that record their roles with the service as agents do.</summary>
-internal sealed class TestRoleNameReferences(AuthorizationService authorizationService) : IRoleNameReferences
+/// <summary>Principals outside the database, such as agents.</summary>
+internal sealed class TestRoleNameReferences : IRoleNameReferences
 {
     private readonly List<TestPrincipal> _principals = [];
 
@@ -337,7 +336,6 @@ internal sealed class TestRoleNameReferences(AuthorizationService authorizationS
     {
         var principal = new TestPrincipal(name, roleNames);
         _principals.Add(principal);
-        authorizationService.SetPrincipalRoles(principal, roleNames);
         return principal;
     }
 
@@ -356,7 +354,6 @@ internal sealed class TestRoleNameReferences(AuthorizationService authorizationS
         foreach (var principal in _principals)
         {
             principal.Current = [.. principal.Current.Select(name => string.Equals(name, oldName, StringComparison.OrdinalIgnoreCase) ? newName : name)];
-            authorizationService.SetPrincipalRoles(principal, principal.Current);
         }
 
         return Task.CompletedTask;

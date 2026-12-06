@@ -47,19 +47,10 @@ internal sealed class PathPattern
     /// </summary>
     public string? MemberGlob { get; }
 
-    /// <exception cref="AuthorizationException">The pattern is empty, contains a control or format character, starts with the path separator, '.' or '/', is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
+    /// <remarks>The caller validates the pattern as a selector value first, so it is not empty and has no control or format character.</remarks>
+    /// <exception cref="AuthorizationException">The pattern starts with the path separator, '.' or '/', is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
-        if (pattern.Length == 0)
-        {
-            throw new AuthorizationException($"A path pattern of {PolicyCompiler.DescribeOwner(roleName)} is empty.");
-        }
-
-        if (SelectorText.ContainsInvisibleCharacter(pattern))
-        {
-            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} contains an invisible (control or format) character.");
-        }
-
         // A pattern is spelled like the registry's paths. The parser skips a leading separator, so accepting one would
         // give every pattern a second spelling. A leading '.' or '/' is rejected under any provider as well: it starts a
         // pattern written for a provider with the other common separator, which would otherwise compile as one segment

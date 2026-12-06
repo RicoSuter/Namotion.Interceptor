@@ -28,7 +28,7 @@ public class MetadataWritePermissionsTests
         { new PermissionRule { Paths = ["**/" + PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
         { new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }, true, true },
         { new PermissionRule { Tags = [MemberTags.Attribute], Actions = [PermissionAction.Write] }, false, true },
-        { new PermissionRule { Types = [nameof(PermissionsTestDevice)], Actions = [PermissionAction.Write] }, true, true },
+        { new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [PermissionAction.Write] }, true, true },
         { new PermissionRule { Paths = ["Device/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }, true, false },
         { new PermissionRule { Paths = ["Device/" + PropertyMetadataName], Actions = [PermissionAction.Write] }, false, true },
         { new PermissionRule { Paths = ["Storage/**"], Actions = [PermissionAction.Write] }, false, false },

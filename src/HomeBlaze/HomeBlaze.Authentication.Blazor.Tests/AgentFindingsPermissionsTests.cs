@@ -258,7 +258,7 @@ public class AgentFindingsPermissionsTests
         Assert.All(findings, name => Assert.True(scoped.IsRoleScoped(name), name));
     }
 
-    private static LlmAgent AddAgent(PermissionsTestGraph graph, List<string> roles)
+    private static LlmAgent AddAgent(PermissionsTestGraph graph, string[] roles)
     {
         // The agent keeps the services it is given until a turn runs, so an agent that never starts needs none of them.
         var agent = new LlmAgent(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, null!), NullLogger<LlmAgent>.Instance);

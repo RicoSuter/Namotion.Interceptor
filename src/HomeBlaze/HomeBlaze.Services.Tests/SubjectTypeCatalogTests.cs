@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 
@@ -359,7 +360,7 @@ public class SubjectTypeCatalogTests
     }
 
     [Fact]
-    public void WhenTypeNamesAreListed_ThenTheyAreTheSubjectTypesAndTheirAbstractionsBySimpleNameDistinctAndSorted()
+    public void WhenTypeNamesAreListed_ThenTheyAreTheSubjectTypesAndTheirAbstractionsByFullNameDistinctAndSorted()
     {
         // Arrange
         var catalog = CreateCatalog(
@@ -373,7 +374,12 @@ public class SubjectTypeCatalogTests
 
         // Assert - the abstract type is not registered, and interfaces without SubjectAbstraction are left out.
         Assert.Equal(
-            ["CatalogAnnotatedSubject", "CatalogDerivedAnnotatedSubject", "CatalogNotConfigurableSubject", "IConfigurable"],
+            [
+                typeof(IConfigurable).FullName!,
+                typeof(CatalogAnnotatedSubject).FullName!,
+                typeof(CatalogDerivedAnnotatedSubject).FullName!,
+                typeof(CatalogNotConfigurableSubject).FullName!
+            ],
             typeNames);
     }
 
@@ -387,7 +393,9 @@ public class SubjectTypeCatalogTests
         var typeNames = catalog.GetTypeNames();
 
         // Assert
-        Assert.Equal(["CatalogCaseSubject", "ICatalogLight", "ICataloglight"], typeNames);
+        Assert.Equal(
+            [typeof(CatalogCaseSubject).FullName!, typeof(ICatalogLight).FullName!, typeof(ICataloglight).FullName!],
+            typeNames);
     }
 
     private sealed class Relay;

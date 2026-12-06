@@ -575,7 +575,7 @@ public class RoleStoreTests
             {
                 Name = "admins",
                 Includes = [BuiltInRoles.EverythingName],
-                Deny = [new PermissionRule { Types = ["Authorization"], Actions = [AuthorizationActions.Administer] }]
+                Deny = [new PermissionRule { Types = [typeof(Authorization.Authorization).FullName!], Actions = [AuthorizationActions.Administer] }]
             },
             graph.RoleStore.GetConcurrencyStamp("admins"),
             CancellationToken.None);

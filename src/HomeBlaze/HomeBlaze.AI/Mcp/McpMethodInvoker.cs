@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
@@ -156,8 +157,9 @@ internal sealed class McpMethodInvoker
                 : null;
     }
 
-    // Confirmation and a user interface come before execute, which the system rules deny on every method requiring
-    // confirmation, so the client is told the actual reason.
+    // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
+    // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
+    // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
     private string? GetCallError(RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)
@@ -170,8 +172,20 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        return _configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name) ? null : GetNotPermittedMessage(methodName, method.Kind);
+        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
+        {
+            return GetNotPermittedMessage(methodName, method.Kind);
+        }
+
+        return IsPageRewriteRefused(methodProperty) ? "This page is not editable. The access policy does not allow it." : null;
     }
+
+    // Rewriting a page also needs edit on its content. Moves into the operations once they can ask their caller.
+    private bool IsPageRewriteRefused(RegisteredSubjectProperty methodProperty) =>
+        methodProperty.Parent.Subject is MarkdownFile &&
+        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName &&
+        (methodProperty.Parent.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
+         !_configuration.IsAllowed(content, AuthorizationActions.Edit.Name));
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
     internal static string GetNotPermittedMessage(string methodName, MethodKind kind) =>

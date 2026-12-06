@@ -19,14 +19,17 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
     /// Compiles the policy of a person with the built-in roles and <paramref name="customRoles"/> for
     /// <paramref name="roleName"/> over the graph of <paramref name="root"/>, with the system rules of people.
     /// </summary>
-    public static PolicyTestPermissions ForPerson(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles) =>
-        new(AuthorizationDefinition.Create(
+    public static PolicyTestPermissions ForPerson(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
+    {
+        using var service = new AuthorizationService(root.Context, () => root);
+        return new(AuthorizationDefinition.Create(
             [.. BuiltInRoles.All, .. customRoles],
             SystemRules.For(PrincipalKind.Person),
             AuthorizationActions.All,
-            McpAuthorization.PathProvider,
+            service.PathProvider,
             root,
             new HomeBlazeMemberTagProvider()).Compile([roleName]));
+    }
 
     public event Action? Changed
     {

@@ -80,11 +80,11 @@ public class WriteAccessTests
     }
 
     [Fact]
-    public async Task WhenNoPolicyIsSet_ThenSetPropertyRefusesWithThePolicyMessageAndTheValueIsUnchanged()
+    public async Task WhenThePolicyIsReadOnly_ThenSetPropertyRefusesWithThePolicyMessageAndTheValueIsUnchanged()
     {
         // Arrange
         var room = CreateRoom();
-        var configuration = new McpServerConfiguration { PathProvider = DefaultPathProvider.Instance };
+        var configuration = CreateConfiguration(ReadOnlyMcpAccessPolicy.Instance);
 
         // Act
         var result = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Temperature", value = 25.0 });
@@ -95,11 +95,11 @@ public class WriteAccessTests
     }
 
     [Fact]
-    public async Task WhenNoPolicyIsSet_ThenTheToolsReadButReportNothingAsWritable()
+    public async Task WhenThePolicyIsReadOnly_ThenTheToolsReadButReportNothingAsWritable()
     {
         // Arrange
         var room = CreateRoom();
-        var configuration = new McpServerConfiguration { PathProvider = DefaultPathProvider.Instance };
+        var configuration = CreateConfiguration(ReadOnlyMcpAccessPolicy.Instance);
 
         // Act
         var property = await McpToolCaller.CallAsync(room, configuration, "get_property", new { path = "Device.IsOn" });
