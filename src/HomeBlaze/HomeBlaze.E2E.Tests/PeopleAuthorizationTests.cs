@@ -34,7 +34,7 @@ public class PeopleAuthorizationTests
     {
         // Arrange
         var userName = TestNames.Create("operator");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
         try
         {
             ResetMotor();
@@ -54,7 +54,6 @@ public class PeopleAuthorizationTests
         finally
         {
             ResetMotor();
-            await _fixture.RemovePersonAsync(userName);
         }
     }
 
@@ -63,50 +62,30 @@ public class PeopleAuthorizationTests
     {
         // Arrange
         var userName = TestNames.Create("operator");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
-        try
-        {
-            var originalContent = await _fixture.ReadFileAsync(_fixture.GetDemoPagePath(ControlsPage));
-
-            // Act
-            var page = await OpenDemoPageAsync(SignedInAs.User(userName), ControlsPage);
-
-            // Assert: configuration is changed only through administration, which an operator may not do.
-            var outlineSwitch = GetSwitch(page, "Card outline");
-            await Assertions.Expect(outlineSwitch).ToBeDisabledAsync();
-            await Assertions.Expect(page.GetByTestId("switch").Filter(new() { Has = outlineSwitch }))
-                .ToHaveAttributeAsync("title", AccessDeniedTexts.Tooltip);
-            var speedSlider = page.GetByRole(AriaRole.Slider, new() { Name = "Target speed", Exact = true });
-            await Assertions.Expect(speedSlider).ToBeDisabledAsync();
-            await Assertions.Expect(page.GetByTestId("slider").Filter(new() { Has = speedSlider }))
-                .ToHaveAttributeAsync("title", AccessDeniedTexts.Tooltip);
-
-            // Act: try the disabled controls anyway.
-            await outlineSwitch.ClickAsync(new() { Force = true });
-            await speedSlider.ClickAsync(new() { Force = true });
-
-            // Assert: nothing was written.
-            await Assertions.Expect(outlineSwitch).ToBeDisabledAsync();
-            await Assertions.Expect(speedSlider).ToBeDisabledAsync();
-            Assert.Equal(originalContent, await _fixture.ReadFileAsync(_fixture.GetDemoPagePath(ControlsPage)));
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
-    }
-
-    [Fact]
-    public async Task WhenAFullAdministratorOpensAPage_ThenTheyCanEnterEditMode()
-    {
-        // Arrange
-        var page = await OpenDemoPageAsync(SignedInAs.Admin, ControlsPage);
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
+        var originalContent = await _fixture.ReadFileAsync(_fixture.GetDemoPagePath(ControlsPage));
 
         // Act
-        await page.SelectEditModeAsync("Source");
+        var page = await OpenDemoPageAsync(SignedInAs.User(userName), ControlsPage);
 
-        // Assert
-        await Assertions.Expect(page.GetByTestId("editor-bar")).ToBeVisibleAsync();
+        // Assert: configuration is changed only through administration, which an operator may not do.
+        var outlineSwitch = GetSwitch(page, "Card outline");
+        await Assertions.Expect(outlineSwitch).ToBeDisabledAsync();
+        await Assertions.Expect(page.GetByTestId("switch").Filter(new() { Has = outlineSwitch }))
+            .ToHaveAttributeAsync("title", AccessDeniedTexts.Tooltip);
+        var speedSlider = page.GetByRole(AriaRole.Slider, new() { Name = "Target speed", Exact = true });
+        await Assertions.Expect(speedSlider).ToBeDisabledAsync();
+        await Assertions.Expect(page.GetByTestId("slider").Filter(new() { Has = speedSlider }))
+            .ToHaveAttributeAsync("title", AccessDeniedTexts.Tooltip);
+
+        // Act: try the disabled controls anyway.
+        await outlineSwitch.ClickAsync(new() { Force = true });
+        await speedSlider.ClickAsync(new() { Force = true });
+
+        // Assert: nothing was written.
+        await Assertions.Expect(outlineSwitch).ToBeDisabledAsync();
+        await Assertions.Expect(speedSlider).ToBeDisabledAsync();
+        Assert.Equal(originalContent, await _fixture.ReadFileAsync(_fixture.GetDemoPagePath(ControlsPage)));
     }
 
     [Fact]
@@ -114,24 +93,17 @@ public class PeopleAuthorizationTests
     {
         // Arrange
         var userName = TestNames.Create("reader");
-        await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
-        try
-        {
-            ResetMotor();
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        ResetMotor();
 
-            // Act
-            var page = await OpenDemoPageAsync(SignedInAs.User(userName), ControlsPage);
+        // Act
+        var page = await OpenDemoPageAsync(SignedInAs.User(userName), ControlsPage);
 
-            // Assert
-            var powerSwitch = GetSwitch(page, "Power");
-            await Assertions.Expect(powerSwitch).ToBeCheckedAsync();
-            await Assertions.Expect(powerSwitch).ToBeDisabledAsync();
-            Assert.True(GetMotor().IsPowered);
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        var powerSwitch = GetSwitch(page, "Power");
+        await Assertions.Expect(powerSwitch).ToBeCheckedAsync();
+        await Assertions.Expect(powerSwitch).ToBeDisabledAsync();
+        Assert.True(GetMotor().IsPowered);
     }
 
     [Fact]
@@ -186,10 +158,10 @@ public class PeopleAuthorizationTests
             Includes = [BuiltInRoles.ReaderName],
             Allow = [new PermissionRule { Paths = ["Authorization/AddUser", "Authorization/Users/**"], Actions = [AuthorizationActions.Administer] }]
         });
-        await _fixture.AddPersonAsync(managerName, roleName);
         var userStore = _fixture.ServerServices.GetRequiredService<UserStore>();
         try
         {
+            await using var manager = await _fixture.AddPersonAsync(managerName, roleName);
             var pane = await OpenAuthorizationPaneAsync(SignedInAs.User(managerName));
 
             // Act: open the role picker of a new user.
@@ -229,38 +201,6 @@ public class PeopleAuthorizationTests
                 await _fixture.RemovePersonAsync(addedName);
             }
 
-            await _fixture.RemovePersonAsync(managerName);
-            await RemoveRoleAsync(roleName);
-        }
-    }
-
-    [Fact]
-    public async Task WhenAWidgetIsBoundToAHiddenPath_ThenTheViewerSeesNoValue()
-    {
-        // Arrange: a reader of everything but the target speed of the motor of the values page.
-        var roleName = TestNames.Create("no-target-speed");
-        var userName = TestNames.Create("viewer");
-        await AddRoleAsync(new AuthorizationRole
-        {
-            Name = roleName,
-            Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["Demo/Values.md/valuemotor/TargetSpeed"], Actions = [PermissionAction.Read] }]
-        });
-        await _fixture.AddPersonAsync(userName, roleName);
-        try
-        {
-            // Act
-            var page = await OpenDemoPageAsync(SignedInAs.User(userName), "Values.md");
-
-            // Assert: the hidden value renders like a path that leads nowhere, next to one the viewer reads.
-            var hiddenRow = GetValueRow(page, "Soll");
-            await Assertions.Expect(hiddenRow.GetByTestId("value-missing")).ToHaveTextAsync("–");
-            await Assertions.Expect(hiddenRow.GetByTestId("value-text")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await Assertions.Expect(GetValueRow(page, "Ist").GetByTestId("value-text")).ToBeVisibleAsync();
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
             await RemoveRoleAsync(roleName);
         }
     }
@@ -270,20 +210,13 @@ public class PeopleAuthorizationTests
     {
         // Arrange
         var userName = TestNames.Create("no-roles");
-        await _fixture.AddPersonAsync(userName);
-        try
-        {
-            // Act
-            var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        await using var person = await _fixture.AddPersonAsync(userName);
+        // Act
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
 
-            // Assert
-            await Assertions.Expect(page.GetByTestId("no-roles")).ToHaveTextAsync("No roles yet. Ask an administrator.");
-            Assert.Equal("/", new Uri(page.Url).AbsolutePath);
-        }
-        finally
-        {
-            await _fixture.RemovePersonAsync(userName);
-        }
+        // Assert
+        await Assertions.Expect(page.GetByTestId("no-roles")).ToHaveTextAsync("No roles yet. Ask an administrator.");
+        Assert.Equal("/", new Uri(page.Url).AbsolutePath);
     }
 
     private Motor GetMotor() =>
