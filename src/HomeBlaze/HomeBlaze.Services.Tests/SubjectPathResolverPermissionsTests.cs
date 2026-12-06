@@ -111,7 +111,7 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
     }
 
     [Fact]
-    public void WhenANamedSubjectIsNotHeldBelowTheScope_ThenOnlyUnrestrictedPermissionsResolveIt()
+    public void WhenANamedSubjectIsNotHeldBelowTheScope_ThenOnlyTheUncheckedLookupResolvesIt()
     {
         // Arrange
         var unlinked = new TestContainer(Context) { Name = "Unlinked" };
@@ -121,12 +121,12 @@ public class SubjectPathResolverPermissionsTests : SubjectPathResolverTestBase
         root.Scope = scope;
 
         // Act
+        var withoutChecks = Resolver.ResolveScopedSubjectUnchecked("unlinked", PathStyle.Canonical, scope);
         var unrestricted = Resolver.ResolveScopedSubject("unlinked", PathStyle.Canonical, scope, FixedPermissions.Unrestricted);
-        var forViewer = Resolver.ResolveScopedSubject("unlinked", PathStyle.Canonical, scope, new TestUserPermissions());
 
         // Assert
-        Assert.Same(unlinked, unrestricted);
-        Assert.Null(forViewer);
+        Assert.Same(unlinked, withoutChecks);
+        Assert.Null(unrestricted);
     }
 
     [Fact]

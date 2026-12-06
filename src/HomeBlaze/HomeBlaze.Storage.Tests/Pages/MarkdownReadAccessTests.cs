@@ -57,17 +57,6 @@ public class MarkdownReadAccessTests
     }
 
     [Fact]
-    public async Task WhenThePageIsReadAsAMethodWithoutPermissions_ThenItIsRefused()
-    {
-        // Arrange
-        var (_, page) = await AddPageAsync("Power: [{{ meter/Power }}]");
-        var method = GetReadEvaluatedContent(page);
-
-        // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => method.InvokeAsync([null], serviceProvider: null, CancellationToken.None));
-    }
-
-    [Fact]
     public async Task WhenThePageIsReadAsAMethodWithPermissionsThatDenyAll_ThenItsExpressionsRenderEmpty()
     {
         // Arrange

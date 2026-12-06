@@ -1042,11 +1042,11 @@ private IInterceptorSubject? ResolveSubject()
         return null;
 
     // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
-    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, FixedPermissions.Unrestricted);
+    return _pathResolver.ResolveScopedSubjectUnchecked(Path, PathStyle.Canonical, this);
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. The last argument is the permissions of the viewer the result is shown to; a value that no viewer sees, such as this derived property, resolves with `FixedPermissions.Unrestricted`.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. `ResolveScopedSubjectUnchecked` checks no permission and serves a value that no viewer sees, such as this derived property; a result shown to a viewer resolves with `ResolveScopedSubject` and the permissions of that viewer.
 
 ### Path Properties
 
