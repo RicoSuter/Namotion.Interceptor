@@ -35,32 +35,22 @@ public class KeepAliveEndpointTests
         Assert.Equal(keepSignedIn, browser.IsSessionCookiePersistent);
     }
 
-    [Fact]
-    public async Task WhenAnEndedSessionRequestsTheKeepAlive_ThenItAnswersNoContentWithoutACookie()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenAnEndedSessionOrAVisitorRequestsTheKeepAlive_ThenItAnswersNoContentWithoutACookie(bool hasEndedSession)
     {
         // Arrange
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var host = await AuthenticationTestHost.StartAsync(time);
-        using var browser = await SignInAsync(host, keepSignedIn: true);
-        Assert.True((await host.AdministrationAsAdmin.SetLockedAsync("kid", true, CancellationToken.None)).Succeeded);
-        // Past the stamp interval, where an allowed session would be renewed.
-        time.Advance(TimeSpan.FromHours(1));
+        using var browser = hasEndedSession ? await SignInAsync(host, keepSignedIn: true) : host.CreateBrowser();
+        if (hasEndedSession)
+        {
+            Assert.True((await host.AdministrationAsAdmin.SetLockedAsync("kid", true, CancellationToken.None)).Succeeded);
 
-        // Act
-        using var response = await browser.GetAsync(AccountEndpoints.KeepAlivePath);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.True(response.Headers.CacheControl?.NoStore);
-        Assert.Empty(GetSessionCookies(response));
-    }
-
-    [Fact]
-    public async Task WhenAVisitorWhoIsNotSignedInRequestsTheKeepAlive_ThenItAnswersNoContentWithoutACookie()
-    {
-        // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
-        using var browser = host.CreateBrowser();
+            // Past the stamp interval, where an allowed session would be renewed.
+            time.Advance(TimeSpan.FromHours(1));
+        }
 
         // Act
         using var response = await browser.GetAsync(AccountEndpoints.KeepAlivePath);
