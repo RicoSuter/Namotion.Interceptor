@@ -7,8 +7,8 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// A custom role of an <see cref="Authorization"/>: its name, the roles it includes and its allow and deny rules. A list is
-/// replaced, not changed in place.
+/// A custom role of an <see cref="Authorization"/>, keyed by name in <see cref="Authorization.Roles"/>: the roles it
+/// includes and its allow and deny rules. A list is replaced, not changed in place.
 /// </summary>
 [Description("Custom role with the rules it allows and denies")]
 [DisplayName("Role")]

@@ -38,7 +38,6 @@ public sealed class AuthorizationService : IDisposable
     private readonly IDisposable _subscription;
     private readonly GraphObserver _graphObserver;
     private readonly Lock _rebuildLock = new();
-    private readonly Lock _statusLock = new();
 
     // Incremented on every change of an Authorization or a Role; a snapshot of another version is rebuilt.
     private long _version;
@@ -256,7 +255,7 @@ public sealed class AuthorizationService : IDisposable
             }
         }
 
-        // Outside the lock: a write notifies observers synchronously, which must not wait for a rebuild.
+        // Outside _rebuildLock: a write notifies observers synchronously, which must not wait for a rebuild.
         WriteStatuses();
         return snapshot;
     }
@@ -303,24 +302,28 @@ public sealed class AuthorizationService : IDisposable
         }
     }
 
+    // Repeats until no newer snapshot was published while writing, so concurrent writers end with the latest statuses; no
+    // lock, as a write notifies observers synchronously.
     private void WriteStatuses()
     {
-        // From the latest snapshot and under the lock, so that a writer that started earlier never writes the statuses of
-        // an older snapshot after a newer one.
-        lock (_statusLock)
+        AuthorizationSnapshot snapshot;
+        do
         {
-            var snapshot = Volatile.Read(ref _snapshot)!;
+            snapshot = Volatile.Read(ref _snapshot)!;
             foreach (var (authorization, status) in snapshot.AuthorizationStatuses)
             {
                 authorization.Status = status;
             }
 
-            foreach (var (role, _, status, warning) in snapshot.RoleStatuses)
+            foreach (var (role, status, warning) in snapshot.RoleStatuses)
             {
                 role.Status = status;
                 role.Warning = warning;
             }
+
+            Interlocked.MemoryBarrier();
         }
+        while (!ReferenceEquals(snapshot, Volatile.Read(ref _snapshot)));
     }
 
     // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.

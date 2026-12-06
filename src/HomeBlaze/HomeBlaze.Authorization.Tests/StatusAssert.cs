@@ -6,7 +6,7 @@ namespace HomeBlaze.Authorization.Tests;
 /// <summary>
 /// Waits for a status or warning that <see cref="AuthorizationService"/> writes. The service writes them on the thread that
 /// built the snapshot, which can be a background rebuild started by an earlier change, so a policy call can return before
-/// they are written.
+/// they are written, and a pass that started earlier can briefly write an older value.
 /// </summary>
 internal static class StatusAssert
 {

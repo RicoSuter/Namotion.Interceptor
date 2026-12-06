@@ -64,7 +64,7 @@ internal sealed class AuthorizationSnapshot
     public ImmutableArray<(Authorization Authorization, string? Status)> AuthorizationStatuses { get; private set; } = [];
 
     /// <summary>The status and warning of each <see cref="Role"/> subject, with its name.</summary>
-    public ImmutableArray<(Role Role, string Name, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
+    public ImmutableArray<(Role Role, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
 
     /// <summary>
     /// Builds the snapshot from the <see cref="Authorization"/> subjects among <paramref name="knownSubjects"/>, compiling
@@ -80,7 +80,7 @@ internal sealed class AuthorizationSnapshot
     {
         var authorizations = knownSubjects.Keys.OfType<Authorization>().ToList();
         var authorizationStatuses = ImmutableArray.CreateBuilder<(Authorization, string?)>(authorizations.Count);
-        var roleStatuses = ImmutableArray.CreateBuilder<(Role, string, string?, string?)>();
+        var roleStatuses = ImmutableArray.CreateBuilder<(Role, string?, string?)>();
         var unavailableRoles = new Dictionary<string, string>(StringComparer.Ordinal);
         var customRoles = new List<KeyValuePair<string, Role>>();
         string? customRolesError = null;
@@ -93,7 +93,7 @@ internal sealed class AuthorizationSnapshot
                 authorizationStatuses.Add((authorization, customRolesError));
                 foreach (var (name, role) in GetRoles(authorization))
                 {
-                    roleStatuses.Add((role, name, customRolesError, null));
+                    roleStatuses.Add((role, customRolesError, null));
                     if (!BuiltInRoles.IsBuiltIn(name))
                     {
                         unavailableRoles.TryAdd(name, customRolesError);
@@ -113,7 +113,7 @@ internal sealed class AuthorizationSnapshot
                     continue;
                 }
 
-                roleStatuses.Add((entry.Value, entry.Key, nameError, null));
+                roleStatuses.Add((entry.Value, nameError, null));
                 if (!BuiltInRoles.IsBuiltIn(entry.Key))
                 {
                     unavailableRoles.TryAdd(entry.Key, nameError);
@@ -198,7 +198,7 @@ internal sealed class AuthorizationSnapshot
     private void AddCustomRoleStatuses(
         List<KeyValuePair<string, Role>> customRoles,
         IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
-        ImmutableArray<(Role, string, string?, string?)>.Builder roleStatuses)
+        ImmutableArray<(Role, string?, string?)>.Builder roleStatuses)
     {
         var root = Root is null ? null : knownSubjects.GetValueOrDefault(Root);
         for (var i = 0; i < customRoles.Count; i++)
@@ -211,7 +211,7 @@ internal sealed class AuthorizationSnapshot
             var warning = error is null && root is not null
                 ? PathPatternChecks.GetWarning(_roles[BuiltInRoles.All.Length + i], root, _pathProvider)
                 : null;
-            roleStatuses.Add((role, name, error, warning));
+            roleStatuses.Add((role, error, warning));
         }
     }
 
