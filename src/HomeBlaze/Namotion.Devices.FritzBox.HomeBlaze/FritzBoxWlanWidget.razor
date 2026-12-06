@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxWlan))]
 @implements ISubjectComponent
+@using global::HomeBlaze.Components.Operations
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
 @inject IDialogService DialogService
@@ -78,16 +79,7 @@
         _errorMessage = null;
         try
         {
-            var invocation = await Permissions.TryInvokeAsync(guest, GetSwitchMethod(isOn), null, ServiceProvider, CancellationToken.None);
-            if (invocation.Outcome == PermittedOperationOutcome.Failed)
-            {
-                _errorMessage = invocation.Exception?.Message;
-            }
-            else if (invocation.Outcome == PermittedOperationOutcome.Denied)
-            {
-                await DialogService.ShowMessageBoxAsync(
-                    new MessageBoxOptions { Title = AccessDeniedTexts.Title, Message = AccessDeniedTexts.Invoke, YesText = "OK" });
-            }
+            await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, guest, GetSwitchMethod(isOn), null, CancellationToken.None);
         }
         catch (Exception exception)
         {

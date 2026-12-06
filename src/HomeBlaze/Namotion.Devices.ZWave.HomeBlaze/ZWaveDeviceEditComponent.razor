@@ -6,6 +6,7 @@
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
 @using Namotion.Interceptor.Registry
+@using global::HomeBlaze.Components.Operations
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -145,7 +146,8 @@
     }
 
     // Saves through the device's edit operation, which writes its hub's configuration, so the edit panel persists nothing.
-    // A failure is thrown, so that the panel shows it instead of its message that the configuration was saved.
+    // A refusal or failure, which the invoker has shown, is thrown as well, so that the panel keeps the dialog open instead
+    // of saying that the configuration was saved.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Device is null || !IsDirty)
@@ -153,8 +155,8 @@
             return;
         }
 
-        var invocation = await Permissions.TryInvokeAsync(
-            Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], ServiceProvider, cancellationToken);
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], cancellationToken);
         switch (invocation.Outcome)
         {
             // A device that left the hub is no longer registered, so its edit operation is not found.

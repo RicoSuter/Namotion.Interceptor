@@ -4,6 +4,7 @@
 @using global::HomeBlaze.Components.Dialogs
 @using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Components.Metadata
+@using global::HomeBlaze.Components.Operations
 @using global::HomeBlaze.Services.Components
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
@@ -181,16 +182,10 @@
         var status = automation.Status;
         var isRunningRules = automation.IsRunningRules;
         // A getter or a text of a device value that the test reads can throw, which comes back as a failure.
-        var invocation = await Permissions.TryInvokeAsync(rule, nameof(AutomationRule.TestNow), null, ServiceProvider, _disposal.Token);
-        if (invocation.Outcome == PermittedOperationOutcome.Denied)
-        {
-            Snackbar.Add("You may not test this rule.", Severity.Warning);
-            return;
-        }
-
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, rule, nameof(AutomationRule.TestNow), null, _disposal.Token);
         if (invocation.Result is not AutomationRuleTestResult result)
         {
-            Snackbar.Add($"Test now failed: {invocation.Exception?.Message}", Severity.Error);
             return;
         }
 
@@ -242,15 +237,8 @@
             return;
         }
 
-        var invocation = await Permissions.TryInvokeAsync(automation, nameof(Automation.ResetState), null, ServiceProvider, _disposal.Token);
-        if (invocation.Outcome == PermittedOperationOutcome.Denied)
-        {
-            Snackbar.Add("You may not reset the state of this automation.", Severity.Warning);
-        }
-        else if (invocation.Exception is { } exception)
-        {
-            Snackbar.Add(exception.Message, Severity.Error);
-        }
+        await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, automation, nameof(Automation.ResetState), null, _disposal.Token);
     }
 
     private string GetCurrentDetail(Automation automation) =>

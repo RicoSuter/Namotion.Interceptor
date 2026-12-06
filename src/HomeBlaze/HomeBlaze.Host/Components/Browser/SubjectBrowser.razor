@@ -1,6 +1,7 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions.Access
+@using HomeBlaze.Components.Operations
 @using HomeBlaze.Storage.Abstractions
 @using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.Services.Metadata
@@ -544,29 +545,18 @@
             StateHasChanged();
         }
 
-        var invocation = await Permissions.TryInvokeAsync(member, null, ServiceProvider, CancellationToken.None);
-        switch (invocation.Outcome)
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, pane.Subject, member.Name, null, CancellationToken.None);
+        if (invocation.Outcome == PermittedOperationOutcome.Completed)
         {
-            case PermittedOperationOutcome.Denied:
-                Snackbar.Add(AccessDeniedTexts.Administer, Severity.Error);
-                break;
-            case PermittedOperationOutcome.Failed:
-                await DialogService.ShowMessageBoxAsync(
-                    "Delete Failed",
-                    $"Failed to delete: {invocation.Exception?.Message}",
-                    yesText: "OK");
-                break;
-            default:
-                // Close this pane and any after it
-                var paneIndex = _panes.IndexOf(pane);
-                if (paneIndex > 0)
-                {
-                    RemovePanesFrom(paneIndex);
-                    UpdateUrl();
-                    StateHasChanged();
-                }
-
-                break;
+            // Close this pane and any after it
+            var paneIndex = _panes.IndexOf(pane);
+            if (paneIndex > 0)
+            {
+                RemovePanesFrom(paneIndex);
+                UpdateUrl();
+                StateHasChanged();
+            }
         }
     }
 

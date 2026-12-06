@@ -2,6 +2,7 @@ using Bunit;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Metadata;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Components.Clients;
@@ -23,6 +24,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Host.Tests;
 
@@ -136,13 +138,19 @@ public sealed class DialogGateTests : BunitContext, IAsyncLifetime
         await ShowNameDialogAsync(connection);
         await _provider.Find("input[data-testid='client-name-input']").InputAsync(new ChangeEventArgs { Value = "Kitchen" });
 
-        // Act
+        // Act: the click waits for the refusal to be closed.
         _permissions.CannotAdminister.Add(member);
-        await _provider.Find("[data-testid='client-name-save']").ClickAsync(new MouseEventArgs());
+        var save = _provider.Find("[data-testid='client-name-save']").ClickAsync(new MouseEventArgs());
+        await _provider.WaitForAssertionAsync(
+            () => Assert.Contains(AccessDeniedTexts.Invoke, _provider.Markup, StringComparison.Ordinal), TestTimeouts.Default);
+        var title = _provider.FindAll(".mud-dialog-title")[^1].TextContent.Trim();
+        await _provider.FindAll("button").Single(button => button.TextContent.Trim() == "OK").ClickAsync(new MouseEventArgs());
+        await save;
 
         // Assert
+        Assert.Equal(AccessDeniedTexts.Title, title);
         Assert.Null(client.Name);
-        Assert.Contains("Your roles do not allow running this.", _provider.Markup, StringComparison.Ordinal);
+        Assert.NotEmpty(_provider.FindAll("[data-testid='client-name-dialog']"));
     }
 
     [Fact]

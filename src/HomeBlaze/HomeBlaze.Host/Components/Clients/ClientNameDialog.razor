@@ -1,10 +1,12 @@
 @using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Services.Clients
+@using HomeBlaze.Components.Operations
 
 @inject ClientConnectionService ClientConnections
 @inject IUserPermissions Permissions
 @inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
 
 <MudDialog data-testid="client-name-dialog">
     <DialogContent>
@@ -52,18 +54,12 @@
         _error = null;
         try
         {
-            var result = await Permissions.TryInvokeAsync(member, [_name ?? string.Empty], ServiceProvider, CancellationToken.None);
-            switch (result.Outcome)
+            // A refusal or failure, which the invoker shows, keeps this dialog open with the name entered.
+            var result = await OperationInvoker.InvokeAsync(
+                DialogService, ServiceProvider, Permissions, member.Parent.Subject, member.Name, [_name ?? string.Empty], CancellationToken.None);
+            if (result.Outcome == PermittedOperationOutcome.Completed)
             {
-                case PermittedOperationOutcome.Completed:
-                    MudDialog?.Close();
-                    break;
-                case PermittedOperationOutcome.Denied:
-                    _error = AccessDeniedTexts.Invoke;
-                    break;
-                default:
-                    _error = result.Exception?.Message;
-                    break;
+                MudDialog?.Close();
             }
         }
         finally

@@ -5,6 +5,7 @@ using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
 using MudBlazor;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components.Operations;
@@ -242,6 +243,48 @@ public static class OperationInvoker
                 return new OperationInvocationResult(OperationOutcome.Succeeded, parameterValues, invocation.Result);
         }
     }
+
+    /// <summary>
+    /// Runs the method <paramref name="methodName"/> of <paramref name="subject"/> with <paramref name="arguments"/> for the
+    /// user of <paramref name="permissions"/>, without a prompt, when <see cref="IUserPermissions.CanInvoke"/> allows it right
+    /// before it starts. A refusal, also for a missing method, shows the message box titled "Not allowed"; a failure shows the
+    /// error dialog unless <paramref name="cancellationToken"/> is canceled. Never throws for a failing method.
+    /// </summary>
+    /// <remarks>
+    /// Exceptions thrown by the dialog service itself propagate to the caller.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="serviceProvider">Resolves the parameters of the method that come from services.</param>
+    /// <param name="permissions">The person who runs the method.</param>
+    /// <param name="subject">The subject that has the method.</param>
+    /// <param name="methodName">The name of the C# method, such as <c>nameof(Device.TurnOnAsync)</c>.</param>
+    /// <param name="arguments">The values of the parameters that require input, in their order.</param>
+    /// <param name="cancellationToken">Passed to the method; once canceled, no error dialog is shown.</param>
+    public static async Task<PermittedOperationResult> InvokeAsync(
+        IDialogService dialogService,
+        IServiceProvider serviceProvider,
+        IUserPermissions permissions,
+        IInterceptorSubject subject,
+        string methodName,
+        object?[]? arguments,
+        CancellationToken cancellationToken)
+    {
+        var result = await permissions.TryInvokeAsync(subject, methodName, arguments, serviceProvider, cancellationToken);
+        switch (result.Outcome)
+        {
+            case PermittedOperationOutcome.Denied:
+                await DenyAsync(dialogService, null);
+                break;
+            case PermittedOperationOutcome.Failed when !cancellationToken.IsCancellationRequested:
+                await MethodErrorDialog.ShowAsync(dialogService, GetTitle(subject, methodName), result.Exception!);
+                break;
+        }
+
+        return result;
+    }
+
+    private static string GetTitle(IInterceptorSubject subject, string methodName) =>
+        subject.TryGetMethodMember(methodName)?.GetValue() is MethodMetadata { Title: { Length: > 0 } title } ? title : methodName;
 
     private static async Task<OperationInvocationResult> DenyAsync(
         IDialogService dialogService, IReadOnlyDictionary<string, object?>? parameterValues)

@@ -2,12 +2,15 @@ using Bunit;
 using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Registry;
 using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Abstractions.Access;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using System.Reactive.Concurrency;
 using Xunit;
@@ -427,6 +430,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Arrange: in the graph, so that the dialog opens, but outside an Authorization, so that it would be saved nowhere.
         var role = new Role();
         Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children) { ["Loose"] = role };
+        var dialogProvider = Render<MudDialogProvider>();
         var component = RenderEditor(role);
 
         // Act
@@ -435,7 +439,8 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Empty(Graph.RoleStore.Saves);
-        Assert.Contains("not part of an Authorization subject", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        await dialogProvider.WaitForAssertionAsync(
+            () => Assert.Contains("not part of an Authorization subject", dialogProvider.FindComponent<MethodErrorDialog>().Markup), TestTimeouts.Default);
     }
 
     [Fact]
@@ -514,10 +519,11 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenTheStoreRefusesTheSave_ThenTheErrorIsShownAndSavingThrows()
+    public async Task WhenTheStoreRefusesTheSave_ThenTheErrorDialogShowsItAndSavingThrows()
     {
         // Arrange
         Graph.RoleStore.Result = new RoleChangeResult(false, "changed since you opened it");
+        var dialogProvider = Render<MudDialogProvider>();
         var component = RenderEditor(Graph.GetRole("kitchen"));
         await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
         await SetActionAsync(component, 0, "read", true);
@@ -527,7 +533,9 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
-        Assert.Contains("changed since you opened it", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        await dialogProvider.WaitForAssertionAsync(
+            () => Assert.Contains("changed since you opened it", dialogProvider.FindComponent<MethodErrorDialog>().Markup), TestTimeouts.Default);
+        Assert.Empty(component.FindAll("[data-testid='role-edit-save-error']"));
         Assert.True(component.Instance.IsDirty);
         Assert.Empty(Graph.GetRole("kitchen").Allow);
     }
@@ -543,7 +551,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => component.InvokeAsync(() => editComponent.SaveAsync(CancellationToken.None)));
-        Assert.Equal("changed since you opened it", exception.Message);
+        Assert.Equal("changed since you opened it", exception.InnerException?.Message);
     }
 
     [Fact]
@@ -574,16 +582,23 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
+        var dialogProvider = Render<MudDialogProvider>();
         var component = RenderEditor(role);
         Permissions.CannotAdminister.Add(GetEditOperationMember(role));
 
-        // Act
-        var exception = await Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+        // Act: the save waits for the refusal to be closed.
+        var save = Record.ExceptionAsync(() => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+        await dialogProvider.WaitForAssertionAsync(
+            () => Assert.Contains(AccessDeniedTexts.Invoke, dialogProvider.Markup), TestTimeouts.Default);
+        var title = dialogProvider.Find(".mud-dialog-title").TextContent.Trim();
+        await dialogProvider.FindAll("button").Single(button => button.TextContent.Trim() == "OK").ClickAsync(new MouseEventArgs());
+        var exception = await save;
 
         // Assert
+        Assert.Equal(AccessDeniedTexts.Title, title);
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Empty(Graph.RoleStore.Saves);
-        Assert.Contains("full administrator", component.Find("[data-testid='role-edit-save-error']").TextContent);
+        Assert.Empty(component.FindAll("[data-testid='role-edit-save-error']"));
     }
 
     [Fact]

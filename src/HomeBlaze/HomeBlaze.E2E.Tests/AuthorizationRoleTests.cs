@@ -161,7 +161,7 @@ public class AuthorizationRoleTests
 
             // Assert: the role store refuses to delete a role in use.
             var refusal = rolePane.Page.GetByRole(AriaRole.Dialog);
-            await Assertions.Expect(refusal).ToContainTextAsync("Delete Failed");
+            await Assertions.Expect(refusal).ToContainTextAsync("Delete failed with an error.");
             await Assertions.Expect(refusal).ToContainTextAsync($"The role '{RenamedRoleName}' is used by users or agents; remove it from them first.");
             await refusal.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).ClickAsync();
             Assert.NotNull(roleStore.GetConcurrencyStamp(RenamedRoleName));

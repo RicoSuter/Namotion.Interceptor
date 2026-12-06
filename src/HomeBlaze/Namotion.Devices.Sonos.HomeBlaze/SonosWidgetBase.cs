@@ -1,6 +1,6 @@
 using HomeBlaze.Components.Abstractions;
-using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Operations;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using MudBlazor;
@@ -23,9 +23,6 @@ public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
     private IDialogService DialogService { get; set; } = null!;
 
     [Inject]
-    private ISnackbar Snackbar { get; set; } = null!;
-
-    [Inject]
     private ILogger<SonosWidgetBase> Logger { get; set; } = null!;
 
     [Parameter]
@@ -46,24 +43,15 @@ public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
     };
 
     /// <summary>
-    /// Runs the operation of the subject when the viewer may; shows a refusal in a message box and a failure in a snackbar.
-    /// Never throws: what fails besides the operation, such as the check or the message box, is logged.
+    /// Runs the operation of the subject when the viewer may; shows a refusal in the message box titled "Not allowed" and a
+    /// failure in the error dialog. Never throws: what fails besides the operation, such as the message box, is logged.
     /// </summary>
     protected async Task RunAsync(IInterceptorSubject subject, string methodName, params object?[] parameters)
     {
         try
         {
             // Navigating away must not abort a command the speaker has already started.
-            var invocation = await Permissions.TryInvokeAsync(subject, methodName, parameters, ServiceProvider, CancellationToken.None);
-            if (invocation.Outcome == PermittedOperationOutcome.Denied)
-            {
-                await DialogService.ShowMessageBoxAsync(
-                    new MessageBoxOptions { Title = AccessDeniedTexts.Title, Message = AccessDeniedTexts.Invoke, YesText = "OK" });
-            }
-            else if (invocation.Outcome == PermittedOperationOutcome.Failed)
-            {
-                Snackbar.Add($"Sonos: {invocation.Exception!.Message}", Severity.Error);
-            }
+            await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, subject, methodName, parameters, CancellationToken.None);
         }
         catch (Exception exception)
         {
