@@ -150,10 +150,10 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 
 1. On the tab "Roles", open "Includes" and select `reader`, so the agent still sees and reads everything else.
 2. On the tab "Allow", click "Add rule". A new rule card appears.
-3. In the field "Types", type `ILightbulb` and pick it from the suggestions.
+3. In the field "Types", type `ILightbulb` and pick `HomeBlaze.Abstractions.Devices.Light.ILightbulb` from the suggestions.
 4. In the field "Paths", type `**/TurnOn` and press Enter, then do the same for `**/TurnOff`, `**/Toggle` and `**/SetBrightness`. Each pattern becomes a chip of its own and selects the member of that name wherever the light is, see [Path Patterns](#path-patterns).
 5. Under "Actions" of the card, check "execute".
-6. On the tab "Deny", click "Add rule", add `Devices/Bedroom/**` to "Paths" and `ILightbulb` to "Types", and check "execute".
+6. On the tab "Deny", click "Add rule", add `Devices/Bedroom/**` to "Paths" and `HomeBlaze.Abstractions.Devices.Light.ILightbulb` to "Types", and check "execute".
 7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role).
 8. Click "Save". The role is saved into the file of the `Authorization` subject.
 
@@ -172,7 +172,7 @@ The rules are edited on three tabs:
 | Field | Takes |
 |-------|-------|
 | "Paths" | [Path patterns](#path-patterns) of members, written from the root without a leading `/`, such as `Devices/Sonos/*` or `Devices/**/Volume`, and `**/TurnOn` for a member by its name wherever it is. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `Devices/Sonos/Play`; the root comes as `**`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
-| "Types" | Type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement, such as `ILightbulb`, by simple name. Any other name can be typed as well, simple or full; a name that matches no known type or interface, such as `ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name with whitespace or a comma is rejected with "A type name contains no whitespace or comma; add each type on its own." |
+| "Types" | Full type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement by full name, such as `HomeBlaze.Abstractions.Devices.Light.ILightbulb` when you type `ILightbulb`. Any other full name can be typed as well; one that matches no known type or interface, such as `HomeBlaze.Abstractions.Devices.Light.ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name without its namespace, such as `ILightbulb`, is rejected with "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.", a generic type, such as ``System.Collections.Generic.List`1``, with "Generic types cannot be selected by type; use paths or tags.", and a name with whitespace or a comma with "A type name contains no whitespace or comma; add each type on its own." |
 | "Tags a member must all carry" | A checkbox per [tag](#tags): `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `subjects`, `attribute`, `metadata`, `requires-user-interface` and `page-text`. Tags compare ignoring case, so `STATE` from the file checks `state`, and unchecking a tag removes it in every case. A tag in the file that is not one of them shows as a red chip with the tooltip "Unknown tag" and a cross that removes it, keeps "Save" disabled until it is removed, and the `Status` of the role names it, such as "Tag 'operations' of role 'light-operator' is unknown; the tags are state, configuration, ...". |
 | "Actions" | The checkboxes "read", "write", "execute" and "history". At least one is required, else the card shows "Select at least one action." |
 
@@ -216,13 +216,13 @@ The table has a row per member: the properties, then the methods, then the attri
 Hovering over a cell shows its explanation, and clicking it shows the explanation below the table, starting with the member and the action. An explanation names the role and the rule that decided:
 
 - "Allowed by reader: allow read, history."
-- "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: ILightbulb."
+- "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb."
 - "Denied by a system rule: deny read, write, history · tags: secret. It overrides reader: allow read, history."
 - "No role allows it."
 
 A method that can be executed but not read cannot be used, so its tick under "execute" is yellow, screen readers announce it as "allowed, cannot be used", and its explanation ends with "It cannot be used, as read is denied: A method is listed and run only when it is readable."
 
-For the role `light-operator` above and a light in the bedroom, the row `TurnOn` shows a tick under "read" and a cross under "execute". Clicking the cross shows "TurnOn, execute:" followed by the second explanation: the deny rule for the bedroom removes what the allow rule for the lights granted. For a light in the kitchen the same cell is a tick with "Allowed by light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: ILightbulb.".
+For the role `light-operator` above and a light in the bedroom, the row `TurnOn` shows a tick under "read" and a cross under "execute". Clicking the cross shows "TurnOn, execute:" followed by the second explanation: the deny rule for the bedroom removes what the allow rule for the lights granted. For a light in the kitchen the same cell is a tick with "Allowed by light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb.".
 
 ---
 

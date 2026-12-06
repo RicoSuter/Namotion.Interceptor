@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Tests;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
@@ -54,7 +55,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -62,7 +63,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-paths" ? ["**/TurnOn"] : ["TestRoot"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn"] : [typeof(TestRoot).FullName!], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
@@ -72,7 +73,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot"], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!], Paths = ["**/TurnOn"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
         await FindInput(component, input).InputAsync(new ChangeEventArgs { Value = "Te" });
 
@@ -81,7 +82,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(["TestRoot"], rule.Types.ToArray());
+        Assert.Equal([typeof(TestRoot).FullName!], rule.Types.ToArray());
         Assert.Equal(["**/TurnOn"], rule.Paths.ToArray());
     }
 
@@ -92,7 +93,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role", "TestDevice"], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!, typeof(TestDevice).FullName!], Paths = ["**/TurnOn", "**/TurnOff", "**/Toggle"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -102,7 +103,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         var rule = component.Instance.GetEditedRole().Allow[0];
-        Assert.Equal(input == "rule-paths" ? ["**/TurnOn", "**/TurnOff"] : ["TestRoot", "Role"], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
+        Assert.Equal(input == "rule-paths" ? ["**/TurnOn", "**/TurnOff"] : [typeof(TestRoot).FullName!, typeof(Role).FullName!], input == "rule-paths" ? rule.Paths.ToArray() : rule.Types.ToArray());
     }
 
     [Theory]
@@ -112,7 +113,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "Role"], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!], Paths = ["**/TurnOn", "**/TurnOff"], Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
 
         // Act
@@ -170,9 +171,9 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var input = FindInput(component, "rule-types");
         var renders = addButton.RenderCount;
 
-        // Act: the first character enables Add, the second changes nothing else shown.
+        // Act: the first text enables Add, the second changes nothing else shown.
         await input.KeyDownAsync(new KeyboardEventArgs { Key = "T" });
-        await input.InputAsync(new ChangeEventArgs { Value = "T" });
+        await input.InputAsync(new ChangeEventArgs { Value = "HomeBlaze.T" });
         await input.KeyUpAsync(new KeyboardEventArgs { Key = "T" });
         var rendersOfFirstKey = addButton.RenderCount - renders;
         // The search the typed text starts after a delay renders the field on a timer thread with a new handler of input,
@@ -180,7 +181,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         await component.WaitForAssertionAsync(() => Assert.True(autocomplete.Instance.Open), TestTimeouts.Default);
         await input.FocusInAsync(new FocusEventArgs());
         await input.KeyDownAsync(new KeyboardEventArgs { Key = "e" });
-        await input.InputAsync(new ChangeEventArgs { Value = "Te" });
+        await input.InputAsync(new ChangeEventArgs { Value = "HomeBlaze.Te" });
         await input.KeyUpAsync(new KeyboardEventArgs { Key = "e" });
 
         // Assert
@@ -195,13 +196,13 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        await TypeUntilSuggestionsOpenAsync(component, "Rol");
+        await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
         // Act
         await PressAsync(component, "Enter");
 
         // Assert
-        Assert.Equal(["Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
         Assert.True(string.IsNullOrEmpty(FindInput(component, "rule-types").GetAttribute("value")));
     }
 
@@ -212,14 +213,14 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        await TypeUntilSuggestionsOpenAsync(component, "Rol");
+        await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
         // Act: the typed text is the first suggestion, the role type the second.
         await PressAsync(component, "ArrowDown");
         await PressAsync(component, "Enter");
 
         // Assert
-        Assert.Equal(["Role"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal([typeof(Role).FullName!], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     [Fact]
@@ -229,7 +230,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        await TypeUntilSuggestionsOpenAsync(component, "Rol");
+        await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
 
         // Act
         await PressAsync(component, "ArrowDown");
@@ -237,7 +238,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         await PressAsync(component, "Enter");
 
         // Assert
-        Assert.Equal(["Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     [Fact]
@@ -247,7 +248,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "Rol");
+        var autocomplete = await TypeUntilSuggestionsOpenAsync(component, "HomeBlaze.Authorization.Rol");
         await FindInput(component, "rule-types").BlurAsync(new FocusEventArgs());
         var typesWhileOpen = component.Instance.GetEditedRole().Allow[0].Types.ToArray();
 
@@ -256,7 +257,7 @@ public sealed class RuleCardKeyboardTests : RoleEditorTestContext
 
         // Assert
         Assert.Empty(typesWhileOpen);
-        Assert.Equal(["Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal(["HomeBlaze.Authorization.Rol"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Components.Inputs;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Testing;
@@ -72,13 +73,13 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var role = Graph.GetRole("kitchen");
         role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
         var component = RenderEditor(role);
-        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", "TestDevice");
+        await TypeTextAsync(component, "role-edit-allow-rule-0", "rule-types", typeof(TestDevice).FullName!);
 
         // Act
         await component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types-add']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal(["TestDevice"], GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.Equal([typeof(TestDevice).FullName!], GetChips(GetCards(component, "allow")[0], "rule-types"));
     }
 
     [Fact]
@@ -231,7 +232,16 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var suggestions = await search("o", CancellationToken.None)!;
 
         // Assert
-        Assert.Equal(["o", nameof(HomeBlaze.Abstractions.IConfigurable), nameof(HomeBlaze.Abstractions.IIconProvider), nameof(HomeBlaze.Abstractions.ITitleProvider), "Role", "TestRoot"], suggestions);
+        Assert.Equal(
+            [
+                "o",
+                typeof(HomeBlaze.Abstractions.IConfigurable).FullName!,
+                typeof(HomeBlaze.Abstractions.IIconProvider).FullName!,
+                typeof(HomeBlaze.Abstractions.ITitleProvider).FullName!,
+                typeof(Role).FullName!,
+                typeof(TestRoot).FullName!
+            ],
+            suggestions);
     }
 
     [Fact]
@@ -245,10 +255,10 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var autocomplete = typeInput.FindComponent<MudAutocomplete<string>>();
 
         // Act
-        await component.InvokeAsync(() => autocomplete.Instance.ValueChanged.InvokeAsync("TestRoot"));
+        await component.InvokeAsync(() => autocomplete.Instance.ValueChanged.InvokeAsync(typeof(TestRoot).FullName!));
 
         // Assert
-        Assert.Equal(["TestRoot"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal([typeof(TestRoot).FullName!], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
     }
 
     [Fact]
@@ -449,7 +459,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Types = ["TestRoot", "TestRoot"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Paths = ["**/TurnOn", "**/TurnOn"], Types = [typeof(TestRoot).FullName!, typeof(TestRoot).FullName!], Actions = [PermissionAction.Read] }];
 
         // Act
         var component = RenderEditor(role);
@@ -470,7 +480,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(["**/TurnOn"], component.Instance.GetEditedRole().Allow[0].Paths.ToArray());
-        Assert.Equal(["TestRoot"], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
+        Assert.Equal([typeof(TestRoot).FullName!], component.Instance.GetEditedRole().Allow[0].Types.ToArray());
         Assert.True(component.Instance.IsValid);
     }
 
@@ -530,6 +540,49 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
+    [InlineData("ILight")]
+    [InlineData("TestRoot")]
+    public async Task WhenATypeNameWithoutItsNamespaceIsEntered_ThenItIsRejected(string text)
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
+
+        // Act
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+
+        // Assert
+        Assert.Contains("Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Theory]
+    [InlineData("System.Collections.Generic.List`1")]
+    [InlineData("System.Nullable<System.Int32>")]
+    [InlineData("System.Int32[]")]
+    public async Task WhenAGenericTypeNameIsEntered_ThenItIsRejected(string text)
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+        var component = RenderEditor(role);
+
+        // Act
+        await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+
+        // Assert
+        Assert.Contains("Generic types cannot be selected by type; use paths or tags.",
+            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
+        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Theory]
+    [InlineData("Types", "ILight", "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.")]
+    [InlineData("Types", "System.Collections.Generic.List`1", "Generic types cannot be selected by type; use paths or tags.")]
     [InlineData("Types", "ILight,ISwitch", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Types", "I Light", "A type name contains no whitespace or comma; add each type on its own.")]
     [InlineData("Paths", "Devices ", "Has leading or trailing whitespace.")]
@@ -560,7 +613,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
-        role.Allow = [new PermissionRule { Types = ["TestRoot", "HomeBlaze.Authorization.Role", "Testroot"], Actions = [PermissionAction.Read] }];
+        role.Allow = [new PermissionRule { Types = [typeof(TestRoot).FullName!, typeof(Role).FullName!, typeof(TestRoot).FullName!.ToLowerInvariant()], Actions = [PermissionAction.Read] }];
 
         // Act
         var component = RenderEditor(role);
@@ -588,7 +641,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
         // Assert
         var inputs = component.FindComponents<ChipListInput>();
         Assert.Equal(["rule-paths", "rule-types"], inputs.Select(input => input.Instance.TestId));
-        Assert.Contains("case-sensitive", inputs.Single(input => input.Instance.TestId == "rule-types").Instance.HelperText);
+        var typesHelperText = inputs.Single(input => input.Instance.TestId == "rule-types").Instance.HelperText;
+        Assert.Contains("by full name", typesHelperText);
+        Assert.Contains("case-sensitive", typesHelperText);
     }
 
     [Fact]
