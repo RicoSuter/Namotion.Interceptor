@@ -30,11 +30,10 @@ internal sealed class PermissionDecisions : IUserPermissions
 
     private readonly AuthorizationService? _authorizationService;
 
+    // Null for DenyAll only.
+    private readonly PrincipalPolicy? _principal;
+
     private readonly AuthorizationPolicy _policy;
-
-    private readonly IReadOnlySet<string> _roleClosure;
-
-    private readonly IReadOnlySet<string> _rolesWithDenyRules;
 
     private readonly bool _isPerson;
 
@@ -46,47 +45,27 @@ internal sealed class PermissionDecisions : IUserPermissions
     // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
     private ConditionalWeakTable<IReadOnlyCollection<string>, IReadOnlyList<string>>? _missingRolesWithDenyRules;
 
-    private PermissionDecisions(
-        AuthorizationService? authorizationService,
-        AuthorizationPolicy policy,
-        IReadOnlySet<string> roleClosure,
-        IReadOnlySet<string> rolesWithDenyRules,
-        bool isPerson,
-        bool isFullAdministrator)
+    private PermissionDecisions(AuthorizationService? authorizationService, PrincipalPolicy? principal)
     {
         _authorizationService = authorizationService;
-        _policy = policy;
-        _roleClosure = roleClosure;
-        _rolesWithDenyRules = rolesWithDenyRules;
-        _isPerson = isPerson;
-        IsFullAdministrator = isFullAdministrator;
+        _principal = principal;
+        _policy = principal?.Policy ?? AuthorizationPolicy.DenyAll;
+        _isPerson = principal?.Kind == PrincipalKind.Person;
     }
 
     /// <summary>Decisions that deny everything.</summary>
-    public static PermissionDecisions DenyAll { get; } =
-        new(null, AuthorizationPolicy.DenyAll, new HashSet<string>(), new HashSet<string>(), isPerson: false, isFullAdministrator: false);
+    public static PermissionDecisions DenyAll { get; } = new(null, null);
 
-    /// <summary>Whether the principal is a full administrator, a person for whom <see cref="AuthorizationServiceRoleExtensions.IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/> holds.</summary>
-    public bool IsFullAdministrator { get; }
+    /// <summary>Whether the principal is a full administrator, see <see cref="PrincipalPolicy.IsFullAdministrator"/>.</summary>
+    public bool IsFullAdministrator => _principal?.IsFullAdministrator ?? false;
 
     /// <summary>
-    /// Creates the decisions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>; they deny
-    /// everything when the roles do not compile.
+    /// Creates the decisions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from one
+    /// <see cref="PrincipalPolicy"/>; they deny everything when the roles do not compile.
     /// </summary>
     public static PermissionDecisions Create(
-        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind)
-    {
-        var policy = authorizationService.GetPolicy(roles, kind).Policy;
-        var roleClosure = authorizationService.GetRoleClosure(roles);
-        var isPerson = kind == PrincipalKind.Person;
-        return new PermissionDecisions(
-            authorizationService,
-            policy,
-            roleClosure,
-            authorizationService.GetRolesWithDenyRules(roleClosure),
-            isPerson,
-            isPerson && authorizationService.IsFullAdministrator(roles, roleClosure));
-    }
+        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind) =>
+        new(authorizationService, authorizationService.GetPrincipal(roles, kind));
 
     /// <summary>
     /// Creates the decisions of a principal from the inputs of its policy: those of
@@ -112,14 +91,20 @@ internal sealed class PermissionDecisions : IUserPermissions
             return false;
         }
 
-        if (IsFullAdministrator)
+        if (_principal is null)
+        {
+            return false;
+        }
+
+        if (_principal.IsFullAdministrator)
         {
             return true;
         }
 
+        var roleClosure = _principal.RoleClosure;
         foreach (var role in roles)
         {
-            if (!_roleClosure.Contains(role))
+            if (!roleClosure.Contains(role))
             {
                 return false;
             }
@@ -140,7 +125,7 @@ internal sealed class PermissionDecisions : IUserPermissions
     public IReadOnlyList<string> GetRolesWithDenyRulesMissingFrom(IReadOnlyCollection<string> roles)
     {
         // Only a principal with such roles needs the closure of the others, so that the usual answer allocates nothing.
-        if (_rolesWithDenyRules.Count == 0 || roles.Count == 0 || _authorizationService is null)
+        if (_principal is not { RolesWithDenyRules.Count: > 0 } principal || roles.Count == 0)
         {
             return [];
         }
@@ -148,13 +133,13 @@ internal sealed class PermissionDecisions : IUserPermissions
         // Only an immutable set can be remembered by reference, such as the scope roles of an agent.
         if (roles is not ImmutableArray<string>)
         {
-            return RoleDelegation.GetMissingRolesWithDenyRules(_rolesWithDenyRules, _authorizationService.GetRoleClosure(roles));
+            return RoleDelegation.GetMissingRolesWithDenyRules(principal.RolesWithDenyRules, principal.GetRoleClosure(roles));
         }
 
         var remembered = LazyInitializer.EnsureInitialized(ref _missingRolesWithDenyRules);
         if (!remembered.TryGetValue(roles, out var missing))
         {
-            missing = RoleDelegation.GetMissingRolesWithDenyRules(_rolesWithDenyRules, _authorizationService.GetRoleClosure(roles));
+            missing = RoleDelegation.GetMissingRolesWithDenyRules(principal.RolesWithDenyRules, principal.GetRoleClosure(roles));
             remembered.AddOrUpdate(roles, missing);
         }
 

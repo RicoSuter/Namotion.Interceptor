@@ -1,0 +1,64 @@
+using HomeBlaze.Authorization.Internal;
+using Namotion.Interceptor.Authorization;
+
+namespace HomeBlaze.Authorization;
+
+/// <summary>
+/// What one version of the roles knows about a principal holding a set of roles of a <see cref="PrincipalKind"/>: its
+/// policy, role closure, roles with deny rules and whether it is a full administrator, all from the same version, see
+/// <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>. Immutable and thread-safe.
+/// </summary>
+public sealed class PrincipalPolicy
+{
+    private readonly AuthorizationSnapshot _snapshot;
+
+    internal PrincipalPolicy(
+        AuthorizationSnapshot snapshot,
+        AuthorizationResult result,
+        PrincipalKind kind,
+        IReadOnlySet<string> roleClosure,
+        IReadOnlySet<string> rolesWithDenyRules,
+        bool isFullAdministrator)
+    {
+        _snapshot = snapshot;
+        Policy = result.Policy;
+        Error = result.Error;
+        Kind = kind;
+        RoleClosure = roleClosure;
+        RolesWithDenyRules = rolesWithDenyRules;
+        IsFullAdministrator = isFullAdministrator;
+    }
+
+    /// <summary>The policy of the principal, or <see cref="AuthorizationPolicy.DenyAll"/> when <see cref="Error"/> is set.</summary>
+    public AuthorizationPolicy Policy { get; }
+
+    /// <summary>Why the roles do not compile into a policy, or null, see <see cref="AuthorizationService.GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>.</summary>
+    public string? Error { get; }
+
+    /// <summary>The kind of the principal, which selected the system rules of <see cref="Policy"/>.</summary>
+    public PrincipalKind Kind { get; }
+
+    /// <summary>The roles of the principal and every role they include, see <see cref="AuthorizationServiceRoleExtensions.GetRoleClosure"/>.</summary>
+    public IReadOnlySet<string> RoleClosure { get; }
+
+    /// <summary>The names among <see cref="RoleClosure"/> with deny rules, see <see cref="AuthorizationServiceRoleExtensions.GetRolesWithDenyRules"/>.</summary>
+    public IReadOnlySet<string> RolesWithDenyRules { get; }
+
+    /// <summary>
+    /// Whether the principal is a full administrator, see
+    /// <see cref="AuthorizationServiceRoleExtensions.IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/>;
+    /// false unless <see cref="Kind"/> is <see cref="PrincipalKind.Person"/>.
+    /// </summary>
+    public bool IsFullAdministrator { get; }
+
+    /// <summary>
+    /// Gets the role closure of <paramref name="roleNames"/>, as <see cref="AuthorizationServiceRoleExtensions.GetRoleClosure"/>
+    /// does, from the same version of the roles as this policy.
+    /// </summary>
+    public IReadOnlySet<string> GetRoleClosure(IReadOnlyCollection<string> roleNames)
+    {
+        ArgumentNullException.ThrowIfNull(roleNames);
+
+        return AuthorizationServiceRoleExtensions.GetClosureIn(_snapshot, roleNames);
+    }
+}

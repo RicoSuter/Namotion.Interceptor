@@ -22,14 +22,15 @@ internal sealed class AuthorizationSnapshot
     private readonly ImmutableArray<AuthorizationRole> _roles;
     private readonly Dictionary<string, string> _unavailableRoles;
     private readonly string? _customRolesError;
-    private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] _policies = CreatePolicyCaches();
+    private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] _policies = CreateCaches<AuthorizationResult>();
+    private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy>[] _principals = CreateCaches<PrincipalPolicy>();
 
     // Null while the root of the graph is not loaded.
     private readonly RoleCompiler? _compiler;
 
-    private static ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] CreatePolicyCaches()
+    private static ConcurrentDictionary<RoleNameSet, TValue>[] CreateCaches<TValue>()
     {
-        var caches = new ConcurrentDictionary<RoleNameSet, AuthorizationResult>[Enum.GetValues<PrincipalKind>().Length];
+        var caches = new ConcurrentDictionary<RoleNameSet, TValue>[Enum.GetValues<PrincipalKind>().Length];
         for (var index = 0; index < caches.Length; index++)
         {
             caches[index] = new();
@@ -206,6 +207,39 @@ internal sealed class AuthorizationSnapshot
         }
 
         return policies.GetOrAdd(key, Compile(key.Names, kind));
+    }
+
+    /// <summary>
+    /// Gets the policy, role closure, roles with deny rules and whether the principal is a full administrator, all from
+    /// this snapshot; cached per distinct set of names and kind, as policies are.
+    /// </summary>
+    public PrincipalPolicy GetPrincipal(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
+    {
+        var key = RoleNameSet.TryCreate(roleNames);
+        if (key is null)
+        {
+            return CreatePrincipal(roleNames, kind);
+        }
+
+        var principals = _principals[(int)kind];
+        if (principals.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        return principals.GetOrAdd(key, CreatePrincipal(key.Names, kind));
+    }
+
+    private PrincipalPolicy CreatePrincipal(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
+    {
+        var roleClosure = AuthorizationServiceRoleExtensions.GetClosureIn(this, roleNames);
+        return new PrincipalPolicy(
+            this,
+            GetPolicy(roleNames, kind),
+            kind,
+            roleClosure,
+            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure),
+            kind == PrincipalKind.Person && AuthorizationServiceRoleExtensions.IsFullAdministratorIn(this, roleNames, roleClosure));
     }
 
     /// <summary>
