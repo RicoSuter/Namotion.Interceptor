@@ -1,18 +1,53 @@
 using HomeBlaze.Authorization;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 
 namespace HomeBlaze.Automation.Tests.Testing;
 
-/// <summary>
-/// The roles of HomeBlaze for tests. Linked into HomeBlaze.Automation.Tests and HomeBlaze.Automation.Blazor.Tests, so this part needs no test graph; <c>TestAuthorization.Graph.cs</c> holds the helpers over a test graph.
-/// </summary>
-internal static partial class TestAuthorization
+/// <summary>The roles of HomeBlaze over a test graph, with custom roles in an <c>Authorization</c> subject at <c>/Authorization</c>.</summary>
+internal static class TestAuthorization
 {
     /// <summary>The roles of the automations of the tests that need no other: <c>everything</c>.</summary>
     public static readonly string[] Everything = [BuiltInRoles.EverythingName];
 
-    /// <summary>The roles of HomeBlaze over the graph of the root, whose custom roles are the <c>Authorization</c> subjects in it.</summary>
-    public static AuthorizationService CreateService(IInterceptorSubjectContext context, Func<IInterceptorSubject?> rootProvider) =>
-        new(context, rootProvider);
+    /// <summary>The name of the role of <see cref="DenyOpen"/>.</summary>
+    public const string StormBlinds = "storm-blinds";
+
+    /// <summary>The roles of HomeBlaze over an empty graph, for automations outside a graph or with built-in roles only.</summary>
+    public static AuthorizationService Shared { get; } = CreateService(new TestGraph());
+
+    /// <summary>The roles of HomeBlaze over the graph, and the custom roles when given.</summary>
+    public static AuthorizationService CreateService(TestGraph graph, params AuthorizationRole[] roles)
+    {
+        var service = new AuthorizationService(graph.Context, () => graph.Root);
+        if (roles.Length > 0)
+        {
+            AddRoles(graph, roles);
+        }
+
+        return service;
+    }
+
+    /// <summary>Attaches an <c>Authorization</c> subject with the custom roles under <c>/Authorization</c>, replacing an earlier one.</summary>
+    public static void AddRoles(TestGraph graph, params AuthorizationRole[] roles)
+    {
+        var authorization = new global::HomeBlaze.Authorization.Authorization();
+        authorization.ReplaceRoles(roles);
+        graph.Add("Authorization", authorization);
+    }
+
+    /// <summary>The role <see cref="StormBlinds"/>, which includes <c>operator</c> and denies every member under the path of <c>/Blinds</c>.</summary>
+    public static AuthorizationRole DenyBlindsPath() => new()
+    {
+        Name = StormBlinds,
+        Includes = [BuiltInRoles.OperatorName],
+        Deny = [new PermissionRule { Paths = ["Blinds/**"], Actions = [AuthorizationActions.Execute, PermissionAction.Write] }]
+    };
+
+    /// <summary>The role <see cref="StormBlinds"/>, which includes <c>operator</c> and denies calling <c>Open</c> of the test blinds.</summary>
+    public static AuthorizationRole DenyOpen() => new()
+    {
+        Name = StormBlinds,
+        Includes = [BuiltInRoles.OperatorName],
+        Deny = [new PermissionRule { Types = [typeof(TestBlinds).FullName!], Paths = ["**/" + nameof(TestBlinds.Open)], Actions = [AuthorizationActions.Execute] }]
+    };
 }

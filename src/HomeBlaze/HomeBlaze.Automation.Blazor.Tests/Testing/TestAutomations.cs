@@ -1,7 +1,6 @@
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
-using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,6 +40,6 @@ internal static class TestAutomations
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
         var root = new global::HomeBlaze.Authorization.Authorization(context);
-        return TestAuthorization.CreateService(context, () => root);
+        return new AuthorizationService(context, () => root);
     }
 }
