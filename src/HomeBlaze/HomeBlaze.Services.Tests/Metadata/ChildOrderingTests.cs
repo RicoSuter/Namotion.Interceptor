@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor;
@@ -137,6 +138,45 @@ public class ChildOrderingTests
         // Assert
         var order = Assert.IsType<ImmutableDictionary<string, JsonElement>>(filtered)[MetadataKeys.Order];
         Assert.Equal(["a.md"], order.EnumerateArray().Select(static item => item.GetString()));
+    }
+
+    [Fact]
+    public void WhenTheChildrenAreReadable_ThenTheVisibleNamesLeaveOutTheHiddenChildren()
+    {
+        // Arrange
+        var (folder, hidden) = CreateFolderWithChildren("A", "Hidden", "B");
+        var permissions = new TestUserPermissions { NotVisible = { hidden! } };
+
+        // Act
+        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+
+        // Assert
+        Assert.Equal(["A", "B"], names.Order());
+    }
+
+    [Fact]
+    public void WhenTheChildrenPropertyIsNotReadable_ThenNoNameIsVisible()
+    {
+        // Arrange
+        var (folder, _) = CreateFolderWithChildren("A");
+        var children = folder.TryGetRegisteredSubject()!.TryGetProperty(IMetadataContainer.ChildrenPropertyName)!;
+        var permissions = new TestUserPermissions { CannotRead = { children } };
+
+        // Act
+        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+
+        // Assert
+        Assert.Empty(names);
+    }
+
+    private static (OrderingTestFolder Folder, IInterceptorSubject? Hidden) CreateFolderWithChildren(params string[] names)
+    {
+        var children = names.ToDictionary(static name => name, static IInterceptorSubject (_) => new OrderingTestFolder());
+        var folder = new OrderingTestFolder(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry())
+        {
+            Children = children
+        };
+        return (folder, children.GetValueOrDefault("Hidden"));
     }
 
     private static (RegisteredSubjectProperty Member, ImmutableDictionary<string, JsonElement> Metadata) CreateFolderWithOrderMetadata()

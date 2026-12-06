@@ -3,7 +3,6 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
-using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -78,15 +77,6 @@ internal static class StorageMetadataMethods
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
         [.. StorageOrder.GetChildren(container, permissions)];
-
-    /// <summary>
-    /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show: none when
-    /// they do not allow to read the member that holds the children. An order a caller writes may name only these.
-    /// </summary>
-    public static HashSet<string> GetShownChildNames(IUserPermissions permissions, RegisteredSubject container) =>
-        container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is { } children && permissions.CanRead(children)
-            ? ChildOrdering.GetListedNames(container, permissions, static (permissions, _, child) => permissions.IsVisible(child.Subject))
-            : new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
     /// Throws a <see cref="StorageRefusedException"/> when <paramref name="permissions"/> may not set metadata of

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -109,6 +110,20 @@ public static class ChildOrdering
     }
 
     /// <summary>
+    /// Gets the names of the children of a container that <paramref name="permissions"/> may see: none when the
+    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the visible children.
+    /// </summary>
+    public static HashSet<string> GetVisibleNames(RegisteredSubject container, IUserPermissions permissions)
+    {
+        if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children || !permissions.CanRead(children))
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        return GetListedNames(container, permissions, static (visiblePermissions, _, child) => visiblePermissions.IsVisible(child.Subject));
+    }
+
+    /// <summary>
     /// Gets the value of <paramref name="member"/> as a reader who is listed only some children is shown it: when the
     /// member holds the metadata of a container, its order, or the <see cref="IMetadataContainer.ChildOrder"/> of a
     /// container, without the names that <paramref name="getListedNames"/> does not return for the container; any other
@@ -153,6 +168,13 @@ public static class ChildOrdering
             .ToArray();
         return metadata.SetItem(MetadataKeys.Order, JsonSerializer.SerializeToElement(names));
     }
+
+    /// <summary>
+    /// Gets the value of <paramref name="member"/> with the order of a container naming only the children that
+    /// <paramref name="permissions"/> may see, see <see cref="FilterOrder{TState}"/> and <see cref="GetVisibleNames"/>.
+    /// </summary>
+    public static object? FilterOrder(RegisteredSubjectProperty member, object? value, IUserPermissions permissions) =>
+        FilterOrder(member, value, permissions, static (visiblePermissions, folder) => GetVisibleNames(folder, visiblePermissions));
 
     private static bool AreAllListed(JsonElement order, IReadOnlySet<string> listedNames)
     {

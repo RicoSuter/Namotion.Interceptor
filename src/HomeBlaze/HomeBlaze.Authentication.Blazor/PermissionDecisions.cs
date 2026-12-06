@@ -102,18 +102,7 @@ internal sealed class PermissionDecisions : IUserPermissions
     /// Gets the value of the member as the principal is shown it: the order in the metadata of a folder and its
     /// <c>ChildOrder</c> name only the children the principal is shown through the member of the folder that holds them.
     /// </summary>
-    public object? GetValue(RegisteredSubjectProperty member) =>
-        ChildOrdering.FilterOrder(
-            member,
-            member.GetValue(),
-            this,
-            static (decisions, folder) => ChildOrdering.GetListedNames(
-                folder,
-                decisions,
-                static (visibleDecisions, children, child) =>
-                    visibleDecisions.CanRead(children) &&
-                    child.Subject.TryGetRegisteredSubject() is { } registered &&
-                    visibleDecisions.IsVisible(registered)));
+    public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, member.GetValue(), this);
 
     /// <summary>Whether the principal holds every role, counting the roles they include, or is a full administrator; false for an empty set.</summary>
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles)

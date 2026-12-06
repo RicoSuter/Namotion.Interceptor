@@ -74,7 +74,7 @@ internal static class StorageOrder
         }
 
         var shownNames = folder.TryGetRegisteredSubject() is { } registered
-            ? StorageMetadataMethods.GetShownChildNames(permissions, registered)
+            ? ChildOrdering.GetVisibleNames(registered, permissions)
             : [];
         return names.Where(shownNames.Contains);
     }
