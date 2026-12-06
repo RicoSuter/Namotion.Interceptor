@@ -20,7 +20,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IPrincipal
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IAgentPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";

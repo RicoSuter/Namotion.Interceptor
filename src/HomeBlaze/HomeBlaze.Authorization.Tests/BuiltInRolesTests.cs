@@ -219,14 +219,31 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAPrincipal()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
+    {
+        // Arrange
+        var agent = new TestAgent(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
+
+        // Act & Assert
+        AssertDeniesEveryAction(policy, agent);
+    }
+
+    [Fact]
+    public void WhenAPrincipalIsNoAgent_ThenTheSystemRulesLeaveItToTheRoles()
     {
         // Arrange
         var principal = new TestPrincipal(TestContext.Create()).TryGetRegisteredSubject()!;
         var policy = Compile(BuiltInRoles.EverythingName, principal.Subject);
 
-        // Act & Assert
-        AssertDeniesEveryAction(policy, principal);
+        // Act
+        var canReadStatus = policy.CanRead(principal.TryGetProperty(nameof(TestPrincipal.Status))!);
+        var canStop = policy.IsAllowed(principal.TryGetProperty("Stop")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(canReadStatus);
+        Assert.True(canStop);
+        Assert.True(policy.IsVisible(principal));
     }
 
     [Fact]
