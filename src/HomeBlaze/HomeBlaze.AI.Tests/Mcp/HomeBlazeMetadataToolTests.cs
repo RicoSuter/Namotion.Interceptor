@@ -106,7 +106,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         var role = new AuthorizationRole
         {
-            Name = "NoMetadataWrites",
+            Name = "no-metadata-writes",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }]
         };
@@ -190,7 +190,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.metadata.json", """{ "navTitle": "Pump" }""");
         var role = new AuthorizationRole
         {
-            Name = "NoMetadataWrites",
+            Name = "no-metadata-writes",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + KnownAttributes.Metadata], Actions = [PermissionAction.Write] }]
         };
@@ -224,7 +224,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
         var role = new AuthorizationRole
         {
-            Name = "DeniedMetadataPath",
+            Name = "denied-metadata-path",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = [deniedPath], Actions = [PermissionAction.Write] }]
         };
@@ -253,7 +253,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
         var role = new AuthorizationRole
         {
-            Name = "FileSizeMetadataOnly",
+            Name = "file-size-metadata-only",
             Includes = [BuiltInRoles.ReaderName],
             Allow =
             [
@@ -293,7 +293,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         var role = new AuthorizationRole
         {
-            Name = "NoDocs",
+            Name = "no-docs",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
         };
@@ -381,7 +381,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Logs/debug.md", "# Debug");
         var role = new AuthorizationRole
         {
-            Name = "NoMetadataWrites",
+            Name = "no-metadata-writes",
             Includes = [BuiltInRoles.OperatorName],
             Deny = deniesMetadataWrites ? [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }] : []
         };
@@ -542,7 +542,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         var (_, storage) = await CreateToolsAsync();
-        var permissions = PolicyTestPermissions.ForPerson(NoFolderMetadataRole.Name, GetRoot(storage), NoFolderMetadataRole);
+        var permissions = TestAccessPolicies.CreatePermissions(NoFolderMetadataRole.Name, GetRoot(storage), PrincipalKind.Person, NoFolderMetadataRole);
         var docs = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
 
         // Act
@@ -563,7 +563,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // Arrange
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         var (_, storage) = await CreateToolsAsync();
-        var permissions = PolicyTestPermissions.ForPerson(HiddenSecretRole.Name, GetRoot(storage), HiddenSecretRole);
+        var permissions = TestAccessPolicies.CreatePermissions(HiddenSecretRole.Name, GetRoot(storage), PrincipalKind.Person, HiddenSecretRole);
 
         // Act
         var result = await InvokeAsync(permissions, storage, FluentStorageContainer.SetMetadataMethodName, ["Secret/Valve.json", null, JsonElement.Parse("""{ "navTitle": "Valve" }""")]);
@@ -580,7 +580,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         var (_, storage) = await CreateToolsAsync();
-        var permissions = PolicyTestPermissions.ForPerson(HiddenSecretRole.Name, GetRoot(storage), HiddenSecretRole);
+        var permissions = TestAccessPolicies.CreatePermissions(HiddenSecretRole.Name, GetRoot(storage), PrincipalKind.Person, HiddenSecretRole);
         const string expected = "Names that are not children of the folder: 'Secret'. Its children: 'Docs'.";
 
         // Act
@@ -600,7 +600,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile("Docs/Pump.json", """{ "speed": 1 }""");
         WriteFile("Secret/Valve.json", """{ "speed": 3 }""");
         var (_, storage) = await CreateToolsAsync();
-        var permissions = PolicyTestPermissions.ForPerson(BuiltInRoles.OperatorName, GetRoot(storage));
+        var permissions = TestAccessPolicies.CreatePermissions(BuiltInRoles.OperatorName, GetRoot(storage), PrincipalKind.Person);
         var docs = Assert.IsType<VirtualFolder>(storage.Children["Docs"]);
 
         // Act
@@ -628,7 +628,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
 
     private static readonly AuthorizationRole HiddenSecretRole = new()
     {
-        Name = "NoSecret",
+        Name = "no-secret",
         Includes = [BuiltInRoles.OperatorName],
         Deny = [new PermissionRule { Paths = ["Storage/Secret/**"], Actions = [PermissionAction.Read] }]
     };
@@ -859,7 +859,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         WriteFile(".metadata.json", """{ "tags": ["floor-2"] }""");
         var role = new AuthorizationRole
         {
-            Name = "Restricted",
+            Name = "restricted",
             Includes = [BuiltInRoles.ReaderName],
             Deny =
             [
@@ -887,7 +887,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         // The metadata path of the folder resolves to a key of its children once its metadata is hidden.
         var role = new AuthorizationRole
         {
-            Name = "NoFolderMetadata",
+            Name = "no-folder-metadata",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["Storage/Docs/*"], Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
         };

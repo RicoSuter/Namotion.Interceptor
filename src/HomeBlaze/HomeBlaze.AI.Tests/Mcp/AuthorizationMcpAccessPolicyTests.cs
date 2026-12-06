@@ -118,7 +118,7 @@ public class AuthorizationMcpAccessPolicyTests
         var root = new AgentTestRoot(context) { Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing } };
         var role = new AuthorizationRole
         {
-            Name = "NoUnit",
+            Name = "no-unit",
             Includes = [BuiltInRoles.OperatorName],
             Deny = deniesUnit ? [new PermissionRule { Paths = ["Thing/Temperature@Unit"], Actions = [PermissionAction.Read] }] : []
         };

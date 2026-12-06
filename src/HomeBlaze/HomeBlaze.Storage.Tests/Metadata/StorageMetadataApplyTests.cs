@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -234,7 +235,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
         var storage = await ConnectAsync();
         var hidden = storage.Children["hidden.md"];
-        var permissions = new ReadablePermissions(isVisible: subject => subject.Subject != hidden, canWriteMetadata: (_, _) => true);
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
 
         // Act
         await storage.SetOrderAsync(["c.md", "a.md"], permissions, CancellationToken.None);
@@ -249,9 +250,10 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(
-            canRead: member => member.Name != nameof(MetadataTestDevice.Firmware),
-            canWriteMetadata: (_, _) => true);
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.Name == nameof(MetadataTestDevice.Firmware))
+        };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -265,7 +267,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Readme.md", "# Readme");
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(canWriteMetadata: (_, _) => true);
+        var permissions = new TestUserPermissions();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -280,7 +282,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        var permissions = new ReadablePermissions(canWriteMetadata: (subject, _) => subject.Subject is MetadataTestDevice);
+        var permissions = new TestUserPermissions { CannotWriteMetadata = { (storage, null) } };
 
         // Act
         await storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), permissions, CancellationToken.None);

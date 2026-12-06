@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.Pages;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Authorization.Abstractions;
@@ -379,7 +380,7 @@ public class MarkdownFileTests
         // Arrange: as the browser and automations run an operation, with the permissions of the caller as a service
         var markdown = await CreatePageInGraphAsync("Text");
         var method = (MethodMetadata)markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!.GetValue()!;
-        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new ReadablePermissions()).BuildServiceProvider();
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotEdit = { markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))! } }).BuildServiceProvider();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => method.InvokeAsync(parameters, services, CancellationToken.None));

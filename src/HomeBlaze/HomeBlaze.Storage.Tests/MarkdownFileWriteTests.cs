@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Abstractions.Attributes;
@@ -1139,7 +1140,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Plant.md", PageWithLayout);
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
-        var permissions = new ReadablePermissions(isVisible: subject => subject.Subject is not Samples.Motor, canEdit: _ => true);
+        var permissions = new TestUserPermissions { NotVisible = [.. markdown.Children.Values.OfType<Samples.Motor>()] };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, permissions, CancellationToken.None));
@@ -1173,7 +1174,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new ReadablePermissions(), CancellationToken.None));
+            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotEdit = { markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))! } }, CancellationToken.None));
         Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
         Assert.Equal("# Heading", markdown.Content);
         Assert.Equal("# Heading", ReadFile("Notes.md"));

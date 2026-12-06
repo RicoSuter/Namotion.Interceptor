@@ -67,7 +67,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoStatus",
+            Name = "no-status",
             Includes = [BuiltInRoles.ReaderName],
             Deny = [new PermissionRule { Paths = ["**/" + QueryName], Actions = [AuthorizationActions.Execute] }]
         };
@@ -87,7 +87,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoRestart",
+            Name = "no-restart",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + OperationName], Actions = [PermissionAction.Read] }]
         };
@@ -133,7 +133,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoUnlock",
+            Name = "no-unlock",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + ConfirmedOperationName], Actions = [PermissionAction.Read] }]
         };
@@ -156,7 +156,7 @@ public class HomeBlazeMcpMethodAccessTests
         // Arrange
         var role = new AuthorizationRole
         {
-            Name = "NoChild",
+            Name = "no-child",
             Includes = [BuiltInRoles.OperatorName],
             Deny = [new PermissionRule { Paths = ["**/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
         };

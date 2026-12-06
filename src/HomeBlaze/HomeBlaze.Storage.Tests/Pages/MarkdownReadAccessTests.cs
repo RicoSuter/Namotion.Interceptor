@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
@@ -39,6 +41,11 @@ public class MarkdownReadAccessTests
     }
 
     private static string GetLastLine(string? content) => content!.TrimEnd().Split('\n')[^1];
+
+    private static RegisteredSubject GetMeter(MarkdownFile page) =>
+        page.Children.Values.OfType<TestMeter>().Single().TryGetRegisteredSubject()!;
+
+    private static TestUserPermissions CannotRead(params RegisteredSubjectProperty[] members) => new() { CannotRead = [.. members] };
 
     private static MethodMetadata GetReadEvaluatedContent(MarkdownFile page) =>
         (MethodMetadata)page.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.ReadEvaluatedContent))!.GetValue()!;
@@ -78,7 +85,7 @@ public class MarkdownReadAccessTests
         var (_, page) = await AddPageAsync("Power: [{{ meter/Power }}], on: [{{ meter/IsOn }}]");
         var method = GetReadEvaluatedContent(page);
         using var services = new ServiceCollection()
-            .AddSingleton<IUserPermissions>(new ReadablePermissions(property => property.Name != nameof(TestMeter.Power)))
+            .AddSingleton<IUserPermissions>(CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.Power))!))
             .BuildServiceProvider();
 
         // Act
@@ -93,7 +100,7 @@ public class MarkdownReadAccessTests
     {
         // Arrange
         var (_, page) = await AddPageAsync("Power: {{ meter/Power }}, on: {{ meter/IsOn }}");
-        var permissions = new ReadablePermissions(property => property.Name != nameof(TestMeter.Power));
+        var permissions = CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.Power))!);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -107,7 +114,7 @@ public class MarkdownReadAccessTests
     {
         // Arrange
         var (_, page) = await AddPageAsync("Power: {{ meter/Power }}, on: {{ meter/IsOn }}");
-        var permissions = new ReadablePermissions(property => property.Name != nameof(TestMeter.Power));
+        var permissions = CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.Power))!);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);
@@ -123,7 +130,7 @@ public class MarkdownReadAccessTests
     {
         // Arrange
         var (_, page) = await AddPageAsync("State: {{ meter/Power | map:busy }}");
-        var permissions = new ReadablePermissions(property => property.Name != nameof(TestMeter.IsOn));
+        var permissions = CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.IsOn))!);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -140,7 +147,7 @@ public class MarkdownReadAccessTests
         // Arrange
         var (_, page) = await AddPageAsync("State: {{ meter/Power | map:busy }}, other: {{ meter/Power | map:missing }}");
         var map = page.Children.Values.OfType<ValueMap>().Single();
-        var permissions = new ReadablePermissions(property => !ReferenceEquals(property.Subject, map));
+        var permissions = CannotRead([.. map.TryGetRegisteredSubject()!.Properties]);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -188,17 +195,16 @@ public class MarkdownReadAccessTests
             Allow = [new PermissionRule { Actions = [PermissionAction.Read] }],
             Deny = [new PermissionRule { Paths = [holdingPath], Actions = [PermissionAction.Read] }]
         };
-        var policy = AuthorizationDefinition.Create(
-            [role], SystemRules.For(PrincipalKind.Person), AuthorizationActions.All, pathProvider, fixture.Storage, new HomeBlazeMemberTagProvider())
-            .Compile([role.Name]);
-        var permissions = new ReadablePermissions(policy.CanRead, policy.IsVisible);
+        new Authorization.Authorization(((IInterceptorSubject)fixture.Storage).Context).ReplaceRoles([role]);
+        using var service = new AuthorizationService(((IInterceptorSubject)fixture.Storage).Context, () => fixture.Storage);
+        var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);
 
         // Assert
-        Assert.True(policy.CanRead(power));
-        Assert.False(policy.IsVisible(meter));
+        Assert.True(permissions.Policy.CanRead(power));
+        Assert.False(permissions.IsVisible(meter));
         Assert.Equal("Power: []", GetLastLine(evaluated));
     }
 
@@ -208,7 +214,7 @@ public class MarkdownReadAccessTests
         // Arrange
         var (_, page) = await AddPageAsync("State: {{ meter/Power | map:busy }}");
         var map = page.Children.Values.OfType<ValueMap>().Single();
-        var permissions = new ReadablePermissions(_ => true, subject => !ReferenceEquals(subject.Subject, map));
+        var permissions = new TestUserPermissions { NotVisible = [map] };
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -224,7 +230,7 @@ public class MarkdownReadAccessTests
         var (_, page) = await AddPageAsync("Absolute: [{{ /page.md/meter/Power }}], named: [{{ meter/Power }}]");
         var meter = page.Children.Values.OfType<TestMeter>().Single().TryGetRegisteredSubject()!;
         var holdingMember = meter.Parents[0].Property;
-        var permissions = new ReadablePermissions(property => property != holdingMember);
+        var permissions = CannotRead(holdingMember);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions);
@@ -243,9 +249,9 @@ public class MarkdownReadAccessTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var map = page.Children.Values.OfType<ValueMap>().Single();
         var holdingMember = map.TryGetRegisteredSubject()!.Parents[0].Property;
-        var notShown = new ReadablePermissions(_ => true, subject => !ReferenceEquals(subject.Subject, map));
-        var heldByHiddenMember = new ReadablePermissions(property => property != holdingMember);
-        var noReadableMember = new ReadablePermissions(property => !ReferenceEquals(property.Subject, map));
+        var notShown = new TestUserPermissions { NotVisible = [map] };
+        var heldByHiddenMember = CannotRead(holdingMember);
+        var noReadableMember = CannotRead([.. map.TryGetRegisteredSubject()!.Properties]);
 
         // Act
         var shown = ValueReader.Read(resolver, page, "meter/Power", "busy", null, FixedPermissions.Unrestricted);
