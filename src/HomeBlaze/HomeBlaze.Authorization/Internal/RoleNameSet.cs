@@ -25,28 +25,32 @@ internal sealed class RoleNameSet : IEquatable<RoleNameSet>
     /// <summary>Creates the set, or returns null when a name is null, empty or whitespace.</summary>
     public static RoleNameSet? TryCreate(IReadOnlyCollection<string> roleNames)
     {
-        var names = new List<string>(roleNames.Count);
-        foreach (var name in roleNames)
+        var names = roleNames.ToArray();
+
+        foreach (var name in names)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
                 return null;
             }
-
-            names.Add(name);
         }
 
-        names.Sort(StringComparer.Ordinal);
-        var distinct = new List<string>(names.Count);
-        foreach (var name in names)
+        Array.Sort(names, StringComparer.Ordinal);
+        var distinctCount = names.Length == 0 ? 0 : 1;
+        for (var index = 1; index < names.Length; index++)
         {
-            if (distinct.Count == 0 || !string.Equals(distinct[^1], name, StringComparison.Ordinal))
+            if (!string.Equals(names[distinctCount - 1], names[index], StringComparison.Ordinal))
             {
-                distinct.Add(name);
+                names[distinctCount++] = names[index];
             }
         }
 
-        return new RoleNameSet([.. distinct]);
+        if (distinctCount != names.Length)
+        {
+            Array.Resize(ref names, distinctCount);
+        }
+
+        return new RoleNameSet(names);
     }
 
     public bool Equals(RoleNameSet? other)

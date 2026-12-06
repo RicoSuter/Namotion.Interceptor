@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Tests.Models;
 
@@ -418,6 +419,45 @@ public class DetachCleanupTests
 
         // Assert
         Assert.False(weakChild.IsAlive);
+    }
+
+    [Fact]
+    public void WhenTakingChildren_ThenReturnsThemAndLeavesPropertyEmpty()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithRegistry();
+
+        var first = new Person { FirstName = "A" };
+        var second = new Person { FirstName = "B" };
+        var root = new Person(context) { Children = [first, second] };
+        var property = root.TryGetRegisteredSubject()!.TryGetProperty(nameof(Person.Children))!;
+
+        // Act
+        var children = property.TakeChildren();
+
+        // Assert
+        Assert.Equal([first, second], children.Select(child => child.Subject));
+        Assert.Empty(property.Children);
+    }
+
+    [Fact]
+    public void WhenTakingChildrenOfPropertyWithoutChildren_ThenReturnsSharedEmptyArray()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithRegistry();
+
+        var root = new Person(context) { FirstName = "Root" };
+        var property = root.TryGetRegisteredSubject()!.TryGetProperty(nameof(Person.FirstName))!;
+
+        // Act
+        var children = property.TakeChildren();
+
+        // Assert
+        Assert.True(children == ImmutableArray<SubjectPropertyChild>.Empty);
     }
 
     // NoInlining so the child local cannot be kept alive by the caller's frame.

@@ -607,6 +607,32 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenARoleDeniesReadOnTheTitleOfAPage_ThenThePageAndItsNotesAreFoundWithoutTheTitle()
+    {
+        // Arrange
+        var role = new AuthorizationRole
+        {
+            Name = "no-notes-title",
+            Includes = [BuiltInRoles.ReaderName],
+            Deny = [new PermissionRule { Paths = ["Storage/Notes.md/Title"], Actions = [PermissionAction.Read] }]
+        };
+        var (root, services) = await CreateGraphAsync([]);
+        AddNotes(((FluentStorageContainer)root.Children["Storage"]).Children["Notes.md"], "The freezer page.");
+        var readerTool = CreateTools(services, root, TestAccessPolicies.Create(BuiltInRoles.ReaderName, root))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+        var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
+
+        // Act
+        var readerResult = await CallAsync(readerTool, new { query = "freezer" });
+        var result = await CallAsync(tool, new { query = "freezer" });
+
+        // Assert
+        Assert.Equal(["Notes", "Notes"], readerResult.GetProperty("pages").EnumerateArray().Select(GetTitle));
+        var matches = result.GetProperty("pages").EnumerateArray().ToArray();
+        Assert.Equal([false, true], matches.Select(match => match.TryGetProperty("kind", out _)));
+        Assert.Equal([null, null], matches.Select(GetTitle));
+    }
+
+    [Fact]
     public async Task WhenTheRootHasNotes_ThenTheyAreFoundAtTheRootWithThePathToReadThem()
     {
         // Arrange
@@ -747,6 +773,9 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
 
     private static JsonElement GetSinglePage(JsonElement result) =>
         Assert.Single(result.GetProperty("pages").EnumerateArray());
+
+    private static string? GetTitle(JsonElement match) =>
+        match.TryGetProperty("title", out var title) ? title.GetString() : null;
 
     private static string GetSingleSnippet(JsonElement result) =>
         Assert.Single(GetSinglePage(result).GetProperty("matches").EnumerateArray())

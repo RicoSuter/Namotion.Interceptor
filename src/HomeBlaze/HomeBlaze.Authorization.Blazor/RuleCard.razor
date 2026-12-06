@@ -120,22 +120,11 @@
 
     private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
-    // A rule naming a generic type or a type without its namespace fails to compile, and no type name has whitespace
-    // or a comma.
-    private static string? ValidateTypeName(string name)
-    {
-        if (name.Any(character => char.IsWhiteSpace(character) || character == ','))
-        {
-            return "A type name contains no whitespace or comma; add each type on its own.";
-        }
-
-        if (name.AsSpan().IndexOfAny("`<>[]") >= 0)
-        {
-            return "Generic types cannot be selected by type; use paths or tags.";
-        }
-
-        return name.Contains('.') ? null : "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.";
-    }
+    // Whitespace or a comma most likely separates several pasted types, which the hint points out before the compile error.
+    private string? ValidateTypeName(string name) =>
+        name.Any(character => char.IsWhiteSpace(character) || character == ',')
+            ? "A type name contains no whitespace or comma; add each type on its own."
+            : AuthorizationService.ValidateTypeName(name);
 
     // Only a warning, as a rule may name a type of a plugin that is not loaded yet.
     private string? WarnTypeName(string name) =>

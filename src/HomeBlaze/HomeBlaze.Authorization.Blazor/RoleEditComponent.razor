@@ -240,7 +240,8 @@
         _includes = RoleSelector.Normalize(role.Includes ?? []);
         _allow = (role.Allow ?? []).Select(rule => new RuleEntry(rule)).ToList();
         _deny = (role.Deny ?? []).Select(rule => new RuleEntry(rule)).ToList();
-        _typeNames = TypeCatalog.GetTypeNames();
+        // A registered type that no rule can name, such as a generic one, is not suggested.
+        _typeNames = TypeCatalog.GetTypeNames().Where(typeName => AuthorizationService.ValidateTypeName(typeName) is null).ToList();
         _wasValid = IsValid;
         AuthorizationService.PoliciesChanged += OnPoliciesChanged;
     }

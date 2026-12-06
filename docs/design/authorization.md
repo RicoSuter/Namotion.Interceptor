@@ -24,7 +24,7 @@ A subject graph exposed to principals other than its owner (AI agents, remote cl
 | Role | A name, the names of included roles, allow rules and deny rules. Includes are transitive and may form a diamond. |
 | System deny rules | Deny rules of the application that apply to every principal, belonging to no role and reported by `Explain` with `IsDeniedBySystem`. No role can override them. |
 | Principal | Whoever holds a set of role names. The library has no principal type; the role names are the principal. |
-| Definition | `AuthorizationDefinition`, the roles, system deny rules, known actions, the configured root, tag provider and path provider of an application, validated and compiled once. Immutable and shared across threads. |
+| Definition | `AuthorizationDefinition`, the roles, system deny rules, known actions, known tags, the configured root, tag provider and path provider of an application, validated and compiled once. Immutable and shared across threads. |
 | Policy | `AuthorizationPolicy`, the compiled rules of one principal's roles and their includes, plus the system deny rules, built from a definition. Immutable and shared across threads. |
 
 The library asks the tag provider for an attribute's own tags rather than inheriting its property's, so that a deny on writing configuration need not block editing metadata an application stores as an attribute of a configuration property. A provider that wants inheritance returns the property's tags.
@@ -133,12 +133,12 @@ Visibility uses reachability through any parent rather than the first parent, fo
 
 ## Compilation and failure
 
-`AuthorizationDefinition.Create` checks the names of all roles and the known actions, assigns the action bits, and parses every selector of every rule once, the system deny rules included. `Compile` then resolves the principal's role names and their includes and concatenates the compiled rules of that closure, so a principal's policy needs no parsing and an application validates its rules once rather than once per principal. The checks and on which side each is reported are listed under [Usage](../authorization.md#usage).
+`AuthorizationDefinition.Create` checks the names of all roles, the known actions and the known tags, assigns the action bits, and parses every selector of every rule once, the system deny rules included. `Compile` then resolves the principal's role names and their includes and concatenates the compiled rules of that closure, so a principal's policy needs no parsing and an application validates its rules once rather than once per principal. The checks and on which side each is reported are listed under [Usage](../authorization.md#usage).
 
 | Reported by | Why there |
 |---|---|
 | `Create`: the names of all roles | Names must resolve unambiguously before any closure can be computed. |
-| `Create`: the known actions and the system deny rules | Every principal depends on them. |
+| `Create`: the known actions, the known tags and the system deny rules | Every principal depends on them. |
 | `Compile`: the rules of the closure | A role's rules are parsed once by `Create`, which keeps the error; only principals whose closure contains the role get it, so a broken role does not lock out principals that do not use it. |
 | `Compile`: the principal's names and the includes of the closure | Only these roles take part. The includes are checked by the walk that resolves the closure, so an unknown include, a cycle or a chain nested too deep fails exactly the principals whose walk reaches it. |
 

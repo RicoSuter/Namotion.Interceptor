@@ -153,6 +153,16 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets why a type name of a rule is invalid, checked as when a role is compiled, or null when it is valid.
+    /// </summary>
+    public string? ValidateTypeName(string typeName)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+
+        return _pathPatterns.ValidateTypeName(typeName);
+    }
+
+    /// <summary>
     /// Gets why a valid path pattern without a wildcard likely does not do what it says, or null: it names a subject that
     /// is an entry of a folder or collection, which has no member of its own, so the pattern matches nothing. The same
     /// check gives <see cref="Role.Warning"/>; it reads the current graph, so the answer changes when the graph does.
