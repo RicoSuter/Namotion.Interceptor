@@ -22,9 +22,6 @@ internal sealed class AuthorizationSnapshot
     // Null while the root of the graph is not loaded.
     private readonly RoleCompiler? _compiler;
 
-    // The error of each role with a rule the application refuses, see RuleChecks; null when there is none.
-    private readonly Dictionary<string, string>? _ruleErrors;
-
     private AuthorizationSnapshot(
         long version,
         PathProviderBase pathProvider,
@@ -41,7 +38,6 @@ internal sealed class AuthorizationSnapshot
         UnavailableRoles = unavailableRoles.AsReadOnly();
         _customRolesError = customRolesError;
         _compiler = root is null ? null : new RoleCompiler(roles, pathProvider, root);
-        _ruleErrors = RuleChecks.GetErrors(roles);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
     }
 
@@ -184,11 +180,6 @@ internal sealed class AuthorizationSnapshot
             {
                 return new AuthorizationResult(AuthorizationPolicy.DenyAll, $"Role '{name}' is unavailable: {reason}");
             }
-        }
-
-        if (_ruleErrors is not null && RuleChecks.FindError(roleNames, _roles, _ruleErrors) is { } ruleError)
-        {
-            return new AuthorizationResult(AuthorizationPolicy.DenyAll, ruleError);
         }
 
         return _compiler?.Compile(roleNames) ?? GraphNotLoaded;
