@@ -62,18 +62,6 @@ public static class AuthorizationServiceRoleExtensions
     }
 
     /// <summary>
-    /// As <see cref="IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/>, with
-    /// <paramref name="roleClosure"/>, the <see cref="GetRoleClosure"/> of <paramref name="roleNames"/>, already known.
-    /// </summary>
-    public static bool IsFullAdministrator(this AuthorizationService service, IReadOnlyCollection<string> roleNames, IReadOnlySet<string> roleClosure)
-    {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(roleClosure);
-
-        return IsFullAdministratorIn(service.GetSnapshot(), roleNames, roleClosure);
-    }
-
-    /// <summary>
     /// Gets a test of whether a person holding the role names it is given is a full administrator, as
     /// <see cref="IsFullAdministrator(AuthorizationService, IReadOnlyCollection{string})"/> decides, with
     /// <paramref name="customRoles"/>, the complete set of custom roles, in place of the current ones. The roles are

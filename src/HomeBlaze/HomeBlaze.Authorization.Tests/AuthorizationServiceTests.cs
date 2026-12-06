@@ -557,23 +557,6 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheClosureIsGivenToTheFullAdministratorCheck_ThenItDecidesAsWithoutIt()
-    {
-        // Arrange
-        AddAuthorization(("admins", new Role { Includes = [BuiltInRoles.EverythingName] }));
-        string[] broken = [BuiltInRoles.EverythingName, "unknown"];
-        string[] admins = ["admins"];
-
-        // Act
-        var isBrokenFullAdministrator = _service.IsFullAdministrator(broken, _service.GetRoleClosure(broken));
-        var isAdminsFullAdministrator = _service.IsFullAdministrator(admins, _service.GetRoleClosure(admins));
-
-        // Assert
-        Assert.False(isBrokenFullAdministrator);
-        Assert.True(isAdminsFullAdministrator);
-    }
-
-    [Fact]
     public void WhenThePolicyOfTheSameRolesIsAskedForDifferentKinds_ThenTheyDiffer()
     {
         // Arrange
