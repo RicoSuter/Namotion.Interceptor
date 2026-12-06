@@ -397,12 +397,22 @@ public class RegisteredSubjectProperty
         return property.Reference;
     }
 
-    internal void ClearChildren()
+    /// <summary>
+    /// Removes all children and returns them, without recording a derived graph read.
+    /// </summary>
+    internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
         lock (_children)
         {
+            if (_children.Count == 0)
+            {
+                return ImmutableArray<SubjectPropertyChild>.Empty;
+            }
+
+            ImmutableArray<SubjectPropertyChild> children = _childrenCache.IsDefault ? [.. _children] : _childrenCache;
             _children.Clear();
             _childrenCache = default;
+            return children;
         }
     }
 
