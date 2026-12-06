@@ -75,6 +75,7 @@ Secret configuration properties:
 - Are **persisted** to `Secrets.json` in the data folder; the file in `Files/` holds a `$secret:` reference instead (see [Configuration](../administration/configuration.md#data-folder))
 - Are **hidden** in the browser property panel
 - Show as **masked password fields** in the edit dialog (empty by default, only overwritten when the user enters a new value)
+- Are never loaded into the field of an edit component, which stays empty and keeps the stored value when left empty. It offers a way to remove an optional stored secret, such as a checkbox "Remove the stored password", and drops a kept secret when the host or server address changes, so that it is never sent to another host. `ShellyDeviceEditComponent` and `MyStromSwitchEditComponent` show the pattern
 - **Cannot** be combined with `[State]`: the app throws at startup to prevent accidental exposure
 
 ## State Properties
@@ -534,7 +535,7 @@ public partial class Motor
 - Do not require confirmation for safety actions such as an emergency stop; agents must be able to call them
 - Operations with `RequiresUserInterface = true` run from the UI as usual, but MCP and agents neither list nor call them, and automations neither offer nor call them, such as **Create** of a storage and its folders, which opens the create dialog. The requirement is inherited like confirmation
 - An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The confirmation asks "Delete '<name>'?", followed by the operation's `Description` when it has one, so the description should read as a sentence and can name a consequence of the delete. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
-- An operation with `Purpose = OperationPurpose.Edit` saves what the subject's [Edit component](#edit-components) edits, which it takes as its parameters. The subject browser shows the Edit button to a person who may run it while its `IsEnabled` attribute is not false, the button opens the Edit component, and the component saves by running it through `TryInvokeAsync`, see [Permissions](#permissions). The Edit component writes only through the operation and never assigns a member itself. The operation must also persist the subject itself, such as through a store it takes from services: after a save through it, the edit panel does not persist the configuration that contains the subject. It is left out of the operation buttons. Use it for a subject without `[Configuration]` properties whose Edit component changes other members: a subject with `[Configuration]` properties needs `administer` on every one of them to be edited, whatever its Edit operation allows
+- An operation with `Purpose = OperationPurpose.Edit` saves what the subject's [Edit component](#edit-components) edits, which it takes as its parameters. The subject browser shows the Edit button to a person who may run it while its `IsEnabled` attribute is not false, the button opens the Edit component, and the component saves by running it through `TryInvokeAsync`, see [Permissions](#permissions). The Edit component writes only through the operation and never assigns a member itself. When it has shown a refusal or failure itself, such as through `OperationInvoker.InvokeAsync`, its `SaveAsync` throws `ReportedSaveFailureException`, so that the edit panel keeps the dialog open without reporting it again; the panel reports any other exception. The operation must also persist the subject itself, such as through a store it takes from services: after a save through it, the edit panel does not persist the configuration that contains the subject. It is left out of the operation buttons. Use it for a subject without `[Configuration]` properties whose Edit component changes other members: a subject with `[Configuration]` properties needs `administer` on every one of them to be edited, whatever its Edit operation allows
 
 **Browsable:**
 
@@ -1030,23 +1031,22 @@ Use paths to reference subjects in the object graph. See [Paths](../administrati
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject`, passes itself and resolves for each viewer with the permissions of that viewer, which its component has as `Permissions`:
 
 ```csharp
-[Derived]
-public IInterceptorSubject? ResolvedSubject => ResolveSubject();
-
-private IInterceptorSubject? ResolveSubject()
+public IInterceptorSubject? ResolveSubject(IUserPermissions permissions)
 {
     if (string.IsNullOrEmpty(Path))
         return null;
 
     // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
-    return _pathResolver.ResolveScopedSubjectUnchecked(Path, PathStyle.Canonical, this);
+    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, permissions) is { } subject && permissions.IsVisible(subject)
+        ? subject
+        : null;
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. `ResolveScopedSubjectUnchecked` checks no permission and serves a value that no viewer sees, such as this derived property; a result shown to a viewer resolves with `ResolveScopedSubject` and the permissions of that viewer.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. They return null unless the viewer may read every member the path reads through, and `ResolveScopedValue` also the property it ends at. A resolved subject is checked with `IsVisible` before it is shown, as `ValueReader.ResolveSubject` does. Do not keep the result in a `[Derived]` or other public property: it is the same for every viewer, and page expressions and the MCP tools read it, so it would show a subject or value to a viewer who may not read it.
 
 ### Path Properties
 
@@ -1304,7 +1304,7 @@ The getter is a lambda that reads one property of its parameter, such as `static
 - **What follows from a value** follows the checked value as well: icons, colors, texts, conditions and tooltips. The icon of an unknown lock state, for example, is neither a locked nor an unlocked lock.
 - **A control that shows a current value**, such as a switch or a slider, is left out when the roles hide the value, as it would show off or zero. `Permissions.CanRead(subject, propertyName)` answers whether the viewer is shown a property without its value, which is false as well when the subject is not visible. A control that shows none, such as a button, only needs the check of its operation.
 
-`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
+`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`. `WidgetReadGuardTests` in `HomeBlaze.Host.Tests` scans every registered widget and fails when it shows a member without one of these checks.
 
 A widget runs an operation of its subject by name through `OperationInvoker.InvokeAsync(..., subject, methodName, arguments, ...)` from `HomeBlaze.Components`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
 
@@ -1324,7 +1324,7 @@ A widget runs an operation of its subject by name through `OperationInvoker.Invo
 }
 ```
 
-The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes. What a method writes itself is not checked again.
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes, and writes through `PropertyWriter` from `HomeBlaze.Components.Controls`, which persists a changed `[Configuration]` property through its owner. The controls of a page write this way. What a method writes itself is not checked again.
 
 A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `Permissions.CanEdit` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, write no member, run and administer nothing, and forward `CanWriteMetadata` and `CanEdit` to the permissions of the agent or MCP client, see [Security Design](../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 

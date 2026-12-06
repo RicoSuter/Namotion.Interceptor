@@ -36,6 +36,9 @@ public interface ISubjectEditComponent : ISubjectComponent
     /// <see cref="HomeBlaze.Abstractions.Attributes.OperationPurpose.Edit"/>, it saves only by invoking that operation,
     /// and the host does not persist the configuration that contains the subject afterwards.
     /// </summary>
+    /// <exception cref="ReportedSaveFailureException">
+    /// The save failed and the component has told the user why; the host reports any other exception itself.
+    /// </exception>
     Task SaveAsync(CancellationToken cancellationToken);
 
     /// <summary>

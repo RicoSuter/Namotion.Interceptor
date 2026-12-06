@@ -11,6 +11,9 @@ public partial class PermissionsTestScopedDevice : IRoleScopedSubject
     [State]
     public partial double Temperature { get; set; }
 
+    [Configuration]
+    public partial string? Host { get; set; }
+
     /// <summary>The name of the member that is shared only with the holders of <see cref="ScopeRoles"/>.</summary>
     public string? ScopedMemberName { get; init; }
 

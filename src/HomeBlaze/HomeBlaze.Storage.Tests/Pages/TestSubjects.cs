@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
@@ -463,7 +464,7 @@ public partial class TestReference : IConfigurable
     public partial string Path { get; set; }
 
     [Derived]
-    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubjectUnchecked(Path, PathStyle.Canonical, this);
+    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, FixedPermissions.Unrestricted);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

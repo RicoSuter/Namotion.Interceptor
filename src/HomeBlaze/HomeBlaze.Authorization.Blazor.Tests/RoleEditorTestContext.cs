@@ -49,7 +49,7 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
         Services.AddSingleton(_rootManager);
 
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(Role), typeof(TestRoot)]);
+        typeProvider.AddTypes([typeof(Role), typeof(TestRoot), typeof(TestGenericDevice)]);
         Services.AddSingleton(new SubjectTypeCatalog(new SubjectTypeRegistry(typeProvider)));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RoleEditComponent).Assembly)));
 

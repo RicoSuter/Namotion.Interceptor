@@ -18,7 +18,7 @@
                       CanSelectProperty="@_canSelectSubjectOnly" />
 
     @{
-        // The path in the field and not Widget.ResolvedSubject, which stays at the saved path until the form is saved.
+        // The path in the field and not Widget.Path, which stays at the saved path until the form is saved.
         var resolvedSubject = CanResolvePath ? WidgetSubject?.ResolveSubject(_path, Permissions) : null;
     }
 

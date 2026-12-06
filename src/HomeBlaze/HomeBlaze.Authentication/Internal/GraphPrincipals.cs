@@ -13,14 +13,14 @@ internal static class GraphPrincipals
         principal is ITitleProvider { Title: { } title } ? title : principal.GetType().Name;
 
     /// <summary>
-    /// Renames <paramref name="oldName"/> to <paramref name="newName"/> in the roles of each of <paramref name="principals"/>,
-    /// then writes and applies the configuration that holds it through <paramref name="rootManager"/> (none when null), as
-    /// an edit dialog persists a subject, also when another failed. A principal holds the new name even when its
+    /// Renames <paramref name="oldName"/> to <paramref name="newName"/> in the roles of each of <paramref name="principals"/>
+    /// and applies the configuration that holds it, then writes each configuration through <paramref name="rootManager"/>
+    /// (none when null), also when another failed. Every principal holds and applies the new name even when its
     /// configuration is not written.
     /// </summary>
-    /// <returns>A line per principal whose configuration was not written, naming it; null when every one was written.</returns>
+    /// <returns>A line per principal whose configuration was not applied or written, naming it; null when every one was.</returns>
     public static async Task<List<string>?> RenameRoleAsync(
-        IEnumerable<IPrincipal> principals, string oldName, string newName, RootManager? rootManager)
+        IReadOnlyList<IPrincipal> principals, string oldName, string newName, RootManager? rootManager)
     {
         List<string>? errors = null;
         foreach (var principal in principals)
@@ -29,6 +29,21 @@ internal static class GraphPrincipals
             {
                 // A new array, as a subject notices only a replaced one.
                 principal.Roles = [.. principal.Roles.Select(name => string.Equals(name, oldName, StringComparison.Ordinal) ? newName : name)];
+                if (TryGetConfigurationOwner(principal) is IConfigurable configurable)
+                {
+                    await configurable.ApplyConfigurationAsync(CancellationToken.None);
+                }
+            }
+            catch (Exception exception)
+            {
+                (errors ??= []).Add($"{GetName(principal)}: {exception.Message}");
+            }
+        }
+
+        foreach (var principal in principals)
+        {
+            try
+            {
                 if (!await WriteConfigurationAsync(principal, rootManager))
                 {
                     (errors ??= []).Add($"{GetName(principal)}: its configuration was not written.");
@@ -43,20 +58,17 @@ internal static class GraphPrincipals
         return errors;
     }
 
+    private static IInterceptorSubject? TryGetConfigurationOwner(IPrincipal principal) =>
+        (principal as IInterceptorSubject)?.TryGetConfigurationOwner();
+
     private static async Task<bool> WriteConfigurationAsync(IPrincipal principal, RootManager? rootManager)
     {
-        if (rootManager is null || principal is not IInterceptorSubject subject || subject.TryGetConfigurationOwner() is not { } owner)
+        if (rootManager is null || TryGetConfigurationOwner(principal) is not { } owner)
         {
             return false;
         }
 
         // Not canceled, so that a configuration is never left half written.
-        var isWritten = await rootManager.GetConfigurationWriter(owner).WriteConfigurationAsync(owner, CancellationToken.None);
-        if (owner is IConfigurable configurable)
-        {
-            await configurable.ApplyConfigurationAsync(CancellationToken.None);
-        }
-
-        return isWritten;
+        return await rootManager.GetConfigurationWriter(owner).WriteConfigurationAsync(owner, CancellationToken.None);
     }
 }

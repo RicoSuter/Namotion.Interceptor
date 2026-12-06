@@ -524,6 +524,40 @@ public class RoleStoreTests
     }
 
     [Fact]
+    public async Task WhenARoleSaveDropsEverythingWhileAnotherFullAdministratorIsDemoted_ThenExactlyOneIsRefused()
+    {
+        // Arrange: boss is a full administrator through admins, and admin demotes themselves
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.AddUserAsync("boss", ["admins"]);
+        var stamp = graph.RoleStore.GetConcurrencyStamp("admins");
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var save = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.RoleStore.SaveRoleAsync(
+                "admins", new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] }, stamp, CancellationToken.None);
+        });
+        var demotion = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
+        });
+
+        // Act
+        start.SetResult();
+        var saved = await save;
+        var demoted = await demotion;
+
+        // Assert
+        Assert.NotEqual(saved.Succeeded, demoted.Succeeded);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, saved.Succeeded ? demoted.Error : saved.Error);
+        var isAdminStillFullAdministrator = graph.UserStore.GetRoles(graph.AdminUserId).SequenceEqual([BuiltInRoles.EverythingName]);
+        var doAdminsStillIncludeEverything = graph.Authorization.Roles["admins"].Includes.SequenceEqual([BuiltInRoles.EverythingName]);
+        Assert.NotEqual(isAdminStillFullAdministrator, doAdminsStillIncludeEverything);
+    }
+
+    [Fact]
     public async Task WhenAnotherFullAdministratorIsLockedOutAfterFailedSignIns_ThenTheyCountAsUnlocked()
     {
         // Arrange
@@ -540,7 +574,7 @@ public class RoleStoreTests
             CancellationToken.None);
 
         // Assert
-        Assert.True(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.NotNull(graph.Authorization.Users["admin"].SignInLockedOutUntil);
         Assert.True(result.Succeeded, result.Error);
     }
 
@@ -563,7 +597,7 @@ public class RoleStoreTests
 
         // Assert
         Assert.True(demoted.Succeeded, demoted.Error);
-        Assert.True(graph.Authorization.Users["boss"].IsLockedOut);
+        Assert.NotNull(graph.Authorization.Users["boss"].SignInLockedOutUntil);
         Assert.False(result.Succeeded);
         Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
         Assert.Equal([BuiltInRoles.EverythingName], graph.Authorization.Roles["admins"].Includes);

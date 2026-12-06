@@ -124,8 +124,6 @@ public class WidgetTests
         var secondWidget = new Widget(resolver);
         first.Content = firstWidget;
         second.Content = secondWidget;
-
-        // Set inside the graph, so that both references are calculated again and published as changes.
         firstWidget.Path = "/Footer";
         secondWidget.Path = "/Content";
 
@@ -137,8 +135,8 @@ public class WidgetTests
 
         // Assert: showing a subject does not make a widget its parent, so the cycle of the two references
         // is not in the parents and is left to the component that renders them.
-        Assert.Same(second, firstWidget.ResolvedSubject);
-        Assert.Same(first, secondWidget.ResolvedSubject);
+        Assert.Same(second, firstWidget.ResolveSubject(firstWidget.Path, FixedPermissions.Unrestricted));
+        Assert.Same(first, secondWidget.ResolveSubject(secondWidget.Path, FixedPermissions.Unrestricted));
         Assert.DoesNotContain(first.GetParents(), parent => parent.Property.Subject is Widget);
         Assert.DoesNotContain(second.GetParents(), parent => parent.Property.Subject is Widget);
         Assert.False(otherCardResult);
@@ -180,7 +178,7 @@ public class WidgetTests
         // Assert
         Assert.Same(first, resolved);
         Assert.Equal("/Footer", widget.Path);
-        Assert.Same(second, widget.ResolvedSubject);
+        Assert.Same(second, widget.ResolveSubject(widget.Path, FixedPermissions.Unrestricted));
     }
 
     [Theory]

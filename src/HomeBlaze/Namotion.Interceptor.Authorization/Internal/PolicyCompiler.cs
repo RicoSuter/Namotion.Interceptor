@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
 using Namotion.Interceptor.Registry.Paths;
 
 namespace Namotion.Interceptor.Authorization.Internal;
@@ -14,7 +16,17 @@ internal static class PolicyCompiler
 
     public const ulong WriteBit = 1UL << 1;
 
-    private static readonly SearchValues<char> GenericTypeNameCharacters = SearchValues.Create("`<>[],");
+    // The identifier character categories of C#, except format characters, which selector values never contain.
+    private const int IdentifierStartCategories =
+        1 << (int)UnicodeCategory.UppercaseLetter | 1 << (int)UnicodeCategory.LowercaseLetter |
+        1 << (int)UnicodeCategory.TitlecaseLetter | 1 << (int)UnicodeCategory.ModifierLetter |
+        1 << (int)UnicodeCategory.OtherLetter | 1 << (int)UnicodeCategory.LetterNumber;
+
+    private const int IdentifierPartCategories = IdentifierStartCategories |
+        1 << (int)UnicodeCategory.NonSpacingMark | 1 << (int)UnicodeCategory.SpacingCombiningMark |
+        1 << (int)UnicodeCategory.DecimalDigitNumber | 1 << (int)UnicodeCategory.ConnectorPunctuation;
+
+    private static readonly SearchValues<char> GenericTypeNameCharacters = SearchValues.Create("`<>[]");
 
     /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
     public static AuthorizationPolicy CreateDenyAll()
@@ -187,29 +199,86 @@ internal static class PolicyCompiler
         return memberGlobs;
     }
 
-    // Only full names are matched, so a name without its namespace, or a generic spelling, which never equals the full
-    // name of a constructed type, would silently match nothing and a deny naming it would not apply; it fails the rule
-    // instead.
+    // Only full names are matched, so a name that no Type.FullName of a subject type can equal, such as a name without
+    // its namespace or a generic spelling, would silently match nothing and a deny naming it would not apply; it fails
+    // the rule instead.
     private static string[]? GetFullTypeNames(ImmutableArray<string> types, string? roleName)
     {
         var typeNames = Normalize(types, roleName, "type");
         foreach (var typeName in typeNames ?? [])
         {
-            if (typeName.AsSpan().IndexOfAny(GenericTypeNameCharacters) >= 0)
+            var reason = GetInvalidTypeNameReason(typeName);
+            if (reason is not null)
             {
-                throw new AuthorizationException(
-                    $"A rule of {DescribeOwner(roleName)} has the type '{typeName}', which names a generic type; generic types cannot be selected by type, use paths or tags.");
-            }
-
-            if (!typeName.Contains('.'))
-            {
-                throw new AuthorizationException(
-                    $"A rule of {DescribeOwner(roleName)} has the type '{typeName}', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.");
+                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has the type '{typeName}', {reason}");
             }
         }
 
         return typeNames;
     }
+
+    private static string? GetInvalidTypeNameReason(string typeName)
+    {
+        var span = typeName.AsSpan();
+
+        // Before the assembly check: a constructed generic type name also contains the ',' of its assembly-qualified arguments.
+        if (span.IndexOfAny(GenericTypeNameCharacters) >= 0)
+        {
+            return "which names a generic type; generic types cannot be selected by type, use paths or tags.";
+        }
+
+        if (span.Contains(','))
+        {
+            return "which is assembly-qualified; name the type without its assembly, such as 'MyApp.Devices.ILight'.";
+        }
+
+        if (span.IndexOfAny('*', '?') >= 0)
+        {
+            return "which is a wildcard; types take no wildcards, use paths or tags.";
+        }
+
+        if (!span.Contains('.'))
+        {
+            return "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.";
+        }
+
+        return AreSegmentsIdentifiers(span) ? null : "which is not a type name, such as 'MyApp.Devices.ILight'.";
+    }
+
+    // Whether every segment between '.' and '+' is a non-empty C# identifier, with no '.' after a '+', since the full
+    // name of a nested type has no namespace after its declaring type.
+    private static bool AreSegmentsIdentifiers(ReadOnlySpan<char> typeName)
+    {
+        var isSegmentStart = true;
+        var isNested = false;
+        foreach (var rune in typeName.EnumerateRunes())
+        {
+            if (rune.Value is '.' or '+')
+            {
+                if (isSegmentStart || (isNested && rune.Value == '.'))
+                {
+                    return false;
+                }
+
+                isNested |= rune.Value == '+';
+                isSegmentStart = true;
+                continue;
+            }
+
+            if (!IsIdentifierRune(rune, isSegmentStart))
+            {
+                return false;
+            }
+
+            isSegmentStart = false;
+        }
+
+        return !isSegmentStart;
+    }
+
+    private static bool IsIdentifierRune(Rune rune, bool isFirst)
+        => rune.Value == '_' ||
+           ((isFirst ? IdentifierStartCategories : IdentifierPartCategories) & (1 << (int)Rune.GetUnicodeCategory(rune))) != 0;
 
     private static string[]? Normalize(ImmutableArray<string> values, string? roleName, string kind)
     {

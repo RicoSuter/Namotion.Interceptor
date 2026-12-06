@@ -113,7 +113,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         // Arrange
         _graph.Authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLockedOut: false, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false)
+            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false)
         ]);
         var setRoles = _graph.Authorization.Users["mom"].TryGetRegisteredSubject()!.TryGetProperty("SetRoles")!;
         var dialogProvider = Render<MudDialogProvider>();

@@ -251,6 +251,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The property already has an attribute named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, TProperty?>? getValue,
@@ -271,6 +272,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The property already has an attribute named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, object?>? getValue,
@@ -289,6 +291,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The property already has an attribute named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -316,6 +319,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The property already has an attribute named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddDerivedAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -393,12 +397,22 @@ public class RegisteredSubjectProperty
         return property.Reference;
     }
 
-    internal void ClearChildren()
+    /// <summary>
+    /// Removes all children and returns them, without recording a derived graph read.
+    /// </summary>
+    internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
         lock (_children)
         {
+            if (_children.Count == 0)
+            {
+                return ImmutableArray<SubjectPropertyChild>.Empty;
+            }
+
+            ImmutableArray<SubjectPropertyChild> children = _childrenCache.IsDefault ? [.. _children] : _childrenCache;
             _children.Clear();
             _childrenCache = default;
+            return children;
         }
     }
 

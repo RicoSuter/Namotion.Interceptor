@@ -203,7 +203,7 @@ public class AdminSeedingTests
         Assert.True(admin.MustChangePassword);
         Assert.False(await graph.UserManager.IsLockedOutAsync(admin));
         Assert.Contains(BuiltInRoles.EverythingName, graph.UserStore.GetRoles(admin.Id));
-        Assert.False(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.False(graph.Authorization.Users["admin"].IsLocked);
     }
 
     [Fact]

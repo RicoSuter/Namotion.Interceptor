@@ -35,8 +35,6 @@ internal sealed record UserEntry
     /// <summary>The security stamp as stored; it must follow every change of the stored one, or the sessions of the user are refused.</summary>
     public string? SecurityStamp { get; init; }
 
-    public bool IsLockedOut(DateTimeOffset now) => LockoutEnd > now;
-
     public bool IsLockedByAdministrator => ApplicationUser.IsAdministratorLockoutEnd(LockoutEnd);
 
     /// <summary>Whether <paramref name="user"/> is the built-in user <see cref="NameRules.McpUserName"/>.</summary>
@@ -62,7 +60,10 @@ internal sealed record UserEntry
     public PersonRoleSet ToPersonRoleSet() => new(Roles, IsLockedByAdministrator);
 
     public UserSnapshot ToSnapshot(DateTimeOffset now, bool hasKey) =>
-        new(UserName, Email, Roles, IsLockedOut(now), MustChangePassword, LastLogin, IsBuiltIn, hasKey, DisplayName);
+        new(UserName, Email, Roles, IsLockedByAdministrator, GetSignInLockedOutUntil(now), MustChangePassword, LastLogin, IsBuiltIn, hasKey, DisplayName);
+
+    private DateTimeOffset? GetSignInLockedOutUntil(DateTimeOffset now) =>
+        !IsLockedByAdministrator && LockoutEnd > now ? LockoutEnd : null;
 }
 
 /// <summary>

@@ -3,7 +3,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
-/// What the person of the current circuit, or of the current request outside a circuit, may see and do. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people. Its member questions include the visibility of the member's subject (see <see cref="IsVisible"/>): a member of a subject that is not visible is neither read, written nor run. This differs from <c>AuthorizationPolicy</c>, where browsing and direct access are separate questions. Writing never requires reading.
+/// What the principal it answers for may see and do: a person of the current circuit or request, an agent, an <c>/mcp</c> client or an automation. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people. Its member questions include the visibility of the member's subject (see <see cref="IsVisible"/>): a member of a subject that is not visible is neither read, written nor run. This differs from <c>AuthorizationPolicy</c>, where browsing and direct access are separate questions. Writing never requires reading.
 /// </summary>
 public interface IUserPermissions
 {

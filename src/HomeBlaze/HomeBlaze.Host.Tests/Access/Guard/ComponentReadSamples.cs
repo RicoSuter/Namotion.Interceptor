@@ -295,8 +295,26 @@ internal static class ComponentReadSamples
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Subject!.Name);
     }
 
+    internal sealed class CheckedHelperCalled : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, SampleCheckedHelper.Read(Subject!, Permissions));
+    }
+
+    internal sealed class UncheckedMethodOfACheckedHelperCalled : SampleComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, SampleCheckedHelper.ReadUnchecked(Subject!));
+    }
+
     private static class SampleHelper
     {
         public static string? Format(SampleSubject subject) => subject.Name?.ToUpperInvariant();
     }
+}
+
+/// <summary>A helper whose code the tests of <see cref="ComponentReadScanner"/> do not follow, like a checked helper.</summary>
+internal static class SampleCheckedHelper
+{
+    public static string? Read(SampleSubject subject, IUserPermissions permissions) => permissions.Read(subject, static s => s.Name, null);
+
+    public static string? ReadUnchecked(SampleSubject subject) => subject.Name;
 }
