@@ -575,7 +575,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(AuthorizationBlocks))]
-    public async Task WhenAnAgentWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesItAlsoWithThePageLayoutPermission(string block)
+    public async Task WhenAnAgentThatEditsPagesWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesIt(string block)
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -598,7 +598,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
         {
             Roles = [BuiltInRoles.AgentName],
-            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName, AgentToolSet.EditPageLayoutPermission]
+            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName]
         };
         await AttachAndWaitForStartAsync(graph, agent);
 
@@ -608,7 +608,8 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Assert
         Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
         Assert.Equal(4, results.Count);
-        Assert.All(results, result => Assert.Contains("With the permission to edit page layout", result));
+        Assert.Contains("Blocks cannot be added", results[0]);
+        Assert.All(results.Skip(1), result => Assert.Contains("Only layout blocks can be added", result));
         var knownSubjects = ((IInterceptorSubject)graph.Root).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys;
         Assert.Single(knownSubjects.OfType<Authorization.Authorization>());
         Assert.Empty(knownSubjects.OfType<Role>());

@@ -13,7 +13,7 @@ On this page:
 - [Built-in Roles](#built-in-roles): `reader`, `operator`, `agent` and `everything`
 - [Custom Roles](#custom-roles): creating `Authorization.json`
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
-- [Actions](#actions): `read`, `write`, `execute` and `history` in the tools
+- [Actions](#actions): `read`, `write`, `execute`, `history` and `edit` in the tools
 - [System Rules](#system-rules): the deny rules no role can lift
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting and the "Invalid roles" status
@@ -43,14 +43,14 @@ The built-in roles are defined in code, always available and cannot be changed. 
 |------|--------|
 | `reader` | `read` and `history` on every member; `execute` on `query` |
 | `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
-| `agent` | Everything `operator` allows, and `execute` on `page-text` |
+| `agent` | Everything `operator` allows, and `edit` on every page |
 | `everything` | Every action on every member |
 
 The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
-- **`operator`** allows every write and every operation that the system rules leave, except the operations that rewrite the text of a page, `page-text`, such as **Replace Content** and **Replace Text** of a Markdown page. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
-- **`agent`** adds the `page-text` operations to `operator`. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages).
+- **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but they also need `edit` on the page, which `operator` does not allow. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
+- **`agent`** adds `edit` to `operator`: the agent may change the text of pages and their layout blocks. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages). A custom role can give it to people or agents for some pages only, such as `operator` plus `edit` on `Docs/**`.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
 - **`everything`** is the role of `/mcp`.
 
@@ -64,13 +64,12 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `configuration` | A property marked `[Configuration]` |
 | `secret` | A configuration property marked as secret, which also has `configuration` |
 | `query` | A method marked `[Query]` |
-| `operation` | A method marked `[Operation]`, unless it has `page-text` |
+| `operation` | A method marked `[Operation]` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
 | `requires-user-interface` | An operation that requires a user interface, such as a dialog, which also has `operation` |
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
-| `page-text` | An operation that rewrites the text of a page, marked `[PageText]`: **Replace Content** and **Replace Text** of a Markdown page, which the Markdown tools of agents run. It does not have `operation`, so a rule on `operation` neither allows nor denies it |
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
@@ -183,6 +182,7 @@ An attribute is named by its property's name followed by `@` and its own name, s
 | `write` | `set_property` writes the property, else "Property is not writable: /path. The access policy does not allow it.". `SetMetadata` needs `write` on the metadata member of its target, else "Metadata of 'path' is not writable. The access policy does not allow it.", and `SetOrder` on the metadata member of its folder, else "Metadata of '/path' is not writable. The access policy does not allow it." |
 | `execute` | `invoke_query` and `invoke_operation` run the method, else "Query 'Name' is not permitted. The access policy does not allow it." or "Operation 'Name' is not permitted. ...". The Markdown tools run `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, and `search_markdown` searches a page only with `execute` on its `ReadRawContent` |
 | `history` | `get_property_history` reads the history of the property, else "History is not available: /path. The access policy does not allow it." A path the roles do not allow to read gives "Path not found: /path" |
+| `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block. A new page from `create_markdown` takes text only |
 
 A subject the roles hide gives "Subject not found." in the method and Markdown tools, "Path not found: ..." in `get_property`, and "No subject at '...' in this storage." in `SetMetadata`. `GetOrder` of a folder leaves it out, and so do the `order` in the metadata of a folder as `get_property`, `browse`, `search` and page expressions show it and the property `ChildOrder` of a folder, which holds the same order, as page expressions show it, `SearchMetadata` does not find a folder by the name of such a child in its `order`, and an order in `SetOrder` or in the `order` of `SetMetadata` that names it is refused as a name that is no child, and the refusal names only the children the tools list. `list_types`, `update_memory` and the web tools do not touch the graph and are not affected.
 
@@ -211,7 +211,7 @@ They cannot be changed, because each closes a way for a client to gain more than
 
 ## One Authorization Subject
 
-Only one `Authorization` subject may exist. The create dialog offers the type only while there is none. Agents and `/mcp` clients cannot create an `Authorization` or a `Role`: they create and change only Markdown pages, whose write rules refuse every added block except layout blocks, also with the permission to edit page layout. A second one can still appear, for example from a copied or restored file. Then:
+Only one `Authorization` subject may exist. The create dialog offers the type only while there is none. Agents and `/mcp` clients cannot create an `Authorization` or a `Role`: they create and change only Markdown pages, whose write rules refuse every added block except layout blocks. A second one can still appear, for example from a copied or restored file. Then:
 
 - neither is used, and each, with each of its roles, shows the status "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.",
 - the built-in roles keep working,
@@ -254,7 +254,7 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. As for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and refuses as a missing one the metadata of a property or subject that the tools do not list. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage." A role per client is not available yet.
+Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, edit the text and the layout blocks of pages, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. As for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and refuses as a missing one the metadata of a property or subject that the tools do not list. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage." A role per client is not available yet.
 
 ---
 

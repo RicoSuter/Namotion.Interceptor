@@ -1,6 +1,5 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Mcp;
-using HomeBlaze.Storage;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
@@ -82,7 +81,7 @@ public partial class LlmAgent
                 Instructions,
                 Memory.GetSnapshot(),
                 backendTools.Exists(tool => tool.LoadsWebContent),
-                AgentToolSet.CanEditPageLayout(allowedTools),
+                AgentToolSet.HasMarkdownTool(allowedTools),
                 allowedTools.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName)),
             message,
             isBackground ? BackgroundModel ?? Model : Model,
@@ -113,21 +112,19 @@ public partial class LlmAgent
 
     private AgentToolSet CreateToolSet(string[] allowedTools, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)
     {
-        var canEditPageLayout = AgentToolSet.CanEditPageLayout(allowedTools);
         var available = _services.ToolSource.CreateTools(AgentToolSet.IsReadOnly(allowedTools), accessPolicy)
-            .Select(tool => WithCallScope(tool, canEditPageLayout && AgentToolSet.WritesPages(tool.Name), accessPolicy))
+            .Select(tool => WithCallScope(tool, accessPolicy))
             .ToList();
         return AgentToolSet.Create(available, allowedTools, Memory.CreateUpdateTool(), MaxToolCallsPerTurn, progress);
     }
 
     // A backend may call tools on a flow that does not descend from RunTurnAsync, such as an HTTP request of
-    // the MCP route, so each call sets the permission to edit page layout, granted or not, and the policy of the call on
-    // its own flow only. The read check of page expressions is set by the method invoker of the tools, for every client.
-    private static McpToolInfo WithCallScope(McpToolInfo tool, bool grantsPageLayout, AuthorizationMcpAccessPolicy accessPolicy) => new(tool)
+    // the MCP route, so each call sets the policy of the call on its own flow only. The read check of page expressions is
+    // set by the method invoker of the tools, for every client.
+    private static McpToolInfo WithCallScope(McpToolInfo tool, AuthorizationMcpAccessPolicy accessPolicy) => new(tool)
     {
         Handler = async (input, cancellationToken) =>
         {
-            using (MarkdownPageLayoutPermission.Enter(grantsPageLayout))
             using (accessPolicy.BeginCall())
             {
                 return await tool.Handler(input, cancellationToken);

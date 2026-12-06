@@ -80,7 +80,7 @@ internal static partial class MarkdownWriteRules
         "subject(name) code block exactly as ReadRawContent shows it, with *** where it hides a secret value.";
 
     private const string LayoutMessage =
-        "With the permission to edit page layout, only layout blocks can be added, changed, removed or moved: cards, tabs, " +
+        "Only layout blocks can be added, changed, removed or moved: cards, tabs, " +
         "tab, flow, grid and canvas layouts, Responsive blocks, expansion panels, alerts, style blocks, value widgets such " +
         "as ValueTile, Indicator, Progress, Gauge, ValueList, SubjectTable and ValueMap, HistoryChart charts, and Widget " +
         "references to existing subjects, with single values of their configuration on the head line or in the json block " +
@@ -235,7 +235,7 @@ internal static partial class MarkdownWriteRules
             {
                 throw new ArgumentException(
                     $"The page already uses a name or a key twice, at line {keyed.Segment.Block.Line}, so its layout cannot " +
-                    "be changed with the permission to edit page layout. Fix the page in the page editor first.", parameterName);
+                    "be changed through these operations. Fix the page in the page editor first.", parameterName);
             }
         }
     }
@@ -679,7 +679,7 @@ internal static partial class MarkdownWriteRules
 }
 
 /// <summary>
-/// What the write rules need to let layout blocks change under the permission to edit page layout.
+/// What the write rules need to let layout blocks change.
 /// </summary>
 /// <param name="FindType">Gets the type that a widget block names with its full name, or null when there is none.</param>
 /// <param name="ResolvesToSubject">Gets whether a reference path of a layout block leads to an existing subject.</param>

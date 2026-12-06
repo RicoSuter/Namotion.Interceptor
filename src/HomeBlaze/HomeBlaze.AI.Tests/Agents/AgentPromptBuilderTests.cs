@@ -49,12 +49,12 @@ public class AgentPromptBuilderTests
     }
 
     [Fact]
-    public async Task WhenTheAgentMayEditPageLayoutAndUseWebTools_ThenThePreambleSaysWhichBlocksItMayChangeAndWhichMustStay()
+    public async Task WhenTheAgentHasPageToolsAndWebTools_ThenThePreambleSaysWhichBlocksItMayChangeAndWhichMustStay()
     {
         // Act
         var prompt = AgentPromptBuilder.BuildSystemPrompt(
-            AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty, hasWebTools: true, canEditPageLayout: true);
-        var withoutPermission = AgentPromptBuilder.BuildSystemPrompt(AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty);
+            AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty, hasWebTools: true, hasPageTools: true);
+        var withoutPageTools = AgentPromptBuilder.BuildSystemPrompt(AgentTurnKind.Chat, null, AgentMemorySnapshot.Empty);
 
         // Assert
         var preamble = prompt[..prompt.IndexOf("# Mode", StringComparison.Ordinal)];
@@ -62,7 +62,7 @@ public class AgentPromptBuilderTests
         Assert.Contains("ValueMap", preamble);
         Assert.Contains("Switch", preamble);
         Assert.Contains("ReadRawContent", preamble);
-        Assert.DoesNotContain("layout blocks", withoutPermission);
+        Assert.DoesNotContain("layout blocks", withoutPageTools);
         await Verifier.Verify(prompt);
     }
 

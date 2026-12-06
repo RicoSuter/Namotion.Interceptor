@@ -105,7 +105,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 
 #### Page Write Rules
 
-`ReplaceText`, `ReplaceContent` and `CreateMarkdownFile` (`MarkdownWriteRules`) change text only:
+`ReplaceText`, `ReplaceContent` and `CreateMarkdownFile` (`MarkdownWriteRules`) change text only, apart from the layout blocks below:
 
 - **Blocks**: a block runs from a head line of two or more colons, such as `:: HomeBlaze.Samples.Motor#motor TargetSpeed=1000`, to its closing line. Widget, slot (`Footer`, `Item`, `Tab`) and style blocks such as `:: {.note}` stay exactly as they are and in order, with arguments, `json` block and everything inside, text included.
 - **Text after a block**: text directly after a block without a closing line belongs to it. Text before a block, between closed blocks and after the last closing line can change.
@@ -115,7 +115,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - **Size**: at most 64 KB of source with hidden values as `***`, so the limit reveals nothing about them.
 - **Write path**: the page editor's, so an open page updates as after a save, see the write lock in [Storage](storage.md). JSON and other files have no such operations.
 
-With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks. The page editor, other callers of the operations and the external MCP server keep the rules above.
+With `edit` on a page, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks; `create_markdown` takes text only.
 
 - **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.

@@ -13,8 +13,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
-/// operations and whether they require confirmation or a user interface, operations that rewrite page text,
-/// properties holding subjects, attributes and metadata.
+/// operations and whether they require confirmation or a user interface, properties holding subjects, attributes and
+/// metadata.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -35,8 +35,7 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         MemberTags.Subjects,
         MemberTags.Attribute,
         MemberTags.Metadata,
-        MemberTags.RequiresUserInterface,
-        MemberTags.PageText
+        MemberTags.RequiresUserInterface
     ];
 
     private static readonly string[]?[] TagsByMarkers = new string[]?[1 << KnownTags.Length];
@@ -54,8 +53,7 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        RequiresUserInterface = 1 << 9,
-        PageText = 1 << 10
+        RequiresUserInterface = 1 << 9
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -148,23 +146,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.Query;
         }
 
-        var kind = IsPageText(member) ? Markers.PageText : Markers.Operation;
-        var markers = method.RequiresConfirmation ? kind | Markers.RequiresConfirmation : kind;
+        var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
         return method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
-    }
-
-    // The attributes of the method are the reflection attributes of the member that holds it.
-    private static bool IsPageText(RegisteredSubjectProperty member)
-    {
-        foreach (var attribute in member.ReflectionAttributes)
-        {
-            if (attribute is PageTextAttribute)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string[] CreateTags(int index)
