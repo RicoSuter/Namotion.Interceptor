@@ -17,7 +17,7 @@
                 <MudText Typo="Typo.h6">@(title ?? "WLAN")</MudText>
                 <MudSpacer />
                 @* The switch would show a hidden state as off. *@
-                @if (wlan is FritzBoxGuestWlan guest && Permissions.CanReadShown(guest, nameof(FritzBoxWlan.IsOn)))
+                @if (wlan is FritzBoxGuestWlan guest && Permissions.CanRead(guest, nameof(FritzBoxWlan.IsOn)))
                 {
                     var canSwitch = Permissions.CanInvoke(guest, GetSwitchMethod(isWlanOn != true));
                     <MudSwitch @key="_switchKey"

@@ -71,7 +71,7 @@
                                title="@(canNext ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-next"
                                OnClick="@(() => RunAsync(player, nameof(SonosPlayer.NextAsync)))" />
                 @* Whether the button mutes or unmutes depends on the value, and the slider would show a hidden volume as zero. *@
-                @if (Permissions.CanReadShown(player, nameof(SonosPlayer.IsMuted)))
+                @if (Permissions.CanRead(player, nameof(SonosPlayer.IsMuted)))
                 {
                     var isMuted = Permissions.Read(player, static player => player.IsMuted, null) == true;
                     var muteMethod = isMuted ? nameof(SonosPlayer.UnmuteAsync) : nameof(SonosPlayer.MuteAsync);
@@ -84,7 +84,7 @@
                                    title="@(canMute ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-mute"
                                    OnClick="@(() => RunAsync(player, muteMethod))" />
                 }
-                @if (Permissions.CanReadShown(player, nameof(SonosPlayer.Volume)))
+                @if (Permissions.CanRead(player, nameof(SonosPlayer.Volume)))
                 {
                     var canSetVolume = CanRun(player, nameof(SonosPlayer.SetVolumeAsync));
                     <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
@@ -99,7 +99,7 @@
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                     @* A switch would show a hidden value as off. *@
-                    @if (Permissions.CanReadShown(homeTheater, nameof(SonosHomeTheater.NightMode)))
+                    @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.NightMode)))
                     {
                         var canSetNightMode = CanRun(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync));
                         <MudSwitch T="bool" Label="Night mode" Color="Color.Primary" Size="Size.Small"
@@ -108,7 +108,7 @@
                                    Value="@(Permissions.Read(homeTheater, static homeTheater => homeTheater.NightMode, null) == true)"
                                    ValueChanged="@(value => RunAsync(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync), value))" />
                     }
-                    @if (Permissions.CanReadShown(homeTheater, nameof(SonosHomeTheater.SpeechEnhancement)))
+                    @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.SpeechEnhancement)))
                     {
                         var canSetSpeechEnhancement = CanRun(homeTheater, nameof(SonosHomeTheater.SetSpeechEnhancementAsync));
                         <MudSwitch T="bool" Label="Speech enhancement" Color="Color.Primary" Size="Size.Small"

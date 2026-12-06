@@ -5,7 +5,8 @@ namespace HomeBlaze.Storage.Tests;
 
 /// <summary>
 /// Reads and shows what the predicates allow, everything by default, shows the values getValue returns, and writes the
-/// metadata canWriteMetadata allows, none by default. Allows nothing else.
+/// metadata canWriteMetadata allows, none by default. Allows nothing else, and nothing on a member of a subject it does
+/// not show.
 /// </summary>
 internal sealed class ReadablePermissions(
     Func<RegisteredSubjectProperty, bool>? canRead = null,
@@ -13,13 +14,14 @@ internal sealed class ReadablePermissions(
     Func<RegisteredSubjectProperty, object?>? getValue = null,
     Func<RegisteredSubject, string?, bool>? canWriteMetadata = null) : IUserPermissions
 {
-    public bool CanRead(RegisteredSubjectProperty member) => canRead?.Invoke(member) ?? true;
+    public bool CanRead(RegisteredSubjectProperty member) => (canRead?.Invoke(member) ?? true) && IsVisible(member.Parent);
 
     public object? GetValue(RegisteredSubjectProperty member) => getValue is null ? member.GetValue() : getValue(member);
 
     public bool CanWrite(RegisteredSubjectProperty member) => false;
 
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => canWriteMetadata?.Invoke(subject, propertyName) ?? false;
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        (canWriteMetadata?.Invoke(subject, propertyName) ?? false) && IsVisible(subject);
 
     public bool CanInvoke(RegisteredSubjectProperty member) => false;
 

@@ -6,7 +6,8 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
-/// A viewer that may do everything except what the sets name. A member it may not read has no readable history either.
+/// A viewer that may do everything except what the sets name. A member of a subject in <see cref="NotVisible"/> is neither
+/// read, written nor run, and its metadata is not written. A member it may not read has no readable history either.
 /// A method that requires administration runs only when the viewer may administer its member.
 /// Linked into HomeBlaze.AI.Tests, HomeBlaze.Authorization.Blazor.Tests, HomeBlaze.Automation.Blazor.Tests,
 /// HomeBlaze.History.Blazor.Tests, HomeBlaze.Host.Services.Tests, HomeBlaze.Host.Tests, HomeBlaze.Installation.Tests,
@@ -50,16 +51,18 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public event Action? Changed;
 
-    public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member);
+    public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member) && IsVisible(member.Parent);
 
     public object? GetValue(RegisteredSubjectProperty member) => ShownValues.TryGetValue(member, out var value) ? value : member.GetValue();
 
-    public bool CanWrite(RegisteredSubjectProperty member) => !CannotWrite.Contains(member);
+    public bool CanWrite(RegisteredSubjectProperty member) => !CannotWrite.Contains(member) && IsVisible(member.Parent);
 
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => !CannotWriteMetadata.Contains((subject.Subject, propertyName));
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject);
 
     public bool CanInvoke(RegisteredSubjectProperty member) =>
-        !CannotInvoke.Contains(member) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+        !CannotInvoke.Contains(member) &&
+        IsVisible(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
 
     /// <summary>Called with the member right before <see cref="CanAdminister"/> answers, so that a test can change the sets between two checks.</summary>
     public Action<RegisteredSubjectProperty>? AdministerChecking { get; set; }

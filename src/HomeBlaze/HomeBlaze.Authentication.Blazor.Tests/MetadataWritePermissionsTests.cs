@@ -39,8 +39,8 @@ public class MetadataWritePermissionsTests
     [MemberData(nameof(Rules))]
     public async Task WhenARoleAllowsWriting_ThenMetadataIsDecidedBeforeItsFirstWriteAsAfter(PermissionRule rule, bool matchesSubject, bool matchesProperty)
     {
-        // Arrange
-        var role = new AuthorizationRole { Name = "writer", Allow = [rule] };
+        // Arrange: reader shows the device, whose metadata is written only where it is visible
+        var role = new AuthorizationRole { Name = "writer", Includes = [BuiltInRoles.ReaderName], Allow = [rule] };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
 
         // Act & Assert

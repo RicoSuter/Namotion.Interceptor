@@ -174,25 +174,32 @@ internal sealed class PermissionDecisions : IUserPermissions
 
     /// <summary>
     /// Whether the member may be read: as the policy allows, or a member of a user the person may administer; never a
-    /// member that its subject shares only with people who may act through its roles, see <see cref="IRoleScopedSubject"/>.
+    /// member that its subject shares only with people who may act through its roles, see <see cref="IRoleScopedSubject"/>;
+    /// and the subject is visible, see <see cref="IsVisible"/>.
     /// </summary>
     /// <remarks>Remembered per member until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
     public bool CanRead(RegisteredSubjectProperty member) =>
         // The scope roles of a subject are a value, which the graph version does not follow, so they are not remembered.
         IsSharedWithPrincipal(member) &&
-        Remember(ref _readMemo, member, static (decisions, readMember) => decisions.DecideCanRead(readMember));
+        Remember(ref _readMemo, member, static (decisions, readMember) => decisions.DecideCanRead(readMember)) &&
+        IsVisible(member.Parent);
 
     private bool DecideCanRead(RegisteredSubjectProperty member) => _policy.CanRead(member) || IsAdministeredUserMember(member);
 
-    /// <summary>Whether the member may be written: as the policy allows, within the scope of <see cref="IRoleScopedSubject"/>.</summary>
-    public bool CanWrite(RegisteredSubjectProperty member) => IsSharedWithPrincipal(member) && _policy.CanWrite(member);
+    /// <summary>
+    /// Whether the member may be written: as the policy allows, within the scope of <see cref="IRoleScopedSubject"/>, and the
+    /// subject is visible, see <see cref="IsVisible"/>.
+    /// </summary>
+    public bool CanWrite(RegisteredSubjectProperty member) =>
+        IsVisible(member.Parent) && IsSharedWithPrincipal(member) && _policy.CanWrite(member);
 
     /// <summary>
     /// Whether the metadata may be written, decided as <see cref="CanWrite"/> decides about the member that holds it, also
     /// while there is none, see <see cref="MetadataAuthorization.CanWriteMetadata"/>. False when there can be no such
-    /// metadata.
+    /// metadata, and when the subject is not visible, see <see cref="IsVisible"/>.
     /// </summary>
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        IsVisible(subject) &&
         _policy.CanWriteMetadata(subject, propertyName) &&
         IsSharedWithPrincipal(subject.Subject, MetadataValues.GetMemberName(propertyName));
 
@@ -243,9 +250,10 @@ internal sealed class PermissionDecisions : IUserPermissions
 
     /// <summary>
     /// Whether the method of the member may run: <c>administer</c> when it requires administration, else <c>execute</c>,
-    /// within the scope of <see cref="IRoleScopedSubject"/>.
+    /// within the scope of <see cref="IRoleScopedSubject"/>, and the subject is visible, see <see cref="IsVisible"/>.
     /// </summary>
     public bool CanInvoke(RegisteredSubjectProperty member) =>
+        IsVisible(member.Parent) &&
         IsSharedWithPrincipal(member) &&
         (RequiresAdministration(member) ? CanAdminister(member) : _policy.IsAllowed(member, AuthorizationActions.Execute));
 

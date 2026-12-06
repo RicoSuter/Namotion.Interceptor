@@ -59,7 +59,7 @@ public static class ValueReader
         ITimeZoneDisplay? timeZone,
         IUserPermissions permissions)
     {
-        var binding = property is not null && permissions.CanReadShown(property) ? ValueBinding.FromProperty(property, permissions) : default;
+        var binding = property is not null && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
         return ReadCore(binding, valueMap, mapError: null, resolver, timeZone, permissions);
     }
 
@@ -85,7 +85,7 @@ public static class ValueReader
         IUserPermissions permissions)
     {
         var property = string.IsNullOrEmpty(propertyName) ? null : subject.TryGetRegisteredProperty(propertyName);
-        var binding = property is not null && property.IsDisplayable() && permissions.CanReadShown(property) ? ValueBinding.FromProperty(property, permissions) : default;
+        var binding = property is not null && property.IsDisplayable() && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
         return ReadCore(binding, valueMap, mapError: null, resolver, timeZone, permissions);
     }
 
@@ -282,7 +282,7 @@ public static class ValueReader
                 return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget, permissions);
             }
 
-            if (!permissions.CanReadShown(property))
+            if (!permissions.CanRead(property))
             {
                 return null;
             }

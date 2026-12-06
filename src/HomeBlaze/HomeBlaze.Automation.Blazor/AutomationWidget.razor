@@ -60,7 +60,7 @@
 
         if (Permissions.Read(automation, static automation => automation.CurrentState, null) is not { } state)
         {
-            return Permissions.CanReadShown(automation, nameof(Automation.CurrentState)) ? "No current state" : null;
+            return Permissions.CanRead(automation, nameof(Automation.CurrentState)) ? "No current state" : null;
         }
 
         return Permissions.Read(automation, static automation => automation.StateEnteredAt, null) is { } since
@@ -69,7 +69,7 @@
     }
 
     private IEnumerable<(string Name, string? Status)> GetRuleStatuses(Automation automation) =>
-        Permissions.CanReadShown(automation, nameof(Automation.Rules))
+        Permissions.CanRead(automation, nameof(Automation.Rules))
             ? automation.GetRulesInOrder()
                 .Where(pair => Permissions.IsVisible(pair.Value))
                 .Select(pair => (

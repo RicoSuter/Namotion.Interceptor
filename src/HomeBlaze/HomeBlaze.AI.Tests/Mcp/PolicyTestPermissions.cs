@@ -11,7 +11,8 @@ namespace HomeBlaze.AI.Tests.Mcp;
 
 /// <summary>
 /// The permissions of a person in the browser under a compiled policy, as far as the methods that write metadata ask
-/// them: reads, writes, metadata writes, invocations and visibility follow the policy; it holds no role.
+/// them: reads, writes, metadata writes, invocations and visibility follow the policy, and a member of a subject that is
+/// not visible is neither read, written nor run; it holds no role.
 /// </summary>
 internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserPermissions
 {
@@ -31,13 +32,14 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
             new HomeBlazeMemberTagProvider()).Compile([roleName]));
     }
 
-    public bool CanRead(RegisteredSubjectProperty member) => policy.CanRead(member);
+    public bool CanRead(RegisteredSubjectProperty member) => policy.CanRead(member) && IsVisible(member.Parent);
 
-    public bool CanWrite(RegisteredSubjectProperty member) => policy.CanWrite(member);
+    public bool CanWrite(RegisteredSubjectProperty member) => policy.CanWrite(member) && IsVisible(member.Parent);
 
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => policy.CanWriteMetadata(subject, propertyName);
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => policy.CanWriteMetadata(subject, propertyName) && IsVisible(subject);
 
     public bool CanInvoke(RegisteredSubjectProperty member) =>
+        IsVisible(member.Parent) &&
         policy.IsAllowed(member, member.TryGetMethodMetadata() is { RequiresAdministration: true } ? AuthorizationActions.Administer : AuthorizationActions.Execute);
 
     public bool CanAdminister(RegisteredSubjectProperty member) => policy.IsAllowed(member, AuthorizationActions.Administer);

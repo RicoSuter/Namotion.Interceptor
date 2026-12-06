@@ -51,6 +51,53 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
+    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
+    {
+        // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running
+        var hidden = new AuthorizationRole
+        {
+            Name = "no-device",
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [PermissionAction.Read] }]
+        };
+        await using var graph = await PermissionsTestGraph.CreateAsync(["no-device"], [hidden]);
+        var device = graph.Device.TryGetRegisteredSubject()!;
+        var temperature = device.TryGetProperty(nameof(PermissionsTestDevice.Temperature))!;
+        var reset = device.TryGetProperty("Reset")!;
+        var policy = graph.AuthorizationService.GetPolicy(["no-device"], PrincipalKind.Person).Policy;
+        Assert.True(policy.CanWrite(temperature));
+        Assert.True(policy.IsAllowed(reset, AuthorizationActions.Execute));
+
+        // Act & Assert
+        Assert.False(graph.Permissions.IsVisible(device));
+        Assert.False(graph.Permissions.CanRead(temperature));
+        Assert.False(graph.Permissions.CanWrite(temperature));
+        Assert.False(graph.Permissions.CanWriteMetadata(device, null));
+        Assert.False(graph.Permissions.CanInvoke(reset));
+        Assert.False(graph.Permissions.CanReadHistory(temperature));
+    }
+
+    [Fact]
+    public async Task WhenAMemberOfAVisibleSubjectMayBeWrittenButNotRead_ThenItIsWritable()
+    {
+        // Arrange: the device stays visible through its other members
+        var writeOnly = new AuthorizationRole
+        {
+            Name = "write-only-temperature",
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Paths = ["**/" + nameof(PermissionsTestDevice.Temperature)], Actions = [PermissionAction.Read] }]
+        };
+        await using var graph = await PermissionsTestGraph.CreateAsync(["write-only-temperature"], [writeOnly]);
+        var device = graph.Device.TryGetRegisteredSubject()!;
+        var temperature = device.TryGetProperty(nameof(PermissionsTestDevice.Temperature))!;
+
+        // Act & Assert
+        Assert.True(graph.Permissions.IsVisible(device));
+        Assert.False(graph.Permissions.CanRead(temperature));
+        Assert.True(graph.Permissions.CanWrite(temperature));
+    }
+
+    [Fact]
     public async Task WhenThePersonMustChangeTheirPassword_ThenTheyMayNeitherSeeNorDoAnythingUntilTheyChangeIt()
     {
         // Arrange
@@ -123,8 +170,9 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenTheUserManagesUsersOnly_ThenTheyAdministerUsersButNotOtherAdministration()
     {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [UserManagerRole.Name], customRoles: [UserManagerRole]);
+        // Arrange: reader shows the authorization and the storage, whose operations run only where they are visible
+        await using var graph = await PermissionsTestGraph.CreateAsync(
+            roles: [BuiltInRoles.ReaderName, UserManagerRole.Name], customRoles: [UserManagerRole]);
         var userRoles = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!.TryGetProperty("Roles")!;
         var addUser = graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("AddUser")!;
         var create = graph.Storage.TryGetRegisteredSubject()!.TryGetProperty("Create")!;
@@ -180,8 +228,8 @@ public class PolicyUserPermissionsTests
         var kid = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
         Assert.False(graph.Permissions.IsVisible(kid));
+        Assert.False(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
     }
 
     [Fact]

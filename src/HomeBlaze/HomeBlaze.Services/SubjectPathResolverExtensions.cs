@@ -62,7 +62,7 @@ public static class SubjectPathResolverExtensions
     /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
     /// the viewer may read every member the path reads through, see
     /// <see cref="SubjectPathResolver.ResolveSubject(string, PathStyle, IInterceptorSubject?, IUserPermissions?)"/>, and is
-    /// shown its value, see <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/>; otherwise null.
+    /// shown its value, see <see cref="IUserPermissions.CanRead"/>; otherwise null.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>
@@ -83,7 +83,7 @@ public static class SubjectPathResolverExtensions
 
         var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], PathStyle.Canonical, from, permissions);
         var property = owner?.TryGetRegisteredProperty(name).AsDisplayable();
-        return property is not null && permissions.CanReadShown(property) ? property : null;
+        return property is not null && permissions.CanRead(property) ? property : null;
     }
 
     /// <summary>

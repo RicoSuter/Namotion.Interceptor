@@ -57,8 +57,7 @@ namespace HomeBlaze.Authorization.Abstractions
         public static bool CanAdministerHoldingMembers(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool CanDelete(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty deleteOperationMember) { }
         public static bool CanInvoke(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
-        public static bool CanReadShown(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public static bool CanReadShown(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string propertyName) { }
+        public static bool CanRead(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string propertyName) { }
         public static bool IsVisible(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool TryGetInvocableMethod(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out HomeBlaze.Abstractions.Metadata.MethodMetadata? method) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? TryGetMethodMember(this Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }

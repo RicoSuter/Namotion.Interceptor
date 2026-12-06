@@ -7,7 +7,7 @@ namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
 /// Reads a property of a subject for a user: the getter runs only when the user is shown the property, see
-/// <see cref="UserPermissionsExtensions.CanReadShown(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
+/// <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
 /// is the value is also checked with <see cref="UserPermissionsExtensions.IsVisible(IUserPermissions, IInterceptorSubject)"/>.
 /// </summary>
 /// <remarks>
@@ -72,7 +72,7 @@ public static class UserPermissionsReadExtensions
                 nameof(getter));
         }
 
-        if (CanReadShown(permissions, subject, getterText))
+        if (CanRead(permissions, subject, getterText))
         {
             var candidate = getter(subject);
             if (candidate is not IInterceptorSubject child || permissions.IsVisible(child))
@@ -148,7 +148,7 @@ public static class UserPermissionsReadExtensions
         where TSubject : class
         where TChild : class
     {
-        if (!CanReadShown(permissions, subject, getterText))
+        if (!CanRead(permissions, subject, getterText))
         {
             subjects = [];
             return false;
@@ -180,7 +180,7 @@ public static class UserPermissionsReadExtensions
         where TSubject : class
         where TChild : class
     {
-        if (!CanReadShown(permissions, subject, getterText))
+        if (!CanRead(permissions, subject, getterText))
         {
             subjects = [];
             return false;
@@ -190,14 +190,14 @@ public static class UserPermissionsReadExtensions
         return true;
     }
 
-    private static bool CanReadShown<TSubject>(IUserPermissions permissions, [NotNullWhen(true)] TSubject? subject, string getterText)
+    private static bool CanRead<TSubject>(IUserPermissions permissions, [NotNullWhen(true)] TSubject? subject, string getterText)
         where TSubject : class
     {
         var propertyName = GetPropertyName(getterText);
         return subject switch
         {
             null => false,
-            IInterceptorSubject interceptorSubject => permissions.CanReadShown(interceptorSubject, propertyName),
+            IInterceptorSubject interceptorSubject => permissions.CanRead(interceptorSubject, propertyName),
             _ => throw new ArgumentException($"The value of type '{subject.GetType()}' that '{getterText}' reads is not a subject.", nameof(subject))
         };
     }

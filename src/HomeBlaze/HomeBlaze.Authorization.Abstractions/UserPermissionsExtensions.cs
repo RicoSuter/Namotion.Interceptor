@@ -123,25 +123,14 @@ public static class UserPermissionsExtensions
         subject.TryGetRegisteredSubject() is { } registered && permissions.IsVisible(registered);
 
     /// <summary>
-    /// Gets whether the user is shown the value of <paramref name="member"/> where a path leads to it: the member is
-    /// readable and its subject is visible, see <see cref="IUserPermissions.IsVisible"/>, so that a branch the roles hide
-    /// shows none of its values, also when a member below it is readable. The members a path reads through to
-    /// <paramref name="member"/> are not checked here; the resolution of the path checks them.
-    /// </summary>
-    /// <param name="permissions">The permissions of the user.</param>
-    /// <param name="member">The member.</param>
-    public static bool CanReadShown(this IUserPermissions permissions, RegisteredSubjectProperty member) =>
-        permissions.CanRead(member) && permissions.IsVisible(member.Parent);
-
-    /// <summary>
-    /// Gets whether <see cref="CanReadShown(IUserPermissions, RegisteredSubjectProperty)"/> allows the member
-    /// <paramref name="propertyName"/> of the subject; false when the subject has no such member.
+    /// Gets whether <see cref="IUserPermissions.CanRead"/> allows the member <paramref name="propertyName"/> of the
+    /// subject; false when the subject has no such member.
     /// </summary>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject that has the member.</param>
     /// <param name="propertyName">The name of the member, such as <c>nameof(HostSystem.CpuUsage)</c>.</param>
-    public static bool CanReadShown(this IUserPermissions permissions, IInterceptorSubject subject, string propertyName) =>
-        subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } member && permissions.CanReadShown(member);
+    public static bool CanRead(this IUserPermissions permissions, IInterceptorSubject subject, string propertyName) =>
+        subject.TryGetRegisteredSubject()?.TryGetProperty(propertyName) is { } member && permissions.CanRead(member);
 
     /// <summary>
     /// Gets whether the user may administer the member <paramref name="propertyName"/> of the subject; false when the

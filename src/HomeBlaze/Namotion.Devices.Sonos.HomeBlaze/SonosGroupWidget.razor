@@ -40,7 +40,7 @@
                                title="@(canTogglePlayback ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-toggle-playback"
                                OnClick="@(() => RunAsync(group, nameof(SonosGroup.TogglePlaybackAsync)))" />
                 @* The slider would show a hidden volume as zero. *@
-                @if (Permissions.CanReadShown(group, nameof(SonosGroup.Volume)))
+                @if (Permissions.CanRead(group, nameof(SonosGroup.Volume)))
                 {
                     var canSetVolume = CanRun(group, nameof(SonosGroup.SetVolumeAsync));
                     <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"

@@ -3,7 +3,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Authorization.Abstractions;
 
 /// <summary>
-/// What the person of the current circuit, or of the current request outside a circuit, may see and do. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people.
+/// What the person of the current circuit, or of the current request outside a circuit, may see and do. Scoped per circuit and per request; the default registration denies everything. The answers of one instance come from one snapshot of the person, so that they never belong to different people. Its member questions include the visibility of the member's subject (see <see cref="IsVisible"/>): a member of a subject that is not visible is neither read, written nor run. This differs from <c>AuthorizationPolicy</c>, where browsing and direct access are separate questions. Writing never requires reading.
 /// </summary>
 public interface IUserPermissions
 {
@@ -23,7 +23,7 @@ public interface IUserPermissions
         }
     }
 
-    /// <summary>Whether the user may read the value of <paramref name="member"/>.</summary>
+    /// <summary>Whether the user may read the value of <paramref name="member"/>; false when its subject is not visible.</summary>
     bool CanRead(RegisteredSubjectProperty member);
 
     /// <summary>
@@ -32,18 +32,18 @@ public interface IUserPermissions
     /// </summary>
     object? GetValue(RegisteredSubjectProperty member) => member.GetValue();
 
-    /// <summary>Whether the user may change the value of <paramref name="member"/>.</summary>
+    /// <summary>Whether the user may change the value of <paramref name="member"/>; false when its subject is not visible.</summary>
     bool CanWrite(RegisteredSubjectProperty member);
 
     /// <summary>
     /// Whether the user may write the metadata of <paramref name="subject"/>, or of its property
     /// <paramref name="propertyName"/>, whether or not it exists yet: as <see cref="CanWrite"/> answers for the member that
-    /// holds it or, while there is none, for the one the first write adds. It adds nothing to the subject. Ask it only
-    /// when there can be such metadata.
+    /// holds it or, while there is none, for the one the first write adds; false when the subject is not visible. It adds
+    /// nothing to the subject. Ask it only when there can be such metadata.
     /// </summary>
     bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
 
-    /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>.</summary>
+    /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>; false when its subject is not visible.</summary>
     bool CanInvoke(RegisteredSubjectProperty member);
 
     /// <summary>
