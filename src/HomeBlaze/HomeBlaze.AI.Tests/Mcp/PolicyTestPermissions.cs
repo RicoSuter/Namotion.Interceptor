@@ -11,8 +11,8 @@ namespace HomeBlaze.AI.Tests.Mcp;
 
 /// <summary>
 /// The permissions of a person in the browser under a compiled policy, as far as the methods that write metadata ask
-/// them: reads, writes, metadata writes, invocations and visibility follow the policy, and a member of a subject that is
-/// not visible is neither read, written nor run; it holds no role.
+/// them: reads, writes, metadata writes, invocations, page edits and visibility follow the policy, and a member of a
+/// subject that is not visible is neither read, written, run nor edited; it holds no role.
 /// </summary>
 internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserPermissions
 {
@@ -41,6 +41,8 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
     public bool CanInvoke(RegisteredSubjectProperty member) =>
         IsVisible(member.Parent) &&
         policy.IsAllowed(member, member.TryGetMethodMetadata() is { RequiresAdministration: true } ? AuthorizationActions.Administer : AuthorizationActions.Execute);
+
+    public bool CanEdit(RegisteredSubjectProperty member) => policy.IsAllowed(member, AuthorizationActions.Edit) && IsVisible(member.Parent);
 
     public bool CanAdminister(RegisteredSubjectProperty member) => policy.IsAllowed(member, AuthorizationActions.Administer);
 

@@ -5,7 +5,11 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Services;
+using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
+using HomeBlaze.Storage.Files;
+using HomeBlaze.Storage.Internal;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +52,23 @@ public class PolicyUserPermissionsTests
         // Act & Assert
         Assert.True(graph.Permissions.CanRead(temperature));
         Assert.False(graph.Permissions.CanWrite(temperature));
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, true)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public async Task WhenAPersonIsAskedWhetherTheyMayEditAPage_ThenTheActionEditDecides(string roleName, bool expected)
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync([roleName]);
+        var content = AddPage(graph).TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+
+        // Act
+        var canEdit = graph.Permissions.CanEdit(content);
+
+        // Assert
+        Assert.Equal(expected, canEdit);
     }
 
     [Fact]
@@ -626,5 +647,17 @@ public class PolicyUserPermissionsTests
         Assert.True(graph.Permissions.IsVisible(docs.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.CanRead(registeredFolder.TryGetProperty(nameof(PermissionsTestFolder.Children))!));
         Assert.Empty(shown[MetadataKeys.Order].EnumerateArray());
+    }
+
+    // A Markdown page in the root of the graph that is never loaded: only its members are asked.
+    private static MarkdownFile AddPage(PermissionsTestGraph graph)
+    {
+        var typeProvider = new TypeProvider();
+        var serializer = new ConfigurableSubjectSerializer(typeProvider, graph.Services);
+        var storage = new FluentStorageContainer(new SubjectTypeRegistry(typeProvider), serializer, graph.Services);
+        var pathResolver = new SubjectPathResolver(((IInterceptorSubject)graph.Root).Context, () => graph.Root);
+        var page = new MarkdownFile(storage, "page.md", new MarkdownContentParser(serializer, pathResolver, typeProvider), serializer);
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["page.md"] = page };
+        return page;
     }
 }

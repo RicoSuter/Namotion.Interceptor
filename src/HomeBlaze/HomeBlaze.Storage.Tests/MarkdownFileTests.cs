@@ -371,6 +371,22 @@ public class MarkdownFileTests
     }
 
     [Theory]
+    [InlineData("ReplaceContent", new object[] { "# Rewritten" })]
+    [InlineData("ReplaceText", new object[] { "Text", "Rewritten" })]
+    public async Task WhenAPageOperationRunsWithTheServicesOfACallerWhoMayNotEdit_ThenItIsRefused(string methodName, object[] parameters)
+    {
+        // Arrange: as the browser and automations run an operation, with the permissions of the caller as a service
+        var markdown = await CreatePageInGraphAsync("Text");
+        var method = (MethodMetadata)markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!.GetValue()!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new ReadablePermissions()).BuildServiceProvider();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => method.InvokeAsync(parameters, services, CancellationToken.None));
+        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
+        Assert.Equal("Text", await ReadStoredPageAsync(markdown));
+    }
+
+    [Theory]
     [InlineData(false, "Secret: , public: visible")]
     [InlineData(true, "Secret: , public: visible (/Devices/motor/Host)")]
     public async Task WhenAPageReadsASecretConfigurationProperty_ThenItIsNotRendered(bool includeSourcePaths, string expected)
@@ -497,9 +513,9 @@ public class MarkdownFileTests
 
         // Act
         var probeException = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(probe, probe, CancellationToken.None));
+            () => markdown.ReplaceTextAsync(probe, probe, FixedPermissions.Unrestricted, CancellationToken.None));
         var wrongGuessException = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(wrongGuess, wrongGuess, CancellationToken.None));
+            () => markdown.ReplaceTextAsync(wrongGuess, wrongGuess, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Equal(wrongGuessException.Message, probeException.Message);
@@ -517,7 +533,7 @@ public class MarkdownFileTests
         var content = PageWithSecretBlock.Replace("Password=s3cr3t", "Password=" + password) + "\n\nAdded text.";
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(content, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(PageWithSecretBlock, await ReadStoredPageAsync(markdown));
     }
@@ -530,8 +546,8 @@ public class MarkdownFileTests
         var content = markdown.ReadRawContent()!.Replace("The gateway", "The main gateway") + "\n\nAdded text.";
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
-        await markdown.ReplaceTextAsync("Added text.", "Added and changed text.", CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
+        await markdown.ReplaceTextAsync("Added text.", "Added and changed text.", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Contains("Password=***", content);
@@ -549,13 +565,13 @@ public class MarkdownFileTests
 
         // Act
         await markdown.ReplaceContentAsync(
-            "# Gateway\n\n:: HomeBlaze.Components.Card Title=Note\nA layout card.\n::\n\n" + view, CancellationToken.None);
+            "# Gateway\n\n:: HomeBlaze.Components.Card Title=Note\nA layout card.\n::\n\n" + view, FixedPermissions.Unrestricted, CancellationToken.None);
         await markdown.OnFileChangedAsync(CancellationToken.None);
         var wrapped = await Record.ExceptionAsync(() => markdown.ReplaceContentAsync(
             ":: HomeBlaze.Components.Card Title=Around\n" + view.Replace("::\n", "::::\n").Replace(":: ", ":::: ") + "\n::",
-            CancellationToken.None));
+            FixedPermissions.Unrestricted, CancellationToken.None));
         var guessed = await Record.ExceptionAsync(() => markdown.ReplaceContentAsync(
-            "# Gateway\n\n" + PageWithSecretBlock, CancellationToken.None));
+            "# Gateway\n\n" + PageWithSecretBlock, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Contains("Password=***", view);
@@ -635,7 +651,7 @@ public class MarkdownFileTests
         var content = view + new string('a', MarkdownFile.MaxContentSize - Encoding.UTF8.GetByteCount(view));
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         var stored = await ReadStoredPageAsync(markdown);
@@ -652,7 +668,7 @@ public class MarkdownFileTests
 
         // Act
         var view = markdown.ReadRawContent();
-        await markdown.ReplaceTextAsync("Text.", "Changed text.", CancellationToken.None);
+        await markdown.ReplaceTextAsync("Text.", "Changed text.", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.DoesNotContain("s3cr3t", view);

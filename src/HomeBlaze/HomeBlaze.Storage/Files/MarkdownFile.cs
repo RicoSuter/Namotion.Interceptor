@@ -11,6 +11,7 @@ using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Attributes;
 using MarkdownContentParser = HomeBlaze.Storage.Internal.MarkdownContentParser;
 
@@ -289,11 +290,13 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <summary>
     /// Replaces the whole Markdown source of the file as <see cref="ReadRawContent"/> shows it. Its blocks other than layout
     /// blocks (<c>[PageLayout]</c>) must stay exactly as that view shows them, with <c>***</c> where it hides a secret value,
-    /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. The
-    /// caller needs <c>edit</c> on <see cref="Content"/>.
+    /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. A
+    /// reference of a layout block must lead to a subject the caller is shown. The caller needs <c>edit</c> on
+    /// <see cref="Content"/>, see <see cref="IUserPermissions.CanEdit"/>.
     /// </summary>
-    /// <exception cref="ArgumentException">The content is larger than <see cref="MaxContentSize"/> bytes, adds, changes,
-    /// removes or moves a block other than a layout block (<c>[PageLayout]</c>), or adds such content.</exception>
+    /// <exception cref="ArgumentException">The caller may not edit the page; or the content is larger than
+    /// <see cref="MaxContentSize"/> bytes, adds, changes, removes or moves a block other than a layout block
+    /// (<c>[PageLayout]</c>), or adds such content. Nothing is written.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
     /// load of a file, or from within a write of this page; or a block type has a secret configuration property that is
     /// not a string property of a subject, and nothing is written.</exception>
@@ -302,9 +305,10 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     [Operation(Title = "Replace Content", Description = "Replaces the whole markdown source of this file.", Icon = "EditNote")]
     // Not offered in the browser, where a person changes the text in the page editor.
     [Browsable(false)]
-    public async Task ReplaceContentAsync(string content, CancellationToken cancellationToken)
+    public async Task ReplaceContentAsync(string content, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
+        ThrowIfNotEditable(permissions);
         MarkdownWriteRules.EnsureContentSize(content, nameof(content));
 
         await _writeLock.WaitAsync(cancellationToken);
@@ -313,7 +317,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         {
             var source = await ReadSourceUnlockedAsync(cancellationToken);
             var redactedSource = RedactSource(source, out var redactions);
-            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, content, nameof(content), CreatePageLayoutRules());
+            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, content, nameof(content), CreatePageLayoutRules(permissions));
             await WriteUnlockedAsync(ConvertSecrets(restored));
         }
         finally
@@ -325,11 +329,12 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <summary>
     /// Replaces the one occurrence of <paramref name="oldText"/> in the Markdown source of the file as
     /// <see cref="ReadRawContent"/> shows it with <paramref name="newText"/>, under the rules of <see cref="ReplaceContentAsync"/>.
-    /// An occurrence that overlaps a hidden secret value does not count. The caller needs <c>edit</c> on <see cref="Content"/>.
+    /// An occurrence that overlaps a hidden secret value does not count. The caller needs <c>edit</c> on
+    /// <see cref="Content"/>, see <see cref="IUserPermissions.CanEdit"/>.
     /// </summary>
-    /// <exception cref="ArgumentException">The text is empty, not found, found more than once, the result is larger than
-    /// <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a block other than a layout block
-    /// (<c>[PageLayout]</c>), or adds such content.</exception>
+    /// <exception cref="ArgumentException">The caller may not edit the page; or the text is empty, not found, found more
+    /// than once, the result is larger than <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a
+    /// block other than a layout block (<c>[PageLayout]</c>), or adds such content. Nothing is written.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
     /// load of a file, or from within a write of this page; or a block type has a secret configuration property that is
     /// not a string property of a subject, and nothing is written.</exception>
@@ -337,9 +342,10 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <exception cref="UnauthorizedAccessException">The secret store cannot be written. Nothing is written.</exception>
     [Operation(Title = "Replace Text", Description = "Replaces one exact, unique passage of the markdown source.", Icon = "FindReplace")]
     [Browsable(false)]
-    public async Task ReplaceTextAsync(string oldText, string newText, CancellationToken cancellationToken)
+    public async Task ReplaceTextAsync(string oldText, string newText, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
+        ThrowIfNotEditable(permissions);
         if (string.IsNullOrEmpty(oldText))
         {
             throw new ArgumentException("The text to replace must not be empty.", nameof(oldText));
@@ -358,12 +364,21 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
             var updated = string.Concat(redactedSource.AsSpan(0, index), newText, redactedSource.AsSpan(index + oldText.Length));
             MarkdownWriteRules.EnsureContentSize(updated, nameof(newText));
-            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, updated, nameof(newText), CreatePageLayoutRules());
+            var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, updated, nameof(newText), CreatePageLayoutRules(permissions));
             await WriteUnlockedAsync(ConvertSecrets(restored));
         }
         finally
         {
             EndWrite(write);
+        }
+    }
+
+    // Asked before anything is read or written. An ArgumentException, so that MCP passes the refusal on to the caller.
+    private void ThrowIfNotEditable(IUserPermissions permissions)
+    {
+        if (this.TryGetRegisteredSubject()?.TryGetProperty(nameof(Content)) is not { } content || !permissions.CanEdit(content))
+        {
+            throw new ArgumentException("This page is not editable. The access policy does not allow it.");
         }
     }
 
@@ -424,9 +439,9 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
     private HashSet<MarkdownBlock> FindLayoutBlocks(MarkdownPage page) => MarkdownPageLayout.FindLayoutBlocks(page, _parser.FindType);
 
-    // A reference path of a layout block resolves from this page.
-    private PageLayoutRules CreatePageLayoutRules() =>
-        new(_parser.FindType, path => _parser.ResolvesToSubject(path, this), _parser.FindLayoutError);
+    // A reference path of a layout block resolves from this page to a subject the caller is shown.
+    private PageLayoutRules CreatePageLayoutRules(IUserPermissions permissions) =>
+        new(_parser.FindType, path => _parser.ResolvesToSubject(path, this, permissions), _parser.FindLayoutError);
 
     private TimeProvider StorageTimeProvider => (Storage as FluentStorageContainer)?.TimeProvider ?? TimeProvider.System;
 

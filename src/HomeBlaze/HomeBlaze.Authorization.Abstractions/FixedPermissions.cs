@@ -29,6 +29,9 @@ public sealed class FixedPermissions : IUserPermissions
     public bool CanInvoke(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />
+    public bool CanEdit(RegisteredSubjectProperty member) => _isAllowed;
+
+    /// <inheritdoc />
     public bool CanAdminister(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />

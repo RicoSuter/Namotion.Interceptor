@@ -7,7 +7,7 @@ namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
 /// A viewer that may do everything except what the sets name. A member of a subject in <see cref="NotVisible"/> is neither
-/// read, written nor run, and its metadata is not written. A configuration member is written only when the viewer may
+/// read, written, run nor edited, and its metadata is not written. A configuration member is written only when the viewer may
 /// administer it. A member it may not read has no readable history either.
 /// A method that requires administration runs only when the viewer may administer its member.
 /// Linked into HomeBlaze.AI.Tests, HomeBlaze.Authorization.Blazor.Tests, HomeBlaze.Automation.Blazor.Tests,
@@ -28,6 +28,9 @@ public sealed class TestUserPermissions : IUserPermissions
 
     /// <summary>The members whose methods the viewer may not run.</summary>
     public HashSet<RegisteredSubjectProperty> CannotInvoke { get; init; } = [];
+
+    /// <summary>The contents of the pages the viewer may not edit.</summary>
+    public HashSet<RegisteredSubjectProperty> CannotEdit { get; init; } = [];
 
     /// <summary>The members the viewer may not administer.</summary>
     public HashSet<RegisteredSubjectProperty> CannotAdminister { get; init; } = [];
@@ -66,6 +69,8 @@ public sealed class TestUserPermissions : IUserPermissions
     public bool CanInvoke(RegisteredSubjectProperty member) =>
         !CannotInvoke.Contains(member) &&
         IsVisible(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+
+    public bool CanEdit(RegisteredSubjectProperty member) => !CannotEdit.Contains(member) && IsVisible(member.Parent);
 
     /// <summary>Called with the member right before <see cref="CanAdminister"/> answers, so that a test can change the sets between two checks.</summary>
     public Action<RegisteredSubjectProperty>? AdministerChecking { get; set; }

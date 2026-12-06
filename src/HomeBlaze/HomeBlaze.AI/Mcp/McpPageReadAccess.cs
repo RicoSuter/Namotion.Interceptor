@@ -22,7 +22,7 @@ namespace HomeBlaze.AI.Mcp;
 /// member of a subject that is not visible. A subject is visible when the tools list it. A member of a subject, and a
 /// subject, below a subject of an excluded type of the configuration is neither readable nor visible. A readable value is shown as the tools return it, after the value
 /// transformations of the configuration. For an operation, a member is readable only when the tools list it, and metadata
-/// is writable as the policy allows; for a query, nothing is writable.
+/// is writable and a page editable as the policy allows; for a query, nothing is writable.
 /// </summary>
 internal sealed class McpPageReadAccess
 {
@@ -51,8 +51,9 @@ internal sealed class McpPageReadAccess
     /// </summary>
     /// <param name="root">The root of the tools.</param>
     /// <param name="forOperation">
-    /// Whether they are those of the caller of an operation, which reads only the members the tools list and writes the
-    /// metadata the policy allows, such as SetMetadata; false for the reader of a query.
+    /// Whether they are those of the caller of an operation, which reads only the members the tools list, writes the
+    /// metadata the policy allows, such as SetMetadata, and edits the pages it allows, such as ReplaceContent; false for
+    /// the reader of a query.
     /// </param>
     public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation) => new Permissions(this, root, forOperation);
 
@@ -150,6 +151,9 @@ internal sealed class McpPageReadAccess
         }
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
+
+        public bool CanEdit(RegisteredSubjectProperty member) =>
+            _forOperation && IsVisible(member.Parent) && _access._configuration.IsAllowed(member, AuthorizationActions.Edit.Name);
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 

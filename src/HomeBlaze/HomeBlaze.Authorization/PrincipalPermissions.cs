@@ -217,6 +217,15 @@ public sealed class PrincipalPermissions : IUserPermissions
         IsSharedWithPrincipal(member) &&
         (RequiresAdministration(member) ? CanAdminister(member) : _policy.IsAllowed(member, AuthorizationActions.Execute));
 
+    /// <summary>
+    /// Whether the page whose content is the member may be edited: the policy allows <c>edit</c> on it, within the scope of
+    /// <see cref="IRoleScopedSubject"/>, and the subject is visible, see <see cref="IsVisible"/>.
+    /// </summary>
+    public bool CanEdit(RegisteredSubjectProperty member) =>
+        IsVisible(member.Parent) &&
+        IsSharedWithPrincipal(member) &&
+        _policy.IsAllowed(member, AuthorizationActions.Edit);
+
     public bool CanAdminister(RegisteredSubjectProperty member)
     {
         if (!_policy.IsAllowed(member, AuthorizationActions.Administer))

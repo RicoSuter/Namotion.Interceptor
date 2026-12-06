@@ -327,6 +327,8 @@ public class UserPermissionsReadExtensionsTests
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
+        public bool CanEdit(RegisteredSubjectProperty member) => false;
+
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => false;

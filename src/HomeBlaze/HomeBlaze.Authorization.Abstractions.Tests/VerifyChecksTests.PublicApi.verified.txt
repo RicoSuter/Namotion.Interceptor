@@ -17,6 +17,7 @@ namespace HomeBlaze.Authorization.Abstractions
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions DenyAll { get; }
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions Unrestricted { get; }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
@@ -33,6 +34,7 @@ namespace HomeBlaze.Authorization.Abstractions
     {
         event System.Action? Changed;
         bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);

@@ -157,6 +157,38 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAnAgentAddsAWidgetOfASubject_ThenOnlyASubjectItIsShownIsAccepted(bool hidesDocs)
+    {
+        // Arrange
+        var (root, storage, services) = await CreateGraphAsync();
+        var docsHidden = new AuthorizationRole
+        {
+            Name = "docs-hidden",
+            Includes = [BuiltInRoles.AgentName],
+            Deny = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [PermissionAction.Read] }]
+        };
+        var tools = CreateTools(services, root, accessPolicy: hidesDocs ? TestAccessPolicies.Create(docsHidden.Name, root, docsHidden) : null);
+        var content = "# Notes\n\nThe freezer is cold.\n\n:: HomeBlaze.Components.Widget Path=/Storage/Docs/Readme.md\n::";
+
+        // Act
+        var result = await CallAsync(tools["write_markdown"], new { path = NotesPath, content });
+
+        // Assert
+        if (hidesDocs)
+        {
+            Assert.Contains("leads to no existing subject", result.GetProperty("error").GetString());
+            Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+        }
+        else
+        {
+            Assert.True(result.GetProperty("success").GetBoolean());
+            Assert.Equal(content, ReadFile("Notes.md"));
+        }
+    }
+
+    [Theory]
     [InlineData("edit_markdown", "# Notes\n\nThe freezer is too warm.")]
     [InlineData("write_markdown", "# Notes\n\nThe freezer is cold.\n\n:: HomeBlaze.Components.Card Title=New\nNew card.\n::")]
     public async Task WhenAnAgentHasTheRoleAgent_ThenThePageWritingToolsChangeTextAndLayoutBlocks(string toolName, string expected)

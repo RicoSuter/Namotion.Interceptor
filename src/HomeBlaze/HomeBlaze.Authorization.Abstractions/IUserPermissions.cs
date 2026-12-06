@@ -50,6 +50,13 @@ public interface IUserPermissions
     bool CanInvoke(RegisteredSubjectProperty member);
 
     /// <summary>
+    /// Whether the user may edit the page whose content is <paramref name="member"/>, as the action <c>edit</c> allows:
+    /// change its text and its layout blocks, while every other block stays as it is; false when its subject is not
+    /// visible.
+    /// </summary>
+    bool CanEdit(RegisteredSubjectProperty member);
+
+    /// <summary>
     /// Whether the user may administer <paramref name="member"/>, such as change a role or a setting that only an
     /// administrator changes. Ask it for the member that is changed.
     /// </summary>
