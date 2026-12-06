@@ -39,7 +39,7 @@ public interface IUserPermissions
     /// Whether the user may write the metadata of <paramref name="subject"/>, or of its property
     /// <paramref name="propertyName"/>, whether or not it exists yet: as <see cref="CanWrite"/> answers for the member that
     /// holds it or, while there is none, for the one the first write adds; false when the subject is not visible. It adds
-    /// nothing to the subject. Ask it only when there can be such metadata.
+    /// nothing to the subject. False when there can be no such metadata (see <see cref="MetadataTargets.CanHaveMetadata"/>).
     /// </summary>
     bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
 

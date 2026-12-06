@@ -42,6 +42,10 @@ namespace HomeBlaze.Authorization.Abstractions
         object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
     }
+    public static class MetadataTargets
+    {
+        public static bool CanHaveMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+    }
     public enum PermittedOperationOutcome
     {
         Completed = 0,

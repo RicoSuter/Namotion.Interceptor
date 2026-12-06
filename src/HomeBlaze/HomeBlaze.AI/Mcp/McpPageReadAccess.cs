@@ -138,11 +138,16 @@ internal sealed class McpPageReadAccess
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
-        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-            _forOperation &&
-            IsVisible(subject) &&
-            _access._configuration.AccessPolicy is IMcpMetadataAccessPolicy policy &&
-            policy.CanWriteMetadata(subject, propertyName);
+        public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName)
+        {
+            if (!_forOperation || !IsVisible(subject) || !MetadataTargets.CanHaveMetadata(subject, propertyName))
+            {
+                return false;
+            }
+
+            return _access._configuration.AccessPolicy is IMcpMetadataAccessPolicy policy &&
+                policy.CanWriteMetadata(subject, propertyName);
+        }
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 

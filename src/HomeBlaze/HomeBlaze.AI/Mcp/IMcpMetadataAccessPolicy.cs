@@ -1,4 +1,4 @@
-using HomeBlaze.Services.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -14,7 +14,7 @@ public interface IMcpMetadataAccessPolicy : IMcpAccessPolicy
     /// <summary>
     /// Whether the client may write the metadata of the subject, or of its property <paramref name="propertyName"/>,
     /// whether or not it exists yet. It must not add anything to the subject. Asked only when there can be such
-    /// metadata, see <see cref="MetadataValues.CanHaveMetadata"/>.
+    /// metadata, see <see cref="MetadataTargets.CanHaveMetadata"/>.
     /// </summary>
     bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
 }

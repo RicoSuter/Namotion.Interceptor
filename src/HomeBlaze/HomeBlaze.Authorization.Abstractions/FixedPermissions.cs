@@ -22,7 +22,8 @@ public sealed class FixedPermissions : IUserPermissions
     public bool CanWrite(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => _isAllowed;
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
+        _isAllowed && MetadataTargets.CanHaveMetadata(subject, propertyName);
 
     /// <inheritdoc />
     public bool CanInvoke(RegisteredSubjectProperty member) => _isAllowed;

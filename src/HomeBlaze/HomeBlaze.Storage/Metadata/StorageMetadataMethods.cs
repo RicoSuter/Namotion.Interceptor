@@ -83,7 +83,7 @@ internal static class StorageMetadataMethods
     /// <paramref name="subject"/>, found at <paramref name="path"/>, or of its property <paramref name="propertyName"/>:
     /// a subject they do not show, and a property they may not read, is refused as a missing one; metadata that no store
     /// keeps is refused as the write refuses it; and metadata they may not write, see
-    /// <see cref="MetadataWriteAccess.CanWrite"/>, is refused. Null permissions refuse every write.
+    /// <see cref="IUserPermissions.CanWriteMetadata"/>, is refused. Null permissions refuse every write.
     /// </summary>
     public static void ThrowIfRefused(IInterceptorSubject subject, string path, string? propertyName, IUserPermissions? permissions)
     {
@@ -117,7 +117,7 @@ internal static class StorageMetadataMethods
             throw new StorageRefusedException(FluentStorageContainer.GetNoPropertyMessage(propertyName));
         }
 
-        if (!MetadataWriteAccess.CanWrite(permissions, target, propertyName))
+        if (!permissions.CanWriteMetadata(target, propertyName))
         {
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
@@ -133,7 +133,7 @@ internal static class StorageMetadataMethods
     {
         if (permissions is null ||
             folder.TryGetRegisteredSubject() is not { } registered ||
-            !MetadataWriteAccess.CanWrite(permissions, registered, null))
+            !permissions.CanWriteMetadata(registered, null))
         {
             throw new StorageRefusedException("The order of the children is not writable, as the metadata of the folder is not.");
         }

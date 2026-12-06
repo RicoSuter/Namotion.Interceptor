@@ -1,4 +1,5 @@
 using System.Reflection;
+using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -42,6 +43,22 @@ public class FixedPermissionsTests
         Assert.NotEmpty(denyAllNames);
         Assert.All(denyAllNames, answer => Assert.True(answer.Value, answer.Key));
         Assert.All(unrestrictedNames, answer => Assert.True(answer.Value, answer.Key));
+    }
+
+    [Fact]
+    public void WhenThereCanBeNoSuchMetadata_ThenUnrestrictedPermissionsMayNotWriteIt()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithRegistry();
+        var registered = new FixedPermissionsTestSubject(context).TryGetRegisteredSubject()!;
+
+        // Act
+        var canWriteMetadataOfTheMetadata = FixedPermissions.Unrestricted.CanWriteMetadata(registered, KnownAttributes.Metadata);
+        var canWriteMetadataOfTheSubject = FixedPermissions.Unrestricted.CanWriteMetadata(registered, null);
+
+        // Assert
+        Assert.False(canWriteMetadataOfTheMetadata);
+        Assert.True(canWriteMetadataOfTheSubject);
     }
 
     [Fact]

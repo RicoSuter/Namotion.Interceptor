@@ -868,7 +868,7 @@ public partial class FluentStorageContainer :
     /// Sets metadata of a subject in this storage, or of one of its properties, for agents: see
     /// <see cref="SetMetadataAsync(IInterceptorSubject, string?, JsonElement, CancellationToken)"/>. A subject that a
     /// storage inside this one holds is written by that storage. The caller must be shown the subject, may read the
-    /// property it names, and may write the metadata, see <see cref="MetadataWriteAccess.CanWrite"/>; an order in the
+    /// property it names, and may write the metadata, see <see cref="IUserPermissions.CanWriteMetadata"/>; an order in the
     /// metadata of a folder may name only the children the caller is shown.
     /// </summary>
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>

@@ -58,7 +58,8 @@ public sealed class TestUserPermissions : IUserPermissions
     public bool CanWrite(RegisteredSubjectProperty member) => !CannotWrite.Contains(member) && IsVisible(member.Parent);
 
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-        !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject);
+        !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject) &&
+        MetadataTargets.CanHaveMetadata(subject, propertyName);
 
     public bool CanInvoke(RegisteredSubjectProperty member) =>
         !CannotInvoke.Contains(member) &&

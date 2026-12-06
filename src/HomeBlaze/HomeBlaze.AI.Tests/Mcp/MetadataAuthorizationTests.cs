@@ -156,8 +156,8 @@ public class MetadataAuthorizationTests
         var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(subject.Subject, forOperation: true);
 
         // Act
-        var canWrite = MetadataWriteAccess.CanWrite(permissions, subject, null);
-        var canWriteProperty = MetadataWriteAccess.CanWrite(permissions, subject, PropertyName);
+        var canWrite = permissions.CanWriteMetadata(subject, null);
+        var canWriteProperty = permissions.CanWriteMetadata(subject, PropertyName);
 
         // Assert
         Assert.False(canWrite);

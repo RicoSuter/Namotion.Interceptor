@@ -703,14 +703,9 @@ namespace HomeBlaze.Services.Metadata
     }
     public static class MetadataValues
     {
-        public static bool CanHaveMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public static object GetLock(Namotion.Interceptor.IInterceptorSubject subject) { }
         public static string GetMemberName(string? propertyName) { }
         public static void Set(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>? values) { }
-    }
-    public static class MetadataWriteAccess
-    {
-        public static bool CanWrite(HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
     }
     public sealed class ResolvedMetadataLink : System.IEquatable<HomeBlaze.Services.Metadata.ResolvedMetadataLink>
     {

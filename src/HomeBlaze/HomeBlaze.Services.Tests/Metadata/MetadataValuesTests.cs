@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -108,7 +109,7 @@ public class MetadataValuesTests
         var values = Parse("""{ "navTitle": "Pump" }""");
 
         // Act
-        var canHaveMetadata = MetadataValues.CanHaveMetadata(registration, propertyName);
+        var canHaveMetadata = MetadataTargets.CanHaveMetadata(registration, propertyName);
         var memberBefore = registration.TryGetProperty(memberName);
         MetadataValues.Set(registration, propertyName, values);
         var member = registration.TryGetProperty(MetadataValues.GetMemberName(propertyName));
@@ -120,7 +121,7 @@ public class MetadataValuesTests
         Assert.NotNull(member);
         Assert.True(member.IsMetadata());
         Assert.Same(values, member.GetValue());
-        Assert.True(MetadataValues.CanHaveMetadata(registration, propertyName));
+        Assert.True(MetadataTargets.CanHaveMetadata(registration, propertyName));
     }
 
     [Theory]
@@ -140,7 +141,7 @@ public class MetadataValuesTests
         var propertyCount = registration.Properties.Length;
 
         // Act
-        var canHaveMetadata = MetadataValues.CanHaveMetadata(registration, propertyName);
+        var canHaveMetadata = MetadataTargets.CanHaveMetadata(registration, propertyName);
 
         // Assert
         Assert.False(canHaveMetadata);
@@ -159,13 +160,13 @@ public class MetadataValuesTests
         store.Child = child;
 
         // Act
-        var canSubject = MetadataValues.CanHaveMetadata(staleRegistration, null);
-        var canProperty = MetadataValues.CanHaveMetadata(staleRegistration, nameof(MetadataTestSubject.Name));
+        var canSubject = MetadataTargets.CanHaveMetadata(staleRegistration, null);
+        var canProperty = MetadataTargets.CanHaveMetadata(staleRegistration, nameof(MetadataTestSubject.Name));
 
         // Assert
         Assert.False(canSubject);
         Assert.False(canProperty);
-        Assert.True(MetadataValues.CanHaveMetadata(child.TryGetRegisteredSubject()!, null));
+        Assert.True(MetadataTargets.CanHaveMetadata(child.TryGetRegisteredSubject()!, null));
     }
 
     private sealed class LockRecordingHandler : IPropertyLifecycleHandler
