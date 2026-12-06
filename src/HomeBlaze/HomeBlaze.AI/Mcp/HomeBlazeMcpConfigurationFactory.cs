@@ -64,9 +64,10 @@ internal static class HomeBlazeMcpConfigurationFactory
             .Where(type => !BrowsableExtensions.IsBrowsable(type))
             .ToArray();
 
+        var readConfiguration = CreateReadConfiguration(accessPolicy);
         var configuration = new McpServerConfiguration
         {
-            PathProvider = new StateAttributePathProvider(),
+            PathProvider = readConfiguration.PathProvider,
             PathPrefix = PathPrefix,
             ExcludeTypes = excludeTypes,
             TypeProviders = typeProviders,
@@ -76,7 +77,7 @@ internal static class HomeBlazeMcpConfigurationFactory
                 ["search"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint + " " + HomeBlazeMcpInstructions.PercentFractionsSearchHint,
                 ["set_property"] = HomeBlazeMcpInstructions.ChangeCaution + " " + HomeBlazeMcpInstructions.ConfigurationWriteHint
             },
-            AccessPolicy = accessPolicy,
+            AccessPolicy = readConfiguration.AccessPolicy,
             IsReadOnly = isReadOnly
         };
 
@@ -106,6 +107,17 @@ internal static class HomeBlazeMcpConfigurationFactory
 
         return configuration;
     }
+
+    /// <summary>
+    /// Creates a configuration with the settings of <see cref="Create"/> that decide what the tools read, the path
+    /// provider and <paramref name="accessPolicy"/>, for the read checks of
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>; it offers no tools.
+    /// </summary>
+    public static McpServerConfiguration CreateReadConfiguration(IMcpAccessPolicy accessPolicy) => new()
+    {
+        PathProvider = new StateAttributePathProvider(),
+        AccessPolicy = accessPolicy
+    };
 
     /// <summary>
     /// Resolves the root subject. The root is loaded by a background service, so a request arriving before it

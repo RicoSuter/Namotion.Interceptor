@@ -40,11 +40,9 @@ public class HomeBlazeAgentToolSourceTests
             }
         };
         var accessPolicy = McpAuthorization.GetAccessPolicy(new AuthorizationService(context, () => root), ["nocellar"]);
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            HomeBlazeMcpConfigurationFactoryTests.CreateServices(), () => root, isReadOnly: true, accessPolicy);
 
         // Act
-        var canRead = HomeBlazeAgentToolSource.CreateReadCheck(configuration, root);
+        var canRead = HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, root);
 
         // Assert
         Assert.False(canRead(cellar.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestThing.Temperature))!));

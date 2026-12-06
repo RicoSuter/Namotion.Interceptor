@@ -3,9 +3,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Registry.Paths;
 
 namespace HomeBlaze.AI.Agents;
 
@@ -28,23 +26,15 @@ internal sealed class HomeBlazeAgentToolSource : IAgentToolSource
         return new McpToolFactory(rootSubjectProvider, configuration).CreateTools();
     }
 
-    public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy)
-    {
-        var root = HomeBlazeMcpConfigurationFactory.GetLoadedRoot(_serviceProvider);
-        return CreateReadCheck(HomeBlazeMcpConfigurationFactory.Create(_serviceProvider, () => root, isReadOnly: true, accessPolicy), root);
-    }
+    public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+        CreateReadCheck(accessPolicy, HomeBlazeMcpConfigurationFactory.GetLoadedRoot(_serviceProvider));
 
     /// <summary>
-    /// Creates the check of <see cref="IAgentToolSource.CreateReadCheck"/> for tools with <paramref name="configuration"/>
-    /// over <paramref name="root"/>.
+    /// Creates the check of <see cref="IAgentToolSource.CreateReadCheck"/> for the tools over <paramref name="root"/>.
     /// </summary>
-    internal static Func<RegisteredSubjectProperty, bool> CreateReadCheck(McpServerConfiguration configuration, IInterceptorSubject root)
+    internal static Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy, IInterceptorSubject root)
     {
-        var registeredRoot = root.TryGetRegisteredSubject();
-        return property =>
-            registeredRoot is not null &&
-            property.TryGetPath(configuration.PathProvider, root) is { } path &&
-            configuration.TryGetReadableProperty(registeredRoot, path) is { Index: null } resolved &&
-            ReferenceEquals(resolved.Property, property);
+        var configuration = HomeBlazeMcpConfigurationFactory.CreateReadConfiguration(accessPolicy);
+        return property => McpPageReadAccess.IsReadableByPath(configuration, root, property);
     }
 }

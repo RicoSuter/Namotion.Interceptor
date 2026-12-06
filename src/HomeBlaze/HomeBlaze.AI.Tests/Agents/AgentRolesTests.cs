@@ -894,8 +894,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         }
 
         public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
-            HomeBlazeAgentToolSource.CreateReadCheck(
-                HomeBlazeMcpConfigurationFactory.Create(serviceProvider, root, isReadOnly: true, accessPolicy), root());
+            HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, root());
     }
 
     private sealed class AsyncDisposable(Func<ValueTask> dispose) : IAsyncDisposable
