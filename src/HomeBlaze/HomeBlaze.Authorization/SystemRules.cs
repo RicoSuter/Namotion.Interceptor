@@ -49,7 +49,7 @@ public static class SystemRules
     /// <summary>
     /// Gets the deny rules compiled into every policy of <paramref name="kind"/>, whatever the roles allow. Every kind:
     /// secrets are never read nor their history, configuration is never written and administration operations never
-    /// executed. Agents and MCP clients additionally never write secrets, execute operations that require confirmation
+    /// executed. Agents, automations and MCP clients additionally never write secrets, execute operations that require confirmation
     /// or a user interface, administer, or touch agents (see <see cref="IAgentPrincipal"/>), the authorization, roles
     /// and users. People never write or execute on the authorization and roles and never touch users through these
     /// actions; visitors who are not signed in also never administer.
