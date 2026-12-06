@@ -50,6 +50,22 @@ public class SelectorValidationTests
     }
 
     [Theory]
+    [InlineData("ILight")]
+    [InlineData("Light")]
+    [InlineData("Outer+Nested")]
+    public void WhenATypeIsNotAFullName_ThenTheRoleFailsToCompileNamingIt(string typeName)
+    {
+        // Arrange
+        var role = Role("Reader", deny: [Rule([PermissionAction.Read], types: [typeName])]);
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
+        Assert.Equal(
+            $"A rule of role 'Reader' has the type '{typeName}', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.",
+            exception.Message);
+    }
+
+    [Theory]
     [InlineData("include", "Role 'Agent {1}' includes ' Base', which has leading or trailing whitespace or an invisible character.")]
     [InlineData("path", "A rule of role 'Agent {1}' has the path ' Base' with leading or trailing whitespace or an invisible character.")]
     public void WhenTheOwnerOfAnInvalidNameHasBracesInItsName_ThenTheMessageNamesItAsWritten(string place, string expectedMessage)

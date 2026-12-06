@@ -98,7 +98,7 @@ public class AuthorizationPolicyTests
         // Arrange
         var home = Create();
         var reader = Role("Reader", allow: [Rule(Read, tags: ["state"])]);
-        var writer = Role("Writer", allow: [Rule(Write, types: ["ILight"])]);
+        var writer = Role("Writer", allow: [Rule(Write, types: [typeof(ILight).FullName!])]);
         var policy = Compile([reader, writer], ["Reader", "Writer"], systemDeny: []);
         var brightness = Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.Brightness));
 
@@ -129,8 +129,6 @@ public class AuthorizationPolicyTests
     }
 
     [Theory]
-    [InlineData("ILight")]
-    [InlineData("Light")]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.ILight")]
     [InlineData("Namotion.Interceptor.Authorization.Tests.Models.Light")]
     public void WhenTypeIsNamed_ThenSubjectsAssignableToItMatch(string typeName)

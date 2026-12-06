@@ -13,7 +13,7 @@ public class PermissionRuleJsonTests
         var rule = new PermissionRule
         {
             Paths = ["Home/Kitchen", "Line/Machines[*]"],
-            Types = ["ILight"],
+            Types = ["Devices.ILight"],
             Tags = ["state"],
             Actions = [PermissionAction.Read, new PermissionAction("execute")]
         };
@@ -24,7 +24,7 @@ public class PermissionRuleJsonTests
 
         // Assert
         Assert.Equal(
-            """{"paths":["Home/Kitchen","Line/Machines[*]"],"types":["ILight"],"tags":["state"],"actions":["read","execute"]}""",
+            """{"paths":["Home/Kitchen","Line/Machines[*]"],"types":["Devices.ILight"],"tags":["state"],"actions":["read","execute"]}""",
             json);
         Assert.Equal(rule, roundTrip);
     }
@@ -80,7 +80,7 @@ public class PermissionRuleJsonTests
     public void WhenPropertyNamesDifferInCase_ThenTheyAreRead()
     {
         // Arrange
-        const string json = """{ "PATHS": ["Home"], "Types": ["ILight"], "tAgS": ["state"], "Actions": ["write"] }""";
+        const string json = """{ "PATHS": ["Home"], "Types": ["Devices.ILight"], "tAgS": ["state"], "Actions": ["write"] }""";
 
         // Act
         var rule = JsonSerializer.Deserialize<PermissionRule>(json);
@@ -89,7 +89,7 @@ public class PermissionRuleJsonTests
         Assert.Equal(new PermissionRule
         {
             Paths = ["Home"],
-            Types = ["ILight"],
+            Types = ["Devices.ILight"],
             Tags = ["state"],
             Actions = [PermissionAction.Write]
         }, rule);
@@ -174,7 +174,7 @@ public class PermissionRuleJsonTests
             Rules =
             [
                 new PermissionRule { Tags = ["state"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["Home/Bedroom"], Types = ["ILight"], Actions = [PermissionAction.Write] }
+                new PermissionRule { Paths = ["Home/Bedroom"], Types = ["Devices.ILight"], Actions = [PermissionAction.Write] }
             ],
             Comment = "not persisted"
         };
@@ -185,7 +185,7 @@ public class PermissionRuleJsonTests
 
         // Assert
         Assert.Equal(
-            """{"Rules":[{"tags":["state"],"actions":["read"]},{"paths":["Home/Bedroom"],"types":["ILight"],"actions":["write"]}]}""",
+            """{"Rules":[{"tags":["state"],"actions":["read"]},{"paths":["Home/Bedroom"],"types":["Devices.ILight"],"actions":["write"]}]}""",
             json);
         Assert.Equal(holder.Rules.AsEnumerable(), roundTrip.Rules.AsEnumerable());
     }

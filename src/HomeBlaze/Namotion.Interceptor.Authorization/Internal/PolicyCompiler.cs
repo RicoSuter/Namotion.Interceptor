@@ -115,7 +115,7 @@ internal static class PolicyCompiler
             SegmentGlobs = segmentGlobs,
             Paths = paths,
             MemberGlobs = GetMemberGlobs(paths),
-            Types = Normalize(rule.Types, roleName, "type"),
+            Types = GetFullTypeNames(rule.Types, roleName),
             Tags = Normalize(rule.Tags, roleName, "tag")
         };
 
@@ -182,6 +182,23 @@ internal static class PolicyCompiler
         }
 
         return memberGlobs;
+    }
+
+    // Only full names are matched, so a name without its namespace would silently match nothing and a deny naming it
+    // would not apply; it fails the rule instead.
+    private static string[]? GetFullTypeNames(ImmutableArray<string> types, string? roleName)
+    {
+        var typeNames = Normalize(types, roleName, "type");
+        foreach (var typeName in typeNames ?? [])
+        {
+            if (!typeName.Contains('.'))
+            {
+                throw new AuthorizationException(
+                    $"A rule of {DescribeOwner(roleName)} has the type '{typeName}', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.");
+            }
+        }
+
+        return typeNames;
     }
 
     private static string[]? Normalize(ImmutableArray<string> values, string? roleName, string kind)

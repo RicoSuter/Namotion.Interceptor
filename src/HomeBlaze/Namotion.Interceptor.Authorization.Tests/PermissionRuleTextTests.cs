@@ -24,7 +24,7 @@ public class PermissionRuleTextTests
         var rule = new PermissionRule
         {
             Paths = ["Devices/**", "Kitchen/*"],
-            Types = ["ILight"],
+            Types = ["Devices.ILight"],
             Tags = ["query"],
             Actions = [PermissionAction.Read]
         };
@@ -33,6 +33,6 @@ public class PermissionRuleTextTests
         var text = rule.ToString();
 
         // Assert
-        Assert.Equal("read · paths: Devices/**, Kitchen/* · types: ILight · tags: query", text);
+        Assert.Equal("read · paths: Devices/**, Kitchen/* · types: Devices.ILight · tags: query", text);
     }
 }

@@ -58,7 +58,7 @@ public class AuthorizationBenchmark
         {
             new() { Tags = ["state"], Actions = [PermissionAction.Read] },
             new() { Tags = ["subjects"], Actions = [PermissionAction.Read] },
-            new() { Types = ["ILamp"], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
+            new() { Types = [typeof(ILamp).FullName!], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
         };
         var deny = new List<PermissionRule>();
         for (var i = 0; i < 10; i++)
