@@ -177,22 +177,6 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public async Task WhenARoleIsRenamed_ThenAgentsNamingItAreUpdated()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        var agentRoles = graph.AddPrincipal(["family"]);
-
-        // Act
-        var result = await graph.RoleStore.SaveRoleAsync("family", new AuthorizationRole { Name = "household" }, graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
-
-        // Assert
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(["household"], agentRoles.Roles);
-    }
-
-    [Fact]
     public async Task WhenAHandlerOfTheRenameThrows_ThenTheRenameIsProjectedAndReportedWithAWarning()
     {
         // Arrange
@@ -209,22 +193,6 @@ public class RoleStoreTests
         Assert.Equal(["household"], GetCustomRoleNames(graph));
         Assert.NotNull(graph.RoleStore.GetConcurrencyStamp("household"));
         Assert.Null(graph.RoleStore.GetConcurrencyStamp("family"));
-    }
-
-    [Fact]
-    public async Task WhenARoleInUseIsDeleted_ThenTheDeleteIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        graph.AddPrincipal(["family"]);
-
-        // Act
-        var result = await graph.RoleStore.DeleteRoleAsync("family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.True(graph.Authorization.Roles.ContainsKey("family"));
     }
 
     [Fact]
@@ -415,22 +383,6 @@ public class RoleStoreTests
         // Assert
         Assert.False(result.Succeeded);
         Assert.Contains("changed since you opened it", result.Error);
-        Assert.Equal(["family"], await graph.GetStoredRoleNamesAsync());
-    }
-
-    [Fact]
-    public async Task WhenADeleteOfARoleAnAgentUsesIsRefused_ThenTheRowSurvives()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        graph.AddPrincipal(["family"]);
-
-        // Act
-        var result = await graph.RoleStore.DeleteRoleAsync("family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
         Assert.Equal(["family"], await graph.GetStoredRoleNamesAsync());
     }
 

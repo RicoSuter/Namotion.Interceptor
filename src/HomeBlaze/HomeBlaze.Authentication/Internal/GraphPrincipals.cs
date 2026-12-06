@@ -13,14 +13,11 @@ internal static class GraphPrincipals
         principal is ITitleProvider { Title: { } title } ? title : principal.GetType().Name;
 
     /// <summary>
-    /// Renames a role in the roles of each principal, then writes and applies the configuration that holds it, as an edit
-    /// dialog persists a subject, also when another failed. A principal holds the new name even when its configuration is
-    /// not written.
+    /// Renames <paramref name="oldName"/> to <paramref name="newName"/> in the roles of each of <paramref name="principals"/>,
+    /// then writes and applies the configuration that holds it through <paramref name="rootManager"/> (none when null), as
+    /// an edit dialog persists a subject, also when another failed. A principal holds the new name even when its
+    /// configuration is not written.
     /// </summary>
-    /// <param name="principals">The principals that name the role.</param>
-    /// <param name="oldName">The name the principals hold.</param>
-    /// <param name="newName">The name they hold afterwards.</param>
-    /// <param name="rootManager">Writes the configurations; null writes none.</param>
     /// <returns>A line per principal whose configuration was not written, naming it; null when every one was written.</returns>
     public static async Task<List<string>?> RenameRoleAsync(
         IEnumerable<IPrincipal> principals, string oldName, string newName, RootManager? rootManager)

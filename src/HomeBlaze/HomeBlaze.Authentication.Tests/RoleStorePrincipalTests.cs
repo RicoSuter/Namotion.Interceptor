@@ -44,6 +44,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         Assert.Equal([BuiltInRoles.OperatorName], other.Roles);
         Assert.Equal([family], _folder.Written);
         Assert.Empty(_graph.AuthorizationService.GetPrincipalsNaming("family"));
+        Assert.Empty(_graph.AuthorizationService.GetPrincipalsNaming("HOUSEHOLD"));
         Assert.Equal<IPrincipal>([family], _graph.AuthorizationService.GetPrincipalsNaming("household"));
     }
 

@@ -459,7 +459,8 @@ public sealed class RoleStore : IRoleStore
         var errors = await GraphPrincipals.RenameRoleAsync(_authorizationService.GetPrincipalsNaming(oldName), oldName, newName, _rootManager);
         return errors is null
             ? null
-            : $"The role was renamed to '{newName}' and the principals use the new name, but it could not be saved everywhere: {string.Join(" ", errors)} Their saved configuration may still name '{oldName}', which applies after a restart.";
+            : $"The role was renamed to '{newName}' and the principals use the new name, but it could not be saved everywhere: " +
+              $"{string.Join(" ", errors)} Their saved configuration may still name '{oldName}', which applies after a restart.";
     }
 
     // The caller holds _gate. Projected before the stamps are published: an editor that reads a new stamp then finds the
