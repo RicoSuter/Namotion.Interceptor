@@ -242,7 +242,7 @@ public sealed class AuthorizationService : IDisposable
 
             // Built from the version read before the graph, so a change while building leaves it stale.
             snapshot = BuildSnapshot(version, root);
-            Volatile.Write(ref _snapshot, snapshot);
+            Interlocked.Exchange(ref _snapshot, snapshot);
             if (snapshot.Version == version)
             {
                 if (_builtVersion != 0 && (_builtVersion != version || !ReferenceEquals(_builtRoot, root)))

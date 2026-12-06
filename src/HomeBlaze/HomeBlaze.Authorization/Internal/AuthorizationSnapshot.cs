@@ -63,7 +63,7 @@ internal sealed class AuthorizationSnapshot
     /// <summary>The status of each <see cref="Authorization"/> subject.</summary>
     public ImmutableArray<(Authorization Authorization, string? Status)> AuthorizationStatuses { get; private set; } = [];
 
-    /// <summary>The status and warning of each <see cref="Role"/> subject, with its name.</summary>
+    /// <summary>The status and warning of each <see cref="Role"/> subject.</summary>
     public ImmutableArray<(Role Role, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
 
     /// <summary>
