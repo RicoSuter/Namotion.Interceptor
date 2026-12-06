@@ -46,15 +46,15 @@ namespace HomeBlaze.Automation.Blazor
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
     }
     [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Page, typeof(HomeBlaze.Automation.Automation))]
-    public class AutomationPage : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent, System.IDisposable
+    public class AutomationPage : HomeBlaze.Components.Abstractions.PermissionsComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
     {
         public AutomationPage() { }
         [Microsoft.AspNetCore.Components.Parameter]
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-        public void Dispose() { }
+        protected override void Dispose(bool disposing) { }
         protected override void OnAfterRender(bool firstRender) { }
-        protected override void OnInitialized() { }
+        protected override void OnPermissionsChanged() { }
     }
     public class AutomationRunsTab : Microsoft.AspNetCore.Components.ComponentBase
     {

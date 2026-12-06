@@ -1,6 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Page, typeof(Automation))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
-@implements IDisposable
 @using global::HomeBlaze.Components.Dialogs
 @using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Components.Metadata
@@ -12,7 +12,6 @@
 @inject SubjectPathResolver PathResolver
 @inject TimeProvider TimeProvider
 @inject IServiceProvider ServiceProvider
-@inject IUserPermissions Permissions
 
 @if (Subject is Automation automation)
 {
@@ -104,14 +103,9 @@
 
     [Parameter] public IInterceptorSubject? Subject { get; set; }
 
-    protected override void OnInitialized()
-    {
-        Permissions.Changed += OnPermissionsChanged;
-    }
-
     // The runs are filtered by the permissions they were loaded with, so a change of the permissions drops them and the
     // next render loads them again.
-    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
     {
         DropRuns();
         StateHasChanged();
@@ -262,10 +256,14 @@
     private string GetCurrentDetail(Automation automation) =>
         automation.StateEnteredAt is { } since ? $"Current, since {AutomationTime.Format(TimeZone, since, TimeProvider.GetUtcNow())}" : "Current";
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        Permissions.Changed -= OnPermissionsChanged;
-        _disposal.Cancel();
-        _disposal.Dispose();
+        if (disposing)
+        {
+            _disposal.Cancel();
+            _disposal.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }

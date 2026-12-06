@@ -1,6 +1,7 @@
 using System.Reflection;
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Controls;
@@ -80,6 +81,19 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal(0, _permissions.ChangedSubscriberCount);
     }
 
+    [Fact]
+    public void WhenAComponentOverridesTheReactionToChangedPermissions_ThenItRunsOnTheRenderThread()
+    {
+        // Arrange
+        var component = Render<ReactingComponent>();
+
+        // Act
+        _permissions.RaiseChanged();
+
+        // Assert
+        component.WaitForAssertion(() => Assert.Equal(1, component.Instance.ReactionCount));
+    }
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
@@ -118,6 +132,13 @@ public sealed class PermissionsComponentTests : BunitContext, IAsyncLifetime
         }
 
         return types;
+    }
+
+    private sealed class ReactingComponent : PermissionsComponentBase
+    {
+        public int ReactionCount { get; private set; }
+
+        protected override void OnPermissionsChanged() => _ = InvokeAsync(() => ReactionCount++);
     }
 
     private sealed class UnmeasuredDiagram : CanvasDiagram

@@ -17,6 +17,7 @@
 @using HomeBlaze.Storage.Metadata
 @using Microsoft.Extensions.Logging
 
+@inherits PermissionsComponentBase
 @implements IAsyncDisposable
 
 @inject IDialogService DialogService
@@ -27,7 +28,6 @@
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
 @inject ILogger<SubjectPropertyPanel> Logger
-@inject IUserPermissions Permissions
 
 @if (Subject != null)
 {
@@ -559,16 +559,9 @@
     // The store of the shown subject, set at the start of each render, before the header and the rows read it.
     private IMetadataStore? _metadataStore;
 
-    protected override void OnInitialized()
-    {
-        Permissions.Changed += OnPermissionsChanged;
-    }
-
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
-
     public async ValueTask DisposeAsync()
     {
-        Permissions.Changed -= OnPermissionsChanged;
+        Dispose();
         _isDisposed = true;
         _lifetime.Cancel();
         _lifetime.Dispose();

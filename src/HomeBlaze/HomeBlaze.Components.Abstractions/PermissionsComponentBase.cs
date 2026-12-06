@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Components;
 namespace HomeBlaze.Components.Abstractions;
 
 /// <summary>
-/// A component outside a widget host that renders again when <see cref="IUserPermissions.Changed"/> is raised. A widget
-/// hosted by <c>SubjectComponent</c> does not need it, as the host renders it again. Properties of subjects are read through
-/// the read methods of <see cref="UserPermissionsReadExtensions"/>. A component that overrides <see cref="OnInitialized"/>
-/// or <see cref="Dispose(bool)"/> calls the base.
+/// A component outside a widget host that reacts to <see cref="IUserPermissions.Changed"/> with
+/// <see cref="OnPermissionsChanged"/>, which renders it again by default. A widget hosted by <c>SubjectComponent</c> does
+/// not need it, as the host renders it again. Properties of subjects are read through the read methods of
+/// <see cref="UserPermissionsReadExtensions"/>. A component that overrides <see cref="OnInitialized"/> or
+/// <see cref="Dispose(bool)"/> calls the base.
 /// </summary>
 public abstract class PermissionsComponentBase : ComponentBase, IDisposable
 {
@@ -20,7 +21,8 @@ public abstract class PermissionsComponentBase : ComponentBase, IDisposable
         Permissions.Changed += OnPermissionsChanged;
     }
 
-    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    /// <summary>Called on any thread when the permissions changed. By default the component renders again on its render thread.</summary>
+    protected virtual void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
@@ -28,7 +30,7 @@ public abstract class PermissionsComponentBase : ComponentBase, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Stops rendering again on <see cref="IUserPermissions.Changed"/>. A component that overrides it calls the base.</summary>
+    /// <summary>Stops reacting to <see cref="IUserPermissions.Changed"/>. A component that overrides it calls the base.</summary>
     /// <param name="disposing">True when called from <see cref="Dispose()"/>.</param>
     protected virtual void Dispose(bool disposing)
     {
