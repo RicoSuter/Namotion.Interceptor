@@ -9,8 +9,8 @@ namespace HomeBlaze.Authorization.Abstractions
         public bool IsAllowed { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> MissingRoles { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules { get; init; }
-        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refused { get; }
         public string? GetRefusal(string missingRolesText, string missingRolesWithDenyRulesText) { }
+        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refuse(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
     }
     public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {

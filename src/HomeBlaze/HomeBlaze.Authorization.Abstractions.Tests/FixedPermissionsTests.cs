@@ -44,6 +44,17 @@ public class FixedPermissionsTests
         Assert.All(unrestrictedNames, answer => Assert.True(answer.Value, answer.Key));
     }
 
+    [Fact]
+    public void WhenDenyAllIsAskedToActThroughRoles_ThenItIsRefusedNamingEachRole()
+    {
+        // Act
+        var result = FixedPermissions.DenyAll.GetActThrough(["x"]);
+
+        // Assert
+        Assert.False(result.IsAllowed);
+        Assert.Equal(["x"], result.MissingRoles);
+    }
+
     // Calls every method of IUserPermissions with a registered member, its subject, the name of a property or a set of roles; a method that takes
     // anything else, or answers with anything but a decision or an act-through result, fails the test, so that a new
     // question is answered here as well. GetValue gives a value, not a decision, and is asked only for a member CanRead

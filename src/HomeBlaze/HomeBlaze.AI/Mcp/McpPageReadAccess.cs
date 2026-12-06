@@ -154,7 +154,7 @@ internal sealed class McpPageReadAccess
         public bool IsVisible(RegisteredSubject subject) =>
             GetCached(_isVisible, subject, static (access, visibleSubject, root) => access.IsVisible(visibleSubject, root));
 
-        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => new(false, [.. roles], []);
+        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
 
         private bool GetCached<TKey>(
             Dictionary<TKey, bool> cache, TKey key, Func<McpPageReadAccess, TKey, IInterceptorSubject, bool> decide)

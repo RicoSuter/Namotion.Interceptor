@@ -36,4 +36,14 @@ public class ActThroughResultTests
         // Assert
         Assert.Null(refusal);
     }
+
+    [Fact]
+    public void WhenAnAllowedResultNamesMissingRoles_ThenThereIsNoRefusal()
+    {
+        // Act
+        var refusal = new ActThroughResult(true, ["operator"], []).GetRefusal("a", "b");
+
+        // Assert
+        Assert.Null(refusal);
+    }
 }

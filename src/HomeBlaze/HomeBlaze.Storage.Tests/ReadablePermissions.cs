@@ -31,5 +31,5 @@ internal sealed class ReadablePermissions(
 
     public bool IsVisible(RegisteredSubject subject) => isVisible?.Invoke(subject) ?? true;
 
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refused;
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
 }

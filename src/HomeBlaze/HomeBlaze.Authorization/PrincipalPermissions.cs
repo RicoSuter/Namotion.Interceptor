@@ -83,18 +83,14 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// </summary>
     public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, member.GetValue(), this);
 
-    /// <summary>
-    /// Whether the principal may act through a principal holding <paramref name="roles"/>: it holds all of them, or is a
-    /// full administrator, and they hold each of its roles with deny rules, see <see cref="RoleDelegation"/>; for an empty
-    /// set, whether it is a full administrator.
-    /// </summary>
+    /// <inheritdoc />
     public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
     {
         ArgumentNullException.ThrowIfNull(roles);
 
         if (roles.Count == 0)
         {
-            return IsFullAdministrator ? new ActThroughResult(true, [], []) : ActThroughResult.Refused;
+            return IsFullAdministrator ? new ActThroughResult(true, [], []) : ActThroughResult.Refuse([]);
         }
 
         // Only a principal with roles with deny rules needs the closure of the others, which is worth remembering; only

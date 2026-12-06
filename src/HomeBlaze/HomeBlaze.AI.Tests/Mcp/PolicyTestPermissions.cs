@@ -48,5 +48,5 @@ internal sealed class PolicyTestPermissions(AuthorizationPolicy policy) : IUserP
 
     public bool IsVisible(RegisteredSubject subject) => policy.IsVisible(subject);
 
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refused;
+    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
 }
