@@ -83,6 +83,25 @@ public static class ChildOrdering
     }
 
     /// <summary>
+    /// Gets <paramref name="currentOrder"/> with the slots of <paramref name="listedNames"/> filled with them in their
+    /// order, and every other name in its slot.
+    /// </summary>
+    /// <param name="currentOrder">The names in their current order.</param>
+    /// <param name="listedNames">Names of <paramref name="currentOrder"/>, each once, in their new order.</param>
+    public static string[] KeepHiddenPositions(IReadOnlyList<string> currentOrder, IReadOnlyList<string> listedNames)
+    {
+        var listed = new HashSet<string>(listedNames, StringComparer.Ordinal);
+        var order = new string[currentOrder.Count];
+        var next = 0;
+        for (var position = 0; position < currentOrder.Count; position++)
+        {
+            order[position] = listed.Contains(currentOrder[position]) ? listedNames[next++] : currentOrder[position];
+        }
+
+        return order;
+    }
+
+    /// <summary>
     /// Gets the names of the children of a container that <paramref name="isListed"/> allows, the keys of its
     /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property.
     /// </summary>

@@ -41,8 +41,9 @@ internal static class StorageMetadataMethods
         "Gets the names of the children of this folder or storage that the caller may see, in the order in which they are shown in navigation and in the browser.";
 
     public const string SetOrderDescription =
-        "Sets the order in which the children of this folder or storage are shown: the given names first, in the given order, then the other children in the " +
-        "order in which they are shown now. Each name must be a name that GetOrder returns, given once.";
+        "Sets the order in which the children of this folder or storage are shown: the named children come first, in the given order, then the other " +
+        "children you can see, in the order in which they are shown now; children you cannot see keep their places. Each name must be a name that GetOrder " +
+        "returns, given once.";
 
     /// <summary>
     /// Gets the first <see cref="MaxSearchMetadataMatches"/> subjects and properties at or below <paramref name="start"/>

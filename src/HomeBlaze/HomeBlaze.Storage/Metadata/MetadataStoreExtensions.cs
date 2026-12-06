@@ -29,7 +29,8 @@ public static class MetadataStoreExtensions
 
     /// <summary>
     /// <see cref="SetOrderAsync(IInterceptorSubject, IReadOnlyList{string}, CancellationToken)"/>, with names that must be
-    /// children that <paramref name="permissions"/> show, or any children without permissions.
+    /// children that <paramref name="permissions"/> show, or any children without permissions. The children they do not
+    /// show keep their places.
     /// </summary>
     internal static Task WriteOrderAsync(IInterceptorSubject folder, IReadOnlyList<string> names, IUserPermissions? permissions, CancellationToken cancellationToken)
     {

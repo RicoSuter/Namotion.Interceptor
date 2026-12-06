@@ -85,12 +85,13 @@ internal sealed class StorageMetadataStore
         {
             // Checked on the worker, so that the names are checked against the children they are written for. The writer
             // refuses an order of a subject that is no folder.
-            if (folder is IMetadataContainer && StorageOrder.GetNamesError(names, StorageOrder.GetChildren(folder, permissions)) is { } error)
+            string[] visibleNames = [.. StorageOrder.GetChildren(folder, permissions)];
+            if (folder is IMetadataContainer && StorageOrder.GetNamesError(names, visibleNames) is { } error)
             {
                 throw new StorageRefusedException(error);
             }
 
-            return StorageOrder.Create(folder, names);
+            return StorageOrder.Create(folder, names, visibleNames);
         }, null, cancellationToken);
 
     // The values are made on the worker, so that values that depend on the tree are those of the tree they are written for.

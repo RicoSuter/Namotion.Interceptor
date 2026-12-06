@@ -1453,7 +1453,8 @@
 
         names.RemoveAt(index);
         names.Insert(targetIndex, name);
-        var order = KeepHiddenPositions(currentOrder, names);
+        // The whole order, so that a child the list does not show, such as one the viewer may not see, keeps its place.
+        var order = ChildOrdering.KeepHiddenPositions(currentOrder, names);
 
         if (!Permissions.CanReorder(container))
         {
@@ -1487,21 +1488,6 @@
         {
             _isMovingChild = false;
         }
-    }
-
-    // The whole order, so that a child the list does not show, such as one the viewer may not see, keeps its place: the
-    // listed children take the places that listed children had, in their new order.
-    private static string[] KeepHiddenPositions(string[] currentOrder, List<string> listedNames)
-    {
-        var listed = listedNames.ToHashSet(StringComparer.Ordinal);
-        var order = new string[currentOrder.Length];
-        var next = 0;
-        for (var position = 0; position < currentOrder.Length; position++)
-        {
-            order[position] = listed.Contains(currentOrder[position]) ? listedNames[next++] : currentOrder[position];
-        }
-
-        return order;
     }
 
     // A fixed text, as the message of the storage can name every child of the folder, also those the viewer may not see.

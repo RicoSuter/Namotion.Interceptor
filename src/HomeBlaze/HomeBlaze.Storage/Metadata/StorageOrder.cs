@@ -15,27 +15,24 @@ namespace HomeBlaze.Storage.Metadata;
 internal static class StorageOrder
 {
     /// <summary>
-    /// Creates metadata whose order holds the given names first, then the other children in the order in which they are shown.
+    /// Creates metadata whose order fills the slots of <paramref name="visibleNames"/> with the given names first, then
+    /// the other visible children in the order in which they are shown, and keeps every other child in its slot.
     /// </summary>
-    public static JsonElement Create(IInterceptorSubject folder, string[] names)
+    /// <param name="folder">The folder.</param>
+    /// <param name="names">Names of <paramref name="visibleNames"/>, each once.</param>
+    /// <param name="visibleNames">The names of the children the caller may see, in the order in which they are shown.</param>
+    public static JsonElement Create(IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> visibleNames)
     {
-        var listedNames = new HashSet<string>(names, StringComparer.Ordinal);
+        var namedNames = new HashSet<string>(names, StringComparer.Ordinal);
+        string[] listedNames = [.. names, .. visibleNames.Where(name => !namedNames.Contains(name))];
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
             writer.WriteStartArray(MetadataKeys.Order);
-            foreach (var name in names)
+            foreach (var name in ChildOrdering.KeepHiddenPositions(ChildOrdering.GetShownNames(folder), listedNames))
             {
                 writer.WriteStringValue(name);
-            }
-
-            foreach (var name in ChildOrdering.GetShownNames(folder))
-            {
-                if (!listedNames.Contains(name))
-                {
-                    writer.WriteStringValue(name);
-                }
             }
 
             writer.WriteEndArray();
