@@ -1,5 +1,4 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -155,14 +154,14 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAPrincipal()
     {
         // Arrange
-        var agent = new LlmAgent(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
+        var principal = new TestPrincipal(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, principal.Subject);
 
         // Act & Assert
-        AssertDeniesEveryAction(policy, agent);
+        AssertDeniesEveryAction(policy, principal);
     }
 
     [Fact]

@@ -9,13 +9,9 @@ namespace HomeBlaze.Authorization;
 public static class SystemRules
 {
     /// <summary>
-    /// The full name of the agent type, named here because this project does not reference it.
-    /// </summary>
-    public const string LlmAgentTypeName = "HomeBlaze.AI.Agents.LlmAgent";
-
-    /// <summary>
     /// Denies reading, writing and the history of secrets, writing configuration, executing operations that require
-    /// confirmation or a user interface, and every action on agents and on the authorization and its roles.
+    /// confirmation or a user interface, and every action on principals (see <see cref="IPrincipal"/>), and on the
+    /// authorization and its roles.
     /// </summary>
     public static ImmutableArray<PermissionRule> Rules { get; } =
     [
@@ -23,7 +19,7 @@ public static class SystemRules
         new PermissionRule { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] },
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
-        new PermissionRule { Types = [LlmAgentTypeName], Actions = AuthorizationActions.All },
+        new PermissionRule { Types = [typeof(IPrincipal).FullName!], Actions = AuthorizationActions.All },
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!], Actions = AuthorizationActions.All }
     ];
 }
