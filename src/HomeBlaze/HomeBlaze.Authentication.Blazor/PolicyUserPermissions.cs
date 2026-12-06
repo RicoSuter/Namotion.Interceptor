@@ -23,7 +23,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     private readonly Lock _computeLock = new();
 
     // Replaced as a whole under _computeLock, so that a computation from older inputs never overwrites a newer one.
-    private volatile IUserPermissions _decisions = FixedPermissions.DenyAll;
+    private volatile IUserPermissions _permissions = FixedPermissions.DenyAll;
 
     public PolicyUserPermissions(AuthorizationService authorizationService, CurrentUser currentUser, ILogger<PolicyUserPermissions> logger)
     {
@@ -45,35 +45,35 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public event Action? Changed;
 
     /// <inheritdoc />
-    public bool CanRead(RegisteredSubjectProperty member) => _decisions.CanRead(member);
+    public bool CanRead(RegisteredSubjectProperty member) => _permissions.CanRead(member);
 
     /// <inheritdoc />
-    public object? GetValue(RegisteredSubjectProperty member) => _decisions.GetValue(member);
+    public object? GetValue(RegisteredSubjectProperty member) => _permissions.GetValue(member);
 
     /// <inheritdoc />
-    public bool CanWrite(RegisteredSubjectProperty member) => _decisions.CanWrite(member);
+    public bool CanWrite(RegisteredSubjectProperty member) => _permissions.CanWrite(member);
 
     /// <inheritdoc />
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => _decisions.CanWriteMetadata(subject, propertyName);
+    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => _permissions.CanWriteMetadata(subject, propertyName);
 
     /// <inheritdoc />
-    public bool CanInvoke(RegisteredSubjectProperty member) => _decisions.CanInvoke(member);
+    public bool CanInvoke(RegisteredSubjectProperty member) => _permissions.CanInvoke(member);
 
     /// <inheritdoc />
-    public bool CanAdminister(RegisteredSubjectProperty member) => _decisions.CanAdminister(member);
+    public bool CanAdminister(RegisteredSubjectProperty member) => _permissions.CanAdminister(member);
 
     /// <inheritdoc />
-    public bool CanReadHistory(RegisteredSubjectProperty member) => _decisions.CanReadHistory(member);
+    public bool CanReadHistory(RegisteredSubjectProperty member) => _permissions.CanReadHistory(member);
 
     /// <inheritdoc />
-    public bool IsVisible(RegisteredSubject subject) => _decisions.IsVisible(subject);
+    public bool IsVisible(RegisteredSubject subject) => _permissions.IsVisible(subject);
 
     /// <inheritdoc />
     public bool HoldsAllRoles(IReadOnlyCollection<string> roles)
     {
         ArgumentNullException.ThrowIfNull(roles);
 
-        return _decisions.HoldsAllRoles(roles);
+        return _permissions.HoldsAllRoles(roles);
     }
 
     /// <inheritdoc />
@@ -81,7 +81,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     {
         ArgumentNullException.ThrowIfNull(roles);
 
-        return _decisions.CanActThrough(roles);
+        return _permissions.CanActThrough(roles);
     }
 
     /// <inheritdoc />
@@ -89,7 +89,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     {
         ArgumentNullException.ThrowIfNull(roles);
 
-        return _decisions.GetRolesWithDenyRulesMissingFrom(roles);
+        return _permissions.GetRolesWithDenyRulesMissingFrom(roles);
     }
 
     public void Dispose()
@@ -111,12 +111,12 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
         {
             try
             {
-                _decisions = PersonPermissions.Create(_authorizationService, _currentUser.GetPolicyInputs());
+                _permissions = PersonPermissions.Create(_authorizationService, _currentUser.GetPolicyInputs());
             }
             catch (Exception exception)
             {
                 LogComputeFailed(_logger, exception);
-                _decisions = FixedPermissions.DenyAll;
+                _permissions = FixedPermissions.DenyAll;
             }
         }
     }

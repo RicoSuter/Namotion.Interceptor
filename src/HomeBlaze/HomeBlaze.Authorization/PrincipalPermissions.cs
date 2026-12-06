@@ -13,9 +13,10 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// What a principal may see and do, decided with the policy of its roles and kind from one authorization snapshot: people,
-/// visitors, agents, the <c>/mcp</c> client and automations. Person-only rules (full administrator, user management, members
-/// of a role-scoped subject) apply to <see cref="PrincipalKind.Person"/>. Its answers never change; the answers about
-/// subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
+/// visitors, agents, the <c>/mcp</c> client and automations. The rules that make a full administrator and that show a person
+/// the users they may administer apply to <see cref="PrincipalKind.Person"/> only. The system rules already refuse
+/// administration, and agents with their role-scoped members, to non-human principals. Its answers never change; the
+/// answers about subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
 /// </summary>
 public sealed class PrincipalPermissions : IUserPermissions
 {

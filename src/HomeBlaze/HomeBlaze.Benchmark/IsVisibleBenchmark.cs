@@ -39,7 +39,7 @@ public class IsVisibleBenchmark
 
     private AuthorizationService _authorizationService;
     private IReadOnlyCollection<string> _roles;
-    private PrincipalPermissions _decisions;
+    private PrincipalPermissions _permissions;
     private RegisteredSubject[] _subjects;
     private ShowFolder _root;
     private SubjectPathResolver _resolver;
@@ -86,7 +86,7 @@ public class IsVisibleBenchmark
         ]);
 
         _roles = Role == "Everything" ? [BuiltInRoles.EverythingName] : [ScopedRoleName];
-        _decisions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person);
+        _permissions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person);
         if (_authorizationService.GetPolicy(_roles, PrincipalKind.Person).Error is { } error)
         {
             throw new InvalidOperationException(error);
@@ -98,9 +98,9 @@ public class IsVisibleBenchmark
             throw new InvalidOperationException($"Expected 3906 subjects, found {_subjects.Length}.");
         }
 
-        // The role hides /Home/F1 and the 780 subjects below it. Counting with the kept decisions fills their memo.
+        // The role hides /Home/F1 and the 780 subjects below it. Counting with the kept permissions fills their memo.
         var expectedVisible = Role == "Everything" ? 3906 : 3906 - 781;
-        if (CountVisible(_decisions) is var visible && visible != expectedVisible)
+        if (CountVisible(_permissions) is var visible && visible != expectedVisible)
         {
             throw new InvalidOperationException($"Expected {expectedVisible} visible subjects, found {visible}.");
         }
@@ -114,12 +114,12 @@ public class IsVisibleBenchmark
     [GlobalCleanup]
     public void Cleanup() => _authorizationService.Dispose();
 
-    /// <summary>Every subject, with the decisions of the person kept, as a render that follows another render.</summary>
+    /// <summary>Every subject, with the permissions of the person kept, as a render that follows another render.</summary>
     [Benchmark]
-    public int IsVisibleEverySubject() => CountVisible(_decisions);
+    public int IsVisibleEverySubject() => CountVisible(_permissions);
 
     /// <summary>
-    /// Every subject, with new decisions that replace the kept ones, as the first render after the roles of the person
+    /// Every subject, with new permissions that replace the kept ones, as the first render after the roles of the person
     /// changed; it fills a memo as the first render after a change of the graph does.
     /// </summary>
     [Benchmark]
@@ -131,14 +131,14 @@ public class IsVisibleBenchmark
     /// the resolver, and the members it reads through are checked for the person.
     /// </summary>
     [Benchmark]
-    public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _decisions);
+    public RegisteredSubjectProperty? ResolveShownProperty() => _resolver.ResolveShownProperty(PropertyPath, _root, _permissions);
 
-    private int CountVisible(PrincipalPermissions decisions)
+    private int CountVisible(PrincipalPermissions permissions)
     {
         var visible = 0;
         foreach (var subject in _subjects)
         {
-            if (decisions.IsVisible(subject))
+            if (permissions.IsVisible(subject))
             {
                 visible++;
             }
