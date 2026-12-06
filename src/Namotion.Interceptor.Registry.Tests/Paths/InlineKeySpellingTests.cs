@@ -7,6 +7,8 @@ public class InlineKeySpellingTests
     [Theory]
     [InlineData("Kitchen", "Children", true)]
     [InlineData("Living Room", "Children", true)]
+    [InlineData("x]y", "Children", true)]
+    [InlineData("a'b", "Children", true)]
     [InlineData("", "Children", false)]
     [InlineData("a.b", "Children", false)]
     [InlineData("a[b", "Children", false)]
