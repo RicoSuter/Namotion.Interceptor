@@ -14,6 +14,7 @@ public sealed class AutomationDraft
 {
     private Automation _automation = null!;
     private (string State, Regex Word)? _mentionPattern;
+    private AutomationPermissionsCache _permissions = null!;
 
     private AutomationDraft()
     {
@@ -35,7 +36,7 @@ public sealed class AutomationDraft
 
     internal static AutomationDraft From(Automation automation)
     {
-        var draft = new AutomationDraft { Name = automation.Name, Enabled = automation.Enabled, InitialState = automation.InitialState, Roles = [.. automation.Roles], _automation = automation };
+        var draft = new AutomationDraft { Name = automation.Name, Enabled = automation.Enabled, InitialState = automation.InitialState, Roles = [.. automation.Roles], _automation = automation, _permissions = new AutomationPermissionsCache(automation) };
         draft.States.AddRange(automation.States);
         draft.Rules.AddRange(automation.GetRulesInOrder().Select(pair => RuleDraft.From(pair.Key, pair.Value)));
         return draft;
@@ -57,8 +58,11 @@ public sealed class AutomationDraft
         automation.Rules = Rules.ToDictionary(rule => rule.Key, rule => rule.ToRule(path => ActionInputs.GetMethod(automation, rule.Key, path)));
     }
 
-    /// <summary>What the automation may call and write with the roles of the draft, for the targets the editor offers.</summary>
-    internal PrincipalPermissions GetPermissions() => AutomationTargets.GetPermissions(_automation, Roles);
+    /// <summary>
+    /// What the automation may call and write with the roles of the draft, for the targets the editor offers; the same
+    /// instance while the roles and the authorization snapshot stay the same.
+    /// </summary>
+    internal PrincipalPermissions GetPermissions() => _permissions.Get(Roles);
 
     /// <summary>The errors of the configuration as the automation and the editor check it.</summary>
     /// <param name="editor">The permissions of the person who edits; the roles must include each of their roles with deny rules.</param>

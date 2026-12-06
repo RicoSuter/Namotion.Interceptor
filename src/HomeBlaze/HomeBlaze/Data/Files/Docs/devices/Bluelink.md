@@ -183,7 +183,7 @@ A command fails before any call when the account has no credentials, is not conn
 
 While one operation of a vehicle runs, `IsBusy` is `true` and all operations of that vehicle are disabled. A call that arrives anyway fails at once with "Another operation of this vehicle is running.", before any call. An operation of another vehicle of the same account waits until the running one and any poll in progress have finished.
 
-`Refresh` asks for confirmation, so it runs only for a person: agents and MCP clients cannot call it, see [System Rules](../administration/authorization.md#system-rules). The charging commands, the charge limits and the climate commands ask for no confirmation, so every role that allows `execute` on them runs them, `operator` included. [The vehicle charging recipe](../administration/authorization.md#vehicle-charging) allows an agent only these commands, and [its deny rule](../administration/authorization.md#deny-the-climate-commands) keeps agents and MCP clients from the climate.
+`Refresh` asks for confirmation, so it runs only for a person: agents, automations and MCP clients cannot call it, see [System Rules](../administration/authorization.md#system-rules). The charging commands, the charge limits and the climate commands ask for no confirmation, so every role that allows `execute` on them runs them, `operator` included. [The vehicle charging recipe](../administration/authorization.md#vehicle-charging) allows an agent only these commands, and [its deny rule](../administration/authorization.md#deny-the-climate-commands) keeps agents and MCP clients from the climate.
 
 ## Polling and call budget
 

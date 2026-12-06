@@ -168,26 +168,10 @@ internal sealed class ActionExecutor(
         return true;
     }
 
-    // The permissions of the last action with the principal they belong to; read and written with Volatile.
-    private CachedPermissions? _lastPermissions;
+    private readonly AutomationPermissionsCache _permissions = new(authorizationService);
 
-    // Asked for every action, so that a changed custom role applies to the next action of a run. The principal is the same
-    // instance while the roles and the authorization snapshot stay the same, and so are the permissions with what they
-    // remember; created from the roles after the principal was read, they are never older than it.
-    private PrincipalPermissions GetPermissions(ActionScope scope)
-    {
-        var principal = authorizationService.GetPrincipal(scope.Roles, PrincipalKind.NonHuman);
-        var last = Volatile.Read(ref _lastPermissions);
-        if (last is null || !ReferenceEquals(last.Principal, principal))
-        {
-            last = new CachedPermissions(principal, AutomationTargets.GetPermissions(authorizationService, scope.Roles));
-            Volatile.Write(ref _lastPermissions, last);
-        }
-
-        return last.Permissions;
-    }
-
-    private sealed record CachedPermissions(PrincipalPolicy Principal, PrincipalPermissions Permissions);
+    // Asked for every action, so that a changed custom role applies to the next action of a run.
+    private PrincipalPermissions GetPermissions(ActionScope scope) => _permissions.Get(scope.Roles);
 
     // The permissions the call was allowed with, which the operation gets as well.
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, PrincipalPermissions Permissions);

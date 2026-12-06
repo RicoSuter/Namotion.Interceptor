@@ -234,7 +234,7 @@ The title is the name set in the vehicle, else the display name of the account, 
 
 | Operation | Subject | Description |
 |-----------|---------|-------------|
-| `Wake Up` | `TeslaVehicle` | Wakes the vehicle, waits up to 2 minutes until it is online and reads its data. Enabled only while the vehicle is asleep or offline and no wake up runs; a second call while one runs fails. Asks for confirmation, so agents and MCP clients cannot call it, see [System Rules](../administration/authorization.md#system-rules). |
+| `Wake Up` | `TeslaVehicle` | Wakes the vehicle, waits up to 2 minutes until it is online and reads its data. Enabled only while the vehicle is asleep or offline and no wake up runs; a second call while one runs fails. Asks for confirmation, so agents, automations and MCP clients cannot call it, see [System Rules](../administration/authorization.md#system-rules). |
 
 `Wake Up` is the only call that wakes a vehicle. While it waits, polling of the account pauses. Waking costs battery, and the vehicle falls asleep by itself again after the sleep window (see below).
 

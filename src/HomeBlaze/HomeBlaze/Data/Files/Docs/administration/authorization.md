@@ -220,7 +220,7 @@ Select the `Authorization` subject in the subject browser. Its pane lists the ro
 
 To add a role:
 
-1. Click "Add Role" in the pane of the `Authorization` subject. The dialog says what adding a role does to the names in use: "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", see [Roles That People, Agents and Automations Use](#roles-that-people-agents-and-automations-use).
+1. Click "Add Role" in the pane of the `Authorization` subject. The dialog says what adding a role does to the names in use: "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents, automations and roles that already name it get its rules.", see [Roles That People, Agents and Automations Use](#roles-that-people-agents-and-automations-use).
 2. Type the name into the field "Name".
 3. Click "Execute". The role is saved at once. It has no rules yet, so it allows nothing; open it to add rules, see [Editing a Role](#editing-a-role).
 
@@ -314,7 +314,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 
 ### Previewing a Role
 
-The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules) of the kind chosen in "Preview as": "Person" (the default), "Agent or MCP client" or "Anonymous". The system rules differ by kind, so a person may be allowed what an agent with the same role is not, such as administration; preview as "Agent or MCP client" to see what an agent with only this role gets. The agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing, and as it lists the members of any subject, only a full administrator sees it.
+The tab "Preview" shows what the role allows on one subject. It uses the role as currently edited, unsaved changes included, together with the roles it includes and the [system rules](#system-rules) of the kind chosen in "Preview as": "Person" (the default), "Agent, automation or MCP client" or "Anonymous". The system rules differ by kind, so a person may be allowed what an agent with the same role is not, such as administration; preview as "Agent, automation or MCP client" to see what an agent with only this role gets. The agent tools may hide more (subjects of types they do not list, subjects without a member they show). It changes nothing, and as it lists the members of any subject, only a full administrator sees it.
 
 1. Click the tab "Preview".
 2. Choose in "Preview as" whom the role is for.
@@ -412,7 +412,7 @@ A role allows one or more of the actions below. In the browser the same actions 
 | `write` | `set_property` writes the property, else "Property is not writable: /path. The access policy does not allow it.". `SetMetadata` needs `write` on the metadata member of its target, else "Metadata of 'path' is not writable.", and `SetOrder` on the metadata member of its folder, else "The order of the children is not writable, as the metadata of the folder is not." |
 | `execute` | `invoke_query` and `invoke_operation` run the method, else "Query 'Name' is not permitted. The access policy does not allow it." or "Operation 'Name' is not permitted. ...". The Markdown tools run `ReplaceText` and `ReplaceContent` only with `execute` on them, and `search_markdown` searches a page only with `execute` on its `ReadRawContent` |
 | `history` | `get_property_history` reads the history of the property, else "History is not available: /path. The access policy does not allow it." A path the roles do not allow to read gives "Path not found: /path" |
-| `administer` | Managing users, and the administration a full administrator does, see [Administration](#administration). Agents and `/mcp` clients are always denied it, whatever their roles say |
+| `administer` | Managing users, and the administration a full administrator does, see [Administration](#administration). Agents, automations and `/mcp` clients are always denied it, whatever their roles say |
 | `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block |
 
 A subject the roles hide gives "Subject not found." in the method and Markdown tools, "Path not found: ..." in `get_property`, and "No subject at '...' in this storage." in `SetMetadata`. `GetOrder` of a folder leaves it out, and so do the `order` in the metadata of a folder as `get_property`, `browse`, `search` and page expressions show it and the property `ChildOrder` of a folder, which holds the same order, as page expressions show it, `SearchMetadata` does not find a folder by the name of such a child in its `order`, and an order in `SetOrder` or in the `order` of `SetMetadata` that names it is refused as a name that is no child, and the refusal names only the children the tools list. `list_types`, `update_memory` and the web tools do not touch the graph and are not affected.
@@ -427,7 +427,7 @@ Changing configuration can run code or point the application at its own data, su
 
 - **Users**: a role that allows `administer` on the users, `Authorization.Users`, `Add User` and `User`, lets a person manage users under the rules of [Delegating User Management](#delegating-user-management).
 - **Everything else** needs a full administrator, a person whose roles include `everything`, none of whose roles, counting the roles those include, has a deny rule on `administer`, whatever it selects, and all of whose roles are defined and can be used: changing configuration, creating and deleting subjects, editing pages beyond text and layout blocks, and files, the other administration operations, role definitions, and the roles and key of `anonymous` and `mcp`. A grant of `administer` on any other member does not make a person an administrator of it; scoped administration of configuration and pages is not available yet.
-- **Agents and `/mcp` clients** never administer, whatever their roles say, because what an agent does is steered by text it reads, such as pages and device values.
+- **Agents, automations and `/mcp` clients** never administer, whatever their roles say: what an agent does is steered by text it reads, such as pages and device values, and an automation acts unattended.
 
 **What the browser checks**
 
@@ -648,7 +648,7 @@ This recipe covers the charging and the climate of a vehicle. An agent that char
 1. On the tab "Roles", include `reader`, or a role that reads only what the agent decides from, such as the vehicles and the meters.
 2. On the tab "Allow", add a rule with the types `IVehicleChargingController`, the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` and the actions `execute` and `read`. `**/SetChargeLimit*` also covers `Set Charge Limits` of a Bluelink vehicle.
 3. For the climate, add a second rule with the types `IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the actions `execute` and `read`. `**/StartClimate*` also covers `Start Climate With Defrost` of a Bluelink vehicle. Leave this rule out for an agent that only charges.
-4. Check the result on the tab "Preview" as "Agent or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
+4. Check the result on the tab "Preview" as "Agent, automation or MCP client" with the `Charge` and `Climate` subjects of a vehicle, such as `/Devices/Bluelink/Vehicles[VIN]/Charge`.
 
 Give the agent `"roles": ["vehicle-charging"]` and allow `invoke_operation`. `Refresh` of a Bluelink vehicle and `Wake Up` of a Tesla vehicle ask for confirmation, so the [system rules](#system-rules) refuse them to agents and `/mcp` clients whatever a role allows.
 

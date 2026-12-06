@@ -135,7 +135,8 @@ public partial class Role : ITitleProvider, IIconProvider
 
     /// <summary>
     /// Renames this role to <paramref name="name"/>, trimmed, through the <see cref="IRoleStore"/>, which keeps its rules
-    /// and renames it in the includes of the other roles, in the users and in the agents. The same name changes nothing.
+    /// and renames it in the includes of the other roles, in the users, in the agents and in the automations. The same
+    /// name changes nothing.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// No <see cref="Authorization"/> holds the role, the name is empty, or the store refused the rename, such as for a
@@ -147,8 +148,8 @@ public partial class Role : ITitleProvider, IIconProvider
         RoleEdits.RenameAsync(this, name, roleStore, cancellationToken);
 
     /// <summary>
-    /// Deletes this role through the <see cref="IRoleStore"/>, which refuses while a user or an agent names it or a
-    /// principal would lose its permissions.
+    /// Deletes this role through the <see cref="IRoleStore"/>, which refuses while a user, an agent or an automation
+    /// names it or a principal would lose its permissions.
     /// </summary>
     /// <exception cref="InvalidOperationException">No <see cref="Authorization"/> holds the role, or the store refused the delete.</exception>
     [Operation(Title = "Delete", Description = "Deletes the role. Refused while users, agents or automations hold it, or while other roles that are in use include it.", Icon = "Delete", RequiresConfirmation = true, RequiresAdministration = true, Purpose = OperationPurpose.Delete)]

@@ -82,6 +82,11 @@ namespace HomeBlaze.Automation
         public static System.Collections.Immutable.ImmutableArray<string> GetPayloadFields(System.Type eventType) { }
         public static Namotion.Interceptor.IInterceptorSubject? ResolveSource(HomeBlaze.Automation.Automation automation, string? ruleKey, string? subjectPath) { }
     }
+    public sealed class AutomationPermissionsCache
+    {
+        public AutomationPermissionsCache(HomeBlaze.Automation.Automation automation) { }
+        public HomeBlaze.Authorization.PrincipalPermissions Get(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
+    }
     public static class AutomationPreview
     {
         public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview Evaluate(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone = null) { }
