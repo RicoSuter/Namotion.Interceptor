@@ -360,7 +360,8 @@ else
     }
 
     // Writes the text in the mode of the editor and returns the text that was saved, as the editor shows it, or null when
-    // the viewer may no longer change the file in that mode.
+    // the viewer may no longer change the file in that mode. Replace Content stores the view it was given, with the hidden
+    // secret values restored, so that view is what is saved.
     private async Task<string?> TryWriteAsync(string content, CancellationToken cancellationToken)
     {
         if (CanChangeFile)
@@ -374,7 +375,7 @@ else
         }
 
         await File!.ReplaceContentAsync(content, Permissions, cancellationToken);
-        return File.ReadRawContent() ?? content;
+        return content;
     }
 
     // The write stores plaintext secrets and writes references instead, which the editor then shows, so that its next save
@@ -478,7 +479,14 @@ else
             _savesThroughReplaceContent = !Permissions.CanAdministerFileContent(File) && Permissions.CanEditPageText(File);
             if (_savesThroughReplaceContent)
             {
-                _originalContent = File.ReadRawContent() ?? string.Empty;
+                // Null while the page was not read yet. An empty editor would remove the text of the page with its next
+                // save, so the editor stays loading.
+                if (File.ReadRawContent() is not { } rawContent)
+                {
+                    return;
+                }
+
+                _originalContent = rawContent;
             }
             else
             {

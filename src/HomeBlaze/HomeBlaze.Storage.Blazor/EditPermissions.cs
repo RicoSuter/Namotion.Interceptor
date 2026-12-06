@@ -26,10 +26,14 @@ public static class EditPermissions
 
     /// <summary>
     /// Gets whether the viewer may change the text and the layout blocks of a Markdown page through
-    /// <see cref="MarkdownFile.ReplaceContentAsync"/>, see <see cref="IUserPermissions.CanEdit"/>. False for any other subject.
+    /// <see cref="MarkdownFile.ReplaceContentAsync"/>, see <see cref="IUserPermissions.CanEdit"/>, and may read and run
+    /// <see cref="MarkdownFile.ReadRawContent"/>, whose text the editor then shows. False for any other subject.
     /// </summary>
     public static bool CanEditPageText(this IUserPermissions permissions, IInterceptorSubject file) =>
-        file is MarkdownFile markdownFile && TryGetContentMember(markdownFile) is { } member && permissions.CanEdit(member);
+        file is MarkdownFile markdownFile &&
+        TryGetContentMember(markdownFile) is { } member && permissions.CanEdit(member) &&
+        markdownFile.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent)) is { } readMember &&
+        permissions.CanRead(readMember) && permissions.CanInvoke(readMember);
 
     /// <summary>Gets the member that holds the content of a Markdown file, which <see cref="CanAdministerFileContent"/> checks.</summary>
     internal static RegisteredSubjectProperty? TryGetContentMember(MarkdownFile file) =>

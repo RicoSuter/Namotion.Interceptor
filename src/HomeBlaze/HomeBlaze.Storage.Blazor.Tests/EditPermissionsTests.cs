@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
@@ -117,6 +118,32 @@ public class EditPermissionsTests
 
         // Assert
         Assert.Equal(expected, canOpen);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task WhenTheViewerMayEditAPageButNotReadOrRunItsReadRawContent_ThenTheyMayNotOpenItsEditor(bool cannotRead, bool cannotInvoke)
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var readRawContent = graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent))!;
+        var permissions = new TestUserPermissions { CannotAdminister = [GetMember(graph.Page, nameof(MarkdownFile.Content))] };
+        if (cannotRead)
+        {
+            permissions.CannotRead.Add(readRawContent);
+        }
+
+        if (cannotInvoke)
+        {
+            permissions.CannotInvoke.Add(readRawContent);
+        }
+
+        // Act
+        var canOpen = permissions.CanEdit(graph.Page, hasEditComponent: true);
+
+        // Assert
+        Assert.False(canOpen);
     }
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>

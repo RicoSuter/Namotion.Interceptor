@@ -147,6 +147,32 @@ public sealed class PageEditGateTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheViewerMayOnlyEditAPageWithASecret_ThenItsEditorShowsTheSecretHiddenAndASaveKeepsIt()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var secretPage = await graph.AddPageAsync("secret.md", $"""
+            :: {typeof(TestSecretDevice).FullName}#gateway Password=s3cr3t
+            ::
+
+            Some text.
+            """);
+        _permissions.CannotAdminister.Add(GetMember(secretPage, nameof(MarkdownFile.Content)));
+        var file = await graph.ReadTextAsync("secret.md");
+        var shownText = secretPage.ReadRawContent()!.Replace("Some text.", "Changed text.");
+        var (page, editor) = RenderMarkdownEditor(graph, shownText, secretPage);
+        var loadedText = page.Find("textarea").GetAttribute("value");
+
+        // Act
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Contains("***", loadedText);
+        Assert.DoesNotContain("s3cr3t", loadedText);
+        Assert.Equal(file.Replace("Some text.", "Changed text."), await graph.ReadTextAsync("secret.md"));
+    }
+
+    [Fact]
     public async Task WhenTheViewerMayOnlyEditAPageAndChangesABlockThatIsNoLayoutBlock_ThenTheSaveIsRefusedAndNothingIsWritten()
     {
         // Arrange

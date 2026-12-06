@@ -1003,7 +1003,7 @@ The Markdown tools of [AI agents](ai-agents.md#changing-pages) refuse a change t
 
 The page editor shows the text of the page. It marks the head line of every widget block and of every slot block that creates a subject, together with its `json` block, and it marks every expression. On a phone or tablet the editor is a plain text field without these marks, so only "Create" of the actions below is there.
 
-A person with `edit` on the page's `Content` changes its text and its [layout blocks](ai-agents.md#editing-page-layout) in the page editor, which then refuses a change of any other block and has none of the actions below, and a full administrator edits everything, see [Administration](authorization.md#administration).
+A person with `edit` on the page's `Content`, and `read` and `execute` on its **Read Raw Content**, changes its text and its [layout blocks](ai-agents.md#editing-page-layout) in the page editor, which then shows secret values as `***` and keeps them unchanged, refuses a change of any other block and has none of the actions below, and a full administrator edits everything, see [Administration](authorization.md#administration).
 
 The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded, except when you sign out, see [People and Users](authorization.md#people-and-users). The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
 
