@@ -195,8 +195,9 @@ public class MarkdownReadAccessTests
             Allow = [new PermissionRule { Actions = [PermissionAction.Read] }],
             Deny = [new PermissionRule { Paths = [holdingPath], Actions = [PermissionAction.Read] }]
         };
-        new Authorization.Authorization(((IInterceptorSubject)fixture.Storage).Context).ReplaceRoles([role]);
-        using var service = new AuthorizationService(((IInterceptorSubject)fixture.Storage).Context, () => fixture.Storage);
+        var context = ((IInterceptorSubject)fixture.Storage).Context;
+        new Authorization.Authorization(context).ReplaceRoles([role]);
+        using var service = new AuthorizationService(context, () => fixture.Storage);
         var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person);
 
         // Act

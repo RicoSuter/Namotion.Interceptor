@@ -7,7 +7,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.AI.Tests.Mcp;
 
 /// <summary>
-/// Access policies of non-human principals, compiled as the authorization service compiles them, with the system rules,
+/// Access policies of principals, compiled as the authorization service compiles them, with the system rules,
 /// and decided by <see cref="PrincipalPermissions"/>.
 /// </summary>
 internal static class TestAccessPolicies
@@ -26,7 +26,7 @@ internal static class TestAccessPolicies
 
     /// <summary>
     /// Creates the access policy of a principal holding <paramref name="roleName"/> of the built-in roles and
-    /// <paramref name="customRoles"/> over the graph of <paramref name="root"/>, see <see cref="CompilePolicy"/>.
+    /// <paramref name="customRoles"/> over the graph of <paramref name="root"/>.
     /// </summary>
     public static AuthorizationMcpAccessPolicy Create(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
@@ -47,7 +47,7 @@ internal static class TestAccessPolicies
             AddRoles(root, customRoles);
         }
 
-        // Observes the graph of the test for as long as the permissions are used, which the context ends.
+        // The service observes the graph until the test's context ends; it is not disposed.
         var service = new AuthorizationService(root.Context, () => root);
         return PrincipalPermissions.Create(service, [roleName], kind);
     }
@@ -67,21 +67,5 @@ internal static class TestAccessPolicies
                 Deny = [.. entry.Value.Deny]
             });
         authorization.ReplaceRoles([.. existingRoles, .. customRoles]);
-    }
-
-    /// <summary>
-    /// Compiles the policy of a non-human principal with the built-in roles and <paramref name="customRoles"/> for
-    /// <paramref name="roleName"/> over the graph of <paramref name="root"/>.
-    /// </summary>
-    public static AuthorizationPolicy CompilePolicy(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
-    {
-        using var service = new AuthorizationService(root.Context, () => root);
-        return AuthorizationDefinition.Create(
-            [.. BuiltInRoles.All, .. customRoles],
-            SystemRules.For(PrincipalKind.NonHuman),
-            AuthorizationActions.All,
-            service.PathProvider,
-            root,
-            new HomeBlazeMemberTagProvider()).Compile([roleName]);
     }
 }

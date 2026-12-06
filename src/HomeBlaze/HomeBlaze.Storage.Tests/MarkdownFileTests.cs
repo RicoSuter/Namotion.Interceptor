@@ -380,7 +380,8 @@ public class MarkdownFileTests
         // Arrange: as the browser and automations run an operation, with the permissions of the caller as a service
         var markdown = await CreatePageInGraphAsync("Text");
         var method = (MethodMetadata)markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!.GetValue()!;
-        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotEdit = { markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))! } }).BuildServiceProvider();
+        var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotEdit = { content } }).BuildServiceProvider();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => method.InvokeAsync(parameters, services, CancellationToken.None));

@@ -1171,10 +1171,11 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Heading");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+        var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotEdit = { markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))! } }, CancellationToken.None));
+            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotEdit = { content } }, CancellationToken.None));
         Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
         Assert.Equal("# Heading", markdown.Content);
         Assert.Equal("# Heading", ReadFile("Notes.md"));
