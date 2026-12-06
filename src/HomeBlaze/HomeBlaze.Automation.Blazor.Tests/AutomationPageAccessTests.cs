@@ -38,6 +38,34 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
         ((IInterceptorSubject)rule).Properties[propertyName].SetValue!(rule, value);
 
     [Fact]
+    public void WhenTheViewerMayNotReadTheRoles_ThenThePageShowsNeitherTheRolesNorTheirError()
+    {
+        // Arrange
+        _automation.Roles = ["ghost"];
+        _automation.Rules = new Dictionary<string, AutomationRule>
+        {
+            ["retract"] = new() { Name = "Retract blinds", Actions = [new InvokeOperationAction { Id = "call-1", OperationPath = "/Blinds/Close" }] }
+        };
+        var rendered = Render<AutomationPage>(parameters => parameters.Add(page => page.Subject, _automation));
+        rendered.WaitForAssertion(() =>
+        {
+            Assert.Single(rendered.FindAll("[data-testid='automation-roles']"));
+            Assert.Single(rendered.FindAll("[data-testid='automation-roles-error']"));
+        }, TestTimeouts.Default);
+
+        // Act
+        Permissions.CannotRead.Add(_automation.TryGetRegisteredSubject()!.TryGetProperty(nameof(Automation.Roles))!);
+        Permissions.RaiseChanged();
+
+        // Assert
+        rendered.WaitForAssertion(() =>
+        {
+            Assert.Empty(rendered.FindAll("[data-testid='automation-roles']"));
+            Assert.Empty(rendered.FindAll("[data-testid='automation-roles-error']"));
+        }, TestTimeouts.Default);
+    }
+
+    [Fact]
     public void WhenTheViewerLosesTheRightToReadTheRunsAfterTheyLoaded_ThenThePageNoLongerListsThem()
     {
         // Arrange

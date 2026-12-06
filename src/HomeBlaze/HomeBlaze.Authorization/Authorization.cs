@@ -34,7 +34,7 @@ public partial class Authorization : IConfigurable, IIconProvider
 
     /// <summary>
     /// The users by user name, including the built-in users. Loaded from the authentication database and
-    /// never saved with this subject; replaced as a whole by <see cref="ReplaceUsers"/>.
+    /// never saved with this subject; set by <see cref="ReplaceUsers"/>.
     /// </summary>
     [State]
     public partial IReadOnlyDictionary<string, User> Users { get; internal set; }
@@ -91,29 +91,38 @@ public partial class Authorization : IConfigurable, IIconProvider
     }
 
     /// <summary>
-    /// Replaces the users with <paramref name="users"/>, building a <see cref="User"/> per entry, in one assignment.
+    /// Sets the users to <paramref name="users"/>: a user whose name is shown already keeps its <see cref="User"/> and
+    /// takes the new values, and <see cref="Users"/> is assigned a new dictionary only when the user names change.
     /// Called by the user store after a committed change; nothing else changes the users.
     /// </summary>
     public void ReplaceUsers(IReadOnlyCollection<UserSnapshot> users)
     {
         ArgumentNullException.ThrowIfNull(users);
 
+        // An administrator acts on the User instances a dialog read, so a change of another user must not replace them.
+        var current = Users;
+        var hasSameNames = current.Count == users.Count;
+        foreach (var user in users)
+        {
+            if (current.TryGetValue(user.UserName, out var existing))
+            {
+                existing.Update(user);
+            }
+            else
+            {
+                hasSameNames = false;
+            }
+        }
+
+        if (hasSameNames)
+        {
+            return;
+        }
+
         var replaced = new Dictionary<string, User>(users.Count, StringComparer.Ordinal);
         foreach (var user in users)
         {
-            replaced[user.UserName] = new User
-            {
-                UserName = user.UserName,
-                DisplayName = user.DisplayName,
-                Email = user.Email,
-                Roles = [.. user.Roles],
-                IsLockedOut = user.IsLockedOut,
-                MustChangePassword = user.MustChangePassword,
-                LastLogin = user.LastLogin,
-                IsBuiltIn = user.IsBuiltIn,
-                HasKey = user.HasKey,
-                Warning = User.GetWarning(user)
-            };
+            replaced[user.UserName] = current.GetValueOrDefault(user.UserName) ?? User.Create(user);
         }
 
         Users = replaced;
@@ -126,7 +135,7 @@ public partial class Authorization : IConfigurable, IIconProvider
     /// The Authorization is not in the graph, the name is empty, or the store refused the role, such as for a name that
     /// cannot name a custom role (see <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already.
     /// </exception>
-    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", Icon = "Add", RequiresAdministration = true)]
+    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents, automations and roles that already name it get its rules.", Icon = "Add", RequiresAdministration = true)]
     public Task AddRoleAsync(string name, [FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
         RoleEdits.AddAsync(this, name, roleStore, cancellationToken);
 

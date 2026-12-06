@@ -22,15 +22,15 @@
       "onlyIf": "./LastTriggeredAt == null or now - ./LastTriggeredAt > 10m",
       "actions": [
         {
-          "$type": "InvokeOperation",
-          "id": "slow-down",
-          "operationPath": "/Demo/Conveyor/SetTargetSpeed",
-          "arguments": { "speed": "300" }
-        },
-        {
           "$type": "ChangeState",
           "id": "hot",
           "targetState": "Hot"
+        },
+        {
+          "$type": "InvokeOperation",
+          "id": "slow-down",
+          "operationPath": "/Demo/Conveyor/RunTest",
+          "arguments": { "speed": "300", "durationSeconds": "30" }
         }
       ]
     },

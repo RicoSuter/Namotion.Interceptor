@@ -265,6 +265,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -284,6 +285,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -304,6 +306,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,

@@ -245,6 +245,27 @@ public class StorageMetadataApplyTests : StorageTestBase
     }
 
     [Fact]
+    public async Task WhenSetMetadataGivesAnOrderOfTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    {
+        // Arrange
+        WriteFile("a.md");
+        WriteFile("hidden.md");
+        WriteFile("b.md");
+        WriteFile("c.md");
+        WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
+        var storage = await ConnectAsync();
+        var hidden = storage.Children["hidden.md"];
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+
+        // Act
+        await storage.SetMetadataAsync("", null, Values("""{ "order": ["c.md", "a.md"], "title": "Home" }"""), permissions, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetOrderedNames(storage));
+        Assert.Equal("Home", storage.GetMetadata()?.GetString(MetadataKeys.Title));
+    }
+
+    [Fact]
     public async Task WhenTheCallerMayNotReadTheProperty_ThenSetMetadataRefusesItAsMissing()
     {
         // Arrange

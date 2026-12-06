@@ -4,7 +4,7 @@
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://localhost:7298/mcp", "--header", "Authorization:Bearer ${HOMEBLAZE_MCP_KEY:-}"],
       "env": {
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "NODE_EXTRA_CA_CERTS": "${HOME}/.aspnet/https/aspnetcore-localhost.pem"
       }
     }
   }

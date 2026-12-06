@@ -31,12 +31,6 @@ public partial class RenderExpression : ITitleProvider
 
     public string? Title => null;
 
-    // No production code reads this: a render reads the text through GetText, which also reads the version of the paths,
-    // so it renders again when the target of an absolute path appears. Its change notification tells other observers when
-    // the value changes, but not when a target appears. It is the value before the pipes format it.
-    [Derived]
-    public object? Value => EvaluateShared();
-
     public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
     {
         Text = text;
@@ -62,18 +56,5 @@ public partial class RenderExpression : ITitleProvider
 
         var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, permissions);
         return context.ToText(_expression.Evaluate(ref context));
-    }
-
-    // Evaluated without a check of any viewer, as the derived value and its dependencies are shared by every viewer. It is
-    // the value before the pipes, which no property read by a pipe, such as by the cases of a map, can change.
-    private object? EvaluateShared()
-    {
-        if (_expression is null)
-        {
-            return null;
-        }
-
-        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null, FixedPermissions.Unrestricted);
-        return _expression.EvaluateWithoutPipes(ref context).Value;
     }
 }

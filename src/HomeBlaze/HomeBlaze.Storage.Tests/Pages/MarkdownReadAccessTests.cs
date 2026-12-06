@@ -159,25 +159,61 @@ public class MarkdownReadAccessTests
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNotReadTheProperty_ThenTheShownTextIsEmptyWhileTheSharedValueStillFollowsIt()
+    public async Task WhenTheViewerMayNotReadTheProperty_ThenTheShownTextStaysEmptyAfterTheValueChanges()
     {
         // Arrange
         var (_, page) = await AddPageAsync("{{ meter/Power }}");
         var expression = page.Children.Values.OfType<RenderExpression>().Single();
         var meter = page.Children.Values.OfType<TestMeter>().Single();
-        var values = new List<object?>();
-        using var subscription = ((IInterceptorSubject)page).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Where(change => ReferenceEquals(change.Property.Subject, expression) &&
-                             change.Property.Name == nameof(RenderExpression.Value))
-            .Subscribe(change => values.Add(change.GetNewValue<object?>()));
 
         // Act
-        var text = expression.GetText(null, FixedPermissions.DenyAll);
         meter.Power = 10m;
+        var text = expression.GetText(null, FixedPermissions.DenyAll);
+        var unrestrictedText = expression.GetText(null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(string.Empty, text);
-        Assert.Equal([10m], values);
+        Assert.Equal("10 W", unrestrictedText);
+    }
+
+    [Fact]
+    public async Task WhenAnExpressionNamesAnotherExpressionOfThePage_ThenItShowsNoValueThatTheViewerMayNotRead()
+    {
+        // Arrange
+        var (fixture, page) = await AddPageAsync("Power: [{{ meter/Power }}]");
+        var expressionKey = page.Children.Single(child => child.Value is RenderExpression).Key;
+        await fixture.UpdatePageAsync(page, await fixture.ReadAsync("page.md") + $"\n\nProbe: [{{{{ ./{expressionKey}/Value }}}}]\n");
+        Assert.Equal(expressionKey, page.Children.First(child => child.Value is RenderExpression).Key);
+        var permissions = CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.Power))!);
+
+        // Act
+        var evaluated = page.ReadEvaluatedContent(permissions);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("Probe: []", GetLastLine(evaluated));
+        Assert.Equal("Probe: []", GetLastLine(evaluatedUnrestricted));
+    }
+
+    [Fact]
+    public async Task WhenAnExpressionNamesAWidget_ThenItShowsNoSubjectThatTheViewerMayNotSee()
+    {
+        // Arrange
+        var (_, page) = await AddPageAsync("""
+            :: HomeBlaze.Components.Widget#widget Path=meter
+            ::
+
+            Subject: [{{ widget/ResolvedSubject }}]
+            """);
+        var permissions = new TestUserPermissions { NotVisible = [page.Children.Values.OfType<TestMeter>().Single()] };
+
+        // Act
+        var evaluated = page.ReadEvaluatedContent(permissions);
+        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("Subject: []", GetLastLine(evaluated));
+        Assert.Equal("Subject: []", GetLastLine(evaluatedUnrestricted));
     }
 
     [Fact]

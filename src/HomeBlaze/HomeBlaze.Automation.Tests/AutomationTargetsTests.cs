@@ -141,6 +141,40 @@ public sealed class AutomationTargetsTests : IDisposable
     }
 
     [Fact]
+    public void WhenTheStormRoleOfTheDocumentationIsUsed_ThenItAllowsClosingAndNotifyingAndTheRoleDeniesOpening()
+    {
+        // Arrange
+        var blinds = new TestBlinds();
+        var living = new TestFolder();
+        living.Add("Blinds", blinds);
+        var notifications = new TestFolder();
+        notifications.Add("Family", new TestNotifier());
+        _graph.Add("Living", living);
+        _graph.Add("Notifications", notifications);
+        TestAuthorization.AddRoles(_graph, new AuthorizationRole
+        {
+            Name = TestAuthorization.StormBlinds,
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["Living/Blinds/Close", "Notifications/Family/SendNotification"], Actions = [AuthorizationActions.Execute] }],
+            Deny = [new PermissionRule { Paths = ["Living/Blinds/Open"], Actions = [AuthorizationActions.Execute] }]
+        });
+        var permissions = Permissions(TestAuthorization.StormBlinds);
+
+        string? Refusal(string path) =>
+            AutomationTargets.GetRefusal(path, _graph.Resolver.ResolveTarget(path, _rule)!, permissions, isWrite: false, checkRoles: true);
+
+        // Act
+        var close = Refusal("/Living/Blinds/Close");
+        var notify = Refusal("/Notifications/Family/SendNotification");
+        var open = Refusal("/Living/Blinds/Open");
+
+        // Assert
+        Assert.Null(close);
+        Assert.Null(notify);
+        Assert.Equal("/Living/Blinds/Open: the role 'storm-blinds' denies calling it", open);
+    }
+
+    [Fact]
     public void WhenACustomRoleDeniesAPathPattern_ThenCallsAndWritesUnderThePathAreDenied()
     {
         // Arrange

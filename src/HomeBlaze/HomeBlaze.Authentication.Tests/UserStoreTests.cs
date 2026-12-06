@@ -328,15 +328,61 @@ public class UserStoreTests
 
         // Act
         var locked = await administration.SetLockedAsync("mom", true, CancellationToken.None);
-        var isLockedOut = graph.Authorization.Users["mom"].IsLockedOut;
+        var isLocked = graph.Authorization.Users["mom"].IsLocked;
+        var signInLockedOutUntil = graph.Authorization.Users["mom"].SignInLockedOutUntil;
         var unlocked = await administration.SetLockedAsync("mom", false, CancellationToken.None);
 
         // Assert
         Assert.True(locked.Succeeded, locked.Error);
         Assert.True(unlocked.Succeeded, unlocked.Error);
-        Assert.True(isLockedOut);
-        Assert.False(graph.Authorization.Users["mom"].IsLockedOut);
+        Assert.True(isLocked);
+        Assert.Null(signInLockedOutUntil);
+        Assert.False(graph.Authorization.Users["mom"].IsLocked);
         Assert.NotEqual(stampBefore, await graph.GetSecurityStampAsync(graph.UserStore.GetUserId("mom")!));
+    }
+
+    [Fact]
+    public async Task WhenAUserLockedOutAfterFailedSignInsIsUnlocked_ThenTheirSessionsKeepGoing()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        var administration = graph.AdministrationAs(graph.AdminUserId);
+        await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
+        var momId = graph.UserStore.GetUserId("mom")!;
+        await graph.SetLockoutEndAsync("mom", graph.Time.GetUtcNow().AddMinutes(5));
+        var stampBefore = await graph.GetSecurityStampAsync(momId);
+
+        // Act
+        var unlocked = await administration.SetLockedAsync("mom", false, CancellationToken.None);
+
+        // Assert
+        Assert.True(unlocked.Succeeded, unlocked.Error);
+        Assert.Equal(stampBefore, await graph.GetSecurityStampAsync(momId));
+        Assert.True(graph.UserStore.IsSessionAllowed(momId, stampBefore));
+        Assert.False(await graph.UserManager.IsLockedOutAsync((await graph.UserManager.FindByIdAsync(momId))!));
+        Assert.False(graph.Authorization.Users["mom"].IsLocked);
+        Assert.Null(graph.Authorization.Users["mom"].SignInLockedOutUntil);
+    }
+
+    [Fact]
+    public async Task WhenALockoutAfterFailedSignInsHasEnded_ThenTheUserNoLongerShowsAsLocked()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
+        var lockoutEnd = graph.Time.GetUtcNow().AddMinutes(5);
+        await graph.SetLockoutEndAsync("mom", lockoutEnd);
+        var mom = graph.Authorization.Users["mom"];
+        var signInLockedOutUntil = mom.SignInLockedOutUntil;
+
+        // Act
+        graph.Time.Advance(TimeSpan.FromMinutes(6));
+        await graph.UserStore.RecordSignInAsync(graph.AdminUserId, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(lockoutEnd, signInLockedOutUntil);
+        Assert.False(mom.IsLocked);
+        Assert.Null(mom.SignInLockedOutUntil);
     }
 
     [Fact]
@@ -416,10 +462,52 @@ public class UserStoreTests
         var ownDisplayName = await graph.UserStore.SetOwnDisplayNameAsync(graph.AdminUserId, "Admin", CancellationToken.None);
 
         // Assert
-        Assert.True(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.Equal(graph.Time.GetUtcNow().AddMinutes(5), graph.Authorization.Users["admin"].SignInLockedOutUntil);
+        Assert.False(graph.Authorization.Users["admin"].IsLocked);
         Assert.True(added.Succeeded, added.Error);
         Assert.True(locked.Succeeded, locked.Error);
         Assert.True(ownDisplayName.Succeeded, ownDisplayName.Error);
+    }
+
+    [Fact]
+    public async Task WhenAUserSignsIn_ThenTheUserSubjectsStayTheSameInstances()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
+        var users = graph.Authorization.Users;
+        var mom = users["mom"];
+        var admin = users["admin"];
+
+        // Act
+        await graph.UserStore.RecordSignInAsync(graph.UserStore.GetUserId("mom")!, CancellationToken.None);
+
+        // Assert
+        Assert.Same(users, graph.Authorization.Users);
+        Assert.Same(mom, graph.Authorization.Users["mom"]);
+        Assert.Same(admin, graph.Authorization.Users["admin"]);
+        Assert.Equal(graph.Time.GetUtcNow(), mom.LastLogin);
+    }
+
+    [Fact]
+    public async Task WhenAUserIsAddedOrRemoved_ThenTheOtherUserSubjectsStayTheSameInstances()
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        var administration = graph.AdministrationAs(graph.AdminUserId);
+        var admin = graph.Authorization.Users["admin"];
+
+        // Act
+        var added = await administration.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+        var usersAfterAdd = graph.Authorization.Users;
+        var removed = await administration.RemoveAsync("mom", CancellationToken.None);
+
+        // Assert
+        Assert.True(added.Succeeded, added.Error);
+        Assert.True(removed.Succeeded, removed.Error);
+        Assert.Same(admin, usersAfterAdd["admin"]);
+        Assert.Same(admin, graph.Authorization.Users["admin"]);
+        Assert.False(graph.Authorization.Users.ContainsKey("mom"));
     }
 
     [Fact]
@@ -448,13 +536,13 @@ public class UserStoreTests
         var userManager = graph.UserManager;
         var admin = (await userManager.FindByIdAsync(graph.AdminUserId))!;
         Assert.True((await userManager.SetLockoutEndDateAsync(admin, graph.Time.GetUtcNow().AddMinutes(5))).Succeeded);
-        Assert.False(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.Null(graph.Authorization.Users["admin"].SignInLockedOutUntil);
 
         // Act
         await graph.UserStore.RefreshUserAsync(graph.AdminUserId, CancellationToken.None);
 
         // Assert
-        Assert.True(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.Equal(graph.Time.GetUtcNow().AddMinutes(5), graph.Authorization.Users["admin"].SignInLockedOutUntil);
         Assert.Null(graph.Authorization.Users["admin"].LastLogin);
     }
 
@@ -511,14 +599,14 @@ public class UserStoreTests
         var added = await administration.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         var rolesSet = await administration.SetRolesAsync("kid", [BuiltInRoles.OperatorName], CancellationToken.None);
         var locked = await administration.SetLockedAsync("kid", true, CancellationToken.None);
-        var isLockedOut = graph.Authorization.Users["kid"].IsLockedOut;
+        var isLocked = graph.Authorization.Users["kid"].IsLocked;
         var removed = await administration.RemoveAsync("kid", CancellationToken.None);
 
         // Assert
         Assert.True(added.Succeeded, added.Error);
         Assert.True(rolesSet.Succeeded, rolesSet.Error);
         Assert.True(locked.Succeeded, locked.Error);
-        Assert.True(isLockedOut);
+        Assert.True(isLocked);
         Assert.True(removed.Succeeded, removed.Error);
         Assert.Null(graph.UserStore.GetUserId("kid"));
     }
@@ -542,7 +630,7 @@ public class UserStoreTests
         Assert.Equal("This user holds roles you do not hold: everything.", adminRoles.Error);
         Assert.Equal("This user holds roles you do not hold: everything.", adminLock.Error);
         Assert.Equal(["usermanager"], graph.UserStore.GetRoles(graph.UserStore.GetUserId("manager")!));
-        Assert.False(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.False(graph.Authorization.Users["admin"].IsLocked);
     }
 
     [Fact]
@@ -626,7 +714,38 @@ public class UserStoreTests
         Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, removed.Error);
         Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, locked.Error);
         Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
-        Assert.False(graph.Authorization.Users["admin"].IsLockedOut);
+        Assert.False(graph.Authorization.Users["admin"].IsLocked);
+    }
+
+    [Fact]
+    public async Task WhenTwoFullAdministratorsDemoteThemselvesAtOnce_ThenExactlyOneIsRefused()
+    {
+        // Arrange: each demotes their own account, so the later demotion is refused as the last one whichever runs first
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        var bossUserId = graph.UserStore.GetUserId("boss")!;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adminDemotion = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
+        });
+        var bossDemotion = Task.Run(async () =>
+        {
+            await start.Task;
+            return await graph.AdministrationAs(bossUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
+        });
+
+        // Act
+        start.SetResult();
+        var results = await Task.WhenAll(adminDemotion, bossDemotion);
+
+        // Assert
+        Assert.Single(results, result => result.Succeeded);
+        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, Assert.Single(results, result => !result.Succeeded).Error);
+        Assert.Single(
+            [graph.AdminUserId, bossUserId],
+            userId => graph.UserStore.GetRoles(userId).SequenceEqual([BuiltInRoles.EverythingName]));
     }
 
     [Fact]

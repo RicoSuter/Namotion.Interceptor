@@ -417,7 +417,7 @@ With `invoke_operation` or `set_property` allowed, the edit form marks the agent
 - **Vehicle commands** ask for no confirmation: an agent or MCP client with `invoke_operation` and `execute` on them, such as with the role `operator`, starts and stops the charging and the climate of a vehicle. [Deny the climate commands](authorization.md#deny-the-climate-commands) to agents that must not run them.
 - **Operations that require administration** cannot be called through MCP either, as agents and external MCP clients never administer, whatever their roles say, see [Administration](authorization.md#administration). Examples: Install update; FRITZ!Box client Block Internet Access and Allow Internet Access; Apply Raspberry Pi Defaults of a GPIO subject.
 
-`invoke_operation` reaches further than `set_property`: an operation can change anything it touches, including configuration, such as **Set Speed** of the sample motor setting `TargetSpeed`. Grant it as carefully. It can also release a Wallbox's charge port through **Pause Charging**, see [Wallbox](../devices/Wallbox.md#operations). And it can send any number of notifications, which can use up a channel's message quota, see [Pushover](../devices/Pushover.md#limitations).
+`invoke_operation` reaches further than `set_property`: an operation can change anything it touches, including configuration, such as **Run Test** of the sample motor setting `TargetSpeed` for the duration of the test. Grant it as carefully. It can also release a Wallbox's charge port through **Pause Charging**, see [Wallbox](../devices/Wallbox.md#operations). And it can send any number of notifications, which can use up a channel's message quota, see [Pushover](../devices/Pushover.md#limitations).
 
 ### Notifications
 

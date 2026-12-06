@@ -327,8 +327,6 @@ namespace HomeBlaze.Storage.Internal
         public HomeBlaze.Storage.Files.MarkdownFile Parent { get; }
         public string Text { get; }
         public string? Title { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        public object? Value { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }

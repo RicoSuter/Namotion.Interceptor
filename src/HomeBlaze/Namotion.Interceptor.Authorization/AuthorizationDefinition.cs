@@ -101,8 +101,9 @@ public sealed class AuthorizationDefinition
     /// whitespace or a control or format character, or names no role of the definition; includes form a cycle, or are
     /// nested more than 64 levels deep.
     /// A rule of those roles is null, has no actions, names an unknown action, has a path pattern, type or tag value that
-    /// is empty, has leading or trailing whitespace or contains a control or format character, selects tags while no
-    /// tag provider is given, or names a tag that is not known.
+    /// is empty, has leading or trailing whitespace or contains a control or format character, has a type that is not a
+    /// full type name as described for <see cref="PermissionRule.Types"/>, selects tags while no tag provider is given,
+    /// or names a tag that is not known.
     /// A path pattern of those rules starts with the provider's separator, '.' or '/', is malformed, has an empty segment (a doubled
     /// or trailing separator), has a segment with leading or trailing whitespace, or matches no member because its last
     /// segment has an index.

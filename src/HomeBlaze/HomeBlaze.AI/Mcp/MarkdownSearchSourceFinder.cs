@@ -35,7 +35,7 @@ internal sealed class MarkdownSearchSourceFinder
     /// in order of path, then property and then a page before notes, so that results and truncation are stable; without those of a subject of an
     /// excluded type or below one, which browse and search do not list. A page is found only when it is readable for the
     /// tools at its path and the policy allows to read and execute its ReadRawContent, and notes only when
-    /// get_property can read them at the path of their metadata.
+    /// get_property can read them at the path of their metadata; a title is given only when the policy allows to read it.
     /// </summary>
     public List<MarkdownSearchSource> Find(ISubjectRegistry registry, IInterceptorSubject rootSubject, string? pathPrefix)
     {
@@ -71,7 +71,7 @@ internal sealed class MarkdownSearchSourceFinder
     {
         if (file is not null && IsPageReadable(root, subject, path))
         {
-            sources.Add(new MarkdownSearchSource(path, null, file.Title, file, null));
+            sources.Add(new MarkdownSearchSource(path, null, TryGetTitle(subject), file, null));
         }
 
         if (notes is null)
@@ -127,7 +127,7 @@ internal sealed class MarkdownSearchSourceFinder
 
             if (propertyName is null)
             {
-                (notes ??= []).Add((null, (subject.Subject as ITitleProvider)?.Title, text));
+                (notes ??= []).Add((null, TryGetTitle(subject), text));
             }
             else if (subject.TryGetProperty(propertyName) is { } property && _configuration.PathProvider.IsPropertyIncluded(property))
             {
@@ -137,6 +137,12 @@ internal sealed class MarkdownSearchSourceFinder
 
         return notes;
     }
+
+    // The title of a page or of the subject of notes, as $title of the subject shows it.
+    private string? TryGetTitle(RegisteredSubject subject) =>
+        HomeBlazeMcpSubjectEnricher.IsMemberReadable(_configuration, subject, nameof(ITitleProvider.Title))
+            ? (subject.Subject as ITitleProvider)?.Title
+            : null;
 
     // The path as search lists it, null for a subject search does not list and also for one below a subject of an
     // excluded type, which search lists but browse does not list in the tree.

@@ -18,7 +18,8 @@ namespace HomeBlaze.Host.Tests.Access.Guard;
 /// <summary>
 /// A widget shows a member of a subject only through <c>Permissions.Read</c>, <c>TryRead</c>, <c>ReadSubjects</c> or
 /// <c>TryReadSubjects</c> of <see cref="UserPermissionsReadExtensions"/> with a getter lambda, or through a helper in
-/// <see cref="CheckedHelpers"/>, so that a member the roles hide stays hidden.
+/// <see cref="CheckedHelpers"/>, except for a method of one whose name ends in <c>Unchecked</c>, so that a member the roles hide
+/// stays hidden.
 /// </summary>
 /// <remarks>
 /// <para>

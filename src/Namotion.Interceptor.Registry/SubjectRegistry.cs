@@ -230,13 +230,10 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
                     // left the registry, see "Parents and children" in docs/registry.md.
                     foreach (var property in registeredSubject.Properties)
                     {
-                        foreach (var child in property.Children)
+                        foreach (var child in property.TakeChildren())
                         {
-                            var childRegistered = _knownSubjects.GetValueOrDefault(child.Subject);
-                            childRegistered?.RemoveParent(property);
+                            _knownSubjects.GetValueOrDefault(child.Subject)?.RemoveParent(property);
                         }
-
-                        property.ClearChildren();
                     }
 
                     _knownSubjects.Remove(change.Subject);

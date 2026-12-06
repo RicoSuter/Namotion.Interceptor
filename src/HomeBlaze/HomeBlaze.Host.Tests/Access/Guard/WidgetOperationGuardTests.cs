@@ -27,10 +27,12 @@ public partial class WidgetOperationGuardTests
         ("HomeBlaze.Components/Metadata/MetadataEditDialog.razor", "SetMetadataAsync"),
     ];
 
-    // Edit components that people who are no full administrators open too, so they are scanned like widgets.
+    // Edit components that run operations of their own besides saving, or that people who are no full administrators open
+    // too, so they are scanned like widgets.
     private static readonly HashSet<string> ScannedEditComponents = new(StringComparer.Ordinal)
     {
-        "RoleEditComponent.razor"
+        "RoleEditComponent.razor",
+        "ZWaveDeviceEditComponent.razor"
     };
 
     [Fact]
@@ -47,7 +49,7 @@ public partial class WidgetOperationGuardTests
     }
 
     [Fact]
-    public void WhenTheSourcesAreEnumerated_ThenTheRoleEditorIsScanned()
+    public void WhenTheSourcesAreEnumerated_ThenTheListedEditComponentsAreScanned()
     {
         // Act
         var fileNames = EnumerateScannedSources(WidgetReadGuardTests.FindSourceDirectory()).Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);

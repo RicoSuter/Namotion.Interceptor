@@ -206,10 +206,28 @@ public sealed class RuleCardTests : RoleEditorTestContext
                 "o",
                 typeof(HomeBlaze.Abstractions.IIconProvider).FullName!,
                 typeof(HomeBlaze.Abstractions.ITitleProvider).FullName!,
+                typeof(TestGenericDevice).FullName!,
                 typeof(Role).FullName!,
                 typeof(TestRoot).FullName!
             ],
             suggestions);
+    }
+
+    [Fact]
+    public async Task WhenARegisteredTypeCannotBeNamedByARule_ThenItIsNotSuggested()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
+        var component = RenderEditor(role);
+        var typeInput = component.FindComponents<ChipListInput>().Single(input => input.Instance.TestId == "rule-types");
+        var search = typeInput.FindComponent<MudAutocomplete<string>>().Instance.SearchFunc!;
+
+        // Act
+        var suggestions = await search("TestGeneric", CancellationToken.None)!;
+
+        // Assert
+        Assert.Equal(["TestGeneric", typeof(TestGenericDevice).FullName!], suggestions);
+        Assert.DoesNotContain(typeof(ITestGenericAbstraction<int>).FullName!, typeInput.Instance.Suggestions!);
     }
 
     [Fact]
@@ -509,9 +527,9 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Theory]
-    [InlineData("ILight")]
-    [InlineData("TestRoot")]
-    public async Task WhenATypeNameWithoutItsNamespaceIsEntered_ThenItIsRejected(string text)
+    [InlineData("ILight", "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.")]
+    [InlineData("HomeBlaze.*", "which is a wildcard; types take no wildcards, use paths or tags.")]
+    public async Task WhenATypeNameThatCannotCompileIsEntered_ThenItIsRejectedWithTheCompileErrorAndSavingIsBlocked(string text, string expectedReason)
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
@@ -521,17 +539,19 @@ public sealed class RuleCardTests : RoleEditorTestContext
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
 
         // Assert
-        Assert.Contains("Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.",
+        Assert.Contains($"A rule has the type '{text}', {expectedReason}",
             component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
         Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
         Assert.False(component.Instance.IsValid);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None)));
+        Assert.Same(role, Graph.GetRole("kitchen"));
     }
 
     [Theory]
-    [InlineData("System.Collections.Generic.List`1")]
-    [InlineData("System.Nullable<System.Int32>")]
-    [InlineData("System.Int32[]")]
-    public async Task WhenAGenericTypeNameIsEntered_ThenItIsRejected(string text)
+    [InlineData("MyPlugin.Devices.ILight")]
+    [InlineData("MyPlugin.Devices.Outer+Nested")]
+    public async Task WhenAFullTypeNameIsEntered_ThenItIsAddedAndSaved(string text)
     {
         // Arrange
         var role = Graph.SetRole("kitchen", allow: [new PermissionRule { Actions = [PermissionAction.Read] }]);
@@ -539,12 +559,11 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Act
         await EnterTextAsync(component, "role-edit-allow-rule-0", "rule-types", text);
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
-        Assert.Contains("Generic types cannot be selected by type; use paths or tags.",
-            component.Find("[data-testid='role-edit-allow-rule-0'] [data-testid='rule-types']").TextContent);
-        Assert.Empty(GetChips(GetCards(component, "allow")[0], "rule-types"));
-        Assert.False(component.Instance.IsValid);
+        Assert.Equal([text], GetChips(GetCards(component, "allow")[0], "rule-types"));
+        Assert.Equal([text], Graph.GetRole("kitchen").Allow[0].Types.ToArray());
     }
 
     [Fact]

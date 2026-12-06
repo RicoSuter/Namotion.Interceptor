@@ -694,15 +694,15 @@ public class AutomationEditorTests
         await Assertions.Expect(second.GetByLabel("Speed")).ToHaveValueAsync("50", new() { Timeout = Timeout });
 
         // Act
-        await second.GetByLabel("Call operation", new() { Exact = true }).FillAsync("/Demo/Motor/SetTargetSpeed");
-        await Assertions.Expect(second.GetByLabel("DurationSeconds")).ToHaveCountAsync(0, new() { Timeout = Timeout });
+        await second.GetByLabel("Call operation", new() { Exact = true }).FillAsync("/Demo/Motor/EmergencyStop");
+        await Assertions.Expect(second.GetByLabel("Speed")).ToHaveCountAsync(0, new() { Timeout = Timeout });
         await SaveAsync(page, dialog);
 
         // Assert
         var calls = (await ReadRuleAsync(washer.FilePath, "started")).GetProperty("actions").EnumerateArray()
             .ToDictionary(action => action.GetProperty("id").GetString()!, action => action.GetProperty("arguments").EnumerateObject().Select(entry => entry.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(["durationSeconds", "gone", "speed"], calls["call-1"]);
-        Assert.Equal(["speed"], calls["call-2"]);
+        Assert.Empty(calls["call-2"]);
     }
 
     [Fact]

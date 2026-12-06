@@ -8,18 +8,20 @@ using Namotion.Interceptor.Registry.Paths;
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// Validates path patterns (cached per pattern) and computes their warnings against the current graph. Thread-safe.
+/// Validates path patterns and type names (cached per value) and computes the warnings of path patterns against the
+/// current graph. Thread-safe.
 /// </summary>
 internal sealed class PathPatterns
 {
-    private const int MaxCachedPathPatterns = 1024;
+    private const int MaxCachedValues = 1024;
 
     private readonly ISubjectRegistry _registry;
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly PathProviderBase _pathProvider;
 
-    // The result depends only on the pattern and the path provider; cleared when full, as an editor validates per keystroke.
-    private readonly ConcurrentDictionary<string, string?> _errors = new(StringComparer.Ordinal);
+    // The result depends only on the value and the path provider; cleared when full, as an editor validates per keystroke.
+    private readonly ConcurrentDictionary<string, string?> _pathPatternErrors = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string?> _typeNameErrors = new(StringComparer.Ordinal);
 
     public PathPatterns(ISubjectRegistry registry, Func<IInterceptorSubject?> rootProvider, PathProviderBase pathProvider)
     {
@@ -29,21 +31,10 @@ internal sealed class PathPatterns
     }
 
     /// <summary>Gets why a path pattern is invalid, see <see cref="PathPatternChecks.Validate"/>, or null.</summary>
-    public string? Validate(string pattern)
-    {
-        if (_errors.TryGetValue(pattern, out var error))
-        {
-            return error;
-        }
+    public string? Validate(string pattern) => GetError(_pathPatternErrors, pattern, PathPatternChecks.Validate);
 
-        error = PathPatternChecks.Validate(pattern, _pathProvider);
-        if (_errors.Count >= MaxCachedPathPatterns)
-        {
-            _errors.Clear();
-        }
-
-        return _errors.GetOrAdd(pattern, error);
-    }
+    /// <summary>Gets why a type name is invalid, see <see cref="PathPatternChecks.ValidateTypeName"/>, or null.</summary>
+    public string? ValidateTypeName(string typeName) => GetError(_typeNameErrors, typeName, PathPatternChecks.ValidateTypeName);
 
     /// <summary>
     /// Gets the warning of a path pattern, see <see cref="PathPatternChecks.GetWarning(string, RegisteredSubject, PathProviderBase)"/>,
@@ -89,6 +80,22 @@ internal sealed class PathPatterns
         {
             return true;
         }
+    }
+
+    private string? GetError(ConcurrentDictionary<string, string?> errors, string value, Func<string, PathProviderBase, string?> validate)
+    {
+        if (errors.TryGetValue(value, out var error))
+        {
+            return error;
+        }
+
+        error = validate(value, _pathProvider);
+        if (errors.Count >= MaxCachedValues)
+        {
+            errors.Clear();
+        }
+
+        return errors.GetOrAdd(value, error);
     }
 
     private string? ComputeWarning(string pattern, Func<string, RegisteredSubject, PathProviderBase, string?> getWarning) =>

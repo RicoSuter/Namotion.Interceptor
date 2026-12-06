@@ -209,6 +209,47 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
         Assert.DoesNotContain("role", error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("HomeBlaze.Abstractions.Devices.Light.ILightbulb")]
+    [InlineData("HomeBlaze.Authorization.Tests.Outer+Nested")]
+    public void WhenATypeNameIsValid_ThenValidationReturnsNoError(string typeName)
+    {
+        // Act
+        var error = _service.ValidateTypeName(typeName);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData("ILight", "A rule has the type 'ILight', which is not a full type name; ")]
+    [InlineData("HomeBlaze.*", "A rule has the type 'HomeBlaze.*', which is a wildcard; ")]
+    [InlineData("System.Collections.Generic.List`1", "A rule has the type 'System.Collections.Generic.List`1', which names a generic type; ")]
+    public void WhenATypeNameIsInvalid_ThenValidationReturnsTheCompileErrorWithoutNamingARole(string typeName, string expectedStart)
+    {
+        // Act
+        var error = _service.ValidateTypeName(typeName);
+
+        // Assert
+        Assert.NotNull(error);
+        Assert.StartsWith(expectedStart, error);
+        Assert.DoesNotContain("role", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WhenATypeNameIsValidatedAgain_ThenTheCachedErrorIsReturned()
+    {
+        // Arrange
+        var first = _service.ValidateTypeName("ILight");
+
+        // Act
+        var second = _service.ValidateTypeName("ILight");
+
+        // Assert
+        Assert.NotNull(first);
+        Assert.Same(first, second);
+    }
+
     [Fact]
     public void WhenAPathPatternIsValidatedAgain_ThenTheCachedErrorIsReturned()
     {

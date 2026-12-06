@@ -57,9 +57,21 @@ public class ComponentReadScannerTests
         Assert.Contains(reads, read => read.SubjectType == subjectType && read.Member == member);
     }
 
-    private static IReadOnlySet<UncheckedRead> Scan(Type component)
+    [Fact]
+    public void WhenAComponentCallsAHelperThatIsNotFollowed_ThenOnlyItsUncheckedMethodsAreFound()
+    {
+        // Act
+        var checkedReads = Scan(typeof(CheckedHelperCalled), type => type != typeof(SampleCheckedHelper));
+        var uncheckedReads = Scan(typeof(UncheckedMethodOfACheckedHelperCalled), type => type != typeof(SampleCheckedHelper));
+
+        // Assert
+        Assert.Empty(checkedReads);
+        Assert.Equal([new UncheckedRead(typeof(ComponentReadSamples), typeof(SampleCheckedHelper), "ReadUnchecked()")], uncheckedReads);
+    }
+
+    private static IReadOnlySet<UncheckedRead> Scan(Type component, Func<Type, bool>? isFollowed = null)
     {
         var assemblies = new HashSet<Assembly> { component.Assembly };
-        return new ComponentReadScanner(assemblies, new SubjectTypes(assemblies), _ => true).FindUncheckedReads(component);
+        return new ComponentReadScanner(assemblies, new SubjectTypes(assemblies), isFollowed ?? (_ => true)).FindUncheckedReads(component);
     }
 }

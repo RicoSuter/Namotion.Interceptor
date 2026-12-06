@@ -24,7 +24,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     // The property name of Authorization.AddUserAsync, which method properties register without the suffix.
     private const string AddUserMemberName = "AddUser";
 
-    // The render thread and the menu timer of a circuit.
+    // The render thread and the menu timer of a circuit, and the callers of an agent, an MCP client or an automation.
     private const int MemoConcurrencyLevel = 2;
 
     private readonly AuthorizationService _authorizationService;
@@ -151,12 +151,13 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     /// <summary>
     /// Whether the member may be written: never when its subject is not visible, see <see cref="IsVisible"/>; a
-    /// configuration member when it may be administered, see <see cref="CanAdminister"/>, any other as the policy allows,
-    /// within the scope of <see cref="IRoleScopedSubject"/>.
+    /// configuration member when it may be administered, see <see cref="CanAdminister"/>, any other as the policy allows;
+    /// both within the scope of <see cref="IRoleScopedSubject"/>.
     /// </summary>
     public bool CanWrite(RegisteredSubjectProperty member) =>
         IsVisible(member.Parent) &&
-        (member.IsConfigurationProperty() ? CanAdminister(member) : IsSharedWithPrincipal(member) && _policy.CanWrite(member));
+        IsSharedWithPrincipal(member) &&
+        (member.IsConfigurationProperty() ? CanAdminister(member) : _policy.CanWrite(member));
 
     /// <summary>
     /// Whether the metadata may be written, decided as <see cref="CanWrite"/> decides about the member that holds it, also

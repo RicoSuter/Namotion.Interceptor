@@ -37,15 +37,6 @@ public partial class Widget : ITitleProvider, IConfigurable
 
     public string? Title => null;
 
-    /// <summary>
-    /// The resolved subject from the path. Null if path is invalid or subject not found.
-    /// </summary>
-    /// <remarks>
-    /// Checks no viewer. A component shows the subject that <see cref="ResolveSubject"/> resolves for its viewer.
-    /// </remarks>
-    [Derived]
-    public IInterceptorSubject? ResolvedSubject => ResolveSubjectUnchecked(Path);
-
     public Widget(SubjectPathResolver pathResolver)
     {
         _pathResolver = pathResolver;
@@ -58,7 +49,7 @@ public partial class Widget : ITitleProvider, IConfigurable
     }
 
     /// <summary>
-    /// Resolves the subject that <see cref="ResolvedSubject"/> would be for the given path, or null, also when the path
+    /// Resolves the subject of the given path for a viewer, or null, also when the path
     /// ends at a reference the viewer may not read, which then renders as a path that leads nowhere.
     /// </summary>
     /// <remarks>
@@ -66,9 +57,6 @@ public partial class Widget : ITitleProvider, IConfigurable
     /// </remarks>
     public IInterceptorSubject? ResolveSubject(string path, IUserPermissions permissions) =>
         string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(_pathResolver, this, path, permissions);
-
-    private IInterceptorSubject? ResolveSubjectUnchecked(string path) =>
-        string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubjectUnchecked(_pathResolver, this, path);
 
     /// <summary>
     /// Whether a subject is this widget or contains it at any depth. Showing such a subject inside the

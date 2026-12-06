@@ -6,35 +6,41 @@ namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
 /// Checks path patterns: whether one is valid, whether one or those of a role name subjects instead of members, and
-/// whether a deny pattern leaves what is below the member it names allowed.
+/// whether a deny pattern leaves what is below the member it names allowed. Also checks whether a type name is valid.
 /// </summary>
 internal static class PathPatternChecks
 {
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
-    // The name of the role a pattern is validated in, removed from the error since the pattern belongs to no role.
-    private const string PatternValidationRoleName = "PatternValidation";
+    // The name of the role a selector is validated in, removed from the error since the selector belongs to no role.
+    private const string ValidationRoleName = "SelectorValidation";
 
     /// <summary>
     /// Gets why a path pattern is invalid, or null when it is valid: it does not compile in a role with one rule holding
     /// it, as the library parses patterns only while compiling.
     /// </summary>
-    public static string? Validate(string pattern, PathProviderBase pathProvider)
+    public static string? Validate(string pattern, PathProviderBase pathProvider) =>
+        GetCompileError(new PermissionRule { Paths = [pattern], Actions = [PermissionAction.Read] }, pathProvider);
+
+    /// <summary>
+    /// Gets why a type name of a rule is invalid, or null when it is valid: it does not compile in a role with one rule
+    /// holding it.
+    /// </summary>
+    public static string? ValidateTypeName(string typeName, PathProviderBase pathProvider) =>
+        GetCompileError(new PermissionRule { Types = [typeName], Actions = [PermissionAction.Read] }, pathProvider);
+
+    private static string? GetCompileError(PermissionRule rule, PathProviderBase pathProvider)
     {
-        var role = new AuthorizationRole
-        {
-            Name = PatternValidationRoleName,
-            Allow = [new PermissionRule { Paths = [pattern], Actions = [PermissionAction.Read] }]
-        };
+        var role = new AuthorizationRole { Name = ValidationRoleName, Allow = [rule] };
 
         try
         {
-            AuthorizationDefinition.Create([role], [], [], pathProvider, RoleCompiler.ValidationRoot, TagProvider).Compile([PatternValidationRoleName]);
+            AuthorizationDefinition.Create([role], [], [], pathProvider, RoleCompiler.ValidationRoot, TagProvider).Compile([ValidationRoleName]);
             return null;
         }
         catch (AuthorizationException exception)
         {
-            return exception.Message.Replace($" of role '{PatternValidationRoleName}'", "", StringComparison.Ordinal);
+            return exception.Message.Replace($" of role '{ValidationRoleName}'", "", StringComparison.Ordinal);
         }
     }
 

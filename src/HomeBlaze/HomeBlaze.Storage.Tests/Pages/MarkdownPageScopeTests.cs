@@ -92,7 +92,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal(42, FindExpression(page.Children.Values, "leaf/Count").Value);
+        Assert.Equal("42", FindExpression(page.Children.Values, "leaf/Count").GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal("Top", FindExpression(page.Children.Values, "leaf/Name").Value);
-        Assert.Equal("Page", FindExpression(page.Children.Values, "Title").Value);
+        Assert.Equal("Top", FindExpression(page.Children.Values, "leaf/Name").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", FindExpression(page.Children.Values, "Title").GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -424,13 +424,11 @@ public class MarkdownPageScopeTests
         var expression = FindExpression(page.Children.Values, "leaf/Count");
         var firstLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
         var referenceChanges = RecordChangedProperties(reference);
-        var expressionChanges = RecordChangedProperties(expression);
 
         // Act
         // Removing an argument makes the reload create the subject again.
         await fixture.UpdatePageAsync(page, content.Replace("Count=1", "Name=New"));
         var secondLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
-        var expressionChangeCountAfterReload = expressionChanges.Count;
         secondLeaf.Count = 99;
 
         // Assert
@@ -438,13 +436,11 @@ public class MarkdownPageScopeTests
         Assert.Same(expression, FindExpression(page.Children.Values, "leaf/Count"));
         Assert.Same(secondLeaf, reference.Resolved);
         Assert.Contains(nameof(TestReference.Resolved), referenceChanges);
-        Assert.Equal(99, expression.Value);
-        Assert.True(expressionChangeCountAfterReload > 0, "The reload did not compute the value again.");
-        Assert.True(expressionChanges.Count > expressionChangeCountAfterReload, "The value does not follow the new subject.");
+        Assert.Equal("99", expression.GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
-    public async Task WhenNamedSubjectIsReplacedOnReload_ThenExpressionInASlotThatResolvedItsNameIsRecalculated()
+    public async Task WhenNamedSubjectIsReplacedOnReload_ThenExpressionInASlotThatResolvedItsNameShowsTheNewSubject()
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
@@ -457,23 +453,18 @@ public class MarkdownPageScopeTests
             ::
             """;
 
-        // The page is in the graph while it is parsed, so the expression is evaluated while the page has a context.
         var page = await fixture.AddPageAsync("page.md", content);
         var expression = FindExpression(page.Children.Values, "leaf/Count");
-        var expressionChanges = RecordChangedProperties(expression);
 
         // Act
         // Removing an argument makes the reload create the subject again.
         await fixture.UpdatePageAsync(page, content.Replace("Count=1", "Name=New"));
         var secondLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
-        var expressionChangeCountAfterReload = expressionChanges.Count;
         secondLeaf.Count = 99;
 
         // Assert
         Assert.Same(expression, FindExpression(page.Children.Values, "leaf/Count"));
-        Assert.Equal(99, expression.Value);
-        Assert.True(expressionChangeCountAfterReload > 0, "The reload did not compute the value again.");
-        Assert.True(expressionChanges.Count > expressionChangeCountAfterReload, "The value does not follow the new subject.");
+        Assert.Equal("99", expression.GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -487,7 +478,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a%7Bb%7D.md/Title }}");
 
         // Assert
-        Assert.Equal("Braces", FindExpression(page.Children.Values, "../a%7Bb%7D.md/Title").Value);
+        Assert.Equal("Braces", FindExpression(page.Children.Values, "../a%7Bb%7D.md/Title").GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -501,7 +492,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a b.md/Title }}");
 
         // Assert
-        Assert.Equal("Space", FindExpression(page.Children.Values, "../a b.md/Title").Value);
+        Assert.Equal("Space", FindExpression(page.Children.Values, "../a b.md/Title").GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -538,7 +529,7 @@ public class MarkdownPageScopeTests
         // Assert
         Assert.Same(later, FindReference(page, "byPath").Resolved);
         Assert.Same(leaf, FindReference(page, "byName").Resolved);
-        Assert.Equal(5, FindExpression(page.Children.Values, "leaf/Count").Value);
+        Assert.Equal("5", FindExpression(page.Children.Values, "leaf/Count").GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -555,7 +546,7 @@ public class MarkdownPageScopeTests
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
 
-        // Assert: a render reads the version of the paths and then the text, see RenderExpression.Value.
+        // Assert: the version of the paths changes, so a render that read the text reads it again.
         Assert.NotEqual(pathsVersionBefore, pathResolver.PathsVersion);
         Assert.Equal("Later", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
