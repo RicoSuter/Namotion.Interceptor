@@ -211,6 +211,7 @@ public class PeopleAuthorizationTests
         // Arrange
         var userName = TestNames.Create("no-roles");
         await using var person = await _fixture.AddPersonAsync(userName);
+
         // Act
         var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
 
@@ -226,9 +227,6 @@ public class PeopleAuthorizationTests
 
     private static ILocator GetSwitch(IPage page, string label) =>
         page.GetByRole(AriaRole.Switch, new() { Name = label, Exact = true });
-
-    private static ILocator GetValueRow(IPage page, string label) =>
-        page.GetByTestId("value-row").Filter(new() { Has = page.GetByTestId("value-label").GetByText(label, new() { Exact = true }) });
 
     private async Task<IPage> OpenDemoPageAsync(SignedInAs user, string pageName)
     {
