@@ -205,10 +205,13 @@ public partial class ZWaveTests
             await nameInput.FillAsync("Other");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
 
-            // Assert
+            // Assert: the error dialog of the edit operation shows the reason, and the edit dialog stays open.
+            var error = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Edit failed with an error." });
+            await Assertions.Expect(error).ToContainTextAsync("The stick belongs to another network than the configured one", new() { Timeout = Timeout });
             var snackbars = page.Locator(".mud-snackbar-content-message");
-            await Assertions.Expect(snackbars).ToContainTextAsync("The stick belongs to another network than the configured one", new() { Timeout = Timeout });
+            await Assertions.Expect(snackbars).ToHaveTextAsync("Error saving configuration: The device could not be saved.", new() { Timeout = Timeout });
             await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+            await Assertions.Expect(nameInput).ToHaveValueAsync("Other");
             Assert.Equal("Plug", hub.DeviceConfigurations[20].Name);
         }
         finally
