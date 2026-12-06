@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 
@@ -49,6 +50,38 @@ public class SelectorValidationTests
         Assert.Contains("leading or trailing whitespace or an invisible character", exception.Message);
     }
 
+    private const string NotAFullName = "which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.";
+    private const string AGenericType = "which names a generic type; generic types cannot be selected by type, use paths or tags.";
+
+    [Theory]
+    [InlineData("ILight", NotAFullName)]
+    [InlineData("Light", NotAFullName)]
+    [InlineData("Outer+Nested", NotAFullName)]
+    [InlineData("MyApp.Box`1", AGenericType)]
+    [InlineData("MyApp.IBox<int>", AGenericType)]
+    [InlineData("MyApp.Box`1[[System.Int32, System.Private.CoreLib]]", AGenericType)]
+    public void WhenATypeIsNotAFullNameOrIsGeneric_ThenTheRoleFailsToCompileNamingIt(string typeName, string reason)
+    {
+        // Arrange
+        var role = Role("Reader", deny: [Rule([PermissionAction.Read], types: [typeName])]);
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => Compile(role));
+        Assert.Equal($"A rule of role 'Reader' has the type '{typeName}', {reason}", exception.Message);
+    }
+
+    [Fact]
+    public void WhenASystemRuleNamesATypeWithoutItsNamespace_ThenTheDefinitionFailsToCreate()
+    {
+        // Arrange
+        ImmutableArray<PermissionRule> systemDeny = [Rule([PermissionAction.Read], types: [nameof(Models.Wifi)])];
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(
+            () => AuthorizationDefinition.Create([], systemDeny, KnownActions, SlashPaths, new Models.Home()));
+        Assert.Equal($"A rule of the system rules has the type 'Wifi', {NotAFullName}", exception.Message);
+    }
+
     [Theory]
     [InlineData("include", "Role 'Agent {1}' includes ' Base', which has leading or trailing whitespace or an invisible character.")]
     [InlineData("path", "A rule of role 'Agent {1}' has the path ' Base' with leading or trailing whitespace or an invisible character.")]
@@ -70,7 +103,6 @@ public class SelectorValidationTests
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.*")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Models.Light")]
     [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Outer+Nested")]
-    [InlineData("type", "Namotion.Interceptor.Authorization.Tests.Generic`1")]
     [InlineData("tag", "secret-data")]
     [InlineData("tag", "area:kitchen")]
     [InlineData("tag", "gr\u00FC\u00DFe")]

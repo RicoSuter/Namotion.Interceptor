@@ -55,7 +55,8 @@ public static class BuiltInRoles
     {
         Name = AgentName,
         Includes = [OperatorName],
-        Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+        // Edit is asked only on the content of a page, so the rule needs no selector.
+        Allow = [new PermissionRule { Actions = [AuthorizationActions.Edit] }]
     };
 
     /// <summary>
@@ -75,8 +76,8 @@ public static class BuiltInRoles
     public static string? GetDescription(string name) => name switch
     {
         ReaderName => "Reads every member and its history and executes queries.",
-        OperatorName => $"Includes {ReaderName}, writes every member and executes operations, but not those that rewrite page text.",
-        AgentName => $"Includes {OperatorName} and executes the operations that rewrite page text.",
+        OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
+        AgentName => $"Includes {OperatorName} and edits pages: their text and their layout blocks.",
         EverythingName => "Allows every action on every member.",
         _ => null
     };

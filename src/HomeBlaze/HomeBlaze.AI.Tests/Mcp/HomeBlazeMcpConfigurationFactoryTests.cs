@@ -224,14 +224,17 @@ public class HomeBlazeMcpConfigurationFactoryTests
     [Theory]
     [InlineData(true, "write", false)]
     [InlineData(true, "Write", false)]
+    [InlineData(true, "edit", false)]
+    [InlineData(true, "Edit", false)]
     [InlineData(true, "read", true)]
     [InlineData(true, "execute", true)]
     [InlineData(true, "history", true)]
     [InlineData(false, "read", false)]
     [InlineData(false, "write", false)]
+    [InlineData(false, "edit", false)]
     [InlineData(false, "execute", false)]
     [InlineData(false, "history", false)]
-    public void WhenTheServerIsReadOnly_ThenOnlyTheWritesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(bool policyAllowsAll, string action, bool isAllowed)
+    public void WhenTheServerIsReadOnly_ThenOnlyTheChangesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(bool policyAllowsAll, string action, bool isAllowed)
     {
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);

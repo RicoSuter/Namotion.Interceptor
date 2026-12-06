@@ -36,7 +36,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var allowCard = Assert.Single(GetCards(component, "allow"));
         Assert.Equal(["Devices/**"], GetChips(allowCard, "rule-paths"));
         Assert.Equal("any", allowCard.QuerySelector("[data-testid='rule-types-any']")?.TextContent.Trim());
-        Assert.Equal([true, false, true, false], GetActionStates(component, 0));
+        Assert.Equal([true, false, true, false, false], GetActionStates(component, 0));
 
         var denyCard = Assert.Single(GetCards(component, "deny"));
         Assert.Equal([MemberTags.Secret], GetCheckedTags(denyCard));

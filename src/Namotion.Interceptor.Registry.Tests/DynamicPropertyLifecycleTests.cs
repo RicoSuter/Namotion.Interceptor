@@ -1,6 +1,7 @@
 using System.Reactive.Linq;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Tests.Models;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -209,5 +210,45 @@ public class DynamicPropertyLifecycleTests
         Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties["Extra"].Type);
         Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties[nameof(Person.FirstName)].Type);
         Assert.Same(existing, registeredRoot.TryGetProperty("Extra"));
+    }
+
+    [Fact]
+    public async Task WhenTwoThreadsAddAPropertyOfTheSameName_ThenExactlyOneSucceedsAndTheMetadataMatchesTheRegisteredProperty()
+    {
+        for (var iteration = 0; iteration < 300; iteration++)
+        {
+            // Arrange
+            var context = InterceptorSubjectContext
+                .Create()
+                .WithFullPropertyTracking()
+                .WithRegistry();
+            var root = new Person(context);
+            var registeredRoot = root.TryGetRegisteredSubject()!;
+            object? value = null;
+            using var barrier = new Barrier(2);
+
+            ArgumentException? TryAdd(Type type)
+            {
+                barrier.SignalAndWait();
+                try
+                {
+                    registeredRoot.AddProperty("Extra", type, _ => value, (_, newValue) => value = newValue);
+                    return null;
+                }
+                catch (ArgumentException exception)
+                {
+                    return exception;
+                }
+            }
+
+            // Act
+            var refusals = await Task.WhenAll(
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => TryAdd(typeof(string)), "add string"),
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => TryAdd(typeof(object)), "add object"));
+
+            // Assert
+            Assert.Single(refusals, refusal => refusal is not null);
+            Assert.Equal(registeredRoot.TryGetProperty("Extra")!.Type, ((IInterceptorSubject)root).Properties["Extra"].Type);
+        }
     }
 }

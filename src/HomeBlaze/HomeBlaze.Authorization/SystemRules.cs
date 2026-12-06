@@ -10,7 +10,7 @@ public static class SystemRules
 {
     /// <summary>
     /// Denies reading, writing and the history of secrets, writing configuration, executing operations that require
-    /// confirmation or a user interface, and every action on principals (see <see cref="IPrincipal"/>), and on the
+    /// confirmation or a user interface, and every action on agents (see <see cref="IAgentPrincipal"/>), and on the
     /// authorization and its roles.
     /// </summary>
     public static ImmutableArray<PermissionRule> Rules { get; } =
@@ -19,7 +19,7 @@ public static class SystemRules
         new PermissionRule { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] },
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
-        new PermissionRule { Types = [typeof(IPrincipal).FullName!], Actions = AuthorizationActions.All },
+        new PermissionRule { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All },
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!], Actions = AuthorizationActions.All }
     ];
 }

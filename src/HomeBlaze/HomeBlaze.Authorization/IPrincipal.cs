@@ -2,7 +2,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// A principal that holds roles. A subject in the graph that implements it is found by
-/// <see cref="AuthorizationService.GetPrincipalsNaming"/>, and the system rules deny every action on it.
+/// <see cref="AuthorizationService.GetPrincipalsNaming"/>; the system rules deny every action on agents, see
+/// <see cref="IAgentPrincipal"/>.
 /// </summary>
 public interface IPrincipal
 {

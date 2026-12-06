@@ -39,13 +39,13 @@ public class WorkedExampleTests
 
     private static readonly AuthorizationRole LightOperator = Role("LightOperator",
         includes: ["FullReader"],
-        allow: [Rule([PermissionAction.Write, Execute], types: ["ILight"], paths: ["**/IsOn", "**/Brightness"])],
+        allow: [Rule([PermissionAction.Write, Execute], types: [typeof(ILight).FullName!], paths: ["**/IsOn", "**/Brightness"])],
         deny: [Rule([PermissionAction.Write, Execute], paths: ["Rooms[Bedroom]/**"])]);
 
     private static readonly ImmutableArray<PermissionRule> SystemDeny =
     [
         Rule([PermissionAction.Read, PermissionAction.Write, History], tags: ["secret"]),
-        Rule(KnownActions, types: ["Wifi"])
+        Rule(KnownActions, types: [typeof(Wifi).FullName!])
     ];
 
     private static AuthorizationPolicy Policy(Home home) => Compile([FullReader, LightOperator], ["LightOperator"], SystemDeny, Tags, root: home);

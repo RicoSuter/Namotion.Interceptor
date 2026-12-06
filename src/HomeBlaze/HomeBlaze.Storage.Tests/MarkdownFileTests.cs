@@ -516,7 +516,7 @@ public class MarkdownFileTests
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(content, CancellationToken.None));
-        Assert.StartsWith("Blocks cannot be added, changed or removed", exception.Message);
+        Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(PageWithSecretBlock, await ReadStoredPageAsync(markdown));
     }
 
@@ -539,12 +539,11 @@ public class MarkdownFileTests
     }
 
     [Fact]
-    public async Task WhenAnAgentMayEditPageLayout_ThenLayoutAroundABlockWithASecretKeepsTheSecretAndTheBlock()
+    public async Task WhenAPageIsEdited_ThenLayoutAroundABlockWithASecretKeepsTheSecretAndTheBlock()
     {
         // Arrange
         var markdown = await CreatePageInGraphAsync(PageWithSecretBlock);
         var view = markdown.ReadRawContent()!;
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act
         await markdown.ReplaceContentAsync(

@@ -40,9 +40,9 @@ public class MemberDescriptionTests
             data.Add("tags", "NOTE", state, true, true);
             data.Add("tags", "attribute", state, false, false);
             data.Add("tags", "other", state, false, false);
-            data.Add("types", nameof(Light), state, true, true);
+            data.Add("types", typeof(Light).FullName!, state, true, true);
             data.Add("types", typeof(ILight).FullName!, state, true, true);
-            data.Add("types", nameof(Room), state, false, false);
+            data.Add("types", typeof(Room).FullName!, state, false, false);
             data.Add("paths", "**", state, true, true);
             data.Add("paths", "**/" + PropertyName, state, true, true);
             data.Add("paths", "**/*" + PropertyName, state, true, true);

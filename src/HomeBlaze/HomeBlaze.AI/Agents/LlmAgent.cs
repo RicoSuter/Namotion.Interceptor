@@ -20,7 +20,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IPrincipal
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IAgentPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -124,11 +124,11 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     /// <summary>
     /// The names of the roles that decide what the agent's tools may read, write, execute and read the history of;
-    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default and
-    /// when set to null. Replaced as a whole, never changed in place.
+    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default; empty when
+    /// set to null. Replaced as a whole, never changed in place.
     /// </summary>
     [Configuration]
-    public partial List<string> Roles { get; set; }
+    public partial string[] Roles { get; set; }
 
     IReadOnlyCollection<string> IPrincipal.Roles => Roles;
 
@@ -409,7 +409,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
-    partial void OnRolesChanging(ref List<string> newValue, ref bool cancel) => newValue ??= [BuiltInRoles.OperatorName];
+    partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
@@ -602,7 +602,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     // Called outside the state lock, as the authorization service may compile and write the statuses of roles.
-    private (long Computation, AuthorizationResult Result) GetRolesPolicy(List<string> roles)
+    private (long Computation, AuthorizationResult Result) GetRolesPolicy(IReadOnlyCollection<string> roles)
     {
         var computation = Interlocked.Increment(ref _rolesErrorComputation);
         return (computation, _services.AuthorizationService.GetPolicy(roles));

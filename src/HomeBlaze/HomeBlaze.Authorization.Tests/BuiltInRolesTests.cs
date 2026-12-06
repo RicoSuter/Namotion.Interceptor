@@ -27,8 +27,8 @@ public class BuiltInRolesTests
 
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
-    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations, but not those that rewrite page text.")]
-    [InlineData(BuiltInRoles.AgentName, "Includes operator and executes the operations that rewrite page text.")]
+    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
+    [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
     [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
     [InlineData("custom", null)]
     public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
@@ -121,34 +121,22 @@ public class BuiltInRolesTests
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
     }
 
-    [Fact]
-    public void WhenTheRoleIsOperator_ThenItDoesNotExecuteAnOperationThatRewritesPageText()
-    {
-        // Arrange
-        var subject = CreateSubject();
-        var policy = Compile(BuiltInRoles.OperatorName, subject.Subject);
-
-        // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
-
-        // Assert
-        Assert.False(isAllowed);
-    }
-
     [Theory]
-    [InlineData(BuiltInRoles.AgentName)]
-    [InlineData(BuiltInRoles.EverythingName)]
-    public void WhenTheRoleIsAgentOrEverything_ThenItExecutesAnOperationThatRewritesPageText(string roleName)
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, true)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenARoleIsAskedForEdit_ThenOnlyAgentAndEverythingAllowIt(string roleName, bool expected)
     {
         // Arrange
         var subject = CreateSubject();
         var policy = Compile(roleName, subject.Subject);
 
         // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+        var canEdit = policy.IsAllowed(subject.TryGetProperty(nameof(TagTestSubject.Content))!, AuthorizationActions.Edit);
 
         // Assert
-        Assert.True(isAllowed);
+        Assert.Equal(expected, canEdit);
     }
 
     [Fact]
@@ -166,24 +154,26 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenACustomRoleIncludesOperatorAndAllowsPageText_ThenItExecutesAnOperationThatRewritesPageText()
+    public void WhenACustomRoleIncludesOperatorAndAllowsEdit_ThenItEditsButOperatorAloneDoesNot()
     {
         // Arrange
         var subject = CreateSubject();
-        var pageEditor = new AuthorizationRole
+        var docsEditor = new AuthorizationRole
         {
-            Name = "page-editor",
+            Name = "docs-editor",
             Includes = [BuiltInRoles.OperatorName],
-            Allow = [new PermissionRule { Tags = [MemberTags.PageText], Actions = [AuthorizationActions.Execute] }]
+            Allow = [new PermissionRule { Paths = ["**/Content"], Actions = [AuthorizationActions.Edit] }]
         };
-        var policy = new RoleCompiler([.. BuiltInRoles.All, pageEditor], RulePathProvider.Instance, subject.Subject)
-            .Compile([pageEditor.Name]).Policy;
+        var compiler = new RoleCompiler([.. BuiltInRoles.All, docsEditor], RulePathProvider.Instance, subject.Subject);
+        var content = subject.TryGetProperty(nameof(TagTestSubject.Content))!;
 
         // Act
-        var isAllowed = policy.IsAllowed(subject.TryGetProperty("Rewrite")!, AuthorizationActions.Execute);
+        var docsEditorCanEdit = compiler.Compile([docsEditor.Name]).Policy.IsAllowed(content, AuthorizationActions.Edit);
+        var operatorCanEdit = compiler.Compile([BuiltInRoles.OperatorName]).Policy.IsAllowed(content, AuthorizationActions.Edit);
 
         // Assert
-        Assert.True(isAllowed);
+        Assert.True(docsEditorCanEdit);
+        Assert.False(operatorCanEdit);
     }
 
     [Fact]
@@ -219,14 +209,31 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAPrincipal()
+    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEverythingOnAnAgent()
+    {
+        // Arrange
+        var agent = new TestAgent(TestContext.Create()).TryGetRegisteredSubject()!;
+        var policy = Compile(BuiltInRoles.EverythingName, agent.Subject);
+
+        // Act & Assert
+        AssertDeniesEveryAction(policy, agent);
+    }
+
+    [Fact]
+    public void WhenAPrincipalIsNoAgent_ThenTheSystemRulesLeaveItToTheRoles()
     {
         // Arrange
         var principal = new TestPrincipal(TestContext.Create()).TryGetRegisteredSubject()!;
         var policy = Compile(BuiltInRoles.EverythingName, principal.Subject);
 
-        // Act & Assert
-        AssertDeniesEveryAction(policy, principal);
+        // Act
+        var canReadStatus = policy.CanRead(principal.TryGetProperty(nameof(TestPrincipal.Status))!);
+        var canStop = policy.IsAllowed(principal.TryGetProperty("Stop")!, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(canReadStatus);
+        Assert.True(canStop);
+        Assert.True(policy.IsVisible(principal));
     }
 
     [Fact]

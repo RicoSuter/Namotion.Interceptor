@@ -13,7 +13,7 @@
                            HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-paths" />
         </MudItem>
         <MudItem xs="12" md="6">
-            <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces, by simple or full name, case-sensitive."
+            <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces by full name, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb, case-sensitive."
                            Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
                            Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
         </MudItem>
@@ -138,18 +138,28 @@
 
     private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
-    // No type name has whitespace or a comma, so a rule naming one would never match.
-    private static string? ValidateTypeName(string name) =>
-        name.Any(character => char.IsWhiteSpace(character) || character == ',') ? "A type name contains no whitespace or comma; add each type on its own." : null;
-
-    // Only a warning, as a rule may name a type that is not loaded yet, or a full name, whose simple name is checked.
-    private string? WarnTypeName(string name)
+    // A rule naming a generic type or a type without its namespace fails to compile, and no type name has whitespace
+    // or a comma.
+    private static string? ValidateTypeName(string name)
     {
-        var simpleName = name[(name.LastIndexOf('.') + 1)..];
-        return TypeNames.Contains(simpleName, StringComparer.Ordinal)
+        if (name.Any(character => char.IsWhiteSpace(character) || character == ','))
+        {
+            return "A type name contains no whitespace or comma; add each type on its own.";
+        }
+
+        if (name.AsSpan().IndexOfAny("`<>[]") >= 0)
+        {
+            return "Generic types cannot be selected by type; use paths or tags.";
+        }
+
+        return name.Contains('.') ? null : "Name the type with its namespace, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb.";
+    }
+
+    // Only a warning, as a rule may name a type of a plugin that is not loaded yet.
+    private string? WarnTypeName(string name) =>
+        TypeNames.Contains(name, StringComparer.Ordinal)
             ? null
             : "No known subject type or interface has this name; check its spelling and case.";
-    }
 
     // The warnings of the paths of a deny rule that match one member holding subjects and leave what is below it
     // allowed, or null.

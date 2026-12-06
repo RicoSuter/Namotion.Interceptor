@@ -669,7 +669,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
         {
             Name = "NoStorageChildren",
             Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Types = [nameof(FluentStorageContainer)], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
+            Deny = [new PermissionRule { Types = [typeof(FluentStorageContainer).FullName!], Paths = ["**/" + nameof(FluentStorageContainer.Children)], Actions = [PermissionAction.Read] }]
         };
         var tool = CreateTools(services, root, TestAccessPolicies.Create(role.Name, root, role))[HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName];
 
