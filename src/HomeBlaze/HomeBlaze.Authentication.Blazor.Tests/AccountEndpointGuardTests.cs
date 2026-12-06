@@ -56,6 +56,7 @@ public class AccountEndpointGuardTests
 
         // Assert
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response, HttpStatusCode.Unauthorized));
+        Assert.Null(host.GetUser(AdminSeeding.AdminUserName).DisplayName);
     }
 
     [Theory]
