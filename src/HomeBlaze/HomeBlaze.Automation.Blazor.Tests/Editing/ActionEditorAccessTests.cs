@@ -105,8 +105,8 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
         Assert.Empty(missing.FindAll("[data-testid='automation-template-field']"));
         Assert.Empty(hidden.FindAll("[data-testid='automation-template-field']"));
         Assert.Equal(
-            missing.Find("[data-testid='automation-action'] .mt-2.ml-6").TextContent,
-            hidden.Find("[data-testid='automation-action'] .mt-2.ml-6").TextContent);
+            missing.Find("[data-testid='automation-action-value']").TextContent,
+            hidden.Find("[data-testid='automation-action-value']").TextContent);
     }
 
     [Fact]

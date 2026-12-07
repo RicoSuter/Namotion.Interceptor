@@ -30,6 +30,8 @@ namespace HomeBlaze.Automation.Blazor
         [Microsoft.AspNetCore.Components.Parameter]
         public HomeBlaze.Automation.Automation Automation { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
+        public bool CanOpenRule { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
         public string? CurrentDetail { get; set; }
         [Microsoft.AspNetCore.Components.EditorRequired]
         [Microsoft.AspNetCore.Components.Parameter]

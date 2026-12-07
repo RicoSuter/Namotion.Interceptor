@@ -85,7 +85,8 @@
                         @foreach (var (key, rule) in rules)
                         {
                             var canTest = Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow));
-                            <tr class="automation-rule-row" style="cursor: pointer;" @onclick="@(() => RuleOpened.InvokeAsync(key))" data-testid="automation-rule-row">
+                            <tr class="@(CanOpenRule ? "automation-rule-row automation-rule-openable" : "automation-rule-row")"
+                                @onclick="@(CanOpenRule ? EventCallback.Factory.Create(this, () => RuleOpened.InvokeAsync(key)) : default)" data-testid="automation-rule-row">
                                 <td>
                                     @RuleNameButton(key, rule, "automation-rule-name")
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@DescribeScope(rule)</MudText>
@@ -122,7 +123,8 @@
                 @foreach (var (key, rule) in rules)
                 {
                     var canTest = Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow));
-                    <MudPaper Outlined="true" Class="pa-3" Style="cursor: pointer;" @onclick="@(() => RuleOpened.InvokeAsync(key))" data-testid="automation-rule-card">
+                    <MudPaper Outlined="true" Class="pa-3" Style="@(CanOpenRule ? "cursor: pointer;" : null)"
+                              @onclick="@(CanOpenRule ? EventCallback.Factory.Create(this, () => RuleOpened.InvokeAsync(key)) : default)" data-testid="automation-rule-card">
                         <div class="d-flex align-center gap-2">
                             <div class="flex-grow-1" style="min-width: 0;">
                                 @RuleNameButton(key, rule, "automation-rule-name-card")
@@ -172,8 +174,11 @@
     /// <summary>Called with the key and the rule whose Test now button is clicked.</summary>
     [Parameter] public EventCallback<(string Key, AutomationRule Rule)> TestRequested { get; set; }
 
-    /// <summary>Called with the key of the rule whose name, row or card is clicked.</summary>
+    /// <summary>Called with the key of the rule whose name, row or card is clicked, while <see cref="CanOpenRule"/> is true.</summary>
     [Parameter] public EventCallback<string> RuleOpened { get; set; }
+
+    /// <summary>Whether the viewer may open a rule in the editor; otherwise the names of the rules are plain text.</summary>
+    [Parameter] public bool CanOpenRule { get; set; }
 
     /// <summary>Called when the button to edit the notes, links and tags of the automation is clicked.</summary>
     [Parameter] public EventCallback NotesEditRequested { get; set; }
@@ -185,9 +190,11 @@
 
     // The keyboard opens a rule with its name; a click on the row or card around it is a convenience for the mouse, which
     // the name must not raise a second time.
-    private RenderFragment RuleNameButton(string key, AutomationRule rule, string testId) => @<button type="button" class="automation-rule-name"
-        aria-label="@($"Edit rule {rule.Name ?? key}")" @onclick="@(() => RuleOpened.InvokeAsync(key))" @onclick:stopPropagation="true"
-        data-testid="@testId">@(rule.Name ?? key)</button>;
+    private RenderFragment RuleNameButton(string key, AutomationRule rule, string testId) => CanOpenRule
+        ? @<button type="button" class="automation-rule-name"
+              aria-label="@($"Edit rule {rule.Name ?? key}")" @onclick="@(() => RuleOpened.InvokeAsync(key))" @onclick:stopPropagation="true"
+              data-testid="@testId">@(rule.Name ?? key)</button>
+        : @<span class="automation-rule-name" data-testid="@testId">@(rule.Name ?? key)</span>;
 
     private Task OpenTagFilterAsync(string tag) => MetadataTagFilterDialog.ShowAsync(DialogService, tag);
 
