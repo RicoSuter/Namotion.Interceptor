@@ -35,8 +35,11 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
     }
 
     private IRenderedComponent<ActionEditor> RenderEditor(string operationPath) =>
+        RenderEditor(new InvokeOperationAction { OperationPath = operationPath });
+
+    private IRenderedComponent<ActionEditor> RenderEditor(AutomationAction action) =>
         Render<ActionEditor>(parameters => parameters
-            .Add(editor => editor.Value, new InvokeOperationAction { OperationPath = operationPath })
+            .Add(editor => editor.Value, action)
             .Add(editor => editor.Automation, _automation)
             .Add(editor => editor.RuleKey, "rule")
             .Add(editor => editor.Expressions, new RuleExpressions(_automation, "rule", allowsEvent: false, Permissions)));
@@ -67,6 +70,42 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
         Assert.Contains(NoOperationText, missing.Markup, StringComparison.Ordinal);
         Assert.Empty(hidden.FindAll("[data-testid='automation-action-arguments']"));
         Assert.Contains(NoOperationText, hidden.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenARelativePathLeadsToATargetTheViewerMayNotSee_ThenItShowsAsAMissingOne()
+    {
+        // Arrange
+        var shown = RenderEditor("../Rules[target]/TestNow");
+        Permissions.NotVisible.Add(_target);
+
+        // Act
+        var hidden = RenderEditor("../Rules[target]/TestNow");
+
+        // Assert
+        Assert.NotEmpty(shown.FindAll("[data-testid='automation-action-arguments']"));
+        Assert.Empty(hidden.FindAll("[data-testid='automation-action-arguments']"));
+        Assert.Contains(NoOperationText, hidden.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotReadThePropertyAnActionWrites_ThenItShowsAsAMissingOne()
+    {
+        // Arrange
+        var shown = RenderEditor(new SetPropertyAction { PropertyPath = "/Rules[target]/Name" });
+        var missing = RenderEditor(new SetPropertyAction { PropertyPath = "/Rules[target]/Missing" });
+        Permissions.CannotRead.Add(_target.TryGetRegisteredSubject()!.TryGetProperty(nameof(AutomationRule.Name))!);
+
+        // Act
+        var hidden = RenderEditor(new SetPropertyAction { PropertyPath = "/Rules[target]/Name" });
+
+        // Assert
+        Assert.NotEmpty(shown.FindAll("[data-testid='automation-template-field']"));
+        Assert.Empty(missing.FindAll("[data-testid='automation-template-field']"));
+        Assert.Empty(hidden.FindAll("[data-testid='automation-template-field']"));
+        Assert.Equal(
+            missing.Find("[data-testid='automation-action'] .mt-2.ml-6").TextContent,
+            hidden.Find("[data-testid='automation-action'] .mt-2.ml-6").TextContent);
     }
 
     [Fact]
