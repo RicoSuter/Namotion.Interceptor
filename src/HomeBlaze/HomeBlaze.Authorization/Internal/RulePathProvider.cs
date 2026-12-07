@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -10,6 +11,10 @@ namespace HomeBlaze.Authorization.Internal;
 /// </summary>
 internal sealed class RulePathProvider : StateAttributePathProvider
 {
+    // Exact for the registration's lifetime: its name, parent and attribute metadata are readonly, and a subject's
+    // properties are only added, never removed or replaced.
+    private static readonly ConditionalWeakTable<RegisteredSubjectProperty, string> AttributeNames = new();
+
     private RulePathProvider()
     {
     }
@@ -40,6 +45,23 @@ internal sealed class RulePathProvider : StateAttributePathProvider
     // declared in C# has a property name of its own, such as Temperature_Unit, that no tool shows. Null when the chain of
     // properties is broken, as the registry tolerates.
     private static string? GetAttributeName(RegisteredSubjectProperty attribute)
+    {
+        if (AttributeNames.TryGetValue(attribute, out var cachedName))
+        {
+            return cachedName;
+        }
+
+        var name = BuildAttributeName(attribute);
+        if (name is not null)
+        {
+            // A null is not stored: the missing property of the chain can still be added.
+            AttributeNames.TryAdd(attribute, name);
+        }
+
+        return name;
+    }
+
+    private static string? BuildAttributeName(RegisteredSubjectProperty attribute)
     {
         var name = attribute.BrowseName;
         var remainingSteps = attribute.Parent.Properties.Length;

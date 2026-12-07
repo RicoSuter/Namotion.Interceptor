@@ -96,8 +96,9 @@ public partial class LlmAgent
     /// <summary>
     /// Gets the access policy of a turn from <paramref name="roles"/> and records why the roles cannot be used, which the
     /// end of the turn reports in the status; the turn then runs with a policy that denies everything. Each tool call of
-    /// the turn creates the permissions of the agent's current roles again, from the current snapshot, and decides with
-    /// them for the whole call, so that a role removed or changed while the turn runs applies from the next call.
+    /// the turn gets the permissions of the agent's current roles from the current snapshot, shared with every principal
+    /// of those roles, and decides with them for the whole call, so that a role removed or changed while the turn runs
+    /// applies from the next call.
     /// </summary>
     private AuthorizationMcpAccessPolicy GetTurnAccessPolicy(string[] roles)
     {

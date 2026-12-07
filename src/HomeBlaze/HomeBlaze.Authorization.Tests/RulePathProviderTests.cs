@@ -7,6 +7,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
@@ -84,6 +85,27 @@ public class RulePathProviderTests
         Assert.Equal("Temperature@Unit", segment);
         Assert.Null(result.Error);
         Assert.Equal(!deniesUnit, result.Policy.CanRead(unit));
+    }
+
+    [Fact]
+    public void WhenTheAttributedPropertyIsAddedLater_ThenTheAttributeIsNamedOnceItResolves()
+    {
+        // Arrange
+        var subject = new PathTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
+        var unit = subject.AddProperty("Speed_Unit", typeof(string), _ => "rpm", null, new PropertyAttributeAttribute("Speed", "Unit"));
+        var provider = RulePathProvider.Instance;
+        var isNamedBefore = provider.TryGetPropertySegment(unit, out _);
+
+        // Act
+        subject.AddProperty("Speed", typeof(decimal), _ => 1m, null);
+        var isNamed = provider.TryGetPropertySegment(unit, out var segment);
+        provider.TryGetPropertySegment(unit, out var repeatedSegment);
+
+        // Assert
+        Assert.False(isNamedBefore);
+        Assert.True(isNamed);
+        Assert.Equal("Speed@Unit", segment);
+        Assert.Same(segment, repeatedSegment);
     }
 
     // Removed metadata stays registered with a null value, as the registry cannot remove a property.
