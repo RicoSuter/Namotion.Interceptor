@@ -3,6 +3,7 @@
 @implements ISubjectComponent
 @using global::HomeBlaze.Components.Dialogs
 @using global::HomeBlaze.Authorization.Abstractions
+@using global::HomeBlaze.Components.Abstractions.Access
 @using global::HomeBlaze.Components.Metadata
 @using global::HomeBlaze.Components.Operations
 @using global::HomeBlaze.Services.Components
@@ -18,6 +19,7 @@
 {
     @* Read in the render of the page itself, not in the content of a child component, so that a run renders the page and its runs are read again. *@
     _renderedRunsKey = RecentRuns.GetKey(automation);
+    var canEdit = CanEdit(automation);
     @* Fills the viewport below the app bar, so the header and the tabs stay in view and the tab content scrolls on its own.
        The max height caps it to the pane when the page is shown next to its editor. *@
     <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2" data-testid="automation-page"
@@ -42,9 +44,10 @@
                                    OnClick="@(() => ResetAsync(automation))" Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
                                    Style="width: 44px; height: 44px;" data-testid="automation-reset-icon" />
                 </MudTooltip>
-                <MudTooltip Text="Edit">
+                <MudTooltip Text="@(canEdit ? "Edit" : AccessDeniedTexts.Tooltip)">
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Variant="Variant.Outlined" Color="Color.Primary" aria-label="Edit"
-                                   OnClick="@(() => EditAsync(automation))" Style="width: 44px; height: 44px;" data-testid="automation-edit-icon" />
+                                   OnClick="@(() => EditAsync(automation))" Disabled="@(!canEdit)"
+                                   Style="width: 44px; height: 44px;" data-testid="automation-edit-icon" />
                 </MudTooltip>
             </div>
             <div class="d-none d-sm-flex gap-2 flex-shrink-0">
@@ -52,6 +55,7 @@
                            Disabled="@(!Permissions.CanInvoke(automation, nameof(Automation.ResetState)))"
                            data-testid="automation-reset">Reset state</MudButton>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(automation))"
+                           Disabled="@(!canEdit)" title="@(canEdit ? null : AccessDeniedTexts.Tooltip)"
                            data-testid="automation-edit">Edit</MudButton>
             </div>
         </MudStack>
@@ -202,12 +206,20 @@
         await DialogService.ShowAsync<RuleTestDialog>($"Test now: {rule.Name ?? key}", parameters, options);
     }
 
+    // The editor and its validation errors name the targets of the actions, so it opens only for a viewer who may change
+    // the configuration, as the edit button of the subject browser does; a rule row then opens nothing.
+    private bool CanEdit(Automation automation) => Permissions.CanAdministerConfiguration(automation);
+
     private Task EditAsync(Automation automation) =>
-        SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}");
+        CanEdit(automation)
+            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}")
+            : Task.CompletedTask;
 
     private Task OpenRuleAsync(Automation automation, string ruleKey) =>
-        SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}",
-            new Dictionary<string, object?> { [nameof(AutomationEditComponent.InitialRuleKey)] = ruleKey });
+        CanEdit(automation)
+            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}",
+                new Dictionary<string, object?> { [nameof(AutomationEditComponent.InitialRuleKey)] = ruleKey })
+            : Task.CompletedTask;
 
     private async Task EditNotesAsync(Automation automation)
     {
