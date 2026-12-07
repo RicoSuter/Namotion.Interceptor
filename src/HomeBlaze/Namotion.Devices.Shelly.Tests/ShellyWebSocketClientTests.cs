@@ -15,6 +15,8 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     private readonly ShellyDevice _device;
     private readonly ShellyWebSocketClient _client;
     private Task _runTask = Task.CompletedTask;
+    private ShellyDevice? _otherDevice;
+    private Task _otherRunTask = Task.CompletedTask;
 
     public ShellyWebSocketClientTests()
     {
@@ -28,6 +30,8 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     {
         await _cancellation.CancelAsync();
         await _runTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await _otherRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        _otherDevice?.Dispose();
         _device.Dispose();
         _httpClientFactory.Dispose();
         await _server.DisposeAsync();
@@ -38,6 +42,14 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     {
         _device.Password = password;
         _runTask = _client.RunAsync(_cancellation.Token);
+    }
+
+    /// <summary>Connects a second subject of the same device, as another instance of the application would.</summary>
+    private ShellyDevice StartOtherSubject()
+    {
+        _otherDevice = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
+        _otherRunTask = new ShellyWebSocketClient(_otherDevice, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20)).RunAsync(_cancellation.Token);
+        return _otherDevice;
     }
 
     private int CountExecuted() => _server.Executed.Count(entry => entry == "Shelly.GetStatus");
@@ -133,6 +145,56 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         Assert.Equal(2, _server.WebSocketFrames.Count);
         Assert.False(_server.WebSocketFrames[0].TryGetProperty("auth", out _));
         Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenTwoSubjectsConnectToTheSameDevice_ThenBothReceiveNotifications()
+    {
+        // Arrange
+        Start(null);
+        var otherDevice = StartOtherSubject();
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches.Length == 1 && otherDevice.Switches.Length == 1);
+
+        // Act
+        await _server.PushAsync("""{ "method": "NotifyStatus", "params": { "switch:0": { "id": 0, "output": true } } }""");
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches[0].IsOn == true && otherDevice.Switches[0].IsOn == true);
+    }
+
+    [Fact]
+    public async Task WhenTheSameSubjectConnectsAgain_ThenItKeepsItsClientName()
+    {
+        // Arrange
+        using var firstCancellation = new CancellationTokenSource();
+        var firstRunTask = _client.RunAsync(firstCancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
+        await firstCancellation.CancelAsync();
+        await firstRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+
+        // Act
+        var client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
+        _runTask = client.RunAsync(_cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
+
+        // Assert
+        var sources = _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct().ToArray();
+        var source = Assert.Single(sources);
+        Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", source);
+    }
+
+    [Fact]
+    public async Task WhenTwoSubjectsConnectToTheSameDevice_ThenTheyUseDifferentClientNames()
+    {
+        // Act
+        Start(null);
+        StartOtherSubject();
+        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
+
+        // Assert
+        var sources = _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct().ToArray();
+        Assert.Equal(2, sources.Length);
+        Assert.All(sources, source => Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", source));
     }
 
     [Fact]

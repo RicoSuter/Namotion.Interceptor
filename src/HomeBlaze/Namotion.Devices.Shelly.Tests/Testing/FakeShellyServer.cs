@@ -27,6 +27,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     private readonly ConcurrentQueue<JsonElement> _webSocketFrames = new();
     private readonly ConcurrentQueue<string> _executed = new();
     private readonly ConcurrentDictionary<WebSocket, bool> _webSockets = new();
+
+    // As the firmware: a notification goes to the client name of the authorized requests, on its latest connection only.
+    private readonly ConcurrentDictionary<string, WebSocket> _webSocketsBySource = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastCounts = new();
     private readonly HashSet<string> _issuedNonces = [];
     private readonly Lock _lock = new();
@@ -137,9 +140,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Sends a notification to the latest connection of every client name that sent an authorized request.</summary>
     public async Task PushAsync(string json)
     {
-        foreach (var webSocket in _webSockets.Keys)
+        foreach (var webSocket in _webSocketsBySource.Values)
         {
             await webSocket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, _cancellation.Token);
         }
@@ -399,16 +403,20 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 _webSocketFrames.Enqueue(frame);
                 var frameText = Encoding.UTF8.GetString(buffer, 0, result.Count);
                 await webSocket.SendAsync(
-                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
+                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(webSocket, frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
             }
         }
         finally
         {
             _webSockets.TryRemove(webSocket, out _);
+            foreach (var registration in _webSocketsBySource.Where(registration => registration.Value == webSocket))
+            {
+                _webSocketsBySource.TryRemove(registration);
+            }
         }
     }
 
-    private string CreateWebSocketResponse(JsonElement frame, string frameText)
+    private string CreateWebSocketResponse(WebSocket webSocket, JsonElement frame, string frameText)
     {
         var id = frame.GetProperty("id").GetInt32();
         if (TryThrottle())
@@ -432,6 +440,11 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
 
         _executed.Enqueue(frame.GetProperty("method").GetString()!);
+        if (frame.TryGetProperty("src", out var source) && source.GetString() is { Length: > 0 } sourceName)
+        {
+            _webSocketsBySource[sourceName] = webSocket;
+        }
+
         return $$"""{ "id": {{id}}, "src": "{{Realm}}", "result": {{StatusJson}} }""";
     }
 

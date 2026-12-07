@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -35,6 +36,10 @@ public partial class ShellyDevice : BackgroundService,
     IUptimeState
 {
     internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    // The device sends notifications to one connection per client name: another instance under the same name would take
+    // them over. Stable for the subject, so that a reconnect keeps it.
+    internal string ClientName { get; } = "HomeBlaze-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<ShellyDevice> _logger;
