@@ -324,6 +324,8 @@ public sealed class AuthorizationServiceTests : IDisposable
             ["Authorization2"] = new Authorization()
         };
         Assert.NotNull(_service.GetPolicy(["plainreader"]).Error);
+        await StatusAssert.EqualAsync(AuthorizationSnapshot.SeveralAuthorizationsStatus, () => first.Status);
+        await StatusAssert.EqualAsync(AuthorizationSnapshot.SeveralAuthorizationsStatus, () => role.Status);
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = first };
