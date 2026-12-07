@@ -149,18 +149,36 @@ internal static class SubjectTableRows
             return entry.Link;
         }
 
-        var link = CreateLink(resolver.GetVisiblePath(subject, PathStyle.Route, permissions));
-        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
-        return link;
-    }
-
-    private static string? CreateLink(string? path)
-    {
-        if (path is null)
+        // The route paths are the canonical paths in the same order. A route that no longer leads to the subject for the
+        // viewer, as the graph changed since the canonical path was found, is neither shown nor kept.
+        var index = IndexOf(resolver.GetPaths(subject, PathStyle.Canonical), canonicalPath);
+        var routePaths = resolver.GetPaths(subject, PathStyle.Route);
+        if (index < 0 || index >= routePaths.Count ||
+            !ReferenceEquals(resolver.ResolveVisibleSubject(routePaths[index], PathStyle.Route, relativeTo: null, permissions), subject))
         {
             return null;
         }
 
+        var link = CreateLink(routePaths[index]);
+        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
+        return link;
+    }
+
+    private static int IndexOf(IReadOnlyList<string> paths, string path)
+    {
+        for (var index = 0; index < paths.Count; index++)
+        {
+            if (string.Equals(paths[index], path, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string CreateLink(string path)
+    {
         // A path without a character to escape is used as it is.
         if (path.Length > 1 && path[0] == '/' && !path.AsSpan(1).ContainsAnyExcept(RouteCharacters))
         {
@@ -181,7 +199,7 @@ internal static class SubjectTableRows
         return BrowserRoute + "/" + string.Join('/', segments);
     }
 
-    private sealed record LinkEntry(string CanonicalPath, string? Link);
+    private sealed record LinkEntry(string CanonicalPath, string Link);
 
     private static RegisteredSubjectProperty? FindRowsProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string source, IUserPermissions permissions)
     {
