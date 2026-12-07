@@ -21,7 +21,7 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     public ShellyWebSocketClientTests()
     {
         _device = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
-        _client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
+        _client = CreateClient(_device);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -48,11 +48,15 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     private ShellyDevice StartOtherSubject()
     {
         _otherDevice = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
-        _otherRunTask = new ShellyWebSocketClient(_otherDevice, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20)).RunAsync(_cancellation.Token);
+        _otherRunTask = CreateClient(_otherDevice).RunAsync(_cancellation.Token);
         return _otherDevice;
     }
 
+    private ShellyWebSocketClient CreateClient(ShellyDevice device) => new(device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
+
     private int CountExecuted() => _server.Executed.Count(entry => entry == "Shelly.GetStatus");
+
+    private string?[] GetClientNames() => [.. _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct()];
 
     [Theory]
     [InlineData(null)]
@@ -160,12 +164,15 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches[0].IsOn == true && otherDevice.Switches[0].IsOn == true);
+        Assert.Equal(2, GetClientNames().Length);
     }
 
     [Fact]
     public async Task WhenTheSameSubjectConnectsAgain_ThenItKeepsItsClientName()
     {
-        // Arrange
+        // Arrange: with a password, the frames that answer a challenge carry the name too.
+        _server.Password = Password;
+        _device.Password = Password;
         using var firstCancellation = new CancellationTokenSource();
         var firstRunTask = _client.RunAsync(firstCancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
@@ -173,28 +180,11 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         await firstRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
         // Act
-        var client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
-        _runTask = client.RunAsync(_cancellation.Token);
+        _runTask = CreateClient(_device).RunAsync(_cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
 
         // Assert
-        var sources = _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct().ToArray();
-        var source = Assert.Single(sources);
-        Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", source);
-    }
-
-    [Fact]
-    public async Task WhenTwoSubjectsConnectToTheSameDevice_ThenTheyUseDifferentClientNames()
-    {
-        // Act
-        Start(null);
-        StartOtherSubject();
-        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
-
-        // Assert
-        var sources = _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct().ToArray();
-        Assert.Equal(2, sources.Length);
-        Assert.All(sources, source => Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", source));
+        Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", Assert.Single(GetClientNames()));
     }
 
     [Fact]
