@@ -24,7 +24,7 @@ Common lessons: shared listeners instead of one socket per integration, a stable
 
 Discovery is an on-demand Discover page in the create dialog. The contract leaves room, without a change, for a background inbox with a notification badge, an Ignore that remembers `IDiscoveryResult.Key`, and updating the address of a known device that moved through `DiscoveredSubject.ExistingSubject`. None of these exist yet, and neither do Bluetooth, USB or DHCP discovery.
 
-The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Shelly BLU](../../devices/ShellyBlu.md#setup), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery) and [myStrom](../../devices/MyStrom.md#discovery).
+The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery) and [myStrom](../../devices/MyStrom.md#discovery).
 
 ## Contract
 
