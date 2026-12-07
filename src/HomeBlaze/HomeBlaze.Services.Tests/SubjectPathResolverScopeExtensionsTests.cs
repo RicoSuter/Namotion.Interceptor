@@ -1,6 +1,8 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Tests.Models;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Services.Tests;
@@ -23,86 +25,71 @@ public class SubjectPathResolverScopeExtensionsTests : SubjectPathResolverTestBa
     }
 
     [Theory]
-    [InlineData("/Device/Name", "/Device/Name")]
-    [InlineData("./Block/Name", "/Scope/Block/Name")]
+    [InlineData("/Device", "/Device")]
+    [InlineData("./Block", "/Scope/Block")]
     [InlineData("", "/Scope")]
-    [InlineData("../Device/Name", "/Device/Name")]
+    [InlineData("../Device", "/Device")]
     [InlineData("..", "/")]
-    [InlineData("block/Child", "/Scope/Block/Child")]
     [InlineData("block", "/Scope/Block")]
-    [InlineData("Block/Name", "/Scope/Block/Name")]
-    public void WhenAPathIsSpelledFromInsideAScope_ThenItsAbsolutePathStartsAtTheScope(string path, string expected)
+    [InlineData("Block", "/Scope/Block")]
+    public void WhenAPathIsResolvedFromInsideAScope_ThenItStartsAtTheScope(string path, string expected)
     {
         // Arrange
         var host = CreateGraph();
 
         // Act
-        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, host.Scope!.Block!);
+        var resolved = Resolver.ResolveScopedSubject(path, PathStyle.Canonical, host.Scope!.Block!, FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Equal(expected, absolutePath);
+        Assert.NotNull(resolved);
+        Assert.Same(Resolver.ResolveSubject(expected, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted), resolved);
     }
 
-    [Fact]
-    public void WhenAParentStepLeavesASubjectWithTwoParents_ThenNoAbsolutePathIsSpelled()
+    [Theory]
+    [InlineData("../Device")]
+    [InlineData("..")]
+    public void WhenAParentStepLeavesASubjectWithTwoParents_ThenNothingIsResolved(string path)
     {
         // Arrange
         var host = CreateGraph();
         host.OtherScope = host.Scope;
 
         // Act
-        var absolutePath = Resolver.GetScopedAbsolutePath("../Device/Name", PathStyle.Canonical, host.Scope!.Block!);
+        var resolved = Resolver.ResolveScopedSubject(path, PathStyle.Canonical, host.Scope!.Block!, FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Null(absolutePath);
+        Assert.Null(resolved);
     }
 
-    [Theory]
-    [InlineData("Child/Name", "/Device/Child/Name")]
-    [InlineData("./Child", "/Device/Child")]
-    [InlineData("", "/Device")]
-    [InlineData("block", "/Device/block")]
-    public void WhenAPathIsSpelledWithoutAScope_ThenItsAbsolutePathStartsAtTheSubject(string path, string expected)
+    [Fact]
+    public void WhenAParentStepGoesUpThroughAMemberTheViewerMayNotRead_ThenNothingIsResolved()
     {
         // Arrange
         var host = CreateGraph();
+        var permissions = new TestUserPermissions { CannotRead = { host.TryGetRegisteredProperty(nameof(TestPathScopeHost.Scope))! } };
 
         // Act
-        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, host.Device!);
+        var resolved = Resolver.ResolveScopedSubject("../Device", PathStyle.Canonical, host.Scope!.Block!, permissions);
+        var unrestricted = Resolver.ResolveScopedSubject("../Device", PathStyle.Canonical, host.Scope!.Block!, FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Equal(expected, absolutePath);
+        Assert.Null(resolved);
+        Assert.Same(host.Device, unrestricted);
     }
 
-    [Theory]
-    [InlineData("/Device", false)]
-    [InlineData("./Block", false)]
-    [InlineData("", false)]
-    [InlineData("../Device", false)]
-    [InlineData("..", false)]
-    [InlineData("../Scope/Block", false)]
-    [InlineData("block", false)]
-    [InlineData("Block", false)]
-    [InlineData("../Device", true)]
-    [InlineData("..", true)]
-    public void WhenAScopedPathIsSpelledAndResolved_ThenTheSpelledPathResolvesToTheSameSubject(string path, bool scopeHasTwoParents)
+    [Fact]
+    public void WhenAParentStepLeadsToASubjectTheViewerMayNotSee_ThenNothingIsResolved()
     {
         // Arrange
         var host = CreateGraph();
-        if (scopeHasTwoParents)
-        {
-            host.OtherScope = host.Scope;
-        }
-
-        var from = host.Scope!.Block!;
+        var permissions = new TestUserPermissions { NotVisible = { host } };
 
         // Act
-        var resolved = Resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, FixedPermissions.Unrestricted);
-        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, from);
-        var resolvedFromSpelling = absolutePath is null ? null : Resolver.ResolveSubject(absolutePath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
+        var parent = Resolver.ResolveScopedSubject("..", PathStyle.Canonical, host.Scope!.Block!, permissions);
+        var throughParent = Resolver.ResolveScopedSubject("../Device", PathStyle.Canonical, host.Scope!.Block!, permissions);
 
         // Assert
-        Assert.Same(resolved, resolvedFromSpelling);
-        Assert.Equal(scopeHasTwoParents, resolved is null);
+        Assert.Null(parent);
+        Assert.Null(throughParent);
     }
 }

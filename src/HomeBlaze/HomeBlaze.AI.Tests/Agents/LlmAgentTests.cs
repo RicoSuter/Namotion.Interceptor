@@ -35,8 +35,8 @@ public class LlmAgentTests
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StreamingText.Length > 0, message: "The agent should stream text.");
 
         // Act
-        var value = resolver.ResolveScopedValue("/Agent/StreamingText", PathStyle.Canonical, test.Root, FixedPermissions.Unrestricted);
-        var relativeValue = resolver.ResolveScopedValue("Agent/StreamingText", PathStyle.Canonical, test.Root, FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue("/Agent/StreamingText", test.Root, FixedPermissions.Unrestricted);
+        var relativeValue = resolver.ResolveScopedValue("Agent/StreamingText", test.Root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value);

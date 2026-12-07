@@ -20,7 +20,7 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         RootManager.Root = root;
 
         // Act - "../Name" from child resolves root's Name
-        var result = Resolver.ResolveScopedValue("../Name", PathStyle.Canonical, child, FixedPermissions.Unrestricted);
+        var result = Resolver.ResolveScopedValue("../Name", child, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("RootName", result);
@@ -36,7 +36,7 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         RootManager.Root = root;
 
         // Act - "motor/Name" relative to root resolves via InlinePaths
-        var result = Resolver.ResolveScopedValue("motor/Name", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var result = Resolver.ResolveScopedValue("motor/Name", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Motor1", result);
@@ -53,7 +53,7 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
             .AddAttribute("Unit", typeof(string), _ => "rpm", null);
 
         // Act
-        var value = Resolver.ResolveScopedValue($"/Child/{attribute.Name}", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = Resolver.ResolveScopedValue($"/Child/{attribute.Name}", root, FixedPermissions.Unrestricted);
         var property = Resolver.ResolveScopedProperty($"/Child/{attribute.Name}", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
 
         // Assert
@@ -72,9 +72,9 @@ public class SubjectPathResolverResolveScopedValueTests : SubjectPathResolverTes
         var permissions = new TestUserPermissions { CannotRead = { child.TryGetRegisteredProperty(nameof(TestContainer.Name))! } };
 
         // Act
-        var value = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, permissions);
-        var deniedValue = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, FixedPermissions.DenyAll);
-        var unrestrictedValue = Resolver.ResolveScopedValue("/Child/Name", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = Resolver.ResolveScopedValue("/Child/Name", root, permissions);
+        var deniedValue = Resolver.ResolveScopedValue("/Child/Name", root, FixedPermissions.DenyAll);
+        var unrestrictedValue = Resolver.ResolveScopedValue("/Child/Name", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value);

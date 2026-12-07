@@ -82,8 +82,8 @@ namespace HomeBlaze.Automation
     }
     public static class AutomationPreview
     {
-        public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview Evaluate(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone = null) { }
-        public static string Render(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.TextTemplate template) { }
+        public static HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview Evaluate(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone = null) { }
+        public static string Render(HomeBlaze.Automation.Automation automation, string? ruleKey, Namotion.Interceptor.Expressions.TextTemplate template, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveTarget(HomeBlaze.Automation.Automation automation, string? ruleKey, string? path) { }
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]

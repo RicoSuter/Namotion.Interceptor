@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +24,7 @@ internal static class TestAutomations
     }
 
     /// <summary>The expressions of a rule with the key <c>rule</c> of a new automation.</summary>
-    public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent);
+    public static RuleExpressions Expressions(bool allowsEvent = false) => new(Create(), "rule", allowsEvent, FixedPermissions.DenyAll);
 
     private sealed class AllowAll : IAutomationAuthorizer
     {

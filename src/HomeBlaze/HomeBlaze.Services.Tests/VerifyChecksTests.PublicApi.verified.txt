@@ -197,12 +197,11 @@ namespace HomeBlaze.Services
     }
     public static class SubjectPathResolverScopeExtensions
     {
-        public static string? GetScopedAbsolutePath(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedDisplayableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public static object? ResolveScopedValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static object? ResolveScopedValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
     }
     public static class SubjectRegistryExtensions
     {

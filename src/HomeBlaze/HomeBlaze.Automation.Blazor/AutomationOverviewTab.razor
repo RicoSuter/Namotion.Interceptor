@@ -85,6 +85,7 @@
                     <tbody>
                         @foreach (var (key, rule) in rules)
                         {
+                            var canTest = Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow));
                             <tr class="automation-rule-row" style="cursor: pointer;" @onclick="@(() => RuleOpened.InvokeAsync(key))" data-testid="automation-rule-row">
                                 <td>
                                     @RuleNameButton(key, rule, "automation-rule-name")
@@ -105,8 +106,8 @@
                                         <span @onclick:stopPropagation="true">
                                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Science"
                                                        OnClick="@(() => TestRequested.InvokeAsync((key, rule)))"
-                                       Disabled="@(!Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)))"
-                                       title="@(Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)) ? null : AccessDeniedTexts.Tooltip)"
+                                       Disabled="@(!canTest)"
+                                       title="@(canTest ? null : AccessDeniedTexts.Tooltip)"
                                        data-testid="automation-test-now">Test now</MudButton>
                                         </span>
                                         <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="mud-text-secondary" aria-hidden="true" />
@@ -121,6 +122,7 @@
             <div class="d-flex d-sm-none flex-column gap-2 mt-2">
                 @foreach (var (key, rule) in rules)
                 {
+                    var canTest = Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow));
                     <MudPaper Outlined="true" Class="pa-3" Style="cursor: pointer;" @onclick="@(() => RuleOpened.InvokeAsync(key))" data-testid="automation-rule-card">
                         <div class="d-flex align-center gap-2">
                             <div class="flex-grow-1" style="min-width: 0;">
@@ -141,8 +143,8 @@
                             <span @onclick:stopPropagation="true">
                                 <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Science"
                                            OnClick="@(() => TestRequested.InvokeAsync((key, rule)))"
-                                       Disabled="@(!Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)))"
-                                       title="@(Permissions.CanInvoke(rule, nameof(AutomationRule.TestNow)) ? null : AccessDeniedTexts.Tooltip)"
+                                       Disabled="@(!canTest)"
+                                       title="@(canTest ? null : AccessDeniedTexts.Tooltip)"
                                        data-testid="automation-test-now-card">Test now</MudButton>
                             </span>
                         </div>

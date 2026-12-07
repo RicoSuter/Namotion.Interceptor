@@ -39,122 +39,39 @@ public static class SubjectPathResolverScopeExtensions
             return resolver.ResolveSubject(path, style, from, permissions);
         }
 
-        if (GetScopedStart(path, from, permissions) is not { } start)
-        {
-            // ResolveSubject reads the paths version before it finds a parent step ambiguous or not readable, which a
-            // caller that tracks its reads depends on to resolve again once the graph changes.
-            _ = resolver.PathsVersion;
-            return null;
-        }
-
-        return start.RemainingStart == path.Length && start.IsAnsweredByScope
-            ? start.Subject
-            : resolver.ResolveSubject(GetRelativePath(path, start.RemainingStart), style, start.Subject, permissions);
-    }
-
-    /// <summary>
-    /// Gets the absolute path that a path spells from <paramref name="from"/> as <see cref="ResolveScopedSubject"/>
-    /// resolves it: the path itself when it is absolute, else the path of the subject it starts at, after its parent
-    /// steps or at the name the scope knows, followed by its remaining segments. Null when that subject has no path,
-    /// one of its parent steps is ambiguous, or the scope knows the name of a subject it does not hold.
-    /// </summary>
-    public static string? GetScopedAbsolutePath(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject from)
-    {
-        if (path.StartsWith('/'))
-        {
-            return path;
-        }
-
-        if (GetScopedStart(path, from, FixedPermissions.Unrestricted) is not { } start ||
-            resolver.GetPath(start.Subject, style) is not { } startPath)
-        {
-            return null;
-        }
-
-        return start.RemainingStart == path.Length
-            ? startPath
-            : string.Concat(startPath.AsSpan().TrimEnd('/'), "/", path.AsSpan(start.RemainingStart));
-    }
-
-    // Where a relative path starts for a viewer: at the scope of from, or at from without one; after "./" or the ".."
-    // steps over single parents that the viewer may read up through, to a subject they are shown; or at the subject the
-    // scope knows by the first segment, held below the scope through members the viewer may read. Null after a parent
-    // step that is ambiguous, not readable or leaves the registry, or for a named subject not held readably below.
-    private static ScopedStart? GetScopedStart(string path, IInterceptorSubject from, IUserPermissions permissions)
-    {
         var scope = from.TryGetFirstParentOrSelf<IPathScope>();
         var start = scope as IInterceptorSubject ?? from;
-        if (path.StartsWith("./", StringComparison.Ordinal))
+
+        // "./" and ".." start at the scope, or at from without one, and ResolveSubject applies its parent-step rule.
+        if (scope is null || path.StartsWith("./", StringComparison.Ordinal) || path.StartsWith("../", StringComparison.Ordinal) || path == "..")
         {
-            return new ScopedStart(start, 2, IsAnsweredByScope: false);
-        }
-
-        if (IsParentStep(path, 0))
-        {
-            var index = 0;
-            while (IsParentStep(path, index))
-            {
-                index += path.AsSpan(index).StartsWith("../") ? 3 : 2;
-                if (start.TryGetRegisteredSubject()?.Parents is not [var parent] || !permissions.CanRead(parent.Property))
-                {
-                    return null;
-                }
-
-                start = parent.Property.Subject;
-            }
-
-            // The members below are checked on the way down, which shows each subject they lead to only when this one is shown.
-            return permissions.IsVisible(start) ? new ScopedStart(start, index, IsAnsweredByScope: false) : null;
-        }
-
-        if (scope is null)
-        {
-            return new ScopedStart(start, 0, IsAnsweredByScope: false);
+            return resolver.ResolveSubject(path, style, start, permissions);
         }
 
         if (path.Length == 0)
         {
-            return new ScopedStart(start, 0, IsAnsweredByScope: true);
+            return start;
         }
 
         var separator = path.IndexOf('/');
         if (scope.TryGetNamedSubject(separator < 0 ? path : path[..separator]) is not { } named)
         {
-            return new ScopedStart(start, 0, IsAnsweredByScope: false);
+            return resolver.ResolveSubject(path, style, start, permissions);
         }
 
-        return IsHeldReadablyBelow(named, start, permissions)
-            ? new ScopedStart(named, separator < 0 ? path.Length : separator + 1, IsAnsweredByScope: true)
-            : null;
-    }
-
-    private static bool IsParentStep(string path, int index)
-    {
-        var rest = path.AsSpan(index);
-        return rest.StartsWith("../") || rest.SequenceEqual("..");
-    }
-
-    // The rest of the path after its start, spelled so that ResolveSubject resolves it from the start whatever it
-    // begins with.
-    private static string GetRelativePath(string path, int remainingStart)
-    {
-        if (remainingStart == 0 || remainingStart == path.Length)
+        if (!IsHeldReadablyBelow(named, start, permissions))
         {
-            return path[remainingStart..];
+            // ResolveSubject reads the paths version before it finds a member not readable, which a caller that tracks
+            // its reads depends on to resolve again once the graph changes.
+            _ = resolver.PathsVersion;
+            return null;
         }
 
-        return path.AsSpan(0, remainingStart).EndsWith("./")
-            ? path[(remainingStart - 2)..]
-            : string.Concat("./", path.AsSpan(remainingStart));
+        var remainingStart = separator < 0 ? path.Length : separator + 1;
+        return remainingStart == path.Length
+            ? named
+            : resolver.ResolveSubject(string.Concat("./", path.AsSpan(remainingStart)), style, named, permissions);
     }
-
-    // The subject a relative path starts at, the index where the segments after it begin, and whether the scope
-    // answers the path itself, as for an empty path or the name of a subject it knows, without a step of ResolveSubject.
-    private readonly record struct ScopedStart(IInterceptorSubject Subject, int RemainingStart, bool IsAnsweredByScope);
 
     /// <summary>
     /// Resolves the property a path ends at. The last segment of the path is the property name, and the part before it is
@@ -233,20 +150,19 @@ public static class SubjectPathResolverScopeExtensions
     }
 
     /// <summary>
-    /// Resolves the value for display of the property that <see cref="ResolveScopedDisplayableProperty"/> finds for the
-    /// path, as the viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when the viewer may not read the
-    /// property, see <see cref="IUserPermissions.CanRead"/>. The value of a property that is not displayable is never
-    /// returned.
+    /// Resolves the value of the property that <see cref="ResolveReadableProperty"/> finds for the canonical path, as the
+    /// viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when that property does not resolve.
     /// </summary>
+    /// <param name="resolver">The path resolver.</param>
+    /// <param name="path">The canonical path of the property.</param>
+    /// <param name="from">The subject the path is relative to, through its scope.</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
     public static object? ResolveScopedValue(
         this SubjectPathResolver resolver,
         string path,
-        PathStyle style,
         IInterceptorSubject from,
         IUserPermissions permissions) =>
-        resolver.ResolveScopedDisplayableProperty(path, style, from, permissions) is { } property && permissions.CanRead(property)
-            ? permissions.GetValue(property)
-            : null;
+        resolver.ResolveReadableProperty(path, from, permissions) is { } property ? permissions.GetValue(property) : null;
 
     // A name stands for a subject somewhere below the scope, so a path through it reads the members that hold the subject
     // on the way up to the scope. A subject held by more than one parent tries each link the viewer may read.

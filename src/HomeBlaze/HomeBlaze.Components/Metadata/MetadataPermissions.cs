@@ -8,10 +8,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components.Metadata;
 
-/// <summary>
-/// Whether the viewer may change metadata, asked with <see cref="IUserPermissions.CanWriteMetadata"/>: like agents, the
-/// viewer needs to write it, not to administer it, as metadata is no configuration; and the metadata the viewer may read.
-/// </summary>
+/// <summary>Whether the viewer may write metadata, see <see cref="IUserPermissions.CanWriteMetadata"/>, and the metadata the viewer may read.</summary>
 public static class MetadataPermissions
 {
     /// <summary>

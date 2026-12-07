@@ -246,7 +246,7 @@ public class StorageReconcilerTests : StorageTestBase
         // Assert
         Assert.Equal(["Dishwasher", "Freezer"], house.Children.Keys.Order());
         Assert.Same(device, house.Children["Dishwasher"]);
-        Assert.Equal("Dishwasher", resolver.ResolveScopedValue("/House/Dishwasher/Name", PathStyle.Canonical, storage, FixedPermissions.Unrestricted));
+        Assert.Equal("Dishwasher", resolver.ResolveScopedValue("/House/Dishwasher/Name", storage, FixedPermissions.Unrestricted));
     }
 
     [Fact]
