@@ -1,11 +1,12 @@
 using Bunit;
-using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -71,6 +72,8 @@ public sealed class BlockEditDialogAccessTests : WidgetAccessTestBase
             Permissions.CannotInvoke.Add(device.TryGetMethodMember(nameof(OperationSavedDevice.Save))!);
         }
 
+        // The bar of the selected block renders in the provider of the popovers.
+        var popovers = Render<MudPopoverProvider>();
         var rendered = Render<SubjectComponent>(parameters => parameters
             .Add(component => component.Subject, device)
             .Add(component => component.Type, SubjectComponentType.Widget)
@@ -82,6 +85,7 @@ public sealed class BlockEditDialogAccessTests : WidgetAccessTestBase
 
         // Assert
         Assert.Equal(mayRun ? 1 : 0, _dialogs.ShowCount);
+        Assert.Equal(mayRun ? 1 : 0, popovers.FindAll("[data-testid='edit-subject-button']").Count);
     }
 }
 
