@@ -72,4 +72,36 @@ public class SubjectPathResolverScopeExtensionsTests : SubjectPathResolverTestBa
         // Assert
         Assert.Equal(expected, absolutePath);
     }
+
+    [Theory]
+    [InlineData("/Device", false)]
+    [InlineData("./Block", false)]
+    [InlineData("", false)]
+    [InlineData("../Device", false)]
+    [InlineData("..", false)]
+    [InlineData("../Scope/Block", false)]
+    [InlineData("block", false)]
+    [InlineData("Block", false)]
+    [InlineData("../Device", true)]
+    [InlineData("..", true)]
+    public void WhenAScopedPathIsSpelledAndResolved_ThenTheSpelledPathResolvesToTheSameSubject(string path, bool scopeHasTwoParents)
+    {
+        // Arrange
+        var host = CreateGraph();
+        if (scopeHasTwoParents)
+        {
+            host.OtherScope = host.Scope;
+        }
+
+        var from = host.Scope!.Block!;
+
+        // Act
+        var resolved = Resolver.ResolveScopedSubject(path, PathStyle.Canonical, from);
+        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, from);
+        var resolvedFromSpelling = absolutePath is null ? null : Resolver.ResolveSubject(absolutePath, PathStyle.Canonical);
+
+        // Assert
+        Assert.Same(resolved, resolvedFromSpelling);
+        Assert.Equal(scopeHasTwoParents, resolved is null);
+    }
 }
