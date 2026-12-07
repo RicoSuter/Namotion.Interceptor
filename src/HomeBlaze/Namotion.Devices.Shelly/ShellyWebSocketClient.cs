@@ -93,13 +93,13 @@ internal sealed class ShellyWebSocketClient
         await ReceiveLoopAsync(webSocket, authentication, isProbe, buffer, cancellationToken);
     }
 
-    private static async Task SendStatusRequestAsync(
+    private async Task SendStatusRequestAsync(
         ClientWebSocket webSocket, ShellyAuthentication authentication, ShellyChallenge? challenge, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
             ["id"] = challenge is null ? 1 : 2,
-            ["src"] = $"HomeBlaze:{authentication.HostAddress}",
+            ["src"] = _device.ClientName,
             ["method"] = "Shelly.GetStatus",
             ["params"] = new JsonObject()
         };
