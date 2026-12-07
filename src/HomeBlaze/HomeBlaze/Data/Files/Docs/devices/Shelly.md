@@ -182,7 +182,7 @@ A Pro 3EM in the triphase profile, with a firmware that supports scripts and vir
 
 Turn on `IsPhaseNettedEnergyScriptEnabled` (in the edit dialog: "Manage the phase netted energy script on this device (Pro 3EM)"). After you save, HomeBlaze reconnects at once and synchronizes after the first poll: it creates the script `HomeBlaze phase netted energy` on the device, uploads the code shipped with HomeBlaze ([phase-netted-energy.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/phase-netted-energy.js)), enables "Run on startup" and starts it. The two components appear within seconds, HomeBlaze picks them up after its next poll, and `IsTotalEnergyPhaseNetted` becomes `true`. `PhaseNettedEnergyScript` shows whether the script runs and any error the device reports.
 
-Managed scripts are not supported on a device with a password yet, so install the script by hand there (see below). With a password, HomeBlaze sends no script requests: `PhaseNettedEnergyScript` shows `Unsupported` while the setting is on, and turning the setting off does not delete a script on the device.
+With a password, the script requests use the password of the device like every other request. If the device rejects the password, `PhaseNettedEnergyScript` shows `Failed` with that message and HomeBlaze sends no further script request until it retries after `RetryInterval`; the password itself is tried again only as described in [Authentication](#authentication).
 
 HomeBlaze owns a script only when it is named `HomeBlaze phase netted energy` and its first line is the comment `// Managed by HomeBlaze (phase netted energy). ...` that HomeBlaze writes, or its code is empty (an interrupted create). It never changes any other script, with one exception while the setting is on: a single copy is taken over, either a script installed by hand from `phase-netted-energy.js` (recognized by a first line starting with `// Phase netted energy counters for the Shelly Pro 3EM`) or a HomeBlaze script renamed on the device. HomeBlaze renames the copy, uploads the current code and starts it; the counters continue from their published values. If a copy exists next to the HomeBlaze script, or more than one copy exists, HomeBlaze changes nothing and reports `Failed`. A hand copy whose first comment line was removed is not recognized, so delete it before turning the setting on.
 
@@ -240,8 +240,8 @@ For a full removal, also delete both components and the stored state (`http://<h
 - **`IsTotalEnergyPhaseNetted` stays `false`**: The components do not exist (the script was never started, so it has not created them), are named differently, only one exists, or the firmware does not support `Shelly.GetComponents`. Check the script console on the device.
 - **`IsTotalEnergyPhaseNetted` is `null`**: The components were removed after HomeBlaze showed their values, or `Shelly.GetComponents` has not been read successfully yet (see the HomeBlaze log).
 - **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off, or the setting was turned off. With the setting on, check `PhaseNettedEnergyScript`; otherwise check the script status on the device.
-- **`PhaseNettedEnergyScript` is `Failed`**: `StatusMessage` has the reason, such as more than one copy on the device, a script named `HomeBlaze phase netted energy` that HomeBlaze did not upload, three other scripts already running, or no free script slot or memory. HomeBlaze retries after `RetryInterval`.
-- **`PhaseNettedEnergyScript` is `Unsupported`**: The device has no `emdata:0` component (not a Pro 3EM in the triphase profile), its firmware does not support scripts, or it has a password. Managed scripts are not supported on a device with a password yet, so install the script by hand there, see [Installation](#installation).
+- **`PhaseNettedEnergyScript` is `Failed`**: `StatusMessage` has the reason, such as more than one copy on the device, a script named `HomeBlaze phase netted energy` that HomeBlaze did not upload, three other scripts already running, no free script slot or memory, or the authentication of the device (see [Authentication](#authentication)). HomeBlaze retries after `RetryInterval`.
+- **`PhaseNettedEnergyScript` is `Unsupported`**: The device has no `emdata:0` component (not a Pro 3EM in the triphase profile), or its firmware does not support scripts.
 
 ## Implementation Details
 
@@ -254,7 +254,7 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 | `GET /shelly` | Device info (name, model, MAC, generation, firmware) |
 | `GET /rpc/Shelly.GetStatus` | Full status of all built-in components (including the energy meter's lifetime counters). Virtual components are not part of it |
 | `GET /rpc/Shelly.GetComponents?dynamic_only=true&include=["config","status"]&offset=N` | Names and values of virtual number components (phase netted energy counters), paged. See [How HomeBlaze reads the counters](#how-homeblaze-reads-the-counters) |
-| `POST /rpc` with `Script.List`, `Script.GetCode`, `Script.Create`, `Script.PutCode`, `Script.SetConfig`, `Script.Start`, `Script.Stop`, `Script.Delete` | Managed script synchronization at connect, only without a password, see [Installation](#installation) |
+| `POST /rpc` with `Script.List`, `Script.GetCode`, `Script.Create`, `Script.PutCode`, `Script.SetConfig`, `Script.Start`, `Script.Stop`, `Script.Delete` | Managed script synchronization at connect, see [Installation](#installation). `Script.List` and `Script.GetCode` are polls, the others are commands |
 | `GET /rpc/Switch.Set?id={N}&on=true\|false` | Switch control |
 | `GET /rpc/Cover.Open\|Close\|Stop?id={N}` | Cover control |
 | `GET /rpc/Cover.GoToPosition?id={N}&pos={0-100}` | Cover position control |
@@ -264,7 +264,7 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 
 Concurrent requests use separate nonces, so a command does not wait for a poll. When it needs a new challenge, it waits while two others answer one. A stop only waits for another stop, for at most a second.
 
-A command is sent a second time only when the device answered 401, which means that it did not execute it. With a password, a command fails instead of being sent, also the first time, if a newer command for the same cover or switch was started before its connection was ready, so that a delayed Open does not start a cover that was already stopped. This does not apply to Stop. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection. Polls only read, so a poll whose connection closes without a response is repeated once.
+A command is sent a second time only when the device answered 401, which means that it did not execute it. With a password, a command fails instead of being sent, also the first time, if a newer command for the same cover or switch was started before its connection was ready, so that a delayed Open does not start a cover that was already stopped. This does not apply to Stop. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection. Polls only read, so a poll whose connection closes without a response is repeated once, except a script request with `POST /rpc`, which fails the script synchronization instead.
 
 ### Polling and WebSocket
 

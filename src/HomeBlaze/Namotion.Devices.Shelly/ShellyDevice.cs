@@ -629,11 +629,10 @@ public partial class ShellyDevice : BackgroundService,
     /// Installs the managed scripts that have a subject and removes the others, so a setting written without
     /// <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/> runs at the next
     /// apply or reconnect. Never throws except on cancellation, so a failing synchronization does not disconnect. A
-    /// failure is retried after <see cref="RetryInterval"/>. With a password, no request is sent and an installed script
-    /// is reported as <see cref="ShellyScriptState.Unsupported"/>.
+    /// failure, also one of the authentication, ends the round and is retried after <see cref="RetryInterval"/>.
     /// </summary>
-    /// <param name="client">The HTTP client of the connection.</param>
-    /// <param name="authentication">The authentication of the connection, which provides the host and the password.</param>
+    /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
+    /// <param name="authentication">The authentication of the connection, which sends every script request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     internal async Task SynchronizeScriptsAsync(
         HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
@@ -646,22 +645,7 @@ public partial class ShellyDevice : BackgroundService,
             script = PhaseNettedEnergyScript;
         }
 
-        // The digest authentication only covers short GET requests, not the JSON bodies of POST /rpc.
-        if (authentication.HasPassword)
-        {
-            lock (_updateLock)
-            {
-                script?.ApplySyncResult(new ShellyScriptSyncResult(
-                    ShellyScriptState.Unsupported, null, "Managed scripts are not supported on a device with a password yet"));
-                _areScriptsSynchronized = true;
-            }
-
-            _isScriptSynchronizationFailing = false;
-            return;
-        }
-
-        // A connection only starts with a host address.
-        var rpc = new ShellyRpcClient(client, authentication.HostAddress!);
+        var rpc = new ShellyRpcClient(authentication, client);
         try
         {
             var definition = ShellyScriptDefinition.PhaseNettedEnergy;

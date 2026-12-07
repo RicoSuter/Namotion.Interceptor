@@ -2,12 +2,31 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Namotion.Devices.Shelly.Authentication;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
 public class ShellyRpcClientTests
 {
+    [Theory]
+    [InlineData("Script.List", true)]
+    [InlineData("Script.GetCode", true)]
+    [InlineData("Script.Create", false)]
+    [InlineData("Script.PutCode", false)]
+    [InlineData("Script.SetConfig", false)]
+    [InlineData("Script.Start", false)]
+    [InlineData("Script.Stop", false)]
+    [InlineData("Script.Delete", false)]
+    public void WhenMethodIsClassified_ThenOnlyReadsArePolls(string method, bool isPoll)
+    {
+        // Act
+        var kind = ShellyRpcClient.GetKind(method);
+
+        // Assert
+        Assert.Equal(isPoll ? ShellyRequestKind.Poll : ShellyRequestKind.Command, kind);
+    }
+
     [Fact]
     public async Task WhenCallSucceeds_ThenPostsJsonRpcToRpcEndpointAndReturnsResult()
     {
@@ -21,7 +40,7 @@ public class ShellyRpcClientTests
             return Json("""{ "id": 1, "result": { "id": 3 } }""");
         });
         using var client = new HttpClient(handler);
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act
         var result = await rpc.CallAsync("Script.Create", new JsonObject { ["name"] = "Test" }, CancellationToken.None);
@@ -41,7 +60,7 @@ public class ShellyRpcClientTests
         // Arrange
         using var client = new HttpClient(new StubHandler(_ => Task.FromResult(
             Json("""{ "id": 1, "error": { "code": -105, "message": "Argument 'id', value 9 not found!" } }"""))));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => rpc.CallAsync("Script.GetCode", null, CancellationToken.None));
@@ -56,7 +75,7 @@ public class ShellyRpcClientTests
         // Arrange
         using var client = new HttpClient(new StubHandler(_ => Task.FromResult(
             Json("""{ "id": 1, "error": { "code": 404, "message": "No handler for Script.List" } }"""))));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => rpc.CallAsync("Script.List", null, CancellationToken.None));
@@ -68,7 +87,7 @@ public class ShellyRpcClientTests
     {
         // Arrange
         using var client = new HttpClient(new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ShellyRpcException>(() => rpc.CallAsync("Script.List", null, CancellationToken.None));
@@ -80,7 +99,7 @@ public class ShellyRpcClientTests
     {
         // Arrange
         using var client = new HttpClient(new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError))));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act & Assert
         await Assert.ThrowsAsync<HttpRequestException>(() => rpc.CallAsync("Script.List", null, CancellationToken.None));
@@ -96,7 +115,7 @@ public class ShellyRpcClientTests
             capturedBody = await request.Content!.ReadAsStringAsync();
             return Json("""{ "id": 1, "result": {} }""");
         }));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act
         await rpc.CallAsync("Script.PutCode", new JsonObject { ["code"] = "print(\"a\");" }, CancellationToken.None);
@@ -117,7 +136,7 @@ public class ShellyRpcClientTests
             capturedBody = await request.Content!.ReadAsStringAsync();
             return Json("""{ "id": 1, "result": {} }""");
         }));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act
         await rpc.CallAsync("Script.List", null, CancellationToken.None);
@@ -131,7 +150,7 @@ public class ShellyRpcClientTests
     {
         // Arrange
         using var client = new HttpClient(new StubHandler(_ => Task.FromResult(Json("""{ "id": 1 }"""))));
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
 
         // Act
         var result = await rpc.CallAsync("Script.Stop", null, CancellationToken.None);

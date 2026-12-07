@@ -86,6 +86,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     public TaskCompletionSource? CommandGate { get; set; }
 
+    /// <summary>Gets or sets the handler that answers an authorized <c>POST /rpc</c> with the body of its response.</summary>
+    public Func<string, byte[]>? RpcHandler { get; set; }
+
     // Firmware before 1.0.2 leaves the query out of its digest.
     private bool IsQueryHashed => !Version.StartsWith('0') && Version is not ("1.0.0" or "1.0.1");
 
@@ -173,7 +176,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 _requests.Enqueue(request);
                 if (request.IsWebSocketUpgrade && IsWebSocketRefused)
                 {
-                    await stream.WriteAsync(Encoding.UTF8.GetBytes(Response("503 Service Unavailable", "")), _cancellation.Token);
+                    await stream.WriteAsync(Response("503 Service Unavailable", ""), _cancellation.Token);
                     return;
                 }
 
@@ -188,7 +191,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                     return;
                 }
 
-                await stream.WriteAsync(Encoding.UTF8.GetBytes(response), _cancellation.Token);
+                await stream.WriteAsync(response, _cancellation.Token);
             }
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException or WebSocketException or ObjectDisposedException)
@@ -216,11 +219,14 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         var headers = lines.Skip(1)
             .Select(line => line.Split(':', 2))
             .ToDictionary(parts => parts[0], parts => parts[1].Trim(), StringComparer.OrdinalIgnoreCase);
-        return new FakeShellyRequest(requestLine[0], requestLine[1], headers);
+
+        var body = new byte[headers.TryGetValue("Content-Length", out var length) ? int.Parse(length, CultureInfo.InvariantCulture) : 0];
+        await stream.ReadExactlyAsync(body, _cancellation.Token);
+        return new FakeShellyRequest(requestLine[0], requestLine[1], headers, Encoding.UTF8.GetString(body));
     }
 
     /// <returns>The response, or <c>null</c> to close the connection without one.</returns>
-    private async Task<string?> CreateResponseAsync(FakeShellyRequest request)
+    private async Task<byte[]?> CreateResponseAsync(FakeShellyRequest request)
     {
         if (request.Target == "/shelly" && !IsDeviceInfoRedirected)
         {
@@ -256,6 +262,11 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
         _executed.Enqueue(request.Target);
 
+        if (request.IsRpc)
+        {
+            return Response("200 OK", RpcHandler?.Invoke(request.Body) ?? Encoding.UTF8.GetBytes("""{ "id": 1, "result": {} }"""));
+        }
+
         if (!request.IsCommand && request.Authorization is not null && Interlocked.Decrement(ref _droppedPolls) >= 0)
         {
             return null;
@@ -280,8 +291,11 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         { "switch:0": { "id": 0, "output": false }, "cover:0": { "id": 0, "state": "{{CoverState}}", "current_pos": 50 }, "em:0": { "id": 0, "total_act_power": 250.0 }, "sys": { "cfg_rev": 7 } }
         """;
 
-    private static string Response(string status, string body, string headers = "") =>
-        $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n{headers}\r\n{body}";
+    private static byte[] Response(string status, string body, string headers = "") =>
+        Response(status, Encoding.UTF8.GetBytes(body), headers);
+
+    private static byte[] Response(string status, byte[] body, string headers = "") =>
+        [.. Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\n{headers}\r\n"), .. body];
 
     private bool TryThrottle()
     {

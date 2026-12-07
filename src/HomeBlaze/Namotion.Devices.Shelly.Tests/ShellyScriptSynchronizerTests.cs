@@ -23,13 +23,13 @@ public class ShellyScriptSynchronizerTests
     private static async Task<ShellyScriptSyncResult> InstallAsync(FakeShellyScriptDevice device, bool isSupported = true)
     {
         using var client = device.CreateClient();
-        return await ShellyScriptSynchronizer.InstallAsync(new ShellyRpcClient(client, "shelly.test"), Definition, isSupported, CancellationToken.None);
+        return await ShellyScriptSynchronizer.InstallAsync(FakeShellyScriptDevice.CreateRpcClient(client), Definition, isSupported, CancellationToken.None);
     }
 
     private static async Task RemoveAsync(FakeShellyScriptDevice device)
     {
         using var client = device.CreateClient();
-        await ShellyScriptSynchronizer.RemoveAsync(new ShellyRpcClient(client, "shelly.test"), Definition, CancellationToken.None);
+        await ShellyScriptSynchronizer.RemoveAsync(FakeShellyScriptDevice.CreateRpcClient(client), Definition, CancellationToken.None);
     }
 
     private static void AssertInstalled(FakeShellyScriptDevice device, FakeScript script)
