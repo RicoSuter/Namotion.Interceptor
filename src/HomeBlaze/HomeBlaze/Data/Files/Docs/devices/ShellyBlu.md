@@ -9,7 +9,7 @@ A Shelly BLU button, such as the BLU Button Tough 1 (`SBBT-002C`), is a battery 
 
 ## How It Works
 
-Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them to the Shelly Cloud. With `IsBluetoothRelayEnabled` on, a [Shelly device](Shelly.md#bluetooth-relay-for-blu-devices-optional) runs the script `HomeBlaze Bluetooth relay`, which forwards every BTHome broadcast it hears, unchanged, over the WebSocket that HomeBlaze already holds. The button subject decrypts and parses the broadcast and removes the duplicates. Every Shelly with the relay hears every button in range, so a button works anywhere in the house, and turning the relay on for more Shelly devices extends the range.
+Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them to the Shelly Cloud. With `IsBluetoothRelayEnabled` on, a [Shelly device](Shelly.md#bluetooth-relay-for-blu-devices-optional) runs the script `HomeBlaze: Bluetooth relay`, which forwards every BTHome broadcast it hears, unchanged, over the WebSocket that HomeBlaze already holds. The button subject decrypts and parses the broadcast and removes the duplicates. Every Shelly with the relay hears every button in range, so a button works anywhere in the house, and turning the relay on for more Shelly devices extends the range.
 
 ## Setup and Discovery
 

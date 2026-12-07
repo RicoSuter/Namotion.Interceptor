@@ -182,9 +182,9 @@ namespace Namotion.Devices.Shelly
         [HomeBlaze.Abstractions.Attributes.State]
         public string? IpAddress { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze Bluetooth relay\' on thi" +
-            "s device, which forwards Bluetooth broadcasts of BLU devices. Turning this off d" +
-            "eletes the script.")]
+        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze: Bluetooth relay\' on th" +
+            "is device, which forwards Bluetooth broadcasts of BLU devices. Turning this off " +
+            "deletes the script.")]
         public bool IsBluetoothRelayEnabled { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsConnected { get; }

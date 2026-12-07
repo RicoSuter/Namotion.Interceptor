@@ -98,7 +98,7 @@ public partial class ShellyDevice : BackgroundService,
     public partial bool IsPhaseNettedEnergyScriptEnabled { get; set; }
 
     [Configuration]
-    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze Bluetooth relay' on this device, which forwards Bluetooth broadcasts of BLU devices. Turning this off deletes the script.")]
+    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze: Bluetooth relay' on this device, which forwards Bluetooth broadcasts of BLU devices. Turning this off deletes the script.")]
     public partial bool IsBluetoothRelayEnabled { get; set; }
 
     [State(IsDiscrete = true)]

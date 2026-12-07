@@ -30,7 +30,7 @@ public class ShellyScriptDefinitionTests
         var lines = definition.UploadedCode.Split('\n');
 
         // Assert
-        Assert.Equal("HomeBlaze Bluetooth relay", definition.Name);
+        Assert.Equal("HomeBlaze: Bluetooth relay", definition.Name);
         Assert.Equal(
             "// Managed by HomeBlaze (Bluetooth relay). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.",
             definition.ManagedHeader);

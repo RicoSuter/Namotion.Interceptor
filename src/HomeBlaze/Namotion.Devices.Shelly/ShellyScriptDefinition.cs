@@ -14,7 +14,7 @@ internal sealed class ShellyScriptDefinition
         "// Phase netted energy counters for the Shelly Pro 3EM");
 
     public static ShellyScriptDefinition BluetoothRelay { get; } = new(
-        "HomeBlaze Bluetooth relay",
+        "HomeBlaze: Bluetooth relay",
         "Bluetooth relay",
         LoadResource("Shelly/bluetooth-relay.js"),
         "// HomeBlaze Bluetooth relay");
