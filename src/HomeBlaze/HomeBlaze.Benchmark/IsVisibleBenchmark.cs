@@ -124,7 +124,7 @@ public class IsVisibleBenchmark
     /// </summary>
     [Benchmark]
     public int IsVisibleEverySubjectWithNewDecisions() =>
-        CountVisible(PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person));
+        CountVisible(new PrincipalPermissions(_authorizationService, _authorizationService.GetPrincipal(_roles, PrincipalKind.Person)));
 
     /// <summary>
     /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of

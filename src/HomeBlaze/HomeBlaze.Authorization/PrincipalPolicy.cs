@@ -6,11 +6,14 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// What one version of the roles knows about a principal holding a set of roles of a <see cref="PrincipalKind"/>: its
 /// policy, role closure, roles with deny rules and whether it is a full administrator, all from the same version, see
-/// <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>. Immutable and thread-safe.
+/// <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>. Its answers never change; it creates its
+/// <see cref="PrincipalPermissions"/> when first asked and keeps them. Thread-safe.
 /// </summary>
 public sealed class PrincipalPolicy
 {
     private readonly AuthorizationSnapshot _snapshot;
+
+    private PrincipalPermissions? _permissions;
 
     internal PrincipalPolicy(
         AuthorizationSnapshot snapshot,
@@ -70,4 +73,26 @@ public sealed class PrincipalPolicy
 
         return AuthorizationServiceRoleExtensions.GetClosureIn(_snapshot, roleNames);
     }
+
+    /// <summary>Gets the permissions of this policy, the same instance for every caller, see <see cref="PrincipalPermissions.Create"/>.</summary>
+    internal PrincipalPermissions GetPermissions(AuthorizationService authorizationService)
+    {
+        var permissions = Volatile.Read(ref _permissions);
+        if (permissions is not null)
+        {
+            return permissions;
+        }
+
+        var created = new PrincipalPermissions(authorizationService, this);
+        return Interlocked.CompareExchange(ref _permissions, created, null) ?? created;
+    }
+
+    /// <summary>
+    /// Drops the memos older than <paramref name="graphVersion"/> of the permissions of every principal of this policy's
+    /// version of the roles, see <see cref="PrincipalCache.DropStaleMemos"/>.
+    /// </summary>
+    internal void DropStaleMemosOfSnapshot(long graphVersion) => _snapshot.Principals.DropStaleMemos(graphVersion);
+
+    /// <summary>Drops the memos older than <paramref name="graphVersion"/> of the permissions, if they were created.</summary>
+    internal void DropStaleMemos(long graphVersion) => Volatile.Read(ref _permissions)?.DropStaleMemos(graphVersion);
 }

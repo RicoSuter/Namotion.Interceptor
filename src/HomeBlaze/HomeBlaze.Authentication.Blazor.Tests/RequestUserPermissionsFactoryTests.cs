@@ -44,7 +44,23 @@ public class RequestUserPermissionsFactoryTests
         var person = factory.Create(graph.CreateTestUserPrincipal());
 
         // Assert
+        Assert.Same(FixedPermissions.DenyAll, person);
         Assert.False(person.CanRead(temperature));
         Assert.False(person.IsVisible(graph.Device));
+    }
+
+    [Fact]
+    public async Task WhenThePersonRequestsTwice_ThenBothRequestsShareThePermissionsOfTheirRoles()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName], anonymousRoles: []);
+        var factory = graph.Services.GetRequiredService<IRequestUserPermissionsFactory>();
+
+        // Act
+        var first = factory.Create(graph.CreateTestUserPrincipal());
+        var second = factory.Create(graph.CreateTestUserPrincipal());
+
+        // Assert
+        Assert.Same(first, second);
     }
 }

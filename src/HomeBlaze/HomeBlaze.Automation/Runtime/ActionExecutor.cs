@@ -168,10 +168,8 @@ internal sealed class ActionExecutor(
         return true;
     }
 
-    private readonly AutomationPermissionsCache _permissions = new(authorizationService);
-
     // Asked for every action, so that a changed custom role applies to the next action of a run.
-    private PrincipalPermissions GetPermissions(ActionScope scope) => _permissions.Get(scope.Roles);
+    private PrincipalPermissions GetPermissions(ActionScope scope) => AutomationTargets.GetPermissions(authorizationService, scope.Roles);
 
     // The permissions the call was allowed with, which the operation gets as well.
     private sealed record PreparedOperation(MethodMetadata Method, object?[] Arguments, string Description, PrincipalPermissions Permissions);
