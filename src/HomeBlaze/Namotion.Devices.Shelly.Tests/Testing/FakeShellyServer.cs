@@ -18,6 +18,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 {
     public const string Realm = "shellytest-001122334455";
 
+    // Encodes as "+/+/".
+    private static readonly byte[] Base64SymbolBytes = [0xFB, 0xFF, 0xBF];
+
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _cancellation = new();
     private readonly ConcurrentQueue<FakeShellyRequest> _requests = new();
@@ -81,6 +84,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
     /// <summary>Gets or sets a value indicating whether every WebSocket frame gets a new challenge for the first request.</summary>
     public bool IsWebSocketAlwaysChallenging { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether nonces of 2.x contain '+' and '/', as many base64 nonces of real firmware do.</summary>
+    public bool IsNonceWithBase64Symbols { get; set; }
 
     public bool IsCommandDroppedAfterExecution { get; set; }
 
@@ -336,7 +342,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     {
         var number = Interlocked.Increment(ref _nonceNumber);
         var nonce = !IsLegacy
-            ? Convert.ToBase64String(Encoding.ASCII.GetBytes($"nonce-{number:D4}"))
+            ? Convert.ToBase64String([.. (IsNonceWithBase64Symbols ? Base64SymbolBytes : []), .. Encoding.ASCII.GetBytes($"nonce-{number:D4}")])
             : (1_625_053_638 + number).ToString(isHexadecimal ? "x" : "d", CultureInfo.InvariantCulture);
         lock (_lock)
         {
@@ -391,8 +397,9 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
                 var frame = JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, result.Count));
                 _webSocketFrames.Enqueue(frame);
+                var frameText = Encoding.UTF8.GetString(buffer, 0, result.Count);
                 await webSocket.SendAsync(
-                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(frame)), WebSocketMessageType.Text, true, _cancellation.Token);
+                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
             }
         }
         finally
@@ -401,7 +408,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
     }
 
-    private string CreateWebSocketResponse(JsonElement frame)
+    private string CreateWebSocketResponse(JsonElement frame, string frameText)
     {
         var id = frame.GetProperty("id").GetInt32();
         if (TryThrottle())
@@ -415,7 +422,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
 
         var isStale = false;
-        if ((WebSocketPassword ?? Password) is { } password && (!AuthorizeFrame(frame, password, out isStale) || IsWebSocketAlwaysChallenging))
+        if ((WebSocketPassword ?? Password) is { } password && (!AuthorizeFrame(frame, frameText, password, out isStale) || IsWebSocketAlwaysChallenging))
         {
             var nonce = IssueNonce(isHexadecimal: false);
             var message = IsLegacy
@@ -428,7 +435,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         return $$"""{ "id": {{id}}, "src": "{{Realm}}", "result": {{StatusJson}} }""";
     }
 
-    private bool AuthorizeFrame(JsonElement frame, string password, out bool isStale)
+    private bool AuthorizeFrame(JsonElement frame, string frameText, string password, out bool isStale)
     {
         isStale = false;
         if (!frame.TryGetProperty("auth", out var auth))
@@ -442,7 +449,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         var expected = Hash(
             Hash($"admin:{Realm}:{password}") + $":{nonce}:{count}:{auth.GetProperty("cnonce").GetInt64()}:auth:" +
             Hash("dummy_method:dummy_uri"));
+
+        // Firmware 2.x takes the nonce from the frame as written: an escape such as \u002B does not match its nonce.
         if (auth.GetProperty("response").GetString() == expected &&
+            (IsLegacy || frameText.Contains($"\"{nonce}\"", StringComparison.Ordinal)) &&
             auth.GetProperty("username").GetString() == "admin" &&
             auth.GetProperty("realm").GetString() == Realm &&
             auth.GetProperty("algorithm").GetString() == "SHA-256" &&

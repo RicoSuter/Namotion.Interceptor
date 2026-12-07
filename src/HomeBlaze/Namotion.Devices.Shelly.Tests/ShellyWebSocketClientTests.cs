@@ -136,6 +136,24 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheNonceContainsPlusAndSlash_ThenTheWebSocketConnects()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.IsNonceWithBase64Symbols = true;
+
+        // Act
+        Start(Password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Assert
+        Assert.Null(_device.WebSocketStatusMessage);
+        Assert.Equal(1, CountExecuted());
+        Assert.Equal(0, _server.FailedAuthentications);
+        Assert.Contains("+/+/", _server.WebSocketFrames[1].GetProperty("auth").GetProperty("nonce").GetString());
+    }
+
+    [Fact]
     public async Task WhenConnectionIsLost_ThenItAuthenticatesAgainWithANewChallenge()
     {
         // Arrange
