@@ -9,9 +9,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class PathSelectorTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-    private static readonly PermissionAction[] Write = [PermissionAction.Write];
-
     [Fact]
     public void WhenPathNamesTheHoldingPropertyOfASubject_ThenOnlyThatMemberMatches()
     {

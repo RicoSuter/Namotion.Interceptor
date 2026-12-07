@@ -130,7 +130,7 @@ public sealed class AuthorizationPolicy
             while (read.TryBegin())
             {
                 state.Clear();
-                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : default;
+                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
                 if (read.TryEnd())
                 {
                     return decision;
@@ -248,7 +248,7 @@ public sealed class AuthorizationPolicy
 
         if (!context.HasPaths)
         {
-            context.Paths = GetPaths(context.Parent, ref context);
+            context.Paths = GetPaths(ref context);
             context.HasPaths = true;
         }
 
@@ -309,8 +309,9 @@ public sealed class AuthorizationPolicy
     // Every path of the subject as of one instant of the graph; a root has the single empty path. When the registry
     // changed during every attempt, no path is listed, so an allow cannot match a path that never existed. In a subject
     // evaluation the evaluation validates its attempt as a whole, and each subject's paths are built once per attempt.
-    private PathList GetPaths(RegisteredSubject subject, ref MatchContext context)
+    private PathList GetPaths(ref MatchContext context)
     {
+        var subject = context.Parent;
         if (context.SharedState is { } sharedState)
         {
             return sharedState.GetPaths(subject, _pathProvider, Limits.MaxPaths, context.Graph, out context.ReleasablePathsStart);
@@ -342,7 +343,7 @@ public sealed class AuthorizationPolicy
     // Also hands out the subject's paths when a rule needed them, for the walk to derive its owners' paths from; none otherwise.
     private bool HasReadableMember(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, out PathList subjectPaths)
     {
-        var context = new MatchContext { SharedState = state, Graph = graph, ReleasablePathsStart = -1 };
+        var context = new MatchContext { SharedState = state, Graph = graph };
         foreach (var member in subject.Properties)
         {
             context.SetMember(member);
@@ -368,7 +369,7 @@ public sealed class AuthorizationPolicy
         List<ParentCursor>? pending = null;
         var hasCursor = TryEnter(graph, subject, 0, ref visited, out var cursor, out var isRoot);
         var cursorPaths = subjectPaths;
-        var context = new MatchContext { SharedState = state, Graph = graph, ReleasablePathsStart = -1 };
+        var context = new MatchContext { SharedState = state, Graph = graph };
         while (!isRoot)
         {
             if (!hasCursor)

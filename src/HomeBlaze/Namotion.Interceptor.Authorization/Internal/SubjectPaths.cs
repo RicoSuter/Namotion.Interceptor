@@ -41,8 +41,8 @@ internal static class SubjectPaths
     /// <returns>
     /// True when every chain was built; false when a chain has no path the registry could build or ends at a subject
     /// without parents other than the configured root, more than <paramref name="maxPaths"/> chains exist, or the
-    /// search took more than 64 parent links per allowed path before every chain was found. A subject without parents
-    /// has no paths and returns true.
+    /// search took more than <see cref="Limits.ParentLinksPerPath"/> parent links per allowed path before every chain
+    /// was found. A subject without parents has no paths and returns true.
     /// </returns>
     public static bool TryGetPaths(
         RegisteredSubject subject, PathProviderBase pathProvider, PathStore paths, int maxPaths, AuthorizationGraph graph, out bool followedSingleParents)
@@ -190,17 +190,15 @@ internal static class SubjectPaths
         private readonly PathProviderBase _pathProvider;
         private readonly PathStore _paths;
         private readonly int _maxPaths;
+        private readonly AuthorizationGraph _graph;
         private int _built;
-
-        public AuthorizationGraph Graph { get; }
 
         public ChainBuilder(PathProviderBase pathProvider, PathStore paths, int maxPaths, AuthorizationGraph graph)
         {
-            Graph = graph;
+            _graph = graph;
             _pathProvider = pathProvider;
             _paths = paths;
             _maxPaths = maxPaths;
-            _built = 0;
             IsComplete = true;
         }
 
@@ -211,7 +209,7 @@ internal static class SubjectPaths
         /// <summary>Builds the chain in <paramref name="frames"/> (leaf-first); false when the result is settled and the search can stop.</summary>
         public bool TryBuildFromRoot(RegisteredSubject root, List<SubjectPropertyParent> frames)
         {
-            if (!Graph.IsConfiguredRoot(root.Subject))
+            if (!_graph.IsConfiguredRoot(root.Subject))
             {
                 MarkIncomplete();
                 return true;
@@ -219,7 +217,7 @@ internal static class SubjectPaths
 
             if (_built == _maxPaths)
             {
-                IsComplete = false;
+                MarkIncomplete();
                 return false;
             }
 
@@ -229,7 +227,7 @@ internal static class SubjectPaths
             }
             else
             {
-                IsComplete = false;
+                MarkIncomplete();
             }
 
             return IsComplete || _built < _maxPaths;
