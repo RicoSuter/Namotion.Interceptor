@@ -186,7 +186,7 @@
     private RenderFragment RenderValue(SetPropertyAction write) => __builder =>
     {
         var error = GetError(ValueKey);
-        <div class="mt-2 ml-6">
+        <div class="mt-2 ml-6" data-testid="automation-action-value">
             @if (ArgumentFields.IsText(_targetType))
             {
                 <TemplateField Label="Value" Value="@write.Value" Expressions="Expressions" ValueChanged="SetWriteValueAsync" />

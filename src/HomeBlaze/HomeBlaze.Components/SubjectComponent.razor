@@ -649,9 +649,20 @@
             return;
         }
 
+        if (!CanOpenEditor(Subject))
+        {
+            return;
+        }
+
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
         await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
     }
+
+    // The rule of the Edit button of the subject browser (EditPermissions.CanOpenEditor in HomeBlaze.Storage.Blazor, which
+    // references this assembly) for a block, which is never a storage file.
+    private bool CanOpenEditor(IInterceptorSubject subject) =>
+        (ComponentRegistry.HasComponent(subject.GetType(), SubjectComponentType.Edit) && Permissions.CanSaveThroughEditOperation(subject)) ||
+        Permissions.CanAdministerConfiguration(subject);
 
     // The edit replaced the element that had the focus, such as the moved block or the button of its bar, which leaves the
     // focus on the body of the document.

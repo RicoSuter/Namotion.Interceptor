@@ -1,4 +1,3 @@
-using System.Reflection;
 using Bunit;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -7,7 +6,6 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
@@ -66,10 +64,10 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void WhenTheViewerOpensTheEditorOrARule_ThenItOpensOnlyWhenTheyMayAdministerTheConfiguration(bool mayAdminister)
+    public async Task WhenTheViewerOpensTheEditorOrARule_ThenItOpensOnlyWhenTheyMayAdministerTheConfiguration(bool mayAdminister)
     {
         // Arrange
-        var dialogs = DispatchProxy.Create<IDialogService, RecordingDialogService>();
+        var (dialogs, recorder) = RecordingDialogService.Create();
         Services.AddSingleton(dialogs);
         if (!mayAdminister)
         {
@@ -81,41 +79,23 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
         // Act
         if (mayAdminister)
         {
-            rendered.Find("[data-testid='automation-edit']").Click();
+            await rendered.Find("[data-testid='automation-edit']").ClickAsync(new());
+            await rendered.Find("[data-testid='automation-rule-row']").ClickAsync(new());
         }
-
-        rendered.Find("[data-testid='automation-rule-row']").Click();
+        else
+        {
+            // A row without a click handler cannot be clicked, so the page is asked to open the rule as the row would.
+            var tab = rendered.FindComponent<AutomationOverviewTab>();
+            await rendered.InvokeAsync(() => tab.Instance.RuleOpened.InvokeAsync("retract"));
+        }
 
         // Assert
         Assert.Equal(!mayAdminister, rendered.Find("[data-testid='automation-edit']").HasAttribute("disabled"));
         Assert.Equal(!mayAdminister, rendered.Find("[data-testid='automation-edit-icon']").HasAttribute("disabled"));
-        Assert.Equal(mayAdminister ? 2 : 0, ((RecordingDialogService)(object)dialogs).ShowCount);
-    }
-
-    // Counts the dialogs that are shown, without rendering any.
-    public class RecordingDialogService : DispatchProxy
-    {
-        public int ShowCount { get; private set; }
-
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-        {
-            var returnType = targetMethod!.ReturnType;
-            if (targetMethod.Name.StartsWith("Show", StringComparison.Ordinal))
-            {
-                ShowCount++;
-            }
-
-            if (returnType == typeof(Task))
-            {
-                return Task.CompletedTask;
-            }
-
-            if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
-            {
-                return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(returnType.GetGenericArguments()[0]).Invoke(null, [null]);
-            }
-
-            return returnType.IsValueType && returnType != typeof(void) ? Activator.CreateInstance(returnType) : null;
-        }
+        Assert.Equal(mayAdminister, rendered.Find("[data-testid='automation-rule-name']").TagName == "BUTTON");
+        Assert.Equal(mayAdminister, rendered.Find("[data-testid='automation-rule-name-card']").TagName == "BUTTON");
+        Assert.Equal(mayAdminister, rendered.Find("[data-testid='automation-rule-row']").ClassList.Contains("automation-rule-openable"));
+        Assert.Equal(mayAdminister, rendered.Find("[data-testid='automation-rule-card']").GetAttribute("style")?.Contains("cursor: pointer") == true);
+        Assert.Equal(mayAdminister ? 2 : 0, recorder.ShowCount);
     }
 }

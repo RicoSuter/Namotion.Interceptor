@@ -69,7 +69,7 @@
                 <ChildContent>
                     <AutomationOverviewTab Automation="automation" Layout="@_layouts.Get(automation)" CurrentDetail="@GetCurrentDetail(automation)"
                                            TestRequested="@(request => TestAsync(automation, request.Key, request.Rule))"
-                                           RuleOpened="@(ruleKey => OpenRuleAsync(automation, ruleKey))"
+                                           RuleOpened="@(ruleKey => OpenRuleAsync(automation, ruleKey))" CanOpenRule="@canEdit"
                                            NotesEditRequested="@(() => EditNotesAsync(automation))" />
                 </ChildContent>
             </MudTabPanel>
