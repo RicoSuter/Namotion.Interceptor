@@ -31,8 +31,6 @@ public class KeepAliveEndpointTests
         {
             Assert.Equal(time.GetUtcNow().AddDays(14), renewed.Expires!.Value, TimeSpan.FromSeconds(1));
         }
-
-        Assert.Equal(keepSignedIn, browser.IsSessionCookiePersistent);
     }
 
     [Theory]

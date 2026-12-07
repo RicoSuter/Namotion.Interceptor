@@ -10,9 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
-/// The account endpoints, which the dialogs of the app post their forms to, as only a request, not a circuit, can set the
-/// session cookie. Each answers in JSON: <c>{ "redirect": url }</c> to load next, or <c>{ "errors": [messages] }</c> with
-/// 400.
+/// The account endpoints, which the dialogs of the app post their forms to and an open page requests in the background, as
+/// only a request, not a circuit, can set the session cookie. The form endpoints answer in JSON: <c>{ "redirect": url }</c>
+/// to load next, or <c>{ "errors": [messages] }</c> with 400; see <see cref="MapHomeBlazeAccountEndpoints"/> for each
+/// endpoint.
 /// </summary>
 public static class AccountEndpoints
 {
