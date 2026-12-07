@@ -2,17 +2,15 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// The rule for role names, built-in and custom: lowercase ASCII letters <c>a-z</c>, digits <c>0-9</c>,
-/// <c>.</c>, <c>-</c> and <c>_</c>, starting with a letter or a digit, 1 to <see cref="MaximumLength"/> characters. Names
+/// <c>.</c>, <c>-</c> and <c>_</c>, starting with a letter or a digit, 1 to 64 characters. Names
 /// are compared ordinally.
 /// </summary>
 public static class NameRules
 {
-    /// <summary>The maximum length of a name.</summary>
-    public const int MaximumLength = 64;
+    private const int MaximumLength = 64;
 
-    /// <summary>The rule, as a person reads it.</summary>
-    public static string RuleDescription { get; } =
-        $"Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most {MaximumLength} characters.";
+    private const string RuleDescription =
+        "Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.";
 
     /// <summary>Gets why <paramref name="name"/> breaks the rule, or null.</summary>
     /// <param name="name">The name.</param>

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -112,7 +113,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var bad = new Role { Allow = [new PermissionRule { Paths = ["/Home"], Actions = [PermissionAction.Read] }] };
-        var good = new Role { Allow = [ReadPlain()] };
+        var good = WithUnsetStatuses(new Role { Allow = [ReadPlain()] });
         AddAuthorization(("bad", bad), ("good", good));
 
         // Act
@@ -225,7 +226,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenACustomRoleIsNamedSystem_ThenItIsUsedAndTheSystemRulesStillDeny()
     {
         // Arrange
-        var system = new Role { Includes = [BuiltInRoles.EverythingName] };
+        var system = WithUnsetStatuses(new Role { Includes = [BuiltInRoles.EverythingName] });
         AddAuthorization(("system", system));
 
         // Act
@@ -482,7 +483,7 @@ public sealed class AuthorizationServiceTests : IDisposable
 
         // Assert
         Assert.Equal(["first", "second"], unavailable.Keys.Order(StringComparer.Ordinal));
-        Assert.All(unavailable.Values, reason => Assert.Equal(AuthorizationService.SeveralAuthorizationsStatus, reason));
+        Assert.All(unavailable.Values, reason => Assert.Equal(AuthorizationSnapshot.SeveralAuthorizationsStatus, reason));
     }
 
     [Fact]
@@ -574,7 +575,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenAPatternDoesNotNameAnEntry_ThenTheRoleHasNoWarning(string pattern)
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = [pattern], Actions = [PermissionAction.Read] }] };
+        var role = WithUnsetStatuses(new Role { Deny = [new PermissionRule { Paths = [pattern], Actions = [PermissionAction.Read] }] });
         AddAuthorizationWithKitchen(("custom", role));
 
         // Act
@@ -590,7 +591,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenAPatternWithAWildcardWouldNameAnEntry_ThenItIsNotChecked()
     {
         // Arrange
-        var role = new Role { Deny = [new PermissionRule { Paths = ["Kitchen*"], Actions = [PermissionAction.Read] }] };
+        var role = WithUnsetStatuses(new Role { Deny = [new PermissionRule { Paths = ["Kitchen*"], Actions = [PermissionAction.Read] }] });
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen*"] = new TagTestSubject(),
@@ -626,11 +627,11 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenAGetterOnAPatternsPathThrows_ThenThePolicyCompilesAndTheRoleHasNoWarning()
     {
         // Arrange
-        var role = new Role
+        var role = WithUnsetStatuses(new Role
         {
             Allow = [ReadPlain()],
             Deny = [new PermissionRule { Paths = ["Kitchen/Broken/Plain"], Actions = [PermissionAction.Read] }]
-        };
+        });
         _root.Children = new Dictionary<string, IInterceptorSubject>
         {
             ["Kitchen"] = new ThrowingGetterSubject(),
@@ -755,6 +756,14 @@ public sealed class AuthorizationServiceTests : IDisposable
             ["Subject"] = _subject.Subject,
             ["Authorization"] = new Authorization { Roles = roles.ToDictionary(entry => entry.Name, entry => entry.Role) }
         };
+    }
+
+    // A role's statuses start as null, so a null assertion on a fresh role could pass before any snapshot wrote them.
+    private static Role WithUnsetStatuses(Role role)
+    {
+        role.Status = "unset";
+        role.Warning = "unset";
+        return role;
     }
 
     private RegisteredSubjectProperty Member(string name) => _subject.TryGetProperty(name)!;

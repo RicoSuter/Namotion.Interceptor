@@ -33,36 +33,22 @@ public class HomeBlazeMemberTagProviderTests
         AssertTags(expectedTags, tags);
     }
 
-    [Fact]
-    public void WhenASecretConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfigurationAndSecret()
+    [Theory]
+    [InlineData(nameof(TagTestSubject.Host), MemberTags.Configuration)]
+    [InlineData(nameof(TagTestSubject.Password), MemberTags.Configuration, MemberTags.Secret)]
+    public void WhenAConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedFromTheType(string memberName, params string[] expectedTags)
     {
         // Arrange
         // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
         var context = InterceptorSubjectContext.Create().WithRegistry();
-        var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Password))!;
+        var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(memberName)!;
 
         // Act
         var tags = _provider.GetTags(member);
 
         // Assert
         Assert.Null(member.TryGetAttribute(KnownAttributes.Configuration));
-        AssertTags([MemberTags.Configuration, MemberTags.Secret], tags);
-    }
-
-    [Fact]
-    public void WhenAConfigurationPropertyHasNoConfigurationAttributeYet_ThenItIsTaggedConfiguration()
-    {
-        // Arrange
-        // A registry context without the HomeBlaze markers: the attribute initializer has not run yet.
-        var context = InterceptorSubjectContext.Create().WithRegistry();
-        var member = new TagTestSubject(context).TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Host))!;
-
-        // Act
-        var tags = _provider.GetTags(member);
-
-        // Assert
-        Assert.Null(member.TryGetAttribute(KnownAttributes.Configuration));
-        AssertTags([MemberTags.Configuration], tags);
+        AssertTags(expectedTags, tags);
     }
 
     [Fact]
