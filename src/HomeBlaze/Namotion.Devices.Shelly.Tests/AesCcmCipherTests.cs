@@ -6,6 +6,7 @@ namespace Namotion.Devices.Shelly.Tests;
 public class AesCcmCipherTests
 {
     private const string RfcKey = "C0C1C2C3C4C5C6C7C8C9CACBCCCDCECF";
+    private const string LongVectorNonce = "00000003020100A0A1A2A3A4A5";
 
     // The encryption test vector of https://bthome.io/encryption/.
     private static readonly byte[] BTHomeKey = Convert.FromHexString("231d39c1d7cc1ab1aee224cd096db932");
@@ -44,6 +45,68 @@ public class AesCcmCipherTests
             "0135D1B2C95F41D5D1D4FEC185D166B8094E999DFED96C", "048C56602C97ACBB7490"
         }
     };
+
+    // Vectors longer than the internal buffers, generated with Python's cryptography package (AESCCM) for the RFC 3610
+    // key and the nonce of packet vector #1: associated data byte i is 255 - i and plaintext byte i is i (both modulo 256).
+    public static TheoryData<int, int, string, string> LongVectors => new()
+    {
+        {
+            300, 262,
+            "50849F9269CE6BDAE87EC8DAD8E1919865576369D2CB8CE87C15861DC27013903E03B709C81A4DAC9A873874DBCEB6435C85D8B96124E456EDDD1330BBBEB0E6CF9A90952E75221813C9B7AB34E097F6D035ACA8A82E541ACBF72DB931455CACF987C51006094E406D245765259DD6E22EC5FAA559D8FC57A1A25AFAF9134E5542F28FD9182571E854E5E604B6AF06053E1EA736F16F779F1951462D5B3F14FFBCA00C381266A5BC1995C9434F6F651821DFFB62B28F3971BD1490C18F877E50CBC2B4D90BF57CBD40B3854B0448D3220CC8D8CF1F0B482F96093798AD2017AA0ADF74D98F53B5348875C7040B619997C49D75B76DD2FF5F078F49A211EB23D7EFB340D9304F",
+            "D39AFD9B"
+        },
+        {
+            0, 128,
+            "50849F9269CE6BDAE87EC8DAD8E1919865576369D2CB8CE87C15861DC27013903E03B709C81A4DAC9A873874DBCEB6435C85D8B96124E456EDDD1330BBBEB0E6CF9A90952E75221813C9B7AB34E097F6D035ACA8A82E541ACBF72DB931455CACF987C51006094E406D245765259DD6E22EC5FAA559D8FC57A1A25AFAF9134E55",
+            "80846497"
+        },
+        {
+            0, 240,
+            "50849F9269CE6BDAE87EC8DAD8E1919865576369D2CB8CE87C15861DC27013903E03B709C81A4DAC9A873874DBCEB6435C85D8B96124E456EDDD1330BBBEB0E6CF9A90952E75221813C9B7AB34E097F6D035ACA8A82E541ACBF72DB931455CACF987C51006094E406D245765259DD6E22EC5FAA559D8FC57A1A25AFAF9134E5542F28FD9182571E854E5E604B6AF06053E1EA736F16F779F1951462D5B3F14FFBCA00C381266A5BC1995C9434F6F651821DFFB62B28F3971BD1490C18F877E50CBC2B4D90BF57CBD40B3854B0448D3220CC8D8CF1F0B482F96093798AD2017AA0ADF74D98F53B5348875C7040B619997",
+            "609E5C0123F21D6DF6578E308AF3D6EA"
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(LongVectors))]
+    public void WhenLongVectorIsDecrypted_ThenThePlaintextIsReturned(int associatedDataLength, int payloadLength, string ciphertext, string tag)
+    {
+        // Arrange
+        using var cipher = new AesCcmCipher(Convert.FromHexString(RfcKey));
+        var plaintext = new byte[payloadLength];
+
+        // Act
+        var isDecrypted = cipher.TryDecrypt(
+            Convert.FromHexString(LongVectorNonce), Convert.FromHexString(ciphertext), Convert.FromHexString(tag), plaintext,
+            CreateLongVectorAssociatedData(associatedDataLength));
+
+        // Assert
+        Assert.True(isDecrypted);
+        Assert.Equal(CreateLongVectorPlaintext(payloadLength), plaintext);
+    }
+
+    [Theory]
+    [MemberData(nameof(LongVectors))]
+    public void WhenLongVectorIsEncrypted_ThenTheCiphertextAndTagAreReturned(int associatedDataLength, int payloadLength, string ciphertext, string tag)
+    {
+        // Arrange
+        using var cipher = new AesCcmCipher(Convert.FromHexString(RfcKey));
+        var actualCiphertext = new byte[payloadLength];
+        var actualTag = new byte[tag.Length / 2];
+
+        // Act
+        cipher.Encrypt(
+            Convert.FromHexString(LongVectorNonce), CreateLongVectorPlaintext(payloadLength), actualCiphertext, actualTag,
+            CreateLongVectorAssociatedData(associatedDataLength));
+
+        // Assert
+        Assert.Equal(Convert.FromHexString(ciphertext), actualCiphertext);
+        Assert.Equal(Convert.FromHexString(tag), actualTag);
+    }
+
+    private static byte[] CreateLongVectorAssociatedData(int length) => [.. Enumerable.Range(0, length).Select(index => (byte)(255 - index))];
+
+    private static byte[] CreateLongVectorPlaintext(int length) => [.. Enumerable.Range(0, length).Select(index => (byte)index)];
 
     [Theory]
     [MemberData(nameof(RfcVectors))]
@@ -204,11 +267,12 @@ public class AesCcmCipherTests
         using var cipher = new AesCcmCipher(key);
         var random = new Random(42);
 
-        foreach (var associatedDataLength in new[] { 0, 1, 14, 15, 16, 300 })
+        int[] payloadLengths = [.. Enumerable.Range(0, 41), 77, 112, 114, 128, 151, 188, 225, 240, 256, 262, 299];
+        foreach (var associatedDataLength in new[] { 0, 1, 14, 15, 16, 110, 300 })
         {
             foreach (var tagLength in new[] { 4, 6, 8, 10, 12, 14, 16 })
             {
-                for (var length = 0; length <= 300; length += length < 40 ? 1 : 37)
+                foreach (var length in payloadLengths)
                 {
                     var associatedData = new byte[associatedDataLength];
                     var plaintext = new byte[length];

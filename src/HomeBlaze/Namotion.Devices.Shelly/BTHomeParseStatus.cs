@@ -14,6 +14,9 @@ internal enum BTHomeParseStatus
     /// <summary>The service data is empty, or too short for an encrypted packet.</summary>
     Truncated,
 
+    /// <summary>The service data is longer than the 255 bytes Bluetooth LE service data can have.</summary>
+    TooLong,
+
     /// <summary>The packet is encrypted and no key was given.</summary>
     EncryptedWithoutKey,
 

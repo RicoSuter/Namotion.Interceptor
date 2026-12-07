@@ -286,6 +286,38 @@ public class BTHomeParserTests
         Assert.Empty(packet.ButtonEvents);
     }
 
+    [Theory]
+    [InlineData(BTHomeTestPackets.Unencrypted)]
+    [InlineData(BTHomeTestPackets.Encrypted)]
+    public void WhenServiceDataIsLongerThanBluetoothAllows_ThenItIsTooLong(byte deviceInformation)
+    {
+        // Arrange
+        using var aes = new AesCcmCipher(VectorKey);
+        var serviceData = new byte[256];
+        serviceData[0] = deviceInformation;
+
+        // Act
+        var status = BTHomeParser.TryParse(serviceData, VectorMacAddress, aes, out var packet);
+
+        // Assert
+        Assert.Equal(BTHomeParseStatus.TooLong, status);
+        Assert.Equal(default, packet);
+    }
+
+    [Fact]
+    public void WhenServiceDataHasTheMaximumLength_ThenItIsParsed()
+    {
+        // Arrange
+        var objects = Enumerable.Range(0, 127).SelectMany(index => new byte[] { 0x3A, (byte)index }).ToArray();
+
+        // Act
+        var status = BTHomeParser.TryParse([BTHomeTestPackets.Unencrypted, .. objects], default, null, out var packet);
+
+        // Assert
+        Assert.Equal(BTHomeParseStatus.Parsed, status);
+        Assert.Equal(127, packet.ButtonEvents.Length);
+    }
+
     [Fact]
     public void WhenUnencryptedPayloadIsLongerThanTheStackLimit_ThenAllButtonEventsAreRead()
     {

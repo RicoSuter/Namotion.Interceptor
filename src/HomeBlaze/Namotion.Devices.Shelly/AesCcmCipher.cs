@@ -58,17 +58,24 @@ internal sealed class AesCcmCipher : IDisposable
         Validate(nonce, ciphertext.Length, plaintext.Length, tag.Length, associatedData.Length);
 
         Span<byte> firstKeyBlock = stackalloc byte[BlockLength];
-        ApplyKeyStream(nonce, ciphertext, plaintext, firstKeyBlock);
-
         Span<byte> expectedTag = stackalloc byte[BlockLength];
-        ComputeMac(nonce, associatedData, plaintext, tag.Length, expectedTag);
-        Xor(expectedTag, firstKeyBlock);
+        try
+        {
+            ApplyKeyStream(nonce, ciphertext, plaintext, firstKeyBlock);
+            ComputeMac(nonce, associatedData, plaintext, tag.Length, expectedTag);
+            Xor(expectedTag, firstKeyBlock);
 
-        if (CryptographicOperations.FixedTimeEquals(expectedTag[..tag.Length], tag))
-            return true;
+            if (CryptographicOperations.FixedTimeEquals(expectedTag[..tag.Length], tag))
+                return true;
 
-        CryptographicOperations.ZeroMemory(plaintext);
-        return false;
+            CryptographicOperations.ZeroMemory(plaintext);
+            return false;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(firstKeyBlock);
+            CryptographicOperations.ZeroMemory(expectedTag);
+        }
     }
 
     /// <summary>Encrypts a payload and computes its tag.</summary>
@@ -82,13 +89,19 @@ internal sealed class AesCcmCipher : IDisposable
         Validate(nonce, plaintext.Length, ciphertext.Length, tag.Length, associatedData.Length);
 
         Span<byte> mac = stackalloc byte[BlockLength];
-        ComputeMac(nonce, associatedData, plaintext, tag.Length, mac);
-
         Span<byte> firstKeyBlock = stackalloc byte[BlockLength];
-        ApplyKeyStream(nonce, plaintext, ciphertext, firstKeyBlock);
-
-        Xor(mac, firstKeyBlock);
-        mac[..tag.Length].CopyTo(tag);
+        try
+        {
+            ComputeMac(nonce, associatedData, plaintext, tag.Length, mac);
+            ApplyKeyStream(nonce, plaintext, ciphertext, firstKeyBlock);
+            Xor(mac, firstKeyBlock);
+            mac[..tag.Length].CopyTo(tag);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(mac);
+            CryptographicOperations.ZeroMemory(firstKeyBlock);
+        }
     }
 
     /// <inheritdoc />
@@ -115,10 +128,22 @@ internal sealed class AesCcmCipher : IDisposable
     // Writes the CBC-MAC T of B0, the encoded associated data and the plaintext, each padded to a block, to mac.
     private void ComputeMac(ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> associatedData, ReadOnlySpan<byte> plaintext, int tagLength, Span<byte> mac)
     {
+        // buffer holds plaintext and output the CBC chain, so both are cleared before returning.
         Span<byte> buffer = stackalloc byte[BufferLength];
         Span<byte> output = stackalloc byte[BufferLength];
-        var writer = new CbcMacWriter(_aes, buffer, output, mac);
+        try
+        {
+            WriteMacInput(new CbcMacWriter(_aes, buffer, output, mac), nonce, associatedData, plaintext, tagLength);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(buffer);
+            CryptographicOperations.ZeroMemory(output);
+        }
+    }
 
+    private static void WriteMacInput(CbcMacWriter writer, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> associatedData, ReadOnlySpan<byte> plaintext, int tagLength)
+    {
         Span<byte> header = stackalloc byte[BlockLength];
         header[0] = (byte)((associatedData.IsEmpty ? 0 : 0x40) | (((tagLength - 2) / 2) << 3) | (LengthFieldLength - 1));
         nonce.CopyTo(header[1..]);
@@ -143,7 +168,20 @@ internal sealed class AesCcmCipher : IDisposable
     {
         Span<byte> counters = stackalloc byte[BufferLength];
         Span<byte> keyStream = stackalloc byte[BufferLength];
+        try
+        {
+            ApplyKeyStream(nonce, input, output, firstKeyBlock, counters, keyStream);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(counters);
+            CryptographicOperations.ZeroMemory(keyStream);
+        }
+    }
 
+    private void ApplyKeyStream(
+        ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> input, Span<byte> output, Span<byte> firstKeyBlock, Span<byte> counters, Span<byte> keyStream)
+    {
         var blockCount = 1 + (input.Length + BlockLength - 1) / BlockLength;
         var offset = 0;
         for (var firstBlock = 0; firstBlock < blockCount; firstBlock += BlocksPerCall)
@@ -204,7 +242,7 @@ internal sealed class AesCcmCipher : IDisposable
             _mac.Clear();
         }
 
-        public void Append(ReadOnlySpan<byte> data)
+        public void Append(scoped ReadOnlySpan<byte> data)
         {
             while (!data.IsEmpty)
             {

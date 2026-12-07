@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 
 namespace Namotion.Devices.Shelly;
 
@@ -13,6 +14,9 @@ internal static class BTHomeParser
 
     /// <summary>The bit of the device information byte that marks an encrypted packet.</summary>
     public const byte EncryptionFlag = 0x01;
+
+    /// <summary>The maximum length of Bluetooth LE service data in bytes.</summary>
+    public const int MaximumServiceDataLength = 255;
 
     private const int SupportedVersion = 2;
     private const int CounterLength = 4;
@@ -54,6 +58,9 @@ internal static class BTHomeParser
         if (serviceData.IsEmpty)
             return BTHomeParseStatus.Truncated;
 
+        if (serviceData.Length > MaximumServiceDataLength)
+            return BTHomeParseStatus.TooLong;
+
         var deviceInformation = serviceData[0];
         if (GetVersion(deviceInformation) != SupportedVersion)
             return BTHomeParseStatus.UnsupportedVersion;
@@ -76,6 +83,7 @@ internal static class BTHomeParser
             return BTHomeParseStatus.DecryptionFailed;
 
         packet = ParseObjects(deviceInformation, plaintext, counter);
+        CryptographicOperations.ZeroMemory(plaintext);
         return BTHomeParseStatus.Parsed;
     }
 

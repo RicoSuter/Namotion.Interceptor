@@ -547,9 +547,15 @@ public partial class ShellyBluButton :
                     return Invalid("Invalid encryption key, expected 32 hex characters");
 
                 Span<byte> keyBytes = stackalloc byte[BTHomeParser.KeyLength];
-                Convert.FromHexString(key, keyBytes, out _, out _);
-                aes = new AesCcmCipher(keyBytes);
-                CryptographicOperations.ZeroMemory(keyBytes);
+                try
+                {
+                    Convert.FromHexString(key, keyBytes, out _, out _);
+                    aes = new AesCcmCipher(keyBytes);
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(keyBytes);
+                }
             }
 
             return new ParsedConfiguration(rawMacAddress, rawEncryptionKey, ShellyBluetoothAddress.Format(macAddressBytes), macAddressBytes, aes, null);
