@@ -581,7 +581,7 @@ To share the server of a project in its `.mcp.json` without the key, let the hea
 }
 ```
 
-`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, because Claude Desktop on Windows does not pass arguments with spaces correctly. Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
+`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, see [Sending a Bearer Token](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/mcp.md#sending-a-bearer-token). Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
 
 ---
 

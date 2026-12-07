@@ -15,7 +15,7 @@ namespace HomeBlaze.AI.Mcp;
 /// Provides search_markdown, which finds text in the Markdown pages and documents of the graph and in the notes of the
 /// metadata of subjects and properties. It searches the source of each page as <see cref="MarkdownFile.ReadRawContent"/>
 /// shows it, with secret values hidden, so a hidden value can neither match nor appear in a snippet; notes hold no
-/// secrets. The tool only reads and is also offered when the configuration is read-only.
+/// secrets. The tool only reads.
 /// </summary>
 public class HomeBlazeMarkdownSearchToolProvider : IMcpToolProvider
 {

@@ -164,8 +164,9 @@ public static class ChildOrdering
         }
 
         var names = order.EnumerateArray()
-            .Where(item => item.ValueKind == JsonValueKind.String && listedNames.Contains(item.GetString()!))
+            .Where(item => item.ValueKind == JsonValueKind.String)
             .Select(item => item.GetString()!)
+            .Where(listedNames.Contains)
             .ToArray();
         return metadata.SetItem(MetadataKeys.Order, JsonSerializer.SerializeToElement(names));
     }
