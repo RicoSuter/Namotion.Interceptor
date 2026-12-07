@@ -113,8 +113,8 @@ internal sealed class McpMethodInvoker
         }
     }
 
-    // So that a layout reference cannot tell whether a hidden subject exists. Null without an access policy, which
-    // reads every subject.
+    // The check answers as the tools resolve a path, so that a layout reference cannot tell whether a hidden subject
+    // exists. Null without an access policy, which reads every subject.
     private Func<string, IInterceptorSubject, bool>? CreateSubjectCheck()
     {
         if (_configuration.AccessPolicy is null)

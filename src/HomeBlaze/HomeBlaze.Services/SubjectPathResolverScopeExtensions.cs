@@ -22,34 +22,22 @@ public static class SubjectPathResolverScopeExtensions
         PathStyle style,
         IInterceptorSubject from)
     {
-        var scope = from.TryGetFirstParentOrSelf<IPathScope>();
-        if (scope is not IInterceptorSubject scopeSubject)
+        if (path.StartsWith('/'))
         {
             return resolver.ResolveSubject(path, style, from);
         }
 
-        if (string.IsNullOrEmpty(path))
+        if (GetScopedStart(path, from) is not { } start)
         {
-            return scopeSubject;
+            // ResolveSubject reads the paths version before it finds a parent step ambiguous, which a caller that
+            // tracks its reads depends on to resolve again once the graph changes.
+            _ = resolver.PathsVersion;
+            return null;
         }
 
-        var hasPrefix = path.StartsWith('/')
-            || path.StartsWith("./", StringComparison.Ordinal)
-            || path.StartsWith("../", StringComparison.Ordinal)
-            || path == "..";
-        if (hasPrefix)
-        {
-            return resolver.ResolveSubject(path, style, scopeSubject);
-        }
-
-        var separator = path.IndexOf('/');
-        var named = scope.TryGetNamedSubject(separator < 0 ? path : path[..separator]);
-        if (named is null)
-        {
-            return resolver.ResolveSubject(path, style, scopeSubject);
-        }
-
-        return separator < 0 ? named : resolver.ResolveSubject("./" + path[(separator + 1)..], style, named);
+        return start.RemainingStart == path.Length && start.IsAnsweredByScope
+            ? start.Subject
+            : resolver.ResolveSubject(GetRelativePath(path, start.RemainingStart), style, start.Subject);
     }
 
     /// <summary>
@@ -69,18 +57,35 @@ public static class SubjectPathResolverScopeExtensions
             return path;
         }
 
+        if (GetScopedStart(path, from) is not { } start ||
+            resolver.GetPath(start.Subject, style) is not { } startPath)
+        {
+            return null;
+        }
+
+        return start.RemainingStart == path.Length
+            ? startPath
+            : string.Concat(startPath.AsSpan().TrimEnd('/'), "/", path.AsSpan(start.RemainingStart));
+    }
+
+    // Where a relative path starts: at the scope of from, or at from without one; after "./" or the ".." steps over
+    // single parents; or at the subject the scope knows by the first segment. Null after a parent step that is
+    // ambiguous or leaves the registry.
+    private static ScopedStart? GetScopedStart(string path, IInterceptorSubject from)
+    {
         var scope = from.TryGetFirstParentOrSelf<IPathScope>();
         var start = scope as IInterceptorSubject ?? from;
-        var remaining = path;
-        if (remaining.StartsWith("./", StringComparison.Ordinal))
+        if (path.StartsWith("./", StringComparison.Ordinal))
         {
-            remaining = remaining[2..];
+            return new ScopedStart(start, 2, IsAnsweredByScope: false);
         }
-        else if (remaining.StartsWith("../", StringComparison.Ordinal) || remaining == "..")
+
+        if (IsParentStep(path, 0))
         {
-            while (remaining.StartsWith("../", StringComparison.Ordinal) || remaining == "..")
+            var index = 0;
+            while (IsParentStep(path, index))
             {
-                remaining = remaining[(remaining.StartsWith("../", StringComparison.Ordinal) ? 3 : 2)..];
+                index += path.AsSpan(index).StartsWith("../") ? 3 : 2;
                 if (start.TryGetRegisteredSubject()?.Parents is not [var parent])
                 {
                     return null;
@@ -88,22 +93,49 @@ public static class SubjectPathResolverScopeExtensions
 
                 start = parent.Property.Subject;
             }
-        }
-        else if (scope is not null && remaining.Length > 0)
-        {
-            var separator = remaining.IndexOf('/');
-            if (scope.TryGetNamedSubject(separator < 0 ? remaining : remaining[..separator]) is { } named)
-            {
-                start = named;
-                remaining = separator < 0 ? string.Empty : remaining[(separator + 1)..];
-            }
+
+            return new ScopedStart(start, index, IsAnsweredByScope: false);
         }
 
-        var startPath = resolver.GetPath(start, style);
-        return startPath is null || remaining.Length == 0
-            ? startPath
-            : string.Concat(startPath.TrimEnd('/'), "/", remaining);
+        if (scope is null)
+        {
+            return new ScopedStart(start, 0, IsAnsweredByScope: false);
+        }
+
+        if (path.Length == 0)
+        {
+            return new ScopedStart(start, 0, IsAnsweredByScope: true);
+        }
+
+        var separator = path.IndexOf('/');
+        return scope.TryGetNamedSubject(separator < 0 ? path : path[..separator]) is { } named
+            ? new ScopedStart(named, separator < 0 ? path.Length : separator + 1, IsAnsweredByScope: true)
+            : new ScopedStart(start, 0, IsAnsweredByScope: false);
     }
+
+    private static bool IsParentStep(string path, int index)
+    {
+        var rest = path.AsSpan(index);
+        return rest.StartsWith("../") || rest.SequenceEqual("..");
+    }
+
+    // The rest of the path after its start, spelled so that ResolveSubject resolves it from the start whatever it
+    // begins with.
+    private static string GetRelativePath(string path, int remainingStart)
+    {
+        if (remainingStart == 0 || remainingStart == path.Length)
+        {
+            return path[remainingStart..];
+        }
+
+        return path.AsSpan(0, remainingStart).EndsWith("./")
+            ? path[(remainingStart - 2)..]
+            : string.Concat("./", path.AsSpan(remainingStart));
+    }
+
+    // The subject a relative path starts at, the index where the segments after it begin, and whether the scope
+    // answers the path itself, as for an empty path or the name of a subject it knows, without a step of ResolveSubject.
+    private readonly record struct ScopedStart(IInterceptorSubject Subject, int RemainingStart, bool IsAnsweredByScope);
 
     /// <summary>
     /// Resolves the property a path ends at. The last segment of the path is the property name,

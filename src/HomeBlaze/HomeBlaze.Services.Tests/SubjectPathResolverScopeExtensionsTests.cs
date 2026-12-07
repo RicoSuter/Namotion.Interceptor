@@ -1,0 +1,75 @@
+using HomeBlaze.Abstractions;
+using HomeBlaze.Services.Tests.Models;
+using Namotion.Interceptor.Tracking;
+
+namespace HomeBlaze.Services.Tests;
+
+public class SubjectPathResolverScopeExtensionsTests : SubjectPathResolverTestBase
+{
+    // The scope of a subject is found through its parents.
+    public SubjectPathResolverScopeExtensionsTests() => Context.WithParents();
+
+    // The root holds /Scope, a path scope with /Scope/Block, and /Device.
+    private TestPathScopeHost CreateGraph()
+    {
+        var host = new TestPathScopeHost(Context)
+        {
+            Scope = new TestPathScope(Context) { Block = new TestContainer(Context) { Name = "Block" } },
+            Device = new TestContainer(Context) { Name = "Device" }
+        };
+        RootManager.Root = host;
+        return host;
+    }
+
+    [Theory]
+    [InlineData("/Device/Name", "/Device/Name")]
+    [InlineData("./Block/Name", "/Scope/Block/Name")]
+    [InlineData("", "/Scope")]
+    [InlineData("../Device/Name", "/Device/Name")]
+    [InlineData("..", "/")]
+    [InlineData("block/Child", "/Scope/Block/Child")]
+    [InlineData("block", "/Scope/Block")]
+    [InlineData("Block/Name", "/Scope/Block/Name")]
+    public void WhenAPathIsSpelledFromInsideAScope_ThenItsAbsolutePathStartsAtTheScope(string path, string expected)
+    {
+        // Arrange
+        var host = CreateGraph();
+
+        // Act
+        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, host.Scope!.Block!);
+
+        // Assert
+        Assert.Equal(expected, absolutePath);
+    }
+
+    [Fact]
+    public void WhenAParentStepLeavesASubjectWithTwoParents_ThenNoAbsolutePathIsSpelled()
+    {
+        // Arrange
+        var host = CreateGraph();
+        host.OtherScope = host.Scope;
+
+        // Act
+        var absolutePath = Resolver.GetScopedAbsolutePath("../Device/Name", PathStyle.Canonical, host.Scope!.Block!);
+
+        // Assert
+        Assert.Null(absolutePath);
+    }
+
+    [Theory]
+    [InlineData("Child/Name", "/Device/Child/Name")]
+    [InlineData("./Child", "/Device/Child")]
+    [InlineData("", "/Device")]
+    [InlineData("block", "/Device/block")]
+    public void WhenAPathIsSpelledWithoutAScope_ThenItsAbsolutePathStartsAtTheSubject(string path, string expected)
+    {
+        // Arrange
+        var host = CreateGraph();
+
+        // Act
+        var absolutePath = Resolver.GetScopedAbsolutePath(path, PathStyle.Canonical, host.Device!);
+
+        // Assert
+        Assert.Equal(expected, absolutePath);
+    }
+}
