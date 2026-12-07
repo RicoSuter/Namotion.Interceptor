@@ -21,6 +21,8 @@ Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them
 
 Without the Discover page, enter the MAC address that the Shelly app shows, with colons, hyphens or no separators, in any case.
 
+When the button encrypts its broadcasts, also enter the encryption key from the Shelly app, whether the MAC address came from the Discover page or by hand.
+
 ## Configuration
 
 | Property | Type | Default | Description |

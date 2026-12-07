@@ -7,6 +7,14 @@
 @implements ISubjectDiscoveryComponent
 
 <MudForm>
+    @if (IsCreating && DiscoveryResult is null)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+            Press the button, then go back and pick it on the Discover page to fill in its MAC address. If the button
+            encrypts its broadcasts, also enter the encryption key from the Shelly app.
+        </MudAlert>
+    }
+
     <MudTextField @bind-Value="_name"
                   @bind-Value:after="OnFieldChanged"
                   Label="Name"
