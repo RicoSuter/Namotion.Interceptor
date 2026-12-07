@@ -75,7 +75,7 @@ public partial class ShellyDevice : BackgroundService,
     public partial TimeSpan RetryInterval { get; set; }
 
     [Configuration]
-    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
+    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze: Phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
     public partial bool IsPhaseNettedEnergyScriptEnabled { get; set; }
 
     [State(IsDiscrete = true)]
