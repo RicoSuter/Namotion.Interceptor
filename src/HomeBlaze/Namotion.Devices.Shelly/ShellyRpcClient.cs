@@ -16,7 +16,7 @@ internal sealed class ShellyRpcClient(ShellyAuthentication authentication, HttpC
     /// <summary>The error code a device returns for an unknown method ("No handler for ...").</summary>
     internal const int MethodNotFoundCode = 404;
 
-    // The body is never embedded in HTML, and the relaxed escaping matches Shelly's own upload tool (a quote goes out as \" not ").
+    // The body is never embedded in HTML, and the relaxed escaping matches Shelly's own upload tool (a quote goes out as \" not \u0022).
     private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly ArrayBufferWriter<byte> _body = new();

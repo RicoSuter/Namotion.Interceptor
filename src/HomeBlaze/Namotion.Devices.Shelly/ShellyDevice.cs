@@ -629,7 +629,8 @@ public partial class ShellyDevice : BackgroundService,
     /// Installs the managed scripts that have a subject and removes the others, so a setting written without
     /// <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/> runs at the next
     /// apply or reconnect. Never throws except on cancellation, so a failing synchronization does not disconnect. A
-    /// failure, also one of the authentication, ends the round and is retried after <see cref="RetryInterval"/>.
+    /// failure, also one of the authentication, ends the round and is retried after <see cref="RetryInterval"/>. Sends
+    /// nothing when <paramref name="authentication"/> no longer matches the host address and password.
     /// </summary>
     /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
     /// <param name="authentication">The authentication of the connection, which sends every script request.</param>
@@ -637,6 +638,11 @@ public partial class ShellyDevice : BackgroundService,
     internal async Task SynchronizeScriptsAsync(
         HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
+        // A host or password applied while the poll ran must not get one more round with the old one. The round stays
+        // due for the reconnect that the change causes.
+        if (!authentication.Matches(HostAddress, Password))
+            return;
+
         bool isSupported;
         ShellyScript? script;
         lock (_updateLock)
