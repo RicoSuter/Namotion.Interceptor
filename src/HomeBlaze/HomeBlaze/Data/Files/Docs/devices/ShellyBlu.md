@@ -16,12 +16,12 @@ Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them
 1. Update the Shelly that should relay (the gateway) to firmware 1.5.0 or newer, and turn on Bluetooth in its settings.
 2. Add the gateway to HomeBlaze, with its password if it has one, and tick "Manage the Bluetooth relay script on this device (BLU devices)" in its edit dialog. Its `BluetoothRelayScript` shows `Running` after the next poll.
 3. Press the button once, so that the gateway hears it.
-4. Open the create dialog and pick Shelly BLU button. The MAC address field lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, the most recent first, with its model name when the button broadcasts one, the strongest signal, the gateway that heard it, how long ago it was heard and whether it is encrypted. A button that another subject already represents is not listed. The list is read again each time it opens, so press the button and then open the list. Pick the button: its MAC address is filled in, and its model name when the name is empty.
+4. Open the create dialog and pick Shelly BLU button. The MAC address field lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, the most recent first, with its model name when the button broadcasts one, the strongest signal, the gateway that heard it, how long ago it was heard and whether it is encrypted. A button that another subject already represents is not listed. The list is read again each time it opens, so press the button and then open the list. Pick the button: its MAC address is filled in, and its model name when the name is empty or still holds the model name of a button picked before.
 5. Save. The next press shows as a `ButtonEvent` and in `LastUpdated` (`ButtonState` returns to `None` right away).
 
-The Discover page lists the same devices: open the create dialog and switch to Discover. It finishes at once and does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Picking a button there fills in its MAC address and model name.
+The Discover page of the create dialog lists the same heard devices, and also those that another subject already represents, marked as already added. It finishes at once and does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Picking a button there fills in its MAC address and model name.
 
-The MAC address can also be typed or pasted, as the Shelly app shows it, with colons, hyphens or no separators, in any case.
+The MAC address can also be typed or pasted, as the Shelly app shows it, with colons, hyphens or no separators, in any case. When a gateway heard that button, its model name is filled in and the encryption note shows, as when it is picked.
 
 When the button encrypts its broadcasts, also enter the encryption key from the Shelly app, see [Encryption](#encryption).
 
@@ -79,7 +79,7 @@ Every gateway in range forwards each broadcast, and a BLU device repeats each br
 ## Limitations
 
 - BLU devices with more than one button publish no events; `StatusMessage` says "Devices with more than one button are not supported yet".
-- BLU sensors are not supported. The Discover page lists a sensor only when it encrypts its broadcasts or sends a button event, and adding one as a button shows no presses.
+- BLU sensors are not supported. The MAC address field and the Discover page list a sensor only when it encrypts its broadcasts or sends a button event, and adding one as a button shows no presses.
 - The built-in BTHome components (`bthomedevice`) of Gen2 Pro, Gen3 and Gen4 devices are not read.
 - A press while the WebSocket of every gateway in range is disconnected is lost, because the devices do not buffer the events.
 - The counters of an encrypted button are not stored, see [Encryption](#encryption).
