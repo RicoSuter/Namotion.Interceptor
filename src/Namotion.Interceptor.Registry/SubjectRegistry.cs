@@ -224,10 +224,7 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
                 
                 if (change.IsContextDetach)
                 {
-                    // Remove stale parent references from children and clear
-                    // children lists before this subject leaves _knownSubjects.
-                    // Every property, not only those whose type can hold subjects, so that no child keeps a parent that
-                    // left the registry, see "Parents and children" in docs/registry.md.
+                    // Every property, also one whose type cannot hold subjects, so no child keeps a parent that leaves the registry here.
                     foreach (var property in registeredSubject.Properties)
                     {
                         foreach (var child in property.TakeChildren())

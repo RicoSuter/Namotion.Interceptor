@@ -535,4 +535,42 @@ public class InlinePathKeyTests
         // Assert
         Assert.Null(result);
     }
+
+    [Theory]
+    [InlineData("Kitchen", true)]
+    [InlineData("Living Room", true)]
+    [InlineData("x]y", true)]
+    [InlineData("a'b", true)]
+    [InlineData("", false)]
+    [InlineData("a.b", false)]
+    [InlineData("a[b", false)]
+    [InlineData("Children", false)]
+    public void WhenKeyTextIsChecked_ThenItHasTheBareSpellingOnlyWhenItIsOneNameOtherThanTheOwnSegment(string keyText, bool expected)
+    {
+        // Arrange
+        var pathProvider = DefaultPathProvider.Instance;
+
+        // Act
+        var result = pathProvider.IsBareInlineKeySpelling(keyText, "Children");
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void WhenAPropertyIsTheInlinePathsPropertyOfItsType_ThenItReportsIt()
+    {
+        // Arrange
+        var context = CreateContext();
+        var container = new TestInlineContainer(context);
+        var registered = container.TryGetRegisteredSubject()!;
+
+        // Act
+        var children = registered.TryGetProperty(nameof(TestInlineContainer.Children))!.IsInlinePathsProperty;
+        var name = registered.TryGetProperty(nameof(TestInlineContainer.Name))!.IsInlinePathsProperty;
+
+        // Assert
+        Assert.True(children);
+        Assert.False(name);
+    }
 }
