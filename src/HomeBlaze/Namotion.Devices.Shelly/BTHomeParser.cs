@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace Namotion.Devices.Shelly;
 
@@ -18,7 +17,6 @@ internal static class BTHomeParser
     private const int SupportedVersion = 2;
     private const int CounterLength = 4;
     private const int TagLength = 4;
-    private const int NonceLength = 13;
     private const int MaximumStackLength = 64;
 
     private const byte PacketIdObjectId = 0x00;
@@ -48,9 +46,9 @@ internal static class BTHomeParser
     /// </summary>
     /// <param name="serviceData">The service data, device information byte first.</param>
     /// <param name="macAddress">The six bytes of the sender's MAC address in the order of its text form; only read for an encrypted packet.</param>
-    /// <param name="aes">The AES-CCM instance of the key, or null without a key.</param>
+    /// <param name="aes">The AES-CCM cipher of the key, or null without a key.</param>
     /// <param name="packet">The packet when the result is <see cref="BTHomeParseStatus.Parsed"/>.</param>
-    public static BTHomeParseStatus TryParse(ReadOnlySpan<byte> serviceData, ReadOnlySpan<byte> macAddress, AesCcm? aes, out BTHomePacket packet)
+    public static BTHomeParseStatus TryParse(ReadOnlySpan<byte> serviceData, ReadOnlySpan<byte> macAddress, AesCcmCipher? aes, out BTHomePacket packet)
     {
         packet = default;
         if (serviceData.IsEmpty)
@@ -87,11 +85,11 @@ internal static class BTHomeParser
     /// </summary>
     /// <param name="serviceData">The service data, at least 9 bytes.</param>
     /// <param name="macAddress">The six bytes of the sender's MAC address in the order of its text form.</param>
-    /// <param name="aes">The AES-CCM instance of the key.</param>
+    /// <param name="aes">The AES-CCM cipher of the key.</param>
     /// <param name="plaintext">Receives the objects; as long as the ciphertext.</param>
     /// <param name="counter">The counter of the packet.</param>
     /// <returns>False when the tag does not match.</returns>
-    internal static bool TryDecrypt(ReadOnlySpan<byte> serviceData, ReadOnlySpan<byte> macAddress, AesCcm aes, Span<byte> plaintext, out uint counter)
+    internal static bool TryDecrypt(ReadOnlySpan<byte> serviceData, ReadOnlySpan<byte> macAddress, AesCcmCipher aes, Span<byte> plaintext, out uint counter)
     {
         if (macAddress.Length != ShellyBluetoothAddress.ByteLength)
             throw new ArgumentException("A MAC address has six bytes.", nameof(macAddress));
@@ -99,22 +97,14 @@ internal static class BTHomeParser
         var counterBytes = serviceData.Slice(serviceData.Length - TagLength - CounterLength, CounterLength);
         counter = BinaryPrimitives.ReadUInt32LittleEndian(counterBytes);
 
-        Span<byte> nonce = stackalloc byte[NonceLength];
+        Span<byte> nonce = stackalloc byte[AesCcmCipher.NonceLength];
         macAddress.CopyTo(nonce);
         nonce[6] = 0xD2;
         nonce[7] = 0xFC;
         nonce[8] = serviceData[0];
         counterBytes.CopyTo(nonce[9..]);
 
-        try
-        {
-            aes.Decrypt(nonce, serviceData[1..^(CounterLength + TagLength)], serviceData[^TagLength..], plaintext);
-            return true;
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
+        return aes.TryDecrypt(nonce, serviceData[1..^(CounterLength + TagLength)], serviceData[^TagLength..], plaintext);
     }
 
     /// <summary>Gets whether service data is BTHome v2 with the encryption flag set.</summary>

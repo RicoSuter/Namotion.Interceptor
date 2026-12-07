@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
@@ -139,7 +138,7 @@ public class BTHomeParserTests
     public void WhenEncryptedPacketIsTooShort_ThenItIsTruncated()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
 
         // Act
         var status = BTHomeParser.TryParse(Convert.FromHexString("4100010203040506"), VectorMacAddress, aes, out _);
@@ -152,7 +151,7 @@ public class BTHomeParserTests
     public void WhenTestVectorIsDecrypted_ThenItsObjectsAndCounterAreRead()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
         var plaintext = new byte[VectorServiceData.Length - 9];
 
         // Act
@@ -168,7 +167,7 @@ public class BTHomeParserTests
     public void WhenTestVectorIsParsed_ThenItIsParsedWithItsCounter()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
 
         // Act
         var status = BTHomeParser.TryParse(VectorServiceData, VectorMacAddress, aes, out var packet);
@@ -196,7 +195,7 @@ public class BTHomeParserTests
         // Arrange
         var wrongKey = (byte[])VectorKey.Clone();
         wrongKey[0] ^= 0xFF;
-        using var aes = new AesCcm(wrongKey);
+        using var aes = new AesCcmCipher(wrongKey);
 
         // Act
         var status = BTHomeParser.TryParse(VectorServiceData, VectorMacAddress, aes, out _);
@@ -219,7 +218,7 @@ public class BTHomeParserTests
     public void WhenEncryptedButtonPacketIsParsed_ThenItsButtonEventAndBatteryAreRead()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
         var serviceData = BTHomeTestPackets.Encrypt(VectorKey, VectorMacAddress, BTHomeTestPackets.Encrypted, 42, [0x00, 0x09, 0x01, 0x5A, 0x3A, 0x02]);
 
         // Act
@@ -273,7 +272,7 @@ public class BTHomeParserTests
     public void WhenEncryptedPacketHasNoCiphertext_ThenItParsesToAnEmptyPacket()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
         var serviceData = BTHomeTestPackets.Encrypt(VectorKey, VectorMacAddress, BTHomeTestPackets.Encrypted, 5, []);
 
         // Act
@@ -305,7 +304,7 @@ public class BTHomeParserTests
     public void WhenEncryptedPayloadIsLongerThanTheStackLimit_ThenAllButtonEventsAreRead()
     {
         // Arrange
-        using var aes = new AesCcm(VectorKey);
+        using var aes = new AesCcmCipher(VectorKey);
         var objects = Enumerable.Range(0, 50).SelectMany(index => new byte[] { 0x3A, (byte)index }).ToArray();
         var serviceData = BTHomeTestPackets.Encrypt(VectorKey, VectorMacAddress, BTHomeTestPackets.Encrypted, 7, objects);
 

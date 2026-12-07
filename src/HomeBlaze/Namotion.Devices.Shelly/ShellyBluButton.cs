@@ -62,7 +62,7 @@ public partial class ShellyBluButton :
     private readonly long[] _packetIdAcceptedAt = new long[256];
 
     // Replaced as a whole under _lock and read without it, so a reader sees a MAC address together with its key. Its
-    // AesCcm is only used under _lock, so replacing it may dispose the previous one.
+    // AesCcmCipher is only used under _lock, so replacing it may dispose the previous one.
     private ParsedConfiguration? _configuration;
 
     private uint? _lastAcceptedCounter;
@@ -505,7 +505,7 @@ public partial class ShellyBluButton :
         private readonly string? _rawEncryptionKey;
 
         private ParsedConfiguration(
-            string? rawMacAddress, string? rawEncryptionKey, string? macAddress, byte[] macAddressBytes, AesCcm? aes, string? errorMessage)
+            string? rawMacAddress, string? rawEncryptionKey, string? macAddress, byte[] macAddressBytes, AesCcmCipher? aes, string? errorMessage)
         {
             _rawMacAddress = rawMacAddress;
             _rawEncryptionKey = rawEncryptionKey;
@@ -521,8 +521,8 @@ public partial class ShellyBluButton :
         /// <summary>Gets the six bytes of the MAC address, empty when the configuration is invalid.</summary>
         public byte[] MacAddressBytes { get; }
 
-        /// <summary>Gets the AES-CCM instance of the key, or null without a key.</summary>
-        public AesCcm? Aes { get; }
+        /// <summary>Gets the AES-CCM cipher of the key, or null without a key.</summary>
+        public AesCcmCipher? Aes { get; }
 
         /// <summary>Gets why the configuration is invalid, or null.</summary>
         public string? ErrorMessage { get; }
@@ -539,17 +539,17 @@ public partial class ShellyBluButton :
             if (!ShellyBluetoothAddress.TryParse(rawMacAddress, macAddressBytes))
                 return Invalid("Invalid MAC address, expected six hex bytes such as 7C:C6:B6:12:34:56");
 
-            AesCcm? aes = null;
+            AesCcmCipher? aes = null;
             if (!string.IsNullOrWhiteSpace(rawEncryptionKey))
             {
                 var key = rawEncryptionKey.Trim();
                 if (key.Length != BTHomeParser.KeyLength * 2 || !key.All(char.IsAsciiHexDigit))
                     return Invalid("Invalid encryption key, expected 32 hex characters");
 
-                if (!AesCcm.IsSupported)
-                    return Invalid("AES-CCM is not supported on this platform, so encrypted broadcasts cannot be read");
-
-                aes = new AesCcm(Convert.FromHexString(key));
+                Span<byte> keyBytes = stackalloc byte[BTHomeParser.KeyLength];
+                Convert.FromHexString(key, keyBytes, out _, out _);
+                aes = new AesCcmCipher(keyBytes);
+                CryptographicOperations.ZeroMemory(keyBytes);
             }
 
             return new ParsedConfiguration(rawMacAddress, rawEncryptionKey, ShellyBluetoothAddress.Format(macAddressBytes), macAddressBytes, aes, null);

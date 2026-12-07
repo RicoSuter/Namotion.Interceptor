@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace Namotion.Devices.Shelly.Tests.Testing;
 
@@ -32,8 +31,8 @@ internal static class BTHomeTestPackets
 
         var ciphertext = new byte[objects.Length];
         var tag = new byte[4];
-        using var aes = new AesCcm(key);
-        aes.Encrypt(nonce, objects, ciphertext, tag);
+        using var cipher = new AesCcmCipher(key);
+        cipher.Encrypt(nonce, objects, ciphertext, tag);
 
         return [deviceInformation, .. ciphertext, .. counterBytes, .. tag];
     }
