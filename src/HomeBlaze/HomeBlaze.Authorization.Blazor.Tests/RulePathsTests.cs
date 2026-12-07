@@ -33,11 +33,13 @@ public sealed class RulePathsTests : IDisposable
     [InlineData("**/*", true)]
     [InlineData("**/**", true)]
     [InlineData("**/**/*", true)]
+    [InlineData("**/***", true)]
     [InlineData("*", false)] // only the members of the root
+    [InlineData("***", false)] // only the members of the root
     [InlineData("**/TurnOn", false)]
     [InlineData("Devices/**", false)]
     [InlineData("*/**", false)]
-    public void WhenAPatternIsChecked_ThenOnlyAnySegmentsOptionallyFollowedByOneStarMatchEveryMember(string pattern, bool expected)
+    public void WhenAPatternIsChecked_ThenOnlyAnySegmentsOptionallyFollowedByStarsMatchEveryMember(string pattern, bool expected)
     {
         // Act
         var matchesEveryMember = RulePaths.MatchesEveryMember(pattern, _graph.Service.PathProvider);

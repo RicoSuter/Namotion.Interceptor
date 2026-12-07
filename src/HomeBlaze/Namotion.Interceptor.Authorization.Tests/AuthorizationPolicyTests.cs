@@ -8,9 +8,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class AuthorizationPolicyTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-    private static readonly PermissionAction[] Write = [PermissionAction.Write];
-
     [Fact]
     public void WhenGraphIsBuilt_ThenMembersHaveTheExpectedPaths()
     {

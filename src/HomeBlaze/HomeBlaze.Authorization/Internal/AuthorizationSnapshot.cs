@@ -14,6 +14,10 @@ namespace HomeBlaze.Authorization.Internal;
 /// </summary>
 internal sealed class AuthorizationSnapshot
 {
+    /// <summary>The status of every <see cref="Authorization"/> and of their roles while several exist.</summary>
+    internal const string SeveralAuthorizationsStatus =
+        "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.";
+
     private readonly PathProviderBase _pathProvider;
     private readonly ImmutableArray<AuthorizationRole> _roles;
     private readonly Dictionary<string, string> _unavailableRoles;
@@ -84,7 +88,7 @@ internal sealed class AuthorizationSnapshot
 
         if (authorizations.Count > 1)
         {
-            customRolesError = AuthorizationService.SeveralAuthorizationsStatus;
+            customRolesError = SeveralAuthorizationsStatus;
             foreach (var authorization in authorizations)
             {
                 authorizationStatuses.Add((authorization, customRolesError));

@@ -92,12 +92,9 @@ internal static class RoleClosure
             throw new AuthorizationException($"Role '{role.Name}' is nested more than {Limits.MaxIncludeDepth} levels deep.");
         }
 
-        if (!role.Includes.IsDefaultOrEmpty)
+        foreach (var include in role.Includes)
         {
-            foreach (var include in role.Includes)
-            {
-                Visit(include, rolesByName, result, visited, path);
-            }
+            Visit(include, rolesByName, result, visited, path);
         }
 
         path.RemoveAt(path.Count - 1);

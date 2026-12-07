@@ -8,6 +8,8 @@ internal static class Policies
     public static readonly PermissionAction Execute = new("execute");
     public static readonly PermissionAction History = new("history");
     public static readonly PermissionAction[] KnownActions = [PermissionAction.Read, PermissionAction.Write, Execute, History];
+    public static readonly PermissionAction[] Read = [PermissionAction.Read];
+    public static readonly PermissionAction[] Write = [PermissionAction.Write];
 
     /// <summary>The provider every policy test compiles with, so the tests also cover a separator other than the default.</summary>
     public static readonly DefaultPathProvider SlashPaths = new('/');

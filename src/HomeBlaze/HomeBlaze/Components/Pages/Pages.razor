@@ -383,7 +383,7 @@ else
             _subject.GetType(),
             SubjectComponentType.Edit);
 
-        return hasEditComponent || _subject.HasConfigurationProperties();
+        return hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(_subject);
     }
 
     private PageEditMode GetStartMode() =>

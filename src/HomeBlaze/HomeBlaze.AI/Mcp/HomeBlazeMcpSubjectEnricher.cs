@@ -72,18 +72,22 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     {
         return subject => hasPage(subject) &&
             pathResolver.GetPath(subject, PathStyle.Canonical) is { } path &&
-            IsReadableAtPath(configuration, rootSubjectProvider, subject, path)
+            IsReadableAtPath(configuration, rootSubjectProvider(), path, subject)
                 ? string.Concat("/pages", path)
                 : null;
     }
 
-    private static bool IsReadableAtPath(
-        McpServerConfiguration configuration, Func<IInterceptorSubject> rootSubjectProvider, IInterceptorSubject subject, string path)
+    /// <summary>
+    /// Whether <paramref name="path"/>, an absolute path from <paramref name="root"/>, resolves to
+    /// <paramref name="subject"/> as the tools resolve a path, so that it names nothing the access policy of
+    /// <paramref name="configuration"/> hides.
+    /// </summary>
+    internal static bool IsReadableAtPath(
+        McpServerConfiguration configuration, IInterceptorSubject root, string path, IInterceptorSubject subject)
     {
-        var root = rootSubjectProvider();
-        if (ReferenceEquals(root, subject))
+        if (path.AsSpan().Trim('/').IsEmpty)
         {
-            return true;
+            return ReferenceEquals(root, subject);
         }
 
         return root.TryGetRegisteredSubject() is { } registeredRoot &&

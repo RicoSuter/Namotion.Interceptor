@@ -259,14 +259,13 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         // Outside the state lock: the authorization service may compile and write the statuses of roles.
-        var (computation, rolesResult) = GetRolesPolicy(Roles);
-        var rolesError = GetRolesError(rolesResult);
+        var (computation, roles, rolesError) = GetRolesError();
         lock (_stateLock)
         {
             _configurationVersion++;
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
             var previousRolesError = _rolesError;
-            StoreRolesErrorIfNewer(computation, rolesError);
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             if (_scheduler is not { } scheduler)
             {
                 return Task.CompletedTask;
@@ -445,8 +444,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             maxQueueDepth: null,
             logger: _logger);
 
-        var (computation, rolesResult) = GetRolesPolicy(Roles);
-        var rolesError = GetRolesError(rolesResult);
+        var (computation, roles, rolesError) = GetRolesError();
 
         // Published before the configuration is read, under the lock ApplyConfigurationAsync takes, so a
         // concurrent configuration change is either read here or applied to this scheduler.
@@ -456,7 +454,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             stoppingToken.ThrowIfCancellationRequested();
             _scheduler = scheduler;
             _lifetime = lifetime;
-            StoreRolesErrorIfNewer(computation, rolesError);
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
             TryApplyIntervals(scheduler);
             SetIdle();
@@ -601,17 +599,21 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         LastActivityTime = statistics?.LastActivityTime;
     }
 
-    // Called outside the state lock, as the authorization service may compile and write the statuses of roles.
-    private (long Computation, AuthorizationResult Result) GetRolesPolicy(IReadOnlyCollection<string> roles)
+    // Called outside the state lock, as the authorization service may compile and write the statuses of roles. Gets why
+    // the current roles cannot be used, with the roles it read.
+    private (long Computation, string[] Roles, string? Error) GetRolesError()
     {
         var computation = Interlocked.Increment(ref _rolesErrorComputation);
-        return (computation, _services.AuthorizationService.GetPolicy(roles));
+        var roles = Roles;
+        return (computation, roles, _services.AuthorizationService.GetPolicy(roles).Error is { } error ? InvalidRolesStatusPrefix + error : null);
     }
 
-    // The caller holds _stateLock. Keeps the error of a newer computation.
-    private void StoreRolesErrorIfNewer(long computation, string? rolesError)
+    // The caller holds _stateLock. Keeps the error of a newer computation, and only of the roles the agent still has: a
+    // computation can read the roles before they are replaced and store after the computation of the new roles. Roles is
+    // replaced as a whole, never changed in place, so a replaced array is told by reference.
+    private void StoreRolesErrorIfNewer(long computation, string[] roles, string? rolesError)
     {
-        if (computation > _storedRolesErrorComputation)
+        if (computation > _storedRolesErrorComputation && ReferenceEquals(roles, Roles))
         {
             _storedRolesErrorComputation = computation;
             _rolesError = rolesError;
@@ -623,12 +625,11 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     {
         try
         {
-            var (computation, result) = GetRolesPolicy(Roles);
-            var rolesError = GetRolesError(result);
+            var (computation, roles, rolesError) = GetRolesError();
             lock (_stateLock)
             {
                 var previousRolesError = _rolesError;
-                StoreRolesErrorIfNewer(computation, rolesError);
+                StoreRolesErrorIfNewer(computation, roles, rolesError);
                 if (_scheduler is null || string.Equals(previousRolesError, _rolesError, StringComparison.Ordinal))
                 {
                     return;
@@ -650,9 +651,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             _logger.LogWarning(exception, "The roles of agent {Agent} could not be checked after the roles changed.", Title);
         }
     }
-
-    private static string? GetRolesError(AuthorizationResult result) =>
-        result.Error is { } error ? InvalidRolesStatusPrefix + error : null;
 
     private void OnPauseLifted()
     {

@@ -75,7 +75,7 @@ public sealed record PermissionRule
 
     private static void AppendSelector(StringBuilder builder, string name, ImmutableArray<string> values)
     {
-        if (!values.IsDefaultOrEmpty)
+        if (!values.IsEmpty)
         {
             builder.Append(" · ").Append(name).Append(": ").AppendJoin(", ", values);
         }

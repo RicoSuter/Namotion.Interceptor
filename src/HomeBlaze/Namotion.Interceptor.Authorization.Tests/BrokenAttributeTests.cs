@@ -6,8 +6,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class BrokenAttributeTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-
     [Theory]
     [InlineData("**/Unit")]
     [InlineData("Value/**")]

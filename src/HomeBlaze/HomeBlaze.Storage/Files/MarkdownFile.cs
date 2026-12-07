@@ -309,7 +309,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
             var source = await ReadSourceUnlockedAsync(cancellationToken);
             var redactedSource = RedactSource(source, out var redactions);
             var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, content, nameof(content), CreatePageLayoutRules());
-            await WriteUnlockedAsync(ConvertSecrets(restored));
+            await WriteRestoredUnlockedAsync(restored);
         }
         finally
         {
@@ -353,7 +353,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
             var updated = string.Concat(redactedSource.AsSpan(0, index), newText, redactedSource.AsSpan(index + oldText.Length));
             MarkdownWriteRules.EnsureContentSize(updated, nameof(newText));
             var restored = MarkdownWriteRules.RestoreBlocks(source, redactedSource, redactions, updated, nameof(newText), CreatePageLayoutRules());
-            await WriteUnlockedAsync(ConvertSecrets(restored));
+            await WriteRestoredUnlockedAsync(restored);
         }
         finally
         {
@@ -418,9 +418,18 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
 
     private HashSet<MarkdownBlock> FindLayoutBlocks(MarkdownPage page) => MarkdownPageLayout.FindLayoutBlocks(page, _parser.FindType);
 
-    // A reference path of a layout block resolves from this page.
+    // A reference path of a layout block resolves from this page, under the subject check of the caller.
     private PageLayoutRules CreatePageLayoutRules() =>
         new(_parser.FindType, path => _parser.ResolvesToSubject(path, this), _parser.FindLayoutError);
+
+    // The read checks of the caller, which the layout rules ask, must not reach the change handlers of the write.
+    private async Task WriteRestoredUnlockedAsync(string restored)
+    {
+        using (PropertyReadAccess.Enter(null))
+        {
+            await WriteUnlockedAsync(ConvertSecrets(restored));
+        }
+    }
 
     private TimeProvider StorageTimeProvider => (Storage as FluentStorageContainer)?.TimeProvider ?? TimeProvider.System;
 

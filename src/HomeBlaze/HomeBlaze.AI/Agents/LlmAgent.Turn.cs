@@ -93,18 +93,17 @@ public partial class LlmAgent
     }
 
     /// <summary>
-    /// Gets the access policy of a turn from <paramref name="roles"/> and records why the roles cannot be used, which the
+    /// Gets the access policy of a turn from the agent's roles and records why they cannot be used, which the
     /// end of the turn reports in the status; the turn then runs with a policy that denies everything. Each tool call of
     /// the turn fetches the policy of the agent's current roles again, cached per compiled snapshot, and decides with it
     /// for the whole call, so that a role removed or changed while the turn runs applies from the next call.
     /// </summary>
-    private AuthorizationMcpAccessPolicy GetTurnAccessPolicy(IReadOnlyCollection<string> roles)
+    private AuthorizationMcpAccessPolicy GetTurnAccessPolicy()
     {
-        var (computation, result) = GetRolesPolicy(roles);
-        var rolesError = GetRolesError(result);
+        var (computation, roles, rolesError) = GetRolesError();
         lock (_stateLock)
         {
-            StoreRolesErrorIfNewer(computation, rolesError);
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
         }
 
         return new AuthorizationMcpAccessPolicy(() => _services.AuthorizationService.GetPolicy(Roles).Policy);
