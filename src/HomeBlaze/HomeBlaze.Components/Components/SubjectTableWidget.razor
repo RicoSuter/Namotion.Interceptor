@@ -53,7 +53,7 @@
                     @foreach (var row in rows)
                     {
                         // While the page is edited a link would leave it, also by keyboard, so the links lead nowhere and take no focus.
-                        var link = IsEditing ? null : SubjectTableRows.GetLink(PathResolver, row.Subject);
+                        var link = IsEditing ? null : SubjectTableRows.GetLink(PathResolver, row.Subject, Permissions);
 
                         <tr @key="row.Subject" data-testid="subject-table-row">
                             @if (columns.Length == 0)

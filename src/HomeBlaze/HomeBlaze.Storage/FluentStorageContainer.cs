@@ -957,7 +957,7 @@ public partial class FluentStorageContainer :
         MarkdownWriteRules.ValidateFileName(name, nameof(name));
 
         var bytes = MarkdownWriteRules.GetContentBytes(content, nameof(content));
-        MarkdownWriteRules.EnsureActiveContentUnchanged(string.Empty, content, nameof(content));
+        MarkdownWriteRules.EnsureNoActiveContent(content, MarkdownPageParser.Pipeline, nameof(content));
         var relativePath = StoragePath.Normalize(string.IsNullOrEmpty(folderPath) ? name : $"{folderPath.TrimEnd('/')}/{name}");
         if (StoragePathFilter.IsIgnored(relativePath))
             throw new ArgumentException($"A file in '{folderPath}' would not be loaded: the folder is hidden or temporary.", nameof(folderPath));

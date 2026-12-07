@@ -13,7 +13,7 @@ public class RoleStoreTests
         await using var graph = await AuthenticationTestGraph.CreateAsync();
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -26,11 +26,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
         graph.AddPrincipal(["family", BuiltInRoles.EverythingName]);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(
+        var result = await graph.RoleStore.SaveRoleAsync(null, 
             "family",
             new AuthorizationRole { Name = "family", Includes = ["DoesNotExist"] },
             graph.RoleStore.GetConcurrencyStamp("family"),
@@ -47,12 +47,12 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         var stamp = graph.RoleStore.GetConcurrencyStamp("family");
-        await graph.RoleStore.SaveRoleAsync("family", new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, stamp, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, "family", new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, stamp, CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync("family", new AuthorizationRole { Name = "family" }, stamp, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, "family", new AuthorizationRole { Name = "family" }, stamp, CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -65,11 +65,11 @@ public class RoleStoreTests
         // Arrange
         const int saveCount = 8;
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         var stamp = graph.RoleStore.GetConcurrencyStamp("family");
 
         // Act
-        var results = await Task.WhenAll(Enumerable.Range(0, saveCount).Select(index => Task.Run(() => graph.RoleStore.SaveRoleAsync(
+        var results = await Task.WhenAll(Enumerable.Range(0, saveCount).Select(index => Task.Run(() => graph.RoleStore.SaveRoleAsync(null, 
             "family",
             new AuthorizationRole { Name = "family", Allow = [new PermissionRule { Paths = [$"**/Member{index}"], Actions = [PermissionAction.Read] }] },
             stamp,
@@ -92,7 +92,7 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
         var stamp = graph.RoleStore.GetConcurrencyStamp("family");
         var role = graph.Authorization.Roles["family"];
         var edited = new AuthorizationRole
@@ -103,7 +103,7 @@ public class RoleStoreTests
         };
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync("family", edited, stamp, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, "family", edited, stamp, CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -122,7 +122,7 @@ public class RoleStoreTests
         var role = new AuthorizationRole { Name = "family", Deny = [new PermissionRule { Tags = ["secrets"], Actions = [PermissionAction.Read] }] };
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, role, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, role, null, CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -135,15 +135,15 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests", Includes = ["family"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "guests", Includes = ["family"] }, null, CancellationToken.None);
 
         // Act
-        var edit = await graph.RoleStore.SaveRoleAsync(
+        var edit = await graph.RoleStore.SaveRoleAsync(null, 
             "base", new AuthorizationRole { Name = "base", Includes = ["family"] }, graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
-        var delete = await graph.RoleStore.DeleteRoleAsync("base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
-        var rename = await graph.RoleStore.RenameRoleAsync("guests", "base", CancellationToken.None);
+        var delete = await graph.RoleStore.DeleteRoleAsync(null, "base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+        var rename = await graph.RoleStore.RenameRoleAsync(null, "guests", "base", CancellationToken.None);
 
         // Assert
         Assert.False(edit.Succeeded);
@@ -159,15 +159,15 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests" }, null, CancellationToken.None);
-        await graph.RoleStore.DeleteRoleAsync("base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "guests" }, null, CancellationToken.None);
+        await graph.RoleStore.DeleteRoleAsync(null, "base", graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
 
         // Act
-        var brokenRename = await graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
-        var unrelatedRename = await graph.RoleStore.RenameRoleAsync("guests", "visitors", CancellationToken.None);
-        var repair = await graph.RoleStore.SaveRoleAsync(
+        var brokenRename = await graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+        var unrelatedRename = await graph.RoleStore.RenameRoleAsync(null, "guests", "visitors", CancellationToken.None);
+        var repair = await graph.RoleStore.SaveRoleAsync(null, 
             "family", new AuthorizationRole { Name = "family" }, graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
 
         // Assert
@@ -181,11 +181,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         graph.RoleStore.RoleRenamed += (_, _) => throw new InvalidOperationException("The users failed.");
 
         // Act
-        var result = await graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -204,7 +204,7 @@ public class RoleStoreTests
         var deny = new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] };
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Allow = [allow], Deny = [deny] }, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Allow = [allow], Deny = [deny] }, null, CancellationToken.None);
         await graph.RoleStore.LoadAsync(CancellationToken.None);
 
         // Assert
@@ -222,8 +222,8 @@ public class RoleStoreTests
         await using var graph = await AuthenticationTestGraph.CreateAsync();
 
         // Act
-        var deleteResult = await graph.RoleStore.DeleteRoleAsync(BuiltInRoles.ReaderName, null, CancellationToken.None);
-        var renameResult = await graph.RoleStore.SaveRoleAsync(BuiltInRoles.ReaderName, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        var deleteResult = await graph.RoleStore.DeleteRoleAsync(null, BuiltInRoles.ReaderName, null, CancellationToken.None);
+        var renameResult = await graph.RoleStore.SaveRoleAsync(null, BuiltInRoles.ReaderName, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
 
         // Assert
         Assert.False(deleteResult.Succeeded);
@@ -241,11 +241,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        var upperCase = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "FAMILY" }, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        var upperCase = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "FAMILY" }, null, CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -263,11 +263,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
 
         // Act
-        var saved = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
-        var renamed = await graph.RoleStore.RenameRoleAsync("family", name, CancellationToken.None);
+        var saved = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
+        var renamed = await graph.RoleStore.RenameRoleAsync(null, "family", name, CancellationToken.None);
 
         // Assert
         Assert.Equal(NameRules.GetNameError(name, "role name"), saved.Error);
@@ -280,10 +280,10 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.DeleteRoleAsync("family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+        var result = await graph.RoleStore.DeleteRoleAsync(null, "family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -299,8 +299,8 @@ public class RoleStoreTests
         var agent = graph.AddPrincipal(["gone", BuiltInRoles.ReaderName]);
 
         // Act
-        var unrelated = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        var repair = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "gone", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        var unrelated = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        var repair = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "gone", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
 
         // Assert
         Assert.True(unrelated.Succeeded, unrelated.Error);
@@ -313,13 +313,13 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base", BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "base", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = ["base", BuiltInRoles.OperatorName] }, null, CancellationToken.None);
         var familyStamp = graph.RoleStore.GetConcurrencyStamp("family");
         var agent = graph.AddPrincipal(["family"]);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync("base", new AuthorizationRole { Name = "core", Includes = [BuiltInRoles.ReaderName] }, graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, "base", new AuthorizationRole { Name = "core", Includes = [BuiltInRoles.ReaderName] }, graph.RoleStore.GetConcurrencyStamp("base"), CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -341,7 +341,7 @@ public class RoleStoreTests
         await using var graph = await AuthenticationTestGraph.CreateAsync();
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
 
         // Assert
         Assert.NotNull(result.ConcurrencyStamp);
@@ -353,11 +353,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         var principal = graph.AddPrincipal(["family"]);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync("family", new AuthorizationRole { Name = "household" }, graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, "family", new AuthorizationRole { Name = "household" }, graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -373,12 +373,12 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         var stamp = graph.RoleStore.GetConcurrencyStamp("family");
-        await graph.RoleStore.SaveRoleAsync("family", new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, stamp, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, "family", new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, stamp, CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.DeleteRoleAsync("family", stamp, CancellationToken.None);
+        var result = await graph.RoleStore.DeleteRoleAsync(null, "family", stamp, CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -391,11 +391,11 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
         await graph.AddUserAsync("alice", ["family"]);
 
         // Act
-        var result = await graph.RoleStore.DeleteRoleAsync("family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+        var result = await graph.RoleStore.DeleteRoleAsync(null, "family", graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -412,17 +412,17 @@ public class RoleStoreTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var allow = new PermissionRule { Paths = ["**/Temperature"], Actions = [PermissionAction.Read] };
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"], Allow = [allow] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "base", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = ["base"], Allow = [allow] }, null, CancellationToken.None);
         var agent = graph.AddPrincipal(["family"]);
 
         // Act
         var first = isIncludedRoleRenamedFirst
-            ? await graph.RoleStore.RenameRoleAsync("base", "core", CancellationToken.None)
-            : await graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+            ? await graph.RoleStore.RenameRoleAsync(null, "base", "core", CancellationToken.None)
+            : await graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
         var second = isIncludedRoleRenamedFirst
-            ? await graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None)
-            : await graph.RoleStore.RenameRoleAsync("base", "core", CancellationToken.None);
+            ? await graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None)
+            : await graph.RoleStore.RenameRoleAsync(null, "base", "core", CancellationToken.None);
 
         // Assert
         Assert.True(first.Succeeded, first.Error);
@@ -440,13 +440,13 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "guests" }, null, CancellationToken.None);
 
         // Act
-        var gone = await graph.RoleStore.RenameRoleAsync("gone", "household", CancellationToken.None);
-        var taken = await graph.RoleStore.RenameRoleAsync("family", "guests", CancellationToken.None);
-        var invalid = await graph.RoleStore.RenameRoleAsync("family", BuiltInRoles.ReaderName, CancellationToken.None);
+        var gone = await graph.RoleStore.RenameRoleAsync(null, "gone", "household", CancellationToken.None);
+        var taken = await graph.RoleStore.RenameRoleAsync(null, "family", "guests", CancellationToken.None);
+        var invalid = await graph.RoleStore.RenameRoleAsync(null, "family", BuiltInRoles.ReaderName, CancellationToken.None);
 
         // Assert
         Assert.Contains("no longer exists", gone.Error);
@@ -460,8 +460,8 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "base" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = ["base"] }, null, CancellationToken.None);
         await using (var context = graph.CreateDbContext())
         {
             var family = context.Roles.Single(role => role.NormalizedName == "FAMILY");
@@ -470,7 +470,7 @@ public class RoleStoreTests
         }
 
         // Act
-        var result = await graph.RoleStore.RenameRoleAsync("base", "core", CancellationToken.None);
+        var result = await graph.RoleStore.RenameRoleAsync(null, "base", "core", CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -487,9 +487,9 @@ public class RoleStoreTests
         await using var graph = await AuthenticationTestGraph.CreateAsync();
 
         // Act
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "zeta" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "beta" }, null, CancellationToken.None);
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "alpha" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "zeta" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "beta" }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "alpha" }, null, CancellationToken.None);
 
         // Assert
         Assert.Equal(["alpha", "beta", "zeta"], GetCustomRoleNames(graph));
@@ -500,12 +500,12 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
         var demoted = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(
+        var result = await graph.RoleStore.SaveRoleAsync(null, 
             "admins",
             new AuthorizationRole
             {
@@ -528,14 +528,14 @@ public class RoleStoreTests
     {
         // Arrange: boss is a full administrator through admins, and admin demotes themselves
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
         var stamp = graph.RoleStore.GetConcurrencyStamp("admins");
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var save = Task.Run(async () =>
         {
             await start.Task;
-            return await graph.RoleStore.SaveRoleAsync(
+            return await graph.RoleStore.SaveRoleAsync(null, 
                 "admins", new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] }, stamp, CancellationToken.None);
         });
         var demotion = Task.Run(async () =>
@@ -562,12 +562,12 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
         await graph.SetLockoutEndAsync("admin", graph.Time.GetUtcNow().AddMinutes(5));
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(
+        var result = await graph.RoleStore.SaveRoleAsync(null, 
             "admins",
             new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] },
             graph.RoleStore.GetConcurrencyStamp("admins"),
@@ -583,13 +583,13 @@ public class RoleStoreTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
         var demoted = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
         await graph.SetLockoutEndAsync("boss", graph.Time.GetUtcNow().AddMinutes(5));
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(
+        var result = await graph.RoleStore.SaveRoleAsync(null, 
             "admins",
             new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] },
             graph.RoleStore.GetConcurrencyStamp("admins"),
@@ -613,7 +613,7 @@ public class RoleStoreTests
         await graph.SetLockoutEndAsync("boss", graph.Time.GetUtcNow().AddMinutes(5));
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
 
         // Assert
         Assert.True(demoted.Succeeded, demoted.Error);

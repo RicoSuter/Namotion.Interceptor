@@ -171,5 +171,6 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         Assert.NotNull(form.QuerySelector("input[name=newPassword]"));
         Assert.NotNull(form.QuerySelector("input[name=confirmPassword]"));
         Assert.NotEmpty(provider.FindAll("[data-testid=unencrypted-http-warning]"));
+        Assert.Contains("with at least 10 characters", provider.Find("[data-testid=set-password-dialog]").TextContent);
     }
 }

@@ -512,7 +512,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 return new PathResult(path, null, null, null, new { error = $"Path not found: {path}" });
             }
 
-            if (!_configuration.IsAllowed(resolved.Property, AuthorizationActions.History.Name))
+            if (!_configuration.AccessPolicy.IsAllowed(resolved.Property, AuthorizationActions.History.Name))
             {
                 return new PathResult(path, null, null, null, new { error = $"History is not available: {path}. The access policy does not allow it." });
             }

@@ -3,6 +3,7 @@
 @inherits SelectionContainingWidgetBase
 @inject SubjectPathResolver PathResolver
 @inject ITimeZoneDisplay TimeZone
+@inject IUserPermissions Permissions
 
 @{
     // Read once per render and never kept in a field: its render records the read, so that it renders again when it changes.

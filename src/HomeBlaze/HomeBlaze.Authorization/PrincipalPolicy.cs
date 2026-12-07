@@ -56,10 +56,10 @@ public sealed class PrincipalPolicy
 
     /// <summary>
     /// Whether the principal is a full administrator: <see cref="RoleClosure"/> contains
-    /// <see cref="BuiltInRoles.EverythingName"/>, no role of it denies administer (see
-    /// <see cref="AuthorizationServiceRoleExtensions.DeniesAdminister"/>), and the roles compile into the policy of a
-    /// person, so that a set naming an unknown or broken role, whose policy denies everything, never counts. False unless
-    /// <see cref="Kind"/> is <see cref="PrincipalKind.Person"/>.
+    /// <see cref="BuiltInRoles.EverythingName"/>, no role of it has a deny rule naming
+    /// <see cref="AuthorizationActions.Administer"/>, and the roles compile into the policy of a person, so that a set naming
+    /// an unknown or broken role, whose policy denies everything, never counts. False unless <see cref="Kind"/> is
+    /// <see cref="PrincipalKind.Person"/>.
     /// </summary>
     public bool IsFullAdministrator { get; }
 

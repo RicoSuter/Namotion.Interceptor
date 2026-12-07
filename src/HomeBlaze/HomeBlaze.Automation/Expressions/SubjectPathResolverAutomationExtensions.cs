@@ -104,7 +104,26 @@ internal static class SubjectPathResolverAutomationExtensions
     /// <summary>
     /// Resolves the property or operation a path ends at: the last segment names it, the part before it leads to its subject.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null)
+    public static RegisteredSubjectProperty? ResolveTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null) =>
+        ResolveTargetCore(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
+
+    /// <summary>
+    /// Resolves the property or operation a path ends at, as <see cref="ResolveTarget"/> does, for showing it to a viewer:
+    /// null unless the viewer may read every member the path reads through, is shown the subject of the target and, for a
+    /// property, may read it, so that a hidden target looks like a missing one.
+    /// </summary>
+    public static RegisteredSubjectProperty? ResolveVisibleTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions)
+    {
+        if (ResolveTargetCore(resolver, path, rule, permissions, recorder: null) is not { } target || !permissions.IsVisible(target.Parent))
+        {
+            return null;
+        }
+
+        return target.TryGetMethodMetadata() is not null || permissions.CanRead(target) ? target : null;
+    }
+
+    private static RegisteredSubjectProperty? ResolveTargetCore(
+        SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder)
     {
         var lastSeparator = path.LastIndexOf(SubjectPathResolver.Separator);
         if (lastSeparator == path.Length - 1)
@@ -119,7 +138,12 @@ internal static class SubjectPathResolverAutomationExtensions
         }
 
         var parts = Parts.GetValue(path, CreateParts);
-        var owner = resolver.ResolveSubject(parts.SubjectPath, rule, recorder);
+        if (!parts.SubjectPath.StartsWith(SubjectPathResolver.Separator))
+        {
+            AddRuleParents(rule, recorder);
+        }
+
+        var owner = ResolveSubjectFrom(resolver, parts.SubjectPath, rule, permissions, recorder);
         return owner is null ? null : FindProperty(owner, parts.Name, recorder);
     }
 
@@ -149,10 +173,11 @@ internal static class SubjectPathResolverAutomationExtensions
             AddRuleParents(rule, recorder);
         }
 
-        return ResolveSubjectFrom(resolver, path, rule, recorder);
+        return ResolveSubjectFrom(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
     }
 
-    private static IInterceptorSubject? ResolveSubjectFrom(SubjectPathResolver resolver, string path, IInterceptorSubject start, GraphRouteBuilder? recorder)
+    private static IInterceptorSubject? ResolveSubjectFrom(
+        SubjectPathResolver resolver, string path, IInterceptorSubject start, IUserPermissions permissions, GraphRouteBuilder? recorder)
     {
         if (path == ".")
         {
@@ -161,7 +186,7 @@ internal static class SubjectPathResolverAutomationExtensions
 
         try
         {
-            return resolver.ResolveSubject(path, PathStyle.Canonical, start, FixedPermissions.Unrestricted, recorder);
+            return resolver.ResolveSubject(path, PathStyle.Canonical, start, permissions, recorder);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -216,7 +241,7 @@ internal static class SubjectPathResolverAutomationExtensions
         }
 
         var subjectPath = start == 0 ? string.Concat("./", path.AsSpan(0, lastSeparator)) : path[..lastSeparator];
-        var owner = ResolveSubjectFrom(resolver, subjectPath, subject, recorder: null);
+        var owner = ResolveSubjectFrom(resolver, subjectPath, subject, FixedPermissions.Unrestricted, recorder: null);
         return owner is null ? null : FindProperty(owner, path[(lastSeparator + 1)..], recorder: null);
     }
 

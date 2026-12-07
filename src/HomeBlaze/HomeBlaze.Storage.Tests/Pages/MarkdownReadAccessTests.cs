@@ -240,7 +240,7 @@ public class MarkdownReadAccessTests
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);
 
         // Assert
-        Assert.True(permissions.Policy.CanRead(power));
+        Assert.True(permissions.Principal.Policy.CanRead(power));
         Assert.False(permissions.IsVisible(meter));
         Assert.Equal("Power: []", GetLastLine(evaluated));
     }

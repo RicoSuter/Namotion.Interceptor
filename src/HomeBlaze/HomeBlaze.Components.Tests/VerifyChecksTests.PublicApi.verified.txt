@@ -621,12 +621,9 @@ namespace HomeBlaze.Components
         public bool IsEditing { get; set; }
         [Microsoft.AspNetCore.Components.CascadingParameter(Name="ParentSubjectComponent")]
         public HomeBlaze.Components.SubjectComponent? Owner { get; set; }
-        [Microsoft.AspNetCore.Components.Inject]
-        protected HomeBlaze.Authorization.Abstractions.IUserPermissions Permissions { get; set; }
         [Microsoft.AspNetCore.Components.CascadingParameter]
         public HomeBlaze.Components.WidgetSelection? Selection { get; set; }
         public void Dispose() { }
-        protected virtual void Dispose(bool disposing) { }
         protected override void OnParametersSet() { }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Tune")]

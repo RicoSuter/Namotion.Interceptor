@@ -80,11 +80,11 @@ public class WriteAccessTests
     }
 
     [Fact]
-    public async Task WhenThePolicyIsReadOnly_ThenSetPropertyRefusesWithThePolicyMessageAndTheValueIsUnchanged()
+    public async Task WhenNoPolicyIsSet_ThenSetPropertyRefusesWithThePolicyMessageAndTheValueIsUnchanged()
     {
         // Arrange
         var room = CreateRoom();
-        var configuration = CreateConfiguration(ReadOnlyMcpAccessPolicy.Instance);
+        var configuration = new McpServerConfiguration { PathProvider = DefaultPathProvider.Instance };
 
         // Act
         var result = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Temperature", value = 25.0 });
@@ -95,11 +95,11 @@ public class WriteAccessTests
     }
 
     [Fact]
-    public async Task WhenThePolicyIsReadOnly_ThenTheToolsReadButReportNothingAsWritable()
+    public async Task WhenNoPolicyIsSet_ThenTheToolsReadButReportNothingAsWritable()
     {
         // Arrange
         var room = CreateRoom();
-        var configuration = CreateConfiguration(ReadOnlyMcpAccessPolicy.Instance);
+        var configuration = new McpServerConfiguration { PathProvider = DefaultPathProvider.Instance };
 
         // Act
         var property = await McpToolCaller.CallAsync(room, configuration, "get_property", new { path = "Device.IsOn" });
@@ -124,11 +124,11 @@ public class WriteAccessTests
         var property = room.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestRoom.Temperature))!;
 
         // Act
-        var canRead = configuration.IsAllowed(property, McpAccessActions.Read);
-        var canWrite = configuration.IsAllowed(property, McpAccessActions.Write);
-        var canExecute = configuration.IsAllowed(property, "execute");
-        var canReadHistory = configuration.IsAllowed(property, "history");
-        var canReadInOtherCase = configuration.IsAllowed(property, "READ");
+        var canRead = configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read);
+        var canWrite = configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Write);
+        var canExecute = configuration.AccessPolicy.IsAllowed(property, "execute");
+        var canReadHistory = configuration.AccessPolicy.IsAllowed(property, "history");
+        var canReadInOtherCase = configuration.AccessPolicy.IsAllowed(property, "READ");
 
         // Assert
         Assert.Same(ReadOnlyMcpAccessPolicy.Instance, configuration.AccessPolicy);
@@ -148,8 +148,8 @@ public class WriteAccessTests
         var property = room.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestRoom.Temperature))!;
 
         // Act
-        var canWrite = configuration.IsAllowed(property, McpAccessActions.Write);
-        var canExecute = configuration.IsAllowed(property, "execute");
+        var canWrite = configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Write);
+        var canExecute = configuration.AccessPolicy.IsAllowed(property, "execute");
         var result = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Temperature", value = 25.0 });
 
         // Assert
@@ -197,8 +197,8 @@ public class WriteAccessTests
         var property = room.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestRoom.Temperature))!;
 
         // Act
-        var canExecute = configuration.IsAllowed(property, "execute");
-        var canWrite = configuration.IsAllowed(property, McpAccessActions.Write);
+        var canExecute = configuration.AccessPolicy.IsAllowed(property, "execute");
+        var canWrite = configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Write);
 
         // Assert
         Assert.True(canExecute);

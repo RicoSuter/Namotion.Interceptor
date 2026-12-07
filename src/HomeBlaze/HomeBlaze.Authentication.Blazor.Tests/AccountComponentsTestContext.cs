@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MudBlazor;
 using MudBlazor.Services;
 using Xunit;
@@ -60,6 +62,7 @@ public abstract class AccountComponentsTestContext : BunitContext, IAsyncLifetim
         Services.AddSingleton(_graph.Services.GetRequiredService<IAuthorizationService>());
         Services.AddSingleton(_graph.AuthenticationStateProvider);
         Services.AddSingleton(_graph.UserStore);
+        Services.AddSingleton(_graph.Services.GetRequiredService<IOptions<IdentityOptions>>());
         return _graph;
     }
 

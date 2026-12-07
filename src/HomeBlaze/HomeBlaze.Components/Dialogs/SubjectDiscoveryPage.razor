@@ -49,7 +49,7 @@
                                 <span>@result.DisplayName</span>
                                 <span class="subject-type-row-description">@GetCaption(row), already added</span>
                             </span>
-                            @if (Permissions.IsVisible(existingSubject) && GetBrowserUrl(existingSubject) is { } url)
+                            @if (GetBrowserUrl(existingSubject) is { } url)
                             {
                                 <MudIconButton Href="@url"
                                                Icon="@Icons.Material.Filled.OpenInNew"
@@ -322,7 +322,7 @@
         item.Detail is { } detail ? $"{item.DisplayName}, {detail}" : item.DisplayName;
 
     private string? GetBrowserUrl(IInterceptorSubject subject) =>
-        PathResolver.GetPath(subject, PathStyle.Route) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
+        PathResolver.GetVisiblePath(subject, PathStyle.Route, Permissions) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
 
     public void Dispose()
     {

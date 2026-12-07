@@ -1,7 +1,6 @@
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
-using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Automation.Expressions;
 
@@ -14,7 +13,6 @@ internal sealed class AutomationEvaluation
 {
     private List<string>? _missingPaths;
     private readonly TimeZoneInfo _timeZone;
-    private readonly IUserPermissions _permissions;
     private TimeSpan? _timeOfDay;
 
     /// <param name="resolver">Resolves the paths of expressions.</param>
@@ -43,7 +41,7 @@ internal sealed class AutomationEvaluation
         _timeZone = timeZone;
         Event = capturedEvent;
         Values = values;
-        _permissions = permissions;
+        Permissions = permissions;
     }
 
     public SubjectPathResolver Resolver { get; }
@@ -63,11 +61,8 @@ internal sealed class AutomationEvaluation
     /// <summary>The distinct paths of the last evaluation that led to no value, in order of first appearance.</summary>
     public IReadOnlyList<string> MissingPaths => _missingPaths ?? (IReadOnlyList<string>)[];
 
-    /// <summary>Gets whether the caller of the evaluation may read the property.</summary>
-    public bool CanRead(RegisteredSubjectProperty property) => _permissions.CanRead(property);
-
-    /// <summary>The permissions that value maps are read with: those of the caller, or every property for the runtime.</summary>
-    public IUserPermissions MapPermissions => _permissions;
+    /// <summary>The permissions the evaluation reads properties and value maps with.</summary>
+    public IUserPermissions Permissions { get; }
 
     public bool? EvaluateCondition(ParsedExpression expression)
     {

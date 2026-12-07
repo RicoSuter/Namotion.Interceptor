@@ -15,6 +15,8 @@ namespace HomeBlaze.Authorization;
 /// Compiles the <see cref="AuthorizationPolicy"/> of principals from the built-in roles, the custom roles of the single
 /// <see cref="Authorization"/> subject in the graph, the <see cref="SystemRules"/> and <see cref="AuthorizationActions.All"/>,
 /// and keeps <see cref="Authorization.Status"/>, <see cref="Role.Status"/> and <see cref="Role.Warning"/> current.
+/// <see cref="Role.Warning"/> checks the path patterns against the graph as it was at the last change of an
+/// <see cref="Authorization"/>, a <see cref="Role"/> or the root.
 /// </summary>
 /// <remarks>
 /// Thread-safe. A policy, once returned, never changes: a change of an <see cref="Authorization"/>, a <see cref="Role"/>

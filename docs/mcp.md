@@ -258,9 +258,9 @@ Read a property value by path. Returns the value, JSON schema type, optional wri
 
 ### `set_property`
 
-Write a property value by path. The default access policy is read-only, so `set_property` writes only with a policy that allows `write`, see [Access Policy](#access-policy). The value is converted by `McpValueConverter`, which a custom tool can use for its own arguments: `TimeSpan`, `TimeOnly`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Guid`, `Uri` and enums from their string form, enums by name (ignoring case) or by a defined number, and other values also from a string holding their JSON, such as `"0.5"`. An object binds its members in any case, rejects a member its type does not have, requires each constructor parameter without a default value, and reads an enum member, or an enum element of a collection, only by name. A value that cannot be converted returns an error and leaves the property unchanged.
+Write a property value by path. The value is converted by `McpValueConverter`, which a custom tool can use for its own arguments: `TimeSpan`, `TimeOnly`, `DateOnly`, `DateTime`, `DateTimeOffset`, `Guid`, `Uri` and enums from their string form, enums by name (ignoring case) or by a defined number, and other values also from a string holding their JSON, such as `"0.5"`. An object binds its members in any case, rejects a member its type does not have, requires each constructor parameter without a default value, and reads an enum member, or an enum element of a collection, only by name. A value that cannot be converted returns an error and leaves the property unchanged.
 
-An application decides which properties may be written with the `AccessPolicy` of the configuration, see [Access Policy](#access-policy). `set_property` then returns the error `Property is not writable: <path>. The access policy does not allow it.` for a property the policy does not allow to write, and writes nothing. A refused property is not reported as writable by `get_property`, `browse` and `search`. To tell the client why a kind of property cannot be written, append it to the `set_property` description with `ToolDescriptionAdditions`.
+The default access policy is read-only, so `set_property` writes only with a policy that allows `write`; an application decides which properties may be written with the `AccessPolicy` of the configuration, see [Access Policy](#access-policy). `set_property` then returns the error `Property is not writable: <path>. The access policy does not allow it.` for a property the policy does not allow to write, and writes nothing. A refused property is not reported as writable by `get_property`, `browse` and `search`. To tell the client why a kind of property cannot be written, append it to the `set_property` description with `ToolDescriptionAdditions`.
 
 ### `list_types`
 
@@ -329,7 +329,7 @@ public sealed class MyAccessPolicy : IMcpAccessPolicy
 }
 ```
 
-The tools ask for `McpAccessActions.Read` and `McpAccessActions.Write`. A custom tool may ask the same policy for actions of its own, for example `execute` before it runs a method, through `configuration.IsAllowed(member, action)`. `IsAllowed` may be called concurrently, so it must be thread-safe. An exception it throws fails the tool call.
+The tools ask for `McpAccessActions.Read` and `McpAccessActions.Write`. A custom tool may ask the same policy for actions of its own, for example `execute` before it runs a method, through `configuration.AccessPolicy.IsAllowed(member, action)`. `IsAllowed` may be called concurrently, so it must be thread-safe. An exception it throws fails the tool call.
 
 The tools apply these rules. A policy that allows every read changes nothing about what the tools list or resolve, with one exception: a subject reached only through a link the registry does not track as a parent, such as a `[Derived]` property that returns it, has no registered parent and is therefore hidden with any policy other than `ReadOnlyMcpAccessPolicy` and `AllowAllMcpAccessPolicy`, while with those two the tools resolve paths through that link.
 
@@ -453,9 +453,13 @@ var counted = new McpToolInfo(tool)
 
 ## Connecting Claude Desktop (Local Development)
 
-Claude Desktop connects to local servers through `mcp-remote`, which bridges its stdio transport to the Streamable HTTP endpoint. With a local development HTTPS certificate, TLS validation must be relaxed as shown below.
+Claude Desktop connects to local servers through `mcp-remote`, which bridges its stdio transport to the Streamable HTTP endpoint. With a local development HTTPS certificate, Node.js must be pointed at that certificate, because it does not use the operating system's certificate store. Export the ASP.NET Core development certificate once:
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
+```bash
+dotnet dev-certs https --export-path ~/.aspnet/https/aspnetcore-localhost.pem --format PEM
+```
+
+Then add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 
 ```json
 {
@@ -464,14 +468,14 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://localhost:7298/mcp"],
       "env": {
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "NODE_EXTRA_CA_CERTS": "/Users/<you>/.aspnet/https/aspnetcore-localhost.pem"
       }
     }
   }
 }
 ```
 
-`NODE_TLS_REJECT_UNAUTHORIZED=0` disables TLS certificate verification for the proxy process only. It is required because Node.js does not trust the ASP.NET Core development certificate by default. This is scoped to the `mcp-remote` process and only affects connections to your local server.
+`NODE_EXTRA_CA_CERTS` adds the exported certificate to the ones Node.js trusts, so certificate checking stays on. The path must be absolute, because Claude Desktop does not expand `~` or environment variables in this file. Avoid `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off certificate verification for the `npx` process and every process it starts.
 
 Restart Claude Desktop after editing the config. The MCP tools should appear in the tools menu.
 

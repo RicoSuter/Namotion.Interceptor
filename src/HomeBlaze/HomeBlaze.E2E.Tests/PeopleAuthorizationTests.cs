@@ -252,13 +252,13 @@ public class PeopleAuthorizationTests
 
     private async Task AddRoleAsync(AuthorizationRole role)
     {
-        var result = await _fixture.ServerServices.GetRequiredService<RoleStore>().SaveRoleAsync(null, role, null, CancellationToken.None);
+        var result = await _fixture.CreateRoleAdministration().SaveRoleAsync(null, role, null, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 
     private async Task RemoveRoleAsync(string roleName)
     {
-        var roleStore = _fixture.ServerServices.GetRequiredService<RoleStore>();
+        var roleStore = _fixture.CreateRoleAdministration();
         var result = await roleStore.DeleteRoleAsync(roleName, roleStore.GetConcurrencyStamp(roleName), CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }

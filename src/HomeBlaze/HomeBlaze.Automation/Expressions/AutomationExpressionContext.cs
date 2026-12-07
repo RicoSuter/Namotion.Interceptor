@@ -13,7 +13,7 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
 {
     public ExpressionValue ResolvePath(string path)
     {
-        if (evaluation.Resolver.ResolveProperty(path, evaluation.Rule) is not { } property || !evaluation.CanRead(property))
+        if (evaluation.Resolver.ResolveProperty(path, evaluation.Rule) is not { } property || !evaluation.Permissions.CanRead(property))
         {
             evaluation.AddMissingPath(path);
             return ExpressionValue.Missing;
@@ -48,7 +48,7 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
     }
 
     public ExpressionValue ApplyPipe(string name, ImmutableArray<string> arguments, ExpressionValue input) =>
-        ExpressionDisplay.ApplyPipe(name, arguments, input, evaluation.Resolver, evaluation.Rule, timeZone: null, evaluation.MapPermissions);
+        ExpressionDisplay.ApplyPipe(name, arguments, input, evaluation.Resolver, evaluation.Rule, timeZone: null, evaluation.Permissions);
 
     public string ToText(ExpressionValue result) => ExpressionDisplay.ToText(result, timeZone: null);
 

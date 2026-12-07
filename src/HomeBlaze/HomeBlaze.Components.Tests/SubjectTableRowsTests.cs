@@ -248,9 +248,9 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var pumpLink = SubjectTableRows.GetLink(graph.Resolver, graph.Pump);
-        var fanLink = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
-        var detachedLink = SubjectTableRows.GetLink(graph.Resolver, new TestDevice(_context));
+        var pumpLink = SubjectTableRows.GetLink(graph.Resolver, graph.Pump, FixedPermissions.Unrestricted);
+        var fanLink = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
+        var detachedLink = SubjectTableRows.GetLink(graph.Resolver, new TestDevice(_context), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("/browser/devices/Pump", pumpLink);
@@ -263,13 +263,32 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        var first = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
+        var first = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
 
         // Act
-        var second = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
+        var second = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(first, second);
+    }
+
+    [Fact]
+    public void WhenTheFirstPathOfARowGoesThroughAMemberTheViewerMayNotRead_ThenTheLinkNamesAnotherPathForThatViewerOnly()
+    {
+        // Arrange
+        var pump = new TestDevice(_context) { Name = "Pump" };
+        var devices = new TestFolder(_context) { Children = new Dictionary<string, IInterceptorSubject> { ["Pump"] = pump } };
+        var root = new TestFolder(_context) { Main = pump, Children = new Dictionary<string, IInterceptorSubject> { ["devices"] = devices } };
+        var resolver = new SubjectPathResolver(_context, () => root);
+        var restricted = new TestUserPermissions { CannotRead = { root.TryGetRegisteredProperty(nameof(TestFolder.Main))! } };
+
+        // Act
+        var restrictedLink = SubjectTableRows.GetLink(resolver, pump, restricted);
+        var unrestrictedLink = SubjectTableRows.GetLink(resolver, pump, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("/browser/devices/Pump", restrictedLink);
+        Assert.Equal("/browser/Main", unrestrictedLink);
     }
 
     [Fact]

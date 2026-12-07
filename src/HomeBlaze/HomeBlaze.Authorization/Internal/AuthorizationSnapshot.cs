@@ -264,11 +264,28 @@ internal sealed class AuthorizationSnapshot
         return index >= 0 ? !_roles[index].Deny.IsDefaultOrEmpty : null;
     }
 
-    /// <summary>Whether the usable role named <paramref name="name"/> denies administer, see <see cref="AuthorizationServiceRoleExtensions.DeniesAdminister"/>.</summary>
+    /// <summary>
+    /// Whether the usable role named <paramref name="name"/> has a deny rule that names
+    /// <see cref="AuthorizationActions.Administer"/>, whatever it selects, which keeps a person holding it, directly or
+    /// through includes, from being a full administrator.
+    /// </summary>
     public bool DeniesAdminister(string name)
     {
         var index = IndexOfRole(name);
-        return index >= 0 && AuthorizationServiceRoleExtensions.DeniesAdminister(_roles[index]);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        foreach (var rule in _roles[index].Deny)
+        {
+            if (rule.Actions.Contains(AuthorizationActions.Administer))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int IndexOfRole(string name)

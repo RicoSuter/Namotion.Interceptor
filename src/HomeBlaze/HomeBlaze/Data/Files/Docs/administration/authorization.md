@@ -263,13 +263,13 @@ Role names compare exactly, see [Names](#names). A saved change applies to the n
 
 When a role was changed by someone else since you opened its dialog, "Save" does not overwrite their change. The dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect the open dialog.
 
-"Save" and "Rename" also refuse a role that could not be used, with the error the dialog shows above its tabs, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
+"Save" and "Rename" also refuse a role whose name is not valid or that does not compile with the roles it includes, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. A status that does not come from the role itself, such as several `Authorization` subjects or a graph that is not loaded, shows above the tabs but does not block saving. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
 
 ---
 
 ## Editing a Role
 
-Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents and automations", which counts every agent and automation in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names a role that cannot be used. The dialog keeps its height, and only the content of the active tab scrolls.
+Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents and automations", which counts every agent and automation in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names something that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist. The dialog keeps its height, and only the content of the active tab scrolls.
 
 This builds the role `light-operator`, which switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -288,7 +288,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 
 The rules are edited on three tabs:
 
-- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that cannot be used, shows as a red chip with the reason as its tooltip, which removes like any other chip. Below it, under "Built-in roles", `reader`, `operator`, `agent` and `everything` are described in one line each, with the note that the system rules apply to every role.
+- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, shows as a red chip with the reason as its tooltip, which removes like any other chip. An included role whose rules do not compile shows as a normal chip; its error shows above the tabs as the `Status` of the edited role. Below it, under "Built-in roles", `reader`, `operator`, `agent` and `everything` are described in one line each, with the note that the system rules apply to every role.
 - **"Allow"**: a card per rule whose matches are allowed.
 - **"Deny"**: a card per rule whose matches are denied, whichever role allowed them.
 
@@ -415,7 +415,7 @@ A role allows one or more of the actions below. In the browser the same actions 
 | `administer` | Managing users, and the administration a full administrator does, see [Administration](#administration). Agents, automations and `/mcp` clients are always denied it, whatever their roles say |
 | `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block |
 
-A subject the roles hide gives "Subject not found." in the method and Markdown tools, "Path not found: ..." in `get_property`, and "No subject at '...' in this storage." in `SetMetadata`. `GetOrder` of a folder leaves it out, and so do the `order` in the metadata of a folder as `get_property`, `browse`, `search` and page expressions show it and the property `ChildOrder` of a folder, which holds the same order, as page expressions show it, `SearchMetadata` does not find a folder by the name of such a child in its `order`, and an order in `SetOrder` or in the `order` of `SetMetadata` that names it is refused as a name that is no child, and the refusal names only the children the tools list. `list_types`, `update_memory` and the web tools do not touch the graph and are not affected.
+A subject the roles hide gives "Subject not found." in the method and Markdown tools, "Path not found: ..." in `get_property`, and "No subject at '...' in this storage." in `SetMetadata`. `GetOrder` of a folder leaves it out, and so do the `order` in the metadata of a folder as `get_property`, `browse`, `search` and page expressions show it and the property `ChildOrder` of a folder, which holds the same order, as page expressions show it, `SearchMetadata` does not find a folder by the name of such a child in its `order`, and an order in `SetOrder` or in the `order` of `SetMetadata` that names it is refused as a name that is no child, and the refusal names only the children the tools list. A layout block that a page edit adds or changes and that refers to such a subject is refused as one that "leads to no existing subject". `list_types`, `update_memory` and the web tools do not touch the graph and are not affected.
 
 ---
 
@@ -589,7 +589,7 @@ To share the server of a project in its `.mcp.json` without the key, let the hea
 }
 ```
 
-`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, because Claude Desktop on Windows does not pass arguments with spaces correctly. Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
+`mcp-remote` replaces `${HOMEBLAZE_AUTHORIZATION}` with the environment variable. The variable holds `Bearer` as well, see [Sending a Bearer Token](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/mcp.md#sending-a-bearer-token). Leave out `--allow-http` with an HTTPS address. Keep the file private, as it contains the key.
 
 ---
 

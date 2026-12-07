@@ -5,40 +5,14 @@
 @if (HasBrowseButton)
 {
     <div class="d-flex align-start gap-2 @Class">
-        <MudTextField T="string"
-                      Value="@Value"
-                      ValueChanged="SetValueAsync"
-                      Label="@Label"
-                      Placeholder="@Placeholder"
-                      Variant="@Variant"
-                      Required="@Required"
-                      Error="@(ErrorText is not null)"
-                      ErrorText="@ErrorText"
-                      Immediate="true"
-                      Class="flex-grow-1"
-                      data-testid="subject-path-field" />
+        @RenderTextField("flex-grow-1", hasAdornment: false)
         <MudIconButton Icon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Color="Color.Primary" Class="mt-4" OnClick="OpenPickerDialogAsync"
                        aria-label="@($"Browse {Label}")" data-testid="subject-path-field-browse" />
     </div>
 }
 else
 {
-    <MudTextField T="string"
-                  Value="@Value"
-                  ValueChanged="SetValueAsync"
-                  Label="@Label"
-                  Placeholder="@Placeholder"
-                  Variant="@Variant"
-                  Required="@Required"
-                  Error="@(ErrorText is not null)"
-                  ErrorText="@ErrorText"
-                  Immediate="true"
-                  Adornment="Adornment.End"
-                  AdornmentIcon="@Icons.Material.Filled.Search"
-                  AdornmentAriaLabel="@($"Browse {Label}")"
-                  OnAdornmentClick="OpenPickerDialogAsync"
-                  Class="@Class"
-                  data-testid="subject-path-field" />
+    @RenderTextField(Class, hasAdornment: true)
 }
 
 @code {
@@ -93,6 +67,24 @@ else
     /// </summary>
     [Parameter]
     public bool HasBrowseButton { get; set; }
+
+    private RenderFragment RenderTextField(string? fieldClass, bool hasAdornment) =>
+        @<MudTextField T="string"
+                       Value="@Value"
+                       ValueChanged="SetValueAsync"
+                       Label="@Label"
+                       Placeholder="@Placeholder"
+                       Variant="@Variant"
+                       Required="@Required"
+                       Error="@(ErrorText is not null)"
+                       ErrorText="@ErrorText"
+                       Immediate="true"
+                       Adornment="@(hasAdornment ? Adornment.End : Adornment.None)"
+                       AdornmentIcon="@Icons.Material.Filled.Search"
+                       AdornmentAriaLabel="@($"Browse {Label}")"
+                       OnAdornmentClick="OpenPickerDialogAsync"
+                       Class="@fieldClass"
+                       data-testid="subject-path-field" />;
 
     private async Task OpenPickerDialogAsync()
     {

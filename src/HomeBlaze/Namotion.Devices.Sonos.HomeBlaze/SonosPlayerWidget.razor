@@ -10,9 +10,9 @@
     var trackTitle = Permissions.Read(player, static player => player.CurrentTrackTitle, null);
     var trackArtist = Permissions.Read(player, static player => player.CurrentTrackArtist, null);
     var sourceTitle = Permissions.Read(player, static player => player.SourceTitle, null);
-    var canPrevious = CanRun(player, nameof(SonosPlayer.PreviousAsync));
-    var canTogglePlayback = CanRun(player, nameof(SonosPlayer.TogglePlaybackAsync));
-    var canNext = CanRun(player, nameof(SonosPlayer.NextAsync));
+    var canPrevious = Permissions.CanInvoke(player, nameof(SonosPlayer.PreviousAsync));
+    var canTogglePlayback = Permissions.CanInvoke(player, nameof(SonosPlayer.TogglePlaybackAsync));
+    var canNext = Permissions.CanInvoke(player, nameof(SonosPlayer.NextAsync));
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
@@ -78,7 +78,7 @@
                     var isMuteEnabled = isMuted
                         ? Permissions.Read(player, static player => player.Unmute_IsEnabled, true)
                         : Permissions.Read(player, static player => player.Mute_IsEnabled, true);
-                    var canMute = CanRun(player, muteMethod);
+                    var canMute = Permissions.CanInvoke(player, muteMethod);
                     <MudIconButton Icon="@(isMuted ? Icons.Material.Filled.VolumeOff : Icons.Material.Filled.VolumeUp)"
                                    Disabled="@(!isMuteEnabled || !canMute)"
                                    title="@(canMute ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-mute"
@@ -86,7 +86,7 @@
                 }
                 @if (Permissions.CanRead(player, nameof(SonosPlayer.Volume)))
                 {
-                    var canSetVolume = CanRun(player, nameof(SonosPlayer.SetVolumeAsync));
+                    var canSetVolume = Permissions.CanInvoke(player, nameof(SonosPlayer.SetVolumeAsync));
                     <MudSlider T="int" Min="0" Max="100" Immediate="false" Class="flex-grow-1"
                                Disabled="@(!Permissions.Read(player, static player => player.SetVolume_IsEnabled, true) || !canSetVolume)"
                                title="@(canSetVolume ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-volume"
@@ -101,7 +101,7 @@
                     @* A switch would show a hidden value as off. *@
                     @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.NightMode)))
                     {
-                        var canSetNightMode = CanRun(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync));
+                        var canSetNightMode = Permissions.CanInvoke(homeTheater, nameof(SonosHomeTheater.SetNightModeAsync));
                         <MudSwitch T="bool" Label="Night mode" Color="Color.Primary" Size="Size.Small"
                                    Disabled="@(!Permissions.Read(homeTheater, static homeTheater => homeTheater.SetNightMode_IsEnabled, true) || !canSetNightMode)"
                                    title="@(canSetNightMode ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-night-mode"
@@ -110,7 +110,7 @@
                     }
                     @if (Permissions.CanRead(homeTheater, nameof(SonosHomeTheater.SpeechEnhancement)))
                     {
-                        var canSetSpeechEnhancement = CanRun(homeTheater, nameof(SonosHomeTheater.SetSpeechEnhancementAsync));
+                        var canSetSpeechEnhancement = Permissions.CanInvoke(homeTheater, nameof(SonosHomeTheater.SetSpeechEnhancementAsync));
                         <MudSwitch T="bool" Label="Speech enhancement" Color="Color.Primary" Size="Size.Small"
                                    Disabled="@(!Permissions.Read(homeTheater, static homeTheater => homeTheater.SetSpeechEnhancement_IsEnabled, true) || !canSetSpeechEnhancement)"
                                    title="@(canSetSpeechEnhancement ? null : AccessDeniedTexts.Tooltip)" data-testid="sonos-speech-enhancement"

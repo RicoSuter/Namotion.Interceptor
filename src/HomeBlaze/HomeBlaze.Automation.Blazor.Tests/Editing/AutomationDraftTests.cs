@@ -501,6 +501,6 @@ public class AutomationDraftTests
         var permissions = draft.GetPermissions();
 
         // Assert
-        Assert.Equal("Role 'ghost' is not defined.", permissions.Error);
+        Assert.Equal("Role 'ghost' is not defined.", permissions.Principal.Error);
     }
 }

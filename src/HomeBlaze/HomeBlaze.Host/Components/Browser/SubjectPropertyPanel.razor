@@ -899,7 +899,7 @@
             {
                 <div class="@NameAndValueClass">@nameAndValue</div>
             }
-            @if (linkedSubject is not null && PathResolver.GetPath(linkedSubject, PathStyle.Route) is { } routePath)
+            @if (linkedSubject is not null && PathResolver.GetVisiblePath(linkedSubject, PathStyle.Route, Permissions) is { } routePath)
             {
                 <MudTooltip Text="Open">
                     <MudIconButton Href="@BrowserUrls.FromRoutePath(routePath)"

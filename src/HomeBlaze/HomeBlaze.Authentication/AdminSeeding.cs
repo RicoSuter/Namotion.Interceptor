@@ -40,8 +40,10 @@ public static class AdminSeeding
     /// <param name="database">The initialized authentication database.</param>
     /// <param name="cancellationToken">Cancels the seeding.</param>
     /// <exception cref="Exception">
-    /// Any failure, such as a refused row or a marker that cannot be written: nothing is stored, <paramref name="database"/>
-    /// is marked unavailable and the exception is rethrown.
+    /// Any failure, such as a refused row or a marker that cannot be written: <paramref name="database"/> is marked
+    /// unavailable and the exception is rethrown. Nothing is stored when seeding the administrator fails; on a database that
+    /// already has people, the built-in roles and users created in the same run stay stored when the marker cannot be
+    /// written afterwards.
     /// </exception>
     internal static async Task<SeedOutcome> SeedAsync(IServiceScopeFactory scopeFactory, AuthenticationDatabase database, CancellationToken cancellationToken)
     {

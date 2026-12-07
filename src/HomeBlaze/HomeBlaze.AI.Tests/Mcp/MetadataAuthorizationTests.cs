@@ -53,8 +53,8 @@ public class MetadataAuthorizationTests
         // Arrange
         var rule = CreateRule(selector, value);
         var (subject, root) = CreateThing();
-        var allow = TestAccessPolicies.CreatePermissions("allow", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "allow", Allow = [rule] }).Policy;
-        var deny = TestAccessPolicies.CreatePermissions("deny", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Policy;
+        var allow = TestAccessPolicies.CreatePermissions("allow", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "allow", Allow = [rule] }).Principal.Policy;
+        var deny = TestAccessPolicies.CreatePermissions("deny", root, PrincipalKind.NonHuman, new AuthorizationRole { Name = "deny", Includes = [BuiltInRoles.OperatorName], Deny = [rule] }).Principal.Policy;
         var propertiesBefore = subject.Properties;
 
         // Act
@@ -81,7 +81,7 @@ public class MetadataAuthorizationTests
         // Arrange
         var (subject, root) = CreateThing();
         AddMetadata(subject);
-        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Policy;
+        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Principal.Policy;
 
         // Act
         var canWrite = policy.CanWriteMetadata(subject, propertyName);
@@ -102,7 +102,7 @@ public class MetadataAuthorizationTests
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
-        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Policy;
+        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Principal.Policy;
 
         // Act
         var canWriteStale = policy.CanWriteMetadata(stale, propertyName);
@@ -123,7 +123,7 @@ public class MetadataAuthorizationTests
             Name = "writer",
             Allow = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Write] }],
             Deny = [new PermissionRule { Paths = ["**/Other"], Actions = [PermissionAction.Write] }]
-        }).Policy;
+        }).Principal.Policy;
         var canWrite = policy.CanWriteMetadata(subject, null);
 
         // Act

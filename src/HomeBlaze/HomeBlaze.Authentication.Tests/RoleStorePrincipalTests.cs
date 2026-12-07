@@ -40,7 +40,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = family, ["Other"] = other };
 
         // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -63,7 +63,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         _folder.IsWriting = false;
 
         // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -83,7 +83,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         var unsaved = _graph.AddPrincipal(["family"]);
 
         // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -105,7 +105,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         _folder.WriteException = new IOException("The disk is full.");
 
         // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
@@ -126,7 +126,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Family"] = CreateAgent("Helper", ["family"]) };
 
         // Act
-        var result = await _graph.RoleStore.DeleteRoleAsync("family", _graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
+        var result = await _graph.RoleStore.DeleteRoleAsync(null, "family", _graph.RoleStore.GetConcurrencyStamp("family"), CancellationToken.None);
 
         // Assert
         Assert.False(result.Succeeded);
@@ -138,11 +138,11 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
     public async Task WhenASaveWouldBreakAnAgent_ThenTheRefusalNamesTheAgent()
     {
         // Arrange
-        await _graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        await _graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Kitchen"] = CreateAgent("Kitchen helper", ["family"]) };
 
         // Act
-        var result = await _graph.RoleStore.SaveRoleAsync(
+        var result = await _graph.RoleStore.SaveRoleAsync(null, 
             "family",
             new AuthorizationRole { Name = "family", Includes = ["missing"] },
             _graph.RoleStore.GetConcurrencyStamp("family"),
@@ -163,19 +163,19 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
 
         // Act
-        var result = await _graph.RoleStore.RenameRoleAsync("family", "household", CancellationToken.None);
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);
         Assert.Null(result.Warning);
         Assert.Equal(["household", BuiltInRoles.ReaderName], automation.Roles);
         Assert.Equal([automation], _folder.Written);
-        Assert.Null(AutomationTargets.GetPermissions(automation, automation.Roles).Error);
+        Assert.Null(AutomationTargets.GetPermissions(automation, automation.Roles).Principal.Error);
     }
 
     private async Task SaveRoleAsync(string name)
     {
-        var result = await _graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
+        var result = await _graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 

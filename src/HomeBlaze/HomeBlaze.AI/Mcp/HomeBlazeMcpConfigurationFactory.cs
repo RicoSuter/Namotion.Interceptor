@@ -30,13 +30,9 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
     /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
-    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. An operation gets
-    /// permissions that read only what the tools list and write the metadata the principal of the policy may write, so SetMetadata and SetOrder
-    /// refuse a subject or property the tools do not list as a missing one, see <see cref="McpPageReadAccess"/>. A query reads with the permissions of the policy (see <see cref="McpMethodInvoker"/>), so SearchMetadata of a storage
-    /// and GetOrder of a folder find only what those permissions show, and search_markdown leaves out the notes of the
-    /// subjects and properties that the tools do not list and those that the policy does not allow to read. The order in
-    /// the metadata of a folder and its ChildOrder, as the tools and page expressions show them, name only the children that
-    /// the tools list.
+    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute. What an operation and
+    /// a query may read and change is decided by <see cref="McpPageReadAccess"/> and <see cref="McpMethodInvoker"/>, and what
+    /// search_markdown searches by <see cref="MarkdownSearchSourceFinder"/>.
     /// </summary>
     /// <param name="serviceProvider">Services; must contain <see cref="SubjectTypeRegistry"/> and <see cref="ILoggerFactory"/>.</param>
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>

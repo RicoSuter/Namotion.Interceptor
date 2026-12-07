@@ -34,39 +34,43 @@ public static class SubjectPathResolverScopeExtensions
         IInterceptorSubject from,
         IUserPermissions permissions)
     {
-        var scope = from.TryGetFirstParentOrSelf<IPathScope>();
-        if (scope is not IInterceptorSubject scopeSubject)
+        if (path.StartsWith('/'))
         {
             return resolver.ResolveSubject(path, style, from, permissions);
         }
 
-        if (string.IsNullOrEmpty(path))
+        var scope = from.TryGetFirstParentOrSelf<IPathScope>();
+        var start = scope as IInterceptorSubject ?? from;
+
+        // "./" and ".." start at the scope, or at from without one, and ResolveSubject applies its parent-step rule.
+        if (scope is null || path.StartsWith("./", StringComparison.Ordinal) || path.StartsWith("../", StringComparison.Ordinal) || path == "..")
         {
-            return scopeSubject;
+            return resolver.ResolveSubject(path, style, start, permissions);
         }
 
-        var hasPrefix = path.StartsWith('/')
-            || path.StartsWith("./", StringComparison.Ordinal)
-            || path.StartsWith("../", StringComparison.Ordinal)
-            || path == "..";
-        if (hasPrefix)
+        if (path.Length == 0)
         {
-            return resolver.ResolveSubject(path, style, scopeSubject, permissions);
+            return start;
         }
 
         var separator = path.IndexOf('/');
-        var named = scope.TryGetNamedSubject(separator < 0 ? path : path[..separator]);
-        if (named is null)
+        if (scope.TryGetNamedSubject(separator < 0 ? path : path[..separator]) is not { } named)
         {
-            return resolver.ResolveSubject(path, style, scopeSubject, permissions);
+            return resolver.ResolveSubject(path, style, start, permissions);
         }
 
-        if (!IsHeldReadablyBelow(named, scopeSubject, permissions))
+        if (!IsHeldReadablyBelow(named, start, permissions))
         {
+            // ResolveSubject reads the paths version before it finds a member not readable, which a caller that tracks
+            // its reads depends on to resolve again once the graph changes.
+            _ = resolver.PathsVersion;
             return null;
         }
 
-        return separator < 0 ? named : resolver.ResolveSubject("./" + path[(separator + 1)..], style, named, permissions);
+        var remainingStart = separator < 0 ? path.Length : separator + 1;
+        return remainingStart == path.Length
+            ? named
+            : resolver.ResolveSubject(string.Concat("./", path.AsSpan(remainingStart)), style, named, permissions);
     }
 
     /// <summary>
@@ -146,20 +150,19 @@ public static class SubjectPathResolverScopeExtensions
     }
 
     /// <summary>
-    /// Resolves the value for display of the property that <see cref="ResolveScopedDisplayableProperty"/> finds for the
-    /// path, as the viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when the viewer may not read the
-    /// property, see <see cref="IUserPermissions.CanRead"/>. The value of a property that is not displayable is never
-    /// returned.
+    /// Resolves the value of the property that <see cref="ResolveReadableProperty"/> finds for the canonical path, as the
+    /// viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when that property does not resolve.
     /// </summary>
+    /// <param name="resolver">The path resolver.</param>
+    /// <param name="path">The canonical path of the property.</param>
+    /// <param name="from">The subject the path is relative to, through its scope.</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
     public static object? ResolveScopedValue(
         this SubjectPathResolver resolver,
         string path,
-        PathStyle style,
         IInterceptorSubject from,
         IUserPermissions permissions) =>
-        resolver.ResolveScopedDisplayableProperty(path, style, from, permissions) is { } property && permissions.CanRead(property)
-            ? permissions.GetValue(property)
-            : null;
+        resolver.ResolveReadableProperty(path, from, permissions) is { } property ? permissions.GetValue(property) : null;
 
     // A name stands for a subject somewhere below the scope, so a path through it reads the members that hold the subject
     // on the way up to the scope. A subject held by more than one parent tries each link the viewer may read.
