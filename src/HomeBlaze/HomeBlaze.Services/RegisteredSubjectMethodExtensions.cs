@@ -72,6 +72,17 @@ public static class RegisteredSubjectMethodExtensions
     public static bool CanSaveThroughEditOperation(this IUserPermissions permissions, IInterceptorSubject subject) =>
         !subject.HasConfigurationProperties() && permissions.CanInvokeEditOperation(subject);
 
+    /// <summary>
+    /// Gets whether the viewer may use the editor of a subject that is no storage file: save its edit component through its
+    /// edit operation, see <see cref="CanSaveThroughEditOperation"/>, or administer its configuration, see
+    /// <see cref="UserPermissionsExtensions.CanAdministerConfiguration"/>, which requires at least one configuration member.
+    /// </summary>
+    /// <param name="permissions">The permissions of the viewer.</param>
+    /// <param name="subject">The subject to edit.</param>
+    /// <param name="hasEditComponent">Whether the subject has an edit component, which alone saves through its edit operation.</param>
+    public static bool CanOpenSubjectEditor(this IUserPermissions permissions, IInterceptorSubject subject, bool hasEditComponent) =>
+        (hasEditComponent && permissions.CanSaveThroughEditOperation(subject)) || permissions.CanAdministerConfiguration(subject);
+
     private static MethodMetadata? GetOperation(RegisteredSubject subject, OperationPurpose purpose, bool browsableOnly)
     {
         MethodMetadata? operation = null;

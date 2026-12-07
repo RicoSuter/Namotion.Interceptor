@@ -1,6 +1,13 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
+using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Components.Tests.Access;
@@ -48,4 +55,40 @@ public sealed class BlockEditDialogAccessTests : WidgetAccessTestBase
         // Assert
         Assert.Equal(mayAdminister ? 1 : 0, _dialogs.ShowCount);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenABlockWithoutConfigurationIsDoubleClicked_ThenItsEditDialogOpensOnlyWhenTheViewerMayRunItsEditOperation(bool mayRun)
+    {
+        // Arrange
+        Services.AddSingleton(new SubjectComponentRegistry(
+            new TypeProvider().AddAssembly(typeof(Widget).Assembly).AddAssembly(typeof(BlockEditDialogAccessTests).Assembly)));
+        var device = new OperationSavedDevice();
+        _graph.Device.Widget = device;
+        if (!mayRun)
+        {
+            Permissions.CannotInvoke.Add(device.TryGetMethodMember(nameof(OperationSavedDevice.Save))!);
+        }
+
+        var rendered = Render<SubjectComponent>(parameters => parameters
+            .Add(component => component.Subject, device)
+            .Add(component => component.Type, SubjectComponentType.Widget)
+            .AddCascadingValue("IsEditing", true)
+            .AddCascadingValue(new WidgetSelection()));
+
+        // Act
+        rendered.Find("[role='group']").DoubleClick();
+
+        // Assert
+        Assert.Equal(mayRun ? 1 : 0, _dialogs.ShowCount);
+    }
+}
+
+/// <summary>A widget of <see cref="OperationSavedDevice"/>, so that it renders as a block of a page.</summary>
+[SubjectComponent(SubjectComponentType.Widget, typeof(OperationSavedDevice))]
+public sealed class OperationSavedDeviceWidget : ComponentBase, ISubjectComponent
+{
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
 }
