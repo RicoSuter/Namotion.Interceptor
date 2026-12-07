@@ -24,9 +24,6 @@ public sealed class PrincipalPermissions : IUserPermissions
     // The property name of Authorization.AddUserAsync, which method properties register without the suffix.
     private const string AddUserMemberName = "AddUser";
 
-    // The render thread and the menu timer of a circuit, and the callers of an agent, an MCP client or an automation.
-    private const int MemoConcurrencyLevel = 2;
-
     private readonly AuthorizationService _authorizationService;
 
     private readonly PrincipalPolicy _principal;
@@ -35,15 +32,15 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     private readonly bool _isPerson;
 
-    // Replaced when the graph version changed; an older memo may still receive the answers of a reader that started
-    // before, which no reader of the newer version looks at. Read and written with Volatile.
+    // Replaced when the graph version grew, never by an older one and never set back to null; a reader of an older
+    // version decides without it.
     private DecisionMemo<RegisteredSubject>? _visibleMemo;
     private DecisionMemo<RegisteredSubjectProperty>? _readMemo;
 
     // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
     private ConditionalWeakTable<IReadOnlyCollection<string>, StrongBox<ActThroughResult>>? _actThroughResults;
 
-    private PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
+    internal PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
     {
         _authorizationService = authorizationService;
         _principal = principal;
@@ -64,15 +61,20 @@ public sealed class PrincipalPermissions : IUserPermissions
     public IReadOnlySet<string> RolesWithDenyRules => _principal.RolesWithDenyRules;
 
     /// <summary>
-    /// Creates the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from one
-    /// <see cref="PrincipalPolicy"/>; they deny everything when the roles do not compile.
+    /// Gets the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from the
+    /// <see cref="PrincipalPolicy"/> of the current snapshot, which holds them; they deny everything when the roles do not
+    /// compile.
     /// </summary>
+    /// <remarks>
+    /// Every caller with the same roles and kind gets the same instance until the roles or the authorization change, so
+    /// they share what it remembers.
+    /// </remarks>
     public static PrincipalPermissions Create(
         AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind)
     {
         ArgumentNullException.ThrowIfNull(authorizationService);
 
-        return new(authorizationService, authorizationService.GetPrincipal(roles, kind));
+        return authorizationService.GetPrincipal(roles, kind).GetPermissions(authorizationService);
     }
 
     /// <summary>Gets the role closure of <paramref name="roles"/>, see <see cref="PrincipalPolicy.GetRoleClosure"/>.</summary>
@@ -193,10 +195,24 @@ public sealed class PrincipalPermissions : IUserPermissions
         // Read before the graph, so that an answer decided while the graph changes is kept for the older version only.
         var graphVersion = _authorizationService.GraphVersion;
         var memo = Volatile.Read(ref memoField);
-        if (memo is null || memo.GraphVersion != graphVersion)
+        while (memo is null || memo.GraphVersion < graphVersion)
         {
-            memo = new DecisionMemo<TKey>(graphVersion);
-            Volatile.Write(ref memoField, memo);
+            var newer = new DecisionMemo<TKey>(graphVersion);
+            var current = Interlocked.CompareExchange(ref memoField, newer, memo);
+            if (ReferenceEquals(current, memo))
+            {
+                memo = newer;
+                _principal.DropStaleMemosOfSnapshot(graphVersion);
+            }
+            else
+            {
+                memo = current;
+            }
+        }
+
+        if (memo.GraphVersion != graphVersion)
+        {
+            return decide(this, key);
         }
 
         if (memo.Answers.TryGetValue(key, out var answer))
@@ -207,6 +223,30 @@ public sealed class PrincipalPermissions : IUserPermissions
         answer = decide(this, key);
         memo.Answers.TryAdd(key, answer);
         return answer;
+    }
+
+    /// <summary>
+    /// Replaces the memos older than <paramref name="graphVersion"/> with empty ones of that version, so that they no
+    /// longer hold the registrations of an older graph.
+    /// </summary>
+    internal void DropStaleMemos(long graphVersion)
+    {
+        DropIfStale(ref _visibleMemo, graphVersion);
+        DropIfStale(ref _readMemo, graphVersion);
+    }
+
+    /// <summary>Gets whether the memo of the current graph version, or of an older one not dropped yet, holds the subject.</summary>
+    internal bool RemembersVisibility(RegisteredSubject subject) => Volatile.Read(ref _visibleMemo)?.Answers.ContainsKey(subject) == true;
+
+    private static void DropIfStale<TKey>(ref DecisionMemo<TKey>? memoField, long graphVersion)
+        where TKey : class
+    {
+        var memo = Volatile.Read(ref memoField);
+        if (memo is not null && memo.GraphVersion < graphVersion)
+        {
+            // Losing to a reader that installed a newer memo keeps that one.
+            Interlocked.CompareExchange(ref memoField, new DecisionMemo<TKey>(graphVersion), memo);
+        }
     }
 
     /// <summary>
@@ -304,12 +344,15 @@ public sealed class PrincipalPermissions : IUserPermissions
     private sealed class DecisionMemo<TKey>(long graphVersion)
         where TKey : class
     {
+        // Only adding locks: few callers add at once, and the lock array that the default constructor grows with the
+        // table makes filling a memo much slower.
+        private const int ConcurrencyLevel = 2;
+
         // The default of ConcurrentDictionary; a memo grows as it fills.
         private const int InitialCapacity = 31;
 
         public long GraphVersion { get; } = graphVersion;
 
-        public ConcurrentDictionary<TKey, bool> Answers { get; } =
-            new(MemoConcurrencyLevel, InitialCapacity, ReferenceEqualityComparer.Instance);
+        public ConcurrentDictionary<TKey, bool> Answers { get; } = new(ConcurrencyLevel, InitialCapacity, ReferenceEqualityComparer.Instance);
     }
 }

@@ -19,7 +19,7 @@ public static class AuthorizationServiceRoleExtensions
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(roles);
 
-        return service.GetSnapshot().GetPrincipal(roles, kind);
+        return service.GetSnapshot().Principals.Get(roles, kind);
     }
 
     /// <summary>

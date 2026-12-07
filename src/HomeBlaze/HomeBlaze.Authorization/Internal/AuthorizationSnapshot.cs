@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -24,12 +23,12 @@ internal sealed class AuthorizationSnapshot
     private readonly Dictionary<string, string> _unavailableRoles;
     private readonly string? _customRolesError;
     private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] _policies = CreateCaches<AuthorizationResult>();
-    private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy>[] _principals = CreateCaches<PrincipalPolicy>();
 
     // Null while the root of the graph is not loaded.
     private readonly RoleCompiler? _compiler;
 
-    private static ConcurrentDictionary<RoleNameSet, TValue>[] CreateCaches<TValue>()
+    /// <summary>Creates a cache per <see cref="PrincipalKind"/>, indexed by the kind.</summary>
+    internal static ConcurrentDictionary<RoleNameSet, TValue>[] CreateCaches<TValue>()
     {
         var caches = new ConcurrentDictionary<RoleNameSet, TValue>[Enum.GetValues<PrincipalKind>().Length];
         for (var index = 0; index < caches.Length; index++)
@@ -57,7 +56,11 @@ internal sealed class AuthorizationSnapshot
         _customRolesError = customRolesError;
         _compiler = root is null ? null : new RoleCompiler(roles, pathProvider, root);
         RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
+        Principals = new PrincipalCache(this);
     }
+
+    /// <summary>The principals of this snapshot, see <see cref="PrincipalCache"/>.</summary>
+    public PrincipalCache Principals { get; }
 
     /// <summary>The version of the graph's roles this snapshot was built from.</summary>
     public long Version { get; }
@@ -208,39 +211,6 @@ internal sealed class AuthorizationSnapshot
         }
 
         return policies.GetOrAdd(key, Compile(key.Names, kind));
-    }
-
-    /// <summary>
-    /// Gets the policy, role closure, roles with deny rules and whether the principal is a full administrator, all from
-    /// this snapshot; cached per distinct set of names and kind, as policies are.
-    /// </summary>
-    public PrincipalPolicy GetPrincipal(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
-    {
-        var key = RoleNameSet.TryCreate(roleNames);
-        if (key is null)
-        {
-            return CreatePrincipal(roleNames, kind);
-        }
-
-        var principals = _principals[(int)kind];
-        if (principals.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        return principals.GetOrAdd(key, CreatePrincipal(key.Names, kind));
-    }
-
-    private PrincipalPolicy CreatePrincipal(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
-    {
-        var roleClosure = AuthorizationServiceRoleExtensions.GetClosureIn(this, roleNames);
-        return new PrincipalPolicy(
-            this,
-            GetPolicy(roleNames, kind),
-            kind,
-            roleClosure.ToFrozenSet(StringComparer.Ordinal),
-            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(this, roleClosure),
-            kind == PrincipalKind.Person && AuthorizationServiceRoleExtensions.IsFullAdministratorIn(this, roleNames, roleClosure));
     }
 
     /// <summary>
