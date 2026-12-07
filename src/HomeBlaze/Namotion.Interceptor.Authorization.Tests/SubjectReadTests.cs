@@ -7,8 +7,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class SubjectReadTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-
     public static TheoryData<string> BranchingGraphs =>
         ["SecondParent", "NeighborCycle", "Diamond", "DiamondAboveDeepChain", "DeepChainAboveDiamond", "Cycle", "BudgetSpentAboveTheOwner", "BudgetSpentAboveTheSubject"];
 
