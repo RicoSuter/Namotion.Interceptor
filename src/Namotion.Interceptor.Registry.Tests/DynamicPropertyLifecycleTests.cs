@@ -200,13 +200,13 @@ public class DynamicPropertyLifecycleTests
         var root = new Person(context);
         var registeredRoot = root.TryGetRegisteredSubject()!;
         object? value = null;
-        var existing = registeredRoot.AddProperty("Extra", typeof(string), _ => value, (_, newValue) => value = newValue);
+        Func<IInterceptorSubject, object?> getValue = _ => value;
+        Action<IInterceptorSubject, object?> setValue = (_, newValue) => value = newValue;
+        var existing = registeredRoot.AddProperty("Extra", typeof(string), getValue, setValue);
 
         // Act & Assert
-        Assert.Throws<ArgumentException>(
-            () => registeredRoot.AddProperty("Extra", typeof(object), _ => value, (_, newValue) => value = newValue));
-        Assert.Throws<ArgumentException>(
-            () => registeredRoot.AddProperty(nameof(Person.FirstName), typeof(object), _ => value, (_, newValue) => value = newValue));
+        Assert.Throws<ArgumentException>(() => registeredRoot.AddProperty("Extra", typeof(object), getValue, setValue));
+        Assert.Throws<ArgumentException>(() => registeredRoot.AddProperty(nameof(Person.FirstName), typeof(object), getValue, setValue));
         Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties["Extra"].Type);
         Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties[nameof(Person.FirstName)].Type);
         Assert.Same(existing, registeredRoot.TryGetProperty("Extra"));
