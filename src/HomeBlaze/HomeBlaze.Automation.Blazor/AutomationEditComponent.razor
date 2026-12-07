@@ -2,7 +2,7 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 @inject ISnackbar Snackbar
-@inject global::HomeBlaze.Authorization.Abstractions.IUserPermissions Permissions
+@inject IUserPermissions Permissions
 
 @if (Automation is not null && _draft is { } draft)
 {

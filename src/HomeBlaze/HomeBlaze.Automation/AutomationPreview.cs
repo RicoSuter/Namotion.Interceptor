@@ -2,7 +2,6 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
-using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;

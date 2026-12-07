@@ -10,10 +10,10 @@
             @switch (_value)
             {
                 case InvokeOperationAction invoke:
-                    <SubjectPathField Label="Call operation" Value="@invoke.OperationPath" CanSelectProperty="@IsOperation" ValueChanged="SetOperationAsync" />
+                    <SubjectPathField Label="Call operation" Value="@invoke.OperationPath" CanSelectProperty="@CanCall" ValueChanged="SetOperationAsync" />
                     break;
                 case SetPropertyAction write:
-                    <SubjectPathField Label="Set property" Value="@write.PropertyPath" CanSelectProperty="@IsWritable" ValueChanged="SetPropertyPathAsync" />
+                    <SubjectPathField Label="Set property" Value="@write.PropertyPath" CanSelectProperty="@CanWrite" ValueChanged="SetPropertyPathAsync" />
                     break;
                 case ChangeStateAction change:
                     <MudSelect T="string" Label="Change state to" Value="@change.TargetState" ValueChanged="SetTargetStateAsync"
@@ -268,15 +268,15 @@
         return separator < 0 ? null : key[..separator];
     }
 
-    private bool IsOperation(RegisteredSubjectProperty property) => AutomationTargets.CanCall(property, _permissions);
+    private bool CanCall(RegisteredSubjectProperty property) => AutomationTargets.CanCall(property, _permissions);
 
-    private bool IsWritable(RegisteredSubjectProperty property) => AutomationTargets.CanWrite(property, _permissions);
+    private bool CanWrite(RegisteredSubjectProperty property) => AutomationTargets.CanWrite(property, _permissions);
 
     // Whether the roles allow the action on the target, or null without a target.
     private bool? IsAllowed(RegisteredSubjectProperty? target) => target is null ? null : _value switch
     {
-        InvokeOperationAction => IsOperation(target),
-        SetPropertyAction => IsWritable(target),
+        InvokeOperationAction => CanCall(target),
+        SetPropertyAction => CanWrite(target),
         _ => null
     };
 

@@ -401,7 +401,7 @@ public class AutomationConfigurationTests
         host.Weather.Gust = 9;
         await host.FlushAsync();
         var refusal = host.Rule("retract").LastRunMessage;
-        TestAuthorization.AddRoles(host.Graph, new AuthorizationRole { Name = "ghost", Includes = [global::HomeBlaze.Authorization.BuiltInRoles.OperatorName] });
+        TestAuthorization.AddRoles(host.Graph, new AuthorizationRole { Name = "ghost", Includes = [BuiltInRoles.OperatorName] });
         host.Weather.Gust = 0;
         await host.FlushAsync();
         host.Weather.Gust = 9;

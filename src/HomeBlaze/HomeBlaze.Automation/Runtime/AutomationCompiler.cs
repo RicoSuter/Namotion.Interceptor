@@ -67,10 +67,10 @@ internal static class AutomationCompiler
     }
 
     /// <summary>
-    /// The errors of a rule as <see cref="TryCompileRule"/> finds them, without the name of the rule in front, and with
-    /// <paramref name="checkTarget"/> also those of the targets of its actions.
+    /// The errors of a rule as <see cref="TryCompileRule"/> finds them, without the name of the rule in front, plus the
+    /// errors <paramref name="checkTarget"/> reports for the targets of its actions.
     /// </summary>
-    public static IReadOnlyList<string> GetRuleErrors(string key, AutomationRule rule, IReadOnlyList<string> states, Func<string, AutomationAction, string?>? checkTarget = null)
+    public static IReadOnlyList<string> GetRuleErrors(string key, AutomationRule rule, IReadOnlyList<string> states, Func<string, AutomationAction, string?> checkTarget)
     {
         Compile(key, rule, states, checkTarget, out var errors);
         return errors;
