@@ -113,8 +113,8 @@ internal sealed class McpMethodInvoker
         }
     }
 
-    // A path leads to a subject the caller may read when the tools resolve it to that subject, so that a layout
-    // reference cannot tell whether a hidden subject exists. Null without an access policy, which reads every subject.
+    // So that a layout reference cannot tell whether a hidden subject exists. Null without an access policy, which
+    // reads every subject.
     private Func<string, IInterceptorSubject, bool>? CreateSubjectCheck()
     {
         if (_configuration.AccessPolicy is null)
@@ -122,11 +122,8 @@ internal sealed class McpMethodInvoker
             return null;
         }
 
-        var root = _rootSubjectProvider().TryGetRegisteredSubject();
-        return (path, subject) => root is not null &&
-            (path == "/"
-                ? ReferenceEquals(root.Subject, subject)
-                : ReferenceEquals(_configuration.TryGetReadableSubject(root, path)?.Subject, subject));
+        var root = _rootSubjectProvider();
+        return (path, subject) => HomeBlazeMcpSubjectEnricher.IsReadableAtPath(_configuration, root, path, subject);
     }
 
     /// <summary>

@@ -32,8 +32,8 @@ public static class PropertyReadAccess
     }
 
     /// <summary>Whether the subject that a path leads to may be read on the current flow.</summary>
-    /// <param name="path">The absolute canonical path that leads to the subject; null when none can be built, which a
-    /// subject check refuses.</param>
+    /// <param name="path">The absolute path, as it is spelled, that leads to the subject; null when none can be built,
+    /// which a subject check refuses.</param>
     /// <param name="subject">The subject the path leads to.</param>
     public static bool CanReadSubject(string? path, IInterceptorSubject subject) =>
         AccessOnFlow.Value?.CanReadSubject is not { } canReadSubject || (path is not null && canReadSubject(path, subject));
@@ -46,7 +46,7 @@ public static class PropertyReadAccess
     /// <param name="canRead">Whether a property may be read; called concurrently and must not throw. Null allows every property.</param>
     /// <param name="transformValue">Gets the value shown for a readable property from its value; called concurrently and
     /// must not throw. Null shows every value as it is.</param>
-    /// <param name="canReadSubject">Whether the subject that an absolute canonical path leads to may be read; called
+    /// <param name="canReadSubject">Whether the subject that an absolute path leads to may be read at that path; called
     /// concurrently and must not throw. Null allows every subject.</param>
     public static IDisposable Enter(
         Func<RegisteredSubjectProperty, bool>? canRead,

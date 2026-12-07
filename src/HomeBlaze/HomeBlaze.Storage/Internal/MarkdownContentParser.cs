@@ -630,15 +630,15 @@ public sealed partial class MarkdownContentParser
 
     /// <summary>
     /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it, and to one
-    /// that <see cref="PropertyReadAccess.CanReadSubject"/> allows on the current flow at the path, or at the canonical
-    /// path of the subject when the path is relative.
+    /// that <see cref="PropertyReadAccess.CanReadSubject"/> allows on the current flow at the absolute path the path
+    /// spells, see <see cref="SubjectPathResolverScopeExtensions.GetScopedAbsolutePath"/>.
     /// </summary>
     internal bool ResolvesToSubject(string path, IInterceptorSubject from)
     {
         try
         {
             return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is { } subject &&
-                PropertyReadAccess.CanReadSubject(path.StartsWith('/') ? path : _pathResolver.GetPath(subject, PathStyle.Canonical), subject);
+                PropertyReadAccess.CanReadSubject(_pathResolver.GetScopedAbsolutePath(path, PathStyle.Canonical, from), subject);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

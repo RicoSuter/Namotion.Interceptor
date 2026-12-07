@@ -664,12 +664,77 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(newText, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
     }
 
+    [Theory]
+    [InlineData("../../Devices/Cellar/Child")]
+    [InlineData("/Devices/Cellar/Child")]
+    [InlineData("../../Devices/Cellar/Missing")]
+    public async Task WhenAPageEditReachesASubjectOfTwoHoldersThroughTheHiddenOne_ThenItIsRefusedAsIfTheSubjectDidNotExist(string path)
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes");
+        AddDevicesSharingAChild(graph);
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellarChild", graph.Root, CreateNoCellarChildEditorRole()), isReadOnly: false);
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
+            JsonSerializer.SerializeToElement(new
+            {
+                path = "/Storage/Notes.md",
+                old_text = "# Notes",
+                new_text = $"# Notes\n\n:: {typeof(Widget).FullName} Path={path}\n::"
+            }),
+            CancellationToken.None));
+
+        // Assert
+        Assert.Equal(
+            $"The {typeof(Widget).FullName} block at line 3 refers to '{path}', which leads to no existing subject. (Parameter 'newText')",
+            result.GetProperty("error").GetString());
+        Assert.Equal("# Notes", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
+    [Theory]
+    [InlineData("../../Devices/Kitchen/Child")]
+    [InlineData("/Devices/Kitchen/Child")]
+    public async Task WhenAPageEditReachesASubjectOfTwoHoldersThroughTheReadableOne_ThenThePageIsWritten(string path)
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes");
+        AddDevicesSharingAChild(graph);
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellarChild", graph.Root, CreateNoCellarChildEditorRole()), isReadOnly: false);
+        var newText = $"# Notes\n\n:: {typeof(Widget).FullName} Path={path}\n::";
+
+        // Act
+        var result = JsonSerializer.Serialize(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = newText }),
+            CancellationToken.None));
+
+        // Assert
+        Assert.Contains("\"success\":true", result);
+        Assert.Equal(newText, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
     private static AuthorizationRole CreateNoCellarEditorRole() => new()
     {
         Name = "NoCellar",
         Includes = [BuiltInRoles.AgentName],
         Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
     };
+
+    // Hides the child of the cellar only as held there, not its members.
+    private static AuthorizationRole CreateNoCellarChildEditorRole() => new()
+    {
+        Name = "NoCellarChild",
+        Includes = [BuiltInRoles.AgentName],
+        Deny = [new PermissionRule { Paths = ["Devices/Cellar/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
+    };
+
+    // Devices/Kitchen and Devices/Cellar of AddDevices, whose Child is the same subject, first held by the kitchen.
+    private static void AddDevicesSharingAChild(Graph graph)
+    {
+        AddDevices(graph);
+        var devices = (AgentTestRoot)graph.Root.Children["Devices"];
+        ((TestThing)devices.Children["Cellar"]).Child = ((TestThing)devices.Children["Kitchen"]).Child;
+    }
 
     [Theory]
     [InlineData(false, "State: [warm]")]

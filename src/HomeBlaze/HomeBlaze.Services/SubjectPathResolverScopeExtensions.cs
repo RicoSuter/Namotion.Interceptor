@@ -53,6 +53,59 @@ public static class SubjectPathResolverScopeExtensions
     }
 
     /// <summary>
+    /// Gets the absolute path that a path spells from <paramref name="from"/> as <see cref="ResolveScopedSubject"/>
+    /// resolves it: the path itself when it is absolute, else the path of the subject it starts at, after its parent
+    /// steps or at the name the scope knows, followed by its remaining segments. Null when that subject has no path or
+    /// one of its parent steps is ambiguous.
+    /// </summary>
+    public static string? GetScopedAbsolutePath(
+        this SubjectPathResolver resolver,
+        string path,
+        PathStyle style,
+        IInterceptorSubject from)
+    {
+        if (path.StartsWith('/'))
+        {
+            return path;
+        }
+
+        var scope = from.TryGetFirstParentOrSelf<IPathScope>();
+        var start = scope as IInterceptorSubject ?? from;
+        var remaining = path;
+        if (remaining.StartsWith("./", StringComparison.Ordinal))
+        {
+            remaining = remaining[2..];
+        }
+        else if (remaining.StartsWith("../", StringComparison.Ordinal) || remaining == "..")
+        {
+            while (remaining.StartsWith("../", StringComparison.Ordinal) || remaining == "..")
+            {
+                remaining = remaining[(remaining.StartsWith("../", StringComparison.Ordinal) ? 3 : 2)..];
+                if (start.TryGetRegisteredSubject()?.Parents is not [var parent])
+                {
+                    return null;
+                }
+
+                start = parent.Property.Subject;
+            }
+        }
+        else if (scope is not null && remaining.Length > 0)
+        {
+            var separator = remaining.IndexOf('/');
+            if (scope.TryGetNamedSubject(separator < 0 ? remaining : remaining[..separator]) is { } named)
+            {
+                start = named;
+                remaining = separator < 0 ? string.Empty : remaining[(separator + 1)..];
+            }
+        }
+
+        var startPath = resolver.GetPath(start, style);
+        return startPath is null || remaining.Length == 0
+            ? startPath
+            : string.Concat(startPath.TrimEnd('/'), "/", remaining);
+    }
+
+    /// <summary>
     /// Resolves the property a path ends at. The last segment of the path is the property name,
     /// and the part before it is resolved by <see cref="ResolveScopedSubject"/>.
     /// </summary>
