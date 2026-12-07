@@ -105,7 +105,7 @@ internal static class PolicyCompiler
         KnownTags? knownTags)
     {
         var roleName = role?.Name;
-        if (rule.Actions.IsDefaultOrEmpty)
+        if (rule.Actions.IsEmpty)
         {
             throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} has no actions.");
         }
@@ -113,7 +113,7 @@ internal static class PolicyCompiler
         var actions = 0UL;
         foreach (var action in rule.Actions)
         {
-            if (string.IsNullOrWhiteSpace(action.Name) || !actionBits.TryGetValue(action.Name, out var bit))
+            if (!actionBits.TryGetValue(action.Name, out var bit))
             {
                 throw new AuthorizationException($"Action '{action.Name}' of {DescribeOwner(roleName)} is not a known action.");
             }

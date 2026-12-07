@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Namotion.Interceptor.Registry.Paths;
 
 namespace Namotion.Interceptor.Authorization.Internal;
@@ -74,10 +73,11 @@ internal sealed class PathPattern
 
         var segments = ToSegments(parsed, pattern, roleName);
 
-        // A member path ends in a member, which has no index, so such a pattern would match nothing.
+        // A member path ends in a member, which has no index, so such a pattern would match nothing, and a deny that
+        // silently matches nothing must not compile.
         if (segments[^1].Index is not null)
         {
-            ThrowMatchesNoMember(pattern, prefix: pattern + separator, roleName);
+            throw new AuthorizationException($"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} matches no member; use '{pattern}{separator}**' for the subject and everything below it, or '{pattern}{separator}*' for its members.");
         }
 
         return new PathPattern(segments);
@@ -103,12 +103,6 @@ internal sealed class PathPattern
 
         return [.. segments];
     }
-
-    // A deny that silently matches nothing must not compile.
-    [DoesNotReturn]
-    private static void ThrowMatchesNoMember(string pattern, string prefix, string? roleName)
-        => throw new AuthorizationException(
-            $"Path pattern '{pattern}' of {PolicyCompiler.DescribeOwner(roleName)} matches no member; use '{prefix}**' for the subject and everything below it, or '{prefix}*' for its members.");
 
     // The registry's parser skips empty segments, so a doubled or trailing separator would otherwise compile as a
     // pattern other than the one written. Only called for a well-formed pattern that does not start with the separator,

@@ -83,9 +83,5 @@ public static class BuiltInRoles
     };
 
     /// <summary>Gets whether the name is the name of a built-in role.</summary>
-    public static bool IsBuiltIn(string name) =>
-        string.Equals(name, ReaderName, StringComparison.Ordinal) ||
-        string.Equals(name, OperatorName, StringComparison.Ordinal) ||
-        string.Equals(name, AgentName, StringComparison.Ordinal) ||
-        string.Equals(name, EverythingName, StringComparison.Ordinal);
+    public static bool IsBuiltIn(string name) => name is ReaderName or OperatorName or AgentName or EverythingName;
 }

@@ -11,7 +11,6 @@ public class MemberDescriptionTests
     private const string PropertyName = "Note";
     private const string AttributedProperty = nameof(Light.Brightness);
 
-    private static readonly PermissionAction[] Write = [PermissionAction.Write];
     private static readonly ImmutableArray<string> PropertyTags = ["note"];
     private static readonly ImmutableArray<string> AttributeTags = ["attribute", "note"];
 
@@ -137,7 +136,7 @@ public class MemberDescriptionTests
     }
 
     [Fact]
-    public void WhenAMemberIsDescribed_ThenNoProviderIsAskedAboutAMemberOfTheSubject()
+    public void WhenAMemberIsDescribed_ThenTheTagProviderIsNotAsked()
     {
         // Arrange
         var (parent, _) = CreateParent(SubjectState.OnePath, addMembers: false);

@@ -98,15 +98,32 @@ internal sealed class McpMethodInvoker
 
     // Only a query evaluates pages for the caller. An operation changes state, and the change handlers, renders and
     // background work it starts must not inherit the caller's check. Entered without one as well, so that a check of the
-    // flow the tool is called on never carries over.
-    private async Task<object?> InvokeWithReadAccessAsync(MethodMetadata method, object?[]? arguments, CancellationToken cancellationToken)
+    // flow the tool is called on never carries over. A page rewrite gets only the subject check, for the references of
+    // its layout blocks, and clears it before its write.
+    private async Task<object?> InvokeWithReadAccessAsync(
+        RegisteredSubject subject, RegisteredSubjectProperty methodProperty, MethodMetadata method, object?[]? arguments, CancellationToken cancellationToken)
     {
         var isQuery = method.Kind == MethodKind.Query;
         var readCheck = isQuery ? _pageReadAccess?.CreateCheck(_rootSubjectProvider()) : null;
-        using (PropertyReadAccess.Enter(readCheck, isQuery && _configuration.ValueTransformations.Count > 0 ? _configuration.ApplyValueTransformations : null))
+        var subjectCheck = IsPageRewrite(subject, methodProperty) ? CreateSubjectCheck() : null;
+        using (PropertyReadAccess.Enter(
+            readCheck, isQuery && _configuration.ValueTransformations.Count > 0 ? _configuration.ApplyValueTransformations : null, subjectCheck))
         {
             return await method.InvokeAsync(arguments, _serviceProvider, cancellationToken);
         }
+    }
+
+    // The check answers as the tools resolve a path, so that a layout reference cannot tell whether a hidden subject
+    // exists. Null without an access policy, which reads every subject.
+    private Func<string, IInterceptorSubject, bool>? CreateSubjectCheck()
+    {
+        if (_configuration.AccessPolicy is null)
+        {
+            return null;
+        }
+
+        var root = _rootSubjectProvider();
+        return (path, subject) => HomeBlazeMcpSubjectEnricher.IsReadableAtPath(_configuration, root, path, subject);
     }
 
     /// <summary>
@@ -116,7 +133,9 @@ internal sealed class McpMethodInvoker
     /// configuration as <see cref="PropertyReadAccess"/>, so a page expression over a property that does not resolve
     /// through the readable resolution of the tools, because it or a property on its path is not readable or a subject on
     /// its path is hidden, renders empty, and one over a readable property renders the value the tools return. An
-    /// operation runs without either.
+    /// operation runs without either; a Markdown page rewrite runs with the policy's subject check as
+    /// <see cref="PropertyReadAccess"/>, so a layout reference to a subject the tools do not resolve is refused as if
+    /// no subject were there.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -149,7 +168,7 @@ internal sealed class McpMethodInvoker
 
         try
         {
-            var result = await InvokeWithReadAccessAsync(method, arguments, cancellationToken);
+            var result = await InvokeWithReadAccessAsync(subject, methodProperty, method, arguments, cancellationToken);
             result = MethodResultLimit.Apply(_resultFilter is null ? result : _resultFilter(subject, method, arguments ?? [], result));
             return result is not null ? new { success = true, result } : new { success = true };
         }
@@ -217,13 +236,16 @@ internal sealed class McpMethodInvoker
 
     // Rewriting a page also needs edit on its content. Moves into the operations once they can ask their caller.
     private bool IsPageRewriteRefused(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
-        subject.Subject is MarkdownFile &&
-        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName &&
+        IsPageRewrite(subject, methodProperty) &&
         (subject.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
          !_configuration.IsAllowed(content, AuthorizationActions.Edit.Name));
 
+    private static bool IsPageRewrite(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
+        subject.Subject is MarkdownFile &&
+        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName;
+
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
-    internal static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
+    private static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
         $"{(kind == MethodKind.Query ? "Query" : "Operation")} '{methodName}' is not permitted. The access policy does not allow it.";
 
     /// <summary>

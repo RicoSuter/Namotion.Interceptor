@@ -447,9 +447,13 @@ var counted = new McpToolInfo(tool)
 
 ## Connecting Claude Desktop (Local Development)
 
-Claude Desktop connects to local servers through `mcp-remote`, which bridges its stdio transport to the Streamable HTTP endpoint. With a local development HTTPS certificate, TLS validation must be relaxed as shown below.
+Claude Desktop connects to local servers through `mcp-remote`, which bridges its stdio transport to the Streamable HTTP endpoint. With a local development HTTPS certificate, Node.js must be pointed at that certificate, because it does not use the operating system's certificate store. Export the ASP.NET Core development certificate once:
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
+```bash
+dotnet dev-certs https --export-path ~/.aspnet/https/aspnetcore-localhost.pem --format PEM
+```
+
+Then add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 
 ```json
 {
@@ -458,13 +462,13 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://localhost:7298/mcp"],
       "env": {
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "NODE_EXTRA_CA_CERTS": "/Users/<you>/.aspnet/https/aspnetcore-localhost.pem"
       }
     }
   }
 }
 ```
 
-`NODE_TLS_REJECT_UNAUTHORIZED=0` disables TLS certificate verification for the proxy process only. It is required because Node.js does not trust the ASP.NET Core development certificate by default. This is scoped to the `mcp-remote` process and only affects connections to your local server.
+`NODE_EXTRA_CA_CERTS` adds the exported certificate to the ones Node.js trusts, so certificate checking stays on. The path must be absolute, because Claude Desktop does not expand `~` or environment variables in this file. Avoid `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off certificate verification for the `npx` process and every process it starts.
 
 Restart Claude Desktop after editing the config. The MCP tools should appear in the tools menu.

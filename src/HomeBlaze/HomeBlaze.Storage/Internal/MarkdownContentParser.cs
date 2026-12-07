@@ -628,12 +628,17 @@ public sealed partial class MarkdownContentParser
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
     internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
 
-    /// <summary>Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it.</summary>
+    /// <summary>
+    /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it, and to one
+    /// that <see cref="PropertyReadAccess.CanReadSubject"/> allows on the current flow at the absolute path the path
+    /// spells, see <see cref="SubjectPathResolverScopeExtensions.GetScopedAbsolutePath"/>.
+    /// </summary>
     internal bool ResolvesToSubject(string path, IInterceptorSubject from)
     {
         try
         {
-            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is not null;
+            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is { } subject &&
+                PropertyReadAccess.CanReadSubject(_pathResolver.GetScopedAbsolutePath(path, PathStyle.Canonical, from), subject);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
