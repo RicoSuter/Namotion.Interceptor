@@ -292,10 +292,13 @@ public static class PathExtensions
         ArgumentNullException.ThrowIfNull(keyText);
         ArgumentNullException.ThrowIfNull(ownSegment);
 
-        return keyText.Length > 0 &&
-            keyText.AsSpan().IndexOfAny(pathProvider.PathSeparator, pathProvider.IndexOpen) < 0 &&
-            keyText != ownSegment;
+        return IsBareInlineKeySpelling(pathProvider.GetCharacters(), keyText, ownSegment);
     }
+
+    private static bool IsBareInlineKeySpelling(PathCharacters characters, string keyText, string ownSegment)
+        => keyText.Length > 0 &&
+           keyText.AsSpan().IndexOfAny(characters.Separator, characters.IndexOpen) < 0 &&
+           keyText != ownSegment;
 
     /// <summary>
     /// Gets all properties from a collection of paths, resolved as <see cref="TryGetPropertyFromPath(PathProviderBase, RegisteredSubject, string)"/> does.
@@ -470,7 +473,7 @@ public static class PathExtensions
             builder.Append(characters.Separator);
         }
 
-        if (CanBuildBareInlineKey(pathProvider, property, text, ownSegment))
+        if (CanBuildBareInlineKey(pathProvider, characters, property, text, ownSegment))
         {
             builder.Append(text);
             return true;
@@ -496,12 +499,12 @@ public static class PathExtensions
            ownProperty.Name == property.Name;
 
     /// <summary>
-    /// Mirrors <see cref="IsInlinePathsKey"/>: resolving takes the bare text as this key only when the text is one
-    /// non-empty name, resolves to the inline property and is not that property's own segment.
+    /// Mirrors <see cref="IsInlinePathsKey"/>: resolving takes the bare text as this key only when the text has the
+    /// spelling of <see cref="IsBareInlineKeySpelling(PathProviderBase, string, string)"/> and resolves to the inline property.
     /// </summary>
     private static bool CanBuildBareInlineKey(
-        PathProviderBase pathProvider, RegisteredSubjectProperty property, string text, string ownSegment)
-        => pathProvider.IsBareInlineKeySpelling(text, ownSegment) &&
+        PathProviderBase pathProvider, PathCharacters characters, RegisteredSubjectProperty property, string text, string ownSegment)
+        => IsBareInlineKeySpelling(characters, text, ownSegment) &&
            pathProvider.TryGetPropertyFromSegment(property.Parent, text, out var keyProperty) &&
            keyProperty.Name == property.Name;
 
