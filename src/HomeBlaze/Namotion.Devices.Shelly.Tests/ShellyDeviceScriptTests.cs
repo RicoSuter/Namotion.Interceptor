@@ -880,6 +880,55 @@ public class ShellyDeviceScriptTests
         Assert.Equal(new[] { LogLevel.Warning, LogLevel.Debug }, logger.Levels);
     }
 
+    [Fact]
+    public async Task WhenDeviceHasPassword_ThenBothScriptsAreInstalledWithDigestAuthentication()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "secret");
+        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System) { FirmwareVersion = new Version(1, 7, 0) };
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.Single(fake.Scripts, script => script.Name == ShellyScriptDefinition.BluetoothRelay.Name &&
+            script.Code == ShellyScriptDefinition.BluetoothRelay.UploadedCode && script.IsRunning);
+        Assert.Single(fake.Calls, call => call == "Script.List");
+        Assert.Equal(0, server.FailedAuthentications);
+        Assert.Equal(1, server.IssuedNonceCount);
+        var authorizedRequests = server.Requests.Skip(1).ToList();
+        Assert.Equal(fake.Calls.Count, authorizedRequests.Count);
+        Assert.Equal(Enumerable.Range(1, authorizedRequests.Count), authorizedRequests.Select(ReadCount));
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsRejected_ThenBothScriptsFailWithoutFurtherRequests()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true, logger: logger);
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "correct");
+        var authentication = new ShellyAuthentication(server.HostAddress, "wrong", new FakeTimeProvider()) { FirmwareVersion = new Version(1, 7, 0) };
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
+        Assert.Equal(ShellyAuthenticationException.PasswordRejectedMessage, device.BluetoothRelayScript.StatusMessage);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(1, server.FailedAuthentications);
+        Assert.Empty(fake.Calls);
+        Assert.Equal(new[] { LogLevel.Warning, LogLevel.Warning }, logger.Levels);
+    }
+
     private sealed class TestHttpClientFactory : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new();

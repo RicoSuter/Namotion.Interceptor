@@ -14,7 +14,7 @@ Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them
 ## Setup and Discovery
 
 1. Update the Shelly that should relay (the gateway) to firmware 1.5.0 or newer, and turn on Bluetooth in its settings.
-2. Add the gateway to HomeBlaze without a password (managed scripts are refused on a device with a password) and tick "Manage the Bluetooth relay script on this device (BLU devices)" in its edit dialog. Its `BluetoothRelayScript` shows `Running` after the next poll.
+2. Add the gateway to HomeBlaze, with its password if it has one, and tick "Manage the Bluetooth relay script on this device (BLU devices)" in its edit dialog. Its `BluetoothRelayScript` shows `Running` after the next poll.
 3. Press the button once, so that the gateway hears it.
 4. Open the create dialog, pick Shelly BLU button and open the Discover page. It finishes at once and lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, with the strongest signal and the gateway that heard it. It does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Pick the button: its MAC address and model name are filled in.
 5. Save. The next press shows as a `ButtonEvent` and in `LastUpdated` (`ButtonState` returns to `None` right away).
@@ -78,13 +78,12 @@ Every gateway in range forwards each broadcast, and a BLU device repeats each br
 - BLU sensors are not supported. The Discover page lists a sensor only when it encrypts its broadcasts or sends a button event, and adding one as a button shows no presses.
 - The built-in BTHome components (`bthomedevice`) of Gen2 Pro, Gen3 and Gen4 devices are not read.
 - A press while the WebSocket of every gateway in range is disconnected is lost, because the devices do not buffer the events.
-- Managed scripts are not supported on a device with a password. A relay installed by hand from [bluetooth-relay.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/bluetooth-relay.js) on such a device is expected to work, since its WebSocket is authenticated; not verified on a device.
 - The counters of an encrypted button are not stored, see [Encryption](#encryption).
 
 ## Troubleshooting
 
 - **The gateway's `BluetoothRelayScript` is `Stopped`**: Bluetooth is off in the gateway's settings, so the scan could not start; the script console says so. Turn Bluetooth on; HomeBlaze starts the script again at the next connect.
-- **The gateway's `BluetoothRelayScript` is `Unsupported`**: The gateway has no Bluetooth (no ble component), its firmware is older than 1.5.0 or unknown, or it has a password, see [Shelly](Shelly.md#bluetooth-relay-for-blu-devices-optional).
+- **The gateway's `BluetoothRelayScript` is `Unsupported`**: The gateway has no Bluetooth (no ble component), or its firmware is older than 1.5.0 or unknown, see [Shelly](Shelly.md#bluetooth-relay-for-blu-devices-optional).
 - **The button is never listed on the Discover page**: No gateway with a running relay is in range, or the button was not pressed in the last 10 minutes. Discovery does not wait for new broadcasts: press the button, then open Discover or scan again. An encrypted button is listed with "encrypted".
 - **`StatusMessage` is "Encrypted, set the encryption key"** or **"Decryption failed, check the encryption key"**: Enter the key that the Shelly app shows for the button.
 - **Presses do not arrive although the button is listed**: Check `MacAddress` and `StatusMessage` of the button.
