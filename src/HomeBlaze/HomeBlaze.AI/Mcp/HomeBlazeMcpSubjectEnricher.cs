@@ -145,7 +145,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     }
 
     private bool IsReadable(RegisteredSubject subject, MethodMetadata method)
-        => subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read);
+        => subject.TryGetProperty(method.PropertyName) is { } property && _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read);
 
     /// <summary>
     /// Gets whether the tools may show the value of a member of <paramref name="subject"/>, such as its title: always when
@@ -154,5 +154,5 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     /// </summary>
     internal static bool IsMemberReadable(McpServerConfiguration configuration, RegisteredSubject subject, string memberName)
         => subject.TryGetProperty(memberName) is not { } member ||
-            configuration.IsAllowed(member, McpAccessActions.Read);
+            configuration.AccessPolicy.IsAllowed(member, McpAccessActions.Read);
 }

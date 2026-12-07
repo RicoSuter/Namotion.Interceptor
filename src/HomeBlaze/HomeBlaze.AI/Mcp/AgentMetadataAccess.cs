@@ -230,5 +230,5 @@ internal static class AgentMetadataAccess
         RegisteredSubject subject, string propertyName, McpServerConfiguration configuration)
         => subject.TryGetProperty(propertyName) is { IsAttribute: false } property &&
             configuration.PathProvider.IsPropertyIncluded(property) &&
-            configuration.IsAllowed(property, McpAccessActions.Read);
+            configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read);
 }

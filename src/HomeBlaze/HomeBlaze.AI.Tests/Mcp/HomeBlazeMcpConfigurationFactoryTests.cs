@@ -249,8 +249,8 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, CreatePolicy());
 
         // Assert
-        Assert.Equal(isAllowed, readOnly.IsAllowed(property, action));
-        Assert.Equal(policyAllowsAll, readWrite.IsAllowed(property, action));
+        Assert.Equal(isAllowed, readOnly.AccessPolicy.IsAllowed(property, action));
+        Assert.Equal(policyAllowsAll, readWrite.AccessPolicy.IsAllowed(property, action));
         Assert.False(AgentMetadataAccess.CanWriteMetadata(subject, null, readOnly));
         Assert.Equal(policyAllowsAll, AgentMetadataAccess.CanWriteMetadata(subject, null, readWrite));
     }

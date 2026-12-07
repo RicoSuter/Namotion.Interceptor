@@ -50,7 +50,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### Enforcement
 
-`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered.
+`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, with `McpServer:ReadOnly` wrapped in `ReadOnlyModeAccessPolicy`, which also denies `write`, `edit` and every write of metadata, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.AccessPolicy.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered.
 
 The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
 
@@ -62,7 +62,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 | `SetMetadata`, `SetOrder` | `IMcpMetadataAccessPolicy` decides about the metadata member of the target or, while there is none, about a description of the one the first write adds (`MetadataAuthorization`), so a refused call adds nothing. An access policy that does not implement it refuses every write of metadata |
 | `GetOrder`, `SetOrder`, `SearchMetadata` | A value transformation of the configuration (`IMcpValueTransformation`) reduces the `order` of a folder and its property `ChildOrder` where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same transformations to page expressions of a query through `PropertyReadAccess`, and `SearchMetadata` compares the transformed metadata, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered |
 
-**Page expressions.** `ReadEvaluatedContent` is a query of the shared page subject, called with the MCP arguments, so the caller cannot be passed in, and agents and people read the same page concurrently. `McpMethodInvoker`, which every method and Markdown tool calls through, therefore sets an ambient read check (`PropertyReadAccess`, an `AsyncLocal`) from the configuration's access policy for the duration of each query, and `MarkdownExpressionContext` resolves a property the check refuses as missing, which renders empty like a secret. Agents and `/mcp` clients get the same rule in one place, and a scope is entered for every method, without a check for an operation and without a policy, so a check of the calling flow never carries over.
+**Page expressions.** `ReadEvaluatedContent` is a query of the shared page subject, called with the MCP arguments, so the caller cannot be passed in, and agents and people read the same page concurrently. `McpMethodInvoker`, which every method and Markdown tool calls through, therefore sets an ambient read check (`PropertyReadAccess`, an `AsyncLocal`) from the configuration's access policy for the duration of each query, and `MarkdownExpressionContext` resolves a property the check refuses as missing, which renders empty like a secret. Agents and `/mcp` clients get the same rule in one place, and a scope is entered for every method, without a check for an operation, so a check of the calling flow never carries over.
 
 - **The check** (`McpPageReadAccess`) builds the property's path from the root and requires `TryGetReadableProperty` to resolve that path back to the same property, so a property below a hidden branch renders empty although the policy allows to read it. The path names every member, the tools' segments and otherwise the member's name, so an expression may read a member the tools do not list, such as a derived title. A property without a path fails closed. The answers are cached per property for one query.
 - **Values**: an expression shows the value of a readable property after the value transformations of the configuration (`PropertyReadAccess.GetValue`), as `get_property` returns it, so a folder's `order` and `ChildOrder` name only the children the tools list.
@@ -74,7 +74,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 
 - A rule on a derived property applies to that property, even when it is computed from properties the policy does not allow to read.
 - The raw source of a page (`ReadRawContent`, and `ReadEvaluatedContent` outside its expressions) includes the non-secret configuration values of its blocks, whatever the roles allow on their subjects.
-- With a policy, the history of a path that does not resolve is not available.
+- The history of a path that does not resolve is not available.
 - A subject whose only members other than attributes are secrets is empty for every policy and hidden from every agent and `/mcp` client.
 - A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. Starting it is an `execute` of **Start**, which requires confirmation, so agents and `/mcp` clients cannot start it.
 
