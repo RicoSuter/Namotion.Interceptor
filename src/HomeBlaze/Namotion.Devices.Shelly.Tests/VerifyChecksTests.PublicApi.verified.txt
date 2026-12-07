@@ -189,9 +189,9 @@ namespace Namotion.Devices.Shelly
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsConnected { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze phase netted energy\' on" +
-            " this device. Turning this off deletes the script; the counters it published sta" +
-            "y on the device and stop changing.")]
+        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze: Phase netted energy\' o" +
+            "n this device. Turning this off deletes the script; the counters it published st" +
+            "ay on the device and stop changing.")]
         public bool IsPhaseNettedEnergyScriptEnabled { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsWebSocketConnected { get; }

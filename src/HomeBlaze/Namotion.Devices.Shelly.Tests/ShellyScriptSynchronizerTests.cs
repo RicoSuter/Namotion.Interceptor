@@ -21,7 +21,7 @@ public class ShellyScriptSynchronizerTests
     private static async Task<ShellyScriptSyncResult> InstallAsync(FakeShellyScriptDevice device)
     {
         using var client = device.CreateClient();
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
         var scripts = await ShellyScriptSynchronizer.ListAsync(rpc, CancellationToken.None);
         return await ShellyScriptSynchronizer.InstallAsync(rpc, Definition, scripts, CancellationToken.None);
     }
@@ -29,7 +29,7 @@ public class ShellyScriptSynchronizerTests
     private static async Task RemoveAsync(FakeShellyScriptDevice device)
     {
         using var client = device.CreateClient();
-        var rpc = new ShellyRpcClient(client, "shelly.test");
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
         var scripts = await ShellyScriptSynchronizer.ListAsync(rpc, CancellationToken.None);
         await ShellyScriptSynchronizer.RemoveAsync(rpc, Definition, scripts, CancellationToken.None);
     }
@@ -215,7 +215,7 @@ public class ShellyScriptSynchronizerTests
         using var client = device.CreateClient();
 
         // Act
-        var scripts = await ShellyScriptSynchronizer.ListAsync(new ShellyRpcClient(client, "shelly.test"), CancellationToken.None);
+        var scripts = await ShellyScriptSynchronizer.ListAsync(FakeShellyScriptDevice.CreateRpcClient(client), CancellationToken.None);
 
         // Assert
         var script = Assert.Single(scripts!);

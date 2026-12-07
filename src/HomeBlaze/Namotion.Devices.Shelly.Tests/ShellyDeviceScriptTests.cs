@@ -1,7 +1,11 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Authentication;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
@@ -32,16 +36,27 @@ public class ShellyDeviceScriptTests
         return device;
     }
 
-    private static async Task SynchronizeAsync(
-        ShellyDevice device, FakeShellyScriptDevice fake, string? password = null, string? firmwareVersion = "1.7.0")
+    private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake, string? firmwareVersion = "1.7.0")
     {
         using var client = fake.CreateClient();
-        var authentication = new ShellyAuthentication("shelly.test", password, TimeProvider.System)
+        var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, client)
         {
             FirmwareVersion = firmwareVersion is null ? null : Version.Parse(firmwareVersion)
         };
         await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
     }
+
+    private static async Task SynchronizeAsync(ShellyDevice device, ShellyAuthentication authentication)
+    {
+        using var client = new HttpClient();
+        await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
+    }
+
+    private static FakeShellyServer CreateServer(FakeShellyScriptDevice fake, string? password) =>
+        new() { Password = password, RpcHandler = fake.Handle };
+
+    private static int ReadCount(FakeShellyRequest request) =>
+        int.Parse(Regex.Match(request.Authorization!, "nc=([0-9a-f]{8})").Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     private static JsonElement Json(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
@@ -103,39 +118,115 @@ public class ShellyDeviceScriptTests
     }
 
     [Fact]
-    public async Task WhenDeviceHasPassword_ThenScriptIsUnsupportedWithoutRequests()
+    public async Task WhenDeviceHasPassword_ThenScriptIsInstalledWithDigestAuthentication()
     {
         // Arrange
         var device = CreateDevice();
         var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "secret");
+        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System);
 
         // Act
-        await SynchronizeAsync(device, fake, password: "secret");
+        await SynchronizeAsync(device, authentication);
 
         // Assert
-        Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript!.State);
-        Assert.Equal("Managed scripts are not supported on a device with a password yet", device.PhaseNettedEnergyScript.StatusMessage);
-        Assert.Null(device.PhaseNettedEnergyScript.ScriptId);
-        Assert.False(device.IsScriptSynchronizationDue);
-        Assert.Empty(fake.Calls);
+        var script = Assert.Single(fake.Scripts);
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(script.Id, device.PhaseNettedEnergyScript.ScriptId);
+        Assert.Equal(ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, script.Code);
+
+        // The fake device checks the digest over POST and /rpc; only the first request goes without one, to get the challenge.
+        Assert.All(server.Requests, request => Assert.True(request.IsRpc));
+        Assert.Equal(0, server.FailedAuthentications);
+        Assert.Equal(1, server.IssuedNonceCount);
+        var authorizedRequests = server.Requests.Skip(1).ToList();
+        Assert.Null(server.Requests[0].Authorization);
+        Assert.Equal(fake.Calls.Count, authorizedRequests.Count);
+        Assert.Equal(Enumerable.Range(1, authorizedRequests.Count), authorizedRequests.Select(ReadCount));
     }
 
     [Fact]
-    public async Task WhenDeviceHasPasswordAndSettingIsOff_ThenNoRequestIsSent()
+    public async Task WhenDeviceHasPasswordAndSettingIsOff_ThenHomeBlazeScriptIsDeletedWithDigestAuthentication()
     {
         // Arrange
         var device = CreateDevice(isEnabled: false);
         var fake = new FakeShellyScriptDevice();
         fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+        await using var server = CreateServer(fake, "secret");
+        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System);
 
         // Act
-        await SynchronizeAsync(device, fake, password: "secret");
+        await SynchronizeAsync(device, authentication);
 
         // Assert
-        Assert.Null(device.PhaseNettedEnergyScript);
+        Assert.Empty(fake.Scripts);
+        Assert.Equal(["Script.List", "Script.GetCode", "Script.Stop", "Script.Delete"], fake.Calls);
+        Assert.Equal(0, server.FailedAuthentications);
         Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsRejected_ThenScriptIsFailedAndNoScriptRequestFollowsBeforeRetryInterval()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "correct");
+        var authentication = new ShellyAuthentication(server.HostAddress, "wrong", new FakeTimeProvider());
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+        var requestCount = server.Requests.Count;
+        var isDue = device.IsScriptSynchronizationDue;
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyAuthenticationException.PasswordRejectedMessage, device.PhaseNettedEnergyScript.StatusMessage);
+        Assert.Equal(2, requestCount);
+        Assert.False(isDue);
+        Assert.Equal(requestCount, server.Requests.Count);
+        Assert.Equal(1, server.FailedAuthentications);
         Assert.Empty(fake.Calls);
-        Assert.Single(fake.Scripts);
+    }
+
+    [Fact]
+    public async Task WhenDeviceRequiresPasswordAndNoneIsSet_ThenScriptIsFailedWithPasswordRequiredMessage()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "secret");
+        var authentication = new ShellyAuthentication(server.HostAddress, null, TimeProvider.System);
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyAuthenticationException.PasswordRequiredMessage, device.PhaseNettedEnergyScript.StatusMessage);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Null(Assert.Single(server.Requests).Authorization);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasNoPassword_ThenScriptIsInstalledWithoutAuthentication()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, null);
+        var authentication = new ShellyAuthentication(server.HostAddress, null, TimeProvider.System);
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, Assert.Single(fake.Scripts).Code);
+        Assert.Equal(fake.Calls.Count, server.Requests.Count);
+        Assert.All(server.Requests, request => Assert.Null(request.Authorization));
     }
 
     [Fact]

@@ -94,7 +94,7 @@ public partial class ShellyDevice : BackgroundService,
     public partial TimeSpan RetryInterval { get; set; }
 
     [Configuration]
-    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
+    [Description("HomeBlaze creates, updates and runs the script 'HomeBlaze: Phase netted energy' on this device. Turning this off deletes the script; the counters it published stay on the device and stop changing.")]
     public partial bool IsPhaseNettedEnergyScriptEnabled { get; set; }
 
     [Configuration]
@@ -820,12 +820,11 @@ public partial class ShellyDevice : BackgroundService,
     /// Synchronizes the managed scripts that are due: installs those that have a subject and removes the others, so a
     /// setting written without <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/>
     /// runs at the next apply or reconnect. A script is synchronized once per connection, and a failed one is retried
-    /// after <see cref="RetryInterval"/> without the others. Never throws except on cancellation, so a failing
-    /// synchronization does not disconnect. With a password, no request is sent and an enabled script is reported as
-    /// <see cref="ShellyScriptState.Unsupported"/>.
+    /// after <see cref="RetryInterval"/> without the others. A transport failure, also one of the authentication, ends
+    /// the round for all of them. Never throws except on cancellation, so a failing synchronization does not disconnect.
     /// </summary>
-    /// <param name="client">The HTTP client of the connection.</param>
-    /// <param name="authentication">The authentication of the connection, which provides the host, the password and the firmware version.</param>
+    /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
+    /// <param name="authentication">The authentication of the connection, which sends every script request and provides the firmware version.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     internal async Task SynchronizeScriptsAsync(
         HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
@@ -841,15 +840,7 @@ public partial class ShellyDevice : BackgroundService,
                     continue;
 
                 var subject = managedScript.GetSubject(this);
-                if (authentication.HasPassword)
-                {
-                    // The digest authentication only covers short GET requests, not the JSON bodies of POST /rpc.
-                    subject?.ApplySyncResult(new ShellyScriptSyncResult(
-                        ShellyScriptState.Unsupported, null, "Managed scripts are not supported on a device with a password yet"));
-                    managedScript.IsSynchronized = true;
-                    managedScript.IsFailing = false;
-                }
-                else if (subject == null)
+                if (subject == null)
                 {
                     removals.Add(managedScript);
                 }
@@ -869,8 +860,7 @@ public partial class ShellyDevice : BackgroundService,
         if (installs.Count == 0 && removals.Count == 0)
             return;
 
-        // A connection only starts with a host address.
-        var rpc = new ShellyRpcClient(client, authentication.HostAddress!);
+        var rpc = new ShellyRpcClient(authentication, client);
         IReadOnlyList<ShellyDeviceScript>? scripts = null;
         Exception? failure = null;
         try

@@ -8,7 +8,7 @@ namespace Namotion.Devices.Shelly;
 internal sealed class ShellyScriptDefinition
 {
     public static ShellyScriptDefinition PhaseNettedEnergy { get; } = new(
-        "HomeBlaze phase netted energy",
+        "HomeBlaze: Phase netted energy",
         "phase netted energy",
         LoadResource("Shelly/phase-netted-energy.js"),
         "// Phase netted energy counters for the Shelly Pro 3EM");

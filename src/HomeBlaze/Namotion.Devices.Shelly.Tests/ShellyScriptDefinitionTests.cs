@@ -12,7 +12,7 @@ public class ShellyScriptDefinitionTests
         var lines = definition.UploadedCode.Split('\n');
 
         // Assert
-        Assert.Equal("HomeBlaze phase netted energy", definition.Name);
+        Assert.Equal("HomeBlaze: Phase netted energy", definition.Name);
         Assert.Equal(
             "// Managed by HomeBlaze (phase netted energy). Changes are overwritten. Turn off the setting in HomeBlaze to remove this script.",
             definition.ManagedHeader);

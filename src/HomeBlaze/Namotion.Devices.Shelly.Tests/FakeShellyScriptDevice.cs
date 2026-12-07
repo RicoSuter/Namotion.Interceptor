@@ -1,12 +1,15 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Namotion.Devices.Shelly.Authentication;
 
 namespace Namotion.Devices.Shelly.Tests;
 
 /// <summary>
-/// Simulates the Script RPCs of a Shelly device over <c>POST /rpc</c> and records the called methods.
+/// Simulates the Script RPCs of a Shelly device over <c>POST /rpc</c> and records the called methods. It serves as the
+/// handler of an <see cref="HttpClient"/>, or as the <see cref="Testing.FakeShellyServer.RpcHandler"/> of a device with a password.
 /// </summary>
 internal sealed class FakeShellyScriptDevice : HttpMessageHandler
 {
@@ -41,9 +44,14 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
 
     public HttpClient CreateClient() => new(this, disposeHandler: false);
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>Creates an RPC client without a password, which sends every call to <paramref name="client"/>.</summary>
+    public static ShellyRpcClient CreateRpcClient(HttpClient client) =>
+        new(new ShellyAuthentication("shelly.test", null, TimeProvider.System, client), client);
+
+    /// <summary>Answers the body of a <c>POST /rpc</c> request with the body of the response.</summary>
+    public byte[] Handle(string requestBody)
     {
-        var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+        var body = JsonNode.Parse(requestBody)!.AsObject();
         var method = body["method"]!.GetValue<string>();
         var parameters = body["params"]?.AsObject() ?? new JsonObject();
         Calls.Add(method);
@@ -80,7 +88,14 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         };
     }
 
-    private HttpResponseMessage GetCode(JsonObject parameters)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var content = new ByteArrayContent(Handle(await request.Content!.ReadAsStringAsync(cancellationToken)));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private byte[] GetCode(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -100,22 +115,22 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
     }
 
     // A page boundary can cut a multi-byte UTF-8 character in half; the page then holds a lone lead byte, which no C# string can carry.
-    private static HttpResponseMessage SplitCharacterPage(FakeScript script, int offset)
+    private static byte[] SplitCharacterPage(FakeScript script, int offset)
     {
         var prefix = JsonSerializer.Serialize(script.Code[..Math.Min(offset, script.Code.Length)]);
         var body = new List<byte>(Encoding.UTF8.GetBytes($"{{\"id\":1,\"src\":\"shellytest\",\"result\":{{\"data\":{prefix[..^1]}"));
         body.Add(0xC3);
         body.AddRange(Encoding.UTF8.GetBytes("\",\"left\":1}}"));
-        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body.ToArray()) };
+        return body.ToArray();
     }
 
-    private HttpResponseMessage Create(JsonObject parameters)
+    private byte[] Create(JsonObject parameters)
     {
         var script = Add(parameters["name"]?.GetValue<string>() ?? $"script_{_nextScriptId}", string.Empty, isEnabled: false, isRunning: false);
         return Result(new JsonObject { ["id"] = script.Id });
     }
 
-    private HttpResponseMessage PutCode(JsonObject parameters)
+    private byte[] PutCode(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -127,7 +142,7 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         return Result(new JsonObject { ["len"] = script.Code.Length });
     }
 
-    private HttpResponseMessage SetConfig(JsonObject parameters)
+    private byte[] SetConfig(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -140,7 +155,7 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         return Result(new JsonObject { ["restart_required"] = false });
     }
 
-    private HttpResponseMessage Start(JsonObject parameters)
+    private byte[] Start(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -153,7 +168,7 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         return Result(new JsonObject { ["was_running"] = false });
     }
 
-    private HttpResponseMessage Stop(JsonObject parameters)
+    private byte[] Stop(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -164,7 +179,7 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         return Result(new JsonObject { ["was_running"] = true });
     }
 
-    private HttpResponseMessage Delete(JsonObject parameters)
+    private byte[] Delete(JsonObject parameters)
     {
         if (Find(parameters) is not { } script)
             return NotFound(parameters);
@@ -181,17 +196,16 @@ internal sealed class FakeShellyScriptDevice : HttpMessageHandler
         return Scripts.FirstOrDefault(script => script.Id == id);
     }
 
-    private static HttpResponseMessage NotFound(JsonObject parameters) =>
+    private static byte[] NotFound(JsonObject parameters) =>
         Error(-105, $"Argument 'id', value {parameters["id"]} not found!");
 
-    private static HttpResponseMessage Result(JsonNode? result) =>
+    private static byte[] Result(JsonNode? result) =>
         Json(new JsonObject { ["id"] = 1, ["src"] = "shellytest", ["result"] = result });
 
-    private static HttpResponseMessage Error(int code, string message) =>
+    private static byte[] Error(int code, string message) =>
         Json(new JsonObject { ["id"] = 1, ["src"] = "shellytest", ["error"] = new JsonObject { ["code"] = code, ["message"] = message } });
 
-    private static HttpResponseMessage Json(JsonObject body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
+    private static byte[] Json(JsonObject body) => Encoding.UTF8.GetBytes(body.ToJsonString());
 }
 
 internal sealed class FakeScript

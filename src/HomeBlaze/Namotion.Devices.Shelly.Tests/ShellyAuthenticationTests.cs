@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Tests.Testing;
@@ -13,6 +15,7 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
     private const string Password = "correct";
     private const string StatusPath = "/rpc/Shelly.GetStatus";
     private const string CommandPath = "/rpc/Cover.Stop?id=0";
+    private const string RpcBody = """{"id":1,"method":"Script.Stop","params":{"id":1}}""";
 
     private readonly FakeShellyServer _server = new() { Password = Password };
     private readonly FakeTimeProvider _timeProvider = new();
@@ -35,6 +38,12 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
             ? await authentication.SendCommandAsync(
                 path, path == CommandPath ? ShellyRequestKind.Stop : ShellyRequestKind.Command, null, CancellationToken.None)
             : await authentication.SendPollAsync(_client, path, CancellationToken.None);
+        return response.StatusCode;
+    }
+
+    private async Task<HttpStatusCode> SendRpcAsync(ShellyAuthentication authentication, ShellyRequestKind kind = ShellyRequestKind.Command)
+    {
+        using var response = await authentication.SendRpcAsync(_client, Encoding.UTF8.GetBytes(RpcBody), kind, CancellationToken.None);
         return response.StatusCode;
     }
 
@@ -655,6 +664,113 @@ public sealed class ShellyAuthenticationTests : IAsyncLifetime
         Assert.Contains("requires a password", exception.Message);
         Assert.Equal(HttpStatusCode.TooManyRequests, throttledStatus);
         Assert.Equal(HttpStatusCode.OK, openStatus);
+        Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
+    }
+
+    [Fact]
+    public async Task WhenRpcIsSentWithPassword_ThenItsDigestCoversPostToRpcAndItsBodyArrives()
+    {
+        // Arrange
+        var authentication = CreateAuthentication();
+        var bodies = new ConcurrentQueue<string>();
+        _server.RpcHandler = body =>
+        {
+            bodies.Enqueue(body);
+            return """{ "id": 1, "result": {} }"""u8.ToArray();
+        };
+
+        // Act
+        var commandStatus = await SendRpcAsync(authentication);
+        var pollStatus = await SendRpcAsync(authentication, ShellyRequestKind.Poll);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, commandStatus);
+        Assert.Equal(HttpStatusCode.OK, pollStatus);
+        Assert.Equal([RpcBody, RpcBody], bodies);
+        Assert.Equal(0, _server.FailedAuthentications);
+        Assert.Equal(1, _server.IssuedNonceCount);
+        Assert.All(_server.Requests, request => Assert.True(request.IsRpc));
+        Assert.All(_server.Requests, request => Assert.Equal("application/json", request.Headers["Content-Type"].Split(';')[0]));
+        Assert.Equal(3, _server.Requests.Count);
+        Assert.Contains("uri=\"/rpc\"", _server.Requests[1].Authorization);
+        Assert.Contains("nc=00000001", _server.Requests[1].Authorization);
+        Assert.Contains("nc=00000002", _server.Requests[2].Authorization);
+    }
+
+    [Fact]
+    public async Task WhenThePasswordIsRejectedWhileAnRpcConnects_ThenItsBodyIsNotSent()
+    {
+        // Arrange: the RPC has an idle nonce and a slow connection.
+        var isConnecting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connectGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connections = 0;
+        using var handler = ShellyHttpClient.CreateHandler(hasPassword: true);
+        handler.ConnectCallback = async (context, cancellationToken) =>
+        {
+            if (Interlocked.Increment(ref connections) == 3)
+            {
+                isConnecting.SetResult();
+                await connectGate.Task.WaitAsync(cancellationToken);
+            }
+
+            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        };
+        using var client = new HttpClient(handler);
+        var authentication = new ShellyAuthentication(_server.HostAddress, Password, _timeProvider, client);
+        await SendAsync(authentication);
+
+        // Act
+        var rpcTask = SendRpcAsync(authentication);
+        await isConnecting.Task.WaitAsync(TestTimeouts.Default);
+        _server.Password = "changed on the device";
+        await AssertRefusedAsync(authentication);
+        connectGate.SetResult();
+        var exception = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => rpcTask);
+
+        // Assert
+        Assert.Contains("rejected the password", exception.Message);
+        Assert.DoesNotContain(_server.Requests, request => request.IsRpc);
+        Assert.Equal(1, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenThePasswordWasRejected_ThenAnRpcIsRefusedWithoutARequest()
+    {
+        // Arrange
+        var authentication = CreateAuthentication("wrong");
+        await AssertRefusedAsync(authentication);
+        var requestCount = _server.Requests.Count;
+
+        // Act
+        var commandException = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => SendRpcAsync(authentication));
+        var pollException = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => SendRpcAsync(authentication, ShellyRequestKind.Poll));
+
+        // Assert
+        Assert.Contains("rejected the password", commandException.Message);
+        Assert.Contains("rejected the password", pollException.Message);
+        Assert.Equal(requestCount, _server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task WhenNoPasswordIsSet_ThenAnRpcIsSentWithoutAuthenticationAndAnUnauthorizedResponseIsTranslated()
+    {
+        // Arrange
+        _server.Password = null;
+        var authentication = CreateAuthentication(password: null);
+
+        // Act
+        var commandStatus = await SendRpcAsync(authentication);
+        var pollStatus = await SendRpcAsync(authentication, ShellyRequestKind.Poll);
+        _server.Password = Password;
+        var exception = await Assert.ThrowsAsync<ShellyAuthenticationException>(() => SendRpcAsync(authentication, ShellyRequestKind.Poll));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, commandStatus);
+        Assert.Equal(HttpStatusCode.OK, pollStatus);
+        Assert.Contains("requires a password", exception.Message);
+        Assert.Equal([RpcBody, RpcBody, RpcBody], _server.Requests.Select(request => request.Body));
         Assert.DoesNotContain(_server.Requests, request => request.Authorization is not null);
     }
 }
