@@ -5,13 +5,9 @@ using Microsoft.AspNetCore.Http;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>
-/// Refuses with 401 a request at or below the path of the external MCP endpoint without the key of the built-in user
-/// <see cref="NameRules.McpUserName"/> as a bearer token, so every request while that user has no key, and then says how
-/// the key is created. Refuses with 403 every request that carries an <c>Origin</c> header, as only a web page sends one,
-/// and MCP clients are no web pages; a page whose host name points to this server (DNS rebinding) sends an origin equal
-/// to the host of the request. With the key, a request reaches only an endpoint that allows anonymous access; any other
-/// gets 404 below the path, 405 for a method other than POST, or 415. It grants nothing: what a client may do is decided
-/// by the policy of that user's roles.
+/// Answers every request at and below the path of the external MCP endpoint by the key of the built-in user
+/// <see cref="NameRules.McpUserName"/>, as documented on the <c>mcpPath</c> parameter of
+/// <see cref="AuthenticationWebExtensions.UseHomeBlazeWebAuthentication"/>; it grants nothing.
 /// </summary>
 /// <remarks>
 /// Runs after <see cref="AuthenticationUnavailableMiddleware"/>, which refuses every request until the users are loaded,

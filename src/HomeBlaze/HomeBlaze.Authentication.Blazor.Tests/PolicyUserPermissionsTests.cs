@@ -90,7 +90,7 @@ public class PolicyUserPermissionsTests
         // Act & Assert
         Assert.True(administrator.CanWrite(host));
         Assert.False(theOperator.CanWrite(host));
-        Assert.True(userAdministrator.Policy.IsAllowed(host, AuthorizationActions.Administer));
+        Assert.True(userAdministrator.Principal.Policy.IsAllowed(host, AuthorizationActions.Administer));
         Assert.False(userAdministrator.CanWrite(host));
     }
 
@@ -109,7 +109,7 @@ public class PolicyUserPermissionsTests
         var host = scoped.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestScopedDevice.Host))!;
         var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName, kidRole.Name], PrincipalKind.Person);
         var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
-        Assert.True(outsideAdministrator.IsFullAdministrator);
+        Assert.True(outsideAdministrator.Principal.IsFullAdministrator);
         Assert.True(outsideAdministrator.CanAdminister(host));
 
         // Act
@@ -483,7 +483,7 @@ public class PolicyUserPermissionsTests
         await graph.AddUserAsync("kid");
 
         // Act
-        var renamed = await graph.RoleStore.RenameRoleAsync(UserManagerRole.Name, "managers", CancellationToken.None);
+        var renamed = await graph.RoleStore.RenameRoleAsync(null, UserManagerRole.Name, "managers", CancellationToken.None);
 
         // Assert
         Assert.True(renamed.Succeeded, renamed.Error);

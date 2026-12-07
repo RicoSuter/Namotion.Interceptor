@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using BenchmarkDotNet.Attributes;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.Authentication.Blazor;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
@@ -87,7 +86,7 @@ public class IsVisibleBenchmark
 
         _roles = Role == "Everything" ? [BuiltInRoles.EverythingName] : [ScopedRoleName];
         _permissions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person);
-        if (_authorizationService.GetPolicy(_roles, PrincipalKind.Person).Error is { } error)
+        if (_permissions.Principal.Error is { } error)
         {
             throw new InvalidOperationException(error);
         }

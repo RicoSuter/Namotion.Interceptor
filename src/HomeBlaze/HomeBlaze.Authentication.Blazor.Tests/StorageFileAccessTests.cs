@@ -101,7 +101,7 @@ public class StorageFileAccessTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync(Files);
-        var saved = await host.Services.GetRequiredService<RoleStore>().SaveRoleAsync(null, new AuthorizationRole
+        var saved = await host.Services.GetRequiredService<RoleStore>().SaveRoleAsync(null, null, new AuthorizationRole
         {
             Name = "no-plans",
             Includes = [BuiltInRoles.ReaderName],
@@ -123,7 +123,7 @@ public class StorageFileAccessTests
     {
         if (customRole is not null)
         {
-            var saved = await host.Services.GetRequiredService<RoleStore>().SaveRoleAsync(null, customRole, null, CancellationToken.None);
+            var saved = await host.Services.GetRequiredService<RoleStore>().SaveRoleAsync(null, null, customRole, null, CancellationToken.None);
             Assert.True(saved.Succeeded, saved.Error);
         }
 

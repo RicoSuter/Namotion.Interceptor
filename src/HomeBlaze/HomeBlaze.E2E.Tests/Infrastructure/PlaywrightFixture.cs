@@ -217,6 +217,15 @@ public class PlaywrightFixture : IAsyncLifetime
         return new UserAdministration(userStore, () => adminId);
     }
 
+    /// <summary>The role changes logged as made by the seeded administrator.</summary>
+    public IRoleStore CreateRoleAdministration()
+    {
+        var userStore = ServerServices.GetRequiredService<UserStore>();
+        var adminId = userStore.GetUserId(AdminSeeding.AdminUserName)
+            ?? throw new InvalidOperationException("The seeded administrator does not exist");
+        return new RoleAdministration(ServerServices.GetRequiredService<RoleStore>(), userStore, () => adminId);
+    }
+
     /// <summary>
     /// Signs in through the sign-in dialog of the app at <paramref name="path"/>, the one the app shows to a visitor it stops
     /// or the one of the user menu, and waits until the page has loaded anew signed in: with the user menu, or, for a

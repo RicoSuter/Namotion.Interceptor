@@ -48,17 +48,8 @@ public sealed class PrincipalPermissions : IUserPermissions
         _isPerson = principal.Kind == PrincipalKind.Person;
     }
 
-    /// <summary>The policy of the principal, see <see cref="PrincipalPolicy.Policy"/>.</summary>
-    public AuthorizationPolicy Policy => _policy;
-
-    /// <summary>Why the roles do not compile into a policy, or null, see <see cref="PrincipalPolicy.Error"/>.</summary>
-    public string? Error => _principal.Error;
-
-    /// <summary>Whether the principal is a full administrator, see <see cref="PrincipalPolicy.IsFullAdministrator"/>.</summary>
-    public bool IsFullAdministrator => _principal.IsFullAdministrator;
-
-    /// <summary>The roles of the principal with deny rules, see <see cref="PrincipalPolicy.RolesWithDenyRules"/>.</summary>
-    public IReadOnlySet<string> RolesWithDenyRules => _principal.RolesWithDenyRules;
+    /// <summary>What the snapshot knows about the principal that these permissions decide for.</summary>
+    public PrincipalPolicy Principal => _principal;
 
     /// <summary>
     /// Gets the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from the
@@ -77,9 +68,6 @@ public sealed class PrincipalPermissions : IUserPermissions
         return authorizationService.GetPrincipal(roles, kind).GetPermissions(authorizationService);
     }
 
-    /// <summary>Gets the role closure of <paramref name="roles"/>, see <see cref="PrincipalPolicy.GetRoleClosure"/>.</summary>
-    public IReadOnlySet<string> GetRoleClosure(IReadOnlyCollection<string> roles) => _principal.GetRoleClosure(roles);
-
     /// <summary>
     /// Gets the value of the member as the principal is shown it: the order in the metadata of a folder and its
     /// <c>ChildOrder</c> name only the children the principal is shown through the member of the folder that holds them.
@@ -93,7 +81,7 @@ public sealed class PrincipalPermissions : IUserPermissions
 
         if (roles.Count == 0)
         {
-            return IsFullAdministrator ? ActThroughResult.Allowed : ActThroughResult.Refuse([]);
+            return _principal.IsFullAdministrator ? ActThroughResult.Allowed : ActThroughResult.Refuse([]);
         }
 
         // Only a principal with roles with deny rules needs the closure of the others, which is worth remembering; only
@@ -115,7 +103,7 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     private ActThroughResult DecideActThrough(IReadOnlyCollection<string> roles)
     {
-        var missingRoles = IsFullAdministrator ? [] : GetMissingRoles(roles);
+        var missingRoles = _principal.IsFullAdministrator ? [] : GetMissingRoles(roles);
         var missingRolesWithDenyRules = _principal.RolesWithDenyRules.Count == 0
             ? []
             : RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
@@ -270,7 +258,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// <summary>
     /// Whether the member may be administered: the policy allows <c>administer</c> on it, and either the member is part of
     /// user management, where a scoped grant counts, or the principal is a full administrator, see
-    /// <see cref="IsFullAdministrator"/>.
+    /// <see cref="PrincipalPolicy.IsFullAdministrator"/>.
     /// </summary>
     public bool CanAdminister(RegisteredSubjectProperty member)
     {
@@ -279,7 +267,7 @@ public sealed class PrincipalPermissions : IUserPermissions
             return false;
         }
 
-        return IsFullAdministrator || IsUserManagementMember(member);
+        return _principal.IsFullAdministrator || IsUserManagementMember(member);
     }
 
     // The system rules hide users from people; the person-facing decisions show them to those who may administer them,

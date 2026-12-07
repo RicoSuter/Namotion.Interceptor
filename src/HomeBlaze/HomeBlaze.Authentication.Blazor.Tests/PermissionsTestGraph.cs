@@ -217,7 +217,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
 
         foreach (var role in customRoles)
         {
-            var saved = await roleStore.SaveRoleAsync(null, role, null, CancellationToken.None);
+            var saved = await roleStore.SaveRoleAsync(null, null, role, null, CancellationToken.None);
             Assert.True(saved.Succeeded, saved.Error);
         }
 

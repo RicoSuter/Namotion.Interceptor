@@ -20,7 +20,7 @@ namespace HomeBlaze.Authentication;
 /// A rename is validated as if every principal had the new name. Users hold their roles by database row, so the rename
 /// reaches them with the row. Every other principal, such as an agent, is validated, counted and renamed through the graph.
 /// </remarks>
-public sealed class RoleStore : IRoleStore
+public sealed class RoleStore
 {
     private static readonly UpperInvariantLookupNormalizer LookupNormalizer = new();
 
@@ -116,18 +116,13 @@ public sealed class RoleStore : IRoleStore
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Gets the stamp of the saved custom role named <paramref name="name"/>, or null when there is none.</summary>
     public string? GetConcurrencyStamp(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         return _roles.TryGetValue(name, out var entry) ? entry.Stamp : null;
     }
-
-    /// <inheritdoc />
-    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
-    public Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        SaveRoleAsync(null, originalName, role, concurrencyStamp, cancellationToken);
 
     /// <summary>Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
     internal async Task<RoleChangeResult> SaveRoleAsync(
@@ -150,11 +145,6 @@ public sealed class RoleStore : IRoleStore
             _gate.Release();
         }
     }
-
-    /// <inheritdoc />
-    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
-    public Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken) =>
-        RenameRoleAsync(null, oldName, newName, cancellationToken);
 
     /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
     internal async Task<RoleChangeResult> RenameRoleAsync(string? actor, string oldName, string newName, CancellationToken cancellationToken)
@@ -182,11 +172,6 @@ public sealed class RoleStore : IRoleStore
             _gate.Release();
         }
     }
-
-    /// <inheritdoc />
-    /// <remarks>Logged without an actor; <see cref="RoleAdministration"/> logs the acting person.</remarks>
-    public Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        DeleteRoleAsync(null, name, concurrencyStamp, cancellationToken);
 
     /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
     internal async Task<RoleChangeResult> DeleteRoleAsync(string? actor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
