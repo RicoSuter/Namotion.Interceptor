@@ -1,35 +1,50 @@
 @using System.Globalization
 @using Namotion.Interceptor
+@using Namotion.Interceptor.Registry.Abstractions
 @using global::HomeBlaze.Abstractions.Discovery
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ShellyBluButton))]
 @implements ISubjectEditComponent
 @implements ISubjectDiscoveryComponent
 
-<MudForm>
-    @if (IsCreating && DiscoveryResult is null)
-    {
-        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
-            Press the button, then go back and pick it on the Discover page to fill in its MAC address. If the button
-            encrypts its broadcasts, also enter the encryption key from the Shelly app.
-        </MudAlert>
-    }
+@inject IInterceptorSubjectContext RootContext
+@inject TimeProvider TimeProvider
 
+<MudForm>
     <MudTextField @bind-Value="_name"
                   @bind-Value:after="OnFieldChanged"
                   Label="Name"
                   Immediate="true" />
 
-    <MudTextField @bind-Value="_macAddress"
-                  @bind-Value:after="OnFieldChanged"
-                  Label="MAC address"
-                  Required="true"
-                  RequiredError="MAC address is required"
-                  HelperText="Six hex bytes such as 7C:C6:B6:12:34:56, with or without separators"
-                  Error="@(!string.IsNullOrWhiteSpace(_macAddress) && !IsMacAddress(_macAddress))"
-                  ErrorText="Not a MAC address of six hex bytes"
-                  Immediate="true"
-                  Class="mt-4" />
+    @* CoerceValue takes the typed or pasted text as the value; Strict="false" lists every heard button when the
+       dropdown opens on a value that is already set. *@
+    <MudAutocomplete T="string"
+                     Value="_macAddress"
+                     ValueChanged="OnMacAddressChanged"
+                     SearchFunc="SearchHeardDevicesAsync"
+                     CoerceValue="true"
+                     Strict="false"
+                     Label="MAC address"
+                     Required="true"
+                     RequiredError="MAC address is required"
+                     HelperText="Press the button to list it here: lists the buttons a Shelly with the Bluetooth relay heard in the last 10 minutes. Or type six hex bytes such as 7C:C6:B6:12:34:56."
+                     Error="@(!string.IsNullOrWhiteSpace(_macAddress) && !IsMacAddress(_macAddress))"
+                     ErrorText="Not a MAC address of six hex bytes"
+                     Class="mt-4">
+        <ItemTemplate Context="macAddress">
+            @if (_heardDevices.TryGetValue(macAddress, out var device))
+            {
+                <div>
+                    <MudText Typo="Typo.body2">@macAddress</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GetHeardDeviceDetail(device)</MudText>
+                </div>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2">@macAddress</MudText>
+            }
+        </ItemTemplate>
+    </MudAutocomplete>
 
     <MudTextField @bind-Value="_encryptionKey"
                   @bind-Value:after="OnFieldChanged"
@@ -111,6 +126,11 @@
     private string _originalName = string.Empty;
     private string? _originalMacAddress;
 
+    private ISubjectDiscovery? _discovery;
+
+    // By MAC address, from the last search; the item template reads the details of each suggestion from it.
+    private Dictionary<string, ShellyDiscoveredBluDevice> _heardDevices = new(StringComparer.Ordinal);
+
     // Keeps the browser from autofilling a stored password.
     private readonly Dictionary<string, object?> _secretAttributes = new() { ["autocomplete"] = "new-password" };
 
@@ -134,6 +154,8 @@
 
     protected override void OnInitialized()
     {
+        _discovery = new ShellyBluButtonDiscovery(RootContext);
+
         if (Button != null)
         {
             _name = Button.Name;
@@ -155,6 +177,83 @@
             }
         }
     }
+
+    private async Task<IEnumerable<string>> SearchHeardDevicesAsync(string? text, CancellationToken cancellationToken)
+    {
+        if (_discovery is null)
+        {
+            return [];
+        }
+
+        // Queried on each search, so a button pressed while the dialog is open is listed the next time the dropdown opens.
+        var heardDevices = new Dictionary<string, ShellyDiscoveredBluDevice>(StringComparer.Ordinal);
+        await foreach (var result in _discovery.DiscoverAsync(cancellationToken))
+        {
+            if (result is ShellyDiscoveredBluDevice device)
+            {
+                heardDevices[device.MacAddress] = device;
+            }
+        }
+
+        // A button that another subject already represents is left out, so that it is not added twice.
+        var otherButtons = RootContext.TryGetService<ISubjectRegistry>()?.KnownSubjects.Keys
+            .OfType<ShellyBluButton>()
+            .Where(button => !ReferenceEquals(button, Subject))
+            .ToArray() ?? [];
+
+        var searchText = RemoveSeparators(text ?? string.Empty);
+        var devices = heardDevices.Values
+            .Where(device => !otherButtons.Any(device.Matches))
+            .Where(device => RemoveSeparators(device.MacAddress).Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                             device.ModelName?.Contains(text ?? string.Empty, StringComparison.OrdinalIgnoreCase) == true)
+            .OrderByDescending(device => device.LastHeard)
+            .ToArray();
+
+        _heardDevices = heardDevices;
+        return devices.Select(device => device.MacAddress);
+    }
+
+    private string GetHeardDeviceDetail(ShellyDiscoveredBluDevice device)
+    {
+        var age = TimeProvider.GetUtcNow() - device.LastHeard;
+        var heard = age < TimeSpan.FromMinutes(1)
+            ? $"heard {Math.Max(0, (int)age.TotalSeconds)} s ago"
+            : $"heard {(int)age.TotalMinutes} min ago";
+
+        var parts = new List<string>(4);
+        if (device.ModelName is not null)
+        {
+            parts.Add(device.ModelName);
+        }
+
+        parts.Add($"{device.SignalStrength} dBm at {device.GatewayTitle ?? "a Shelly device"}");
+        parts.Add(heard);
+        if (device.IsEncrypted)
+        {
+            parts.Add("encrypted");
+        }
+
+        return string.Join(", ", parts);
+    }
+
+    private void OnMacAddressChanged(string? macAddress)
+    {
+        _macAddress = macAddress;
+
+        // Typed text that is no heard button clears the encryption note of a button picked before.
+        var device = macAddress is null ? null : _heardDevices.GetValueOrDefault(macAddress) ??
+            (DiscoveryResult is ShellyDiscoveredBluDevice discovered && discovered.MacAddress == macAddress ? discovered : null);
+        if (device is not null && string.IsNullOrWhiteSpace(_name) && device.ModelName is not null)
+        {
+            _name = device.ModelName;
+        }
+
+        _isDiscoveredEncrypted = device?.IsEncrypted == true;
+        OnFieldChanged();
+    }
+
+    private static string RemoveSeparators(string text) =>
+        string.Concat(text.Where(character => character is not (':' or '-') && !char.IsWhiteSpace(character)));
 
     private void OnFieldChanged()
     {

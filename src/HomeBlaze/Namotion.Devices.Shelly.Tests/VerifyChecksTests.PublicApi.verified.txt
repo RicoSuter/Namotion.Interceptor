@@ -264,12 +264,13 @@ namespace Namotion.Devices.Shelly
     }
     public sealed class ShellyDiscoveredBluDevice : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.Shelly.ShellyBluButton>, System.IEquatable<Namotion.Devices.Shelly.ShellyDiscoveredBluDevice>
     {
-        public ShellyDiscoveredBluDevice(string MacAddress, string? ModelName, int SignalStrength, string? GatewayTitle, bool IsEncrypted) { }
+        public ShellyDiscoveredBluDevice(string MacAddress, string? ModelName, int SignalStrength, string? GatewayTitle, bool IsEncrypted, System.DateTimeOffset LastHeard) { }
         public string? Detail { get; }
         public string DisplayName { get; }
         public string? GatewayTitle { get; init; }
         public bool IsEncrypted { get; init; }
         public string Key { get; }
+        public System.DateTimeOffset LastHeard { get; init; }
         public string MacAddress { get; init; }
         public string? ModelName { get; init; }
         public int SignalStrength { get; init; }

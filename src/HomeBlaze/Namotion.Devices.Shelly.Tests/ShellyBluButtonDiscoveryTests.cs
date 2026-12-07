@@ -66,6 +66,27 @@ public class ShellyBluButtonDiscoveryTests
     }
 
     [Fact]
+    public void WhenAWeakerGatewayHeardTheButtonLater_ThenItIsFoundWithTheLatestTimeHeard()
+    {
+        // Arrange
+        var garage = CreateGateway("Garage");
+        var kitchen = CreateGateway("Kitchen");
+        Hear(garage, ButtonAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01), signalStrength: -55);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        var expectedLastHeard = _time.GetUtcNow();
+        Hear(kitchen, ButtonAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01), signalStrength: -80);
+        _time.Advance(TimeSpan.FromSeconds(3));
+
+        // Act
+        var devices = ShellyBluButtonDiscovery.GetDevices([kitchen, garage]);
+
+        // Assert
+        var device = Assert.Single(devices);
+        Assert.Equal("Garage", device.GatewayTitle);
+        Assert.Equal(expectedLastHeard, device.LastHeard);
+    }
+
+    [Fact]
     public void WhenAButtonWasHeardMoreThanTenMinutesAgo_ThenItIsNotFound()
     {
         // Arrange
@@ -148,7 +169,7 @@ public class ShellyBluButtonDiscoveryTests
     public void WhenAButtonIsCompared_ThenItsNormalizedMacAddressDecides(string? macAddress, bool expectedMatch)
     {
         // Arrange
-        var found = new ShellyDiscoveredBluDevice(ButtonAddress, "SBBT-002C", -60, "Garage", IsEncrypted: false);
+        var found = new ShellyDiscoveredBluDevice(ButtonAddress, "SBBT-002C", -60, "Garage", IsEncrypted: false, DateTimeOffset.UnixEpoch);
         var button = new ShellyBluButton(_time, NullLogger<ShellyBluButton>.Instance) { MacAddress = macAddress };
 
         // Act
@@ -164,7 +185,7 @@ public class ShellyBluButtonDiscoveryTests
     public void WhenADeviceIsFound_ThenItIsShownWithModelAddressSignalAndGateway(string? modelName, bool isEncrypted, string expectedDisplayName, string expectedDetail)
     {
         // Arrange & Act
-        var found = new ShellyDiscoveredBluDevice(ButtonAddress, modelName, -60, "Garage", isEncrypted);
+        var found = new ShellyDiscoveredBluDevice(ButtonAddress, modelName, -60, "Garage", isEncrypted, DateTimeOffset.UnixEpoch);
 
         // Assert
         Assert.Equal(ButtonAddress, found.Key);

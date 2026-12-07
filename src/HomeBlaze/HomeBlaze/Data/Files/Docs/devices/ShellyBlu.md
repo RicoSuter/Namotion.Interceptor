@@ -16,12 +16,14 @@ Shelly Gen2 Plus devices cannot pair BLU devices locally; they only forward them
 1. Update the Shelly that should relay (the gateway) to firmware 1.5.0 or newer, and turn on Bluetooth in its settings.
 2. Add the gateway to HomeBlaze, with its password if it has one, and tick "Manage the Bluetooth relay script on this device (BLU devices)" in its edit dialog. Its `BluetoothRelayScript` shows `Running` after the next poll.
 3. Press the button once, so that the gateway hears it.
-4. Open the create dialog, pick Shelly BLU button and open the Discover page. It finishes at once and lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, with the strongest signal and the gateway that heard it. It does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Pick the button: its MAC address and model name are filled in.
+4. Open the create dialog and pick Shelly BLU button. The MAC address field lists every BLU device with a button, and every encrypted BLU device, that a gateway heard in the last 10 minutes, the most recent first, with its model name when the button broadcasts one, the strongest signal, the gateway that heard it, how long ago it was heard and whether it is encrypted. A button that another subject already represents is not listed. The list is read again each time it opens, so press the button and then open the list. Pick the button: its MAC address is filled in, and its model name when the name is empty.
 5. Save. The next press shows as a `ButtonEvent` and in `LastUpdated` (`ButtonState` returns to `None` right away).
 
-Without the Discover page, enter the MAC address that the Shelly app shows, with colons, hyphens or no separators, in any case.
+The Discover page lists the same devices: open the create dialog and switch to Discover. It finishes at once and does not wait for new broadcasts, so press the button first and then open Discover (or scan again). Picking a button there fills in its MAC address and model name.
 
-When the button encrypts its broadcasts, also enter the encryption key from the Shelly app, whether the MAC address came from the Discover page or by hand.
+The MAC address can also be typed or pasted, as the Shelly app shows it, with colons, hyphens or no separators, in any case.
+
+When the button encrypts its broadcasts, also enter the encryption key from the Shelly app, see [Encryption](#encryption).
 
 ## Configuration
 
@@ -86,7 +88,7 @@ Every gateway in range forwards each broadcast, and a BLU device repeats each br
 
 - **The gateway's `BluetoothRelayScript` is `Stopped`**: Bluetooth is off in the gateway's settings, so the scan could not start; the script console says so. Turn Bluetooth on; HomeBlaze starts the script again at the next connect.
 - **The gateway's `BluetoothRelayScript` is `Unsupported`**: The gateway has no Bluetooth (no ble component), or its firmware is older than 1.5.0 or unknown, see [Shelly](Shelly.md#bluetooth-relay-for-blu-devices-optional).
-- **The button is never listed on the Discover page**: No gateway with a running relay is in range, or the button was not pressed in the last 10 minutes. Discovery does not wait for new broadcasts: press the button, then open Discover or scan again. An encrypted button is listed with "encrypted".
+- **The button is never listed in the MAC address field or on the Discover page**: No gateway with a running relay is in range, or the button was not pressed in the last 10 minutes. Neither waits for new broadcasts: press the button, then open the list again, or open Discover or scan again. An encrypted button is listed with "encrypted".
 - **`StatusMessage` is "Encrypted, set the encryption key"** or **"Decryption failed, check the encryption key"**: Enter the key that the Shelly app shows for the button.
 - **Presses do not arrive although the button is listed**: Check `MacAddress` and `StatusMessage` of the button.
 

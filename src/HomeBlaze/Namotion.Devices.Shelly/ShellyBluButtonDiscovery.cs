@@ -23,8 +23,8 @@ public sealed class ShellyBluButtonDiscovery(IInterceptorSubjectContext context)
     }
 
     /// <summary>
-    /// Merges the recent Bluetooth devices of the gateways by MAC address, keeping the strongest signal and its gateway,
-    /// and returns those with a button or encryption, ordered by MAC address.
+    /// Merges the recent Bluetooth devices of the gateways by MAC address, keeping the strongest signal and its gateway
+    /// and the latest time heard, and returns those with a button or encryption, ordered by MAC address.
     /// </summary>
     internal static IReadOnlyList<ShellyDiscoveredBluDevice> GetDevices(IReadOnlyList<ShellyDevice> gateways)
     {
@@ -47,7 +47,8 @@ public sealed class ShellyBluButtonDiscovery(IInterceptorSubjectContext context)
                 group.Select(entry => entry.Device.Name).FirstOrDefault(name => name is not null),
                 strongest.Device.SignalStrength,
                 strongest.GatewayTitle,
-                group.Any(entry => entry.Device.IsEncrypted)));
+                group.Any(entry => entry.Device.IsEncrypted),
+                group.Max(entry => entry.Device.LastHeard)));
         }
 
         devices.Sort(static (left, right) => string.CompareOrdinal(left.MacAddress, right.MacAddress));

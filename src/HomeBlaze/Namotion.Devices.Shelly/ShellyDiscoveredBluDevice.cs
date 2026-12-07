@@ -10,7 +10,8 @@ namespace Namotion.Devices.Shelly;
 /// <param name="SignalStrength">The strongest signal strength among the Shelly devices that heard it, in dBm.</param>
 /// <param name="GatewayTitle">The title of the Shelly device that heard it with that signal strength, or null while that device has no name, device information or host address.</param>
 /// <param name="IsEncrypted">Whether it broadcasts encrypted, so the button needs its encryption key.</param>
-public sealed record ShellyDiscoveredBluDevice(string MacAddress, string? ModelName, int SignalStrength, string? GatewayTitle, bool IsEncrypted)
+/// <param name="LastHeard">The latest time any of the Shelly devices heard it.</param>
+public sealed record ShellyDiscoveredBluDevice(string MacAddress, string? ModelName, int SignalStrength, string? GatewayTitle, bool IsEncrypted, DateTimeOffset LastHeard)
     : IDiscoveryResult<ShellyBluButton>
 {
     /// <inheritdoc />
