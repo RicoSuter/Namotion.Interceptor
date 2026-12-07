@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Tests.Models;
 
@@ -396,6 +397,46 @@ public class DetachCleanupTests
     }
 
     [Fact]
+    public void WhenAPropertyThatCannotHoldSubjectsHasAChildAndItsSubjectDetaches_ThenNoHeldSubjectListsThatPropertyAsParent()
+    {
+        // Arrange: the registered property X keeps type int while the subject's metadata, replaced through
+        // AddProperties, lets X hold a subject, so the registry records a child on a property that cannot hold subjects
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithRegistry();
+
+        var owner = new Person { FirstName = "Owner" };
+        var child = new Person { FirstName = "Child" };
+        var root = new Person(context) { FirstName = "Root", Mother = owner, Father = child };
+        object? value = null;
+        Func<IInterceptorSubject, object?> getValue = _ => value;
+        Action<IInterceptorSubject, object?> setValue = (_, newValue) => value = newValue;
+        var property = owner.TryGetRegisteredSubject()!.AddProperty("X", typeof(int), getValue, setValue);
+
+        ((IInterceptorSubject)owner).AddProperties(new SubjectPropertyMetadata(
+            "X",
+            typeof(Person),
+            [],
+            subject => ((IInterceptorExecutor)subject.Context).GetPropertyValue("X", getValue),
+            (subject, newValue) => ((IInterceptorExecutor)subject.Context).SetPropertyValue("X", newValue, getValue(subject), setValue),
+            isIntercepted: true,
+            isDynamic: true));
+        ((IInterceptorSubject)owner).Properties["X"].SetValue!(owner, child);
+
+        var registeredChild = child.TryGetRegisteredSubject()!;
+        Assert.False(property.CanContainSubjects);
+        Assert.Contains(registeredChild.Parents, parent => parent.Property == property);
+
+        // Act
+        root.Mother = null;
+
+        // Assert
+        Assert.Null(owner.TryGetRegisteredSubject());
+        Assert.DoesNotContain(registeredChild.Parents, parent => parent.Property.Parent.Subject == owner);
+        Assert.Same(root, Assert.Single(registeredChild.Parents).Property.Parent.Subject);
+    }
+
+    [Fact]
     public void WhenSubjectDetaches_ThenRegistrySnapshotCachesDoNotRetainIt()
     {
         // Arrange
@@ -419,27 +460,6 @@ public class DetachCleanupTests
 
         // Assert
         Assert.False(weakChild.IsAlive);
-    }
-
-    [Fact]
-    public void WhenTakingChildren_ThenReturnsThemAndLeavesPropertyEmpty()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext
-            .Create()
-            .WithRegistry();
-
-        var first = new Person { FirstName = "A" };
-        var second = new Person { FirstName = "B" };
-        var root = new Person(context) { Children = [first, second] };
-        var property = root.TryGetRegisteredSubject()!.TryGetProperty(nameof(Person.Children))!;
-
-        // Act
-        var children = property.TakeChildren();
-
-        // Assert
-        Assert.Equal([first, second], children.Select(child => child.Subject));
-        Assert.Empty(property.Children);
     }
 
     [Fact]

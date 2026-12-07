@@ -334,9 +334,7 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        // Checked and added under the subject's lock, which AddProperties takes as well (re-entrant, no new lock order),
-        // so that two adds of one name cannot both pass the check: the second would replace the metadata of the first
-        // while the registered property keeps its type, and the lifecycle and the registry would disagree.
+        // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
         lock (Subject.SyncRoot)
         {
             if (Subject.Properties.ContainsKey(name))
