@@ -45,11 +45,8 @@ public static class EditPermissions
     /// <summary>
     /// Gets whether the viewer may use the editor of the subject: change the content of a file, see
     /// <see cref="CanAdministerFileContent"/>, or the text and the layout blocks of a Markdown page, see
-    /// <see cref="CanEditPageText"/>; for a subject with an edit component and without configuration members,
-    /// save it through the edit operation of the subject, see
-    /// <see cref="RegisteredSubjectMethodExtensions.CanSaveThroughEditOperation"/>; or administer the configuration of any
-    /// other subject, see <see cref="UserPermissionsExtensions.CanAdministerConfiguration"/>, which requires at least one
-    /// configuration member.
+    /// <see cref="CanEditPageText"/>; for any other subject, see
+    /// <see cref="RegisteredSubjectMethodExtensions.CanOpenSubjectEditor"/>.
     /// </summary>
     /// <param name="permissions">The permissions of the viewer.</param>
     /// <param name="subject">The subject to edit.</param>
@@ -61,6 +58,6 @@ public static class EditPermissions
             return permissions.CanAdministerFileContent(subject) || permissions.CanEditPageText(subject);
         }
 
-        return (hasEditComponent && permissions.CanSaveThroughEditOperation(subject)) || permissions.CanAdministerConfiguration(subject);
+        return permissions.CanOpenSubjectEditor(subject, hasEditComponent);
     }
 }

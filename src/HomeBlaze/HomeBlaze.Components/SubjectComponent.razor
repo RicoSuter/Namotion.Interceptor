@@ -56,7 +56,7 @@
                 var selectableParent = isSelected ? SelectableAncestor : null;
                 var structureEditor = isSelected ? StructureEditor : null;
                 var actions = structureEditor?.GetActions(Subject) ?? default;
-                var hasEditAction = isSelected && (actions.CanEditText || HasEditComponent);
+                var hasEditAction = isSelected && (actions.CanEditText || CanOpenEditor);
                 var addTargets = structureEditor?.GetAddTargets(Subject) ?? [];
             }
             @if (isSelected && (selectableParent != null || hasEditAction || actions.CanEditInSource || actions.CanDelete || addTargets.Count > 0))
@@ -538,7 +538,12 @@
     }
 
     // The condition of the Edit button in the bar. The editor opens no dialog for text that cannot be edited.
-    private bool HasEditAction => HasEditComponent || (_isTextBlock && StructureEditor is not null);
+    private bool HasEditAction => CanOpenEditor || (_isTextBlock && StructureEditor is not null);
+
+    // Whether the edit dialog opens for the viewer, so that neither the bar nor a key offers an edit that does nothing.
+    private bool CanOpenEditor =>
+        HasEditComponent &&
+        Permissions.CanOpenSubjectEditor(Subject!, ComponentRegistry.HasComponent(Subject!.GetType(), SubjectComponentType.Edit));
 
     protected override void OnParametersSet()
     {
@@ -649,7 +654,7 @@
             return;
         }
 
-        if (!CanOpenEditor(Subject))
+        if (!CanOpenEditor)
         {
             return;
         }
@@ -657,12 +662,6 @@
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
         await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
     }
-
-    // The rule of the Edit button of the subject browser (EditPermissions.CanOpenEditor in HomeBlaze.Storage.Blazor, which
-    // references this assembly) for a block, which is never a storage file.
-    private bool CanOpenEditor(IInterceptorSubject subject) =>
-        (ComponentRegistry.HasComponent(subject.GetType(), SubjectComponentType.Edit) && Permissions.CanSaveThroughEditOperation(subject)) ||
-        Permissions.CanAdministerConfiguration(subject);
 
     // The edit replaced the element that had the focus, such as the moved block or the button of its bar, which leaves the
     // focus on the body of the document.
