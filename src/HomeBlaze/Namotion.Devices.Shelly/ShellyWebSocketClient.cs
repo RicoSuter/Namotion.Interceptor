@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Net;
 using System.Net.WebSockets;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -13,6 +15,10 @@ namespace Namotion.Devices.Shelly;
 /// </summary>
 internal sealed class ShellyWebSocketClient
 {
+    // Firmware 2.x does not unescape \u escapes in the nonce, and its base64 nonces often contain '+', which the default
+    // encoder escapes as \u002B: the device would reject the login. The frame is never embedded in HTML.
+    private static readonly JsonWriterOptions FrameWriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private readonly ShellyDevice _device;
     private readonly ILogger _logger;
     private readonly TimeSpan _reconnectDelay;
@@ -100,8 +106,13 @@ internal sealed class ShellyWebSocketClient
         if (challenge is not null)
             request["auth"] = authentication.CreateWebSocketFrame(challenge);
 
-        await webSocket.SendAsync(
-            JsonSerializer.SerializeToUtf8Bytes(request), WebSocketMessageType.Text, true, cancellationToken);
+        var frame = new ArrayBufferWriter<byte>(512);
+        using (var writer = new Utf8JsonWriter(frame, FrameWriterOptions))
+        {
+            request.WriteTo(writer);
+        }
+
+        await webSocket.SendAsync(frame.WrittenMemory, WebSocketMessageType.Text, true, cancellationToken);
     }
 
     private async Task ReceiveLoopAsync(
