@@ -618,6 +618,60 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("/Devices/Cellar")]
+    [InlineData("../../Devices/Cellar")]
+    [InlineData("/Devices/Missing")]
+    public async Task WhenAPageEditAddsAWidgetOverASubjectTheRolesHide_ThenItIsRefusedAsIfTheSubjectDidNotExist(string path)
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes");
+        AddDevices(graph);
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellar", graph.Root, CreateNoCellarEditorRole()), isReadOnly: false);
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
+            JsonSerializer.SerializeToElement(new
+            {
+                path = "/Storage/Notes.md",
+                old_text = "# Notes",
+                new_text = $"# Notes\n\n:: {typeof(Widget).FullName} Path={path}\n::"
+            }),
+            CancellationToken.None));
+
+        // Assert
+        Assert.Equal(
+            $"The {typeof(Widget).FullName} block at line 3 refers to '{path}', which leads to no existing subject. (Parameter 'newText')",
+            result.GetProperty("error").GetString());
+        Assert.Equal("# Notes", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
+    [Fact]
+    public async Task WhenAPageEditAddsAWidgetOverASubjectTheRolesShow_ThenThePageIsWritten()
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes");
+        AddDevices(graph);
+        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellar", graph.Root, CreateNoCellarEditorRole()), isReadOnly: false);
+        var newText = $"# Notes\n\n:: {typeof(Widget).FullName} Path=/Devices/Kitchen\n::";
+
+        // Act
+        var result = JsonSerializer.Serialize(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = newText }),
+            CancellationToken.None));
+
+        // Assert
+        Assert.Contains("\"success\":true", result);
+        Assert.Equal(newText, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
+    private static AuthorizationRole CreateNoCellarEditorRole() => new()
+    {
+        Name = "NoCellar",
+        Includes = [BuiltInRoles.AgentName],
+        Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+    };
+
+    [Theory]
     [InlineData(false, "State: [warm]")]
     [InlineData(true, "State: [Cannot resolve map: busy]")]
     public async Task WhenARoleHidesAValueMap_ThenAPageExpressionCannotApplyIt(bool hidesMap, string expected)
