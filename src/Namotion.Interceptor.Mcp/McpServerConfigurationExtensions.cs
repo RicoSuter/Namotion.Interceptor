@@ -10,12 +10,6 @@ namespace Namotion.Interceptor.Mcp;
 public static class McpServerConfigurationExtensions
 {
     /// <summary>
-    /// Whether <see cref="McpServerConfiguration.AccessPolicy"/> allows the action on the member.
-    /// </summary>
-    public static bool IsAllowed(this McpServerConfiguration configuration, RegisteredSubjectProperty member, string action)
-        => configuration.AccessPolicy.IsAllowed(member, action);
-
-    /// <summary>
     /// Gets <paramref name="value"/>, a value of <paramref name="member"/>, after the
     /// <see cref="McpServerConfiguration.ValueTransformations"/>, applied in order: the value the built-in tools return
     /// for the member. A tool of the application calls it for a member value it returns or compares, so that it shows what the

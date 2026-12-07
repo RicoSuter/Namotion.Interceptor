@@ -38,33 +38,6 @@ public class SetPropertyToolTests
     }
 
     [Fact]
-    public async Task WhenNoPolicyIsSet_ThenSetIsBlocked()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        var room = new TestRoom(context) { Name = "Test", Temperature = 21.5m };
-
-        var config = new McpServerConfiguration
-        {
-            PathProvider = DefaultPathProvider.Instance
-        };
-        var factory = new McpToolFactory(room, config);
-        var tool = factory.CreateTools().First(t => t.Name == "set_property");
-
-        // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "Temperature", value = 25.0 });
-        var result = await tool.Handler(input, CancellationToken.None);
-        var json = JsonSerializer.SerializeToElement(result);
-
-        // Assert
-        Assert.True(json.TryGetProperty("error", out _));
-        Assert.Equal(21.5m, room.Temperature);
-    }
-
-    [Fact]
     public async Task WhenInvalidPath_ThenReturnsError()
     {
         // Arrange

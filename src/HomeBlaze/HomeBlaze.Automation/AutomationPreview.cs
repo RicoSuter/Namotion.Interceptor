@@ -2,7 +2,6 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
-using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
@@ -77,6 +76,15 @@ public static class AutomationPreview
     /// </summary>
     public static RegisteredSubjectProperty? ResolveTarget(Automation automation, string? ruleKey, string? path) =>
         string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveTarget(path, GetAnchor(automation, ruleKey));
+
+    /// <summary>
+    /// Resolves the property or operation an action targets for showing it to a viewer: as <see cref="ResolveTarget"/>,
+    /// but null unless the viewer may read every member the path reads through, is shown the subject of the target and,
+    /// for a property, may read it, so that a hidden target looks like a path that leads nowhere. For display only, as
+    /// <see cref="ResolveTarget"/>; what is saved and validated never depends on the viewer.
+    /// </summary>
+    public static RegisteredSubjectProperty? ResolveVisibleTarget(Automation automation, string? ruleKey, string? path, IUserPermissions permissions) =>
+        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveVisibleTarget(path, GetAnchor(automation, ruleKey), permissions);
 
     /// <summary>The saved rule with the key, or a rule outside the graph, from which relative paths lead nowhere.</summary>
     internal static AutomationRule GetAnchor(Automation automation, string? ruleKey) =>

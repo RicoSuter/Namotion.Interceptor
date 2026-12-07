@@ -75,7 +75,7 @@ internal sealed class UserChangeRules(
             return UserStore.ActorRefusal;
         }
 
-        if (!actor.Permissions.IsFullAdministrator)
+        if (!actor.Permissions.Principal.IsFullAdministrator)
         {
             return $"Only a full administrator can manage the key of the built-in user '{NameRules.McpUserName}'.";
         }
@@ -94,10 +94,11 @@ internal sealed class UserChangeRules(
 
     /// <summary>
     /// Gets why the person with <paramref name="userId"/> may not change their own account, or null: they must be a person
-    /// with an active account. Changing one's own account needs no <c>administer</c>.
+    /// with an active account who does not have to change their password first. Changing one's own account needs no
+    /// <c>administer</c>.
     /// </summary>
     public string? GetOwnChangeRefusal(UserState state, string userId) =>
-        GetActor(state, userId) is null ? UserStore.OwnAccountRefusal : null;
+        GetActor(state, userId) is null || state.ById[userId].MustChangePassword ? UserStore.OwnAccountRefusal : null;
 
     // Whether a user exists is told only to a person who may manage the users.
     private string? GetAccessRefusal(ActingUser actor, string userName, UserEntry? target, UserChange change)
@@ -131,8 +132,8 @@ internal sealed class UserChangeRules(
 
     private static bool MayAdminister(ActingUser actor, RegisteredSubjectProperty? member) =>
         member is not null &&
-        actor.Permissions.Error is null &&
-        actor.Permissions.Policy.IsAllowed(member, AuthorizationActions.Administer);
+        actor.Permissions.Principal.Error is null &&
+        actor.Permissions.Principal.Policy.IsAllowed(member, AuthorizationActions.Administer);
 
     private static string GetBuiltInRefusal(string userName, UserAction action) =>
         action == UserAction.SetDisplayName

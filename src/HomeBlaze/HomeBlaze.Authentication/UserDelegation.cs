@@ -60,7 +60,7 @@ internal static class UserDelegation
 
         var onTarget = actor.GetActThrough(target.Roles);
         var onNewRoles = newRoles is null ? ActThroughResult.Allowed : actor.GetActThrough(newRoles);
-        return (actor.IsFullAdministrator ? null : GetManagerRefusal(target, action, isOwnAccount, onTarget, onNewRoles))
+        return (actor.Principal.IsFullAdministrator ? null : GetManagerRefusal(target, action, isOwnAccount, onTarget, onNewRoles))
             ?? GetDenyRulesRefusal(actor, target, action, newRoles, onTarget, onNewRoles);
     }
 
@@ -102,13 +102,13 @@ internal static class UserDelegation
                 return true;
 
             case UserAction.SetRoles when newRoles is not null:
-                var newRoleClosure = actor.GetRoleClosure(newRoles);
+                var newRoleClosure = actor.Principal.GetRoleClosure(newRoles);
                 if (newRoleClosure.Count == 0)
                 {
                     return true;
                 }
 
-                var targetRoleClosure = actor.GetRoleClosure(target.Roles);
+                var targetRoleClosure = actor.Principal.GetRoleClosure(target.Roles);
                 foreach (var role in newRoleClosure)
                 {
                     if (!targetRoleClosure.Contains(role))
@@ -118,7 +118,7 @@ internal static class UserDelegation
                 }
 
                 // Dropping a role with deny rules lifts its deny rules from the user, which grants access.
-                foreach (var role in actor.RolesWithDenyRules)
+                foreach (var role in actor.Principal.RolesWithDenyRules)
                 {
                     if (targetRoleClosure.Contains(role) && !newRoleClosure.Contains(role))
                     {

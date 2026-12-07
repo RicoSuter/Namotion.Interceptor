@@ -29,7 +29,7 @@ public static class StorageFileEndpointRouteBuilderExtensions
             var path = StorageFileRequestHandler.GetSubjectPath(context.Request.RouteValues["path"]);
             var permissions = GetPermissions(context);
             var subject = context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveVisibleSubject(path, PathStyle.Route, relativeTo: null, permissions);
-            return StorageFileRequestHandler.HandleAsync(context, subject, permissions);
+            return StorageFileRequestHandler.HandleAsync(context, subject);
         });
 
     private static IUserPermissions GetPermissions(HttpContext context)

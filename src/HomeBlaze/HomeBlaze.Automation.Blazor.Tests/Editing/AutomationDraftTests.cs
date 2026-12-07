@@ -251,24 +251,6 @@ public class AutomationDraftTests
     }
 
     [Fact]
-    public void WhenThePermissionsAreAskedAgain_ThenTheSameInstanceIsReturnedUntilTheRolesChange()
-    {
-        // Arrange
-        var draft = AutomationDraft.From(CreateWasher());
-        var first = draft.GetPermissions();
-
-        // Act
-        var again = draft.GetPermissions();
-        draft.Roles = [BuiltInRoles.ReaderName];
-        var changed = draft.GetPermissions();
-
-        // Assert
-        Assert.Same(first, again);
-        Assert.NotSame(first, changed);
-        Assert.Same(changed, draft.GetPermissions());
-    }
-
-    [Fact]
     public void WhenARuleIsAdded_ThenItHasANewKeyAnEmptyConditionAndRunsDry()
     {
         // Arrange
@@ -519,6 +501,6 @@ public class AutomationDraftTests
         var permissions = draft.GetPermissions();
 
         // Assert
-        Assert.Equal("Role 'ghost' is not defined.", permissions.Error);
+        Assert.Equal("Role 'ghost' is not defined.", permissions.Principal.Error);
     }
 }

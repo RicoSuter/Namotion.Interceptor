@@ -176,6 +176,26 @@ public class AutomationPreviewTests
     }
 
     [Fact]
+    public async Task WhenTheViewerMayNotSeeTheSubjectOfAPath_ThenThePreviewIsMissingTheValue()
+    {
+        // Arrange
+        await using var host = await StartAsync();
+        host.Weather.Gust = 12345;
+        var permissions = new TestUserPermissions { NotVisible = new(ReferenceEqualityComparer.Instance) { host.Weather } };
+
+        // Act
+        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", permissions);
+        var value = Evaluate(host.Automation, "retract", "/Weather/Gust", permissions);
+        var template = Render(host.Automation, "retract", "Gust {{ /Weather/Gust | raw }}", permissions);
+
+        // Assert
+        Assert.Null(condition.Result);
+        Assert.Null(value.Value);
+        Assert.Null(value.Text);
+        Assert.Equal("Gust ", template);
+    }
+
+    [Fact]
     public async Task WhenReadingAValueThrows_ThenThePreviewSaysWhyInsteadOfThrowing()
     {
         // Arrange

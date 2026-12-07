@@ -405,7 +405,7 @@ else
             _subject.GetType(),
             SubjectComponentType.Edit);
 
-        return (hasEditComponent || _subject.HasConfigurationProperties()) && Permissions.CanOpenEditor(_subject, hasEditComponent);
+        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(_subject)) && Permissions.CanOpenEditor(_subject, hasEditComponent);
     }
 
     private PageEditMode GetStartMode() =>

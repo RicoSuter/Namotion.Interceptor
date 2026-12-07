@@ -122,7 +122,7 @@ public partial class LlmAgent
             started = BeginTurn(BackgroundRunStatusMessage);
             var progress = CreateProgress();
             var allowedTools = AllowedTools;
-            var accessPolicy = GetTurnAccessPolicy(Roles);
+            var accessPolicy = GetTurnAccessPolicy();
             tools = CreateToolSet(allowedTools, accessPolicy, progress);
             var message = AgentPromptBuilder.BuildBackgroundMessage(
                 reason,

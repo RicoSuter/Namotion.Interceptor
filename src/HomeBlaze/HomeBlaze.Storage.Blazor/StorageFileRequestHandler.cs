@@ -1,4 +1,3 @@
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Http;
@@ -27,16 +26,16 @@ internal static class StorageFileRequestHandler
         (routeValue as string)?.TrimStart('/') ?? string.Empty;
 
     /// <summary>
-    /// Answers the request with the content of <paramref name="subject"/> for a viewer with <paramref name="permissions"/>,
-    /// as <see cref="StorageFileEndpointRouteBuilderExtensions.MapStorageFiles"/> describes.
+    /// Answers the request with the content of <paramref name="subject"/>, the subject the path leads to for the viewer, as
+    /// <see cref="StorageFileEndpointRouteBuilderExtensions.MapStorageFiles"/> describes.
     /// </summary>
-    public static async Task HandleAsync(HttpContext context, IInterceptorSubject? subject, IUserPermissions permissions)
+    public static async Task HandleAsync(HttpContext context, IInterceptorSubject? subject)
     {
         var response = context.Response;
 
-        // A page, a configuration and a file the viewer may not see are answered as missing as well, so that a response
-        // does not tell that they exist: a JSON file can hold secrets.
-        if (subject is not GenericFile file || !permissions.IsVisible(file))
+        // A page and a configuration are answered as missing as well, so that a response does not tell that they exist:
+        // a JSON file can hold secrets.
+        if (subject is not GenericFile file)
         {
             response.StatusCode = StatusCodes.Status404NotFound;
             return;

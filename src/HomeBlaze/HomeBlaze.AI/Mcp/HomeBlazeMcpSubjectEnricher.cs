@@ -147,5 +147,5 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     /// </summary>
     internal static bool IsMemberReadable(McpServerConfiguration configuration, RegisteredSubject subject, string memberName)
         => subject.TryGetProperty(memberName) is not { } member ||
-            configuration.IsAllowed(member, McpAccessActions.Read);
+            configuration.AccessPolicy.IsAllowed(member, McpAccessActions.Read);
 }

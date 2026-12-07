@@ -51,12 +51,9 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
         WriteStrings(writer, TagsName, value.Tags);
 
         writer.WriteStartArray(ActionsName);
-        if (!value.Actions.IsDefault)
+        foreach (var action in value.Actions)
         {
-            foreach (var action in value.Actions)
-            {
-                ActionConverter.Write(writer, action, options);
-            }
+            ActionConverter.Write(writer, action, options);
         }
 
         writer.WriteEndArray();
@@ -92,7 +89,7 @@ public sealed class PermissionRuleJsonConverter : JsonConverter<PermissionRule>
 
     private static void WriteStrings(Utf8JsonWriter writer, JsonEncodedText propertyName, ImmutableArray<string> values)
     {
-        if (values.IsDefaultOrEmpty)
+        if (values.IsEmpty)
         {
             return;
         }

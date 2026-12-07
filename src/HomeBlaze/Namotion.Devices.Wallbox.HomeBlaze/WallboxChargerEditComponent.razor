@@ -90,7 +90,7 @@
     private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => !string.IsNullOrWhiteSpace(_email) &&
-                           (_hasPassword || !string.IsNullOrWhiteSpace(_password)) &&
+                           (_hasPassword || IsPasswordChanged) &&
                            !string.IsNullOrWhiteSpace(_serialNumber);
 
     public bool IsDirty => _name != _originalName ||
@@ -99,7 +99,7 @@
                            _serialNumber != _originalSerialNumber ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds;
 
-    private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
+    private bool IsPasswordChanged => !string.IsNullOrWhiteSpace(_password);
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -137,8 +137,9 @@
             {
                 Charger.Password = _password!;
                 _hasPassword = true;
-                _password = null;
             }
+
+            _password = null;
 
             Charger.SerialNumber = _serialNumber;
             Charger.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);

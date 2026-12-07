@@ -112,7 +112,8 @@ public static class AuthenticationWebExtensions
     /// <param name="mcpPath">
     /// The path of the external MCP endpoint, or null when there is none. At and below it, whatever the method and the
     /// session, every request that carries an <c>Origin</c> header, which web pages send, is refused with 403, and any
-    /// other without the key of the MCP user as a bearer token with 401, so every one while that user has no key. With
+    /// other without the key of the MCP user as a bearer token with 401, so every one while that user has no key, and the
+    /// answer says how the key is created. With
     /// the key, a request reaches only an endpoint that allows anonymous access, which the MCP endpoint must do, as it is
     /// not authenticated with the session cookie, and must take only JSON with POST. Any other request gets 404 below the
     /// path, 405 for another method and 415 for another content type. With the session of a person who must change their

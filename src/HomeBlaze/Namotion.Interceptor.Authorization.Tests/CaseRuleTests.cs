@@ -6,8 +6,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class CaseRuleTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-
     [Fact]
     public void WhenATagDiffersInCase_ThenTheRuleStillMatches()
     {

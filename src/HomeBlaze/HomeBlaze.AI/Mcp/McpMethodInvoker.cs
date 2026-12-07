@@ -151,7 +151,7 @@ internal sealed class McpMethodInvoker
     {
         var property = subject.TryGetProperty(methodName);
         return property?.TryGetMethodMetadata() is { } method &&
-            _configuration.IsAllowed(property, McpAccessActions.Read)
+            _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read)
                 ? (property, method)
                 : null;
     }
@@ -171,7 +171,7 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
+        if (!_configuration.AccessPolicy.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
         {
             return GetNotPermittedMessage(methodName, method.Kind);
         }
@@ -180,7 +180,7 @@ internal sealed class McpMethodInvoker
     }
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
-    internal static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
+    private static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
         $"{(kind == MethodKind.Query ? "Query" : "Operation")} '{methodName}' is not permitted. The access policy does not allow it.";
 
     /// <summary>
@@ -195,7 +195,7 @@ internal sealed class McpMethodInvoker
     /// </summary>
     internal static IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject, McpServerConfiguration configuration) =>
         ToolMethods.Get(subject).Where(method =>
-            subject.TryGetProperty(method.PropertyName) is { } property && configuration.IsAllowed(property, McpAccessActions.Read));
+            subject.TryGetProperty(method.PropertyName) is { } property && configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read));
 
     private static string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
     {

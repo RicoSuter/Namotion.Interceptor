@@ -275,7 +275,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue(path, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, value);
@@ -293,7 +293,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue(path, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value);
@@ -355,7 +355,7 @@ public class MarkdownPageScopeTests
 
         // Assert
         Assert.Same(page, reference.Resolved);
-        Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", PathStyle.Canonical, reference, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", reference, FixedPermissions.Unrestricted));
         Assert.Equal("Page", resolver.ResolveSubject("../page.md", PathStyle.Canonical, reference, FixedPermissions.Unrestricted)?.TryGetRegisteredProperty("Title")?.GetValue());
     }
 

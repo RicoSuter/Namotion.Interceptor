@@ -206,14 +206,14 @@ public class SubjectPaneDeleteTests
 
     private async Task SaveRoleAsync(string roleName)
     {
-        var result = await _fixture.ServerServices.GetRequiredService<RoleStore>()
+        var result = await _fixture.CreateRoleAdministration()
             .SaveRoleAsync(null, new AuthorizationRole { Name = roleName }, null, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 
     private async Task DeleteRoleAsync(string roleName)
     {
-        var roleStore = _fixture.ServerServices.GetRequiredService<RoleStore>();
+        var roleStore = _fixture.CreateRoleAdministration();
         if (roleStore.GetConcurrencyStamp(roleName) is { } stamp)
         {
             var result = await roleStore.DeleteRoleAsync(roleName, stamp, CancellationToken.None);

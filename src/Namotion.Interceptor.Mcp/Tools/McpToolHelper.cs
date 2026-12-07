@@ -286,7 +286,7 @@ internal static class McpToolHelper
     {
         // A value holding subjects would be serialized with all their properties, past the policy; as for a scalar
         // property, such a subject is reached through its own path instead.
-        if (attribute.CanContainSubjects || !configuration.IsAllowed(attribute, McpAccessActions.Read))
+        if (attribute.CanContainSubjects || !configuration.AccessPolicy.IsAllowed(attribute, McpAccessActions.Read))
         {
             value = null;
             return false;
@@ -301,7 +301,7 @@ internal static class McpToolHelper
     /// Whether set_property may write the property: <see cref="GetWriteError"/> returns null for it.
     /// </summary>
     internal static bool IsWritable(RegisteredSubjectProperty property, McpServerConfiguration configuration) =>
-        property.HasPublicSetter && configuration.IsAllowed(property, McpAccessActions.Write);
+        property.HasPublicSetter && configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Write);
 
     /// <summary>
     /// The error set_property returns for the property, or null when it may be written: the property has no public
@@ -317,7 +317,7 @@ internal static class McpToolHelper
             return $"Property is not writable: {path}";
         }
 
-        return configuration.IsAllowed(property, McpAccessActions.Write)
+        return configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Write)
             ? null
             : $"Property is not writable: {path}. The access policy does not allow it.";
     }

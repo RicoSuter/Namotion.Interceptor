@@ -7,8 +7,6 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class AuthorizationDefinitionTests
 {
-    private static readonly PermissionAction[] Read = [PermissionAction.Read];
-
     [Fact]
     public void WhenOneRoleHasAnInvalidRule_ThenCreateSucceedsAndPrincipalsNotReachingItAreUnaffected()
     {

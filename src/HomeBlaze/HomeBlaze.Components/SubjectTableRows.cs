@@ -29,8 +29,9 @@ internal static class SubjectTableRows
     // Keyed weakly, so that a type of a plugin that is unloaded is not kept alive.
     private static readonly ConditionalWeakTable<Type, HashSet<string>> TypeNames = new();
 
-    // Keyed weakly by the subject of a row; an entry is used while the canonical path of the subject is the one it was
-    // built for. The entries are immutable, because the rows of tables of several circuits render in parallel.
+    // Keyed weakly by the subject of a row; an entry is used while the visible canonical path of the subject is the one it
+    // was built for, so a viewer never gets a link built for another viewer's path. The entries are immutable, because the
+    // rows of tables of several circuits render in parallel.
     private static readonly ConditionalWeakTable<IInterceptorSubject, LinkEntry> Links = new();
 
     /// <summary>
@@ -131,13 +132,13 @@ internal static class SubjectTableRows
     }
 
     /// <summary>
-    /// Gets the address of the subject in the subject browser, or null when the subject is not in the graph. The
-    /// address is kept per subject until its path changes, because it is read on every render of every row.
+    /// Gets the address of the subject in the subject browser along the first path that leads to it for the viewer, see
+    /// <see cref="SubjectPathResolverExtensions.GetVisiblePath"/>, or null when there is none. The address is kept per
+    /// subject until that path changes, because it is read on every render of every row.
     /// </summary>
-    public static string? GetLink(SubjectPathResolver resolver, IInterceptorSubject subject)
+    public static string? GetLink(SubjectPathResolver resolver, IInterceptorSubject subject, IUserPermissions permissions)
     {
-        // The canonical paths are cached by the resolver, the route paths are built on every call.
-        var canonicalPath = resolver.GetPath(subject, PathStyle.Canonical);
+        var canonicalPath = resolver.GetVisiblePath(subject, PathStyle.Canonical, permissions);
         if (canonicalPath is null)
         {
             return null;
@@ -148,18 +149,36 @@ internal static class SubjectTableRows
             return entry.Link;
         }
 
-        var link = CreateLink(resolver.GetPath(subject, PathStyle.Route));
-        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
-        return link;
-    }
-
-    private static string? CreateLink(string? path)
-    {
-        if (path is null)
+        // The route paths are the canonical paths in the same order. A route that no longer leads to the subject for the
+        // viewer, as the graph changed since the canonical path was found, is neither shown nor kept.
+        var index = IndexOf(resolver.GetPaths(subject, PathStyle.Canonical), canonicalPath);
+        var routePaths = resolver.GetPaths(subject, PathStyle.Route);
+        if (index < 0 || index >= routePaths.Count ||
+            !ReferenceEquals(resolver.ResolveVisibleSubject(routePaths[index], PathStyle.Route, relativeTo: null, permissions), subject))
         {
             return null;
         }
 
+        var link = CreateLink(routePaths[index]);
+        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
+        return link;
+    }
+
+    private static int IndexOf(IReadOnlyList<string> paths, string path)
+    {
+        for (var index = 0; index < paths.Count; index++)
+        {
+            if (string.Equals(paths[index], path, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string CreateLink(string path)
+    {
         // A path without a character to escape is used as it is.
         if (path.Length > 1 && path[0] == '/' && !path.AsSpan(1).ContainsAnyExcept(RouteCharacters))
         {
@@ -180,7 +199,7 @@ internal static class SubjectTableRows
         return BrowserRoute + "/" + string.Join('/', segments);
     }
 
-    private sealed record LinkEntry(string CanonicalPath, string? Link);
+    private sealed record LinkEntry(string CanonicalPath, string Link);
 
     private static RegisteredSubjectProperty? FindRowsProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string source, IUserPermissions permissions)
     {

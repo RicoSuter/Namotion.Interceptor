@@ -211,7 +211,7 @@ public class AdminSeedingTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var saved = await graph.RoleStore.SaveRoleAsync(null, new AuthorizationRole
+        var saved = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole
         {
             Name = "noadmin",
             Deny = [new PermissionRule { Actions = [AuthorizationActions.Administer] }]

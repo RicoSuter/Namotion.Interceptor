@@ -141,7 +141,7 @@ public class McpClientKeyTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, UserStoreTests.PathUserManagerRole(), null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, UserStoreTests.PathUserManagerRole(), null, CancellationToken.None);
         await graph.AddUserAsync("manager", ["usermanager"]);
         var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
         var created = await graph.AdministrationAs(graph.AdminUserId).CreateMcpKeyAsync(CancellationToken.None);

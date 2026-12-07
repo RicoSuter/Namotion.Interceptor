@@ -2,7 +2,6 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="HomeBlaze.Authentication.Blazor.Tests" />
-        <InternalsVisibleTo Include="HomeBlaze.Benchmark" />
     </ItemGroup>
 
     <ItemGroup>

@@ -204,8 +204,8 @@ public sealed class UserStore : IMcpClientAccess
 
     /// <summary>
     /// Sets the display name of the person with <paramref name="userId"/> as they change it themselves, see
-    /// <see cref="NameRules.GetDisplayNameError"/>; an empty one removes it. Refused for a user who is unknown, built in or
-    /// locked by an administrator. Their sessions keep going.
+    /// <see cref="NameRules.GetDisplayNameError"/>; an empty one removes it. Refused for a user who is unknown, built in,
+    /// locked by an administrator or who must change their password. Their sessions keep going.
     /// </summary>
     public Task<UserChangeResult> SetOwnDisplayNameAsync(string userId, string? displayName, CancellationToken cancellationToken)
     {

@@ -19,7 +19,7 @@ public class SubjectPathResolverSecretTests
 
         // Act
         var property = resolver.ResolveScopedDisplayableProperty("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var value = resolver.ResolveScopedValue("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue("/SecretKey", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(property);
@@ -35,7 +35,7 @@ public class SubjectPathResolverSecretTests
 
         // Act
         var property = resolver.ResolveScopedDisplayableProperty("/PublicConfig", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var value = resolver.ResolveScopedValue("PublicConfig", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue("PublicConfig", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("PublicConfig", property?.Name);
@@ -51,7 +51,7 @@ public class SubjectPathResolverSecretTests
 
         // Act
         var property = resolver.ResolveScopedDisplayableProperty("/RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var scopedValue = resolver.ResolveScopedValue("RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var scopedValue = resolver.ResolveScopedValue("RawSource", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(property);
@@ -67,7 +67,7 @@ public class SubjectPathResolverSecretTests
 
         // Act
         var plain = resolver.ResolveScopedDisplayableProperty("/PlainText", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var derived = resolver.ResolveScopedValue("/DerivedText", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var derived = resolver.ResolveScopedValue("/DerivedText", root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(plain);
@@ -84,7 +84,7 @@ public class SubjectPathResolverSecretTests
         var (resolver, root) = CreateResolver();
 
         // Act
-        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue(path, root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, value);

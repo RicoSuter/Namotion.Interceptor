@@ -96,7 +96,7 @@ public class AuthenticationEventsTests
         var roleStore = host.Services.GetRequiredService<RoleStore>();
 
         // Act
-        var result = await roleStore.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
+        var result = await roleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
 
         // Assert
         Assert.True(result.Succeeded, result.Error);

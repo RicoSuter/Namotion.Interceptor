@@ -17,7 +17,7 @@ namespace HomeBlaze.Automation;
 public static class AutomationTargets
 {
     /// <summary>
-    /// Gets the permissions of an automation with the roles now, a non-human principal; <see cref="PrincipalPermissions.Error"/>
+    /// Gets the permissions of an automation with the roles now, a non-human principal; <see cref="PrincipalPolicy.Error"/>
     /// says why the roles cannot be used, if so.
     /// </summary>
     /// <param name="automation">The automation whose authorization service compiles the policy.</param>
@@ -52,7 +52,7 @@ public static class AutomationTargets
     public static string? GetRolesError(PrincipalPermissions permissions, IEnumerable<AutomationRule?> rules)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        return permissions.Error is { } error && rules.Any(CallsOrWrites)
+        return permissions.Principal.Error is { } error && rules.Any(CallsOrWrites)
             ? $"The actions that call operations or write properties are refused: {DescribeRolesError(error)}"
             : null;
     }
@@ -68,7 +68,7 @@ public static class AutomationTargets
         string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite, bool checkRoles, bool checkEnabled = false)
     {
         // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
-        if (checkRoles && permissions.Error is null && !permissions.IsVisible(member.Parent))
+        if (checkRoles && permissions.Principal.Error is null && !permissions.IsVisible(member.Parent))
         {
             return DescribeMissing(path, isWrite);
         }
@@ -125,7 +125,7 @@ public static class AutomationTargets
 
     private static string? CheckTarget(Automation automation, PrincipalPermissions permissions, string ruleKey, string path, bool isWrite) =>
         AutomationPreview.ResolveTarget(automation, ruleKey, path) is { } member
-            ? GetRefusal(path, member, permissions, isWrite, checkRoles: permissions.Error is null)
+            ? GetRefusal(path, member, permissions, isWrite, checkRoles: permissions.Principal.Error is null)
             : null;
 
     // Why an automation never calls the method, whatever its roles allow, as the rest of a refusal after the path; or null.
@@ -165,12 +165,12 @@ public static class AutomationTargets
     // Asked only once the permissions refused the target; Explain is meant for reports and costs more than the answer.
     private static string GetDenial(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, PermissionAction action)
     {
-        if (permissions.Error is { } error)
+        if (permissions.Principal.Error is { } error)
         {
             return $"{path}: {DescribeRolesError(error)}";
         }
 
-        var decision = permissions.Policy.Explain(member, action);
+        var decision = permissions.Principal.Policy.Explain(member, action);
         var verb = action == PermissionAction.Write ? "writing" : "calling";
         if (decision.IsDeniedBySystem)
         {

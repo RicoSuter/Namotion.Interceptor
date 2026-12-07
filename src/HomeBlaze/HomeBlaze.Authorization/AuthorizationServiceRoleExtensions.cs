@@ -93,25 +93,6 @@ public static class AuthorizationServiceRoleExtensions
     }
 
     /// <summary>
-    /// Whether <paramref name="role"/> has a deny rule that names <see cref="AuthorizationActions.Administer"/>, whatever
-    /// it selects, which keeps a person holding it, directly or through includes, from being a full administrator.
-    /// </summary>
-    public static bool DeniesAdminister(AuthorizationRole role)
-    {
-        ArgumentNullException.ThrowIfNull(role);
-
-        foreach (var rule in role.Deny)
-        {
-            if (rule.Actions.Contains(AuthorizationActions.Administer))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Gets why the custom role named <paramref name="name"/> could not be used when <paramref name="customRoles"/> were the
     /// complete set of custom roles, or null: the role or a role it includes does not compile or does not exist. No other
     /// role matters, so that a broken role does not block changes of the others.

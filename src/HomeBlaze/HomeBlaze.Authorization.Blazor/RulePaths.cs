@@ -59,7 +59,7 @@ internal static class RulePaths
 
     /// <summary>
     /// Gets whether a pattern matches every member, as no paths do: <c>**</c>, optionally repeated and followed by one
-    /// <c>*</c>, such as <c>**/*</c>.
+    /// segment of stars only, such as <c>**/*</c> or <c>**/***</c>.
     /// </summary>
     public static bool MatchesEveryMember(string pattern, PathProviderBase pathProvider)
     {
@@ -73,7 +73,7 @@ internal static class RulePaths
             }
         }
 
-        return segments[last] == "**" || (last > 0 && segments[last] == "*");
+        return segments[last] == "**" || (last > 0 && segments[last].Length > 0 && segments[last].AsSpan().TrimStart('*').IsEmpty);
     }
 
     /// <summary>

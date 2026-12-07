@@ -101,19 +101,8 @@ internal static partial class MarkdownWriteRules
     private static readonly HashSet<string> DiagramLanguages = new(StringComparer.OrdinalIgnoreCase) { "mermaid", "nomnoml" };
 
     /// <summary>
-    /// Ensures that the new source of a page keeps its blocks and old subject(name) code blocks exactly as they are and in
-    /// the same order, which keeps the key of every block (see <see cref="MarkdownSubjectKeys"/>), and adds none of the
-    /// <see cref="MarkdownFile.ActiveContent"/> that the old source does not already contain. A new page passes an empty
-    /// old source.
-    /// </summary>
-    /// <exception cref="ArgumentException">The new source adds, changes, removes or moves a block, or adds such content.</exception>
-    public static void EnsureActiveContentUnchanged(string oldSource, string newSource, string parameterName)
-        => EnsureActiveContentUnchanged(MarkdownPageParser.Parse(oldSource), null, newSource, parameterName, layout: null);
-
-    /// <summary>
     /// Ensures that the source, read with <paramref name="pipeline"/>, holds no block and none of the
-    /// <see cref="MarkdownFile.ActiveContent"/>, as <see cref="EnsureActiveContentUnchanged(string, string, string)"/>
-    /// with an empty old source.
+    /// <see cref="MarkdownFile.ActiveContent"/>, and that it renders.
     /// </summary>
     /// <exception cref="ArgumentException">The source holds a block or such content.</exception>
     internal static void EnsureNoActiveContent(string source, MarkdownPipeline pipeline, string parameterName)

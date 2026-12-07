@@ -28,9 +28,6 @@ public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    /// <summary>Gets whether the viewer may run the operation of the subject.</summary>
-    protected bool CanRun(IInterceptorSubject subject, string methodName) => Permissions.CanInvoke(subject, methodName);
-
     /// <summary>
     /// Gets the icon of the button that starts and stops playback: what the button does next, or one that tells nothing
     /// when <paramref name="isPlaying"/> is null, as the roles hide it.

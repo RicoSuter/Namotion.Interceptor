@@ -490,10 +490,10 @@
     {
         if (_selectedItem != null)
         {
-            // Use shortest canonical path when a subject is selected
+            // Use the shortest canonical path that the viewer can see when a subject is selected
             if (_selectedItem.Subject != null)
             {
-                Value = PathResolver.GetPath(_selectedItem.Subject, PathStyle.Canonical) ?? _selectedItem.Path;
+                Value = PathResolver.GetVisiblePath(_selectedItem.Subject, PathStyle.Canonical, Permissions) ?? _selectedItem.Path;
             }
             else
             {

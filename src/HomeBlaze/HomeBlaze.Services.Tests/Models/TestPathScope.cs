@@ -29,3 +29,14 @@ public partial class TestPathScopeRoot
 
     public partial TestPathScope? Scope { get; set; }
 }
+
+/// <summary>A root that holds a scope, possibly twice, and a device beside it.</summary>
+[InterceptorSubject]
+public partial class TestPathScopeHost
+{
+    public partial TestPathScope? Scope { get; set; }
+
+    public partial TestPathScope? OtherScope { get; set; }
+
+    public partial TestContainer? Device { get; set; }
+}
