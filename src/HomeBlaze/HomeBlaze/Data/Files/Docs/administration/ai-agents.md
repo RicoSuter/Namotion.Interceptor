@@ -452,9 +452,9 @@ With `edit` on a page, the Markdown tools and `invoke_operation` may add, change
 
 - **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
-- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject.
+- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject that the roles let the agent read.
 - **Everything else stays**: every other block and its subject stay as they are and in the same order, and a change that would show an error box is refused.
-- **Review**: a `Widget` can show any existing subject, with its operation controls, under any title, so a page can present a device misleadingly. A refused `Widget` path tells whether a subject exists, as browsing does.
+- **Review**: a `Widget` can show any existing subject, with its operation controls, under any title, so a page can present a device misleadingly. A refused `Widget` path tells whether a subject exists, as browsing does: a subject the roles hide counts as missing.
 
 [AI Integration](../architecture/design/ai.md#page-write-rules) lists every rule.
 

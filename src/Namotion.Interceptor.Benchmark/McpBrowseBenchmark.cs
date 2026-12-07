@@ -17,7 +17,8 @@ namespace Namotion.Interceptor.Benchmark;
 
 /// <summary>
 /// The MCP browse and search tools over a graph of 2005 subjects: a car with 400 previous cars of four tires each,
-/// without an access policy and with one that allows everything, which measures the cost of the access checks.
+/// with the default read-only policy, whose read checks the tools skip, and with an application policy that allows
+/// everything, which they evaluate. The difference is the cost of the access checks.
 /// </summary>
 [MemoryDiagnoser]
 public class McpBrowseBenchmark
@@ -74,7 +75,6 @@ public class McpBrowseBenchmark
         AccessPolicy = accessPolicy
     };
 
-    // Unlike the policies of the package, the tools cannot tell that it allows every read, so they evaluate it.
     private sealed class AllowAllAccessPolicy : IMcpAccessPolicy
     {
         public static AllowAllAccessPolicy Instance { get; } = new();

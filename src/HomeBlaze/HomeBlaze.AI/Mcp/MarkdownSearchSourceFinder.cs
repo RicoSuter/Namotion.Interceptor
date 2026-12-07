@@ -101,8 +101,8 @@ internal sealed class MarkdownSearchSourceFinder
         var readable = path == _configuration.PathPrefix ? root : _configuration.TryGetReadableSubject(root, path);
         return ReferenceEquals(readable, page) &&
             page.TryGetProperty(nameof(MarkdownFile.ReadRawContent)) is { } method &&
-            _configuration.IsAllowed(method, McpAccessActions.Read) &&
-            _configuration.IsAllowed(method, AuthorizationActions.Execute.Name);
+            _configuration.AccessPolicy.IsAllowed(method, McpAccessActions.Read) &&
+            _configuration.AccessPolicy.IsAllowed(method, AuthorizationActions.Execute.Name);
     }
 
     // Sort is not stable, so a page comes before the notes of its own subject by a rule of its own.

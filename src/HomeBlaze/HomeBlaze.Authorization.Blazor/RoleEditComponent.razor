@@ -377,7 +377,7 @@
         return _checks;
     }
 
-    // A selected name that is not one of the role names, which lists only the roles that can be used.
+    // A selected name that is not one of the role names. These list a custom role that does not compile, so the error above the tabs reports that case.
     private bool HasUnusableInclude()
     {
         var roleNames = AuthorizationService.GetRoleNames();

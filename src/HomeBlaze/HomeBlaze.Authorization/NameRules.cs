@@ -6,8 +6,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// The rule for user names and role names, built-in and custom: lowercase ASCII letters <c>a-z</c>, digits <c>0-9</c>,
-/// <c>.</c>, <c>-</c> and <c>_</c>, starting with a letter or a digit, 1 to <see cref="MaximumLength"/> characters. Names
-/// are compared ordinally. Also the rule for the display names of users, which people read but nothing compares.
+/// <c>.</c>, <c>-</c> and <c>_</c>, starting with a letter or a digit, 1 to 64 characters. Names are compared ordinally.
+/// Also the rule for the display names of users, which people read but nothing compares.
 /// </summary>
 public static class NameRules
 {
@@ -17,12 +17,10 @@ public static class NameRules
     /// <summary>The name of the built-in user of the external MCP endpoint.</summary>
     public const string McpUserName = "mcp";
 
-    /// <summary>The maximum length of a name.</summary>
-    public const int MaximumLength = 64;
+    private const int MaximumLength = 64;
 
-    /// <summary>The rule, as a person reads it.</summary>
-    public static string RuleDescription { get; } =
-        $"Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most {MaximumLength} characters.";
+    private const string RuleDescription =
+        "Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.";
 
     /// <summary>The maximum length of a display name, in UTF-16 code units.</summary>
     public const int MaximumDisplayNameLength = 100;

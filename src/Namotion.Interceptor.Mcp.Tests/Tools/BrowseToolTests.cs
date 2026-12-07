@@ -186,35 +186,6 @@ public class BrowseToolTests
     }
 
     [Fact]
-    public async Task WhenNoPolicyIsSet_ThenIsWritableIsOmitted()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        var room = new TestRoom(context) { Name = "Living Room", Temperature = 21.5m };
-
-        var config = new McpServerConfiguration
-        {
-            PathProvider = DefaultPathProvider.Instance
-        };
-        var factory = new McpToolFactory(room, config);
-        var browseTool = factory.CreateTools().First(t => t.Name == "browse");
-
-        // Act
-        var input = JsonSerializer.SerializeToElement(new { format = "json", depth = 0, includeProperties = true });
-        var result = await browseTool.Handler(input, CancellationToken.None);
-        var json = JsonSerializer.SerializeToElement(result);
-
-        // Assert
-        var properties = json.GetProperty("result").GetProperty("properties");
-        var temperature = properties.GetProperty("Temperature");
-        Assert.Equal("number", temperature.GetProperty("type").GetString());
-        Assert.False(temperature.TryGetProperty("isWritable", out _));
-    }
-
-    [Fact]
     public async Task WhenMaxSubjectsParameter_ThenLimitsResponseCount()
     {
         // Arrange

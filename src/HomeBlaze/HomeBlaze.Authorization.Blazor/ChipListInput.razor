@@ -9,7 +9,7 @@
             @if (Suggestions is null)
             {
                 <MudTextField T="string" @ref="_textField" Label="@Label" Value="@_text" ValueChanged="@OnTextChangedAsync" OnBlur="@CommitTextAsync"
-                              OnKeyDown="@OnTextKeyDownAsync" OnKeyUp="@OnTextKeyUpAsync" Immediate="true" Placeholder="@Placeholder"
+                              OnKeyDown="@RemoveLastOnBackspaceAsync" OnKeyUp="@OnTextKeyUpAsync" Immediate="true" Placeholder="@Placeholder"
                               HelperText="@HelperText" Error="@(_error is not null)" ErrorText="@_error" />
             }
             else
@@ -154,9 +154,11 @@
     /// <summary>
     /// Adds the text in the field, unless it is blank or invalid, as Enter would.
     /// </summary>
-    internal async Task CommitTextAsync()
+    internal Task CommitTextAsync() => AddAndClearAsync(_text);
+
+    private async Task AddAndClearAsync(string? text)
     {
-        if (!string.IsNullOrWhiteSpace(_text) && await AddAsync(_text) && _autocomplete is not null)
+        if (await AddAsync(text) && _autocomplete is not null)
         {
             // The field keeps the text of what it added, which would look like a value not added yet.
             await _autocomplete.ClearAsync();
@@ -183,8 +185,6 @@
             await HasInvalidTextChanged.InvokeAsync(_reportedInvalidText);
         }
     }
-
-    private Task OnTextKeyDownAsync(KeyboardEventArgs args) => RemoveLastOnBackspaceAsync(args);
 
     private Task OnTextKeyUpAsync(KeyboardEventArgs args)
     {
@@ -293,12 +293,7 @@
 
         var text = _enterText ?? suggestion;
         _enterText = null;
-
-        // The field keeps the text of what it added, which would look like a value not added yet.
-        if (await AddAsync(text) && _autocomplete is not null)
-        {
-            await _autocomplete.ClearAsync();
-        }
+        await AddAndClearAsync(text);
     }
 
     // A click on a suggestion takes the focus from the field while the suggestions are open, and picks it after; the

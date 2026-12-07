@@ -48,8 +48,7 @@ internal static class PathPatternChecks
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
     public static string? GetWarning(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
-        return TryCheck(root, (role, root, pathProvider), static state =>
-            JoinWarnings(state.role, pattern => pattern.Contains('*') ? null : GetEntryWarning(pattern, state.root, state.pathProvider)));
+        return TryCheck(root, (role, root, pathProvider), static state => JoinWarnings(state.role, state.root, state.pathProvider));
     }
 
     /// <summary>
@@ -102,15 +101,17 @@ internal static class PathPatternChecks
         }
     }
 
-    // Joins the warnings getWarning gives the path patterns of role, each once, allow rules first; null without any.
-    private static string? JoinWarnings(AuthorizationRole role, Func<string, string?> getWarning)
+    // Joins the entry warnings of the path patterns of role without a wildcard, each once, allow rules first; null without any.
+    private static string? JoinWarnings(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
         List<string>? warnings = null;
         foreach (var rule in role.Allow.Concat(role.Deny))
         {
             foreach (var pattern in rule.Paths)
             {
-                if (getWarning(pattern) is { } warning && warnings?.Contains(warning) != true)
+                if (!pattern.Contains('*') &&
+                    GetEntryWarning(pattern, root, pathProvider) is { } warning &&
+                    warnings?.Contains(warning) != true)
                 {
                     (warnings ??= []).Add(warning);
                 }
