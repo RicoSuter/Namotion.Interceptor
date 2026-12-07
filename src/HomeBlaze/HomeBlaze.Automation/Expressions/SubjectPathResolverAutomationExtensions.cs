@@ -138,12 +138,7 @@ internal static class SubjectPathResolverAutomationExtensions
         }
 
         var parts = Parts.GetValue(path, CreateParts);
-        if (!parts.SubjectPath.StartsWith(SubjectPathResolver.Separator))
-        {
-            AddRuleParents(rule, recorder);
-        }
-
-        var owner = ResolveSubjectFrom(resolver, parts.SubjectPath, rule, permissions, recorder);
+        var owner = ResolveSubjectCore(resolver, parts.SubjectPath, rule, permissions, recorder);
         return owner is null ? null : FindProperty(owner, parts.Name, recorder);
     }
 
@@ -166,14 +161,18 @@ internal static class SubjectPathResolverAutomationExtensions
     }
 
     /// <summary>Resolves a subject; a path that leads nowhere or is malformed gives null.</summary>
-    public static IInterceptorSubject? ResolveSubject(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null)
+    public static IInterceptorSubject? ResolveSubject(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null) =>
+        ResolveSubjectCore(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
+
+    private static IInterceptorSubject? ResolveSubjectCore(
+        SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder)
     {
         if (!path.StartsWith(SubjectPathResolver.Separator))
         {
             AddRuleParents(rule, recorder);
         }
 
-        return ResolveSubjectFrom(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
+        return ResolveSubjectFrom(resolver, path, rule, permissions, recorder);
     }
 
     private static IInterceptorSubject? ResolveSubjectFrom(

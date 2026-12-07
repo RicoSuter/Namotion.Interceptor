@@ -1,14 +1,18 @@
+using System.Reflection;
 using Bunit;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
+using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Automation.Blazor.Tests;
 
@@ -30,7 +34,12 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
         SetRunProperty(_rule, nameof(AutomationRule.LastRunOutcome), AutomationRunOutcome.Succeeded);
         SetRunProperty(_rule, nameof(AutomationRule.LastRunMessage), "Ran /Blinds/Close()");
         _automation = TestAutomations.Create(created => created.Rules = new Dictionary<string, AutomationRule> { ["retract"] = _rule });
-        ((IInterceptorSubject)_automation).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        // The attribute initializer marks the configuration members, which decide who may open the editor.
+        ((IInterceptorSubject)_automation).Context.AddFallbackContext(InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer(), handler => handler is PropertyAttributeInitializer));
     }
 
     // The run properties are set by the runtime only, so a test sets them through the property metadata of the subject.
@@ -80,5 +89,61 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
         // Assert
         rendered.WaitForAssertion(
             () => Assert.Empty(rendered.FindAll("[data-testid='automation-tab-runs-count']")), TestTimeouts.Default);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheViewerOpensTheEditorOrARule_ThenItOpensOnlyWhenTheyMayAdministerTheConfiguration(bool mayAdminister)
+    {
+        // Arrange
+        var dialogs = DispatchProxy.Create<IDialogService, RecordingDialogService>();
+        Services.AddSingleton(dialogs);
+        if (!mayAdminister)
+        {
+            Permissions.CannotAdminister.Add(_automation.TryGetRegisteredSubject()!.TryGetProperty(nameof(Automation.Rules))!);
+        }
+
+        var rendered = Render<AutomationPage>(parameters => parameters.Add(page => page.Subject, _automation));
+
+        // Act
+        if (mayAdminister)
+        {
+            rendered.Find("[data-testid='automation-edit']").Click();
+        }
+
+        rendered.Find("[data-testid='automation-rule-row']").Click();
+
+        // Assert
+        Assert.Equal(!mayAdminister, rendered.Find("[data-testid='automation-edit']").HasAttribute("disabled"));
+        Assert.Equal(!mayAdminister, rendered.Find("[data-testid='automation-edit-icon']").HasAttribute("disabled"));
+        Assert.Equal(mayAdminister ? 2 : 0, ((RecordingDialogService)(object)dialogs).ShowCount);
+    }
+
+    // Counts the dialogs that are shown, without rendering any.
+    public class RecordingDialogService : DispatchProxy
+    {
+        public int ShowCount { get; private set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            var returnType = targetMethod!.ReturnType;
+            if (targetMethod.Name.StartsWith("Show", StringComparison.Ordinal))
+            {
+                ShowCount++;
+            }
+
+            if (returnType == typeof(Task))
+            {
+                return Task.CompletedTask;
+            }
+
+            if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
+            {
+                return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(returnType.GetGenericArguments()[0]).Invoke(null, [null]);
+            }
+
+            return returnType.IsValueType && returnType != typeof(void) ? Activator.CreateInstance(returnType) : null;
+        }
     }
 }
