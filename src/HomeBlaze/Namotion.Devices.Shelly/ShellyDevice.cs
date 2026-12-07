@@ -822,6 +822,7 @@ public partial class ShellyDevice : BackgroundService,
     /// runs at the next apply or reconnect. A script is synchronized once per connection, and a failed one is retried
     /// after <see cref="RetryInterval"/> without the others. A transport failure, also one of the authentication, ends
     /// the round for all of them. Never throws except on cancellation, so a failing synchronization does not disconnect.
+    /// Sends nothing when <paramref name="authentication"/> no longer matches the host address and password.
     /// </summary>
     /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
     /// <param name="authentication">The authentication of the connection, which sends every script request and provides the firmware version.</param>
@@ -829,6 +830,11 @@ public partial class ShellyDevice : BackgroundService,
     internal async Task SynchronizeScriptsAsync(
         HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
+        // A host or password applied while the poll ran must not get one more round with the old one. The rounds stay
+        // due for the reconnect that the change causes.
+        if (!authentication.Matches(HostAddress, Password))
+            return;
+
         var installs = new List<(ManagedScript ManagedScript, ShellyScript Subject)>();
         var removals = new List<ManagedScript>();
         lock (_updateLock)

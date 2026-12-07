@@ -55,6 +55,14 @@ public class ShellyDeviceScriptTests
     private static FakeShellyServer CreateServer(FakeShellyScriptDevice fake, string? password) =>
         new() { Password = password, RpcHandler = fake.Handle };
 
+    // The device only synchronizes with an authentication that matches its host address and password.
+    private static ShellyAuthentication CreateAuthentication(ShellyDevice device, FakeShellyServer server, string? password, TimeProvider? timeProvider = null)
+    {
+        device.HostAddress = server.HostAddress;
+        device.Password = password;
+        return new ShellyAuthentication(server.HostAddress, password, timeProvider ?? TimeProvider.System);
+    }
+
     private static int ReadCount(FakeShellyRequest request) =>
         int.Parse(Regex.Match(request.Authorization!, "nc=([0-9a-f]{8})").Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
@@ -124,7 +132,7 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice();
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, "secret");
-        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System);
+        var authentication = CreateAuthentication(device, server, "secret");
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -153,7 +161,7 @@ public class ShellyDeviceScriptTests
         var fake = new FakeShellyScriptDevice();
         fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
         await using var server = CreateServer(fake, "secret");
-        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System);
+        var authentication = CreateAuthentication(device, server, "secret");
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -172,7 +180,7 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice();
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, "correct");
-        var authentication = new ShellyAuthentication(server.HostAddress, "wrong", new FakeTimeProvider());
+        var authentication = CreateAuthentication(device, server, "wrong", new FakeTimeProvider());
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -197,7 +205,7 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice();
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, "secret");
-        var authentication = new ShellyAuthentication(server.HostAddress, null, TimeProvider.System);
+        var authentication = CreateAuthentication(device, server, null);
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -217,7 +225,7 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice();
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, null);
-        var authentication = new ShellyAuthentication(server.HostAddress, null, TimeProvider.System);
+        var authentication = CreateAuthentication(device, server, null);
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -887,7 +895,8 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, "secret");
-        var authentication = new ShellyAuthentication(server.HostAddress, "secret", TimeProvider.System) { FirmwareVersion = new Version(1, 7, 0) };
+        var authentication = CreateAuthentication(device, server, "secret");
+        authentication.FirmwareVersion = new Version(1, 7, 0);
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -913,7 +922,8 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true, logger: logger);
         var fake = new FakeShellyScriptDevice();
         await using var server = CreateServer(fake, "correct");
-        var authentication = new ShellyAuthentication(server.HostAddress, "wrong", new FakeTimeProvider()) { FirmwareVersion = new Version(1, 7, 0) };
+        var authentication = CreateAuthentication(device, server, "wrong", new FakeTimeProvider());
+        authentication.FirmwareVersion = new Version(1, 7, 0);
 
         // Act
         await SynchronizeAsync(device, authentication);
@@ -927,6 +937,77 @@ public class ShellyDeviceScriptTests
         Assert.Equal(1, server.FailedAuthentications);
         Assert.Empty(fake.Calls);
         Assert.Equal(new[] { LogLevel.Warning, LogLevel.Warning }, logger.Levels);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasNoPassword_ThenOnlyScriptReadsGoThroughTheOpenClient()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode + "// outdated\n");
+        using var openHandler = new RecordingHandler(fake);
+        using var commandHandler = new RecordingHandler(fake);
+        using var openClient = new HttpClient(openHandler, disposeHandler: false);
+        using var commandClient = new HttpClient(commandHandler, disposeHandler: false);
+        var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, commandClient);
+
+        // Act
+        await device.SynchronizeScriptsAsync(openClient, authentication, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(["Script.GetCode", "Script.List"], openHandler.Methods.Distinct().Order());
+        Assert.Contains("Script.PutCode", commandHandler.Methods);
+        Assert.Equal(fake.WriteCalls, commandHandler.Methods);
+        Assert.Equal(fake.Calls.Count, openHandler.Methods.Count + commandHandler.Methods.Count);
+    }
+
+    [Fact]
+    public async Task WhenPasswordChangedSinceTheConnectionStarted_ThenSyncSendsNothingAndStaysDue()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        device.Password = "changed";
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Empty(fake.Calls);
+        Assert.Equal(ShellyScriptState.Pending, device.PhaseNettedEnergyScript!.State);
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenPasswordChangedOnAPasswordDevice_ThenNoRequestUsesTheOldPassword()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "secret");
+        var authentication = CreateAuthentication(device, server, "secret");
+        device.Password = "new secret";
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Empty(server.Requests);
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    private sealed class RecordingHandler(FakeShellyScriptDevice fake) : DelegatingHandler(fake)
+    {
+        public List<string> Methods { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            Methods.Add(body.RootElement.GetProperty("method").GetString()!);
+            return await base.SendAsync(request, cancellationToken);
+        }
     }
 
     private sealed class TestHttpClientFactory : IHttpClientFactory
