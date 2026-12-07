@@ -132,7 +132,7 @@
     private Dictionary<string, ShellyDiscoveredBluDevice> _heardDevices = new(StringComparer.Ordinal);
 
     private static readonly RenderFragment NothingHeardTemplate =
-        @<MudText Typo="Typo.body2" Class="px-4 py-1">No button heard in the last 10 minutes. Press it and open the list again.</MudText>;
+        @<MudText Typo="Typo.body2" Class="px-4 py-1">No new button heard in the last 10 minutes. Press it and open the list again.</MudText>;
 
     // Keeps the browser from autofilling a stored password.
     private readonly Dictionary<string, object?> _secretAttributes = new() { ["autocomplete"] = "new-password" };
