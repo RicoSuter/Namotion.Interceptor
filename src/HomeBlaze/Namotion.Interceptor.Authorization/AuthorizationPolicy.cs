@@ -13,6 +13,8 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class AuthorizationPolicy
 {
+    private static readonly VisibilityDecision Hidden = new(isVisible: false, hasReadableMember: false, deniedProperty: null);
+
     private readonly CompiledRule[] _allow;
     private readonly CompiledRule[] _deny;
     private readonly FrozenDictionary<string, ulong> _actionBits;
@@ -119,7 +121,7 @@ public sealed class AuthorizationPolicy
         // registered by another graph's registry), no walk could be validated, so the subject is hidden.
         if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
-            return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
+            return Hidden;
         }
 
         var state = EvaluationState.Rent();
@@ -130,14 +132,14 @@ public sealed class AuthorizationPolicy
             while (read.TryBegin())
             {
                 state.Clear();
-                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
+                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : Hidden;
                 if (read.TryEnd())
                 {
                     return decision;
                 }
             }
 
-            return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
+            return Hidden;
         }
         finally
         {
@@ -149,7 +151,7 @@ public sealed class AuthorizationPolicy
     {
         if (!HasReadableMember(subject, state, graph, out var subjectPaths))
         {
-            return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
+            return Hidden;
         }
 
         RegisteredSubjectProperty? deniedProperty = null;
