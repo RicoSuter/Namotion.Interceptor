@@ -265,6 +265,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -284,6 +285,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -304,6 +306,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,
@@ -323,6 +326,7 @@ public class RegisteredSubject
     /// <param name="setValue">The set method.</param>
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,
@@ -330,14 +334,23 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        Subject.AddProperties(new SubjectPropertyMetadata(
-            name,
-            type,
-            attributes,
-            getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
-            setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
-            isIntercepted: true,
-            isDynamic: true));
+        // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
+        lock (Subject.SyncRoot)
+        {
+            if (Subject.Properties.ContainsKey(name))
+            {
+                throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+            }
+
+            Subject.AddProperties(new SubjectPropertyMetadata(
+                name,
+                type,
+                attributes,
+                getValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue) : null,
+                setValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue) : null,
+                isIntercepted: true,
+                isDynamic: true));
+        }
 
         var hasFailed = true;
         try
