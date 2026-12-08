@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using HomeBlaze.History.Abstractions;
 
@@ -270,9 +271,9 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
 
     private JsonElement SerializeJson(object value, out int textLength)
     {
-        // A JsonElement is a value the recorder already encoded (Clone keeps it valid if the caller's document is
-        // disposed, and costs nothing for a standalone element); enum -> name; string -> native JSON. Any value
-        // larger than the cap records the oversize placeholder instead.
+        // A JsonElement is a value the recorder already encoded; Clone keeps the value valid if the caller disposes
+        // its document; a no-op for a standalone element. enum -> name; string -> native JSON. Any value larger
+        // than the cap records the oversize placeholder instead.
         var element = value switch
         {
             JsonElement encoded => encoded.Clone(),
@@ -280,7 +281,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
             _ => JsonSerializer.SerializeToElement(value)
         };
 
-        var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
+        var size = Encoding.UTF8.GetCharCount(JsonMarshal.GetRawUtf8Value(element)); // UTF-16 length is a safe upper-bound proxy for the cap
         if (size > _maxJsonSize)
         {
             Interlocked.Increment(ref _oversizeCount);

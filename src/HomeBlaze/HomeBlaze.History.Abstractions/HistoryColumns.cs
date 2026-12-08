@@ -17,7 +17,7 @@ public enum ValueColumn
     /// <summary>double, float, and decimal (decimal also archives its exact text in the persistent store).</summary>
     Double = 1,
 
-    /// <summary>string, enum, and (v1.1) path references.</summary>
+    /// <summary>string, enum, a value already encoded as JSON, and (v1.1) path references.</summary>
     Json = 2
 }
 
@@ -35,7 +35,7 @@ public static class HistoryColumns
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         if (type == typeof(double) || type == typeof(float) || type == typeof(decimal)) return ValueColumn.Double;
         if (IsBigIntCompatible(type)) return ValueColumn.Long;
-        return ValueColumn.Json; // string, enum, (v1.1) path references
+        return ValueColumn.Json; // string, enum, encoded JSON, (v1.1) path references
     }
 
     /// <summary>

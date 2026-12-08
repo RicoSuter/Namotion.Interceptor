@@ -54,6 +54,44 @@ public class JsonValueParityTests
 
     [Theory]
     [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenJsonObjectIsBucketedWithFirst_ThenBucketHoldsFirstObjectAcrossStores(ParityStoreFactory factory)
+    {
+        // Arrange
+        using var store = factory.Create();
+        store.Record("/a/Location", Base.AddSeconds(1), Coordinate(47.5, 8.25), typeof(JsonElement));
+        store.Record("/a/Location", Base.AddSeconds(3), Coordinate(47.75, 8.5), typeof(JsonElement));
+        await store.FlushAsync();
+
+        // Act
+        var series = store.Query(new HistoryQuery(
+            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), HistoryAggregations.First, MaxPoints: 1000));
+
+        // Assert
+        var point = Assert.Single(series.Points);
+        Assert.Equal("""{"latitude":47.5,"longitude":8.25}""", point.Json!.Value.GetRawText());
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenJsonObjectIsBucketedWithCount_ThenBucketHoldsCountAcrossStores(ParityStoreFactory factory)
+    {
+        // Arrange
+        using var store = factory.Create();
+        store.Record("/a/Location", Base.AddSeconds(1), Coordinate(47.5, 8.25), typeof(JsonElement));
+        store.Record("/a/Location", Base.AddSeconds(3), Coordinate(47.75, 8.5), typeof(JsonElement));
+        await store.FlushAsync();
+
+        // Act
+        var series = store.Query(new HistoryQuery(
+            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), HistoryAggregations.Count, MaxPoints: 1000));
+
+        // Assert
+        var point = Assert.Single(series.Points);
+        Assert.Equal(2d, point.Number);
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
     public async Task WhenNumericAggregationOnJsonObject_ThenThrowsAcrossStores(ParityStoreFactory factory)
     {
         // Arrange

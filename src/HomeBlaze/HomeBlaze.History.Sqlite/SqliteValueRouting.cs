@@ -25,7 +25,7 @@ internal readonly record struct RawRow(long Ticks, long? Long, double? Double, s
 internal readonly record struct RoutedRow(Row Row, bool IsOversized);
 
 /// <summary>
-/// The placeholder stored in place of an oversize string value: a small JSON object recording that the
+/// The placeholder stored in place of an oversize JSON value: a small JSON object recording that the
 /// original was dropped for being too large, with its measured size.
 /// </summary>
 internal readonly record struct OversizePlaceholder(
