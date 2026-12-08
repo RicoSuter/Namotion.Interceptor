@@ -270,27 +270,26 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
 
     private JsonElement SerializeJson(object value, out int textLength)
     {
-        // enum -> name; string -> native JSON; oversize string -> placeholder.
-        JsonElement element = value is Enum
-            ? JsonSerializer.SerializeToElement(value.ToString())
-            : JsonSerializer.SerializeToElement(value);
-
-        if (element.ValueKind == JsonValueKind.String)
+        // A JsonElement is a value the recorder already encoded (Clone keeps it valid if the caller's document is
+        // disposed, and costs nothing for a standalone element); enum -> name; string -> native JSON. Any value
+        // larger than the cap records the oversize placeholder instead.
+        var element = value switch
         {
-            var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
-            if (size > _maxJsonSize)
-            {
-                Interlocked.Increment(ref _oversizeCount);
-                var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
-                textLength = placeholder.GetRawText().Length;
-                return placeholder;
-            }
+            JsonElement encoded => encoded.Clone(),
+            Enum => JsonSerializer.SerializeToElement(value.ToString()),
+            _ => JsonSerializer.SerializeToElement(value)
+        };
 
-            textLength = size;
-            return element;
+        var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
+        if (size > _maxJsonSize)
+        {
+            Interlocked.Increment(ref _oversizeCount);
+            var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
+            textLength = placeholder.GetRawText().Length;
+            return placeholder;
         }
 
-        textLength = element.GetRawText().Length;
+        textLength = size;
         return element;
     }
 

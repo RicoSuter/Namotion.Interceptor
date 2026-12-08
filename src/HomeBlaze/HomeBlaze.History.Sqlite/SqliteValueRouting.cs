@@ -18,7 +18,7 @@ internal readonly record struct Row(long? Long, double? Double, string? Json);
 internal readonly record struct RawRow(long Ticks, long? Long, double? Double, string? Json);
 
 /// <summary>
-/// The result of routing a value into a <see cref="Row"/>: the row plus whether a string value was
+/// The result of routing a value into a <see cref="Row"/>: the row plus whether a JSON value was
 /// replaced by the oversize placeholder. The engine owns the oversize counter and increments it when
 /// <see cref="IsOversized"/> is true (the routing helper is pure and never mutates engine state).
 /// </summary>
@@ -96,25 +96,25 @@ internal static class SqliteValueRouting
         }
     }
 
-    // Serializes a value to its JSON text. Returns the placeholder text (and oversized = true) when a
-    // string value exceeds the cap; otherwise the verbatim JSON (and oversized = false).
+    // Serializes a value to its JSON text. Returns the placeholder text (and oversized = true) when the value
+    // exceeds the cap; otherwise the verbatim JSON (and oversized = false).
     public static (string Json, bool IsOversized) SerializeJson(object value, int maxJsonSize)
     {
-        // enum -> name; string -> native JSON; oversize string -> placeholder.
-        JsonElement element = value is Enum
-            ? JsonSerializer.SerializeToElement(value.ToString())
-            : JsonSerializer.SerializeToElement(value);
-
-        if (element.ValueKind == JsonValueKind.String)
+        // A JsonElement is a value the recorder already encoded; enum -> name; string -> native JSON.
+        var json = value switch
         {
-            var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
-            if (size > maxJsonSize)
-            {
-                return (JsonSerializer.Serialize(new OversizePlaceholder(true, size)), true);
-            }
+            JsonElement encoded => encoded.GetRawText(),
+            Enum => JsonSerializer.Serialize(value.ToString()),
+            _ => JsonSerializer.Serialize(value)
+        };
+
+        var size = json.Length; // UTF-16 length is a safe upper-bound proxy for the cap
+        if (size > maxJsonSize)
+        {
+            return (JsonSerializer.Serialize(new OversizePlaceholder(true, size)), true);
         }
 
-        return (element.GetRawText(), false);
+        return (json, false);
     }
 
     // Maps a stored row to the wire HistoryPoint, mirroring InMemoryHistoryStore.ToPoint:
