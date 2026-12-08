@@ -195,7 +195,7 @@ Supported values route through one shared column decision:
 | `string`, enum | `value_json` |
 | a `[Historizable]` type, such as `GeoCoordinate` | `value_json`, as a JSON object |
 
-The recorder serializes the value of a `[Historizable]` type with camelCase member names and without null members, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. History never deserializes a stored value into its type: a renamed member changes the shape of new rows only, and every stored row stays readable. NaN and infinities are stored as the strings "NaN" and "Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
+The recorder serializes the value of a `[Historizable]` type with camelCase member names and without null members, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. History never deserializes a stored value into its type: a renamed member changes the shape of new rows only, and every stored row stays readable. NaN and infinities are stored as the strings "NaN", "Infinity" and "-Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path and store, since each store has its own recorder. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
 
 `ulong` values above `long.MaxValue` spill into `value_json` and are folded back into numeric reads. SQLite also archives exact decimal JSON text while exposing decimals as `double` for charting and aggregation.
 
@@ -410,6 +410,7 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 
 - `[Historizable]` values are serialized with reflection-based System.Text.Json, which Native AOT does not support yet (#516).
 - Changing a property's declared type changes its storage column. Older samples under another type may not be visible.
+- Turning off `IsHistorized`, or removing `[State]`, for a property that has history keeps its stored samples, and a query of that path carries the last recorded value forward through later covered ranges as if it were still current.
 - Service cancellation or a hard crash can lose changes still in the coalescing queue. A hard crash can also lose samples accepted by the engine since the last durable flush. These losses cannot retroactively mark their exact tail as a coverage gap.
 - The in-memory store loses all data on restart.
 - Move detection cannot discover moves that occurred while HomeBlaze was stopped.

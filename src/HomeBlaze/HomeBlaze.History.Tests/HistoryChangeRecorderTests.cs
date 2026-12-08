@@ -148,8 +148,26 @@ public class HistoryChangeRecorderTests
 
         // Assert
         var element = Assert.IsType<JsonElement>(Assert.Single(engine.Samples).Value);
-        Assert.Equal("NaN", element.GetProperty("latitude").GetString());
         Assert.Equal("""{"latitude":"NaN","longitude":8.25}""", element.GetRawText());
+    }
+
+    [Fact]
+    public async Task WhenValueHasPublicFields_ThenFieldsAreRecorded()
+    {
+        // Arrange
+        var (subject, resolver) = CreateGraph();
+        var engine = new CapturingEngine();
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
+
+        // Act
+        await recorder.RecordBatch(new[]
+        {
+            Change<FieldValue?>(subject, nameof(RecorderTestSubject.Reading), new FieldValue(1.5))
+        });
+
+        // Assert
+        var element = Assert.IsType<JsonElement>(Assert.Single(engine.Samples).Value);
+        Assert.Equal("""{"x":1.5}""", element.GetRawText());
     }
 
     [Fact]
@@ -248,6 +266,20 @@ public partial class RecorderTestSubject
 
     [State(IsHistorized = false)]
     public partial double Noise { get; set; }
+
+    [State]
+    public partial FieldValue? Reading { get; set; }
+}
+
+[Historizable]
+public readonly struct FieldValue
+{
+    public FieldValue(double x)
+    {
+        X = x;
+    }
+
+    public readonly double X;
 }
 
 /// <summary>Historizable, but System.Text.Json refuses to serialize a <see cref="System.Type"/> member.</summary>
