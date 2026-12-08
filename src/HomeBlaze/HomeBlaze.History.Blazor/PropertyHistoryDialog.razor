@@ -272,9 +272,10 @@
             else
             {
                 _chartData = null;
-                _tableRows = series.Points
-                    .Where(point => point.Json is not null)
-                    .Select(point => (point.Timestamp, point.Json!.Value.ToString()))
+                // Newest first. A raw null is a recorded null; a bucketed one only means no data in that bucket.
+                _tableRows = Enumerable.Reverse(series.Points)
+                    .Where(point => isRaw || point.Json is not null || point.Number is not null)
+                    .Select(point => (point.Timestamp, PropertyHistoryChartModel.FormatTableValue(point)))
                     .ToList();
             }
         }

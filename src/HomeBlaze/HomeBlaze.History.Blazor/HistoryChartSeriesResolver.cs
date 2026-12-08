@@ -20,7 +20,10 @@ internal enum HistoryChartSeriesKind
     Line,
 
     /// <summary>A state, drawn as a band.</summary>
-    Band
+    Band,
+
+    /// <summary>A recorded value that is neither a number nor a state, which a chart cannot draw.</summary>
+    NotChartable
 }
 
 /// <summary>
@@ -49,6 +52,7 @@ internal sealed record HistoryChartSeriesInfo(
     /// <summary>Gets what the legend says about a series that has no history to show, or null.</summary>
     public string? Note =>
         Kind == HistoryChartSeriesKind.Missing ? "not found" :
+        Kind == HistoryChartSeriesKind.NotChartable ? "not chartable" :
         HasHistory ? null : "no history recorded";
 }
 
@@ -92,11 +96,14 @@ internal static partial class HistoryChartSeriesResolver
             var (path, label, color, aggregation, negate) = configurations[index];
             var property = ResolveProperty(resolver, series[index], path);
             var metadata = property?.GetStateMetadata();
+            var hasHistory = property?.HasHistory() ?? false;
             var kind = property is null
                 ? HistoryChartSeriesKind.Missing
-                : PropertyHistoryChartModel.IsDiscrete(property.Type, metadata?.IsDiscrete ?? false)
-                    ? HistoryChartSeriesKind.Band
-                    : HistoryChartSeriesKind.Line;
+                : hasHistory && !HistoryColumns.IsRecordable(property.Type)
+                    ? HistoryChartSeriesKind.NotChartable
+                    : PropertyHistoryChartModel.IsDiscrete(property.Type, metadata?.IsDiscrete ?? false)
+                        ? HistoryChartSeriesKind.Band
+                        : HistoryChartSeriesKind.Line;
 
             result[index] = new HistoryChartSeriesInfo(
                 GetLabel(label, metadata, property, path),
@@ -104,7 +111,7 @@ internal static partial class HistoryChartSeriesResolver
                 property,
                 kind,
                 metadata?.Unit ?? StateUnit.Default,
-                property?.HasHistory() ?? false,
+                kind != HistoryChartSeriesKind.NotChartable && hasHistory,
                 metadata?.IsCumulative ?? false,
                 string.IsNullOrEmpty(aggregation) ? chartAggregation : aggregation,
                 negate);

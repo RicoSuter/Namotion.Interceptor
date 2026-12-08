@@ -487,6 +487,26 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
+    /// Formats a point of the dialog's table: a recorded null as "no value", a JSON string as its text, an object as
+    /// its top-level members as <c>name value</c> pairs joined by commas with nested values as compact JSON, and any
+    /// other value as its JSON text.
+    /// </summary>
+    internal static string FormatTableValue(HistoryPoint point)
+    {
+        if (point.Json is not { } json)
+        {
+            return point.Number is { } number ? number.ToString(CultureInfo.CurrentCulture) : "no value";
+        }
+
+        return json.ValueKind == JsonValueKind.Object
+            ? string.Join(", ", json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}"))
+            : FormatTableMember(json);
+    }
+
+    private static string FormatTableMember(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+
+    /// <summary>
     /// The aggregations to offer, in display order (time-weighted average first for numeric), gated by:
     /// cumulative counters offer only Last/First/Minimum/Maximum/Count/Delta; discrete values and JSON columns
     /// offer only Last/First/Count; other numeric columns offer the full set except Delta; then intersected with

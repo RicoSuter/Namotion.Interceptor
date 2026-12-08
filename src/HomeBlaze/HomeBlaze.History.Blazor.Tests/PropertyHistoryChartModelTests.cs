@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using Xunit;
@@ -8,6 +9,46 @@ namespace HomeBlaze.History.Blazor.Tests;
 public class PropertyHistoryChartModelTests
 {
     private static readonly IReadOnlyList<string> NumberAggregations = HistoryAggregations.All;
+
+    [Fact]
+    public void WhenTableValueIsObject_ThenMembersAreNamePairs()
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null,
+            JsonSerializer.SerializeToElement(new { latitude = 47.5, longitude = 8.25, position = new { floor = 2 } }));
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal("""latitude 47.5, longitude 8.25, position {"floor":2}""", text);
+    }
+
+    [Fact]
+    public void WhenTableValueIsString_ThenItIsTheText()
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, JsonSerializer.SerializeToElement("On"));
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal("On", text);
+    }
+
+    [Fact]
+    public void WhenTableValueIsNull_ThenNoValue()
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, null);
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal("no value", text);
+    }
 
     [Theory]
     [InlineData(1, 0, 0, 30)]    // 1h range / 200 = 18s -> 30s
