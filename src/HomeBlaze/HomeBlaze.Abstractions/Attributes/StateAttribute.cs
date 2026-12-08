@@ -69,8 +69,7 @@ public class StateAttribute : Attribute
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether history records the property. Defaults to true. A property is recorded
-    /// only when its type is a number, bool, string or enum, or carries <see cref="HistorizableAttribute"/>.
+    /// Gets or sets a value indicating whether history records the property when its type can be recorded. Defaults to true.
     /// </summary>
     public bool IsHistorized
     {

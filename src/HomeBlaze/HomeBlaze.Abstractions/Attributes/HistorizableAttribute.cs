@@ -1,7 +1,7 @@
 namespace HomeBlaze.Abstractions.Attributes;
 
 /// <summary>
-/// Marks a type whose values history records as JSON. A [State] property of this type is recorded unless it sets
+/// Marks a type whose values the history records as JSON. A [State] property of this type is recorded unless it sets
 /// <see cref="StateAttribute.IsHistorized"/> to false. It applies to the exact type and is not inherited by derived types.
 /// </summary>
 /// <remarks>

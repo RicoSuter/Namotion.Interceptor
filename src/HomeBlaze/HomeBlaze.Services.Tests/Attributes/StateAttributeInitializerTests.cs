@@ -178,6 +178,22 @@ public class StateAttributeInitializerTests
     }
 
     [Fact]
+    public void WhenClassStateDoesNotSetIsHistorized_ThenInterfaceFalseIsKept()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new MergeTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.Humidity))!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.False(metadata.IsHistorized);
+    }
+
+    [Fact]
     public void WhenClassSetsIsHistorizedTrue_ThenItOverridesTheInterface()
     {
         // Arrange
@@ -220,6 +236,9 @@ public interface IMergeTestPowerSensor
 
     [State(IsHistorized = false)]
     double? Noise { get; }
+
+    [State(IsHistorized = false)]
+    double? Humidity { get; }
 }
 
 [InterceptorSubject]
@@ -236,4 +255,7 @@ public partial class MergeTestSubject : IMergeTestPowerSensor
 
     [State(IsHistorized = true)]  // Overrides the interface
     public partial double? Noise { get; set; }
+
+    [State(Position = 3)]  // Does not set IsHistorized, so the interface value is kept
+    public partial double? Humidity { get; set; }
 }
