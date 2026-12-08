@@ -489,6 +489,36 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
+    /// Builds the rows of the dialog's table, newest first. A raw null is a recorded null and shows as "no value"; a
+    /// bucketed null means the bucket holds no known value and is left out. For raw samples, the value held at
+    /// <paramref name="from"/> is the oldest row unless a sample sits exactly at <paramref name="from"/>.
+    /// </summary>
+    /// <param name="heldAtStart">The value held entering the window, or null when it is unknown or not shown.</param>
+    /// <param name="from">The start of the window.</param>
+    /// <param name="points">The points of the series, ascending by time.</param>
+    /// <param name="isRaw">Whether the points are raw samples rather than buckets.</param>
+    internal static List<(DateTimeOffset Time, string Value)> BuildTableRows(
+        HistoryPoint? heldAtStart, DateTimeOffset from, IReadOnlyList<HistoryPoint> points, bool isRaw)
+    {
+        var rows = new List<(DateTimeOffset Time, string Value)>(points.Count + 1);
+        for (var index = points.Count - 1; index >= 0; index--)
+        {
+            var point = points[index];
+            if (isRaw || point.Json is not null)
+            {
+                rows.Add((point.Timestamp, FormatTableValue(point)));
+            }
+        }
+
+        if (isRaw && heldAtStart is { } held && (points.Count == 0 || points[0].Timestamp > from))
+        {
+            rows.Add((from, FormatTableValue(held)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
     /// Formats a point of the dialog's table: an object as its top-level members as name value pairs, a string as its
     /// text, any other value as its JSON text.
     /// </summary>

@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
@@ -17,7 +17,10 @@ namespace HomeBlaze.History;
 /// </summary>
 public static class HistoryEligibility
 {
-    private static readonly ConcurrentDictionary<Type, bool> HistorizableTypes = new();
+    // Weak, so that the types of an unloaded plugin are not kept alive; the two shared boxes avoid an allocation per type.
+    private static readonly ConditionalWeakTable<Type, StrongBox<bool>> IsHistorizableByType = new();
+    private static readonly StrongBox<bool> Historizable = new(true);
+    private static readonly StrongBox<bool> NotHistorizable = new(false);
 
     /// <summary>
     /// Returns true if the property is a [State] property of a historizable type that does not turn history off.
@@ -42,7 +45,7 @@ public static class HistoryEligibility
         HistoryColumns.IsRecordable(propertyType) || IsMarkedHistorizable(propertyType);
 
     private static bool IsMarkedHistorizable(Type propertyType) =>
-        HistorizableTypes.GetOrAdd(
+        IsHistorizableByType.GetValue(
             Nullable.GetUnderlyingType(propertyType) ?? propertyType,
-            static type => type.IsDefined(typeof(HistorizableAttribute), inherit: false));
+            static type => type.IsDefined(typeof(HistorizableAttribute), inherit: false) ? Historizable : NotHistorizable).Value;
 }

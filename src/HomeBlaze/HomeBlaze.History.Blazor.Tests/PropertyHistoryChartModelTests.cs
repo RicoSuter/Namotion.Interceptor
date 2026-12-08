@@ -39,6 +39,94 @@ public class PropertyHistoryChartModelTests
         Assert.Equal(expected, text);
     }
 
+    [Fact]
+    public void WhenTableRowsAreBuilt_ThenNewestIsFirst()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(1), "\"A\""), CreateJsonPoint(from.AddMinutes(2), "\"B\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(2), "B"), (from.AddMinutes(1), "A")], rows);
+    }
+
+    [Fact]
+    public void WhenRawSampleIsNull_ThenRowShowsNoValue()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from.AddMinutes(1), null, null)];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(1), "no value")], rows);
+    }
+
+    [Fact]
+    public void WhenBucketIsNull_ThenRowIsDropped()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from, null, null), CreateJsonPoint(from.AddHours(1), "\"A\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(CreateJsonPoint(from.AddDays(-1), "\"Held\""), from, points, isRaw: false);
+
+        // Assert
+        Assert.Equal([(from.AddHours(1), "A")], rows);
+    }
+
+    [Fact]
+    public void WhenValueIsHeldAtStart_ThenItIsOldestRowAtStart()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var held = CreateJsonPoint(from.AddDays(-3), "\"Parked\"");
+        HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(5), "\"Driving\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, points, isRaw: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(5), "Driving"), (from, "Parked")], rows);
+    }
+
+    [Fact]
+    public void WhenValueIsHeldAndNoSampleIsInWindow_ThenHeldValueIsOnlyRow()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var held = CreateJsonPoint(from.AddDays(-3), "\"Parked\"");
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, [], isRaw: true);
+
+        // Assert
+        Assert.Equal([(from, "Parked")], rows);
+    }
+
+    [Fact]
+    public void WhenSampleIsAtStart_ThenHeldValueIsNotDuplicated()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var sample = CreateJsonPoint(from, "\"Parked\"");
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(sample, from, [sample], isRaw: true);
+
+        // Assert
+        Assert.Equal([(from, "Parked")], rows);
+    }
+
+    private static HistoryPoint CreateJsonPoint(DateTimeOffset timestamp, string json) =>
+        new(timestamp, null, JsonSerializer.Deserialize<JsonElement>(json));
+
     [Theory]
     [InlineData(1, 0, 0, 30)]    // 1h range / 200 = 18s -> 30s
     [InlineData(168, 1, 0, 0)]   // 7d range / 200 = ~50m -> 1h

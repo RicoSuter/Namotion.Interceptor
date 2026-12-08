@@ -195,7 +195,7 @@ Supported values route through one shared column decision:
 | `string`, enum | `value_json` |
 | a `[Historizable]` type, such as `GeoCoordinate` | `value_json`, as a JSON object |
 
-The recorder serializes the value of a `[Historizable]` type with camelCase member names and without null members, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. History never deserializes a stored value into its type: a renamed member changes the shape of new rows only, and every stored row stays readable. NaN and infinities are stored as the strings "NaN", "Infinity" and "-Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path and store, since each store has its own recorder. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
+The recorder serializes every public property and field of a `[Historizable]` value (so a type with a secret member must not be marked historizable) with camelCase member names and without null members, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. History never deserializes a stored value into its type: a renamed member changes the shape of new rows only, and every stored row stays readable. NaN and infinities are stored as the strings "NaN", "Infinity" and "-Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path and store, since each store has its own recorder. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
 
 `ulong` values above `long.MaxValue` spill into `value_json` and are folded back into numeric reads. SQLite also archives exact decimal JSON text while exposing decimals as `double` for charting and aggregation.
 
@@ -347,7 +347,7 @@ The property history dialog is available for eligible `[State]` properties when 
 
 A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`.
 
-A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table: an object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
+A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table whose oldest row is the value held at the start of the range, so a value that did not change in it still shows: an object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
 
 The reason is that a line chart misrepresents a discrete value three ways at once: the value axis auto-scales far past a 0/1 range, an averaging default reports fractions for a state that was never fractional, and joining the points implies the value passed through everything in between.
 

@@ -17,6 +17,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="Color">The color of a line as <see cref="HistoryChartSeriesResolver.AssignLineColors"/> returned it, which reaches the chart unchecked, or null for the next of <see cref="HistoryChartPalette.LineColors"/>.</param>
 /// <param name="Unit">The unit of the property. A line in <see cref="StateUnit.Percent"/> is drawn in percent, except a count of samples.</param>
 /// <param name="IsNegated">Whether a line is drawn with the opposite sign. Ignored for a band.</param>
+/// <param name="IncludeValueAtStart">Whether <see cref="HistoryChartResult.ValuesAtStart"/> carries the value held entering the window for a line. A band always gets it.</param>
 internal sealed record HistoryChartSeriesRequest(
     string PropertyPath,
     string Label,
@@ -25,7 +26,8 @@ internal sealed record HistoryChartSeriesRequest(
     string Aggregation,
     string? Color = null,
     StateUnit Unit = StateUnit.Default,
-    bool IsNegated = false);
+    bool IsNegated = false,
+    bool IncludeValueAtStart = false);
 
 /// <summary>
 /// The answer to a chart query.
@@ -37,6 +39,12 @@ internal sealed record HistoryChartResult(HistoryChartData Data, IReadOnlyList<H
 {
     /// <summary>Gets what a later query of the same chart needs to keep the bars of this one, or null when it cannot.</summary>
     public HistoryChartReuseState? ReuseState { get; init; }
+
+    /// <summary>
+    /// Gets the value held entering the window of each request, in request order: for a band and for a line with
+    /// <see cref="HistoryChartSeriesRequest.IncludeValueAtStart"/>, and null for any other request or when the value is unknown.
+    /// </summary>
+    public IReadOnlyList<HistoryPoint?> ValuesAtStart { get; init; } = [];
 }
 
 /// <summary>What a calendar bar chart query recorded so that a later query of the same chart can keep its ended bars.</summary>
@@ -181,7 +189,7 @@ internal static class HistoryChartQuery
         var valuesAtStart = new Task<HistoryPoint?>?[requests.Count];
         for (var index = 0; index < requests.Count; index++)
         {
-            if (requests[index].IsBand)
+            if (requests[index].IsBand || requests[index].IncludeValueAtStart)
             {
                 valuesAtStart[index] = stores.GetValueAtAsync(requests[index].PropertyPath, from, cancellationToken);
             }
@@ -257,9 +265,16 @@ internal static class HistoryChartQuery
             }
         }
 
+        var heldAtStart = new HistoryPoint?[requests.Count];
+        for (var index = 0; index < requests.Count; index++)
+        {
+            heldAtStart[index] = valuesAtStart[index]?.Result;
+        }
+
         var data = new HistoryChartData(from, to, bucket, lines, bands, isBars);
         return new HistoryChartResult(data, series, isTruncated)
         {
+            ValuesAtStart = heldAtStart,
             ReuseState = committed is { } state
                 ? new HistoryChartReuseState(requests, stores, from, to, bucket!.Value, series, state.Coverage, state.CommittedTo)
                 : null

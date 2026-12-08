@@ -232,6 +232,13 @@
 
             var range = to - from;
 
+            // A raw table shows only the samples inside the window, so a value that did not change in it needs the
+            // value held at its start.
+            requests[0] = requests[0] with
+            {
+                IncludeValueAtStart = bucket is null && HistoryColumns.GetValueColumnFor(PropertyType) == ValueColumn.Json
+            };
+
             _rangeHint = range <= TimeSpan.FromHours(24)
                 ? $"{TimeZone.ToZoned(from):HH:mm} to {TimeZone.ToZoned(to):HH:mm}"
                 : $"{TimeZone.ToZoned(from):MMM d, HH:mm} to {TimeZone.ToZoned(to):MMM d, HH:mm}";
@@ -272,11 +279,9 @@
             else
             {
                 _chartData = null;
-                // Newest first. A raw null is a recorded null; a bucketed one means the bucket holds no known value.
-                _tableRows = Enumerable.Reverse(series.Points)
-                    .Where(point => isRaw || point.Json is not null)
-                    .Select(point => (point.Timestamp, PropertyHistoryChartModel.FormatTableValue(point)))
-                    .ToList();
+                // A truncated window lacks its oldest samples, so the value held at its start would skip them.
+                var heldAtStart = result.IsTruncated ? null : result.ValuesAtStart[0];
+                _tableRows = PropertyHistoryChartModel.BuildTableRows(heldAtStart, from, series.Points, isRaw);
             }
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
