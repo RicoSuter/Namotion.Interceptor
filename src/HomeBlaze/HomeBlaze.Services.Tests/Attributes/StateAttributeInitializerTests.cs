@@ -144,6 +144,54 @@ public class StateAttributeInitializerTests
         Assert.NotNull(metadata);
         Assert.Equal(int.MaxValue, metadata.Position);
     }
+
+    [Fact]
+    public void WhenIsHistorizedIsNotSet_ThenMetadataIsHistorized()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new StateTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(StateTestSubject.SimpleState))!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.True(metadata.IsHistorized);
+    }
+
+    [Fact]
+    public void WhenInterfaceSetsIsHistorizedFalse_ThenMergedMetadataIsNotHistorized()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new MergeTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.SignalStrength))!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.False(metadata.IsHistorized);
+    }
+
+    [Fact]
+    public void WhenClassSetsIsHistorizedTrue_ThenItOverridesTheInterface()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new MergeTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.Noise))!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.True(metadata.IsHistorized);
+    }
 }
 
 [InterceptorSubject]
@@ -166,6 +214,12 @@ public interface IMergeTestPowerSensor
 
     [State(Unit = StateUnit.WattHour, IsCumulative = true)]
     decimal? TotalConsumedEnergy { get; }
+
+    [State(IsHistorized = false)]
+    double? SignalStrength { get; }
+
+    [State(IsHistorized = false)]
+    double? Noise { get; }
 }
 
 [InterceptorSubject]
@@ -176,4 +230,10 @@ public partial class MergeTestSubject : IMergeTestPowerSensor
 
     // No [State] on class — should inherit from interface
     public partial decimal? TotalConsumedEnergy { get; set; }
+
+    // No [State] on class: IsHistorized = false comes from the interface
+    public partial double? SignalStrength { get; set; }
+
+    [State(IsHistorized = true)]  // Overrides the interface
+    public partial double? Noise { get; set; }
 }

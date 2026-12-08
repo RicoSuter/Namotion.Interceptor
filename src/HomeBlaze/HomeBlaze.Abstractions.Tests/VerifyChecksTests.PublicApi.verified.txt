@@ -23,6 +23,11 @@ namespace HomeBlaze.Abstractions.Attributes
     {
         public FromServicesAttribute() { }
     }
+    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Struct, Inherited=false)]
+    public sealed class HistorizableAttribute : System.Attribute
+    {
+        public HistorizableAttribute() { }
+    }
     [System.AttributeUsage(System.AttributeTargets.Property)]
     public sealed class LinkAddressAttribute : System.Attribute
     {
@@ -86,6 +91,8 @@ namespace HomeBlaze.Abstractions.Attributes
         public bool IsDiscreteSet { get; }
         public bool IsEstimated { get; set; }
         public bool IsEstimatedSet { get; }
+        public bool IsHistorized { get; set; }
+        public bool IsHistorizedSet { get; }
         public bool IsPositionSet { get; }
         public bool IsUnitSet { get; }
         public int Position { get; set; }
@@ -181,6 +188,7 @@ namespace HomeBlaze.Abstractions.Attributes
 }
 namespace HomeBlaze.Abstractions.Common
 {
+    [HomeBlaze.Abstractions.Attributes.Historizable]
     public readonly struct GeoCoordinate : System.IEquatable<HomeBlaze.Abstractions.Common.GeoCoordinate>
     {
         public GeoCoordinate(double Latitude, double Longitude, double? Altitude = default) { }
@@ -1023,6 +1031,7 @@ namespace HomeBlaze.Abstractions.Metadata
         public bool IsCumulative { get; init; }
         public bool IsDiscrete { get; init; }
         public bool IsEstimated { get; init; }
+        public bool IsHistorized { get; init; }
         public int Position { get; init; }
         public string? Title { get; init; }
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; init; }
