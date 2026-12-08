@@ -19,9 +19,8 @@ internal static class HistoryJson
     private static readonly ConditionalWeakTable<Assembly, JsonSerializerOptions> OptionsByCollectibleAssembly = new();
 
     /// <summary>
-    /// Serializes <paramref name="value"/> as <paramref name="declaredType"/>, writing only the members that type declares
-    /// and NaN and infinities as the strings "NaN", "Infinity" and "-Infinity". Throws when the value cannot be
-    /// serialized, for example for an unsupported member type.
+    /// Serializes <paramref name="value"/> as <paramref name="declaredType"/>, writing only the members that type declares.
+    /// Throws when the value cannot be serialized, for example for an unsupported member type.
     /// </summary>
     public static JsonElement Serialize(object value, Type declaredType) =>
         JsonSerializer.SerializeToElement(value, declaredType, GetOptions(declaredType));
