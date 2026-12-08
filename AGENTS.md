@@ -16,11 +16,12 @@ When tradeoffs conflict, prefer in this order:
 
 ## Scope
 
-Support what real consumers need, not every combination of features. Before adding code for an edge case, check whether an application in this repository (HomeBlaze, the connectors) or a known consumer needs it; ask the maintainer when unsure.
+Design contracts open and extensible, but build only what a consumer needs now. Most consumers are in this repository; the Namotion libraries also have external users.
 
-- When it is not needed, disallow it: throw a clear exception at the earliest point and document the rule.
-- Fail deterministically: the same code always throws, independent of timing, thread interleaving or queued work. A rule that only sometimes throws is not fail fast.
-- Open a disallowed pattern up later, in its own change, when a real consumer needs it.
+- **Never silently wrong.** Every input a public contract accepts either works or throws, including edge cases nothing in this repository hits yet.
+- **Fail fast over support.** If an edge case is not needed, throw a clear exception at the earliest point and document the rule. Open it up later, in its own PR, when a consumer needs it.
+- **Fail deterministically:** the same code always throws, independent of timing, thread interleaving or queued work.
+- **Keep PRs focused:** handle the edge cases of what the PR adds, and add no unrequested features.
 
 ## Development Commands
 
