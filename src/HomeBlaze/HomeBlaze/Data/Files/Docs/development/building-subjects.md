@@ -106,6 +106,9 @@ public partial class Motor
 | `IsCumulative` | Counter that only grows, see [Naming Cumulative Properties](#naming-cumulative-properties) | `true` for energy meters, rain totals |
 | `IsDiscrete` | Discrete variable (binary on/off, every transition matters) vs analog (sensor readings) | `true` for commands, flags |
 | `IsEstimated` | Calculated/estimated value | `true` for predictions |
+| `IsHistorized` | Whether history records the property, `true` by default, see [History](../architecture/design/history.md#recording) | `false` for a noisy diagnostic value |
+
+History records a `[State]` property of a number, `bool`, `string` or enum, or of a type marked `[Historizable]`, such as `GeoCoordinate`. A `[Historizable]` type is stored as JSON with camelCase member names and without null members. Stored rows keep the shape they were written with, so add members to such a type rather than renaming them.
 
 **Available units:**
 
