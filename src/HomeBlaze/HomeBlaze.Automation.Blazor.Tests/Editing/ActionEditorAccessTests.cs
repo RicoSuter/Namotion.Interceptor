@@ -6,6 +6,7 @@ using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Blazor.Tests.Editing;
@@ -24,7 +25,9 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
     public ActionEditorAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton(TimeProvider.System);
+        // A tick of the preview ticker resolves the target again with the current permissions. With a real clock, a tick on
+        // a slow run would hide the inputs of an editor that a test rendered before it took access away.
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         Services.AddScoped<PreviewTicker>();
         _automation = TestAutomations.CreateRoot(automation => automation.Rules = new Dictionary<string, AutomationRule>
