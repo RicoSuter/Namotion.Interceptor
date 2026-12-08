@@ -16,6 +16,7 @@ namespace HomeBlaze.History
     {
         public static bool HasHistory(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsHistorizableType(System.Type propertyType) { }
+        public static bool IsRecordedAsJson(System.Type propertyType) { }
     }
     public static class HistoryPaths
     {

@@ -219,7 +219,7 @@ public static class HistoryToolParsing
             return "string";
         }
 
-        if (!HistoryColumns.IsRecordable(underlying))
+        if (HistoryEligibility.IsRecordedAsJson(underlying))
         {
             return "object";
         }

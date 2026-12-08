@@ -99,7 +99,7 @@ internal static partial class HistoryChartSeriesResolver
             var hasHistory = property?.HasHistory() ?? false;
             var kind = property is null
                 ? HistoryChartSeriesKind.Missing
-                : hasHistory && !HistoryColumns.IsRecordable(property.Type)
+                : hasHistory && HistoryEligibility.IsRecordedAsJson(property.Type)
                     ? HistoryChartSeriesKind.NotChartable
                     : PropertyHistoryChartModel.IsDiscrete(property.Type, metadata?.IsDiscrete ?? false)
                         ? HistoryChartSeriesKind.Band

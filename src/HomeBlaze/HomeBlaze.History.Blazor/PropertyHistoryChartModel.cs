@@ -487,10 +487,9 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Formats a point of the dialog's table: a recorded null as "no value", a JSON string as its text, an object as
-    /// an oversize placeholder as "(value too large)", an empty object as "(empty)", an object as
-    /// its top-level members as <c>name value</c> pairs joined by commas with nested values as compact JSON, and any
-    /// other value as its JSON text.
+    /// Formats a point of the dialog's table: a recorded null as "no value", a JSON string as its text, an oversize
+    /// placeholder as "(value too large)", an empty object as "(empty)", any other object as its top-level members as
+    /// <c>name value</c> pairs joined by commas with nested values as compact JSON, and any other value as its JSON text.
     /// </summary>
     internal static string FormatTableValue(HistoryPoint point)
     {

@@ -102,7 +102,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             // as the property's other values.
             var value = change.GetNewValue<object>();
             var valueType = registered.Type;
-            if (!HistoryColumns.IsRecordable(valueType))
+            if (HistoryEligibility.IsRecordedAsJson(valueType))
             {
                 valueType = typeof(JsonElement);
                 if (value is not null)

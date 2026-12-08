@@ -258,7 +258,9 @@
     }
 
     private bool CanShowHistory(int index) =>
-        !IsEditing && _hasStores == true && index >= 0 && _series[index] is { HasHistory: true, Property: not null };
+        !IsEditing && _hasStores == true && index >= 0
+        && _series[index] is { Property: not null } entry
+        && (entry.HasHistory || entry.Kind == HistoryChartSeriesKind.NotChartable);
 
     private async Task ShowHistoryAsync(HistoryChartSeriesInfo entry)
     {

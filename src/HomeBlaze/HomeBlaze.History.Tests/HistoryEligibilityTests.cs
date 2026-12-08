@@ -38,6 +38,18 @@ public class HistoryEligibilityTests
         Assert.False(result);
     }
 
+    [Theory]
+    [InlineData(typeof(double), false)]
+    [InlineData(typeof(GeoCoordinate?), true)]
+    public void WhenTypeIsChecked_ThenIsRecordedAsJsonIsTrueOnlyForNonScalars(Type type, bool expected)
+    {
+        // Act
+        var result = HistoryEligibility.IsRecordedAsJson(type);
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     public void WhenStatePropertyCanContainSubjects_ThenHasHistoryIsFalse()
     {

@@ -408,6 +408,7 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 
 ## Known limitations and roadmap
 
+- `[Historizable]` values are serialized with reflection-based System.Text.Json, which Native AOT does not support yet (#516).
 - Changing a property's declared type changes its storage column. Older samples under another type may not be visible.
 - Service cancellation or a hard crash can lose changes still in the coalescing queue. A hard crash can also lose samples accepted by the engine since the last durable flush. These losses cannot retroactively mark their exact tail as a coverage gap.
 - The in-memory store loses all data on restart.
