@@ -545,7 +545,6 @@ public static class PropertyHistoryChartModel
 
     private const string OversizeText = "(value too large)";
 
-    // An oversize value is recorded as a placeholder object rather than the value itself.
     private static bool IsOversizePlaceholder(JsonElement json) => json.TryGetProperty("$oversize", out _);
 
     private static string FormatTableMember(JsonElement value) =>

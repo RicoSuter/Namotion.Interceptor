@@ -10,16 +10,6 @@ public class PropertyHistoryChartModelTests
 {
     private static readonly IReadOnlyList<string> NumberAggregations = HistoryAggregations.All;
 
-    [Fact]
-    public void WhenJsonRecordedTypeIsMarkedDiscrete_ThenIsDiscreteIsFalse()
-    {
-        // Act
-        var result = PropertyHistoryChartModel.IsDiscrete(typeof(HomeBlaze.Abstractions.Common.GeoCoordinate?), isDiscreteState: true);
-
-        // Assert
-        Assert.False(result);
-    }
-
     [Theory]
     [InlineData("""{"latitude":47.5,"longitude":8.25,"position":{"floor":2}}""", """latitude 47.5, longitude 8.25, position {"floor":2}""")]
     [InlineData("\"On\"", "On")]

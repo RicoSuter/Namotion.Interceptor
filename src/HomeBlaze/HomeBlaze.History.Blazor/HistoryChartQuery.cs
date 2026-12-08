@@ -17,7 +17,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="Color">The color of a line as <see cref="HistoryChartSeriesResolver.AssignLineColors"/> returned it, which reaches the chart unchecked, or null for the next of <see cref="HistoryChartPalette.LineColors"/>.</param>
 /// <param name="Unit">The unit of the property. A line in <see cref="StateUnit.Percent"/> is drawn in percent, except a count of samples.</param>
 /// <param name="IsNegated">Whether a line is drawn with the opposite sign. Ignored for a band.</param>
-/// <param name="IncludeValueAtStart">Whether <see cref="HistoryChartResult.ValuesAtStart"/> carries the value held entering the window for a line. A band always gets it.</param>
+/// <param name="IncludeValueAtStart">Whether a line also reads the value held entering the window, see <see cref="HistoryChartResult.ValuesAtStart"/>.</param>
 internal sealed record HistoryChartSeriesRequest(
     string PropertyPath,
     string Label,
@@ -35,16 +35,15 @@ internal sealed record HistoryChartSeriesRequest(
 /// <param name="Data">What the chart draws.</param>
 /// <param name="Series">The query result of each request, in request order.</param>
 /// <param name="IsTruncated">Whether a series was cut to the point cap.</param>
-internal sealed record HistoryChartResult(HistoryChartData Data, IReadOnlyList<HistorySeries> Series, bool IsTruncated)
+/// <param name="ValuesAtStart">
+/// The value held entering the window of each request, in request order: for a band and for a line with
+/// <see cref="HistoryChartSeriesRequest.IncludeValueAtStart"/>, and null for any other request or when the value is unknown.
+/// </param>
+internal sealed record HistoryChartResult(
+    HistoryChartData Data, IReadOnlyList<HistorySeries> Series, bool IsTruncated, IReadOnlyList<HistoryPoint?> ValuesAtStart)
 {
     /// <summary>Gets what a later query of the same chart needs to keep the bars of this one, or null when it cannot.</summary>
     public HistoryChartReuseState? ReuseState { get; init; }
-
-    /// <summary>
-    /// Gets the value held entering the window of each request, in request order: for a band and for a line with
-    /// <see cref="HistoryChartSeriesRequest.IncludeValueAtStart"/>, and null for any other request or when the value is unknown.
-    /// </summary>
-    public IReadOnlyList<HistoryPoint?> ValuesAtStart { get; init; } = [];
 }
 
 /// <summary>What a calendar bar chart query recorded so that a later query of the same chart can keep its ended bars.</summary>
@@ -232,8 +231,10 @@ internal static class HistoryChartQuery
         var lines = new List<HistoryChartLine>();
         var bands = new List<HistoryChartBand>();
         var isTruncated = false;
+        var heldAtStart = new HistoryPoint?[requests.Count];
         for (var index = 0; index < requests.Count; index++)
         {
+            heldAtStart[index] = valuesAtStart[index]?.Result;
             var request = requests[index];
             var result = series[index];
             isTruncated |= result.IsTruncated;
@@ -242,7 +243,7 @@ internal static class HistoryChartQuery
             {
                 var segments = PropertyHistoryChartModel.BuildStateSegments(
                     result.Points,
-                    valuesAtStart[index]?.Result,
+                    heldAtStart[index],
                     from,
                     to,
                     result.CoverageRanges,
@@ -265,16 +266,9 @@ internal static class HistoryChartQuery
             }
         }
 
-        var heldAtStart = new HistoryPoint?[requests.Count];
-        for (var index = 0; index < requests.Count; index++)
-        {
-            heldAtStart[index] = valuesAtStart[index]?.Result;
-        }
-
         var data = new HistoryChartData(from, to, bucket, lines, bands, isBars);
-        return new HistoryChartResult(data, series, isTruncated)
+        return new HistoryChartResult(data, series, isTruncated, heldAtStart)
         {
-            ValuesAtStart = heldAtStart,
             ReuseState = committed is { } state
                 ? new HistoryChartReuseState(requests, stores, from, to, bucket!.Value, series, state.Coverage, state.CommittedTo)
                 : null
