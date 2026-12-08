@@ -18,8 +18,7 @@ When tradeoffs conflict, prefer in this order:
 
 Support what real consumers need, not every combination of features. Before adding code for an edge case, check whether an application in this repository (HomeBlaze, the connectors) or a known consumer needs it; ask the maintainer when unsure.
 
-- Never silently wrong: every input the public API lets a caller pass either works or throws, for the surface the PR adds, including edge cases nothing in this repository hits yet.
-- When it is not needed, disallow it: throw a clear exception at the earliest point and document the rule.
+- Consider every edge case of the public API the PR adds, including ones nothing in this repository hits yet. When one is not needed, disallow it: throw a clear exception at the earliest point and document the rule. Never leave it silently wrong.
 - Fail deterministically: the same code always throws, independent of timing, thread interleaving or queued work. A rule that only sometimes throws is not fail fast.
 - Open a disallowed pattern up later, in its own change, when a real consumer needs it.
 
