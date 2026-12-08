@@ -41,7 +41,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     public double RecordedChangesPerSecond => _recordedThroughput.CurrentRate;
 
     /// <summary>
-    /// The change-queue filter: only recordable scalar [State] properties are worth queueing.
+    /// The change-queue filter: only properties with history (<see cref="HistoryEligibility.HasHistory"/>) are worth queueing.
     /// </summary>
     public static bool IsEligible(PropertyReference propertyReference) =>
         propertyReference.TryGetRegisteredProperty() is { } registered && registered.HasHistory();

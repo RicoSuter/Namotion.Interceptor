@@ -39,10 +39,9 @@ public static class HistoryColumns
     }
 
     /// <summary>
-    /// Returns true if <paramref name="propertyType"/> is a known scalar that routes into a typed column. Other types
-    /// are recorded as JSON when they are marked historizable; <c>HistoryEligibility.IsHistorizableType</c> in
-    /// <c>HomeBlaze.History</c> combines both. The graph half of eligibility (is it a scalar [State] property) needs
-    /// the registry and so lives in <c>HomeBlaze.History</c> as well.
+    /// Returns true if <paramref name="propertyType"/> is a scalar that history stores by its column (see
+    /// <see cref="GetValueColumnFor"/>). Whether a property is recorded is decided by <c>HistoryEligibility</c> in
+    /// <c>HomeBlaze.History</c>.
     /// </summary>
     public static bool IsRecordable(Type propertyType)
     {

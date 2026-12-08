@@ -65,7 +65,7 @@ public class HistoryEligibilityTests
     }
 
     [Fact]
-    public void WhenTypeIsHistorizable_ThenStatePropertyHasHistory()
+    public void WhenTypeIsHistorizable_ThenHasHistoryIsTrue()
     {
         // Arrange
         var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Marked));
@@ -78,7 +78,7 @@ public class HistoryEligibilityTests
     }
 
     [Fact]
-    public void WhenNullableOfHistorizableType_ThenStatePropertyHasHistory()
+    public void WhenNullableOfHistorizableType_ThenHasHistoryIsTrue()
     {
         // Arrange
         var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Location));
@@ -91,7 +91,7 @@ public class HistoryEligibilityTests
     }
 
     [Fact]
-    public void WhenTypeIsNotHistorizable_ThenStatePropertyHasNoHistory()
+    public void WhenTypeIsNotHistorizable_ThenHasHistoryIsFalse()
     {
         // Arrange
         var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Unmarked));
@@ -104,7 +104,7 @@ public class HistoryEligibilityTests
     }
 
     [Fact]
-    public void WhenScalarStateIsNotHistorized_ThenPropertyHasNoHistory()
+    public void WhenStateIsNotHistorized_ThenHasHistoryIsFalse()
     {
         // Arrange
         var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Noise));
@@ -120,6 +120,8 @@ public class HistoryEligibilityTests
     [InlineData(typeof(double), true)]
     [InlineData(typeof(MarkedValue?), true)]
     [InlineData(typeof(UnmarkedValue), false)]
+    [InlineData(typeof(HistorizableBase), true)]
+    [InlineData(typeof(DerivedFromHistorizable), false)]
     public void WhenCheckingType_ThenIsHistorizableTypeMatches(Type type, bool expected)
     {
         // Act
@@ -176,3 +178,8 @@ public partial class EligibilityTestSubject
 public readonly record struct MarkedValue(int Count);
 
 public readonly record struct UnmarkedValue(int Count);
+
+[Historizable]
+public class HistorizableBase { }
+
+public class DerivedFromHistorizable : HistorizableBase { }
