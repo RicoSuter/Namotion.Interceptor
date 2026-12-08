@@ -97,10 +97,9 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 pathsByProperty[propertyName] = subjectPath;
             }
 
-            // A value whose type is not a known scalar reaches the engine already encoded as JSON, so the engines
-            // never see the type. A null keeps typeof(JsonElement) so the engine routes it into the same JSON column
-            // as the property's other values. A value that cannot be serialized is recorded as null rather than
-            // skipped, so history stops carrying the previous value forward as current.
+            // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
+            // other values. An unserializable value is recorded as null rather than skipped, so history stops carrying
+            // the previous value forward as current.
             var value = change.GetNewValue<object>();
             var valueType = registered.Type;
             if (HistoryEligibility.IsRecordedAsJson(valueType))
