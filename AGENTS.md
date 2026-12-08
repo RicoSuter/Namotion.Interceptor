@@ -16,7 +16,7 @@ When tradeoffs conflict, prefer in this order:
 
 ## Scope
 
-Design contracts open: avoid shapes that block a later extension, but add no extension points or features before a consumer needs them. Most consumers are in this repository; the Namotion libraries also have external users.
+Design contracts open: avoid shapes that block a later extension, but add no extension points or features before a consumer needs them. Most consumers are in this repository; the Namotion libraries also have external users. Ask the maintainer when unsure.
 
 - **Never silently wrong.** Every input the public API lets a caller pass (arguments, their combinations, call order, configuration) either works or throws, including edge cases nothing in this repository hits yet.
 - **Fail fast over support.** If an edge case is not needed, throw a clear exception at the earliest point and document the rule. Open it up later, in its own PR, when a consumer needs it.
