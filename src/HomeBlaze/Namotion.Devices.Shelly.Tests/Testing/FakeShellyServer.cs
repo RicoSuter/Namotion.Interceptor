@@ -26,7 +26,13 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     private readonly ConcurrentQueue<FakeShellyRequest> _requests = new();
     private readonly ConcurrentQueue<JsonElement> _webSocketFrames = new();
     private readonly ConcurrentQueue<string> _executed = new();
-    private readonly ConcurrentDictionary<WebSocket, bool> _webSockets = new();
+
+    // The value is the client name of the connection once it has sent an authorized request.
+    private readonly ConcurrentDictionary<WebSocket, string?> _webSockets = new();
+
+    // As the firmware does: notifications go to the latest connection of each client name, and only once that name has
+    // sent an authorized request.
+    private readonly ConcurrentDictionary<string, WebSocket> _webSocketsBySource = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastCounts = new();
     private readonly HashSet<string> _issuedNonces = [];
     private readonly Lock _lock = new();
@@ -140,9 +146,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Sends a notification, routed as described on <see cref="_webSocketsBySource"/>.</summary>
     public async Task PushAsync(string json)
     {
-        foreach (var webSocket in _webSockets.Keys)
+        foreach (var webSocket in _webSocketsBySource.Values)
         {
             await webSocket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, _cancellation.Token);
         }
@@ -397,7 +404,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             $"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"), _cancellation.Token);
 
         using var webSocket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true });
-        _webSockets[webSocket] = true;
+        _webSockets[webSocket] = null;
         try
         {
             var buffer = new byte[16 * 1024];
@@ -413,16 +420,19 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 _webSocketFrames.Enqueue(frame);
                 var frameText = Encoding.UTF8.GetString(buffer, 0, result.Count);
                 await webSocket.SendAsync(
-                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
+                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(webSocket, frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
             }
         }
         finally
         {
-            _webSockets.TryRemove(webSocket, out _);
+            if (_webSockets.TryRemove(webSocket, out var source) && source is not null)
+            {
+                _webSocketsBySource.TryRemove(KeyValuePair.Create(source, webSocket));
+            }
         }
     }
 
-    private string CreateWebSocketResponse(JsonElement frame, string frameText)
+    private string CreateWebSocketResponse(WebSocket webSocket, JsonElement frame, string frameText)
     {
         var id = frame.GetProperty("id").GetInt32();
         if (TryThrottle())
@@ -446,6 +456,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
 
         _executed.Enqueue(frame.GetProperty("method").GetString()!);
+        var source = frame.GetProperty("src").GetString()!;
+        _webSockets[webSocket] = source;
+        _webSocketsBySource[source] = webSocket;
+
         return $$"""{ "id": {{id}}, "src": "{{Realm}}", "result": {{StatusJson}} }""";
     }
 
