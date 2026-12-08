@@ -3,7 +3,6 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
