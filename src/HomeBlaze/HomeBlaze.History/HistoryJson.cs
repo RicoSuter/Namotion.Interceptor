@@ -17,8 +17,8 @@ internal static class HistoryJson
     };
 
     /// <summary>
-    /// Serializes <paramref name="value"/> by its runtime type. Throws <see cref="NotSupportedException"/> or
-    /// <see cref="JsonException"/> when the type cannot be serialized.
+    /// Serializes <paramref name="value"/> by its runtime type. Throws when the value cannot be serialized,
+    /// for example for an unsupported member type or a NaN number.
     /// </summary>
     public static JsonElement Serialize(object value) =>
         JsonSerializer.SerializeToElement(value, value.GetType(), SerializerOptions);

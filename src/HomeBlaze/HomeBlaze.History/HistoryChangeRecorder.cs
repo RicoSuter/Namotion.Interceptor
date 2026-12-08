@@ -98,7 +98,8 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             }
 
             // A value whose type is not a known scalar reaches the engine already encoded as JSON, so the engines
-            // never see the type.
+            // never see the type. A null keeps typeof(JsonElement) so the engine routes it into the same JSON column
+            // as the property's other values.
             var value = change.GetNewValue<object>();
             var valueType = registered.Type;
             if (!HistoryColumns.IsRecordable(valueType))
@@ -131,7 +132,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             element = HistoryJson.Serialize(value);
             return true;
         }
-        catch (Exception exception) when (exception is NotSupportedException or JsonException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             bool isFirstFailure;
             lock (_pathCacheLock)
@@ -142,7 +143,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             if (isFirstFailure)
             {
                 logger?.LogWarning(exception,
-                    "History skips the values of '{Path}' because its type {Type} cannot be serialized to JSON.",
+                    "History skips a value of '{Path}' ({Type}) because it cannot be serialized to JSON; further failures of this path are not logged.",
                     path, value.GetType());
             }
 

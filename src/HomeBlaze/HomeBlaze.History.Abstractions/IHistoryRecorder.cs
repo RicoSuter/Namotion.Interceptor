@@ -11,7 +11,7 @@ public interface IHistoryRecorder
     /// <summary>
     /// Records one sample. Returns false when the engine refused it (for example a full pending
     /// queue), so the caller can tell an accepted change from a dropped one. A <see cref="System.Text.Json.JsonElement"/>
-    /// value, recorded with <paramref name="propertyType"/> <c>typeof(JsonElement)</c>, is a value already encoded as JSON.
+    /// value, recorded with <paramref name="propertyType"/> <c>typeof(JsonElement)</c>, is a value already encoded as JSON. A null recorded with <c>typeof(JsonElement)</c> is the null of such a value.
     /// </summary>
     bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
 

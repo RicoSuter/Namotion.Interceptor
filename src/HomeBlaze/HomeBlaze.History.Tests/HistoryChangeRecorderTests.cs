@@ -117,7 +117,7 @@ public class HistoryChangeRecorderTests
     }
 
     [Fact]
-    public async Task WhenValueCannotBeSerializedTwice_ThenWarningIsLoggedOnce()
+    public async Task WhenValueCannotBeSerializedRepeatedly_ThenWarningIsLoggedOncePerPath()
     {
         // Arrange
         var (subject, resolver) = CreateGraph();
@@ -128,11 +128,52 @@ public class HistoryChangeRecorderTests
         await recorder.RecordBatch(new[]
         {
             Change<UnserializableValue?>(subject, nameof(RecorderTestSubject.Broken), new UnserializableValue(typeof(int))),
-            Change<UnserializableValue?>(subject, nameof(RecorderTestSubject.Broken), new UnserializableValue(typeof(long)))
+            Change<UnserializableValue?>(subject, nameof(RecorderTestSubject.Broken), new UnserializableValue(typeof(long))),
+            Change<UnserializableValue?>(subject, nameof(RecorderTestSubject.OtherBroken), new UnserializableValue(typeof(int)))
         });
 
         // Assert
-        Assert.Equal(1, logger.WarningCount);
+        Assert.Equal(2, logger.WarningCount);
+    }
+
+    [Fact]
+    public async Task WhenValueHasNaN_ThenSampleIsSkippedAndOthersAreRecorded()
+    {
+        // Arrange
+        var (subject, resolver) = CreateGraph();
+        var engine = new CapturingEngine();
+        var recorder = new HistoryChangeRecorder(engine, resolver);
+
+        // Act
+        await recorder.RecordBatch(new[]
+        {
+            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(double.NaN, 8.25)),
+            Change(subject, nameof(RecorderTestSubject.Temperature), 21.5)
+        });
+
+        // Assert
+        var sample = Assert.Single(engine.Samples);
+        Assert.Equal(21.5, sample.Value);
+    }
+
+    [Fact]
+    public async Task WhenGetterThrows_ThenSampleIsSkippedAndOthersAreRecorded()
+    {
+        // Arrange
+        var (subject, resolver) = CreateGraph();
+        var engine = new CapturingEngine();
+        var recorder = new HistoryChangeRecorder(engine, resolver);
+
+        // Act
+        await recorder.RecordBatch(new[]
+        {
+            Change<ThrowingValue?>(subject, nameof(RecorderTestSubject.Throwing), new ThrowingValue()),
+            Change(subject, nameof(RecorderTestSubject.Temperature), 21.5)
+        });
+
+        // Assert
+        var sample = Assert.Single(engine.Samples);
+        Assert.Equal(21.5, sample.Value);
     }
 
     [Fact]
@@ -223,6 +264,12 @@ public partial class RecorderTestSubject
     [State]
     public partial UnserializableValue? Broken { get; set; }
 
+    [State]
+    public partial UnserializableValue? OtherBroken { get; set; }
+
+    [State]
+    public partial ThrowingValue? Throwing { get; set; }
+
     [State(IsHistorized = false)]
     public partial double Noise { get; set; }
 }
@@ -230,3 +277,9 @@ public partial class RecorderTestSubject
 /// <summary>Historizable, but System.Text.Json refuses to serialize a <see cref="System.Type"/> member.</summary>
 [Historizable]
 public readonly record struct UnserializableValue(Type Kind);
+
+[Historizable]
+public sealed class ThrowingValue
+{
+    public int Count => throw new InvalidOperationException("broken");
+}
