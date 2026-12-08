@@ -15,6 +15,7 @@ namespace HomeBlaze.History
     public static class HistoryEligibility
     {
         public static bool HasHistory(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsHistorizableType(System.Type propertyType) { }
     }
     public static class HistoryPaths
     {

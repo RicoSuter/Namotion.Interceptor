@@ -39,9 +39,10 @@ public static class HistoryColumns
     }
 
     /// <summary>
-    /// Returns true if a value of <paramref name="propertyType"/> can be recorded as a scalar sample;
-    /// complex types are deferred. This is the type half of history eligibility. The graph half (is it
-    /// a scalar [State] property) needs the registry and so lives in <c>HomeBlaze.History</c>.
+    /// Returns true if <paramref name="propertyType"/> is a known scalar that routes into a typed column. Other types
+    /// are recorded as JSON when they are marked historizable; <c>HistoryEligibility.IsHistorizableType</c> in
+    /// <c>HomeBlaze.History</c> combines both. The graph half of eligibility (is it a scalar [State] property) needs
+    /// the registry and so lives in <c>HomeBlaze.History</c> as well.
     /// </summary>
     public static bool IsRecordable(Type propertyType)
     {
@@ -51,7 +52,7 @@ public static class HistoryColumns
         if (type == typeof(decimal)) return true;                         // value_double (exact text in value_json)
         if (type == typeof(string)) return true;                          // value_json
         if (type.IsEnum) return true;                                     // value_json (enum name)
-        return false;                                                     // complex types deferred
+        return false;                                                     // recorded as JSON only when historizable
     }
 
     /// <summary>

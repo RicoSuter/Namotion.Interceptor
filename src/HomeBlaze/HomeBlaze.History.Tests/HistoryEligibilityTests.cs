@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -63,6 +64,71 @@ public class HistoryEligibilityTests
         Assert.False(result);
     }
 
+    [Fact]
+    public void WhenTypeIsHistorizable_ThenStatePropertyHasHistory()
+    {
+        // Arrange
+        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Marked));
+
+        // Act
+        var result = property.HasHistory();
+
+        // Assert
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void WhenNullableOfHistorizableType_ThenStatePropertyHasHistory()
+    {
+        // Arrange
+        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Location));
+
+        // Act
+        var result = property.HasHistory();
+
+        // Assert
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void WhenTypeIsNotHistorizable_ThenStatePropertyHasNoHistory()
+    {
+        // Arrange
+        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Unmarked));
+
+        // Act
+        var result = property.HasHistory();
+
+        // Assert
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void WhenScalarStateIsNotHistorized_ThenPropertyHasNoHistory()
+    {
+        // Arrange
+        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Noise));
+
+        // Act
+        var result = property.HasHistory();
+
+        // Assert
+        Assert.False(result);
+    }
+
+    [Theory]
+    [InlineData(typeof(double), true)]
+    [InlineData(typeof(MarkedValue?), true)]
+    [InlineData(typeof(UnmarkedValue), false)]
+    public void WhenCheckingType_ThenIsHistorizableTypeMatches(Type type, bool expected)
+    {
+        // Act
+        var result = HistoryEligibility.IsHistorizableType(type);
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
     private static RegisteredSubjectProperty GetRegisteredProperty(string propertyName)
     {
         var context = InterceptorSubjectContext.Create()
@@ -92,4 +158,21 @@ public partial class EligibilityTestSubject
 
     [State]
     public partial Guid Marker { get; set; }
+
+    [State]
+    public partial MarkedValue Marked { get; set; }
+
+    [State]
+    public partial GeoCoordinate? Location { get; set; }
+
+    [State]
+    public partial UnmarkedValue Unmarked { get; set; }
+
+    [State(IsHistorized = false)]
+    public partial double Noise { get; set; }
 }
+
+[Historizable]
+public readonly record struct MarkedValue(int Count);
+
+public readonly record struct UnmarkedValue(int Count);
