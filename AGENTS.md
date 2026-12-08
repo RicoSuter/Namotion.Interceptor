@@ -16,12 +16,12 @@ When tradeoffs conflict, prefer in this order:
 
 ## Scope
 
-Design contracts open and extensible, but build only what a consumer needs now. Most consumers are in this repository; the Namotion libraries also have external users.
+Design contracts open: avoid shapes that block a later extension, but add no extension points or features before a consumer needs them. Most consumers are in this repository; the Namotion libraries also have external users.
 
-- **Never silently wrong.** Every input a public contract accepts either works or throws, including edge cases nothing in this repository hits yet.
+- **Never silently wrong.** Every input the public API lets a caller pass (arguments, their combinations, call order, configuration) either works or throws, including edge cases nothing in this repository hits yet.
 - **Fail fast over support.** If an edge case is not needed, throw a clear exception at the earliest point and document the rule. Open it up later, in its own PR, when a consumer needs it.
-- **Fail deterministically:** the same code always throws, independent of timing, thread interleaving or queued work.
-- **Keep PRs focused:** handle the edge cases of what the PR adds, and add no unrequested features.
+- **Fail deterministically.** The same code always throws, independent of timing, thread interleaving or queued work.
+- **Keep PRs focused.** Handle the edge cases of what the PR adds, and add no unrequested features. Report existing silently wrong behavior instead of changing it in passing.
 
 ## Development Commands
 
