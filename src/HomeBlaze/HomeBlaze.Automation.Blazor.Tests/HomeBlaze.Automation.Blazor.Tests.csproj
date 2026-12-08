@@ -9,6 +9,7 @@
         <PackageReference Include="bunit" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="PublicApiGenerator" />
         <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
