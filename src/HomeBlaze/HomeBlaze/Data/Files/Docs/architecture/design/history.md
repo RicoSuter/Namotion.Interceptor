@@ -182,9 +182,9 @@ Retention removes complete partition files whose interval is older than `now - M
 
 `HistoryEligibility.HasHistory()` is the single predicate used by recording and UI discovery. A property is eligible when it:
 
-- has `[State]`;
+- has `[State]` and does not set `IsHistorized = false`;
 - does not contain subjects;
-- uses a supported scalar type.
+- uses a supported scalar type, or a type marked `[Historizable]`.
 
 Supported values route through one shared column decision:
 
@@ -193,10 +193,13 @@ Supported values route through one shared column decision:
 | `double`, `float`, `decimal` | `value_double` |
 | signed and unsigned integers, `bool` | `value_long` |
 | `string`, enum | `value_json` |
+| a `[Historizable]` type, such as `GeoCoordinate` | `value_json`, as a JSON object |
+
+The recorder serializes a `[Historizable]` value by its declared property type, for example `{"latitude":47.3769,"longitude":8.5417}`, and hands the engine a `JsonElement`, so the engines never see the type. Which members are stored, and the rules a historizable type must follow (no secret members, immutable, add members instead of renaming), are stated on `HistorizableAttribute`. History never deserializes a stored value into its type, so every stored row stays readable. NaN and infinities are stored as the strings "NaN", "Infinity" and "-Infinity"; a value that cannot be serialized is recorded as null, with a warning logged once per path and store, since each store has its own recorder. Raw queries return the stored objects, and bucketed queries support `Last`, `First` and `Count`.
 
 `ulong` values above `long.MaxValue` spill into `value_json` and are folded back into numeric reads. SQLite also archives exact decimal JSON text while exposing decimals as `double` for charting and aggregation.
 
-Only strings are unbounded. A string larger than `MaxJsonSize` records an oversize placeholder with its original serialized size, preserving the timeline without retaining an arbitrary payload.
+Only strings and `[Historizable]` values are unbounded. A JSON value larger than `MaxJsonSize` records an oversize placeholder with its original serialized size, preserving the timeline without retaining an arbitrary payload.
 
 The subject adapter resolves each canonical subject path and caches the last path per `(subject, property)`. Structural lifecycle changes invalidate the resolver cache. The storage engines only see complete property path strings.
 
@@ -342,7 +345,7 @@ The property history dialog is available for eligible `[State]` properties when 
 
 ### State timeline
 
-A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`.
+A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`, except a `[Historizable]` type, which is never discrete.
 
 The reason is that a line chart misrepresents a discrete value three ways at once: the value axis auto-scales far past a 0/1 range, an averaging default reports fractions for a state that was never fractional, and joining the points implies the value passed through everything in between.
 
@@ -360,6 +363,8 @@ Filling the start of a window needs the value held entering it, which a raw quer
 
 A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. A value that holds since startup or since a restart therefore shows as "No data" until it next changes, because nothing records it when recording starts (see the known limitations below). Recording a starting sample is planned separately.
 
+A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table. For raw samples the oldest row is the value held at the start of the range, so a value that did not change in it still shows, unless the range holds more samples than the point cap and the result is truncated. An object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
+
 `get_property_history` takes:
 
 | Parameter | Required | Default | Notes |
@@ -376,7 +381,7 @@ A held value never crosses a coverage gap. The look-back follows coverage that a
 The response carries the resolved `from` and `to`, the `time_zone`, one coverage summary and a per-path `series` map:
 
 - `coverage`: the covered fraction of the range (`ratio`, rounded toward zero so a range with a gap never reads as 1), the number of `gaps` and the `largest_gap` as a compact duration such as `2h14m`. With `coverage: "ranges"` it also lists the covered `ranges` as `[from, to]` pairs. The summary and the ranges describe `[from, to)`. For a bucketed query, `partial` lists the buckets of the returned grid that the series coverage covers only partly (partial buckets: [Query semantics](#query-semantics)), including an oldest bucket that lacks coverage before `from`, in the form of the points' first element (a calendar label or a full timestamp); their `Count` and `Sum` are lower bounds over the covered part. `partial` is omitted when empty and for raw queries. The whole `coverage` object is that of the first served series; a series whose coverage differs, for example because the point limit truncated it, carries its own `ranges` when ranges are requested.
-- per path: a value type hint (number / string / boolean / enum), the `unit` when the property's State attribute has one other than `Default` (the `StateUnit` name, for example `WattHour`), points as `[timestamp, value]` pairs, where a null value means no coverage or no known value. The point limit keeps the newest points and drops the oldest: a cut series carries `truncated: true` and `complete_from`, the full timestamp of its first returned point, from which the series is complete (for calendar buckets too, not a label). A caller narrows `from` and `to` or uses a coarser bucket to see older data. `Delta` returns the counter's own unit, so a `WattHour` counter yields Wh per bucket. Values an aggregation computes (`SampleAverage`, `TimeWeightedAverage`, `Sum`, `StandardDeviation` and `Delta`) are rounded to 12 significant digits (`500.18000000000757` becomes `500.18`); raw samples and the aggregations that return a recorded sample (`Last`, `First`, `Minimum`, `Maximum`) and `Count` are returned as recorded.
+- per path: a value type hint (number / string / boolean / enum, or object for a `[Historizable]` type whose points are JSON values, and null when history does not record the property), the `unit` when the property's State attribute has one other than `Default` (the `StateUnit` name, for example `WattHour`), points as `[timestamp, value]` pairs, where a null value means no coverage or no known value. The point limit keeps the newest points and drops the oldest: a cut series carries `truncated: true` and `complete_from`, the full timestamp of its first returned point, from which the series is complete (for calendar buckets too, not a label). A caller narrows `from` and `to` or uses a coarser bucket to see older data. `Delta` returns the counter's own unit, so a `WattHour` counter yields Wh per bucket. Values an aggregation computes (`SampleAverage`, `TimeWeightedAverage`, `Sum`, `StandardDeviation` and `Delta`) are rounded to 12 significant digits (`500.18000000000757` becomes `500.18`); raw samples and the aggregations that return a recorded sample (`Last`, `First`, `Minimum`, `Maximum`) and `Count` are returned as recorded.
 
 When no path could be served, `coverage` is omitted.
 
@@ -403,7 +408,9 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 
 ## Known limitations and roadmap
 
+- `[Historizable]` values are serialized with reflection-based System.Text.Json, which Native AOT does not support yet (#516).
 - Changing a property's declared type changes its storage column. Older samples under another type may not be visible.
+- Turning off `IsHistorized`, or removing `[State]`, for a property that has history keeps its stored samples, and a query of that path carries the last recorded value forward through later covered ranges as if it were still current.
 - Service cancellation or a hard crash can lose changes still in the coalescing queue. A hard crash can also lose samples accepted by the engine since the last durable flush. These losses cannot retroactively mark their exact tail as a coverage gap.
 - The in-memory store loses all data on restart.
 - Move detection cannot discover moves that occurred while HomeBlaze was stopped.

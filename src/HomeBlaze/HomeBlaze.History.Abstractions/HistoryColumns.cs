@@ -17,7 +17,7 @@ public enum ValueColumn
     /// <summary>double, float, and decimal (decimal also archives its exact text in the persistent store).</summary>
     Double = 1,
 
-    /// <summary>string, enum, and (v1.1) path references.</summary>
+    /// <summary>string, enum, a value already encoded as JSON, and (v1.1) path references.</summary>
     Json = 2
 }
 
@@ -35,13 +35,13 @@ public static class HistoryColumns
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         if (type == typeof(double) || type == typeof(float) || type == typeof(decimal)) return ValueColumn.Double;
         if (IsBigIntCompatible(type)) return ValueColumn.Long;
-        return ValueColumn.Json; // string, enum, (v1.1) path references
+        return ValueColumn.Json; // string, enum, encoded JSON, (v1.1) path references
     }
 
     /// <summary>
-    /// Returns true if a value of <paramref name="propertyType"/> can be recorded as a scalar sample;
-    /// complex types are deferred. This is the type half of history eligibility. The graph half (is it
-    /// a scalar [State] property) needs the registry and so lives in <c>HomeBlaze.History</c>.
+    /// Returns true if <paramref name="propertyType"/> is a scalar that history stores by its column (see
+    /// <see cref="GetValueColumnFor"/>). Whether a property is recorded is decided by <c>HistoryEligibility</c> in
+    /// <c>HomeBlaze.History</c>.
     /// </summary>
     public static bool IsRecordable(Type propertyType)
     {
@@ -51,7 +51,7 @@ public static class HistoryColumns
         if (type == typeof(decimal)) return true;                         // value_double (exact text in value_json)
         if (type == typeof(string)) return true;                          // value_json
         if (type.IsEnum) return true;                                     // value_json (enum name)
-        return false;                                                     // complex types deferred
+        return false;                                                     // recorded as JSON only when historizable
     }
 
     /// <summary>

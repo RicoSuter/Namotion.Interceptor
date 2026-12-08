@@ -178,14 +178,14 @@ public static class PropertyHistoryChartModel
 
     /// <summary>
     /// Gets the selections the history dialog opens with: those of <paramref name="settings"/> that it can show, otherwise
-    /// the last hour, the first offered aggregation, and the Auto period, or raw samples for a discrete property. A range
+    /// the last hour, the first offered aggregation, and the Auto period, or raw samples when <paramref name="opensOnRawSamples"/>. A range
     /// that is no preset selects the shortest preset at least as long, or the longest preset for a longer range.
     /// </summary>
     /// <param name="settings">The selections asked for, or null.</param>
     /// <param name="offeredAggregations">The aggregations the dialog offers for the property, see <see cref="GateAggregations"/>.</param>
-    /// <param name="isDiscrete">Whether the property holds a discrete state.</param>
+    /// <param name="opensOnRawSamples">Whether the dialog opens on raw samples when <paramref name="settings"/> asks for no period.</param>
     internal static DialogSelection GetInitialSelection(
-        PropertyHistoryDialogSettings? settings, IReadOnlyList<string> offeredAggregations, bool isDiscrete)
+        PropertyHistoryDialogSettings? settings, IReadOnlyList<string> offeredAggregations, bool opensOnRawSamples)
     {
         var rangeIndex = 0;
         if (settings?.Range is { } range && range > TimeSpan.Zero)
@@ -201,9 +201,9 @@ public static class PropertyHistoryChartModel
             }
         }
 
-        // A discrete property defaults to raw samples: its transitions are the data, and bucketing would only round
-        // them to the bucket edge.
-        var periodIndex = isDiscrete ? FindRawPeriodIndex() : 0;
+        // A discrete or JSON property defaults to raw samples: its transitions are the data, and bucketing would only
+        // round them to the bucket edge, or carry the held value into every bucket.
+        var periodIndex = opensOnRawSamples ? FindRawPeriodIndex() : 0;
         if (settings?.Period is { } period)
         {
             for (var index = 0; index < Periods.Count; index++)
@@ -478,13 +478,80 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// Returns true when a property holds a discrete state rather than a measurement, so its history
     /// reads as a sequence of steps between named values instead of a curve. Booleans, enums, and
-    /// strings qualify by type; anything else opts in with <c>[State(IsDiscrete = true)]</c>.
+    /// strings qualify by type; anything else opts in with <c>[State(IsDiscrete = true)]</c>. A type history records
+    /// as JSON (<see cref="HistoryEligibility.IsRecordedAsJson"/>) is never discrete.
     /// </summary>
     public static bool IsDiscrete(Type propertyType, bool isDiscreteState)
     {
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
-        return isDiscreteState || type == typeof(bool) || type == typeof(string) || type.IsEnum;
+        return type == typeof(bool) || type == typeof(string) || type.IsEnum ||
+            (isDiscreteState && !HistoryEligibility.IsRecordedAsJson(propertyType));
     }
+
+    /// <summary>
+    /// Builds the rows of the dialog's table, newest first. With <paramref name="keepsRecordedNulls"/>, a null is a
+    /// recorded null and shows as "no value"; otherwise a null is left out. For raw samples, the value held at
+    /// <paramref name="from"/> is the oldest row unless a sample sits exactly at <paramref name="from"/>.
+    /// </summary>
+    /// <param name="heldAtStart">The value held entering the window, or null when it is unknown or not shown.</param>
+    /// <param name="from">The start of the window.</param>
+    /// <param name="points">The points of the series, ascending by time.</param>
+    /// <param name="isRaw">Whether the points are raw samples rather than buckets.</param>
+    /// <param name="keepsRecordedNulls">Whether a null point is a recorded null to show, as for raw samples of a
+    /// JSON value.</param>
+    internal static List<(DateTimeOffset Time, string Value)> BuildTableRows(
+        HistoryPoint? heldAtStart, DateTimeOffset from, IReadOnlyList<HistoryPoint> points, bool isRaw,
+        bool keepsRecordedNulls)
+    {
+        var rows = new List<(DateTimeOffset Time, string Value)>(points.Count + 1);
+        for (var index = points.Count - 1; index >= 0; index--)
+        {
+            var point = points[index];
+            if (keepsRecordedNulls || point.Json is not null)
+            {
+                rows.Add((point.Timestamp, FormatTableValue(point)));
+            }
+        }
+
+        if (isRaw && heldAtStart is { } held && (points.Count == 0 || points[0].Timestamp > from))
+        {
+            rows.Add((from, FormatTableValue(held)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Formats a point of the dialog's table: an object as its top-level members as name value pairs, a string as its
+    /// text, any other value as its JSON text.
+    /// </summary>
+    internal static string FormatTableValue(HistoryPoint point)
+    {
+        if (point.Json is not { } json)
+        {
+            return "no value";
+        }
+
+        if (json.ValueKind != JsonValueKind.Object)
+        {
+            return FormatTableMember(json);
+        }
+
+        if (IsOversizePlaceholder(json))
+        {
+            return OversizeText;
+        }
+
+        var members = string.Join(", ", json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}"));
+        return members.Length > 0 ? members : "(empty)";
+    }
+
+    private const string OversizeText = "(value too large)";
+
+    private static bool IsOversizePlaceholder(JsonElement json) => json.TryGetProperty("$oversize", out _);
+
+    private static string FormatTableMember(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
 
     /// <summary>
     /// The aggregations to offer, in display order (time-weighted average first for numeric), gated by:
@@ -642,7 +709,7 @@ public static class PropertyHistoryChartModel
             // showing its raw JSON as a state label is worse than saying what happened.
             if (json.ValueKind == JsonValueKind.Object)
             {
-                return json.TryGetProperty("$oversize", out _) ? "(value too large)" : json.ToString();
+                return IsOversizePlaceholder(json) ? OversizeText : json.ToString();
             }
 
             if (json.ValueKind != JsonValueKind.String)
