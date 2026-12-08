@@ -20,71 +20,23 @@ public class PropertyHistoryChartModelTests
         Assert.False(result);
     }
 
-    [Fact]
-    public void WhenTableValueIsObject_ThenMembersAreNamePairs()
+    [Theory]
+    [InlineData("""{"latitude":47.5,"longitude":8.25,"position":{"floor":2}}""", """latitude 47.5, longitude 8.25, position {"floor":2}""")]
+    [InlineData("\"On\"", "On")]
+    [InlineData("""{"$oversize":true,"size":99}""", "(value too large)")]
+    [InlineData("{}", "(empty)")]
+    [InlineData(null, "no value")]
+    public void WhenTableValueIsFormatted_ThenTextMatches(string? json, string expected)
     {
         // Arrange
         var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null,
-            JsonSerializer.SerializeToElement(new { latitude = 47.5, longitude = 8.25, position = new { floor = 2 } }));
+            json is null ? null : JsonSerializer.Deserialize<JsonElement>(json));
 
         // Act
         var text = PropertyHistoryChartModel.FormatTableValue(point);
 
         // Assert
-        Assert.Equal("""latitude 47.5, longitude 8.25, position {"floor":2}""", text);
-    }
-
-    [Fact]
-    public void WhenTableValueIsString_ThenItIsTheText()
-    {
-        // Arrange
-        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, JsonSerializer.SerializeToElement("On"));
-
-        // Act
-        var text = PropertyHistoryChartModel.FormatTableValue(point);
-
-        // Assert
-        Assert.Equal("On", text);
-    }
-
-    [Fact]
-    public void WhenTableValueIsOversizePlaceholder_ThenValueTooLarge()
-    {
-        // Arrange
-        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null,
-            JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["$oversize"] = true, ["size"] = 99 }));
-
-        // Act
-        var text = PropertyHistoryChartModel.FormatTableValue(point);
-
-        // Assert
-        Assert.Equal("(value too large)", text);
-    }
-
-    [Fact]
-    public void WhenTableValueIsEmptyObject_ThenEmpty()
-    {
-        // Arrange
-        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, JsonSerializer.SerializeToElement(new { }));
-
-        // Act
-        var text = PropertyHistoryChartModel.FormatTableValue(point);
-
-        // Assert
-        Assert.Equal("(empty)", text);
-    }
-
-    [Fact]
-    public void WhenTableValueIsNull_ThenNoValue()
-    {
-        // Arrange
-        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, null);
-
-        // Act
-        var text = PropertyHistoryChartModel.FormatTableValue(point);
-
-        // Assert
-        Assert.Equal("no value", text);
+        Assert.Equal(expected, text);
     }
 
     [Theory]
@@ -907,21 +859,6 @@ public class PropertyHistoryChartModelTests
 
         // Assert
         Assert.Equal(new PropertyHistoryChartModel.DialogSelection(0, 0, HistoryAggregations.TimeWeightedAverage), selection);
-    }
-
-    [Fact]
-    public void WhenPropertyIsJsonColumn_ThenInitialSelectionIsRaw()
-    {
-        // Arrange
-        string[] offered = [HistoryAggregations.Last, HistoryAggregations.First, HistoryAggregations.Count];
-        var opensOnRawSamples = HistoryColumns.GetValueColumnFor(typeof(HomeBlaze.Abstractions.Common.GeoCoordinate)) == ValueColumn.Json;
-
-        // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, opensOnRawSamples);
-
-        // Assert
-        Assert.True(opensOnRawSamples);
-        Assert.True(PropertyHistoryChartModel.Periods[selection.PeriodIndex].IsRaw);
     }
 
     [Fact]

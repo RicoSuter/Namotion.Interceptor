@@ -43,7 +43,7 @@ public class HistoryEligibilityTests
     [InlineData(typeof(GeoCoordinate?), true)]
     [InlineData(typeof(UnmarkedValue), false)]
     [InlineData(typeof(DateTime), false)]
-    public void WhenTypeIsChecked_ThenIsRecordedAsJsonIsTrueOnlyForNonScalars(Type type, bool expected)
+    public void WhenTypeIsChecked_ThenIsRecordedAsJsonIsTrueOnlyForHistorizableNonScalars(Type type, bool expected)
     {
         // Act
         var result = HistoryEligibility.IsRecordedAsJson(type);
@@ -66,7 +66,7 @@ public class HistoryEligibilityTests
     }
 
     [Fact]
-    public void WhenStatePropertyTypeIsNotRecordable_ThenHasHistoryIsFalse()
+    public void WhenStatePropertyTypeIsNotHistorizable_ThenHasHistoryIsFalse()
     {
         // Arrange
         var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Marker));
@@ -76,19 +76,6 @@ public class HistoryEligibilityTests
 
         // Assert
         Assert.False(result);
-    }
-
-    [Fact]
-    public void WhenTypeIsHistorizable_ThenHasHistoryIsTrue()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Marked));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.True(result);
     }
 
     [Fact]
@@ -102,19 +89,6 @@ public class HistoryEligibilityTests
 
         // Assert
         Assert.True(result);
-    }
-
-    [Fact]
-    public void WhenTypeIsNotHistorizable_ThenHasHistoryIsFalse()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Unmarked));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.False(result);
     }
 
     [Fact]
@@ -176,13 +150,7 @@ public partial class EligibilityTestSubject
     public partial Guid Marker { get; set; }
 
     [State]
-    public partial MarkedValue Marked { get; set; }
-
-    [State]
     public partial GeoCoordinate? Location { get; set; }
-
-    [State]
-    public partial UnmarkedValue Unmarked { get; set; }
 
     [State(IsHistorized = false)]
     public partial double Noise { get; set; }

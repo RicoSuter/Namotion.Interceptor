@@ -108,14 +108,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 valueType = typeof(JsonElement);
                 if (value is not null)
                 {
-                    if (TrySerialize(fullPath, value, out var element))
-                    {
-                        value = element;
-                    }
-                    else
-                    {
-                        value = null;
-                    }
+                    value = SerializeOrNull(fullPath, value);
                 }
             }
 
@@ -128,12 +121,11 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         return ValueTask.CompletedTask;
     }
 
-    private bool TrySerialize(string path, object value, out JsonElement element)
+    private object? SerializeOrNull(string path, object value)
     {
         try
         {
-            element = HistoryJson.Serialize(value);
-            return true;
+            return HistoryJson.Serialize(value);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -150,8 +142,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                     path, value.GetType());
             }
 
-            element = default;
-            return false;
+            return null;
         }
     }
 

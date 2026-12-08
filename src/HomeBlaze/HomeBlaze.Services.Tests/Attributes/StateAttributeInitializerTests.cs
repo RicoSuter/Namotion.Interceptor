@@ -161,52 +161,23 @@ public class StateAttributeInitializerTests
         Assert.True(metadata.IsHistorized);
     }
 
-    [Fact]
-    public void WhenInterfaceSetsIsHistorizedFalse_ThenMergedMetadataIsNotHistorized()
+    [Theory]
+    [InlineData(nameof(MergeTestSubject.SignalStrength), false)]
+    [InlineData(nameof(MergeTestSubject.Humidity), false)]
+    [InlineData(nameof(MergeTestSubject.Noise), true)]
+    public void WhenInterfaceSetsIsHistorizedFalse_ThenMergedValueFollowsTheClassOnlyWhenItSetsIt(string propertyName, bool expected)
     {
         // Arrange
         var context = CreateContext();
         var subject = new MergeTestSubject(context);
 
         // Act
-        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.SignalStrength))!;
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
         var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
 
         // Assert
         Assert.NotNull(metadata);
-        Assert.False(metadata.IsHistorized);
-    }
-
-    [Fact]
-    public void WhenClassStateDoesNotSetIsHistorized_ThenInterfaceFalseIsKept()
-    {
-        // Arrange
-        var context = CreateContext();
-        var subject = new MergeTestSubject(context);
-
-        // Act
-        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.Humidity))!;
-        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
-
-        // Assert
-        Assert.NotNull(metadata);
-        Assert.False(metadata.IsHistorized);
-    }
-
-    [Fact]
-    public void WhenClassSetsIsHistorizedTrue_ThenItOverridesTheInterface()
-    {
-        // Arrange
-        var context = CreateContext();
-        var subject = new MergeTestSubject(context);
-
-        // Act
-        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MergeTestSubject.Noise))!;
-        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
-
-        // Assert
-        Assert.NotNull(metadata);
-        Assert.True(metadata.IsHistorized);
+        Assert.Equal(expected, metadata.IsHistorized);
     }
 }
 

@@ -97,13 +97,11 @@ internal static partial class HistoryChartSeriesResolver
             var property = ResolveProperty(resolver, series[index], path);
             var metadata = property?.GetStateMetadata();
             var hasHistory = property?.HasHistory() ?? false;
-            var kind = property is null
-                ? HistoryChartSeriesKind.Missing
-                : hasHistory && HistoryEligibility.IsRecordedAsJson(property.Type)
-                    ? HistoryChartSeriesKind.NotChartable
-                    : PropertyHistoryChartModel.IsDiscrete(property.Type, metadata?.IsDiscrete ?? false)
-                        ? HistoryChartSeriesKind.Band
-                        : HistoryChartSeriesKind.Line;
+            var kind =
+                property is null ? HistoryChartSeriesKind.Missing :
+                hasHistory && HistoryEligibility.IsRecordedAsJson(property.Type) ? HistoryChartSeriesKind.NotChartable :
+                PropertyHistoryChartModel.IsDiscrete(property.Type, metadata?.IsDiscrete ?? false) ? HistoryChartSeriesKind.Band :
+                HistoryChartSeriesKind.Line;
 
             result[index] = new HistoryChartSeriesInfo(
                 GetLabel(label, metadata, property, path),

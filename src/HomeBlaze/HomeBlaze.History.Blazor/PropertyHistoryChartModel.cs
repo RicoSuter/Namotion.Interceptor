@@ -183,7 +183,7 @@ public static class PropertyHistoryChartModel
     /// </summary>
     /// <param name="settings">The selections asked for, or null.</param>
     /// <param name="offeredAggregations">The aggregations the dialog offers for the property, see <see cref="GateAggregations"/>.</param>
-    /// <param name="opensOnRawSamples">Whether the property holds a discrete state or a JSON value, which bucketing would only repeat or drop.</param>
+    /// <param name="opensOnRawSamples">Whether the dialog opens on raw samples when <paramref name="settings"/> asks for no period.</param>
     internal static DialogSelection GetInitialSelection(
         PropertyHistoryDialogSettings? settings, IReadOnlyList<string> offeredAggregations, bool opensOnRawSamples)
     {
@@ -493,9 +493,8 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Formats a point of the dialog's table: a recorded null as "no value", a JSON string as its text, an oversize
-    /// placeholder as "(value too large)", an empty object as "(empty)", any other object as its top-level members as
-    /// <c>name value</c> pairs joined by commas with nested values as compact JSON, and any other value as its JSON text.
+    /// Formats a point of the dialog's table: an object as its top-level members as name value pairs, a string as its
+    /// text, any other value as its JSON text.
     /// </summary>
     internal static string FormatTableValue(HistoryPoint point)
     {
@@ -509,11 +508,13 @@ public static class PropertyHistoryChartModel
             return FormatTableMember(json);
         }
 
-        return IsOversizePlaceholder(json)
-            ? OversizeText
-            : json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}").ToArray() is { Length: > 0 } members
-                ? string.Join(", ", members)
-                : "(empty)";
+        if (IsOversizePlaceholder(json))
+        {
+            return OversizeText;
+        }
+
+        var members = string.Join(", ", json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}"));
+        return members.Length > 0 ? members : "(empty)";
     }
 
     private const string OversizeText = "(value too large)";

@@ -271,9 +271,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
 
     private JsonElement SerializeJson(object value, out int textLength)
     {
-        // A JsonElement is a value the recorder already encoded; Clone keeps the value valid if the caller disposes
-        // its document; a no-op for a standalone element. enum -> name; string -> native JSON. Any value larger
-        // than the cap records the oversize placeholder instead.
+        // Clone keeps a recorder-encoded JsonElement valid if the caller disposes its document; a no-op for a standalone element.
         var element = value switch
         {
             JsonElement encoded => encoded.Clone(),

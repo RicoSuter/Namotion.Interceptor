@@ -8,12 +8,9 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.History;
 
 /// <summary>
-/// Single source of truth for whether a property is recorded and whether the UI offers the history
-/// action. Reads the HomeBlaze registry attribute (there is no IsState member on
-/// <see cref="RegisteredSubjectProperty"/>: "is state" is the presence of the HomeBlaze:State attribute, which is one
-/// check, and "is historized" is a second check that its merged StateMetadata has IsHistorized true, and
-/// "has children" is <see cref="RegisteredSubjectProperty.CanContainSubjects"/>), then defers to
-/// <see cref="IsHistorizableType"/> for the type half.
+/// Single source of truth for whether a property is recorded and whether the UI offers the history action.
+/// <see cref="RegisteredSubjectProperty"/> has no IsState member, so "is state" is the HomeBlaze:State registry
+/// attribute, and "is historized" is IsHistorized on its merged StateMetadata.
 ///
 /// It lives here rather than in HomeBlaze.History.Abstractions because it is the one piece of
 /// eligibility that needs the object graph, and that assembly is deliberately graph-free.
