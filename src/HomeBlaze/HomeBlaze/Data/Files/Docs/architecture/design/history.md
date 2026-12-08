@@ -345,9 +345,7 @@ The property history dialog is available for eligible `[State]` properties when 
 
 ### State timeline
 
-A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`.
-
-A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table whose oldest row is the value held at the start of the range, so a value that did not change in it still shows: an object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
+A discrete property renders as a state timeline instead: a proportional band of constant-value runs, a legend, and a newest-first table of transitions with durations. Discrete means `bool`, `enum` or `string` by type, or anything marked `[State(IsDiscrete = true)]`, except a `[Historizable]` type, which is never discrete.
 
 The reason is that a line chart misrepresents a discrete value three ways at once: the value axis auto-scales far past a 0/1 range, an averaging default reports fractions for a state that was never fractional, and joining the points implies the value passed through everything in between.
 
@@ -364,6 +362,8 @@ The band distinguishes three states, which is the distinction a line chart canno
 Filling the start of a window needs the value held entering it, which a raw query does not return, so the merger exposes `GetValueAtAsync`. Without it a property whose last change predates the window renders as unknown rather than as its actual state.
 
 A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. A value that holds since startup or since a restart therefore shows as "No data" until it next changes, because nothing records it when recording starts (see the known limitations below). Recording a starting sample is planned separately.
+
+A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table. For raw samples the oldest row is the value held at the start of the range, so a value that did not change in it still shows, unless the range holds more samples than the point cap and the result is truncated. An object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
 
 `get_property_history` takes:
 

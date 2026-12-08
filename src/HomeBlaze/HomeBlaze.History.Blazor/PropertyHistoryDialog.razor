@@ -281,7 +281,8 @@
                 _chartData = null;
                 // A truncated window lacks its oldest samples, so the value held at its start would skip them.
                 var heldAtStart = result.IsTruncated ? null : result.ValuesAtStart[0];
-                _tableRows = PropertyHistoryChartModel.BuildTableRows(heldAtStart, from, series.Points, isRaw);
+                _tableRows = PropertyHistoryChartModel.BuildTableRows(
+                    heldAtStart, from, series.Points, isRaw, keepsRecordedNulls: isRaw && _isJsonColumn);
             }
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)

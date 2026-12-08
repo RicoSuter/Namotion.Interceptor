@@ -489,22 +489,25 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Builds the rows of the dialog's table, newest first. A raw null is a recorded null and shows as "no value"; a
-    /// bucketed null means the bucket holds no known value and is left out. For raw samples, the value held at
+    /// Builds the rows of the dialog's table, newest first. With <paramref name="keepsRecordedNulls"/>, a null is a
+    /// recorded null and shows as "no value"; otherwise a null is left out. For raw samples, the value held at
     /// <paramref name="from"/> is the oldest row unless a sample sits exactly at <paramref name="from"/>.
     /// </summary>
     /// <param name="heldAtStart">The value held entering the window, or null when it is unknown or not shown.</param>
     /// <param name="from">The start of the window.</param>
     /// <param name="points">The points of the series, ascending by time.</param>
     /// <param name="isRaw">Whether the points are raw samples rather than buckets.</param>
+    /// <param name="keepsRecordedNulls">Whether a null point is a recorded null to show, as for raw samples of a
+    /// JSON value.</param>
     internal static List<(DateTimeOffset Time, string Value)> BuildTableRows(
-        HistoryPoint? heldAtStart, DateTimeOffset from, IReadOnlyList<HistoryPoint> points, bool isRaw)
+        HistoryPoint? heldAtStart, DateTimeOffset from, IReadOnlyList<HistoryPoint> points, bool isRaw,
+        bool keepsRecordedNulls)
     {
         var rows = new List<(DateTimeOffset Time, string Value)>(points.Count + 1);
         for (var index = points.Count - 1; index >= 0; index--)
         {
             var point = points[index];
-            if (isRaw || point.Json is not null)
+            if (keepsRecordedNulls || point.Json is not null)
             {
                 rows.Add((point.Timestamp, FormatTableValue(point)));
             }

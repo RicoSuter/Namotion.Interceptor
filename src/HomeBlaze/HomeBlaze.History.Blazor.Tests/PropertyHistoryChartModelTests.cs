@@ -37,7 +37,7 @@ public class PropertyHistoryChartModelTests
         HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(1), "\"A\""), CreateJsonPoint(from.AddMinutes(2), "\"B\"")];
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true);
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: true);
 
         // Assert
         Assert.Equal([(from.AddMinutes(2), "B"), (from.AddMinutes(1), "A")], rows);
@@ -51,10 +51,24 @@ public class PropertyHistoryChartModelTests
         HistoryPoint[] points = [new(from.AddMinutes(1), null, null)];
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true);
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: true);
 
         // Assert
         Assert.Equal([(from.AddMinutes(1), "no value")], rows);
+    }
+
+    [Fact]
+    public void WhenNumericRawWindowHoldsOnlyNulls_ThenNoRowIsBuilt()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from.AddMinutes(1), null, null), new(from.AddMinutes(2), null, null)];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: false);
+
+        // Assert
+        Assert.Empty(rows);
     }
 
     [Fact]
@@ -65,7 +79,7 @@ public class PropertyHistoryChartModelTests
         HistoryPoint[] points = [new(from, null, null), CreateJsonPoint(from.AddHours(1), "\"A\"")];
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(CreateJsonPoint(from.AddDays(-1), "\"Held\""), from, points, isRaw: false);
+        var rows = PropertyHistoryChartModel.BuildTableRows(CreateJsonPoint(from.AddDays(-1), "\"Held\""), from, points, isRaw: false, keepsRecordedNulls: false);
 
         // Assert
         Assert.Equal([(from.AddHours(1), "A")], rows);
@@ -80,7 +94,7 @@ public class PropertyHistoryChartModelTests
         HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(5), "\"Driving\"")];
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, points, isRaw: true);
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, points, isRaw: true, keepsRecordedNulls: true);
 
         // Assert
         Assert.Equal([(from.AddMinutes(5), "Driving"), (from, "Parked")], rows);
@@ -94,7 +108,7 @@ public class PropertyHistoryChartModelTests
         var held = CreateJsonPoint(from.AddDays(-3), "\"Parked\"");
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, [], isRaw: true);
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, [], isRaw: true, keepsRecordedNulls: true);
 
         // Assert
         Assert.Equal([(from, "Parked")], rows);
@@ -108,7 +122,7 @@ public class PropertyHistoryChartModelTests
         var sample = CreateJsonPoint(from, "\"Parked\"");
 
         // Act
-        var rows = PropertyHistoryChartModel.BuildTableRows(sample, from, [sample], isRaw: true);
+        var rows = PropertyHistoryChartModel.BuildTableRows(sample, from, [sample], isRaw: true, keepsRecordedNulls: true);
 
         // Assert
         Assert.Equal([(from, "Parked")], rows);
