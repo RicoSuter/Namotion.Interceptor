@@ -224,7 +224,7 @@ public partial class InMemoryHistoryStoreSubject :
         // The change-queue subscription is live from construction, before the first await. The
         // coverage session starts only afterwards, so no change can fall inside claimed coverage
         // without reaching the engine.
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, _logger);
         _recorder = recorder;
 
         // A recorder is not a sink that can fall behind the model, so the settled condition never holds

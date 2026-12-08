@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.History.Abstractions;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Registry;
@@ -16,7 +18,7 @@ namespace HomeBlaze.History;
 /// were identical in intent but had to stay in lockstep by hand, and move detection is the subtle
 /// part: it decides which samples a later query can still reach.
 /// </summary>
-public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver)
+public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver, ILogger? logger = null)
 {
     // Last canonical subject path seen per subject and property. Comparing the path the resolver
     // returns against the stored one detects a move without this class subscribing to anything; it
@@ -30,6 +32,9 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     // this cannot rely on being told when a subject goes away.
     private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, string>> _lastSubjectPath = new();
     private readonly Lock _pathCacheLock = new();
+
+    // Paths whose values could not be serialized, so the warning is logged once per path. Guarded by _pathCacheLock.
+    private readonly HashSet<string> _unserializablePaths = new(StringComparer.Ordinal);
 
     private readonly ThroughputCounter _incomingThroughput = new();
     private readonly ThroughputCounter _recordedThroughput = new();
@@ -92,13 +97,58 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 pathsByProperty[propertyName] = subjectPath;
             }
 
-            if (engine.TryRecord(fullPath, change.ChangedTimestamp, change.GetNewValue<object>(), registered.Type))
+            // A value whose type is not a known scalar reaches the engine already encoded as JSON, so the engines
+            // never see the type.
+            var value = change.GetNewValue<object>();
+            var valueType = registered.Type;
+            if (!HistoryColumns.IsRecordable(valueType))
+            {
+                valueType = typeof(JsonElement);
+                if (value is not null)
+                {
+                    if (!TrySerialize(fullPath, value, out var element))
+                    {
+                        continue;
+                    }
+
+                    value = element;
+                }
+            }
+
+            if (engine.TryRecord(fullPath, change.ChangedTimestamp, value, valueType))
             {
                 _recordedThroughput.Add(1);
             }
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private bool TrySerialize(string path, object value, out JsonElement element)
+    {
+        try
+        {
+            element = HistoryJson.Serialize(value);
+            return true;
+        }
+        catch (Exception exception) when (exception is NotSupportedException or JsonException)
+        {
+            bool isFirstFailure;
+            lock (_pathCacheLock)
+            {
+                isFirstFailure = _unserializablePaths.Add(path);
+            }
+
+            if (isFirstFailure)
+            {
+                logger?.LogWarning(exception,
+                    "History skips the values of '{Path}' because its type {Type} cannot be serialized to JSON.",
+                    path, value.GetType());
+            }
+
+            element = default;
+            return false;
+        }
     }
 
     /// <summary>
