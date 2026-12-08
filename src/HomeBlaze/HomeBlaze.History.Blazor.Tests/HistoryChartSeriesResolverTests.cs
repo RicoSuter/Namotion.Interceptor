@@ -320,6 +320,21 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Fact]
+    public void WhenHistorizableObjectIsNotHistorized_ThenNoHistoryRecorded()
+    {
+        // Arrange
+        var (resolver, root) = CreateGraph(new HistoryChartSeries { Path = "/ParkedLocation" });
+
+        // Act
+        var series = Resolve(resolver, root.Chart!);
+
+        // Assert
+        var entry = Assert.Single(series);
+        Assert.False(entry.HasHistory);
+        Assert.Equal("no history recorded", entry.Note);
+    }
+
+    [Fact]
     public void WhenAValueOfAnotherPropertyChanges_ThenTheValuesOfTheSeriesAreUnchanged()
     {
         // Arrange

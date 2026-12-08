@@ -178,14 +178,14 @@ public static class PropertyHistoryChartModel
 
     /// <summary>
     /// Gets the selections the history dialog opens with: those of <paramref name="settings"/> that it can show, otherwise
-    /// the last hour, the first offered aggregation, and the Auto period, or raw samples for a discrete property. A range
+    /// the last hour, the first offered aggregation, and the Auto period, or raw samples when <paramref name="opensOnRawSamples"/>. A range
     /// that is no preset selects the shortest preset at least as long, or the longest preset for a longer range.
     /// </summary>
     /// <param name="settings">The selections asked for, or null.</param>
     /// <param name="offeredAggregations">The aggregations the dialog offers for the property, see <see cref="GateAggregations"/>.</param>
-    /// <param name="isDiscrete">Whether the property holds a discrete state.</param>
+    /// <param name="opensOnRawSamples">Whether the property holds a discrete state or a JSON value, which bucketing would only repeat or drop.</param>
     internal static DialogSelection GetInitialSelection(
-        PropertyHistoryDialogSettings? settings, IReadOnlyList<string> offeredAggregations, bool isDiscrete)
+        PropertyHistoryDialogSettings? settings, IReadOnlyList<string> offeredAggregations, bool opensOnRawSamples)
     {
         var rangeIndex = 0;
         if (settings?.Range is { } range && range > TimeSpan.Zero)
@@ -201,9 +201,9 @@ public static class PropertyHistoryChartModel
             }
         }
 
-        // A discrete property defaults to raw samples: its transitions are the data, and bucketing would only round
-        // them to the bucket edge.
-        var periodIndex = isDiscrete ? FindRawPeriodIndex() : 0;
+        // A discrete or JSON property defaults to raw samples: its transitions are the data, and bucketing would only
+        // round them to the bucket edge, or carry the held value into every bucket.
+        var periodIndex = opensOnRawSamples ? FindRawPeriodIndex() : 0;
         if (settings?.Period is { } period)
         {
             for (var index = 0; index < Periods.Count; index++)
@@ -488,6 +488,7 @@ public static class PropertyHistoryChartModel
 
     /// <summary>
     /// Formats a point of the dialog's table: a recorded null as "no value", a JSON string as its text, an object as
+    /// an oversize placeholder as "(value too large)", an empty object as "(empty)", an object as
     /// its top-level members as <c>name value</c> pairs joined by commas with nested values as compact JSON, and any
     /// other value as its JSON text.
     /// </summary>
@@ -495,13 +496,25 @@ public static class PropertyHistoryChartModel
     {
         if (point.Json is not { } json)
         {
-            return point.Number is { } number ? number.ToString(CultureInfo.CurrentCulture) : "no value";
+            return "no value";
         }
 
-        return json.ValueKind == JsonValueKind.Object
-            ? string.Join(", ", json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}"))
-            : FormatTableMember(json);
+        if (json.ValueKind != JsonValueKind.Object)
+        {
+            return FormatTableMember(json);
+        }
+
+        return IsOversizePlaceholder(json)
+            ? OversizeText
+            : json.EnumerateObject().Select(member => $"{member.Name} {FormatTableMember(member.Value)}").ToArray() is { Length: > 0 } members
+                ? string.Join(", ", members)
+                : "(empty)";
     }
+
+    private const string OversizeText = "(value too large)";
+
+    // An oversize value is recorded as a placeholder object rather than the value itself.
+    private static bool IsOversizePlaceholder(JsonElement json) => json.TryGetProperty("$oversize", out _);
 
     private static string FormatTableMember(JsonElement value) =>
         value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
@@ -662,7 +675,7 @@ public static class PropertyHistoryChartModel
             // showing its raw JSON as a state label is worse than saying what happened.
             if (json.ValueKind == JsonValueKind.Object)
             {
-                return json.TryGetProperty("$oversize", out _) ? "(value too large)" : json.ToString();
+                return IsOversizePlaceholder(json) ? OversizeText : json.ToString();
             }
 
             if (json.ValueKind != JsonValueKind.String)

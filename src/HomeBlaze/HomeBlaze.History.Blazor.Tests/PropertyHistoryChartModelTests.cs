@@ -38,6 +38,33 @@ public class PropertyHistoryChartModelTests
     }
 
     [Fact]
+    public void WhenTableValueIsOversizePlaceholder_ThenValueTooLarge()
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null,
+            JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["$oversize"] = true, ["size"] = 99 }));
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal("(value too large)", text);
+    }
+
+    [Fact]
+    public void WhenTableValueIsEmptyObject_ThenEmpty()
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null, JsonSerializer.SerializeToElement(new { }));
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal("(empty)", text);
+    }
+
+    [Fact]
     public void WhenTableValueIsNull_ThenNoValue()
     {
         // Arrange
@@ -866,10 +893,25 @@ public class PropertyHistoryChartModelTests
     public void WhenTheDialogOpensWithoutSettings_ThenItShowsTheLastHourAutoAndTheFirstOfferedAggregation()
     {
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(null, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(null, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(new PropertyHistoryChartModel.DialogSelection(0, 0, HistoryAggregations.TimeWeightedAverage), selection);
+    }
+
+    [Fact]
+    public void WhenPropertyIsJsonColumn_ThenInitialSelectionIsRaw()
+    {
+        // Arrange
+        string[] offered = [HistoryAggregations.Last, HistoryAggregations.First, HistoryAggregations.Count];
+        var opensOnRawSamples = HistoryColumns.GetValueColumnFor(typeof(HomeBlaze.Abstractions.Common.GeoCoordinate)) == ValueColumn.Json;
+
+        // Act
+        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, opensOnRawSamples);
+
+        // Assert
+        Assert.True(opensOnRawSamples);
+        Assert.True(PropertyHistoryChartModel.Periods[selection.PeriodIndex].IsRaw);
     }
 
     [Fact]
@@ -879,7 +921,7 @@ public class PropertyHistoryChartModelTests
         string[] offered = [HistoryAggregations.Last, HistoryAggregations.First, HistoryAggregations.Count];
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, isDiscrete: true);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, opensOnRawSamples: true);
 
         // Assert
         Assert.True(PropertyHistoryChartModel.Periods[selection.PeriodIndex].IsRaw);
@@ -894,7 +936,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(TimeSpan.FromHours(6), period, HistoryAggregations.Maximum);
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal("Last 6 hours", PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
@@ -912,7 +954,7 @@ public class PropertyHistoryChartModelTests
 
         // Act
         var selection = PropertyHistoryChartModel.GetInitialSelection(
-            new PropertyHistoryDialogSettings(Period: period), NumberAggregations, isDiscrete: false);
+            new PropertyHistoryDialogSettings(Period: period), NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(period, PropertyHistoryChartModel.Periods[selection.PeriodIndex]);
@@ -930,7 +972,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(TimeSpan.FromMinutes(rangeMinutes));
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(expectedLabel, PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
@@ -945,7 +987,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(Aggregation: HistoryAggregations.Sum);
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, offered, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, offered, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(HistoryAggregations.Last, selection.Aggregation);

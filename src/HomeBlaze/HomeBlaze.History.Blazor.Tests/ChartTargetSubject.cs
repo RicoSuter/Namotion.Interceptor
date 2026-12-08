@@ -15,6 +15,9 @@ public enum ChartTargetMode
 [InterceptorSubject]
 public partial class ChartTargetSubject
 {
+    [State(IsHistorized = false)]
+    public partial GeoCoordinate? ParkedLocation { get; set; }
+
     [State]
     public partial GeoCoordinate? Location { get; set; }
 

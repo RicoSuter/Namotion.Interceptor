@@ -153,7 +153,7 @@
         var isDiscrete = PropertyHistoryChartModel.IsDiscrete(PropertyType, IsDiscreteState);
         _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, supportedAggregations, isDiscrete);
 
-        var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete || column == ValueColumn.Json);
         _rangeIndex = selection.RangeIndex;
         _periodIndex = selection.PeriodIndex;
         _aggregation = selection.Aggregation;
@@ -272,9 +272,9 @@
             else
             {
                 _chartData = null;
-                // Newest first. A raw null is a recorded null; a bucketed one only means no data in that bucket.
+                // Newest first. A raw null is a recorded null; a bucketed one means the bucket holds no known value.
                 _tableRows = Enumerable.Reverse(series.Points)
-                    .Where(point => isRaw || point.Json is not null || point.Number is not null)
+                    .Where(point => isRaw || point.Json is not null)
                     .Select(point => (point.Timestamp, PropertyHistoryChartModel.FormatTableValue(point)))
                     .ToList();
             }
