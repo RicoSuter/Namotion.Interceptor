@@ -34,13 +34,14 @@ public static class HistoryEligibility
     }
 
     /// <summary>Returns true if history records a value of <paramref name="propertyType"/> as JSON: a historizable type that is not a known scalar.</summary>
-    public static bool IsRecordedAsJson(Type propertyType) => !HistoryColumns.IsRecordable(propertyType);
+    public static bool IsRecordedAsJson(Type propertyType) =>
+        !HistoryColumns.IsRecordable(propertyType) && IsHistorizableType(propertyType);
 
     /// <summary>
     /// Returns true if history can record a value of <paramref name="propertyType"/>: a known scalar
     /// (<see cref="HistoryColumns.IsRecordable"/>) or a type marked with <see cref="HistorizableAttribute"/>.
     /// </summary>
-    public static bool IsHistorizableType(Type propertyType) =>
+    internal static bool IsHistorizableType(Type propertyType) =>
         HistoryColumns.IsRecordable(propertyType) ||
         HistorizableTypes.GetOrAdd(
             Nullable.GetUnderlyingType(propertyType) ?? propertyType,

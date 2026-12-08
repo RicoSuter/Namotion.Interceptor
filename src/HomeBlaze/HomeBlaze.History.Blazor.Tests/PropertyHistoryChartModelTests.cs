@@ -11,6 +11,16 @@ public class PropertyHistoryChartModelTests
     private static readonly IReadOnlyList<string> NumberAggregations = HistoryAggregations.All;
 
     [Fact]
+    public void WhenJsonRecordedTypeIsMarkedDiscrete_ThenIsDiscreteIsFalse()
+    {
+        // Act
+        var result = PropertyHistoryChartModel.IsDiscrete(typeof(HomeBlaze.Abstractions.Common.GeoCoordinate?), isDiscreteState: true);
+
+        // Assert
+        Assert.False(result);
+    }
+
+    [Fact]
     public void WhenTableValueIsObject_ThenMembersAreNamePairs()
     {
         // Arrange

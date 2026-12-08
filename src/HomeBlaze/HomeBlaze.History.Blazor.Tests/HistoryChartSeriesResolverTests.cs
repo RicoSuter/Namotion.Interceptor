@@ -6,6 +6,7 @@ using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -744,7 +745,7 @@ public class HistoryChartSeriesResolverTests
             root.Child.TryGetRegisteredSubject()!.TryGetProperty(nameof(ChartTargetSubject.Temperature))!
         ];
         var engine = new PathRecordingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
         var changes = properties
             .Select(property => SubjectPropertyChange.Create(
                 property.Reference, ChangeOrigin.Local, DateTimeOffset.UnixEpoch, null, 0.0, 1.0))

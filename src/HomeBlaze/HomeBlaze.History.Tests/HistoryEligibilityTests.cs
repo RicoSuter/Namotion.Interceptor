@@ -41,6 +41,8 @@ public class HistoryEligibilityTests
     [Theory]
     [InlineData(typeof(double), false)]
     [InlineData(typeof(GeoCoordinate?), true)]
+    [InlineData(typeof(UnmarkedValue), false)]
+    [InlineData(typeof(DateTime), false)]
     public void WhenTypeIsChecked_ThenIsRecordedAsJsonIsTrueOnlyForNonScalars(Type type, bool expected)
     {
         // Act

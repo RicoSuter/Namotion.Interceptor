@@ -5,6 +5,7 @@ using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -16,44 +17,27 @@ namespace HomeBlaze.History.Tests;
 
 public class HistoryChangeRecorderTests
 {
-    [Fact]
-    public async Task WhenCoordinateChanges_ThenEngineReceivesCamelCaseJsonElement()
+    [Theory]
+    [InlineData(420.5, """{"latitude":47.5,"longitude":8.25,"altitude":420.5}""")]
+    [InlineData(null, """{"latitude":47.5,"longitude":8.25}""")]
+    public async Task WhenCoordinateChanges_ThenEngineReceivesCamelCaseJsonElementWithoutNullMembers(double? altitude, string expectedJson)
     {
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]
         {
-            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(47.5, 8.25, 420.5))
+            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(47.5, 8.25, altitude))
         });
 
         // Assert
         var sample = Assert.Single(engine.Samples);
         Assert.Equal(typeof(JsonElement), sample.Type);
         var element = Assert.IsType<JsonElement>(sample.Value);
-        Assert.Equal("""{"latitude":47.5,"longitude":8.25,"altitude":420.5}""", element.GetRawText());
-    }
-
-    [Fact]
-    public async Task WhenAltitudeIsNull_ThenJsonOmitsAltitude()
-    {
-        // Arrange
-        var (subject, resolver) = CreateGraph();
-        var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
-
-        // Act
-        await recorder.RecordBatch(new[]
-        {
-            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(47.5, 8.25))
-        });
-
-        // Assert
-        var element = Assert.IsType<JsonElement>(Assert.Single(engine.Samples).Value);
-        Assert.Equal("""{"latitude":47.5,"longitude":8.25}""", element.GetRawText());
+        Assert.Equal(expectedJson, element.GetRawText());
     }
 
     [Fact]
@@ -62,7 +46,7 @@ public class HistoryChangeRecorderTests
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]
@@ -82,7 +66,7 @@ public class HistoryChangeRecorderTests
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]
@@ -96,24 +80,36 @@ public class HistoryChangeRecorderTests
         Assert.Equal(typeof(double), sample.Type);
     }
 
-    [Fact]
-    public async Task WhenValueCannotBeSerialized_ThenSampleIsSkippedAndOthersAreRecorded()
+    public static TheoryData<string, object> UnserializableValues => new()
+    {
+        { nameof(RecorderTestSubject.Broken), new UnserializableValue(typeof(int)) },
+        { nameof(RecorderTestSubject.Throwing), new ThrowingValue() }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnserializableValues))]
+    public async Task WhenValueCannotBeSerialized_ThenNullIsRecordedAndOthersAreRecorded(string propertyName, object value)
     {
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]
         {
-            Change<UnserializableValue?>(subject, nameof(RecorderTestSubject.Broken), new UnserializableValue(typeof(int))),
+            Change<object?>(subject, propertyName, value),
             Change(subject, nameof(RecorderTestSubject.Temperature), 21.5)
         });
 
         // Assert
-        var sample = Assert.Single(engine.Samples);
-        Assert.Equal(21.5, sample.Value);
+        Assert.Collection(engine.Samples,
+            sample =>
+            {
+                Assert.Null(sample.Value);
+                Assert.Equal(typeof(JsonElement), sample.Type);
+            },
+            sample => Assert.Equal(21.5, sample.Value));
     }
 
     [Fact]
@@ -137,43 +133,23 @@ public class HistoryChangeRecorderTests
     }
 
     [Fact]
-    public async Task WhenValueHasNaN_ThenSampleIsSkippedAndOthersAreRecorded()
+    public async Task WhenValueHasNaN_ThenNaNIsRecordedAsString()
     {
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]
         {
-            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(double.NaN, 8.25)),
-            Change(subject, nameof(RecorderTestSubject.Temperature), 21.5)
+            Change<GeoCoordinate?>(subject, nameof(RecorderTestSubject.Location), new GeoCoordinate(double.NaN, 8.25))
         });
 
         // Assert
-        var sample = Assert.Single(engine.Samples);
-        Assert.Equal(21.5, sample.Value);
-    }
-
-    [Fact]
-    public async Task WhenGetterThrows_ThenSampleIsSkippedAndOthersAreRecorded()
-    {
-        // Arrange
-        var (subject, resolver) = CreateGraph();
-        var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
-
-        // Act
-        await recorder.RecordBatch(new[]
-        {
-            Change<ThrowingValue?>(subject, nameof(RecorderTestSubject.Throwing), new ThrowingValue()),
-            Change(subject, nameof(RecorderTestSubject.Temperature), 21.5)
-        });
-
-        // Assert
-        var sample = Assert.Single(engine.Samples);
-        Assert.Equal(21.5, sample.Value);
+        var element = Assert.IsType<JsonElement>(Assert.Single(engine.Samples).Value);
+        Assert.Equal("NaN", element.GetProperty("latitude").GetString());
+        Assert.Equal("""{"latitude":"NaN","longitude":8.25}""", element.GetRawText());
     }
 
     [Fact]
@@ -182,7 +158,7 @@ public class HistoryChangeRecorderTests
         // Arrange
         var (subject, resolver) = CreateGraph();
         var engine = new CapturingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
 
         // Act
         await recorder.RecordBatch(new[]

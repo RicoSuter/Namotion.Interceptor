@@ -13,12 +13,13 @@ internal static class HistoryJson
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
     /// <summary>
-    /// Serializes <paramref name="value"/> by its runtime type. Throws when the value cannot be serialized,
-    /// for example for an unsupported member type or a NaN number.
+    /// Serializes <paramref name="value"/> by its runtime type, writing NaN and infinities as the strings "NaN",
+    /// "Infinity" and "-Infinity". Throws when the value cannot be serialized, for example for an unsupported member type.
     /// </summary>
     public static JsonElement Serialize(object value) =>
         JsonSerializer.SerializeToElement(value, value.GetType(), SerializerOptions);

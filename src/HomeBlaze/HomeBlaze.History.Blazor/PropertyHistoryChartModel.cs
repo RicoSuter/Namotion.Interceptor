@@ -478,10 +478,16 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// Returns true when a property holds a discrete state rather than a measurement, so its history
     /// reads as a sequence of steps between named values instead of a curve. Booleans, enums, and
-    /// strings qualify by type; anything else opts in with <c>[State(IsDiscrete = true)]</c>.
+    /// strings qualify by type; anything else opts in with <c>[State(IsDiscrete = true)]</c>. A type history records
+    /// as JSON (<see cref="HistoryEligibility.IsRecordedAsJson"/>) is never discrete.
     /// </summary>
     public static bool IsDiscrete(Type propertyType, bool isDiscreteState)
     {
+        if (HistoryEligibility.IsRecordedAsJson(propertyType))
+        {
+            return false;
+        }
+
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
         return isDiscreteState || type == typeof(bool) || type == typeof(string) || type.IsEnum;
     }

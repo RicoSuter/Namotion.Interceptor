@@ -18,7 +18,7 @@ namespace HomeBlaze.History;
 /// were identical in intent but had to stay in lockstep by hand, and move detection is the subtle
 /// part: it decides which samples a later query can still reach.
 /// </summary>
-public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver, ILogger? logger = null)
+public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver, ILogger logger)
 {
     // Last canonical subject path seen per subject and property. Comparing the path the resolver
     // returns against the stored one detects a move without this class subscribing to anything; it
@@ -99,7 +99,8 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
 
             // A value whose type is not a known scalar reaches the engine already encoded as JSON, so the engines
             // never see the type. A null keeps typeof(JsonElement) so the engine routes it into the same JSON column
-            // as the property's other values.
+            // as the property's other values. A value that cannot be serialized is recorded as null rather than
+            // skipped, so history stops carrying the previous value forward as current.
             var value = change.GetNewValue<object>();
             var valueType = registered.Type;
             if (HistoryEligibility.IsRecordedAsJson(valueType))
@@ -107,12 +108,14 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 valueType = typeof(JsonElement);
                 if (value is not null)
                 {
-                    if (!TrySerialize(fullPath, value, out var element))
+                    if (TrySerialize(fullPath, value, out var element))
                     {
-                        continue;
+                        value = element;
                     }
-
-                    value = element;
+                    else
+                    {
+                        value = null;
+                    }
                 }
             }
 
@@ -142,8 +145,8 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
 
             if (isFirstFailure)
             {
-                logger?.LogWarning(exception,
-                    "History skips a value of '{Path}' ({Type}) because it cannot be serialized to JSON; further failures of this path are not logged.",
+                logger.LogWarning(exception,
+                    "History records null for a value of '{Path}' ({Type}) because it cannot be serialized to JSON; further failures of this path are not logged.",
                     path, value.GetType());
             }
 
