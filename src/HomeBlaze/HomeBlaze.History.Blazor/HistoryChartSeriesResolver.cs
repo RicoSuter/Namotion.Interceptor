@@ -34,7 +34,7 @@ internal enum HistoryChartSeriesKind
 /// <param name="Property">The property, or null when the path leads nowhere.</param>
 /// <param name="Kind">How the series is drawn.</param>
 /// <param name="Unit">The unit of the property.</param>
-/// <param name="HasHistory">Whether the series queries history: the property is recorded and the chart can draw it.</param>
+/// <param name="HasHistory">Whether the property is recorded.</param>
 /// <param name="IsCumulative">Whether the property is a counter that only grows.</param>
 /// <param name="Aggregation">The aggregation the series asks for as written, its own or else the one of the chart, or null or empty for the automatic choice.</param>
 /// <param name="IsNegated">Whether a line or bar is drawn with the opposite sign.</param>
@@ -109,7 +109,7 @@ internal static partial class HistoryChartSeriesResolver
                 property,
                 kind,
                 metadata?.Unit ?? StateUnit.Default,
-                kind != HistoryChartSeriesKind.NotChartable && hasHistory,
+                hasHistory,
                 metadata?.IsCumulative ?? false,
                 string.IsNullOrEmpty(aggregation) ? chartAggregation : aggregation,
                 negate);

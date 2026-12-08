@@ -12,111 +12,42 @@ namespace HomeBlaze.History.Tests;
 
 public class HistoryEligibilityTests
 {
-    [Fact]
-    public void WhenPropertyIsRecordableScalarState_ThenHasHistoryIsTrue()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Temperature));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void WhenPropertyIsNotState_ThenHasHistoryIsFalse()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.NotState));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.False(result);
-    }
-
     [Theory]
-    [InlineData(typeof(double), false)]
-    [InlineData(typeof(GeoCoordinate?), true)]
-    [InlineData(typeof(UnmarkedValue), false)]
-    [InlineData(typeof(DateTime), false)]
-    public void WhenTypeIsChecked_ThenIsRecordedAsJsonIsTrueOnlyForHistorizableNonScalars(Type type, bool expected)
+    [InlineData(nameof(EligibilityTestSubject.Temperature), true)]
+    [InlineData(nameof(EligibilityTestSubject.Location), true)]
+    [InlineData(nameof(EligibilityTestSubject.NotState), false)]
+    [InlineData(nameof(EligibilityTestSubject.Child), false)]
+    [InlineData(nameof(EligibilityTestSubject.Marker), false)]
+    [InlineData(nameof(EligibilityTestSubject.Noise), false)]
+    public void WhenPropertyIsChecked_ThenHasHistoryMatches(string propertyName, bool expected)
     {
+        // Arrange
+        var property = GetRegisteredProperty(propertyName);
+
         // Act
-        var result = HistoryEligibility.IsRecordedAsJson(type);
+        var result = property.HasHistory();
 
         // Assert
         Assert.Equal(expected, result);
     }
 
-    [Fact]
-    public void WhenStatePropertyCanContainSubjects_ThenHasHistoryIsFalse()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Child));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void WhenStatePropertyTypeIsNotHistorizable_ThenHasHistoryIsFalse()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Marker));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void WhenNullableOfHistorizableType_ThenHasHistoryIsTrue()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Location));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void WhenStateIsNotHistorized_ThenHasHistoryIsFalse()
-    {
-        // Arrange
-        var property = GetRegisteredProperty(nameof(EligibilityTestSubject.Noise));
-
-        // Act
-        var result = property.HasHistory();
-
-        // Assert
-        Assert.False(result);
-    }
-
     [Theory]
-    [InlineData(typeof(double), true)]
-    [InlineData(typeof(MarkedValue?), true)]
-    [InlineData(typeof(UnmarkedValue), false)]
-    [InlineData(typeof(HistorizableBase), true)]
-    [InlineData(typeof(DerivedFromHistorizable), false)]
-    public void WhenCheckingType_ThenIsHistorizableTypeMatches(Type type, bool expected)
+    [InlineData(typeof(double), true, false)]
+    [InlineData(typeof(GeoCoordinate?), true, true)]
+    [InlineData(typeof(MarkedValue?), true, true)]
+    [InlineData(typeof(HistorizableBase), true, true)]
+    [InlineData(typeof(DerivedFromHistorizable), false, false)]
+    [InlineData(typeof(UnmarkedValue), false, false)]
+    [InlineData(typeof(DateTime), false, false)]
+    public void WhenTypeIsChecked_ThenIsHistorizableTypeAndIsRecordedAsJsonMatch(Type type, bool isHistorizable, bool isRecordedAsJson)
     {
         // Act
-        var result = HistoryEligibility.IsHistorizableType(type);
+        var historizableResult = HistoryEligibility.IsHistorizableType(type);
+        var recordedAsJsonResult = HistoryEligibility.IsRecordedAsJson(type);
 
         // Assert
-        Assert.Equal(expected, result);
+        Assert.Equal(isHistorizable, historizableResult);
+        Assert.Equal(isRecordedAsJson, recordedAsJsonResult);
     }
 
     private static RegisteredSubjectProperty GetRegisteredProperty(string propertyName)

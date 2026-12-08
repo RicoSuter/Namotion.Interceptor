@@ -34,8 +34,9 @@ public class JsonValueParityTests
     }
 
     [Theory]
-    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
-    public async Task WhenJsonObjectIsBucketedWithLast_ThenBucketHoldsLastObjectAcrossStores(ParityStoreFactory factory)
+    [MemberData(nameof(FirstOrLastCases))]
+    public async Task WhenJsonObjectIsBucketedWithFirstOrLast_ThenBucketHoldsThatObjectAcrossStores(
+        ParityStoreFactory factory, string aggregation, string expectedJson)
     {
         // Arrange
         using var store = factory.Create();
@@ -45,30 +46,23 @@ public class JsonValueParityTests
 
         // Act
         var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), HistoryAggregations.Last, MaxPoints: 1000));
+            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), aggregation, MaxPoints: 1000));
 
         // Assert
         var point = Assert.Single(series.Points);
-        Assert.Equal("""{"latitude":47.75,"longitude":8.5}""", point.Json!.Value.GetRawText());
+        Assert.Equal(expectedJson, point.Json!.Value.GetRawText());
     }
 
-    [Theory]
-    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
-    public async Task WhenJsonObjectIsBucketedWithFirst_ThenBucketHoldsFirstObjectAcrossStores(ParityStoreFactory factory)
+    public static TheoryData<ParityStoreFactory, string, string> FirstOrLastCases()
     {
-        // Arrange
-        using var store = factory.Create();
-        store.Record("/a/Location", Base.AddSeconds(1), Coordinate(47.5, 8.25), typeof(JsonElement));
-        store.Record("/a/Location", Base.AddSeconds(3), Coordinate(47.75, 8.5), typeof(JsonElement));
-        await store.FlushAsync();
+        var cases = new TheoryData<ParityStoreFactory, string, string>();
+        foreach (var factory in ParityStores.Factories)
+        {
+            cases.Add(factory, HistoryAggregations.First, """{"latitude":47.5,"longitude":8.25}""");
+            cases.Add(factory, HistoryAggregations.Last, """{"latitude":47.75,"longitude":8.5}""");
+        }
 
-        // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), HistoryAggregations.First, MaxPoints: 1000));
-
-        // Assert
-        var point = Assert.Single(series.Points);
-        Assert.Equal("""{"latitude":47.5,"longitude":8.25}""", point.Json!.Value.GetRawText());
+        return cases;
     }
 
     [Theory]

@@ -258,9 +258,7 @@
     }
 
     private bool CanShowHistory(int index) =>
-        !IsEditing && _hasStores == true && index >= 0
-        && _series[index] is { Property: not null } entry
-        && (entry.HasHistory || entry.Kind == HistoryChartSeriesKind.NotChartable);
+        !IsEditing && _hasStores == true && index >= 0 && _series[index] is { HasHistory: true, Property: not null };
 
     private async Task ShowHistoryAsync(HistoryChartSeriesInfo entry)
     {
@@ -477,9 +475,11 @@
         }
     }
 
-    // The path a query reads the history of the series from, or null when it is not queried.
+    // The path a query reads the history of the series from, or null when the series is not queried.
     private string? GetHistoryPath(HistoryChartSeriesInfo entry) =>
-        entry.Property is { } property && entry.HasHistory ? property.GetHistoryPath(PathResolver) : null;
+        entry.Property is { } property && entry.HasHistory && entry.Kind != HistoryChartSeriesKind.NotChartable
+            ? property.GetHistoryPath(PathResolver)
+            : null;
 
     // Runs on a timer thread under the lock of the throttle (see the remarks of HistoryRefreshThrottle).
     private void OnRefreshDue() => QueueRefresh();

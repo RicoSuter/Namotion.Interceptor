@@ -108,8 +108,6 @@ public partial class Motor
 | `IsEstimated` | Calculated/estimated value | `true` for predictions |
 | `IsHistorized` | Whether history records the property, `true` by default, see [History](../architecture/design/history.md#recording) | `false` for a noisy diagnostic value |
 
-History records a `[State]` property of a number, `bool`, `string` or enum, or of a type marked `[Historizable]`, such as `GeoCoordinate`; see [Recording](../architecture/design/history.md#recording) for how such a type is stored.
-
 **Available units:**
 
 ```csharp

@@ -316,7 +316,7 @@ public class HistoryChartSeriesResolverTests
         // Assert
         var entry = Assert.Single(series);
         Assert.Equal(HistoryChartSeriesKind.NotChartable, entry.Kind);
-        Assert.False(entry.HasHistory);
+        Assert.True(entry.HasHistory);
         Assert.Equal("not chartable", entry.Note);
     }
 

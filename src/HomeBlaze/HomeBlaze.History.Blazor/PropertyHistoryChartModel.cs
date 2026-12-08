@@ -483,13 +483,9 @@ public static class PropertyHistoryChartModel
     /// </summary>
     public static bool IsDiscrete(Type propertyType, bool isDiscreteState)
     {
-        if (HistoryEligibility.IsRecordedAsJson(propertyType))
-        {
-            return false;
-        }
-
         var type = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
-        return isDiscreteState || type == typeof(bool) || type == typeof(string) || type.IsEnum;
+        return type == typeof(bool) || type == typeof(string) || type.IsEnum ||
+            (isDiscreteState && !HistoryEligibility.IsRecordedAsJson(propertyType));
     }
 
     /// <summary>
