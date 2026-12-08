@@ -22,7 +22,8 @@ public class HistoryChangeRecorderTests
         { nameof(RecorderTestSubject.Location), new GeoCoordinate(47.5, 8.25, 420.5), """{"latitude":47.5,"longitude":8.25,"altitude":420.5}""" },
         { nameof(RecorderTestSubject.Location), new GeoCoordinate(47.5, 8.25), """{"latitude":47.5,"longitude":8.25}""" },
         { nameof(RecorderTestSubject.Location), new GeoCoordinate(double.NaN, 8.25), """{"latitude":"NaN","longitude":8.25}""" },
-        { nameof(RecorderTestSubject.Reading), new FieldValue(1.5), """{"x":1.5}""" }
+        { nameof(RecorderTestSubject.Reading), new FieldValue(1.5), """{"x":1.5}""" },
+        { nameof(RecorderTestSubject.Shape), new DerivedShape { A = 1, B = 2 }, """{"a":1}""" }
     };
 
     [Theory]
@@ -235,6 +236,9 @@ public partial class RecorderTestSubject
 
     [State]
     public partial FieldValue? Reading { get; set; }
+
+    [State]
+    public partial HistorizableShape? Shape { get; set; }
 }
 
 [Historizable]
@@ -251,6 +255,18 @@ public readonly struct FieldValue
 /// <summary>Historizable, but System.Text.Json refuses to serialize a <see cref="System.Type"/> member.</summary>
 [Historizable]
 public readonly record struct UnserializableValue(Type Kind);
+
+/// <summary>Historizable, while a derived type adds a member that only the declared type's shape leaves out.</summary>
+[Historizable]
+public class HistorizableShape
+{
+    public int A { get; init; }
+}
+
+public sealed class DerivedShape : HistorizableShape
+{
+    public int B { get; init; }
+}
 
 [Historizable]
 public sealed class ThrowingValue

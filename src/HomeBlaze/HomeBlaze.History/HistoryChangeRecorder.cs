@@ -107,7 +107,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 valueType = typeof(JsonElement);
                 if (value is not null)
                 {
-                    value = SerializeOrNull(fullPath, value);
+                    value = SerializeOrNull(fullPath, value, registered.Type);
                 }
             }
 
@@ -120,11 +120,11 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         return ValueTask.CompletedTask;
     }
 
-    private object? SerializeOrNull(string path, object value)
+    private object? SerializeOrNull(string path, object value, Type declaredType)
     {
         try
         {
-            return HistoryJson.Serialize(value);
+            return HistoryJson.Serialize(value, declaredType);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
