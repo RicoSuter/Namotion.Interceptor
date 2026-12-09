@@ -11,13 +11,13 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 
 ### Platforms
 
-| Platform | Matter server | Status |
-|---|---|---|
-| Linux | compose profile `matter` | Supported and tested |
-| macOS | matterjs-server run with Node | Supported by matterjs-server, not tested with HomeBlaze |
-| Windows | on a Linux machine or a Mac | HomeBlaze only; matterjs-server does not support Windows |
+| Platform | Matter server | Thread border router | Status |
+|---|---|---|---|
+| Linux | compose profile `matter` | compose profile `thread` | Supported and tested |
+| macOS | matterjs-server run with Node | OpenThread Border Router installed natively | Supported upstream, not tested with HomeBlaze |
+| Windows | on a Linux machine or a Mac | on a Linux machine or a Mac | HomeBlaze only; neither matterjs-server nor the border router supports Windows |
 
-matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
+matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. OpenThread Border Router installs natively on macOS as its [README](https://github.com/openthread/ot-br-posix/blob/v2026.12.0/README.md#getting-started) describes; set the controller's **Thread border router URL** to its REST API, `http://127.0.0.1:8081` by default, which has no login and returns the network's keys (see [Security](#security)). On Windows, run the server and the border router on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws` and the Thread border router URL to its REST API, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
 
 ### Matter server
 
