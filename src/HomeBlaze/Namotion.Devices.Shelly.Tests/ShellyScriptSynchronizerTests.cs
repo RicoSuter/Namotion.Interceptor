@@ -8,28 +8,30 @@ public class ShellyScriptSynchronizerTests
         "HomeBlaze test script",
         "test script",
         "// Test script for unit tests, version 2\nlet value = 1;\n" + new string('/', 3000) + "\n",
-        "// Test script for unit tests",
-        "Not supported in this test");
+        "// Test script for unit tests");
 
     private static readonly ShellyScriptDefinition OtherDefinition = new(
         "HomeBlaze other test script",
         "other test script",
         "// Other test script\nlet other = 1;\n",
-        "// Other test script",
-        "Not supported in this test");
+        "// Other test script");
 
     private const string HandInstalledCode = "// Test script for unit tests, version 1\nlet value = 0;\n";
 
-    private static async Task<ShellyScriptSyncResult> InstallAsync(FakeShellyScriptDevice device, bool isSupported = true)
+    private static async Task<ShellyScriptSyncResult> InstallAsync(FakeShellyScriptDevice device)
     {
         using var client = device.CreateClient();
-        return await ShellyScriptSynchronizer.InstallAsync(FakeShellyScriptDevice.CreateRpcClient(client), Definition, isSupported, CancellationToken.None);
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
+        var scripts = await ShellyScriptSynchronizer.ListAsync(rpc, CancellationToken.None);
+        return await ShellyScriptSynchronizer.InstallAsync(rpc, Definition, scripts, CancellationToken.None);
     }
 
     private static async Task RemoveAsync(FakeShellyScriptDevice device)
     {
         using var client = device.CreateClient();
-        await ShellyScriptSynchronizer.RemoveAsync(FakeShellyScriptDevice.CreateRpcClient(client), Definition, CancellationToken.None);
+        var rpc = FakeShellyScriptDevice.CreateRpcClient(client);
+        var scripts = await ShellyScriptSynchronizer.ListAsync(rpc, CancellationToken.None);
+        await ShellyScriptSynchronizer.RemoveAsync(rpc, Definition, scripts, CancellationToken.None);
     }
 
     private static void AssertInstalled(FakeShellyScriptDevice device, FakeScript script)
@@ -191,20 +193,6 @@ public class ShellyScriptSynchronizerTests
     }
 
     [Fact]
-    public async Task WhenDefinitionIsNotSupported_ThenReturnsUnsupportedWithoutCalls()
-    {
-        // Arrange
-        var device = new FakeShellyScriptDevice();
-
-        // Act
-        var result = await InstallAsync(device, isSupported: false);
-
-        // Assert
-        Assert.Equal(new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, Definition.UnsupportedMessage), result);
-        Assert.Empty(device.Calls);
-    }
-
-    [Fact]
     public async Task WhenFirmwareHasNoScripts_ThenReturnsUnsupported()
     {
         // Arrange
@@ -216,6 +204,22 @@ public class ShellyScriptSynchronizerTests
         // Assert
         Assert.Equal(ShellyScriptState.Unsupported, result.State);
         Assert.Equal(new[] { "Script.List" }, device.Calls);
+    }
+
+    [Fact]
+    public async Task WhenScriptsAreListed_ThenNamesAndStatesAreRead()
+    {
+        // Arrange
+        var device = new FakeShellyScriptDevice();
+        device.Add("Garage door", "// my own script\n", isEnabled: true, isRunning: false);
+        using var client = device.CreateClient();
+
+        // Act
+        var scripts = await ShellyScriptSynchronizer.ListAsync(FakeShellyScriptDevice.CreateRpcClient(client), CancellationToken.None);
+
+        // Assert
+        var script = Assert.Single(scripts!);
+        Assert.Equal(new ShellyDeviceScript(1, "Garage door", IsEnabled: true, IsRunning: false), script);
     }
 
     [Fact]

@@ -36,6 +36,7 @@ The Discover page of the create dialog finds Shelly devices of the second genera
 | `PollingInterval` | TimeSpan | 15 seconds | Normal polling rate |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay before reconnecting after a connection or poll error |
 | `IsPhaseNettedEnergyScriptEnabled` | bool | false | Lets HomeBlaze create, update and run the phase netted energy script on the device, see [Phase Netted Energy Counters](#phase-netted-energy-counters-optional) |
+| `IsBluetoothRelayEnabled` | bool | false | Lets HomeBlaze create, update and run the Bluetooth relay script on the device, which forwards the broadcasts of Shelly BLU devices, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional) |
 
 ## Authentication
 
@@ -77,6 +78,7 @@ To change the password, change it on the device first and then in HomeBlaze. It 
 | `Uptime` | Device uptime |
 | `Switches` / `Covers` / `Inputs` / `TemperatureSensors` / `EnergyMeter` | Child subjects of the discovered components (`EnergyMeter` is null without `em:0`) |
 | `PhaseNettedEnergyScript` | The managed phase netted energy script while `IsPhaseNettedEnergyScriptEnabled` is on, otherwise null: `State` (`Pending` until synchronized on the current connection, also after a poll error, `Running`, `Stopped`, `Failed`, `Unsupported`), `StatusMessage` and the device's `ScriptId` |
+| `BluetoothRelayScript` | The managed Bluetooth relay script while `IsBluetoothRelayEnabled` is on, otherwise null, with the same properties as `PhaseNettedEnergyScript` |
 
 ## Component Types
 
@@ -146,7 +148,7 @@ The energy meter has no temperature of its own. On the Pro 3EM, the temperature 
 
 | Subject | Interfaces |
 |---------|------------|
-| Device | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `ISoftwareState`, `IDeviceInfo`, `IUptimeState` |
+| Device | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `ISoftwareState`, `IDeviceInfo`, `IUptimeState`, `IObservable<ShellyBluetoothAdvertisement>` (the relayed Bluetooth broadcasts, not an automation event) |
 | Switch | `IPowerRelay`, `IPowerMeter`, `IElectricalVoltageSensor`, `IElectricalCurrentSensor`, `ITemperatureSensor`, `IObservable<SwitchEvent>` |
 | Cover | `IRollerShutter`, `IPowerMeter`, `IElectricalVoltageSensor`, `IElectricalCurrentSensor`, `IElectricalFrequencySensor`, `ITemperatureSensor` |
 | Energy meter | `IPowerMeter` |
@@ -162,7 +164,8 @@ The energy meter has no temperature of its own. On the Pro 3EM, the temperature 
   "hostAddress": "192.168.1.x",
   "pollingInterval": "00:00:15",
   "retryInterval": "00:00:30",
-  "isPhaseNettedEnergyScriptEnabled": false
+  "isPhaseNettedEnergyScriptEnabled": false,
+  "isBluetoothRelayEnabled": false
 }
 ```
 
@@ -232,6 +235,16 @@ For a full removal, also delete both components and the stored state (`http://<h
 - If the script does not run after a device reboot (for example "Run on startup" is off), the counters keep their last values until it runs, or stay null if HomeBlaze cleared the device state in between.
 - Editing the configuration of a component (for example its unit or display settings) resets its value to 0 on the device. The script republishes the correct value within 15 seconds, and HomeBlaze ignores the 0 in between. Do not rename the components: HomeBlaze and the script find them only by their exact names.
 
+## Bluetooth Relay for BLU Devices (Optional)
+
+Shelly BLU devices, such as the BLU Button Tough 1, broadcast over Bluetooth LE in the BTHome format. Gen2 Plus devices cannot pair them locally, so HomeBlaze runs a small relay script on any Shelly that hears them and receives the broadcasts over the WebSocket it already holds. The buttons themselves are [Shelly BLU button](ShellyBlu.md) subjects.
+
+Turn on `IsBluetoothRelayEnabled` (in the edit dialog: "Manage the Bluetooth relay script on this device (BLU devices)"). HomeBlaze then creates, updates and runs the script `HomeBlaze: Bluetooth relay` ([bluetooth-relay.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/bluetooth-relay.js)) with the same ownership, update and removal rules as the [phase netted energy script](#installation) (a hand-installed copy is recognized by a first line starting with `// HomeBlaze Bluetooth relay`), and `BluetoothRelayScript` shows its state. Each managed script is synchronized on its own, so a failing relay does not hold back the phase netted energy script, and the other way round.
+
+The relay needs a `ble` component (a device with Bluetooth), firmware 1.5.0 or newer, and Bluetooth turned on in the device settings. Otherwise `BluetoothRelayScript` shows `Unsupported` with the reason: "The device has no Bluetooth", "Requires firmware 1.5.0 or newer" or "The firmware version is unknown". With a password, the script requests use it like every other request, see [Installation](#installation).
+
+The script scans passively and forwards every broadcast with BTHome service data unchanged as the event `homeblaze_bthome`; HomeBlaze decrypts, parses and removes the duplicates. When the scan stops, the script starts it again after one second. When the scan cannot start because Bluetooth is off, the script prints the reason to its console and stops itself, so `BluetoothRelayScript` shows `Stopped`. HomeBlaze accepts the event from any script, so a relay installed by hand is expected to work as well.
+
 ## Troubleshooting
 
 - **"Only Gen2+ Shelly devices are supported"**: The device is Gen1, which uses a different REST API and is not compatible with this integration.
@@ -240,8 +253,10 @@ For a full removal, also delete both components and the stored state (`http://<h
 - **`IsTotalEnergyPhaseNetted` stays `false`**: The components do not exist (the script was never started, so it has not created them), are named differently, only one exists, or the firmware does not support `Shelly.GetComponents`. Check the script console on the device.
 - **`IsTotalEnergyPhaseNetted` is `null`**: The components were removed after HomeBlaze showed their values, or `Shelly.GetComponents` has not been read successfully yet (see the HomeBlaze log).
 - **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off, or the setting was turned off. With the setting on, check `PhaseNettedEnergyScript`; otherwise check the script status on the device.
-- **`PhaseNettedEnergyScript` is `Failed`**: `StatusMessage` has the reason, such as more than one copy on the device, a script named `HomeBlaze: Phase netted energy` that HomeBlaze did not upload, three other scripts already running, no free script slot or memory, or the authentication of the device (see [Authentication](#authentication)). HomeBlaze retries after `RetryInterval`.
+- **`PhaseNettedEnergyScript` or `BluetoothRelayScript` is `Failed`**: `StatusMessage` has the reason, such as more than one copy on the device, a script with the managed name (`HomeBlaze: Phase netted energy` or `HomeBlaze: Bluetooth relay`) that HomeBlaze did not upload, three other scripts already running, no free script slot or memory, or the authentication of the device (see [Authentication](#authentication)). HomeBlaze retries after `RetryInterval`.
 - **`PhaseNettedEnergyScript` is `Unsupported`**: The device has no `emdata:0` component (not a Pro 3EM in the triphase profile), or its firmware does not support scripts.
+- **`BluetoothRelayScript` is `Stopped`**: Bluetooth is off in the device settings, so the scan could not start; the script console says so. Turn Bluetooth on; HomeBlaze starts the script again at the next connect.
+- **`BluetoothRelayScript` is `Unsupported`**: The device has no Bluetooth, or its firmware is older than 1.5.0 or unknown, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional).
 
 ## Implementation Details
 
@@ -258,7 +273,7 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 | `GET /rpc/Switch.Set?id={N}&on=true\|false` | Switch control |
 | `GET /rpc/Cover.Open\|Close\|Stop?id={N}` | Cover control |
 | `GET /rpc/Cover.GoToPosition?id={N}&pos={0-100}` | Cover position control |
-| `ws://{host}/rpc` | WebSocket for real-time push notifications |
+| `ws://{host}/rpc` | WebSocket for real-time push notifications (`NotifyStatus`, and `NotifyEvent` for the `homeblaze_bthome` events of the Bluetooth relay) |
 
 ### Sending Commands
 
@@ -271,6 +286,8 @@ A command is sent a second time only when the device answered 401, which means t
 HTTP polling is the **primary update mechanism**. A single `Shelly.GetStatus` call per cycle retrieves all built-in component states; on a device with an energy meter, a `Shelly.GetComponents` call can follow (see [How HomeBlaze reads the counters](#how-homeblaze-reads-the-counters)). A WebSocket connection runs as a **parallel task** for real-time push updates between poll cycles.
 
 On WebSocket connect, a full `Shelly.GetStatus` request is sent. Afterwards the device sends `NotifyStatus` messages containing only the changed properties of the affected components.
+
+Of the `NotifyEvent` messages, only the `homeblaze_bthome` events of a script are read, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional); all other events are ignored. A malformed event is logged at debug level and dropped.
 
 If the WebSocket disconnects or fails, polling continues unaffected. The WebSocket reconnects after a 30-second delay. If a poll fails, the device reconnects after `RetryInterval`, except after a 429 (see [Authentication](#authentication)).
 

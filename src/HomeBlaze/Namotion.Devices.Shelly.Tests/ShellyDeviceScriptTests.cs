@@ -13,24 +13,36 @@ namespace Namotion.Devices.Shelly.Tests;
 public class ShellyDeviceScriptTests
 {
     private const string EnergyDataStatus = """{ "emdata:0": { "id": 0, "total_act": 1000.0, "total_act_ret": 10.0 } }""";
+    private const string BluetoothStatus = """{ "ble": {} }""";
 
-    private static ShellyDevice CreateDevice(bool isEnabled = true, bool hasEnergyData = true, ILogger<ShellyDevice>? logger = null)
+    private static ShellyDevice CreateDevice(
+        bool isEnabled = true,
+        bool hasEnergyData = true,
+        ILogger<ShellyDevice>? logger = null,
+        bool isRelayEnabled = false,
+        bool hasBluetooth = false)
     {
         var device = new ShellyDevice(new TestHttpClientFactory(), logger ?? NullLogger<ShellyDevice>.Instance)
         {
             HostAddress = "shelly.test",
-            IsPhaseNettedEnergyScriptEnabled = isEnabled
+            IsPhaseNettedEnergyScriptEnabled = isEnabled,
+            IsBluetoothRelayEnabled = isRelayEnabled
         };
         device.UpdateScriptSubjects();
         if (hasEnergyData)
             device.ParseStatusComponents(Json(EnergyDataStatus));
+        if (hasBluetooth)
+            device.ParseStatusComponents(Json(BluetoothStatus));
         return device;
     }
 
-    private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake)
+    private static async Task SynchronizeAsync(ShellyDevice device, FakeShellyScriptDevice fake, string? firmwareVersion = "1.7.0")
     {
         using var client = fake.CreateClient();
-        var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, client);
+        var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, client)
+        {
+            FirmwareVersion = firmwareVersion is null ? null : Version.Parse(firmwareVersion)
+        };
         await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
     }
 
@@ -110,7 +122,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Unsupported, device.PhaseNettedEnergyScript!.State);
-        Assert.Empty(fake.Calls);
+        Assert.Empty(fake.WriteCalls);
     }
 
     [Fact]
@@ -294,6 +306,39 @@ public class ShellyDeviceScriptTests
     }
 
     [Fact]
+    public async Task WhenScriptIsSynchronized_ThenTheNextSyncLeavesIt()
+    {
+        // Arrange
+        var device = CreateDevice();
+        var fake = new FakeShellyScriptDevice();
+        await SynchronizeAsync(device, fake);
+        var script = Assert.Single(fake.Scripts);
+        script.IsRunning = false;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.False(script.IsRunning);
+        Assert.Single(fake.Calls, call => call == "Script.List");
+    }
+
+    [Fact]
+    public async Task WhenSettingChangesAfterSync_ThenSynchronizationIsDueAgain()
+    {
+        // Arrange
+        var device = CreateDevice();
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+        device.IsPhaseNettedEnergyScriptEnabled = false;
+
+        // Act
+        device.UpdateScriptSubjects();
+
+        // Assert
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
     public async Task WhenRemoveFails_ThenFailureIsLoggedAsDebugAndRetried()
     {
         // Arrange
@@ -317,6 +362,7 @@ public class ShellyDeviceScriptTests
         // Arrange
         var logger = new RecordingLogger();
         var device = CreateDevice(isEnabled: false, logger: logger);
+        device.RetryInterval = TimeSpan.Zero;
         var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method is "Script.Delete" or "Script.Start" };
         fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, isRunning: false);
         await SynchronizeAsync(device, fake);
@@ -557,6 +603,340 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
         Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenRelayIsOnAndSupported_ThenRelayScriptIsInstalledAndRunning()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false, isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        var script = Assert.Single(fake.Scripts);
+        Assert.Equal(ShellyScriptDefinition.BluetoothRelay.Name, script.Name);
+        Assert.Equal(ShellyScriptDefinition.BluetoothRelay.UploadedCode, script.Code);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.Equal(script.Id, device.BluetoothRelayScript.ScriptId);
+    }
+
+    [Fact]
+    public void WhenRelaySettingIsOff_ThenRelayScriptSubjectIsNull()
+    {
+        // Arrange & Act
+        var device = CreateDevice();
+
+        // Assert
+        Assert.Null(device.BluetoothRelayScript);
+    }
+
+    [Theory]
+    [InlineData(false, "1.7.0", "The device has no Bluetooth")]
+    [InlineData(true, null, "The firmware version is unknown")]
+    [InlineData(true, "1.4.4", "Requires firmware 1.5.0 or newer")]
+    [InlineData(true, "1.5.0", null)]
+    [InlineData(true, "2.0.1", null)]
+    public void WhenRelaySupportIsChecked_ThenBluetoothAndFirmwareVersionDecide(bool hasBluetooth, string? firmwareVersion, string? expectedMessage)
+    {
+        // Act
+        var message = ShellyDevice.GetBluetoothRelayUnsupportedMessage(
+            hasBluetooth, firmwareVersion is null ? null : Version.Parse(firmwareVersion));
+
+        // Assert
+        Assert.Equal(expectedMessage, message);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasNoBluetooth_ThenRelayScriptIsUnsupportedAndNothingIsWritten()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false, isRelayEnabled: true, hasBluetooth: false);
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Unsupported, device.BluetoothRelayScript!.State);
+        Assert.Equal("The device has no Bluetooth", device.BluetoothRelayScript.StatusMessage);
+        Assert.Empty(fake.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenFirmwareIsOlderThan150_ThenRelayScriptIsUnsupported()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false, isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake, firmwareVersion: "1.3.3");
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Unsupported, device.BluetoothRelayScript!.State);
+        Assert.Equal("Requires firmware 1.5.0 or newer", device.BluetoothRelayScript.StatusMessage);
+        Assert.Empty(fake.WriteCalls);
+    }
+
+    [Fact]
+    public async Task WhenBothScriptsAreSynchronized_ThenScriptsAreListedOnce()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Single(fake.Calls, call => call == "Script.List");
+        Assert.Equal(2, fake.Scripts.Count);
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+    }
+
+    [Fact]
+    public async Task WhenRelaySyncFails_ThenTheNextSyncRetriesOnlyTheRelay()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        device.RetryInterval = TimeSpan.Zero;
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, count) => method == "Script.Create" && count == 2 };
+        await SynchronizeAsync(device, fake);
+        Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
+        var phaseNettedEnergyScript = Assert.Single(fake.Scripts);
+        phaseNettedEnergyScript.IsRunning = false;
+        fake.FailWhen = null;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.False(phaseNettedEnergyScript.IsRunning);
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript.State);
+        Assert.Single(fake.Scripts, script => script.Name == ShellyScriptDefinition.BluetoothRelay.Name && script.IsRunning);
+    }
+
+    [Fact]
+    public async Task WhenOneScriptIsRemovedAndAnotherInstalled_ThenBothSucceedInOneSync()
+    {
+        // Arrange
+        var device = CreateDevice(isEnabled: false, isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        var script = Assert.Single(fake.Scripts);
+        Assert.Equal(ShellyScriptDefinition.BluetoothRelay.Name, script.Name);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.False(device.IsScriptSynchronizationDue);
+    }
+
+    [Fact]
+    public async Task WhenStatusReportsRelayScriptStopped_ThenOnlyRelayScriptIsStopped()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+        var phaseNettedEnergyId = device.PhaseNettedEnergyScript!.ScriptId;
+        var relayId = device.BluetoothRelayScript!.ScriptId;
+
+        // Act
+        device.ParseStatusComponents(Json($$"""
+            {
+                "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true },
+                "script:{{relayId}}": { "id": {{relayId}}, "running": false }
+            }
+            """), isPartialUpdate: true);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);
+        Assert.Equal(ShellyScriptState.Stopped, device.BluetoothRelayScript.State);
+    }
+
+    [Fact]
+    public async Task WhenFullStatusLacksRelayScript_ThenOnlyRelayScriptIsMissing()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        device.RetryInterval = TimeSpan.Zero;
+        await SynchronizeAsync(device, new FakeShellyScriptDevice());
+        var phaseNettedEnergyId = device.PhaseNettedEnergyScript!.ScriptId;
+
+        // Act
+        device.ParseStatusComponents(Json($$"""{ "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true } }"""));
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);
+        Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
+        Assert.True(device.IsScriptSynchronizationDue);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenInstallFailsWithTransportFailure_ThenRemainingScriptsSendNoRequestAndWaitForRetry(bool isTimeout)
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true, logger: logger);
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice
+        {
+            ThrowWhen = (method, _) => method != "Script.Create" ? null :
+                isTimeout ? new TaskCanceledException("Timed out") : new HttpRequestException("Connection refused")
+        };
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(new[] { "Script.List", "Script.Create" }, fake.Calls);
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Equal(new[] { LogLevel.Warning, LogLevel.Warning }, logger.Levels);
+    }
+
+    [Fact]
+    public async Task WhenInstallFailsWithTransportFailureAndZeroRetryInterval_ThenNextSyncInstallsBoth()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        device.RetryInterval = TimeSpan.Zero;
+        var fake = new FakeShellyScriptDevice
+        {
+            ThrowWhen = (method, _) => method == "Script.Create" ? new HttpRequestException("Connection refused") : null
+        };
+        await SynchronizeAsync(device, fake);
+        Assert.True(device.IsScriptSynchronizationDue);
+        fake.ThrowWhen = null;
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.Equal(2, fake.Scripts.Count);
+    }
+
+    [Fact]
+    public async Task WhenRemovalFailsWithTransportFailure_ThenRemainingRemovalSendsNoRequest()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isEnabled: false, logger: logger);
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice
+        {
+            ThrowWhen = (method, _) => method == "Script.GetCode" ? new HttpRequestException("Connection refused") : null
+        };
+        fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode);
+        fake.Add(ShellyScriptDefinition.BluetoothRelay.Name, ShellyScriptDefinition.BluetoothRelay.UploadedCode);
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(new[] { "Script.List", "Script.GetCode" }, fake.Calls);
+        Assert.Equal(2, fake.Scripts.Count);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Equal(new[] { LogLevel.Debug, LogLevel.Debug }, logger.Levels);
+    }
+
+    [Fact]
+    public async Task WhenInstallFailsWithRpcError_ThenTheOtherScriptIsStillInstalled()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, count) => method == "Script.Create" && count == 1 };
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.Single(fake.Scripts, script => script.Name == ShellyScriptDefinition.BluetoothRelay.Name && script.IsRunning);
+    }
+
+    [Fact]
+    public async Task WhenScriptListFails_ThenBothScriptsWaitForRetryAndOnlyTheInstallLogsAWarning()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(logger: logger);
+        device.RetryInterval = TimeSpan.FromHours(1);
+        var fake = new FakeShellyScriptDevice { FailWhen = (method, _) => method == "Script.List" };
+
+        // Act
+        await SynchronizeAsync(device, fake);
+
+        // Assert
+        Assert.Equal(new[] { "Script.List" }, fake.Calls);
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Equal(new[] { LogLevel.Warning, LogLevel.Debug }, logger.Levels);
+    }
+
+    [Fact]
+    public async Task WhenDeviceHasPassword_ThenBothScriptsAreInstalledWithDigestAuthentication()
+    {
+        // Arrange
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true);
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "secret");
+        var authentication = CreateAuthentication(device, server, "secret");
+        authentication.FirmwareVersion = new Version(1, 7, 0);
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
+        Assert.Single(fake.Scripts, script => script.Name == ShellyScriptDefinition.BluetoothRelay.Name &&
+            script.Code == ShellyScriptDefinition.BluetoothRelay.UploadedCode && script.IsRunning);
+        Assert.Single(fake.Calls, call => call == "Script.List");
+        Assert.Equal(0, server.FailedAuthentications);
+        Assert.Equal(1, server.IssuedNonceCount);
+        var authorizedRequests = server.Requests.Skip(1).ToList();
+        Assert.Equal(fake.Calls.Count, authorizedRequests.Count);
+        Assert.Equal(Enumerable.Range(1, authorizedRequests.Count), authorizedRequests.Select(ReadCount));
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsRejected_ThenBothScriptsFailWithoutFurtherRequests()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var device = CreateDevice(isRelayEnabled: true, hasBluetooth: true, logger: logger);
+        var fake = new FakeShellyScriptDevice();
+        await using var server = CreateServer(fake, "correct");
+        var authentication = CreateAuthentication(device, server, "wrong", new FakeTimeProvider());
+        authentication.FirmwareVersion = new Version(1, 7, 0);
+
+        // Act
+        await SynchronizeAsync(device, authentication);
+
+        // Assert
+        Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
+        Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
+        Assert.Equal(ShellyAuthenticationException.PasswordRejectedMessage, device.BluetoothRelayScript.StatusMessage);
+        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Equal(1, server.FailedAuthentications);
+        Assert.Empty(fake.Calls);
+        Assert.Equal(new[] { LogLevel.Warning, LogLevel.Warning }, logger.Levels);
     }
 
     [Fact]
