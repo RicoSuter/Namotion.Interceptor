@@ -119,9 +119,9 @@ The query `Get Recent Logs` returns the kept entries, newest first, 50 unless `m
 | `Events.TotalEvents` | Entries kept since HomeBlaze started |
 | `Events.DroppedCount` | Events dropped since HomeBlaze started because they arrived faster than they could be kept |
 
-`Events.TotalEvents` and `Events.DroppedCount` are counters recorded in history. The counts refresh with the polling interval of the `Host system`, while the list on the page is live.
+`Events.TotalEvents` and `Events.DroppedCount` are counters recorded in history. These properties refresh with the polling interval of the `Host system`, while the list and the counts on its page are live.
 
-The query `Get Recent Events` returns the kept events, newest first, 50 unless `maxCount` (at most 500) says otherwise. Each entry has its time, the path and type of the subject that published it, the type of the event and its payload. The payload holds the members of the event as JSON, with the names in camel case and ordered by name. A member that holds a subject is written as the path of that subject. The filters are optional and combine:
+The query `Get Recent Events` returns the kept events, newest first, 50 unless `maxCount` (at most 500) says otherwise. Each entry has its time, the path and type of the subject that published it, the type of the event and its payload. The payload holds the members of the event as JSON, with the names in camel case and ordered by name. A subject anywhere in the payload, also inside a list or another value, is written as its path, or null when it has none, and never with its members. The filters are optional and combine:
 
 | Parameter | Matches |
 |-----------|---------|

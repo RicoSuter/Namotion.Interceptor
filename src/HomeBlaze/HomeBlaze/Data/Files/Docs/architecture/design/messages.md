@@ -97,7 +97,7 @@ public readonly record struct SubjectEvent(IInterceptorSubject Source, IEvent Ev
 
 The bus (`EventBus` in `HomeBlaze.Services`) is added to the context as a lifecycle handler. When a subject enters the object graph, it subscribes to every `IObservable<T>` of the subject where `T` implements `IEvent`, and when the subject leaves the graph it disposes these subscriptions. Subjects that are added later are immediately visible on the bus, and no subscription outlives its subject. The bus is read-only: events enter it only through the subjects.
 
-Observers are called on the thread that publishes the event, in the order the source publishes its events, and events of different sources can arrive concurrently. An observer must return quickly and must not change the graph or block, because it can be called while the graph is changing. An observer that throws is logged and skipped: the publisher does not see the exception and the other observers still receive the event. An error or completion of a source is not passed on.
+Observers are called on the thread that publishes the event, in the order the source publishes its events, and events of different sources can arrive concurrently. `Where` and `Select` handle that, but a stateful Rx operator such as `Buffer`, `Scan`, `Throttle` or `CombineLatest` expects one call at a time, so call `Synchronize()` before it. An observer must return quickly and must not change the graph or block, because it can be called while the graph is changing. An observer that throws is logged and skipped: the publisher does not see the exception and the other observers still receive the event. An error or completion of a source is not passed on.
 
 ### Subscription Examples
 
