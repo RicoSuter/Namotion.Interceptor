@@ -22,11 +22,13 @@ internal sealed class ShellyVirtualEnergyCounters
     private readonly Lock _updateLock;
     private readonly ILogger _logger;
 
-    private bool _isReadFailing;
     private bool _isRead;
     private bool _hasComponents;
     private int? _readConfigurationRevision;
     private int? _deviceConfigurationRevision;
+
+    // Polling loop only: whether the last read failed, so the next failure is logged at debug.
+    private bool _isReadFailing;
 
     public ShellyVirtualEnergyCounters(ShellyDevice device, Lock updateLock, ILogger logger)
     {

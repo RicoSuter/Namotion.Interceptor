@@ -1,4 +1,3 @@
-using Namotion.Devices.Shelly.Bluetooth;
 using System.Buffers;
 using System.Net;
 using System.Net.WebSockets;
@@ -8,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Shelly.Authentication;
+using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Status;
 

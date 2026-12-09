@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
-using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -216,7 +215,7 @@ public partial class ShellyDevice : BackgroundService,
         _logger = logger;
         BluetoothRelay = new ShellyBluetoothRelay(this, logger);
         VirtualEnergyCounters = new ShellyVirtualEnergyCounters(this, _updateLock, logger);
-        StatusMapper = new ShellyStatusMapper(this, _updateLock, VirtualEnergyCounters);
+        StatusMapper = new ShellyStatusMapper(this, _updateLock);
         ManagedScripts = new ShellyManagedScripts(this, _updateLock, logger);
 
         Name = string.Empty;
@@ -271,6 +270,7 @@ public partial class ShellyDevice : BackgroundService,
     /// completes. A broadcast that is being delivered while the subscription is disposed may still arrive once.
     /// </summary>
     public IDisposable Subscribe(IObserver<ShellyBluetoothAdvertisement> observer) => BluetoothRelay.Subscribe(observer);
+
     /// <summary>
     /// Sends a request that changes a component. It is never repeated when its outcome is unknown.
     /// </summary>

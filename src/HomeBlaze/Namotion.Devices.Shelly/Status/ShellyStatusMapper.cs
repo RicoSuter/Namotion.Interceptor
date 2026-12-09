@@ -11,20 +11,18 @@ internal sealed class ShellyStatusMapper
 {
     private readonly ShellyDevice _device;
     private readonly Lock _updateLock;
-    private readonly ShellyVirtualEnergyCounters _virtualEnergyCounters;
 
     private string? _ethernetIpAddress;
     private string? _wifiIpAddress;
     private int? _wifiSignalStrength;
 
-    public ShellyStatusMapper(ShellyDevice device, Lock updateLock, ShellyVirtualEnergyCounters virtualEnergyCounters)
+    public ShellyStatusMapper(ShellyDevice device, Lock updateLock)
     {
         _device = device;
         _updateLock = updateLock;
-        _virtualEnergyCounters = virtualEnergyCounters;
     }
 
-    // Guarded by the update lock: set by parsing, read by the synchronization.
+    // Both guarded by the update lock: set by parsing, read by the synchronization.
     public bool HasEnergyData { get; private set; }
     public bool HasBluetooth { get; private set; }
 
@@ -393,7 +391,7 @@ internal sealed class ShellyStatusMapper
             _device.Uptime = TimeSpan.FromSeconds(sysStatus.Uptime.Value);
 
         if (sysStatus.ConfigurationRevision is { } configurationRevision)
-            _virtualEnergyCounters.ObserveConfigurationRevision(configurationRevision);
+            _device.VirtualEnergyCounters.ObserveConfigurationRevision(configurationRevision);
 
         // Partial updates omit available_updates; a full status always contains it, possibly empty.
         if (sysStatus.AvailableUpdates != null)

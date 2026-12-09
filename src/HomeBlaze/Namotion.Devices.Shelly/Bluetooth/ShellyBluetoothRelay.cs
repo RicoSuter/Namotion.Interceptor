@@ -13,7 +13,7 @@ namespace Namotion.Devices.Shelly.Bluetooth;
 /// </summary>
 internal sealed class ShellyBluetoothRelay
 {
-    /// <summary>The event name of the Bluetooth relay script, see <c>Scripts/bluetooth-relay.js</c>.</summary>
+    /// <summary>The event name of the Bluetooth relay script, see <c>Scripts/Resources/bluetooth-relay.js</c>.</summary>
     internal const string EventName = "homeblaze_bthome";
 
     private readonly ShellyDevice _device;
@@ -24,7 +24,7 @@ internal sealed class ShellyBluetoothRelay
     private readonly Lock _advertisementObserversLock = new();
     private IObserver<ShellyBluetoothAdvertisement>[] _advertisementObservers = [];
 
-    // The WebSocket receive loop only; ExecuteAsync runs one at a time.
+    // The WebSocket receive loop only; the device's ExecuteAsync loop runs one at a time.
     private bool _isBluetoothDeliveryFailing;
 
     // Replaced as a whole, so a reader sees a list with the structure version it was built at.
@@ -36,12 +36,7 @@ internal sealed class ShellyBluetoothRelay
         _logger = logger;
     }
 
-
-    /// <summary>
-    /// Subscribes to every Bluetooth broadcast that this device relays, published on the thread of its WebSocket. An
-    /// observer must not block. An observer that throws does not keep the broadcast from the others. The sequence never
-    /// completes. A broadcast that is being delivered while the subscription is disposed may still arrive once.
-    /// </summary>
+    /// <inheritdoc cref="ShellyDevice.Subscribe"/>
     public IDisposable Subscribe(IObserver<ShellyBluetoothAdvertisement> observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
@@ -170,7 +165,7 @@ internal sealed class ShellyBluetoothRelay
         ReportBluetoothDelivery(advertisement, failure);
     }
 
-    // The WebSocket receive loop only; ExecuteAsync runs one at a time. Only the first failure of a streak is a warning, so a
+    // The WebSocket receive loop only; the device's ExecuteAsync loop runs one at a time. Only the first failure of a streak is a warning, so a
     // broken receiver does not log one per broadcast.
     private void ReportBluetoothDelivery(ShellyBluetoothAdvertisement advertisement, Exception? failure)
     {

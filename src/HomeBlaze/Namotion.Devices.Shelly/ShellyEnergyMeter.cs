@@ -19,7 +19,7 @@ public partial class ShellyEnergyMeter :
 
     /// <inheritdoc />
     /// <remarks>
-    /// The value of the phase netted energy script (<c>Scripts/phase-netted-energy.js</c>) when it is installed, otherwise
+    /// The value of the phase netted energy script (<c>Scripts/Resources/phase-netted-energy.js</c>) when it is installed, otherwise
     /// <see cref="TotalImportedPhaseEnergy"/>, which matches a billing meter only while no phases flow in opposite directions.
     /// See <see cref="IsTotalEnergyPhaseNetted"/>. Switching from the script values back to the per-phase sums (only after the device state was cleared, so through <c>null</c>) makes the counter jump.
     /// </remarks>
@@ -28,7 +28,7 @@ public partial class ShellyEnergyMeter :
 
     /// <inheritdoc />
     /// <remarks>
-    /// The value of the phase netted energy script (<c>Scripts/phase-netted-energy.js</c>) when it is installed, otherwise
+    /// The value of the phase netted energy script (<c>Scripts/Resources/phase-netted-energy.js</c>) when it is installed, otherwise
     /// <see cref="TotalExportedPhaseEnergy"/>, which matches a billing meter only while no phases flow in opposite directions.
     /// See <see cref="IsTotalEnergyPhaseNetted"/>. Switching from the script values back to the per-phase sums (only after the device state was cleared, so through <c>null</c>) makes the counter jump.
     /// </remarks>

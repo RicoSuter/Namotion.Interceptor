@@ -1,7 +1,7 @@
-using Namotion.Devices.Shelly.Bluetooth;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Tests.Testing;
 

@@ -30,7 +30,7 @@ internal sealed class ShellyManagedScripts
     /// </summary>
     public void UpdateSubjects()
     {
-        // Runs only on the ExecuteAsync loop, which also runs the synchronization, so a subject never changes while a
+        // Runs only on the device's ExecuteAsync loop, which also runs the synchronization, so a subject never changes while a
         // synchronization runs. A caller on another thread would let a finishing sync mark a changed script as synchronized.
         lock (_updateLock)
         {
@@ -233,7 +233,9 @@ internal sealed class ShellyManagedScripts
             managedScript.IsFailing = true;
     }
 
-    // Called under _updateLock.
+    /// <summary>
+    /// Applies the script statuses of a poll or a WebSocket notification. The caller holds the update lock.
+    /// </summary>
     public void ApplyStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
     {
         foreach (var managedScript in _managedScripts)
@@ -268,7 +270,9 @@ internal sealed class ShellyManagedScripts
         }
     }
 
-    // Called under _updateLock.
+    /// <summary>
+    /// Resets the synchronization of every script. The caller holds the update lock.
+    /// </summary>
     public void Reset()
     {
         foreach (var managedScript in _managedScripts)
