@@ -1,0 +1,22 @@
+<MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Class="ma-0" Color="@GetColor()" data-testid="matter-connection">
+    @GetText()
+</MudChip>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+
+    private Color GetColor() => Controller.IsConnected switch
+    {
+        true => Color.Success,
+        false when Controller.Status == ServiceStatus.Error => Color.Error,
+        false => Color.Default
+    };
+
+    private string GetText() => Controller.IsConnected ? "Connected" : Controller.Status switch
+    {
+        ServiceStatus.Error => "Not connected",
+        ServiceStatus.Stopped => "Stopped",
+        _ => "Connecting"
+    };
+}

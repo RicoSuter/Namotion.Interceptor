@@ -45,6 +45,7 @@ using Namotion.Devices.Ecowitt.HomeBlaze;
 using Namotion.Devices.Luxtronik;
 using Namotion.Devices.Luxtronik.HomeBlaze;
 using Namotion.Devices.Matter;
+using Namotion.Devices.Matter.HomeBlaze;
 using Namotion.Devices.Philips.Hue;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
 using Namotion.Devices.ZWave;
@@ -164,6 +165,7 @@ typeProvider
     .AddAssembly(typeof(LuxtronikHeatPump).Assembly)                                        // Namotion.Devices.Luxtronik
     .AddAssembly(typeof(LuxtronikHeatPumpWidget).Assembly)                                  // Namotion.Devices.Luxtronik.HomeBlaze
     .AddAssembly(typeof(MatterController).Assembly)                                         // Namotion.Devices.Matter
+    .AddAssembly(typeof(MatterControllerWidget).Assembly)                                   // Namotion.Devices.Matter.HomeBlaze
     .AddAssembly(typeof(SonosSystem).Assembly)                                              // Namotion.Devices.Sonos
     .AddAssembly(typeof(SonosSystemWidget).Assembly)                                        // Namotion.Devices.Sonos.HomeBlaze
     .AddAssembly(typeof(FritzBox).Assembly)                                                 // Namotion.Devices.FritzBox

@@ -1,0 +1,30 @@
+@* The raw attribute values of a cluster in specification units: the intercepted properties of its generated metadata. *@
+<div class="mt-2" data-testid="matter-cluster-values" data-cluster="@Cluster.Title">
+    <MudText Typo="Typo.body2">
+        <b>@Cluster.Title</b>
+        <span class="mud-text-secondary ml-1">cluster 0x@(Cluster.ClusterId.ToString("X4", System.Globalization.CultureInfo.InvariantCulture))</span>
+    </MudText>
+    <MudSimpleTable Dense="true" Elevation="0" Style="overflow-x: auto;">
+        <tbody>
+            @foreach (var property in ((IInterceptorSubject)Cluster).Properties.Values)
+            {
+                if (property is not { IsIntercepted: true, IsDynamic: false, GetValue: { } getValue })
+                {
+                    continue;
+                }
+
+                var text = MatterValueText.Format(getValue(Cluster), property.Name);
+                <tr data-testid="matter-raw-value" data-name="@property.Name">
+                    @* The name keeps its width, as a name without spaces has no place to wrap, and the value wraps. *@
+                    <td style="width: 1%; white-space: nowrap;">@property.Name</td>
+                    <td style="overflow-wrap: anywhere; font-family: monospace;" class="@(text is null ? "mud-text-secondary" : null)">@(text ?? "not reported")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterCluster Cluster { get; set; } = default!;
+}

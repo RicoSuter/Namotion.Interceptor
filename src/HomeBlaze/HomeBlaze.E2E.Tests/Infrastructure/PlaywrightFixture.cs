@@ -132,12 +132,14 @@ public class PlaywrightFixture : IAsyncLifetime
     public static string CreatePlainSubjectName() => $"Plain{Guid.NewGuid():N}";
 
     /// <summary>
-    /// Creates a subject through dependency injection and puts it under the root with a new name.
+    /// Creates a subject through dependency injection, configures it before it enters the graph, where a hosted subject
+    /// starts, and puts it under the root with a new name.
     /// </summary>
-    public async Task<(string Name, T Subject)> AddSubjectToRootAsync<T>() where T : IInterceptorSubject
+    public async Task<(string Name, T Subject)> AddSubjectToRootAsync<T>(Action<T>? configure = null) where T : IInterceptorSubject
     {
         var name = $"{typeof(T).Name}{Guid.NewGuid():N}";
         var subject = ServerServices.GetRequiredService<SubjectFactory>().CreateSubject<T>();
+        configure?.Invoke(subject);
         await AttachSubjectToRootAsync(name, subject);
         return (name, subject);
     }

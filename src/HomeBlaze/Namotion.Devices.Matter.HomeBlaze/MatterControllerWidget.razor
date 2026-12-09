@@ -1,0 +1,42 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(MatterController))]
+@implements ISubjectComponent
+
+@if (Subject is MatterController controller)
+{
+    <MudPaper Class="pa-4" data-testid="matter-controller-widget">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" Color="@GetIconColor(controller)" Class="mr-2" data-testid="matter-widget-icon" />
+                <MudText Typo="Typo.h6">Matter</MudText>
+                <MudSpacer />
+                <MatterConnectionChip Controller="controller" />
+            </MudStack>
+
+            <MudDivider />
+
+            <MudStack Row="true" Spacing="4">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.caption">Nodes</MudText>
+                    <MudText Typo="Typo.h5" data-testid="matter-widget-node-count">@controller.Nodes.Count</MudText>
+                </MudStack>
+                @if (!controller.IsConnected && controller.StatusMessage is { Length: > 0 } statusMessage)
+                {
+                    <MudStack Spacing="0" Style="min-width: 0;">
+                        <MudText Typo="Typo.caption">Connection</MudText>
+                        <MudText Typo="Typo.body1" Style="overflow-wrap: anywhere;" data-testid="matter-status-message">@statusMessage</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            <MatterServerSummary Controller="controller" />
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private static Color GetIconColor(MatterController controller)
+        => Enum.TryParse<Color>(controller.IconColor, out var color) ? color : Color.Default;
+}

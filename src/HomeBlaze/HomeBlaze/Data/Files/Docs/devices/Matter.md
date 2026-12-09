@@ -49,7 +49,7 @@ Create a **Matter controller** (group Integrations). There is one per installati
 }
 ```
 
-The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset.
+The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. It has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection or why there is none, the number of nodes, the server version, what the server can commission with and, while connected with a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port). On a port other than 5580, the dashboard asks for the WebSocket URL once; the link fills it in, so you only confirm it, and the dashboard remembers it. The dashboard is not linked for the Unix socket, which the browser cannot reach.
 
 ### Development
 
@@ -57,25 +57,30 @@ The Aspire AppHost starts matterjs-server when `AppHost:Matter` is `true` (for e
 
 ## Adding Devices
 
-Run the controller's **Commission device** operation with the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code. The device then appears under `Nodes`. Commissioning can take a few minutes; the server gives up by itself when it finds no device, by default after 3 minutes.
+On the Matter page, enter the device's QR code payload (`MT:...`, the text of the QR code) or its 11- or 21-digit manual pairing code in **Add device** and select **Add device**. The panel first shows what the code says: the vendor and product IDs and how the device can be found, which a manual code does not say. Commissioning can take a few minutes, during which the panel shows a progress bar; the server gives up by itself when it finds no device, by default after 3 minutes. **Cancel** only stops waiting: the server has no way to stop commissioning, so the device can still appear. The new node appears in the list marked **New** and opens.
+
+The controller's **Commission device** operation does the same from the subject browser, and agents can run it with a code you give them.
 
 - A device that is already on your network, such as a device shared from Apple Home, Google Home or Alexa, or a bridge, is found on the network. In the other ecosystem, choose the option that turns on pairing mode or shares the device with another controller, and use the code it shows.
-- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server (uncomment the Bluetooth lines of the compose service: the D-Bus mount, `BLUETOOTH_ADAPTER` and `NOBLE_BINDINGS: dbus`, which makes the server use the adapter through BlueZ) and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the operation says so and does not start.
+- A new Wi-Fi or Thread device is commissioned over Bluetooth, which needs a Bluetooth adapter on the server (uncomment the Bluetooth lines of the compose service: the D-Bus mount, `BLUETOOTH_ADAPTER` and `NOBLE_BINDINGS: dbus`, which makes the server use the adapter through BlueZ) and the Wi-Fi credentials or the Thread dataset that the server hands to the device. When a QR code names only Bluetooth and one of them is missing, the panel says so, offers to set them and does not start.
 - A QR code that names neither Bluetooth nor the network, such as one that names only the device's own Wi-Fi access point, which the server does not use, is searched on the network only.
 - A manual code does not say how the device can be found, so the server tries Bluetooth when it has an adapter.
-- HomeBlaze cannot set Wi-Fi credentials or a Thread dataset yet, so in this version commission devices that are already on the network.
 
-The operation reports a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
+The panel and the operation report a failure in plain words, such as "The pairing code is not valid.", "No device found. Is it in pairing mode and on the same network?" or "The device rejected the pairing code."; the log holds the server's technical error.
+
+### Wi-Fi and Thread credentials
+
+A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set.
 
 ### Philips Hue Bridge
 
 1. In the Hue app, open Settings, then Matter (the bridge must have firmware with Matter support), and add a smart home controller. The app shows a setup code.
-2. Run **Commission device** with that code.
+2. Enter that code in **Add device** on the Matter page.
 3. The bridge appears as a node; each Hue light becomes the light class of its Matter device type, such as a `MatterExtendedColorLight` with on/off, brightness, color temperature and color for a color bulb, and Hue sensors become sensor devices. Names come from the Hue app.
 
 ### Removing a device
 
-The node's Delete button runs **Remove**, which decommissions the device and removes it from the server. It asks for confirmation, and agents cannot run it.
+Select the node on the Matter page and select **Remove**, or use the node's Delete button in the subject browser. Both run **Remove**, which decommissions the device and removes it from the server, and the node leaves the list once the server reports it removed. It asks for confirmation, and agents cannot run it.
 
 ## Subjects
 
@@ -113,7 +118,7 @@ A node is connected while the server reaches it, and a bridged device while its 
 
 ### Raw Matter attributes
 
-Every attribute of every supported cluster is a property of the cluster subject under `Clusters`, in the units of the Matter specification, for example `/Devices/Matter/Nodes[1]/Devices[3]/Clusters[6]/OnOff` (cluster 6 is On/Off). These properties are readable by path in pages and automations, but they are not recorded in the history, not listed in the property panel and not offered to agents: the device classes above own the recorded values. Clusters that a manufacturer defines itself are not shown.
+Every attribute of every supported cluster is a property of the cluster subject under `Clusters`, in the units of the Matter specification, for example `/Devices/Matter/Nodes[1]/Devices[3]/Clusters[6]/OnOff` (cluster 6 is On/Off). These properties are readable by path in pages and automations, but they are not recorded in the history, not listed in the property panel and not offered to agents: the device classes above own the recorded values. The Matter page lists them: select a node, then a cluster of the node or of one of its devices, and its values show in the units of the specification, as they change. Lists show their items and structs their fields with the names the server uses, such as `[{deviceType: 256, revision: 1}]`, an enum shows its name with its number, such as `Toggle (2)`, and the lists of attribute, command, event and cluster IDs and the vendor and product IDs show in hex, such as `[0x0000, 0x4001]` or `0xFFF1`. Clusters that a manufacturer defines itself are not shown.
 
 The commands of a cluster are operations of the cluster subject, so even a device without a HomeBlaze class can be controlled: open the cluster in the subject browser and run, for example, `Toggle` on cluster 6. Numbers are entered as plain numbers in the cluster's units. Commands that administer the device or the fabric (commissioning, certificates, network, firmware updates, door lock users and codes) are not offered as operations, and unlocking a door lock or moving a closure (a door, gate, garage door or window) asks for confirmation and cannot be run by agents.
 
@@ -175,3 +180,33 @@ Each container of the Matter controller keeps its data in its own folder under `
 ### No discovery and no setup component
 
 There is one controller per installation, created with the default socket, and a Matter device cannot be added without its pairing code anyway. Discovering commissionable devices would show devices that still need their code, so the integration offers commissioning with a code instead.
+
+### A Matter page beside the generic subject browser
+
+The controller has a page with the nodes, their raw values, the Add device panel and the credentials, while nodes and devices keep the generic interface-driven display and their operations in the subject browser, which the page links to.
+
+- Alternatives: only a widget and the generic browser, which has no place to show the raw values that are not in the property panel (issue #1060) and no guided commissioning; a page per node, which spreads the raw values over many pages and needs a page component for generated classes.
+
+### Raw values per selected cluster
+
+A node detail lists the clusters of the node and of each device as chips, and the selected cluster of each shows a table of its values below them. The values are read from the generated property metadata of the cluster subject, not by reflection, and the page renders again when a shown value changes.
+
+- Alternatives: every cluster expanded, which shows hundreds of values for a bridge and makes the page watch all of them; one dialog per cluster, which hides the node list and shows one cluster at a time; expansion panels, which the prototype showed take a full row per cluster where chips wrap into a few lines.
+
+### One button that checks the code and adds the device
+
+**Add device** decodes the code, shows what it reveals, checks the prerequisites and starts commissioning in one step, and stops with the reason when a prerequisite is missing.
+
+- Alternatives: decoding while the code is typed, which sends a request per change and has to drop answers that arrive after a newer code; a separate Check button, which costs a click on the common path, where the information matters mostly when something is missing.
+
+### Commissioning stays an operation, credentials stay on the page
+
+The controller keeps its **Commission device** operation, so the subject browser and agents can add a device with a code a person hands them. Wi-Fi credentials and the Thread dataset are set only on the page, never through an operation, so a password never passes the generic operation dialog or an agent.
+
+- Alternatives: commissioning only on the page, which removes the agent path a person can still choose; credentials as operations, which would offer them to agents and pass the password through the generic operation dialog.
+
+### Cancel stops waiting
+
+Leaving the page stops the wait as Cancel does. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer.
+
+- Alternatives: no Cancel, which leaves the panel waiting for up to 3 minutes; hiding the node that appears after a cancel, which would hide a device the fabric now holds.
