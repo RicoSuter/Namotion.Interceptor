@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
@@ -132,13 +133,19 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
-    public async Task<MatterNode> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken = default)
+    public async Task<MatterNode> CommissionAsync(
+        string code, bool networkOnly, string? threadDatasetId = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
+        ThrowIfEmptyId(threadDatasetId);
         var result = await _connection.SendRequestAsync("commission_with_code", writer =>
         {
             writer.WriteString("code", code);
             writer.WriteBoolean("network_only", networkOnly);
+            if (threadDatasetId is not null)
+            {
+                writer.WriteString("thread_dataset_id", threadDatasetId);
+            }
         }, cancellationToken, withoutTimeout: true).ConfigureAwait(false);
 
         return MatterServerResults.ReadCommissionedNode(result);
@@ -166,10 +173,25 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
-    public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken = default)
+    public Task SetThreadDatasetAsync(string dataset, string? id = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataset);
-        return _connection.SendRequestAsync("set_thread_dataset", writer => writer.WriteString("dataset", dataset), cancellationToken);
+        ThrowIfEmptyId(id);
+        return _connection.SendRequestAsync("set_thread_dataset", writer =>
+        {
+            writer.WriteString("dataset", dataset);
+            if (id is not null)
+            {
+                writer.WriteString("id", id);
+            }
+        }, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MatterThreadCredentialSummary>> GetThreadCredentialsAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await _connection.SendRequestAsync("get_all_credentials", null, cancellationToken).ConfigureAwait(false);
+        return MatterServerResults.ReadThreadCredentials(result);
     }
 
     /// <inheritdoc />
@@ -197,6 +219,14 @@ public sealed class MatterServerController : IMatterController
     }
 
     private void HandleConnectionLost(Exception exception) => _events.Writer.TryComplete(exception);
+
+    private static void ThrowIfEmptyId(string? id, [CallerArgumentExpression(nameof(id))] string? parameterName = null)
+    {
+        if (id is not null && string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("An entry ID must not be empty; use null for the default entry.", parameterName);
+        }
+    }
 
     private static void ThrowIfGroupNodeId(ulong nodeId)
     {

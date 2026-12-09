@@ -1,0 +1,240 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Namotion.Matter;
+
+namespace Namotion.Devices.Matter;
+
+/// <summary>
+/// Checks the Thread border router of a <see cref="MatterController"/>: shows its state, creates its network when
+/// neither it nor the Matter server has one, and passes its dataset to the Matter server. It writes to the border
+/// router only to create that network and to turn it on once. Each check uses one <see cref="MatterSession"/>.
+/// </summary>
+internal sealed class ThreadBorderRouterMonitor(MatterController controller, ILogger logger)
+{
+    /// <summary>How long to wait between two checks, also after a failed one.</summary>
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
+
+    // The channel Home Assistant uses too, between the common Wi-Fi channels 1, 6 and 11.
+    private const int DefaultChannel = 15;
+
+    // Holds at most one request, so requests during a check lead to one further check.
+    private readonly Channel<bool> _checkRequests = Channel.CreateBounded<bool>(
+        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+    private readonly ThreadDatasetSync _datasetSync = new(logger);
+
+    private string? _loggedProblem;
+
+    /// <summary>Gets or sets the clock of the check interval and the request timeout; set it before the controller starts.</summary>
+    public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+    /// <summary>
+    /// Asks for a check now, because the Matter server is connected or the session was replaced. Call it after the
+    /// change, so that the check sees it.
+    /// </summary>
+    public void RequestCheck() => _checkRequests.Writer.TryWrite(true);
+
+    /// <summary>Gets the ID of the Thread entry that was passed to the server of this connection, or null for none.</summary>
+    public string? GetDatasetId(IMatterController connection) => _datasetSync.GetEntryId(connection);
+
+    /// <summary>
+    /// Checks on every request and every <see cref="CheckInterval"/> until the token is canceled. An unexpected error is
+    /// logged and ends only the check, never the loop.
+    /// </summary>
+    public async Task RunAsync(CancellationToken stoppingToken)
+    {
+        // A run starts from nothing, so that a problem that stayed since the last run is cleared and logged again.
+        string? url = null;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var session = controller.Session;
+            try
+            {
+                if (session.ThreadBorderRouterUrl != url)
+                {
+                    _loggedProblem = null;
+                    _datasetSync.Reset();
+                    controller.ClearThreadBorderRouter();
+
+                    // Only now, so that a clear that failed is tried again.
+                    url = session.ThreadBorderRouterUrl;
+                }
+
+                if (url is not null)
+                {
+                    await RunCheckAsync(session, url, stoppingToken);
+                }
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                ReportUnexpected(exception);
+            }
+
+            await WaitAsync(url is null && session.ThreadBorderRouterUrl is null ? Timeout.InfiniteTimeSpan : CheckInterval, stoppingToken);
+        }
+
+        try
+        {
+            controller.ClearThreadBorderRouter();
+        }
+        catch (Exception exception)
+        {
+            // Stopping must not fail because of a subscriber.
+            ReportUnexpected(exception);
+        }
+    }
+
+    private async Task RunCheckAsync(MatterSession session, string url, CancellationToken stoppingToken)
+    {
+        using var checkCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, session.Replaced);
+        try
+        {
+            await CheckAsync(session, url, checkCancellation.Token);
+        }
+        catch (Exception) when (checkCancellation.IsCancellationRequested)
+        {
+            // Stopping, or the session was replaced, which also requested a check. Whatever this check found is outdated.
+        }
+        catch (ThreadBorderRouterException exception)
+        {
+            ShowProblem(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            // Only the type: the message of an unexpected exception could contain the dataset.
+            ShowProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
+        }
+    }
+
+    private async Task CheckAsync(MatterSession session, string urlText, CancellationToken cancellationToken)
+    {
+        if (!MatterController.TryGetThreadBorderRouterUrl(urlText, out var url))
+        {
+            throw new ThreadBorderRouterException($"The URL of the Thread border router is not valid. {MatterController.GetThreadBorderRouterUrlError(urlText)}");
+        }
+
+        using var client = new ThreadBorderRouterClient(url, TimeProvider);
+        string? serverProblem = null;
+        var isCreated = false;
+        var dataset = await client.GetActiveDatasetAsync(cancellationToken);
+        if (dataset is null)
+        {
+            (dataset, isCreated, serverProblem) = await CreateNetworkAsync(client, session, cancellationToken);
+        }
+
+        var (state, stateProblem) = await EnsureEnabledAsync(client, dataset, isCreated, cancellationToken);
+        if (dataset is not null)
+        {
+            serverProblem = await _datasetSync.SendAsync(session, dataset, cancellationToken);
+        }
+
+        var (firmware, firmwareProblem) = await GetFirmwareAsync(client, cancellationToken);
+
+        // Nothing of a check that was canceled by now may be shown.
+        cancellationToken.ThrowIfCancellationRequested();
+        var problem = serverProblem ?? stateProblem ?? firmwareProblem;
+        controller.ApplyThreadBorderRouter(state, dataset?.NetworkName, firmware, problem);
+        LogProblem(problem);
+    }
+
+    /// <summary>Gets the state, after turning Thread on when this check created the network.</summary>
+    private static async Task<(ThreadBorderRouterState State, string? Problem)> EnsureEnabledAsync(
+        ThreadBorderRouterClient client, ThreadDataset? dataset, bool isCreated, CancellationToken cancellationToken)
+    {
+        var state = await client.GetStateAsync(cancellationToken);
+        if (state != ThreadBorderRouterState.Disabled || dataset is null)
+        {
+            return (state, null);
+        }
+
+        // Any other network may have been turned off on purpose, and the border router starts its network when it starts.
+        if (!isCreated)
+        {
+            return (state, "Thread is turned off on the border router, although it has a network. Restart the border router to turn it on.");
+        }
+
+        await client.EnableAsync(cancellationToken);
+        return (await client.GetStateAsync(cancellationToken), null);
+    }
+
+    /// <summary>
+    /// Creates a network when the server has none. Between the server's answer and the border router's write, another
+    /// client can still give the server one, or the connection can be lost without being noticed yet.
+    /// </summary>
+    private async Task<(ThreadDataset? Dataset, bool IsCreated, string? Problem)> CreateNetworkAsync(
+        ThreadBorderRouterClient client, MatterSession session, CancellationToken cancellationToken)
+    {
+        // 0xFFFF is the broadcast PAN ID; the upper bound is exclusive.
+        var panId = (ushort)RandomNumberGenerator.GetInt32(0, 0xFFFF);
+        var networkName = string.Create(CultureInfo.InvariantCulture, $"HomeBlaze-{panId:X4}");
+
+        // The last step before the write. A session that is replaced from here on cancels the token, which also
+        // prevents a write that has not started.
+        var (canCreate, problem) = await ThreadDatasetSync.CheckHasNoNetworkAsync(session, cancellationToken);
+        if (!canCreate)
+        {
+            return (null, false, problem);
+        }
+
+        var isCreated = await client.TryCreateNetworkAsync(networkName, panId, DefaultChannel, cancellationToken);
+        if (isCreated)
+        {
+            logger.LogInformation("Created the Thread network {NetworkName} on the border router.", networkName);
+        }
+
+        var dataset = await client.GetActiveDatasetAsync(cancellationToken);
+        return (dataset, isCreated, dataset is not null
+            ? null
+            : "The border router did not accept a new Thread network, because Thread is turned on without one. Restart the border router.");
+    }
+
+    /// <summary>Gets the firmware version. A failure does not keep the check from passing the dataset on.</summary>
+    private static async Task<(string? Firmware, string? Problem)> GetFirmwareAsync(
+        ThreadBorderRouterClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await client.GetFirmwareAsync(cancellationToken), null);
+        }
+        catch (ThreadBorderRouterException exception)
+        {
+            return (null, exception.Message);
+        }
+    }
+
+    private void ShowProblem(string problem)
+    {
+        controller.ApplyThreadBorderRouter(null, null, null, problem);
+        LogProblem(problem);
+    }
+
+    /// <summary>Logs an unexpected error with its type only, because its message could quote the dataset.</summary>
+    private void ReportUnexpected(Exception exception)
+        => LogProblem($"The Thread border router could not be checked ({exception.GetType().Name}).");
+
+    /// <summary>Logs a new problem once, not on every check; a check without one forgets it.</summary>
+    private void LogProblem(string? problem)
+    {
+        if (problem is not null && problem != _loggedProblem)
+        {
+            logger.LogWarning("{Problem}", problem);
+        }
+
+        _loggedProblem = problem;
+    }
+
+    private async Task WaitAsync(TimeSpan delay, CancellationToken stoppingToken)
+    {
+        using var timeout = new CancellationTokenSource(delay, TimeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token);
+        try
+        {
+            await _checkRequests.Reader.ReadAsync(linked.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The delay passed, or stopping: the loop checks the token.
+        }
+    }
+}

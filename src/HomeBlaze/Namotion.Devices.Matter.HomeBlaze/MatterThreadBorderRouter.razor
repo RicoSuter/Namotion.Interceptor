@@ -1,0 +1,24 @@
+@* The state of the border router, which sets the Thread dataset. *@
+<div data-testid="matter-border-router">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        The dataset comes from the Thread border router and cannot be set by hand. To set one by hand, remove the border router's URL from the controller's settings.
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mt-2">State: <span data-testid="matter-border-router-state">@MatterThreadText.GetState(Controller)</span></MudText>
+    @if (Controller.ThreadNetworkName is { } networkName)
+    {
+        <MudText Typo="Typo.body2">Network: <span data-testid="matter-border-router-network">@networkName</span></MudText>
+    }
+    @if (Controller.ThreadFirmware is { } firmware)
+    {
+        <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">Stick firmware: <span data-testid="matter-border-router-firmware">@firmware</span></MudText>
+    }
+    @if (Controller.ThreadProblem is { } problem)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2" data-testid="matter-border-router-problem">@problem</MudAlert>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterController Controller { get; set; } = default!;
+}

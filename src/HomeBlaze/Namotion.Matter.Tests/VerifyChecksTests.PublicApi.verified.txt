@@ -33,12 +33,13 @@ namespace Namotion.Matter
     {
         System.Threading.Channels.ChannelReader<Namotion.Matter.MatterControllerEvent> Events { get; }
         Namotion.Matter.MatterServerInfo ServerInfo { get; }
-        System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, string? threadDatasetId = null, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterThreadCredentialSummary>> GetThreadCredentialsAsync(System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task RefreshNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, string? id = null, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterNode>> StartListeningAsync(System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task WriteAttributeAsync(ulong nodeId, Namotion.Matter.AttributePath path, Namotion.Matter.IMatterPayload value, System.Threading.CancellationToken cancellationToken = default);
@@ -193,6 +194,14 @@ namespace Namotion.Matter
         public MatterServerInfoUpdatedEvent(Namotion.Matter.MatterServerInfo ServerInfo) { }
         public Namotion.Matter.MatterServerInfo ServerInfo { get; init; }
     }
+    public sealed class MatterThreadCredentialSummary : System.IEquatable<Namotion.Matter.MatterThreadCredentialSummary>
+    {
+        public const string DefaultId = "default";
+        public MatterThreadCredentialSummary(string Id, string? NetworkName, string? ExtendedPanId) { }
+        public string? ExtendedPanId { get; init; }
+        public string Id { get; init; }
+        public string? NetworkName { get; init; }
+    }
     public static class MatterTime
     {
         public static System.DateTimeOffset FromEpochMicroseconds(long microseconds) { }
@@ -246,13 +255,14 @@ namespace Namotion.Matter.Server
     {
         public System.Threading.Channels.ChannelReader<Namotion.Matter.MatterControllerEvent> Events { get; }
         public Namotion.Matter.MatterServerInfo ServerInfo { get; }
-        public System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Namotion.Matter.MatterNode> CommissionAsync(string code, bool networkOnly, string? threadDatasetId = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterThreadCredentialSummary>> GetThreadCredentialsAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Namotion.Matter.MatterValue> InvokeAsync(ulong nodeId, Namotion.Matter.CommandPath path, string commandName, Namotion.Matter.IMatterPayload? payload = null, System.TimeSpan? timedRequestTimeout = default, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterOnboardingPayload>> ParseOnboardingPayloadAsync(string code, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RefreshNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task RemoveNodeAsync(ulong nodeId, System.Threading.CancellationToken cancellationToken = default) { }
-        public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, string? id = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Namotion.Matter.MatterNode>> StartListeningAsync(System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task WriteAttributeAsync(ulong nodeId, Namotion.Matter.AttributePath path, Namotion.Matter.IMatterPayload value, System.Threading.CancellationToken cancellationToken = default) { }

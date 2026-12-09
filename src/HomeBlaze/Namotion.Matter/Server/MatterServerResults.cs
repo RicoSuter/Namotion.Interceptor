@@ -46,6 +46,9 @@ internal static class MatterServerResults
     public static IReadOnlyList<MatterOnboardingPayload> ReadOnboardingPayloads(JsonElement result) =>
         Read("parse_onboarding_payload", result, MatterServerJson.ReadOnboardingPayloads);
 
+    /// <summary>Reads the result of <c>get_all_credentials</c>.</summary>
+    public static IReadOnlyList<MatterThreadCredentialSummary> ReadThreadCredentials(JsonElement result) => Read("get_all_credentials", result, MatterServerJson.ReadThreadCredentials);
+
     /// <summary>Gets whether an exception is one that parsing invalid JSON, or reading an element of an unexpected shape or range, throws.</summary>
     public static bool IsReadFailure(Exception exception) => exception switch
     {

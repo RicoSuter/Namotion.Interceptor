@@ -11,13 +11,13 @@ The Matter integration controls Matter devices on Wi-Fi, Ethernet and Thread. It
 
 ### Platforms
 
-| Platform | Matter server | Status |
-|---|---|---|
-| Linux | compose profile `matter` | Supported and tested |
-| macOS | matterjs-server run with Node | Supported by matterjs-server, not tested with HomeBlaze |
-| Windows | on a Linux machine or a Mac | HomeBlaze only; matterjs-server does not support Windows |
+| Platform | Matter server | Thread border router | Status |
+|---|---|---|---|
+| Linux | compose profile `matter` | compose profile `thread` | Supported and tested |
+| macOS | matterjs-server run with Node | OpenThread Border Router installed natively | Supported upstream, not tested with HomeBlaze |
+| Windows | on a Linux machine or a Mac | on a Linux machine or a Mac | HomeBlaze only; neither matterjs-server nor the border router supports Windows |
 
-matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. On Windows, run the server on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws`, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
+matterjs-server supports only recent 64-bit Linux and macOS 14 or newer, see its [OS requirements](https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md); Bluetooth commissioning works on both. On macOS, run matterjs-server 1.6 or newer with Node as its [README](https://github.com/matter-js/matterjs-server#readme) describes, and set the controller's `ServerUrl` to `ws://localhost:5580/ws`. OpenThread Border Router installs natively on macOS as its [README](https://github.com/openthread/ot-br-posix/blob/v2026.12.0/README.md#getting-started) describes; set the controller's **Thread border router URL** to its REST API, `http://127.0.0.1:8081` by default, which has no login and returns the network's keys (see [Security](#security)). On Windows, run the server and the border router on a Linux machine or a Mac and set `ServerUrl` to `ws://<host>:5580/ws` and the Thread border router URL to its REST API, on a trusted network only (see [Security](#security)), or add the devices in another ecosystem and share them to HomeBlaze with a pairing code. Docker Desktop on macOS and Windows cannot use the compose profiles: it runs containers in a virtual machine, so host networking does not reach the LAN, and Matter needs the LAN for mDNS and IPv6 link-local addresses.
 
 ### Matter server
 
@@ -51,9 +51,79 @@ Create a **Matter controller** (group Integrations). There is one per installati
 
 The controller shows its connection (`IsConnected`, `Status`, `StatusMessage`), the server version and whether the server has Bluetooth, Wi-Fi credentials and a Thread dataset. It has its own page, **Matter** in the navigation under the folder that holds it: the nodes with their devices and raw values, the **Add device** panel and the **Wi-Fi and Thread** section. Its widget on a page shows the connection or why there is none, the number of nodes, the server version, what the server can commission with and, while connected with a `ws://` server URL, a link to the server's own dashboard (plain HTTP on the same host and port). On a port other than 5580, the dashboard asks for the WebSocket URL once; the link fills it in, so you only confirm it, and the dashboard remembers it. The dashboard is not linked for the Unix socket, which the browser cannot reach.
 
+### Thread border router
+
+Thread devices need a border router between their network and yours. The border routers of Apple and Google do not hand out the dataset that adding a new device needs, so with those, add the device there first and share it with a pairing code. To add Thread devices yourself, run an OpenThread Border Router with the `thread` profile and a Thread USB stick. HomeBlaze then creates the Thread network and stores its dataset in the Matter server, without any further step.
+
+#### Prepare the stick
+
+The compose file is set up for the Home Assistant Connect ZBT-2, at 460800 baud. The stick needs Thread firmware (OpenThread RCP) and can come with Zigbee firmware instead; it cannot run both. HomeBlaze does not flash sticks. Flash it once, with nothing else using it (`docker compose --profile thread stop thread`) and without unplugging it. An interrupted flash can leave it unusable until it is recovered.
+
+- In a Chromium-based browser such as Chrome or Edge, open the [ZBT-2 page of the Open Home Foundation toolbox](https://toolbox.openhomefoundation.org/home-assistant-connect-zbt-2/), choose **Install firmware** and then the Thread firmware.
+- Or on the command line, with Python 3.11 or newer. The firmware below is the version the border router image was tried with. Check the device path first: other sticks, such as a Z-Wave stick, look alike under `/dev/ttyACM*`, so always use the path under `/dev/serial/by-id`.
+
+```bash
+ls /dev/serial/by-id/
+python3 -m venv flasher && flasher/bin/pip install universal-silabs-flasher==1.3.0
+curl -LO https://github.com/NabuCasa/silabs-firmware-builder/releases/download/v2026.02.23/zbt2_openthread_rcp_2.7.2.0_GitHub-fb0446f53_gsdk_2025.6.2.gbl
+echo "431500fd4399a45c8a7910262762562fa13ae02fe18b546531a3c2d14fc39d96  zbt2_openthread_rcp_2.7.2.0_GitHub-fb0446f53_gsdk_2025.6.2.gbl" | sha256sum -c
+flasher/bin/universal-silabs-flasher --device /dev/serial/by-id/usb-Nabu_Casa_ZBT-2_XXXX-if00 flash --profile zbt2 \
+  --firmware zbt2_openthread_rcp_2.7.2.0_GitHub-fb0446f53_gsdk_2025.6.2.gbl
+```
+
+Continue only when `sha256sum` says `OK`, and replace `XXXX` with your stick's serial number. To see which firmware a stick has, without changing it, run `flasher/bin/universal-silabs-flasher --device <path> --probe-methods "spinel:460800,ezsp:460800" probe`: `spinel` is Thread and `ezsp` is Zigbee.
+
+#### Start the border router
+
+Read [Effects on the host](#effects-on-the-host) first, because the service uses the host's network.
+
+**Never unplug or plug in a USB serial stick while the service runs.** The container keeps the device number its stick had at the start and can later open another stick under that number. Stop the service first (`docker compose --profile thread stop thread`), and before you start it again, check with `ls -l /dev/serial/by-id/` that `THREAD_RADIO` is the Thread stick.
+
+Create the border router's folder, put the stick's path and the host's LAN interface, the name after `dev` in the output of `ip route show default`, into `.env` next to the compose file, and start the service:
+
+```bash
+sudo install -d -m 700 data/Matter/Thread
+echo "THREAD_RADIO=/dev/serial/by-id/usb-Nabu_Casa_ZBT-2_XXXX-if00" >> .env
+echo "THREAD_INTERFACE=eth0" >> .env
+docker compose --profile matter --profile thread up -d
+```
+
+`data/Matter/Thread` holds the network's keys and the socket of the REST API, so only root may open it; the service makes root its owner at each start. Compose does not create it: without it, the service does not start. If `.env` sets `COMPOSE_PROFILES`, add `matter,thread` to it and run `docker compose up -d` instead, since `--profile` replaces that list. Then set the controller's **Thread border router URL** to `unix:///data/Matter/Thread/otbr.sock`.
+
+HomeBlaze checks the border router when it starts, when the Matter server connects, when the settings change and every 30 seconds:
+
+| Situation | What HomeBlaze does |
+|---|---|
+| Neither the border router nor the Matter server has a Thread network | Asks the Matter server for all its networks and then creates one on channel 15, named `HomeBlaze-` and four hex digits, turns it on and stores its dataset in the Matter server. The border router creates the keys. |
+| The border router has a network | Never changes it. Stores its dataset in the Matter server, in an entry of its own, when the server connects, when the dataset changes and when the entry is missing or names another network. |
+| The border router has no network, but the Matter server has any Thread network, in its default entry, a named entry or an entry of HomeBlaze | Changes nothing and says so, because your devices can be in that network and the Matter server can have the last copy of its keys. See [Troubleshooting](#troubleshooting). |
+| The border router has no network, and the Matter server is not connected or cannot be asked for its networks | Changes nothing and tries again. An error of a connected server is shown. |
+| Thread is turned off although there is a network | Says so. HomeBlaze turns on only a network that it created in the same check, because someone may have turned off another one on purpose. |
+| The border router cannot be reached or is restarting | Shows why and what to check, and tries again. The Matter server keeps the dataset. |
+
+HomeBlaze stores the dataset in its own entry of the Matter server, `homeblaze-thread-` and the extended PAN ID, and never writes the default entry or an entry of another program. It adds devices over Bluetooth with that entry, so a Thread device needs a reachable border router whose dataset is stored, and a Wi-Fi device needs the Wi-Fi credentials. Until the entry is stored, a code that also names the network and a manual code are added on the network only, and a code that names only Bluetooth is refused while the server's default entry holds a dataset. Other programs that add devices through the same server use its default entry. HomeBlaze never removes an entry, so the server keeps the keys of every network the border router had. While the URL is set, a dataset cannot be set by hand. If another program gives the Matter server a Thread network while HomeBlaze creates its first one, the server keeps both.
+
+The page and the widget show whether the border router is connected and whether its network was passed to the Matter server (in place of whether a Thread dataset is set), and the page also shows the network name, the stick's firmware and what to check when something is wrong. HomeBlaze cannot tell wrong firmware from other reasons why the border router does not answer. It never shows, logs or stores the dataset.
+
+#### Effects on the host
+
+The border router needs the host's network and the `NET_ADMIN` capability, so use a host you trust with that.
+
+- **Firewall.** On start, it adds IPv6 rules for its Thread interface `wpan0`: a chain `OT_FORWARD_INGRESS` that filters forwarded traffic into Thread, and a rule in `DOCKER-USER` (or `FORWARD`) that accepts traffic from Thread to the LAN interface. The compose file turns off the IPv4 rules of the image. A normal stop removes the rules. After a forced kill, also the one when a stop takes longer than 30 seconds, they remain until the next normal stop of the service or a host restart. To remove them, start the service and stop it normally.
+- **Network announcements.** It sends IPv6 router advertisements on the LAN, with a route to the Thread network and, when the LAN has no suitable IPv6 prefix of its own, also a local one (ULA) from which every device can take an address. They do not offer it as default gateway, unless another program on the host already announces one, which they then repeat. It announces itself and the Thread devices over mDNS.
+- **IPv6 forwarding.** HomeBlaze and the compose file never change it, and the Matter server on the same host does not need it; only other controllers and border routers on the LAN do (`net.ipv6.conf.all.forwarding=1`), which matterjs-server advises against, so turn it on only behind a firewall and check that the host still accepts router advertisements.
+
+#### Remove it
+
+1. Remove each Thread device in HomeBlaze, while the border router still runs.
+2. Remove the **Thread border router URL** from the controller.
+3. Run `docker compose --profile thread stop thread`, then `docker compose --profile thread rm thread`. A normal stop also removes the firewall rules.
+4. Remove `THREAD_RADIO` and `THREAD_INTERFACE` from `.env`, and `thread` from `COMPOSE_PROFILES`. Undo any change to forwarding.
+5. `data/Matter/Thread` holds the keys of the network. Delete the folder only when you no longer need that network. The Matter server keeps HomeBlaze's entries with their keys in `data/Matter/Server`; to start Matter over, delete only `data/Matter/Server`, never all of `data/Matter`.
+
 ### Development
 
-The Aspire AppHost starts matterjs-server when `AppHost:Matter` is `true` (for example `dotnet run --project src/HomeBlaze/HomeBlaze.AppHost -- --AppHost:Matter=true`). It uses host networking, which Docker supports on Linux only, and listens on `127.0.0.1:5580`; set the controller's `ServerUrl` to `ws://localhost:5580/ws`.
+The Aspire AppHost has no Thread border router, see [Design Decisions](#the-border-router-runs-only-with-compose). It starts matterjs-server when `AppHost:Matter` is `true` (for example `dotnet run --project src/HomeBlaze/HomeBlaze.AppHost -- --AppHost:Matter=true`). It uses host networking, which Docker supports on Linux only, and listens on `127.0.0.1:5580`; set the controller's `ServerUrl` to `ws://localhost:5580/ws`.
 
 ## Adding Devices
 
@@ -70,7 +140,7 @@ The panel and the operation report a failure in plain words, such as "The pairin
 
 ### Wi-Fi and Thread credentials
 
-A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set.
+A Wi-Fi or Thread device added over Bluetooth gets the network to join from the Matter server: a Wi-Fi device the Wi-Fi network name (SSID) and password, a Thread device the Thread network's active operational dataset. Set them in the **Wi-Fi and Thread** section of the Matter page before you add such a device. The dataset is the hex text a Thread border router exports, for example `ot-ctl dataset active -x` on an OpenThread Border Router; spaces and line breaks are removed. The values go to the server, which stores them; HomeBlaze stores neither, and the page header shows only whether each is set. With a [Thread border router](#thread-border-router), HomeBlaze stores the border router's dataset in its own entry and the field is not shown.
 
 ### Philips Hue Bridge
 
@@ -130,12 +200,18 @@ A `MatterButton` publishes a `ButtonEvent` for each press (`Down`), long press (
 
 matterjs-server has no authentication: whoever reaches its socket or port controls every device of the fabric. The compose profile therefore opens no port. If you run the server with a `ws://` URL, keep that port on a trusted network. Wi-Fi passwords and Thread datasets are stored by the server, never by HomeBlaze. The mode 700 of `data/Matter/Server` keeps other local users out, but a host user with uid 1000 can read the fabric's keys and use the socket.
 
+The REST API of the Thread border router has no authentication either, returns the keys of the Thread network and can change or delete the network, so access to it is access to the network. It also allows requests from every website (`Access-Control-Allow-Origin: *`), so even when it listens only on `127.0.0.1`, a website opened in a browser on that host may be able to read the keys. The compose file therefore lets it listen only on a Unix socket in `data/Matter/Thread`, which only root can open, and turns off the border router's web interface, which has no login. The HomeBlaze container runs as root and sees that folder; the Matter server does not. Whoever can read a backup of `data/Matter` has the keys too, also those of earlier networks in the Matter server's entries. Use an `http://` URL only for a border router on a network you trust completely: the keys are sent unencrypted. Creating a network needs OpenThread Border Router v2026.09.0 or newer, because older versions ignore the condition that protects an existing network. With them, the protection against overwriting a network is not guaranteed, and HomeBlaze does not check the version.
+
 ## Troubleshooting
 
 - **"bind source path does not exist" when starting the profile**: `data/Matter/Server` is missing; create it with the setup command.
 - **"The socket ... does not exist. Start the Matter server (compose profile "matter")."**: the server is not running, or `data/Matter/Server` is not owned by user 1000, so it cannot create the socket. Start the profile with `docker compose --profile matter up -d`, fix the owner with `sudo chown -R 1000:1000 data/Matter/Server`, and check `docker compose --profile matter logs matter-server`.
 - **"The Matter server has schema version ..."**: the server is older than matterjs-server 1.6; update the image.
 - **Device not found during commissioning**: the device is not in pairing mode, or IPv6 or mDNS does not reach it. The server must run with host networking on the same network as the device.
+- **"bind source path does not exist" when starting the `thread` profile**: `data/Matter/Thread` is missing; create it with the command in [Start the border router](#start-the-border-router).
+- **"The Thread border router cannot be reached"**: see `docker compose --profile thread logs thread`. Docker reporting the missing device `/dev/homeblaze-thread-needs-THREAD_RADIO` means that `THREAD_RADIO` is not set.
+- **"The border router has no Thread network, but the Matter server has the dataset of one"**: `data/Matter/Thread` was lost, or the Matter server has the network of another program. Stop the `thread` service, restore `data/Matter/Thread` from a backup and start it again. The old network's entry stays on the Matter server, so HomeBlaze never creates a network by itself there again. To start a new network, give the border router one by hand and restart it: `docker compose --profile thread exec thread bash -c 'ot-ctl dataset init new && ot-ctl dataset commit active'`, then `docker compose --profile thread restart thread`. HomeBlaze then adds an entry for it; devices of the old network have to be reset and added again.
+- **"The Thread network of the border router has not been passed to the Matter server yet"**: while the Matter server's default entry holds a dataset, a device whose code names only Bluetooth is refused until HomeBlaze's entry is stored, also a Wi-Fi device. Wait until the Matter page shows the Thread network as passed to the Matter server.
 - **A bridged device shows no values**: the bridge reports it unreachable; check the device in the bridge's own app.
 
 ## Design Decisions
@@ -172,9 +248,9 @@ Nodes, devices and clusters are keyed by their Matter IDs in the protocol's type
 
 ### One storage folder per subject
 
-Each container of the Matter controller keeps its data in its own folder under `data/Matter`; the server's is `data/Matter/Server`.
+Each container of the Matter controller keeps its data in its own folder under `data/Matter`: the server's is `data/Matter/Server` and the Thread border router's `data/Matter/Thread`.
 
-- Why: one folder per subject, with room for more containers such as a Thread border router; each container mounts only its own folder, so it cannot reach a sibling's files.
+- Why: one folder per subject; each container mounts only its own folder, so the Matter server cannot reach the border router's keys.
 - Alternatives: (A) `data/Matter` for the server, with sibling containers in folders like `data/Thread` beside it, which spreads one subject over several top-level folders; (B) nested folders, which would put the other containers' files inside the server's mount.
 
 ### No discovery and no setup component
@@ -210,3 +286,41 @@ The controller keeps its **Commission device** operation, so the subject browser
 Leaving the page stops the wait as Cancel does. The commissioned node is found by the node ID that commissioning returns, so it is marked and opened when its `node_added` event arrives, before or after the answer.
 
 - Alternatives: no Cancel, which leaves the panel waiting for up to 3 minutes; hiding the node that appears after a cancel, which would hide a device the fabric now holds.
+
+### The border router's dataset wins, in an entry of its own
+
+Each apply turns both URLs into one session with its own connection, and everything that reads the border router and writes to the Matter server uses one session. HomeBlaze stores the border router's dataset in its own entry, once per connection and when its hash changes, and keeps only the hash. While the URL is set, a dataset set by hand is rejected.
+
+- Why an entry of its own: the default entry can hold the only copy of the keys of another program's network, so a mistake can at worst add a network, never replace one.
+- Alternatives: the default entry, which commissioning uses without naming one but which replaces another network; reading the URLs when they are needed, which can pair a border router with the wrong server; removing old entries, which can delete keys that devices still use.
+
+### A network is created only where none is known
+
+HomeBlaze creates a network only when neither the border router nor the Matter server has one, and asks the server directly before. The border router writes only if it has no network (`If-None-Match: *`), so of two controllers one creates the network and the other uses it. HomeBlaze turns on only a network that it created in the same check.
+
+- Alternatives: creating one also when the server has a dataset, as Home Assistant can, which here would leave your devices behind, because the Matter server never returns its dataset; turning on every network, which overrides someone who turned Thread off on purpose.
+
+### The REST API listens on a Unix socket
+
+The border router's REST API listens only on a socket in `data/Matter/Thread`, which only root can open, as the Matter server's WebSocket does in `data/Matter/Server`.
+
+- Alternatives: `127.0.0.1`, which the HomeBlaze container cannot reach and which a website in a browser on the host may read; the gateway address of a Docker network, which needs a free subnet and which other containers may reach; a published port, which gives the LAN the keys.
+
+### No IPv4 firewall rules
+
+The compose file replaces the image's `iptables` command with `/bin/false` before it starts, so the image adds no IPv4 rules to the host, and keeps `ip6tables`, which its Thread filter needs. The image's rules accept all forwarded IPv4 traffic to and from the LAN interface. Docker 29 drops traffic from the LAN to its protected bridge networks before these rules, but the rules get past the deny policy of forwarded traffic for every other interface, such as VPNs, virtual machines and further network cards. They exist for IPv4 access of Thread devices (NAT64), which Matter does not need and which does not work without them. The image version is pinned, and replacing it needs the same check again.
+
+- Alternatives: `OTBR_NFTABLES=1`, which still adds both rules and loses the Thread filter; macvlan, which keeps everything off the host but needs free LAN addresses and the Matter server on that network, and could not be tested.
+
+### The border router runs only with compose
+
+The Aspire AppHost does not start a border router. It would need a stick, change the host's firewall and announce routes on the LAN each time the AppHost starts, also on a developer's computer. For development, set the controller's URL to any border router you already run.
+
+- Alternatives: an AppHost option as for the Matter server, which needs no stick and changes neither firewall nor routes.
+
+### HomeBlaze does not flash sticks
+
+Flash the stick with the web flasher or the command line.
+
+- Why: flashing needs the stick and control over the border router's container, close to control over the host, which HomeBlaze, reachable over MCP and without a login, should not have.
+- Alternatives: an operation that stops the border router and flashes the stick; a separate flashing service, which still needs the stick and a way to be started from HomeBlaze.

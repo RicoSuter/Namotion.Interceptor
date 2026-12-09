@@ -5,6 +5,7 @@ using Microsoft.Playwright;
 using Namotion.Devices.Matter;
 using Namotion.Devices.Matter.Tests;
 using Namotion.Interceptor.Testing;
+using Namotion.Matter.Server;
 using Namotion.Matter.Tests.Server;
 
 namespace HomeBlaze.E2E.Tests;
@@ -182,6 +183,67 @@ public class MatterControllerPageTests
             // Assert
             await Assertions.Expect(page.GetByTestId("matter-credentials")).ToContainTextAsync("must be hex digits");
             await Assertions.Expect(page.GetByTestId("matter-thread-save")).ToBeDisabledAsync();
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenABorderRouterIsConfigured_ThenThePageShowsItInsteadOfTheDatasetField()
+    {
+        // Arrange
+        await using var router = await FakeThreadBorderRouter.StartAsync();
+        await using var server = await StartServerAsync(new()
+        {
+            ["get_all_credentials"] = () => new JsonObject
+            {
+                ["wifi"] = new JsonArray(), ["thread"] = new JsonArray(new JsonObject { ["id"] = "default" })
+            }
+        });
+        server.ServerInfo!["thread_credentials_set"] = false;
+        var (name, controller) = await AddControllerAsync(server, router.Url);
+        try
+        {
+            // Act
+            var page = await OpenReadyPageAsync(name);
+            var request = await server.ReadRequestAsync("set_thread_dataset");
+
+            // Assert
+            Assert.Equal(router.Dataset, request["args"]!["dataset"]!.GetValue<string>());
+            var entryId = request["args"]!["id"]!.GetValue<string>();
+            Assert.Matches("^homeblaze-thread-[0-9a-f]{16}$", entryId);
+            await Assertions.Expect(page.GetByTestId("matter-border-router-state")).ToHaveTextAsync("connected");
+            await Assertions.Expect(page.GetByTestId("matter-border-router-network")).ToHaveTextAsync(new Regex("^HomeBlaze-[0-9A-F]{4}$"));
+            await Assertions.Expect(page.GetByTestId("matter-border-router-firmware")).ToHaveTextAsync(router.Firmware);
+            await Assertions.Expect(page.GetByTestId("matter-capability-border-router")).ToHaveTextAsync("Thread border router: connected");
+            await Assertions.Expect(page.GetByTestId("matter-capability-thread")).ToHaveTextAsync("Thread network: passed to the Matter server");
+            await Assertions.Expect(page.GetByTestId("matter-thread-dataset")).ToHaveCountAsync(0);
+            Assert.DoesNotContain(router.Dataset![^32..], await page.ContentAsync(), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, controller);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheBorderRouterIsUnreachable_ThenThePageShowsWhatToCheck()
+    {
+        // Arrange
+        await using var server = await StartServerAsync([]);
+        var missingSocket = MatterSocketUrl.FromPath(Path.Combine(Path.GetTempPath(), $"nobr-{Guid.NewGuid():N}"[..13] + ".sock"));
+        var (name, controller) = await AddControllerAsync(server, missingSocket.ToString());
+        try
+        {
+            // Act
+            var page = await OpenReadyPageAsync(name);
+
+            // Assert
+            await Assertions.Expect(page.GetByTestId("matter-border-router-problem"))
+                .ToContainTextAsync("that the stick has Thread firmware (OpenThread RCP), which HomeBlaze cannot check itself");
+            await Assertions.Expect(page.GetByTestId("matter-capability-border-router")).ToHaveTextAsync("Thread border router: not available");
         }
         finally
         {
@@ -388,9 +450,13 @@ public class MatterControllerPageTests
         })
     };
 
-    private async Task<(string Name, MatterController Controller)> AddControllerAsync(FakeMatterServer server)
+    private async Task<(string Name, MatterController Controller)> AddControllerAsync(FakeMatterServer server, string? threadBorderRouterUrl = null)
     {
-        var (name, controller) = await _fixture.AddSubjectToRootAsync<MatterController>(controller => controller.ServerUrl = server.Url.ToString());
+        var (name, controller) = await _fixture.AddSubjectToRootAsync<MatterController>(controller =>
+        {
+            controller.ServerUrl = server.Url.ToString();
+            controller.ThreadBorderRouterUrl = threadBorderRouterUrl;
+        });
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Status == HomeBlaze.Abstractions.ServiceStatus.Running, () => controller.StatusMessage);
         return (name, controller);
     }
