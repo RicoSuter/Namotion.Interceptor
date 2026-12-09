@@ -28,14 +28,32 @@ internal static class RecentEventConverter
     // settings share one cache.
     private static readonly ConditionalWeakTable<Assembly, JsonSerializerOptions> OptionsByCollectibleAssembly = new();
 
-    // Weak so that the event types of an unloaded plugin are not kept alive.
+    // Weak so that the event types of an unloaded plugin are not kept alive. Separate tables, so that one failure does
+    // not hide the first log of the other.
     private static readonly ConditionalWeakTable<Type, object> LoggedEventTypes = new();
+    private static readonly ConditionalWeakTable<Type, object> LoggedPathEventTypes = new();
 
-    /// <summary>Converts the event; never throws for an event whose payload cannot be serialized.</summary>
+    /// <summary>
+    /// Converts the event; never throws for an event whose payload cannot be serialized or whose source path cannot be resolved.
+    /// </summary>
     public static RecentEventEntry Convert(SubjectEvent item, ISubjectPathResolver? resolver, ILogger logger)
     {
         var eventType = item.Event.GetType();
-        var subjectPath = resolver?.GetPath(item.Source, PathStyle.Canonical);
+
+        string? subjectPath;
+        try
+        {
+            subjectPath = resolver?.GetPath(item.Source, PathStyle.Canonical);
+        }
+        catch (Exception exception)
+        {
+            if (LoggedPathEventTypes.TryAdd(eventType, string.Empty))
+            {
+                logger.LogDebug(exception, "The subject path of an event of type {EventType} cannot be resolved.", eventType.FullName);
+            }
+
+            subjectPath = null;
+        }
 
         JsonElement payload;
         try

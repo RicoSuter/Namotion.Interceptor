@@ -138,6 +138,7 @@ public class HostEventsTests
             try
             {
                 await AsyncTestHelpers.WaitUntilAsync(() => second.Status == ServiceStatus.Running, message: "The second Host system did not run");
+                Assert.Equal(1, bus.ObserverCount);
 
                 // Act
                 bus.Publish(new SubjectEvent(source, new ConverterEvent(Moment, "Release", 1)));
@@ -161,7 +162,7 @@ public class HostEventsTests
     }
 
     [Fact]
-    public async Task WhenConvertingAnEventFails_ThenTheHostSystemKeepsCapturing()
+    public async Task WhenResolvingTheSourcePathFails_ThenTheEventIsKeptWithoutPathAndCapturingContinues()
     {
         // Arrange
         var store = new RecentEventStore();
@@ -170,9 +171,7 @@ public class HostEventsTests
         var brokenSource = new ConverterSource();
         var resolver = new FakePathResolver { [source] = "/Hall/Button" };
         resolver.BrokenSubjects.Add(brokenSource);
-        var logStore = new RecentLogStore();
-        using var loggerProvider = new RecentLogLoggerProvider(logStore);
-        var host = CreateHost(store, bus, resolver, loggerProvider.CreateLogger("HostSystem"));
+        var host = CreateHost(store, bus, resolver);
 
         await host.StartAsync(CancellationToken.None);
         try
@@ -181,11 +180,8 @@ public class HostEventsTests
 
             // Act
             bus.Publish(new SubjectEvent(brokenSource, new ConverterEvent(Moment, "Broken", 1)));
-            await AsyncTestHelpers.WaitUntilAsync(
-                () => logStore.GetEntries(LogLevel.Warning, null, "recent events", null, 10).Count == 1,
-                message: "The failure was not logged");
             bus.Publish(new SubjectEvent(source, new ConverterEvent(Moment, "Release", 2)));
-            await AsyncTestHelpers.WaitUntilAsync(() => store.TotalCount == 1, message: "The event after the failure was not kept");
+            await AsyncTestHelpers.WaitUntilAsync(() => store.TotalCount == 2, message: "The events were not kept");
         }
         finally
         {
@@ -193,8 +189,43 @@ public class HostEventsTests
         }
 
         // Assert
-        var entry = Assert.Single(host.Events.GetRecentEvents());
-        Assert.Equal("/Hall/Button", entry.SubjectPath);
+        var entries = host.Events.GetRecentEvents();
+        Assert.Equal("/Hall/Button", entries[0].SubjectPath);
+        Assert.Null(entries[1].SubjectPath);
+        Assert.Equal(ServiceStatus.Stopped, host.Status);
+    }
+
+    [Fact]
+    public async Task WhenTheSameHostSystemIsStartedAgain_ThenItCapturesAgain()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var bus = new FakeEventBus();
+        var source = new ConverterSource();
+        var resolver = new FakePathResolver { [source] = "/Hall/Button" };
+        var host = CreateHost(store, bus, resolver);
+
+        await host.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => bus.ObserverCount == 1, message: "The first run did not subscribe");
+        await host.StopAsync(CancellationToken.None);
+        var observerCountAfterStop = bus.ObserverCount;
+
+        // Act
+        await host.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => bus.ObserverCount == 1, message: "The second run did not subscribe");
+            bus.Publish(new SubjectEvent(source, new ConverterEvent(Moment, "Release", 1)));
+            await AsyncTestHelpers.WaitUntilAsync(() => host.Events.GetRecentEvents().Count == 1, message: "The event was not kept");
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(0, observerCountAfterStop);
+        Assert.Equal("/Hall/Button", Assert.Single(host.Events.GetRecentEvents()).SubjectPath);
     }
 
     [Fact]

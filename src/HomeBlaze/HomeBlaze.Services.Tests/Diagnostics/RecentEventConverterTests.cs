@@ -150,10 +150,36 @@ public class RecentEventConverterTests
         Assert.Equal(JsonValueKind.Object, entry.Payload.ValueKind);
     }
 
+    [Fact]
+    public void WhenResolvingTheSourcePathFails_ThenEntryHasNoPath()
+    {
+        // Arrange
+        var source = new ConverterSource();
+        var resolver = new FakePathResolver();
+        resolver.BrokenSubjects.Add(source);
+
+        // Act
+        var entry = Convert(new ConverterEvent(Moment, "x", 2), resolver, source);
+
+        // Assert
+        Assert.Null(entry.SubjectPath);
+        Assert.Equal(nameof(ConverterEvent), entry.EventType);
+        Assert.Equal(2, entry.Payload.GetProperty("pressCount").GetInt32());
+    }
+
     private sealed class FakePathResolver : Dictionary<IInterceptorSubject, string>, ISubjectPathResolver
     {
-        public string? GetPath(IInterceptorSubject subject, PathStyle style) =>
-            style == PathStyle.Canonical && TryGetValue(subject, out var path) ? path : null;
+        public HashSet<IInterceptorSubject> BrokenSubjects { get; } = [];
+
+        public string? GetPath(IInterceptorSubject subject, PathStyle style)
+        {
+            if (BrokenSubjects.Contains(subject))
+            {
+                throw new InvalidOperationException("Path resolution failed");
+            }
+
+            return style == PathStyle.Canonical && TryGetValue(subject, out var path) ? path : null;
+        }
 
         public IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style) => throw new NotSupportedException();
 
