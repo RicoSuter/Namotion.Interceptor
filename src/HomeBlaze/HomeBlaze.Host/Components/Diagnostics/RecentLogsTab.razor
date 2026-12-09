@@ -20,6 +20,11 @@
         <MudTextField T="string" Value="_contains" ValueChanged="OnContainsChanged" Label="Text" Placeholder="Message or exception"
                       Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
                       data-testid="recent-logs-text" />
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex-shrink: 0; font-variant-numeric: tabular-nums;"
+                 title="@($"Log entries from {_keptLevel} up, kept in memory, newest first. When it is full, the oldest entry makes room.")"
+                 data-testid="recent-logs-counts">
+            @_entryCount.ToString("N0") of @_capacity.ToString("N0") entries
+        </MudText>
     </MudStack>
 
     @if (_entries.Count == 0)
@@ -71,6 +76,11 @@
     private string? _category;
     private string? _contains;
 
+    // The counts as shown. Lowering the capacity drops entries without a new version, so Refresh compares them on their own.
+    private int _entryCount;
+    private int _capacity;
+    private LogLevel _keptLevel;
+
     [Parameter, EditorRequired] public HostSystem HostSystem { get; set; } = null!;
 
     protected override void OnParametersSet()
@@ -83,13 +93,18 @@
     }
 
     /// <summary>
-    /// Queries the entries again and renders when an entry was kept since the last query.
+    /// Queries the entries again and renders when an entry was kept since the last query. Renders changed counts as well.
     /// </summary>
     public void Refresh()
     {
+        var hasCountsChanged = UpdateCounts();
         if (HostSystem.Logs.ChangeVersion != _shownVersion)
         {
             Query();
+            StateHasChanged();
+        }
+        else if (hasCountsChanged)
+        {
             StateHasChanged();
         }
     }
@@ -99,11 +114,30 @@
         // Read before the query, so an entry kept during it leads to another query.
         var logs = HostSystem.Logs;
         _shownVersion = logs.ChangeVersion;
+        UpdateCounts();
         _entries = logs.GetRecentLogs(
             minimumLevel: _minimumLevel,
             contains: string.IsNullOrWhiteSpace(_contains) ? null : _contains,
             category: string.IsNullOrWhiteSpace(_category) ? null : _category,
             maxCount: MaximumCount);
+    }
+
+    // Returns whether a count changed since it was last shown.
+    private bool UpdateCounts()
+    {
+        var logs = HostSystem.Logs;
+        var entryCount = logs.CurrentEntryCount;
+        var capacity = logs.Capacity;
+        var keptLevel = logs.MinimumLevel ?? LogLevel.Warning;
+        if (entryCount == _entryCount && capacity == _capacity && keptLevel == _keptLevel)
+        {
+            return false;
+        }
+
+        _entryCount = entryCount;
+        _capacity = capacity;
+        _keptLevel = keptLevel;
+        return true;
     }
 
     private void OnMinimumLevelChanged(LogLevel? minimumLevel)

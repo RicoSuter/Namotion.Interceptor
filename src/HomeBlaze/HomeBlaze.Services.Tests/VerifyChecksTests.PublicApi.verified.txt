@@ -361,6 +361,7 @@ namespace HomeBlaze.Services.Diagnostics
         [System.ComponentModel.DataAnnotations.Range(0, 10000)]
         public int Capacity { get; set; }
         public long ChangeVersion { get; }
+        public int CurrentEntryCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public int EntryCount { get; }
         [Namotion.Interceptor.Attributes.Derived]

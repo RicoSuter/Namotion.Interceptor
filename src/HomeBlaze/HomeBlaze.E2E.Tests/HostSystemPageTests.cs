@@ -37,6 +37,7 @@ public class HostSystemPageTests
         await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Logs" })).ToHaveAttributeAsync("aria-selected", "true", new() { Timeout = Timeout });
         await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Overview" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByTestId("recent-logs-level")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(page.GetByTestId("recent-logs-counts")).ToContainTextAsync($"of {hostSystem.Subject.Logs.Capacity:N0} entries");
     }
 
     [Fact]
