@@ -941,7 +941,7 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
-| Messaging | `IEvent`, `ICommand`, `IMessageBus`, `INotificationPublisher` |
+| Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
@@ -1006,6 +1006,7 @@ public partial class Widget : IConfigurable
 | `IHttpClientFactory` | HTTP client management |
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
+| `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](#publishing-events) |
 
 ### Referencing Other Subjects
 
@@ -1157,6 +1158,29 @@ Every other configuration value of any subject is shown by design, also to an AI
 [ExcludeFromExpressions]
 public partial string? Content { get; private set; }
 ```
+
+### Publishing Events
+
+A subject publishes events by implementing `IObservable<TEvent>` for each event type `TEvent` that implements `IEvent`. Events are discrete occurrences, such as a doorbell press, as opposed to state, which is a property. `IEventBus` relays the events of all subjects in the object graph, each with its source subject, and the Host system keeps the recent ones (see [Recent events](../administration/monitoring.md#recent-events)).
+
+```csharp
+public record DoorbellEvent : IEvent
+{
+    public required DateTimeOffset Timestamp { get; init; }
+}
+
+[InterceptorSubject]
+public partial class Doorbell : IObservable<DoorbellEvent>
+{
+    private readonly Subject<DoorbellEvent> _events = new();
+
+    public IDisposable Subscribe(IObserver<DoorbellEvent> observer) => _events.Subscribe(observer);
+
+    private void OnPressed() => _events.OnNext(new DoorbellEvent { Timestamp = DateTimeOffset.UtcNow });
+}
+```
+
+Event source rule: the bus calls `Subscribe` while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. An Rx `Subject<T>` meets this. See [Messages](../architecture/design/messages.md) for the bus and its contract.
 
 ---
 
