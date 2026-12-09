@@ -118,6 +118,47 @@ public class HostEventsTests
     }
 
     [Fact]
+    public async Task WhenAnotherHostSystemStartsWhileTheStoppingOneStillAddsABatch_ThenItDoesNotCapture()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var bus = new FakeEventBus();
+        var source = new ConverterSource();
+        var blockingResolver = new BlockingPathResolver();
+        var logStore = new RecentLogStore();
+        using var loggerProvider = new RecentLogLoggerProvider(logStore);
+        var first = CreateHost(store, bus, blockingResolver);
+        var second = CreateHost(store, bus, new FakePathResolver(), loggerProvider.CreateLogger("HostSystem"));
+
+        await first.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => bus.ObserverCount == 1, message: "The first capture did not subscribe");
+        bus.Publish(new SubjectEvent(source, new ConverterEvent(Moment, "Release", 1)));
+        await blockingResolver.Entered.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        var stopping = first.StopAsync(CancellationToken.None);
+        int observerCountWhileDraining;
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() => bus.ObserverCount == 0, message: "The first capture did not unsubscribe");
+            await second.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => second.Status == ServiceStatus.Running, message: "The second Host system did not run");
+            observerCountWhileDraining = bus.ObserverCount;
+        }
+        finally
+        {
+            blockingResolver.Gate.SetResult();
+            await stopping;
+            await second.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(0, observerCountWhileDraining);
+        Assert.Equal(1, store.TotalCount);
+        Assert.Single(logStore.GetEntries(LogLevel.Warning, null, "Another Host system keeps the recent events", null, 10));
+    }
+
+    [Fact]
     public async Task WhenTwoHostSystemsRun_ThenOnlyTheFirstCaptures()
     {
         // Arrange
@@ -482,6 +523,32 @@ public class HostEventsTests
     private sealed class ThrowingEventBus : IEventBus
     {
         public IDisposable Subscribe(IObserver<SubjectEvent> observer) => throw new InvalidOperationException("Subscribe failed");
+    }
+
+    /// <summary>Blocks the first path lookup until <see cref="Gate"/> completes.</summary>
+    private sealed class BlockingPathResolver : ISubjectPathResolver
+    {
+        private int _isEntered;
+
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string? GetPath(IInterceptorSubject subject, PathStyle style)
+        {
+            if (Interlocked.Exchange(ref _isEntered, 1) == 0)
+            {
+                Entered.SetResult();
+                Gate.Task.Wait();
+            }
+
+            return null;
+        }
+
+        public IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style) => throw new NotSupportedException();
+
+        public IInterceptorSubject? ResolveSubject(string path, PathStyle style, IInterceptorSubject? relativeTo = null) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakePathResolver : Dictionary<IInterceptorSubject, string>, ISubjectPathResolver

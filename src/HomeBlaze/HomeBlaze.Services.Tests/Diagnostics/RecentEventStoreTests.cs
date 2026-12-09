@@ -160,6 +160,27 @@ public class RecentEventStoreTests
     }
 
     [Fact]
+    public void WhenCaptureIsStopped_ThenItCompletesButNoNewCaptureStartsUntilItIsDisposed()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var bus = new FakeEventBus();
+        var first = store.TryStartCapture(bus)!;
+
+        // Act
+        first.Stop();
+        var whileStopped = store.TryStartCapture(bus);
+        first.Dispose();
+        using var afterDispose = store.TryStartCapture(bus);
+
+        // Assert
+        Assert.Null(whileStopped);
+        Assert.True(first.Reader.Completion.IsCompleted);
+        Assert.NotNull(afterDispose);
+        Assert.Equal(1, bus.ObserverCount);
+    }
+
+    [Fact]
     public void WhenCaptureIsDisposed_ThenANewCaptureCanStart()
     {
         // Arrange

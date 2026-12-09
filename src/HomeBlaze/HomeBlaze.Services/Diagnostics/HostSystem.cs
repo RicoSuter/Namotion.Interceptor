@@ -284,9 +284,20 @@ public partial class HostSystem : BackgroundService,
         }
         finally
         {
-            // Completes the reader, so the drain loop also ends when the polling loop failed.
-            eventCapture?.Dispose();
-            await drainTask;
+            if (eventCapture is not null)
+            {
+                // Completes the reader, so the drain loop also ends when the polling loop failed. The store is released
+                // only once the drain loop added its last batch, so a Host system started meanwhile cannot interleave.
+                eventCapture.Stop();
+                try
+                {
+                    await drainTask;
+                }
+                finally
+                {
+                    eventCapture.Dispose();
+                }
+            }
         }
 
         Status = ServiceStatus.Stopped;

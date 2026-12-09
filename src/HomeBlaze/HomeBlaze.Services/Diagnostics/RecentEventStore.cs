@@ -151,7 +151,8 @@ public sealed class RecentEventStore
 
     /// <summary>
     /// Starts queueing the events of <paramref name="eventBus"/> for the caller to read, or returns null while another
-    /// capture is active. Only one capture may be active, so a single consumer converts and adds the entries in order.
+    /// capture is active. Only one capture may be active, from its start until it is disposed, so a single consumer
+    /// converts and adds the entries in order.
     /// </summary>
     internal RecentEventCapture? TryStartCapture(IEventBus eventBus)
     {
