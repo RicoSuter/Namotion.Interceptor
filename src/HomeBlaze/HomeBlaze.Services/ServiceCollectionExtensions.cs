@@ -1,8 +1,10 @@
 using HomeBlaze.Abstractions.Discovery;
+using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Services.Discovery;
 using HomeBlaze.Services.Discovery.MulticastDns;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Services.Secrets;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +40,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(serviceProvider => new SecretStore(
             HomeBlazePaths.GetSecretsPath(serviceProvider.GetService<IConfiguration>())));
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
+        services.AddSingleton<IEventBus>(serviceProvider => serviceProvider.GetRequiredService<EventBus>());
         services.AddSingleton<RootManager>();
         // The root accessor is deferred so constructing the resolver does not pull in RootManager,
         // which depends on the resolver.

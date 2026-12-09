@@ -120,7 +120,7 @@ namespace HomeBlaze.Services
     }
     public class RootManager : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IDataDirectoryProvider, HomeBlaze.Storage.Abstractions.IConfigurationWriter
     {
-        public RootManager(HomeBlaze.Services.SubjectTypeRegistry typeRegistry, HomeBlaze.Services.ConfigurableSubjectSerializer serializer, Namotion.Interceptor.IInterceptorSubjectContext context, HomeBlaze.Services.SubjectPathResolver pathResolver, Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.RootManager>? logger = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) { }
+        public RootManager(HomeBlaze.Services.SubjectTypeRegistry typeRegistry, HomeBlaze.Services.ConfigurableSubjectSerializer serializer, Namotion.Interceptor.IInterceptorSubjectContext context, HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Services.Messaging.EventBus eventBus, Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.RootManager>? logger = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) { }
         public string ConfigurationPath { get; }
         public string DataDirectory { get; }
         public bool IsLoaded { get; }
@@ -608,6 +608,12 @@ namespace HomeBlaze.Services.Lifecycle
 }
 namespace HomeBlaze.Services.Messaging
 {
+    public sealed class EventBus : HomeBlaze.Abstractions.Messaging.IEventBus, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, System.IObservable<HomeBlaze.Abstractions.Messaging.SubjectEvent>
+    {
+        public EventBus(Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.Messaging.EventBus>? logger = null) { }
+        public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
+        public System.IDisposable Subscribe(System.IObserver<HomeBlaze.Abstractions.Messaging.SubjectEvent> observer) { }
+    }
     public static class SubjectEvents
     {
         public static System.Type? FindEventType(System.Type subjectType, string name) { }

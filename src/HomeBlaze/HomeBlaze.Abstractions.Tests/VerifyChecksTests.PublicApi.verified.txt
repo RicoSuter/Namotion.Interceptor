@@ -932,16 +932,8 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         System.DateTimeOffset Timestamp { get; }
     }
+    public interface IEventBus : System.IObservable<HomeBlaze.Abstractions.Messaging.SubjectEvent> { }
     public interface IMessage { }
-    public interface IMessageBus : System.IObservable<HomeBlaze.Abstractions.Messaging.IMessage>
-    {
-        void Publish(HomeBlaze.Abstractions.Messaging.IMessage message);
-    }
-    public interface IMessagePublisher<in TMessage>
-        where in TMessage : HomeBlaze.Abstractions.Messaging.IMessage
-    {
-        void Publish(TMessage message);
-    }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Sends notification messages.")]
     public interface INotificationPublisher
@@ -976,6 +968,12 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         public NotificationResult() { }
         public string? Id { get; init; }
+    }
+    public readonly struct SubjectEvent : System.IEquatable<HomeBlaze.Abstractions.Messaging.SubjectEvent>
+    {
+        public SubjectEvent(Namotion.Interceptor.IInterceptorSubject Source, HomeBlaze.Abstractions.Messaging.IEvent Event) { }
+        public HomeBlaze.Abstractions.Messaging.IEvent Event { get; init; }
+        public Namotion.Interceptor.IInterceptorSubject Source { get; init; }
     }
 }
 namespace HomeBlaze.Abstractions.Metadata
