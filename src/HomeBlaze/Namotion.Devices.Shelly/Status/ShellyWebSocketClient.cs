@@ -1,3 +1,4 @@
+using Namotion.Devices.Shelly.Bluetooth;
 using System.Buffers;
 using System.Net;
 using System.Net.WebSockets;
@@ -234,12 +235,12 @@ internal sealed class ShellyWebSocketClient
             // first synchronization after a connect.
             if (entry.ValueKind == JsonValueKind.Object &&
                 entry.TryGetProperty("event", out var eventName) && eventName.ValueKind == JsonValueKind.String &&
-                eventName.ValueEquals(ShellyDevice.BluetoothEventName) &&
+                eventName.ValueEquals(ShellyBluetoothRelay.EventName) &&
                 entry.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String &&
                 IsScriptComponent(component) &&
                 entry.TryGetProperty("data", out var data))
             {
-                _device.ReceiveBluetoothEvent(data);
+                _device.BluetoothRelay.Receive(data);
             }
         }
     }

@@ -44,7 +44,7 @@ public class ShellyBluButtonRoutingTests
     }
 
     private static void Press(ShellyDevice gateway, byte packetId, string macAddress = MacAddress) =>
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(macAddress, BTHomeTestPackets.Plain(packetId, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(macAddress, BTHomeTestPackets.Plain(packetId, 0x3A, 0x01)));
 
     [Fact]
     public void WhenAScriptSendsABluetoothEvent_ThenTheButtonInTheRegistryPublishesThePress()
@@ -74,8 +74,8 @@ public class ShellyBluButtonRoutingTests
         CreateButton();
 
         // Act
-        var first = gateway.GetBluButtons();
-        var second = gateway.GetBluButtons();
+        var first = gateway.BluetoothRelay.GetBluButtons();
+        var second = gateway.BluetoothRelay.GetBluButtons();
 
         // Assert
         Assert.Single(first);
@@ -93,8 +93,8 @@ public class ShellyBluButtonRoutingTests
             InterceptorSubjectContext.Create().WithService<ISubjectRegistry>(() => registry));
 
         // Act
-        var first = gateway.GetBluButtons();
-        var second = gateway.GetBluButtons();
+        var first = gateway.BluetoothRelay.GetBluButtons();
+        var second = gateway.BluetoothRelay.GetBluButtons();
 
         // Assert
         Assert.Same(button, Assert.Single(first));
@@ -107,7 +107,7 @@ public class ShellyBluButtonRoutingTests
     {
         // Arrange
         var gateway = CreateGateway();
-        var listBefore = gateway.GetBluButtons();
+        var listBefore = gateway.BluetoothRelay.GetBluButtons();
         var button = CreateButton();
         var events = Record(button);
 
@@ -116,7 +116,7 @@ public class ShellyBluButtonRoutingTests
 
         // Assert
         Assert.Empty(listBefore);
-        Assert.NotSame(listBefore, gateway.GetBluButtons());
+        Assert.NotSame(listBefore, gateway.BluetoothRelay.GetBluButtons());
         Assert.Single(events);
     }
 
@@ -144,14 +144,14 @@ public class ShellyBluButtonRoutingTests
         var gateway = CreateGateway();
         var button = CreateButton("7C:C6:B6:12:34:57");
         var events = Record(button);
-        var listBefore = gateway.GetBluButtons();
+        var listBefore = gateway.BluetoothRelay.GetBluButtons();
 
         // Act
         button.MacAddress = MacAddress;
         Press(gateway, 1);
 
         // Assert
-        Assert.Same(listBefore, gateway.GetBluButtons());
+        Assert.Same(listBefore, gateway.BluetoothRelay.GetBluButtons());
         Assert.Single(events);
     }
 
@@ -189,7 +189,7 @@ public class ShellyBluButtonRoutingTests
         Press(gateway, 1);
 
         // Assert
-        Assert.Empty(gateway.GetBluButtons());
+        Assert.Empty(gateway.BluetoothRelay.GetBluButtons());
         Assert.Empty(routedEvents);
         Assert.Single(wiredEvents);
     }

@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
-using System.Reactive.Disposables;
 using System.Security.Cryptography;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
@@ -17,7 +15,6 @@ using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Model;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Devices.Shelly.Bluetooth;
 using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Status;
@@ -45,6 +42,8 @@ public partial class ShellyDevice : BackgroundService,
 {
     internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
+    internal ShellyBluetoothRelay BluetoothRelay { get; }
+
     // The device sends notifications to one connection per client name: another instance under the same name would take
     // them over. Stable for the subject, so that a reconnect takes over the route of its previous, possibly half-open,
     // connection instead of the device keeping both until that one times out.
@@ -57,22 +56,8 @@ public partial class ShellyDevice : BackgroundService,
     private readonly Lock _authenticationLock = new();
     private readonly ConcurrentDictionary<string, int> _commandNumbers = new();
     private readonly ShellyVirtualEnergyCounters _virtualEnergyCounters = new();
-    private readonly ShellyRecentBluetoothDevices _recentBluetoothDevices = new();
-
-    // Replaced as a whole under the lock and read without it, so publishing never blocks a subscribe.
-    private readonly Lock _advertisementObserversLock = new();
-    private IObserver<ShellyBluetoothAdvertisement>[] _advertisementObservers = [];
-
-    // The WebSocket receive loop only; ExecuteAsync runs one at a time.
-    private bool _isBluetoothDeliveryFailing;
-
-    // Replaced as a whole, so a reader sees a list with the structure version it was built at.
-    private BluButtonList? _bluButtons;
 
     private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
-
-    /// <summary>The event name of the Bluetooth relay script, see <c>Scripts/bluetooth-relay.js</c>.</summary>
-    internal const string BluetoothEventName = "homeblaze_bthome";
 
     private string? _ethernetIpAddress;
     private string? _wifiIpAddress;
@@ -236,6 +221,7 @@ public partial class ShellyDevice : BackgroundService,
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        BluetoothRelay = new ShellyBluetoothRelay(this, logger);
 
         Name = string.Empty;
         HostAddress = null;
@@ -288,149 +274,7 @@ public partial class ShellyDevice : BackgroundService,
     /// observer must not block. An observer that throws does not keep the broadcast from the others. The sequence never
     /// completes. A broadcast that is being delivered while the subscription is disposed may still arrive once.
     /// </summary>
-    public IDisposable Subscribe(IObserver<ShellyBluetoothAdvertisement> observer)
-    {
-        ArgumentNullException.ThrowIfNull(observer);
-        lock (_advertisementObserversLock)
-        {
-            _advertisementObservers = [.. _advertisementObservers, observer];
-        }
-
-        return Disposable.Create(() =>
-        {
-            lock (_advertisementObserversLock)
-            {
-                var index = Array.IndexOf(_advertisementObservers, observer);
-                if (index >= 0)
-                    _advertisementObservers = [.. _advertisementObservers[..index], .. _advertisementObservers[(index + 1)..]];
-            }
-        });
-    }
-
-    /// <summary>
-    /// Gets the Bluetooth devices this device relayed in the last 10 minutes, at most 32.
-    /// </summary>
-    internal IReadOnlyList<ShellyRecentBluetoothDevice> GetRecentBluetoothDevices() =>
-        _recentBluetoothDevices.GetSnapshot(TimeProvider.GetUtcNow());
-
-    /// <summary>
-    /// Gets the <see cref="ShellyBluButton"/> subjects in the registry of this device's context, rebuilt only after a
-    /// structural change of the registry, or none without a registry.
-    /// </summary>
-    internal ShellyBluButton[] GetBluButtons()
-    {
-        var registry = ((IInterceptorSubject)this).Context.TryGetService<ISubjectRegistry>();
-        if (registry is null)
-            return [];
-
-        var structureVersion = registry.StructureVersion;
-        var cached = Volatile.Read(ref _bluButtons);
-        if (cached is not null && cached.StructureVersion == structureVersion)
-            return cached.Buttons;
-
-        var buttons = registry.KnownSubjects.Keys.OfType<ShellyBluButton>().ToArray();
-
-        // While a structural change is in progress (an odd version), the list may miss part of it, so it is not kept.
-        if ((structureVersion & 1) == 0)
-            Volatile.Write(ref _bluButtons, new BluButtonList(structureVersion, buttons));
-
-        return buttons;
-    }
-
-    /// <summary>
-    /// Applies the data of a <see cref="BluetoothEventName"/> event: records the sender among the recent Bluetooth devices,
-    /// publishes the broadcast and routes it to the <see cref="ShellyBluButton"/> subjects in the registry with its MAC
-    /// address. Malformed data is logged at debug and dropped.
-    /// </summary>
-    internal void ReceiveBluetoothEvent(JsonElement data)
-    {
-        if (!TryReadBluetoothAdvertisement(data, out var advertisement))
-        {
-            if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("Shelly device {HostAddress} sent a malformed Bluetooth event: {Data}", HostAddress, data.GetRawText());
-
-            return;
-        }
-
-        _recentBluetoothDevices.Record(advertisement);
-        DeliverBluetoothAdvertisement(advertisement);
-    }
-
-    private bool TryReadBluetoothAdvertisement(JsonElement data, [NotNullWhen(true)] out ShellyBluetoothAdvertisement? advertisement)
-    {
-        advertisement = null;
-        if (data.ValueKind != JsonValueKind.Object ||
-            !data.TryGetProperty("addr", out var address) || address.ValueKind != JsonValueKind.String ||
-            !data.TryGetProperty("rssi", out var rssi) || rssi.ValueKind != JsonValueKind.Number || !rssi.TryGetInt32(out var signalStrength) ||
-            !data.TryGetProperty("data", out var serviceData) || serviceData.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        // Validated here so that the constructor, which normalizes, cannot throw.
-        var macAddress = address.GetString()!;
-        Span<byte> addressBytes = stackalloc byte[ShellyBluetoothAddress.ByteLength];
-        if (!ShellyBluetoothAddress.TryParse(macAddress, addressBytes) ||
-            !serviceData.TryGetBytesFromBase64(out var serviceDataBytes))
-        {
-            return false;
-        }
-
-        var name = data.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
-            ? nameElement.GetString()
-            : null;
-
-        advertisement = new ShellyBluetoothAdvertisement(macAddress, signalStrength, name, serviceDataBytes, this, TimeProvider.GetUtcNow());
-        return true;
-    }
-
-    private void DeliverBluetoothAdvertisement(ShellyBluetoothAdvertisement advertisement)
-    {
-        Exception? failure = null;
-        foreach (var observer in Volatile.Read(ref _advertisementObservers))
-        {
-            try
-            {
-                observer.OnNext(advertisement);
-            }
-            catch (Exception exception)
-            {
-                failure ??= exception;
-            }
-        }
-
-        foreach (var button in GetBluButtons())
-        {
-            try
-            {
-                // The parsed MAC address follows a reconfigured button, which changes no structure.
-                if (button.NormalizedMacAddress == advertisement.MacAddress)
-                    button.ReceiveAdvertisement(advertisement);
-            }
-            catch (Exception exception)
-            {
-                failure ??= exception;
-            }
-        }
-
-        ReportBluetoothDelivery(advertisement, failure);
-    }
-
-    // The WebSocket receive loop only; ExecuteAsync runs one at a time. Only the first failure of a streak is a warning, so a
-    // broken receiver does not log one per broadcast.
-    private void ReportBluetoothDelivery(ShellyBluetoothAdvertisement advertisement, Exception? failure)
-    {
-        if (failure is null)
-        {
-            _isBluetoothDeliveryFailing = false;
-            return;
-        }
-
-        _logger.Log(_isBluetoothDeliveryFailing ? LogLevel.Debug : LogLevel.Warning, failure,
-            "Shelly device {HostAddress} could not deliver a Bluetooth broadcast of {MacAddress}", HostAddress, advertisement.MacAddress);
-        _isBluetoothDeliveryFailing = true;
-    }
-
+    public IDisposable Subscribe(IObserver<ShellyBluetoothAdvertisement> observer) => BluetoothRelay.Subscribe(observer);
     /// <summary>
     /// Sends a request that changes a component. It is never repeated when its outcome is unknown.
     /// </summary>
@@ -1530,6 +1374,4 @@ public partial class ShellyDevice : BackgroundService,
         public string? GetUnsupportedMessage(ShellyDevice device, ShellyAuthentication authentication) =>
             getUnsupportedMessage(device, authentication);
     }
-
-    private sealed record BluButtonList(long StructureVersion, ShellyBluButton[] Buttons);
 }

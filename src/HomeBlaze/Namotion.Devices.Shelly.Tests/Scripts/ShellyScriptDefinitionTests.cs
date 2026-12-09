@@ -1,3 +1,4 @@
+using Namotion.Devices.Shelly.Bluetooth;
 using Xunit;
 using Namotion.Devices.Shelly.Scripts;
 
@@ -37,7 +38,7 @@ public class ShellyScriptDefinitionTests
             definition.ManagedHeader);
         Assert.Equal(definition.ManagedHeader, lines[0]);
         Assert.StartsWith(definition.HandInstalledMarker, lines[1]);
-        Assert.Contains($"\"{ShellyDevice.BluetoothEventName}\"", definition.UploadedCode);
+        Assert.Contains($"\"{ShellyBluetoothRelay.EventName}\"", definition.UploadedCode);
         Assert.Contains("\"fcd2\"", definition.UploadedCode);
         Assert.DoesNotContain('\r', definition.UploadedCode);
     }

@@ -46,9 +46,9 @@ public class ShellyDeviceBluetoothTests
     }
 
     [Theory]
-    [InlineData("input:0", ShellyDevice.BluetoothEventName)]
+    [InlineData("input:0", ShellyBluetoothRelay.EventName)]
     [InlineData("script:1", "single_push")]
-    [InlineData("ble", ShellyDevice.BluetoothEventName)]
+    [InlineData("ble", ShellyBluetoothRelay.EventName)]
     public void WhenEventIsNotTheRelayEventOfAScript_ThenItIsIgnored(string component, string eventName)
     {
         // Arrange
@@ -62,7 +62,7 @@ public class ShellyDeviceBluetoothTests
 
         // Assert
         Assert.Empty(advertisements);
-        Assert.Empty(gateway.GetRecentBluetoothDevices());
+        Assert.Empty(gateway.BluetoothRelay.GetRecentDevices());
     }
 
     [Theory]
@@ -85,7 +85,7 @@ public class ShellyDeviceBluetoothTests
 
         // Assert
         Assert.Empty(advertisements);
-        Assert.Empty(gateway.GetRecentBluetoothDevices());
+        Assert.Empty(gateway.BluetoothRelay.GetRecentDevices());
         Assert.Contains(_logger.Entries, entry => entry.Level == LogLevel.Debug);
         Assert.DoesNotContain(_logger.Entries, entry => entry.Level >= LogLevel.Warning);
     }
@@ -100,8 +100,8 @@ public class ShellyDeviceBluetoothTests
         using var subscription = gateway.Subscribe(advertisements.Add);
 
         // Act
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
 
         // Assert
         Assert.Equal(2, advertisements.Count);
@@ -116,11 +116,11 @@ public class ShellyDeviceBluetoothTests
         var gateway = CreateGateway();
         var advertisements = new List<ShellyBluetoothAdvertisement>();
         var subscription = gateway.Subscribe(advertisements.Add);
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
 
         // Act
         subscription.Dispose();
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
 
         // Assert
         Assert.Single(advertisements);
@@ -137,10 +137,10 @@ public class ShellyDeviceBluetoothTests
         var gateway = CreateGateway();
 
         // Act
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, Convert.FromHexString(serviceDataHex)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, Convert.FromHexString(serviceDataHex)));
 
         // Assert
-        var device = Assert.Single(gateway.GetRecentBluetoothDevices());
+        var device = Assert.Single(gateway.BluetoothRelay.GetRecentDevices());
         Assert.Equal(MacAddress, device.MacAddress);
         Assert.Equal("SBBT-002C", device.Name);
         Assert.Equal(-67, device.SignalStrength);
@@ -154,13 +154,13 @@ public class ShellyDeviceBluetoothTests
     {
         // Arrange
         var gateway = CreateGateway();
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
 
         // Act
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x01, 0x64), signalStrength: -80, name: null));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x01, 0x64), signalStrength: -80, name: null));
 
         // Assert
-        var device = Assert.Single(gateway.GetRecentBluetoothDevices());
+        var device = Assert.Single(gateway.BluetoothRelay.GetRecentDevices());
         Assert.True(device.HasButton);
         Assert.Equal("SBBT-002C", device.Name);
         Assert.Equal(-80, device.SignalStrength);
@@ -171,13 +171,13 @@ public class ShellyDeviceBluetoothTests
     {
         // Arrange
         var gateway = CreateGateway();
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
 
         // Act
         _time.Advance(TimeSpan.FromMinutes(10));
-        var devicesAfterTenMinutes = gateway.GetRecentBluetoothDevices();
+        var devicesAfterTenMinutes = gateway.BluetoothRelay.GetRecentDevices();
         _time.Advance(TimeSpan.FromSeconds(1));
-        var devicesAfterThat = gateway.GetRecentBluetoothDevices();
+        var devicesAfterThat = gateway.BluetoothRelay.GetRecentDevices();
 
         // Assert
         Assert.Single(devicesAfterTenMinutes);
@@ -193,12 +193,12 @@ public class ShellyDeviceBluetoothTests
         // Act
         for (var index = 0; index < 33; index++)
         {
-            gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement($"7C:C6:B6:12:34:{index:X2}", BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+            gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement($"7C:C6:B6:12:34:{index:X2}", BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
             _time.Advance(TimeSpan.FromSeconds(1));
         }
 
         // Assert
-        var devices = gateway.GetRecentBluetoothDevices();
+        var devices = gateway.BluetoothRelay.GetRecentDevices();
         Assert.Equal(32, devices.Count);
         Assert.DoesNotContain(devices, device => device.MacAddress == "7C:C6:B6:12:34:00");
         Assert.Contains(devices, device => device.MacAddress == "7C:C6:B6:12:34:20");
@@ -227,11 +227,11 @@ public class ShellyDeviceBluetoothTests
         });
 
         // Act
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(1, 0x3A, 0x01)));
         isFailing = false;
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(2, 0x3A, 0x01)));
         isFailing = true;
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(3, 0x3A, 0x01)));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(MacAddress, BTHomeTestPackets.Plain(3, 0x3A, 0x01)));
 
         // Assert
         Assert.Equal(2, _logger.Entries.Count(entry => entry.Level == LogLevel.Warning));

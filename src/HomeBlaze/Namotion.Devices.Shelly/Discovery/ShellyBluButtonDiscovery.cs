@@ -32,7 +32,7 @@ public sealed class ShellyBluButtonDiscovery(IInterceptorSubjectContext context)
         var heard = new List<(ShellyRecentBluetoothDevice Device, string? GatewayTitle)>();
         foreach (var gateway in gateways)
         {
-            foreach (var device in gateway.GetRecentBluetoothDevices())
+            foreach (var device in gateway.BluetoothRelay.GetRecentDevices())
                 heard.Add((device, gateway.Title));
         }
 

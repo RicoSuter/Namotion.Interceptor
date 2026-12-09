@@ -26,7 +26,7 @@ public class ShellyBluButtonDiscoveryTests
     }
 
     private static void Hear(ShellyDevice gateway, string macAddress, byte[] serviceData, int signalStrength = -60, string? name = "SBBT-002C") =>
-        gateway.ReceiveBluetoothEvent(ShellyBluetoothEvents.DataElement(macAddress, serviceData, signalStrength, name));
+        gateway.BluetoothRelay.Receive(ShellyBluetoothEvents.DataElement(macAddress, serviceData, signalStrength, name));
 
     [Fact]
     public void WhenGatewaysHeardDevices_ThenOnlyButtonsAndEncryptedDevicesAreFound()
