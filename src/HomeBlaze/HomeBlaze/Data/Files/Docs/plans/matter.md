@@ -22,7 +22,8 @@ The controller ships in four pull requests:
 |---|---|
 | 1. Protocol library | `Namotion.Matter` with the WebSocket backend, `Namotion.Matter.Tests`, the library README |
 | 2. Code generator | `Namotion.Matter.Generator`, the vendored export of the matter.js model and the generated protocol types |
-| 3. Device library | `Namotion.Devices.Matter` with its subject generator, `Namotion.Devices.Matter.HomeBlaze`, tests, the `IsDiagnostic` state option, the `matter` compose profile and `Docs/devices/Matter.md` |
+| 3a. Device library | `Namotion.Devices.Matter` with its subject generator, tests, the `matter` compose profile, the optional Aspire container and `Docs/devices/Matter.md` |
+| 3b. Device user interface | `Namotion.Devices.Matter.HomeBlaze` with the controller widget, edit component and page (nodes, raw cluster values, Add device, credentials) |
 | 4. Thread | The `thread` compose profile, `ThreadBorderRouterUrl`, Thread network creation and dataset sync, and the Thread part of the documentation |
 
 ## Decisions
@@ -31,7 +32,7 @@ The controller ships in four pull requests:
 - **matterjs-server as a sidecar.** The Open Home Foundation's matterjs-server (Apache-2.0, based on matter.js) is the Matter controller of Home Assistant. It owns the fabric, commissioning (also over BLE), sessions, subscriptions, OTA and the Thread dataset, and offers a JSON WebSocket API.
 - **No interceptor connector.** A connector with attribute mapping, like Modbus, pays off when users model their own subjects. Matter's data model is standardized, so generated models cover it completely and the connector's only user would be the generated code. A generic "expose any subject as a Matter device" connector may make sense in the bridge sub-project and is decided there.
 - **A public, backend-neutral protocol library.** `Namotion.Matter` has an API in Matter terms (`IMatterController`, `MatterValue`, `IMatterValueWriter`), so a native backend can replace the WebSocket backend later without breaking consumers, and the bridge sub-project can build on it. This is a deliberate choice of the maintainer.
-- **Device classes own the mapped values, raw clusters stay visible as diagnostics.** Consumers get a clean device model in HomeBlaze units, and every Matter attribute stays reachable by path. This is a documented exception to "one live value, one path" (building-subjects.md, Modeling Subjects); pull request 3 adds a sentence about diagnostic duplicates there.
+- **Device classes own the mapped values, raw clusters stay readable by path.** The reasons, the alternatives and the subject decisions that follow from them (one light class per device type, the endpoint tree, the operation lists, clusters keyed by ID, no discovery) are recorded in the [Design Decisions](../devices/Matter.md#design-decisions) of the device documentation.
 
 ## Projects
 
@@ -89,7 +90,7 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 
 **Source.** The Matter model of matter.js (`@matter/model`, Apache-2.0, Matter 1.6.1), at the version the pinned matterjs-server runs, exported to JSON and vendored in `Namotion.Matter.Generator` with its LICENSE and a NOTICE. A new matterjs-server version means refreshing the export and regenerating. The reasons, the rejected sources and how to switch are in [the generator README](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Matter.Generator/README.md).
 
-**Tools.** Both generators are run manually and their output is checked in, following `Namotion.Devices.SunSpec.Generator`. An `overrides.json` holds naming fixes, exclusions (camera and WebRTC clusters at first) and the operation lists described under Operations.
+**Tools.** Both generators are run manually and their output is checked in, following `Namotion.Devices.SunSpec.Generator`. An `overrides.json` holds naming fixes, exclusions (camera and WebRTC clusters at first); the operation lists live in `operations.json` of `Namotion.Devices.Matter.Generator`.
 
 **Output of `Namotion.Matter.Generator` into `Namotion.Matter`:**
 
@@ -101,24 +102,24 @@ The public API is snapshot-tested with `VerifyChecksTests.PublicApi`.
 
 ```csharp
 [InterceptorSubject]
-public partial class OnOffCluster : MatterCluster      // base: global attributes, all diagnostic
+public partial class OnOffCluster : MatterCluster      // base: global attributes
 {
-    [State(IsDiagnostic = true)] public partial bool? OnOff { get; internal set; }
-    [State(IsDiagnostic = true)] public partial StartUpOnOffEnum? StartUpOnOff { get; internal set; }
+    public partial bool? OnOff { get; internal set; }
+    public partial OnOff.StartUpOnOffEnum? StartUpOnOff { get; internal set; }
 
-    internal override void Apply(uint attributeId, MatterValue value) { switch (attributeId) { ... } }
+    internal override void ApplyAttribute(uint attributeId, MatterValue value) { switch (attributeId) { ... } }
 
     [Operation] public Task OnAsync(CancellationToken cancellationToken = default) => ...;
-    public Task SetStartUpOnOffAsync(StartUpOnOffEnum? value, CancellationToken cancellationToken = default) => ...;
+    public Task SetStartUpOnOffAsync(OnOff.StartUpOnOffEnum? value, CancellationToken cancellationToken = default) => ...;
 }
 ```
 
 - Properties are nullable, in raw specification units, with `internal set`. `null` means not supported, not reported or unavailable.
-- Every raw property, including the global attributes (AttributeList, AcceptedCommandList, GeneratedCommandList, EventList, FeatureMap, ClusterRevision) in the `MatterCluster` base, is `[State(IsDiagnostic = true)]`. `IsDiagnostic` is a new `StateAttribute` option added in pull request 3: the property panel shows the property in a collapsed Diagnostics group, history does not record it, MCP and AI leave it out by default, and a path still reads it.
+- Every raw property, including the global attributes in the `MatterCluster` base, is a tracked partial property without `[State]`, see [Design Decisions](../devices/Matter.md#design-decisions).
 - Commands are methods, writable attributes get `Set...Async` methods. Setters are not intercepted, because a Matter write is a network round trip that can fail.
-- `[Operation]` is generated on commands whose parameters are all primitives or enums, so the generic UI can control even devices without a HomeBlaze mapping, with the exceptions listed under Operations.
-- Clusters with events get one record per event deriving from `MatterEvent : DeviceEvent`, which wraps the event payload record of `Namotion.Matter`. The cluster subject implements `IObservable<T>` for each, so automation can trigger on any Matter event with typed filter fields. The `Subject<T>` of an event type is created thread-safely on its first subscription.
-- All clusters except the excluded ones are generated; the selection happens at the device class level. A cluster without a generated class (a manufacturer-specific cluster) is not exposed in v1.
+- `[Operation]` is generated on request commands that answer with a status and whose fields the operation dialog can enter, titled with the humanized command name, following the deny and confirm lists of [Design Decisions](../devices/Matter.md#design-decisions). Integers up to 16 bits widen to `int` and `uint32` to `long`, converted back with a range check. A bitmap parameter is required, except for the fields that the `optionalBitmaps` list of `operations.json` names, by field name in every command or as `Cluster.Command.Field` (`OptionsMask`, `OptionsOverride` and the `OnOffControl` of On with timed off): left empty, they send no flags, because the operation dialog offers one flag at a time. The generator fails on an entry that matches no field, or that matches a field other than a mandatory bitmap field of an operation. A command with a field of another type also gets an overload that takes the payload class.
+- Clusters with events get one record per event deriving from `MatterEvent : DeviceEvent`, which wraps the event payload record of `Namotion.Matter`. The cluster subject implements `IObservable<T>` for each, so automation can trigger on any Matter event with typed filter fields. One `Subject<MatterEvent>` per cluster, created thread-safely on the first subscription, feeds the typed observables.
+- All clusters except the excluded ones are generated; the selection happens at the device class level. Manufacturer-specific clusters are not exposed in v1 (issue #1061).
 
 ## Subject Model
 
@@ -126,40 +127,18 @@ public partial class OnOffCluster : MatterCluster      // base: global attribute
 MatterController                      IHubDevice, IMonitoredService, IConnectionState, BackgroundService
  └─ Nodes: Dictionary<ulong, MatterNode>          key: node ID
      MatterNode                       IDeviceInfo (BasicInformation on endpoint 0), IConnectionState
-      ├─ Clusters: Dictionary<int, MatterCluster> key: cluster ID; raw clusters of endpoint 0
-      └─ Devices: Dictionary<int, MatterDevice>   key: endpoint number; top-level devices
+      ├─ Clusters: Dictionary<uint, MatterCluster> key: cluster ID; raw clusters of endpoint 0
+      └─ Devices: Dictionary<ushort, MatterDevice>   key: endpoint number; top-level devices
           MatterDevice                base class and fallback for unmapped device types
-           ├─ Clusters: Dictionary<int, MatterCluster>   key: cluster ID; generated raw cluster subjects
-           └─ Parts: Dictionary<int, MatterDevice>       key: endpoint number; recursive
+           ├─ Clusters: Dictionary<uint, MatterCluster>   key: cluster ID; generated raw cluster subjects
+           └─ Parts: Dictionary<ushort, MatterDevice>       key: endpoint number; recursive
 ```
 
-Endpoint numbers and the generated (standard) cluster IDs fit `int`. Node keys are `ulong`, because operational node IDs use the full 64-bit range (imported test nodes start at 0xFFFFFFFE00000000) and the path resolver supports `ulong` keys.
+Keys use the protocol's types (node IDs `ulong`, endpoint numbers `ushort`, cluster IDs `uint`), see [Design Decisions](../devices/Matter.md#design-decisions); the path resolver supports these key types.
 
-Device classes in v1:
+The device classes, their device types and interfaces are listed in [the device documentation](../devices/Matter.md#subjects). How a node's endpoints become devices and parts, and why there is one light class per device type, is in [Design Decisions](../devices/Matter.md#design-decisions).
 
-| Class | Device types | Interfaces |
-|---|---|---|
-| `MatterLight` | On/Off Light, Dimmable Light, Color Temperature Light, Extended Color Light | `ILightbulb`, `IBrightnessState`/`Controller`, `IColorState`/`Controller`, `IColorTemperatureState`/`Controller` |
-| `MatterPlug` | On/Off Plug-in Unit | `ISwitchDevice` |
-| `MatterTemperatureSensor` | Temperature Sensor | `ITemperatureSensor` |
-| `MatterHumiditySensor` | Humidity Sensor | `IHumiditySensor` |
-| `MatterOccupancySensor` | Occupancy Sensor | `IPresenceSensor` |
-| `MatterContactSensor` | Contact Sensor | `IDoorSensor` |
-| `MatterLightSensor` | Light Sensor | `ILightSensor` |
-| `MatterButton` | Generic Switch with the MomentarySwitch feature | `IButtonDevice`, `IObservable<ButtonEvent>` |
-
-A bridged device also implements `IDeviceInfo` from BridgedDeviceBasicInformation. A latching Generic Switch uses the `MatterDevice` fallback.
-
-**Endpoint tree rules.** The server's `endpoint_parents` gives each endpoint's parent.
-
-- Endpoint 0 (root node) is not a device; its BasicInformation goes onto `MatterNode`, and its clusters into `MatterNode.Clusters`.
-- An Aggregator endpoint that is not also a Bridged Node is skipped; its children attach to its parent.
-- A Bridged Node endpoint becomes a device that takes its name and reachability from BridgedDeviceBasicInformation (cluster 0x39). When the same endpoint also declares a device type, it gets that device class: a Hue light behind the Hue Bridge is one `MatterLight` without parts. An endpoint that is both a Bridged Node and an Aggregator (a bridge behind a bridge) is a device, and its children become its parts.
-- Child endpoints of a device go into its `Parts`: a bridged multi-sensor is one device with temperature, humidity and pressure parts. Endpoints whose parent is endpoint 0 are top-level devices, so a power strip without a composed parent endpoint shows one device per outlet.
-- An endpoint without an `endpoint_parents` entry, and every endpoint of a node without the field (a dump imported without it), gets as parent the endpoint with the smallest Descriptor PartsList that contains it, and is top-level when no PartsList contains it.
-- The device class follows the endpoint's Descriptor device type list, with a fixed priority when an endpoint declares several types. A device whose type list changes is replaced.
-
-**Mapping.** Device classes own the mapped values as `[State]` properties in HomeBlaze units. They compute them as `[Derived]` properties over the raw cluster subjects, read through the tracked `Clusters` dictionary: the interceptor recalculates them when a raw value or the set of clusters changes, so applying a raw value is the only write and nulling raw values also nulls the device values. Interface methods call generated cluster commands. A capability whose cluster or feature is missing reads `null`, and its controller method throws `NotSupportedException`. Titles use the bridged node label, then the node label, then the product name.
+**Mapping.** Device classes compute the HomeBlaze interfaces as `[Derived]` properties over the raw cluster subjects ([Design Decisions](../devices/Matter.md#design-decisions)). Interface methods call generated cluster commands. A capability whose cluster or feature is missing reads `null`, and its controller method throws `NotSupportedException`. The title rule is in [the device documentation](../devices/Matter.md#subjects).
 
 | Interface property | Matter attribute | Conversion |
 |---|---|---|
@@ -186,14 +165,11 @@ A bridged device also implements `IDeviceInfo` from BridgedDeviceBasicInformatio
 
 The press count of a multi-press stays available as the raw `MultiPressComplete` event of the Switch cluster.
 
-**Configuration.** Only `MatterController` has configuration: `ServerUrl` (default `unix:///data/Matter/matter.sock`), `RetryInterval` and the optional `ThreadBorderRouterUrl` (the REST API of an OpenThread Border Router, see Thread). Nodes and devices are runtime state with `internal set`, rebuilt from the server on every connect; the HomeBlaze JSON holds only the controller.
+**Configuration.** Only `MatterController` has configuration: `ServerUrl` (default `unix:///data/Matter/Server/matter.sock`), `RetryInterval` and, from pull request 4, the optional `ThreadBorderRouterUrl` (the REST API of an OpenThread Border Router, see Thread). Nodes and devices are runtime state with `internal set`, rebuilt from the server on every connect; the HomeBlaze JSON holds only the controller.
 
 **Operations.** On the controller: `CommissionDevice(code)`. On a node: `Remove`, with `Purpose = OperationPurpose.Delete` and `RequiresConfirmation = true`. On a device whose endpoint has the Identify cluster: `Identify`. Wi-Fi credentials and the Thread dataset are set only on the controller page, never through an operation, so they reach neither the generic operation dialog nor MCP.
 
-Generated cluster operations follow two lists in `overrides.json`:
-
-- A deny list gets no `[Operation]`: the commands of clusters that administer the device or the fabric (Operational Credentials, General Commissioning, Administrator Commissioning, Network Commissioning, Time Synchronization, OTA Software Update Requestor, Diagnostic Logs, ICD Management and similar). The C# methods still exist.
-- A confirm list gets `RequiresConfirmation = true`: commands that unlock or open access, such as DoorLock `UnlockDoor` and `UnlockWithTimeout`.
+Generated cluster operations follow the deny and confirm lists in `operations.json` of `Namotion.Devices.Matter.Generator`, see [Design Decisions](../devices/Matter.md#design-decisions); the generator fails on an entry that names nothing.
 
 **Extending to further device types** (locks, window coverings, electrical energy measurement) is a device class and a priority entry. `IDoorLock`, `IRollerShutter` and `IPowerMeter` exist; thermostats need a new interface in `HomeBlaze.Abstractions`.
 
@@ -201,7 +177,7 @@ Generated cluster operations follow two lists in `overrides.json`:
 
 - **Connect loop.** `MatterController` connects, checks the schema version, sends `start_listening`, reconciles the subject tree with the returned nodes and then applies the buffered events in arrival order (see Ordered delivery). Existing subjects are updated in place, attributes missing from a node snapshot become `null`, and removed subjects are detached and disposed.
 - **Threading.** One consumer applies the ordered channel, so subject updates never race each other. Requests from the UI and automation run concurrently through the protocol library.
-- **Availability.** A node follows the server's `available` flag; a bridged device also follows its Reachable attribute. While a node or a bridged device is unavailable, its raw readings are `null`, and with them the device readings (Readings Are Null Until Observed). A node that becomes available again arrives in a `node_updated` with all attributes. The server does not resend unchanged attributes when a bridged device becomes reachable again, so the controller then requests the node with `get_node` and applies the snapshot at its arrival position.
+- **Availability.** A node follows the server's `available` flag; a bridged device also follows its Reachable attribute. While a node or a bridged device is unavailable, its raw readings are `null`, and with them the device readings (Readings Are Null Until Observed). A node that becomes available again arrives in a `node_updated` with all attributes. The server does not resend unchanged attributes when a bridged device becomes reachable again, so the controller then requests the node with `get_node` and applies the snapshot at its arrival position. Descriptor, BasicInformation and BridgedDeviceBasicInformation keep their values while unavailable, so names, identity and Reachable stay; attribute updates of other clusters of an unavailable node or device are not applied.
 - **Disconnect.** `Status`, `StatusMessage` and `IsConnected` are set, all nodes report disconnected, all readings become `null`, and the controller retries after `RetryInterval`. A reconnect reconciles the full node list again. `server_shutdown` closes the connection and starts the retry.
 - **Event timestamps.** `node_event.timestamp` is used as `Timestamp` only for `timestamp_type` 1 (epoch milliseconds). Type 0 is milliseconds since the device started, and type 2 is the server's time, so for both the receive time is used.
 - **Lost events.** Under backpressure the server drops the oldest queued `node_event`s, and it closes the connection when structural events overflow, which triggers a reconnect. The consumer therefore only applies values and never blocks on I/O.
@@ -213,8 +189,8 @@ Generated cluster operations follow two lists in `overrides.json`:
 | Component | Type | Content |
 |---|---|---|
 | `MatterControllerWidget` | Widget | Connection status, server version, node count, whether Bluetooth, Wi-Fi credentials and a Thread dataset are available, and a link to the matterjs-server dashboard only when `ServerUrl` is a `ws://` URL (a Unix socket serves no dashboard to the browser) |
-| `MatterControllerEditComponent` | Edit | `ServerUrl`, `RetryInterval`, `ThreadBorderRouterUrl`, with local state and dirty tracking initialized in `OnInitialized` |
-| `MatterControllerPage` | Page | Node list (name, vendor, product, availability, device count), Add device panel, credentials section |
+| `MatterControllerEditComponent` | Edit | `ServerUrl`, `RetryInterval` (and `ThreadBorderRouterUrl` from pull request 4), with local state and dirty tracking initialized in `OnInitialized` |
+| `MatterControllerPage` | Page | Node list (name, vendor, product, availability, device count) with a node detail listing its devices, parts and the raw values of each cluster, Add device panel, credentials section |
 
 There is no Setup component and no discovery: the single controller is created with the default URL, and commissionable devices cannot be added without their pairing code anyway. Nodes and devices use the generic interface-driven display, and their operations appear through `[Operation]`.
 
@@ -222,9 +198,9 @@ There is no Setup component and no discovery: the single controller is created w
 
 1. The user pastes the `MT:` QR payload or the 11- or 21-digit manual code.
 2. `parse_onboarding_payload` decodes it without contacting the device. A QR payload gives the vendor and product IDs and whether the device commissions over BLE, on the network or both. A manual code gives no vendor (the 21-digit form gives IDs) and no capabilities, so the panel says that the method is unknown.
-3. The panel decides `networkOnly`: true when the server has no Bluetooth or the QR payload names only on-network commissioning. A QR payload that names only BLE needs Bluetooth on the server and Wi-Fi credentials or a Thread dataset; when one is missing, the panel says so, points to the credentials section and does not start.
+3. The panel decides `networkOnly`: true when the server has no Bluetooth or the QR payload names only on-network commissioning. A QR payload that names only BLE needs Bluetooth on the server and Wi-Fi credentials or a Thread dataset; when one is missing, the panel says so, points to the credentials section and does not start. A QR payload that names neither, such as only the device's own Wi-Fi access point, is searched on the network only, because the server always also searches there.
 4. Commissioning starts with `commission_with_code`. The server reports no progress, so the panel shows an indeterminate indicator until the response. Cancel only stops waiting: the server has no cancel command and keeps commissioning until it succeeds or gives up, and the panel says that the device can still appear.
-5. On success the node arrives through `node_added`. On failure the server's `reason` is shown in plain words, such as "Wrong pairing code" (`passcode-mismatch`) or "Device not found, is it in pairing mode?" (`not-discovered`).
+5. On success the node arrives through `node_added`. On failure the server's `reason` is shown in plain words, see [the device documentation](../devices/Matter.md#adding-devices).
 
 **Credentials.** Wi-Fi SSID and password and the Thread dataset (hex TLV) are write-only: they are sent to the server, and the page only shows whether each is set, from the server information. With `ThreadBorderRouterUrl` configured, the section shows the result of the automatic Thread dataset sync, or the error when the border router is unreachable.
 
@@ -242,9 +218,10 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 
 ## Deployment
 
-- **Docker Compose.** An opt-in `matter` profile runs `ghcr.io/matter-js/matterjs-server`, pinned by version and digest, with `network_mode: host` (needed for IPv6 link-local addresses and mDNS), `read_only`, and its storage in `./data/Matter` mounted at `/data`. It listens only on a Unix socket, set with the `LISTEN_ADDRESS=/data/matter.sock` environment variable rather than `--listen-address`, because the image's health check reads the variable. The socket lies in the storage folder, which the `homeblaze` service already sees as `/data/Matter/matter.sock` through its `./data` mount, so no unauthenticated port is opened on the network. The server runs as uid 1000, so the documentation and the compose comment tell the user to create the folder first (`mkdir -p data/Matter && sudo chown 1000:1000 data/Matter`); compose would otherwise create the missing bind path owned by root, and the server could neither store nor listen. `DEFAULT_FABRIC_LABEL` is set to `HomeBlaze`, which other ecosystems show as the controller's name. Bluetooth (`BLUETOOTH_ADAPTER=0` and the D-Bus mount) is commented out, like the GPIO lines.
+- **Docker Compose.** An opt-in `matter` profile runs `ghcr.io/matter-js/matterjs-server`, pinned by version and digest, with `network_mode: host` (needed for IPv6 link-local addresses and mDNS), `read_only`, and its storage in `./data/Matter/Server` mounted at `/data`; `data/Matter` holds one folder per container of the controller. It listens only on a Unix socket, set with the `LISTEN_ADDRESS=/data/matter.sock` environment variable rather than `--listen-address`, because the image's health check reads the variable. The socket lies in the storage folder, which the `homeblaze` service already sees as `/data/Matter/Server/matter.sock` through its `./data` mount, so no unauthenticated port is opened on the network. The server runs as uid 1000, so the documentation and the compose comment tell the user to create the folder first (`sudo install -d -m 700 -o 1000 -g 1000 data/Matter/Server`); the mount sets `create_host_path: false`, so compose refuses to start the server without the folder instead of creating it owned by root. `DEFAULT_FABRIC_LABEL` is set to `HomeBlaze`, which other ecosystems show as the controller's name. Bluetooth (`BLUETOOTH_ADAPTER=0`, `NOBLE_BINDINGS=dbus` and the D-Bus mount) is commented out, like the GPIO lines.
 - **Thread profile.** An opt-in `thread` profile runs `openthread/border-router`, pinned by version and digest, with the radio's `/dev/serial/by-id/...` path as a commented placeholder. Its REST API has no authentication, so the compose file pins the default network's subnet through `ipam` (for example `172.30.200.0/24` with gateway `172.30.200.1`) and sets `OT_REST_LISTEN_ADDR` to that gateway address, which the `homeblaze` container reaches and LAN clients have no route to. `ThreadBorderRouterUrl` is `http://172.30.200.1:8081`. Whether a host-network container can bind the gateway address reliably, also right after a host restart, is not confirmed and is part of the manual verification.
 - **Aspire AppHost.** An optional matterjs-server container behind an `AppHost:Matter` flag, with host networking (Linux only) and `LISTEN_ADDRESS=127.0.0.1`; the developer sets the controller's `ServerUrl` to `ws://localhost:5580/ws`.
+- **Platforms.** The compose profiles need Linux, because Docker Desktop on macOS and Windows runs containers in a virtual machine whose host networking does not reach the LAN. matterjs-server also supports macOS 14 or newer, run natively with Node, which HomeBlaze connects to over `ws://`; it does not support Windows, where the server runs on another machine. Only Linux is tested, and `Docs/devices/Matter.md` documents the limits.
 - **Trust model.** The matterjs-server WebSocket and the OTBR REST API have no authentication, and whoever reaches the socket controls the fabric. The documentation states that a `ws://` port, when used, must stay on a trusted network.
 
 ## Testing
@@ -252,18 +229,18 @@ Thread devices are reachable over IPv6 through a Thread border router. Commissio
 **Unit tests** (default run):
 
 - `Namotion.Matter.Tests`: the WebSocket protocol against an in-memory fake server (request matching, timeouts, ordered delivery of a snapshot followed by buffered events, error mapping including rejected write statuses, schema check in both directions, node IDs up to the largest operational node ID (group node IDs are rejected), the Unix socket connect path), `MatterValue` decoding for every generated type shape (integers, nullables, enums, bitmaps, structs, lists, octet strings), and generator tests from model snippets to C#, including the version pin between the vendored model and the integration tests.
-- `Namotion.Devices.Matter.Tests`: replayed server messages through the fake server: reconciliation in place, the endpoint tree rules (Aggregator, bridged multi-sensor with parts, a bridged Aggregator, composed power strip, the matterjs-server bridge fixture, a Hue Bridge fixture from a recorded dump, a dump without `endpoint_parents`), device class selection, every row of the conversion and button tables, readings becoming `null` and coming back on availability changes, event timestamps by type, `device_command` payloads, the operation deny and confirm lists, and the subject generator.
+- `Namotion.Devices.Matter.Tests`: replayed server messages through the fake server: reconciliation in place, the endpoint tree rules (Aggregator, bridged multi-sensor with parts, a bridged Aggregator, composed power strip, the matterjs-server bridge, nested aggregator and Zigbee/DALI bridge fixtures, a Hue Bridge fixture recorded with the Hue Bridge verification (a follow-up after pull request 3a), a dump without `endpoint_parents`), device class selection, every row of the conversion and button tables, readings becoming `null` and coming back on availability changes, event timestamps by type, `device_command` payloads, the operation deny and confirm lists, and the subject generator.
 - Unit tests of the Thread setup run against a fake border router (dataset returned, 204 followed by network creation, unreachable) and a fake server (dataset sent when missing or different, not sent when equal).
 
-**Integration tests** (`Category=Integration`, run in CI on Linux when the Matter code changes): a fixture starts matterjs-server and a matter.js virtual light through `npx` with pinned versions, commissions the light on the network with its pairing code, reads state, toggles it and observes the update, reads and writes an attribute, checks that the generated wire names are accepted, and removes the node. `import_test_node` loads recorded dumps of real devices to check their structure end to end.
+**Integration tests** (`Category=Integration`, run in CI on Linux when the Matter code changes): a fixture starts matterjs-server and a matter.js virtual light through `npx` with pinned versions, commissions the light on the network with its QR code payload, whose full 12-bit discriminator keeps parallel runs apart, reads state, toggles it and observes the update, reads and writes an attribute, checks that the generated wire names are accepted, and removes the node. `import_test_node` loads recorded dumps of real devices to check their structure end to end. `Namotion.Devices.Matter.Tests` commissions the virtual light through the controller subject and switches it through `MatterOnOffLight`.
 
-**Manual verification** before the pull request is finalized: commission a Philips Hue Bridge on a real host and check on/off, brightness, color and color temperature of its lights, behavior after a HomeBlaze reconnect and after a matterjs-server restart. With a Thread radio: start the `thread` profile, check that the border router's REST API binds the pinned gateway address (also after a host restart) and that HomeBlaze creates the network and syncs the dataset, commission a Thread contact sensor over Bluetooth and check that open and close reach HomeBlaze, also after the host restarts.
+**Manual verification** after pull request 3a, as a follow-up: commission a Philips Hue Bridge on a real host and check on/off, brightness, color and color temperature of its lights, behavior after a HomeBlaze reconnect and after a matterjs-server restart. With a Thread radio: start the `thread` profile, check that the border router's REST API binds the pinned gateway address (also after a host restart) and that HomeBlaze creates the network and syncs the dataset, commission a Thread contact sensor over Bluetooth and check that open and close reach HomeBlaze, also after the host restarts.
 
 ## Documentation
 
 - `src/HomeBlaze/Namotion.Matter/README.md`: the `Namotion.Matter` library (API, backend, code generation), without application references.
-- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the diagnostic flag, the endpoint tree rules, generated operations with deny and confirm lists, automatic Thread setup), while library decisions live in the READMEs of `Namotion.Matter` and `Namotion.Matter.Generator`.
-- `building-subjects.md`: a sentence on diagnostic duplicates of device values (pull request 3).
+- `Docs/devices/Matter.md`: the compose profile and the storage folder owned by uid 1000, commissioning with a Hue Bridge walkthrough, Wi-Fi and Thread credentials, Bluetooth, the Thread border router setup (radio firmware, `thread` profile, host network settings, automatic network creation and dataset sync), the trust model and troubleshooting. It ends with a "Design Decisions" section recording the HomeBlaze subject decisions with their alternatives (value ownership with the deferred diagnostic option, the endpoint tree rules, generated operations with deny and confirm lists, clusters keyed by ID, no discovery, and from pull request 4 automatic Thread setup), while library decisions live in the READMEs of `Namotion.Matter` and `Namotion.Matter.Generator`.
+- `building-subjects.md`: a sentence that allows a device library to keep a protocol's raw values as tracked properties without `[State]` (pull request 3).
 - `Data/Files/Devices/Matter.json`: a sample controller configuration.
 
 ## Out of Scope

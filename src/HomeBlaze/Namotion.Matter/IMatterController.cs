@@ -27,6 +27,13 @@ public interface IMatterController : IAsyncDisposable
     /// <summary>Gets all commissioned nodes and starts delivering <see cref="Events"/>.</summary>
     Task<IReadOnlyList<MatterNode>> StartListeningAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Requests a node's current attributes. The node arrives as <see cref="MatterNodeUpdatedEvent"/> in
+    /// <see cref="Events"/> at the position the controller's answer arrived, ordered with the other events, before the
+    /// returned task completes. A request that is canceled or times out delivers no event.
+    /// </summary>
+    Task RefreshNodeAsync(ulong nodeId, CancellationToken cancellationToken = default);
+
     /// <summary>Writes an attribute.</summary>
     /// <exception cref="ArgumentException"><paramref name="value"/> is malformed, see <see cref="IMatterPayload.Write"/>.</exception>
     /// <exception cref="MatterException">The device rejected the write; <see cref="MatterException.Status"/> says why.</exception>

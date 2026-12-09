@@ -36,6 +36,12 @@ internal static class MatterServerResults
     /// <summary>Reads the cloned result of <c>commission_with_code</c>.</summary>
     public static MatterNode ReadCommissionedNode(JsonElement result) => Read("commission_with_code", result, MatterServerJson.ReadNode);
 
+    /// <summary>
+    /// Reads the result of <c>get_node</c>, which is valid only during the call, as the event that delivers it. Throws
+    /// the read failure itself, which fails the request in <see cref="MatterServerPendingRequests.TryComplete"/>.
+    /// </summary>
+    public static MatterControllerEvent ReadRefreshedNode(JsonElement result) => new MatterNodeUpdatedEvent(MatterServerJson.ReadNode(result.Clone()));
+
     /// <summary>Reads the result of <c>parse_onboarding_payload</c>.</summary>
     public static IReadOnlyList<MatterOnboardingPayload> ReadOnboardingPayloads(JsonElement result) =>
         Read("parse_onboarding_payload", result, MatterServerJson.ReadOnboardingPayloads);

@@ -93,15 +93,17 @@ internal sealed class MatterServerConnection : IAsyncDisposable
         _receiveLoop = Task.Run(RunReceiveLoopAsync, CancellationToken.None);
     }
 
-    /// <summary>Sends a request and returns its cloned <c>result</c>, or the default element when it has none.</summary>
+    /// <summary>Sends a request and returns its cloned <c>result</c>, or the default element when it has none or <paramref name="handleResult"/> takes it.</summary>
     /// <param name="command">The command.</param>
     /// <param name="writeArguments">Writes the properties of <c>args</c>, or null for a request without arguments.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="withoutTimeout">Whether to wait for the answer without the request timeout, which only commissioning does.</param>
+    /// <param name="handleResult">Called on the receive loop with the result before the request completes, see <see cref="MatterServerPendingRequests.Add"/>.</param>
     public async Task<JsonElement> SendRequestAsync(
-        string command, Action<Utf8JsonWriter>? writeArguments, CancellationToken cancellationToken, bool withoutTimeout = false)
+        string command, Action<Utf8JsonWriter>? writeArguments, CancellationToken cancellationToken, bool withoutTimeout = false,
+        Action<JsonElement>? handleResult = null)
     {
-        var answer = _pendingRequests.Add(out var messageId);
+        var answer = _pendingRequests.Add(out var messageId, handleResult);
         try
         {
             // Closing sets its state before it fails the pending requests, so a request registered after that fails here.
@@ -237,7 +239,9 @@ internal sealed class MatterServerConnection : IAsyncDisposable
 
         FailConnection(error);
         var connectionError = _connectionError!;
-        _logger?.LogWarning(connectionError, "The connection to the Matter server was lost.");
+
+        // Debug only: the consumer receives the error through the events and the failed requests and reports it.
+        _logger?.LogDebug(connectionError, "The connection to the Matter server was lost.");
         _handleConnectionLost(connectionError);
     }
 
