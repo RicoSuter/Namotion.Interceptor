@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
         // The logging factory creates the provider when the host builds it, so the store fills from startup on,
         // before a host system subject configures it.
         services.TryAddSingleton(serviceProvider => new RecentLogStore(serviceProvider.GetService<TimeProvider>()));
+        services.TryAddSingleton(_ => new RecentEventStore());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, RecentLogLoggerProvider>(
             serviceProvider => new RecentLogLoggerProvider(serviceProvider.GetRequiredService<RecentLogStore>())));
         // It subscribes before any hosted service starts and unsubscribes after all have stopped. Registered

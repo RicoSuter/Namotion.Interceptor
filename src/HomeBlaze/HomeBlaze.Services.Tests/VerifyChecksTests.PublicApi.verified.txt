@@ -501,6 +501,7 @@ namespace HomeBlaze.Services.Diagnostics
         public string SubjectType { get; init; }
         public System.DateTimeOffset Timestamp { get; init; }
     }
+    public sealed class RecentEventStore { }
     public sealed class RecentLogEntry : System.IEquatable<HomeBlaze.Services.Diagnostics.RecentLogEntry>
     {
         public RecentLogEntry(System.DateTimeOffset Timestamp, Microsoft.Extensions.Logging.LogLevel Level, string Category, int EventId, string? EventName, string Message, string? ExceptionType, string? ExceptionMessage) { }
