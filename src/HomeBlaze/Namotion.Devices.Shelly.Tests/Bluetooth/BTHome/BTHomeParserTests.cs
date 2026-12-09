@@ -1,6 +1,6 @@
+using Namotion.Devices.Shelly.Bluetooth.BTHome;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Bluetooth.BTHome;
 
 namespace Namotion.Devices.Shelly.Tests.Bluetooth.BTHome;
 

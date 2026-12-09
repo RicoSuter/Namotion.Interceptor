@@ -165,8 +165,8 @@ internal sealed class ShellyBluetoothRelay
         ReportBluetoothDelivery(advertisement, failure);
     }
 
-    // The WebSocket receive loop only; the device's ExecuteAsync loop runs one at a time. Only the first failure of a streak is a warning, so a
-    // broken receiver does not log one per broadcast.
+    // The WebSocket receive loop only; the device's ExecuteAsync loop runs one at a time. Only the first failure of a streak
+    // is a warning, so a broken receiver does not log one per broadcast.
     private void ReportBluetoothDelivery(ShellyBluetoothAdvertisement advertisement, Exception? failure)
     {
         if (failure is null)

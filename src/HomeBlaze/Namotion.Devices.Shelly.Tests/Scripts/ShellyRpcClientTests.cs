@@ -3,8 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Namotion.Devices.Shelly.Authentication;
-using Xunit;
 using Namotion.Devices.Shelly.Scripts;
+using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Scripts;
 

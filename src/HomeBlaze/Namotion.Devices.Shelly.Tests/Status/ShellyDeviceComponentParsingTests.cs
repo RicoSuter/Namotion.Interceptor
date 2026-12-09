@@ -6,12 +6,12 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Devices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Shelly.Authentication;
-using Namotion.Devices.Shelly.Tests.Scripts;
-using Namotion.Devices.Shelly.Tests.Testing;
-using Xunit;
 using Namotion.Devices.Shelly.Model;
 using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Status;
+using Namotion.Devices.Shelly.Tests.Scripts;
+using Namotion.Devices.Shelly.Tests.Testing;
+using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Status;
 

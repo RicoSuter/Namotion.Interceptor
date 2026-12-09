@@ -2,11 +2,11 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Shelly.Bluetooth;
+using Namotion.Devices.Shelly.Status;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Bluetooth;
-using Namotion.Devices.Shelly.Status;
 
 namespace Namotion.Devices.Shelly.Tests.Bluetooth;
 

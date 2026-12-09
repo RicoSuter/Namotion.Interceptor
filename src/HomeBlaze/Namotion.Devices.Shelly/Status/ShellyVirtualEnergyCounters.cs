@@ -5,12 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace Namotion.Devices.Shelly.Status;
 
 /// <summary>
-/// A virtual number component read from Shelly.GetComponents.
-/// </summary>
-internal readonly record struct ShellyVirtualNumber(string? Name, decimal? Value);
-
-/// <summary>
-/// Applies the virtual number components published by the phase netted energy script to the energy meter.
+/// Reads the virtual number components published by the phase netted energy script (<c>Shelly.GetComponents</c>, paged)
+/// and applies them to the energy meter; a failed read is logged, never thrown except on cancellation.
 /// Its state is not thread-safe: the status mapper and the device reset call it under the update lock, and <see cref="ReadAsync"/> takes the lock itself.
 /// </summary>
 internal sealed class ShellyVirtualEnergyCounters
@@ -42,7 +38,7 @@ internal sealed class ShellyVirtualEnergyCounters
     /// or when the device configuration revision differs from the one of the last read.
     /// </summary>
     // Gen2 devices always report sys.cfg_rev; without it, reads after the first success only happen after a reset.
-    public bool IsReadRequired => !_isRead || _hasComponents || _readConfigurationRevision != _deviceConfigurationRevision;
+    private bool IsReadRequired => !_isRead || _hasComponents || _readConfigurationRevision != _deviceConfigurationRevision;
 
     /// <summary>
     /// Reads the names and values of the virtual energy counters when the device has an energy meter and a read is required.
@@ -122,7 +118,7 @@ internal sealed class ShellyVirtualEnergyCounters
     /// Applies the components of a successful read. When both components exist, the meter takes their values.
     /// Otherwise it uses the per-phase sums, or clears its values when it used the script values before.
     /// </summary>
-    public void Apply(IReadOnlyList<ShellyVirtualNumber> numbers, int? configurationRevision, ShellyEnergyMeter energyMeter)
+    private void Apply(IReadOnlyList<ShellyVirtualNumber> numbers, int? configurationRevision, ShellyEnergyMeter energyMeter)
     {
         decimal? importedValue = null;
         decimal? exportedValue = null;
@@ -176,7 +172,7 @@ internal sealed class ShellyVirtualEnergyCounters
     /// Applies a read that failed because the device does not support Shelly.GetComponents: the meter uses the per-phase sums,
     /// or clears its values when it used the script values before, and reads wait for the next configuration revision change.
     /// </summary>
-    public void ApplyUnsupported(ShellyEnergyMeter energyMeter)
+    private void ApplyUnsupported(ShellyEnergyMeter energyMeter)
     {
         _hasComponents = false;
         RecordRead(null);

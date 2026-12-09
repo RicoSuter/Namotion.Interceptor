@@ -1,11 +1,11 @@
 using HomeBlaze.Abstractions.Discovery;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Shelly.Discovery;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Xunit;
-using Namotion.Devices.Shelly.Discovery;
 
 namespace Namotion.Devices.Shelly.Tests.Discovery;
 

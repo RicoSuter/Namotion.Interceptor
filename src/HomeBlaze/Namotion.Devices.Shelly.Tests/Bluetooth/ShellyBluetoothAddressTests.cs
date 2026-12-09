@@ -1,5 +1,5 @@
-using Xunit;
 using Namotion.Devices.Shelly.Bluetooth;
+using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Bluetooth;
 

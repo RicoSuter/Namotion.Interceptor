@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
-using Xunit;
 using Namotion.Devices.Shelly.Bluetooth.BTHome;
+using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Bluetooth.BTHome;
 

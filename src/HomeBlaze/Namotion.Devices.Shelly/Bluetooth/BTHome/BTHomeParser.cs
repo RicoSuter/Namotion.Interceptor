@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Bluetooth.BTHome;
 

@@ -1,7 +1,7 @@
 using HomeBlaze.Abstractions.Discovery;
+using Namotion.Devices.Shelly.Bluetooth;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Discovery;
 

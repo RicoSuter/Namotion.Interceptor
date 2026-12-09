@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Authentication;
+using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Scripts;
 
 namespace Namotion.Devices.Shelly.Tests.Scripts;
 

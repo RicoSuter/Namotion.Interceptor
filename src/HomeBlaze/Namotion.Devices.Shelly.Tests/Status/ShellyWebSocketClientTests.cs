@@ -1,7 +1,7 @@
+using Namotion.Devices.Shelly.Status;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Status;
 
 namespace Namotion.Devices.Shelly.Tests.Status;
 

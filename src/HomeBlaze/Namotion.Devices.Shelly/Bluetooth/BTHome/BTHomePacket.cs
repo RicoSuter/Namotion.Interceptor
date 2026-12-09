@@ -1,4 +1,3 @@
-
 namespace Namotion.Devices.Shelly.Bluetooth.BTHome;
 
 /// <summary>

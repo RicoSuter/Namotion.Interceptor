@@ -11,12 +11,12 @@ using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Shelly.Authentication;
-using Namotion.Devices.Shelly.Model;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Devices.Shelly.Bluetooth;
+using Namotion.Devices.Shelly.Model;
 using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Status;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Shelly;
 

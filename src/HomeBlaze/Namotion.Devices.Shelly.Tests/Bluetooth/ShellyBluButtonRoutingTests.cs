@@ -2,13 +2,13 @@ using HomeBlaze.Abstractions.Inputs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Shelly.Status;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Status;
 
 namespace Namotion.Devices.Shelly.Tests.Bluetooth;
 

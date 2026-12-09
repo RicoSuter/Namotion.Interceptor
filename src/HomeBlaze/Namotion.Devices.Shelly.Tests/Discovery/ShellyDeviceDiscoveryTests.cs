@@ -1,10 +1,10 @@
 using System.Net;
 using HomeBlaze.Abstractions.Discovery;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Shelly.Discovery;
 using Namotion.Devices.Shelly.Model;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
-using Namotion.Devices.Shelly.Discovery;
 
 namespace Namotion.Devices.Shelly.Tests.Discovery;
 

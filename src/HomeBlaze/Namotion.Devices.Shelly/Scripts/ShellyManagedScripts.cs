@@ -30,8 +30,9 @@ internal sealed class ShellyManagedScripts
     /// </summary>
     public void UpdateSubjects()
     {
-        // Runs only on the device's ExecuteAsync loop, which also runs the synchronization, so a subject never changes while a
-        // synchronization runs. A caller on another thread would let a finishing sync mark a changed script as synchronized.
+        // Runs only on the device's ExecuteAsync loop, which also runs the synchronization, so a subject never changes
+        // while a synchronization runs. A caller on another thread would let a finishing sync mark a changed script as
+        // synchronized.
         lock (_updateLock)
         {
             foreach (var managedScript in _managedScripts)
@@ -67,10 +68,11 @@ internal sealed class ShellyManagedScripts
 
     /// <summary>
     /// Synchronizes the managed scripts that are due: installs those that have a subject and removes the others, so a
-    /// setting written without <see cref="ShellyDevice.ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateSubjects"/>
-    /// runs at the next apply or reconnect. A script is synchronized once per connection, and a failed one is retried
-    /// after <see cref="ShellyDevice.RetryInterval"/> without the others. A transport failure, also one of the authentication, ends
-    /// the round for all of them. Never throws except on cancellation, so a failing synchronization does not disconnect.
+    /// setting written without <see cref="ShellyDevice.ApplyConfigurationAsync"/> takes effect only once
+    /// <see cref="UpdateSubjects"/> runs at the next apply or reconnect. A script is synchronized once per connection,
+    /// and a failed one is retried after <see cref="ShellyDevice.RetryInterval"/> without the others. A transport failure,
+    /// also one of the authentication, ends the round for all of them. Never throws except on cancellation, so a failing
+    /// synchronization does not disconnect.
     /// Sends nothing when <paramref name="authentication"/> no longer matches the host address and password.
     /// </summary>
     /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
