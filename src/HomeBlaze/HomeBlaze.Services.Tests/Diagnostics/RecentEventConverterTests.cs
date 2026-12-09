@@ -140,14 +140,78 @@ public class RecentEventConverterTests
     }
 
     [Fact]
-    public void WhenNestedValueHoldsSubject_ThenConvertReturnsWithoutThrowing()
+    public void WhenNestedValueHoldsSubject_ThenItIsWrittenAsPath()
     {
+        // Arrange
+        var subject = new ConverterSource { Label = "visible" };
+        var resolver = new FakePathResolver { [subject] = "/Hall/Lamp" };
+
         // Act
-        var entry = Convert(new NestedSubjectEvent(Moment, new Wrapper(new ConverterSource())), new FakePathResolver());
+        var entry = Convert(new NestedSubjectEvent(Moment, new Wrapper(subject)), resolver);
 
         // Assert
         Assert.Equal(nameof(NestedSubjectEvent), entry.EventType);
-        Assert.Equal(JsonValueKind.Object, entry.Payload.ValueKind);
+        Assert.Equal("""{"subject":"/Hall/Lamp"}""", entry.Payload.GetProperty("wrapper").GetRawText());
+    }
+
+    [Fact]
+    public void WhenCollectionHoldsSubjectsWithSecretMember_ThenTheyAreWrittenAsPathsWithoutSecret()
+    {
+        // Arrange
+        var first = new SecretHolderSource { Label = "first", Password = "hunter2" };
+        var second = new SecretHolderSource { Label = "second", Password = "hunter2" };
+        var resolver = new FakePathResolver { [first] = "/Hall/First" };
+
+        // Act
+        var entry = Convert(new SecretHolderListEvent(Moment, [first, second]), resolver);
+
+        // Assert
+        Assert.Equal("""["/Hall/First",null]""", entry.Payload.GetProperty("holders").GetRawText());
+        Assert.DoesNotContain("hunter2", entry.Payload.GetRawText());
+    }
+
+    [Fact]
+    public void WhenConcreteNestedMemberHoldsSubjectWithSecretMember_ThenItIsWrittenAsPathWithoutSecret()
+    {
+        // Arrange
+        var holder = new SecretHolderSource { Label = "x", Password = "hunter2" };
+        var resolver = new FakePathResolver { [holder] = "/Hall/Holder" };
+
+        // Act
+        var entry = Convert(new SecretHolderWrapperEvent(Moment, new SecretHolderWrapper(holder)), resolver);
+
+        // Assert
+        Assert.Equal("""{"holder":"/Hall/Holder"}""", entry.Payload.GetProperty("wrapper").GetRawText());
+    }
+
+    [Fact]
+    public void WhenCollectionIsDeclaredWithInterfaceAndHoldsSubject_ThenItIsWrittenAsPath()
+    {
+        // Arrange
+        var device = new ConverterSource { Label = "visible" };
+        var resolver = new FakePathResolver { [device] = "/Hall/Lamp" };
+
+        // Act
+        var entry = Convert(new DeviceListEvent(Moment, [device]), resolver);
+
+        // Assert
+        Assert.Equal("""["/Hall/Lamp"]""", entry.Payload.GetProperty("devices").GetRawText());
+    }
+
+    [Fact]
+    public void WhenValueHasNonAsciiOrHtmlSensitiveCharacters_ThenTheyAreNotEscaped()
+    {
+        // Arrange
+        var source = new ConverterSource();
+        var resolver = new FakePathResolver { [source] = "/Küche/Button" };
+
+        // Act
+        var entry = Convert(new DeviceEvent(Moment, source), resolver);
+        var named = Convert(new ConverterEvent(Moment, "Küche <Tom's>", 1), null);
+
+        // Assert
+        Assert.Contains("\"/Küche/Button\"", entry.Payload.GetRawText());
+        Assert.Contains("\"Küche <Tom's>\"", named.Payload.GetRawText());
     }
 
     [Fact]
@@ -212,6 +276,23 @@ public record NestedSecretEvent(DateTimeOffset Timestamp, string Name, Credentia
 public record Wrapper(IInterceptorSubject Subject);
 
 public record NestedSubjectEvent(DateTimeOffset Timestamp, Wrapper Wrapper) : IEvent;
+
+[InterceptorSubject]
+public partial class SecretHolderSource
+{
+    public partial string? Label { get; set; }
+
+    [Configuration(IsSecret = true)]
+    public partial string? Password { get; set; }
+}
+
+public record SecretHolderListEvent(DateTimeOffset Timestamp, List<SecretHolderSource> Holders) : IEvent;
+
+public record SecretHolderWrapper(SecretHolderSource Holder);
+
+public record SecretHolderWrapperEvent(DateTimeOffset Timestamp, SecretHolderWrapper Wrapper) : IEvent;
+
+public record DeviceListEvent(DateTimeOffset Timestamp, IReadOnlyList<IConverterDevice> Devices) : IEvent;
 
 public record ThrowingEvent(DateTimeOffset Timestamp) : IEvent
 {

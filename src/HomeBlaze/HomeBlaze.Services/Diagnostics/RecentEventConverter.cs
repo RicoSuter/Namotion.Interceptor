@@ -1,6 +1,8 @@
 using System.Buffers;
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -32,6 +34,15 @@ internal static class RecentEventConverter
     // not hide the first log of the other.
     private static readonly ConditionalWeakTable<Type, object> LoggedEventTypes = new();
     private static readonly ConditionalWeakTable<Type, object> LoggedPathEventTypes = new();
+
+    // Text is HTML encoded where it is shown and read as JSON elsewhere, so only what JSON requires is escaped, which
+    // also keeps the size limit on the readable text.
+    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    // The resolver of the payload being written, for the subjects nested in its values. Set only around writing on the
+    // converting thread, because the options and their converter are shared.
+    [ThreadStatic]
+    private static ISubjectPathResolver? _currentResolver;
 
     /// <summary>
     /// Converts the event; never throws for an event whose payload cannot be serialized or whose source path cannot be resolved.
@@ -81,8 +92,10 @@ internal static class RecentEventConverter
     private static JsonElement WritePayload(IEvent @event, Type eventType, ISubjectPathResolver? resolver)
     {
         var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer))
+        _currentResolver = resolver;
+        try
         {
+            using var writer = new Utf8JsonWriter(buffer, WriterOptions);
             writer.WriteStartObject();
             foreach (var member in SubjectEvents.GetPayloadMembers(eventType).OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
@@ -99,15 +112,7 @@ internal static class RecentEventConverter
                 }
                 else if (value is IInterceptorSubject subject)
                 {
-                    var path = resolver?.GetPath(subject, PathStyle.Canonical);
-                    if (path is null)
-                    {
-                        writer.WriteNullValue();
-                    }
-                    else
-                    {
-                        writer.WriteStringValue(path);
-                    }
+                    WriteSubject(writer, subject, resolver);
                 }
                 else
                 {
@@ -118,6 +123,10 @@ internal static class RecentEventConverter
 
             writer.WriteEndObject();
         }
+        finally
+        {
+            _currentResolver = null;
+        }
 
         if (buffer.WrittenCount > MaximumPayloadSize)
         {
@@ -126,6 +135,20 @@ internal static class RecentEventConverter
 
         using var document = JsonDocument.Parse(buffer.WrittenMemory);
         return document.RootElement.Clone();
+    }
+
+    // A subject is written as its path and never walked into, so its members, secret ones included, stay out of the payload.
+    private static void WriteSubject(Utf8JsonWriter writer, IInterceptorSubject subject, ISubjectPathResolver? resolver)
+    {
+        var path = resolver?.GetPath(subject, PathStyle.Canonical);
+        if (path is null)
+        {
+            writer.WriteNullValue();
+        }
+        else
+        {
+            writer.WriteStringValue(path);
+        }
     }
 
     private static JsonElement CreatePlaceholder(string name, string value)
@@ -177,6 +200,34 @@ internal static class RecentEventConverter
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         MaxDepth = 8,
         ReferenceHandler = ReferenceHandler.IgnoreCycles,
-        TypeInfoResolver = typeInfoResolver
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        TypeInfoResolver = typeInfoResolver,
+        Converters = { new NestedSubjectConverter() }
     };
+
+    /// <summary>
+    /// Writes a subject nested in a payload value as its path. A value declared as another interface is written as its
+    /// runtime type, as a top-level member is, so a subject behind that interface is found too.
+    /// </summary>
+    private sealed class NestedSubjectConverter : JsonConverter<object>
+    {
+        public override bool CanConvert(Type typeToConvert) =>
+            typeof(IInterceptorSubject).IsAssignableFrom(typeToConvert) ||
+            (typeToConvert.IsInterface && !typeof(IEnumerable).IsAssignableFrom(typeToConvert));
+
+        public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
+        {
+            if (value is IInterceptorSubject subject)
+            {
+                WriteSubject(writer, subject, _currentResolver);
+            }
+            else
+            {
+                JsonSerializer.Serialize(writer, value, value.GetType(), options);
+            }
+        }
+    }
 }
