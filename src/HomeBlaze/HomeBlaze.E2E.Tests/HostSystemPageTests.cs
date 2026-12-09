@@ -3,15 +3,13 @@ using HomeBlaze.Automation;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Diagnostics;
-using HomeBlaze.Services.Navigation;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.E2E.Tests;
 
 /// <summary>
-/// E2E tests for the page of the Host system: its overview and its live tabs of recent logs and recent events.
+/// E2E tests for the page of the Host system: its live tabs of recent logs and recent events.
 /// </summary>
 [Collection(nameof(PlaywrightCollection))]
 [Trait("Category", "Integration")]
@@ -27,7 +25,7 @@ public class HostSystemPageTests
     }
 
     [Fact]
-    public async Task WhenHostSystemPageIsOpened_ThenOverviewShowsTheProperties()
+    public async Task WhenHostSystemPageIsOpened_ThenTheLogsTabIsSelected()
     {
         // Arrange
         await using var hostSystem = await AddHostSystemAsync();
@@ -36,13 +34,9 @@ public class HostSystemPageTests
         var page = await _fixture.OpenSubjectPageAsync(hostSystem.Name);
 
         // Assert
-        var hostSystemPage = page.GetByTestId("host-system-page");
-        await Assertions.Expect(hostSystemPage.GetByTestId("host-system-tab-overview")).ToBeVisibleAsync(new() { Timeout = Timeout });
-        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Overview" })).ToHaveAttributeAsync("aria-selected", "true");
-        var machineName = hostSystemPage.GetByTestId("subject-pane-value")
-            .Filter(new() { HasText = "Machine" })
-            .Filter(new() { HasText = hostSystem.Subject.MachineName });
-        await Assertions.Expect(machineName).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Logs" })).ToHaveAttributeAsync("aria-selected", "true", new() { Timeout = Timeout });
+        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Overview" })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("recent-logs-level")).ToBeVisibleAsync(new() { Timeout = Timeout });
     }
 
     [Fact]
@@ -117,47 +111,6 @@ public class HostSystemPageTests
         // Assert
         await Assertions.Expect(page.GetByTestId("recent-events-counts"))
             .ToContainTextAsync($"{hostSystem.Subject.Events.EntryCount:N0} kept", new() { Timeout = Timeout });
-    }
-
-    [Fact]
-    public async Task WhenLogsChildIsClickedInOverview_ThenTheLogsTabIsShown()
-    {
-        // Arrange
-        await using var hostSystem = await AddHostSystemAsync();
-        var page = await _fixture.OpenSubjectPageAsync(hostSystem.Name);
-        var overview = page.GetByTestId("host-system-page").GetByTestId("subject-pane-content");
-        var logsChild = overview.GetByText("Logs", new() { Exact = true });
-        await Assertions.Expect(logsChild).ToBeVisibleAsync(new() { Timeout = Timeout });
-
-        // Act
-        await logsChild.ClickAsync();
-
-        // Assert
-        await Assertions.Expect(page.GetByRole(AriaRole.Tab, new() { Name = "Logs" })).ToHaveAttributeAsync("aria-selected", "true", new() { Timeout = Timeout });
-        await Assertions.Expect(page.GetByTestId("recent-logs-level")).ToBeVisibleAsync();
-        Assert.Contains($"pages/{hostSystem.Name}", page.Url);
-    }
-
-    [Fact]
-    public async Task WhenProcessChildIsClickedInOverview_ThenTheSubjectBrowserOpensAtTheChild()
-    {
-        // Arrange
-        await using var hostSystem = await AddHostSystemAsync();
-        var page = await _fixture.OpenSubjectPageAsync(hostSystem.Name);
-        var overview = page.GetByTestId("host-system-page").GetByTestId("subject-pane-content");
-        var processChild = overview.GetByText("Process", new() { Exact = true });
-        await Assertions.Expect(processChild).ToBeVisibleAsync(new() { Timeout = Timeout });
-        var routePath = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>().GetPath(hostSystem.Subject.Process, PathStyle.Route);
-        Assert.NotNull(routePath);
-        var expectedUrl = $"{_fixture.ServerAddress.TrimEnd('/')}{BrowserUrls.FromRoutePath(routePath)}";
-
-        // Act
-        await processChild.ClickAsync();
-
-        // Assert
-        await _fixture.WaitForUrlAsync(page, url => url == expectedUrl);
-        await Assertions.Expect(page.GetByTestId("subject-pane").Last.GetByRole(AriaRole.Heading, new() { Name = "Process" }))
-            .ToBeVisibleAsync(new() { Timeout = Timeout });
     }
 
     /// <summary>

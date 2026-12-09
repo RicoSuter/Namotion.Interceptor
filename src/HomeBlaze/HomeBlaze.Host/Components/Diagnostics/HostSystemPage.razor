@@ -2,14 +2,8 @@
 @implements ISubjectComponent
 @implements IDisposable
 @using System.Globalization
-@using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.Components.Abstractions.TimeZones
-@using HomeBlaze.Host.Components.Browser
 @using HomeBlaze.Services.Diagnostics
-@inject NavigationManager NavigationManager
-@inject IDialogService DialogService
-@inject IServiceProvider ServiceProvider
-@inject SubjectPathResolver PathResolver
 
 @if (Subject is HostSystem hostSystem)
 {
@@ -26,19 +20,6 @@
                  Class="flex-grow-1 overflow-hidden" TabPanelsClass="flex-grow-1 mt-5 overflow-y-auto" KeepPanelsAlive="true"
                  ActivePanelIndex="_activeTabIndex" ActivePanelIndexChanged="OnActiveTabChanged">
             @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@
-            <MudTabPanel Text="Overview">
-                <TabContent><span data-testid="host-system-tab-overview">Overview</span></TabContent>
-                <ChildContent>
-                    <MudPaper Outlined="true" Class="subject-pane-rows-automatic">
-                        <SubjectPropertyPanel Subject="hostSystem"
-                                              SubjectRegistry="@GetSubjectRegistry(hostSystem)"
-                                              Path="@PathResolver.GetPath(hostSystem, PathStyle.Route)"
-                                              CanClose="false"
-                                              OnPropertyClick="@(args => OnPropertyClick(hostSystem, args))"
-                                              OnDelete="@((MethodMetadata deleteOperation) => OnDeleteAsync(hostSystem, deleteOperation))" />
-                    </MudPaper>
-                </ChildContent>
-            </MudTabPanel>
             <MudTabPanel Text="Logs">
                 <TabContent><span data-testid="host-system-tab-logs">Logs</span></TabContent>
                 <ChildContent>
@@ -56,8 +37,8 @@
 }
 
 @code {
-    private const int LogsTabIndex = 1;
-    private const int EventsTabIndex = 2;
+    private const int LogsTabIndex = 0;
+    private const int EventsTabIndex = 1;
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly PeriodicTimer _refreshTimer = new(RefreshInterval);
@@ -98,9 +79,6 @@
         }
     }
 
-    private static ISubjectRegistry? GetSubjectRegistry(IInterceptorSubject subject) =>
-        subject.Context.TryGetService<ISubjectRegistry>();
-
     private void RefreshVisibleTab()
     {
         if (_isDisposed)
@@ -123,54 +101,6 @@
     {
         _activeTabIndex = index;
         RefreshVisibleTab();
-    }
-
-    private void OnPropertyClick(HostSystem hostSystem, SubjectPropertyPanel.PropertyClickEventArgs args)
-    {
-        if (args.Index is null && ReferenceEquals(args.Subject, hostSystem.Logs))
-        {
-            OnActiveTabChanged(LogsTabIndex);
-        }
-        else if (args.Index is null && ReferenceEquals(args.Subject, hostSystem.Events))
-        {
-            OnActiveTabChanged(EventsTabIndex);
-        }
-        else if (PathResolver.GetPath(args.Subject, PathStyle.Route) is { } routePath)
-        {
-            NavigationManager.NavigateTo(BrowserUrls.FromRoutePath(routePath));
-        }
-    }
-
-    // As the delete of a pane in the subject browser, which then shows the browser at the root.
-    private async Task OnDeleteAsync(HostSystem hostSystem, MethodMetadata deleteOperation)
-    {
-        if (hostSystem.TryGetRegisteredSubject()?.TryGetProperty(deleteOperation.PropertyName)?.IsMethodEnabled() == false)
-        {
-            return;
-        }
-
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Delete",
-            $"Delete '{hostSystem.Title}'?",
-            yesText: "Delete",
-            cancelText: "Cancel");
-        if (confirmed != true)
-        {
-            return;
-        }
-
-        try
-        {
-            await deleteOperation.InvokeAsync(null, ServiceProvider, CancellationToken.None);
-            NavigationManager.NavigateTo(BrowserUrls.Root);
-        }
-        catch (Exception exception)
-        {
-            await DialogService.ShowMessageBoxAsync(
-                "Delete Failed",
-                $"Failed to delete: {exception.Message}",
-                yesText: "OK");
-        }
     }
 
     /// <summary>The time of a recent entry with milliseconds, in the zone of the user.</summary>
