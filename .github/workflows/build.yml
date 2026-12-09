@@ -501,6 +501,7 @@ jobs:
       - name: Build
         run: |
           dotnet build src/HomeBlaze/Namotion.Matter.Tests --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build src/HomeBlaze/Namotion.Devices.Matter.Tests --configuration Release
 
       - name: Run Matter integration tests
