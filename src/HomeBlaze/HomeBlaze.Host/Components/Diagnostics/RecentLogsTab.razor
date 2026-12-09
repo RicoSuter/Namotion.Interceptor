@@ -3,7 +3,8 @@
 @using Microsoft.Extensions.Logging
 @inject ITimeZoneDisplay TimeZone
 
-<div class="d-flex flex-column gap-2">
+@* Fills the tab panel, so only the body of the table scrolls and its header stays in view. *@
+<div class="d-flex flex-column gap-2 flex-grow-1" style="min-height: 0;">
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
         <MudSelect T="LogLevel?" Value="_minimumLevel" ValueChanged="OnMinimumLevelChanged" Label="Minimum level"
                    Placeholder="Any level" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -27,7 +28,7 @@
     }
     else
     {
-        <MudSimpleTable Dense="true" Hover="true">
+        <MudSimpleTable Dense="true" Hover="true" FixedHeader="true" Class="recent-entries-table">
             <thead>
                 <tr>
                     <th>Time</th>
