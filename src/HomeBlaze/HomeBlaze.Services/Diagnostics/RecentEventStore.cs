@@ -53,7 +53,7 @@ public sealed class RecentEventStore
         }
     }
 
-    /// <summary>Entries added since the process started, including ones that were dropped since.</summary>
+    /// <summary>Entries added since the process started, including ones the ring has overwritten or a smaller capacity removed since.</summary>
     internal long TotalCount => Interlocked.Read(ref _totalCount);
 
     /// <summary>Events that were discarded because the capture queue was full.</summary>
@@ -122,31 +122,25 @@ public sealed class RecentEventStore
     /// </summary>
     internal List<RecentEventEntry> GetEntries(string? subjectPath, string? eventType, DateTimeOffset? since, int maxCount)
     {
-        // Copied under the lock and filtered outside it, so a query never holds up a publishing thread for long.
-        RecentEventEntry[] snapshot;
+        // Filtered under the lock without copying the ring. Publishers never take the lock, so only the drain loop waits,
+        // for at most one scan of the kept entries.
         lock (_lock)
         {
-            snapshot = new RecentEventEntry[_count];
-            for (var index = 0; index < _count; index++)
+            var result = new List<RecentEventEntry>(Math.Min(maxCount, _count));
+            for (var index = _count - 1; index >= 0 && result.Count < maxCount; index--)
             {
-                snapshot[index] = _entries[(_start + index) % _entries.Length];
+                var entry = _entries[(_start + index) % _entries.Length];
+                if ((since is null || entry.Timestamp >= since) &&
+                    (string.IsNullOrEmpty(eventType) || string.Equals(entry.EventType, eventType, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrEmpty(subjectPath) ||
+                     entry.SubjectPath?.StartsWith(subjectPath, StringComparison.OrdinalIgnoreCase) == true))
+                {
+                    result.Add(entry);
+                }
             }
-        }
 
-        var result = new List<RecentEventEntry>(Math.Min(maxCount, snapshot.Length));
-        for (var index = snapshot.Length - 1; index >= 0 && result.Count < maxCount; index--)
-        {
-            var entry = snapshot[index];
-            if ((since is null || entry.Timestamp >= since) &&
-                (string.IsNullOrEmpty(eventType) || string.Equals(entry.EventType, eventType, StringComparison.OrdinalIgnoreCase)) &&
-                (string.IsNullOrEmpty(subjectPath) ||
-                 entry.SubjectPath?.StartsWith(subjectPath, StringComparison.OrdinalIgnoreCase) == true))
-            {
-                result.Add(entry);
-            }
+            return result;
         }
-
-        return result;
     }
 
     /// <summary>
