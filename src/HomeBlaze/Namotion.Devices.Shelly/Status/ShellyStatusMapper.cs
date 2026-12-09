@@ -138,7 +138,7 @@ internal sealed class ShellyStatusMapper
             UpdateEnergyMeter(emStatus, emDataStatus);
 
         // Also called without script components: a full status without the managed script means it was deleted.
-        _device.UpdateScriptStatus(scripts, isPartialUpdate);
+        _device.ManagedScripts.ApplyStatus(scripts, isPartialUpdate);
     }
 
     /// <summary>

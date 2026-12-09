@@ -29,7 +29,7 @@ public class ShellyDeviceScriptTests
             IsPhaseNettedEnergyScriptEnabled = isEnabled,
             IsBluetoothRelayEnabled = isRelayEnabled
         };
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
         if (hasEnergyData)
             device.StatusMapper.Apply(Json(EnergyDataStatus));
         if (hasBluetooth)
@@ -44,13 +44,13 @@ public class ShellyDeviceScriptTests
         {
             FirmwareVersion = firmwareVersion is null ? null : Version.Parse(firmwareVersion)
         };
-        await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
+        await device.ManagedScripts.SynchronizeAsync(client, authentication, CancellationToken.None);
     }
 
     private static async Task SynchronizeAsync(ShellyDevice device, ShellyAuthentication authentication)
     {
         using var client = new HttpClient();
-        await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
+        await device.ManagedScripts.SynchronizeAsync(client, authentication, CancellationToken.None);
     }
 
     private static FakeShellyServer CreateServer(FakeShellyScriptDevice fake, string? password) =>
@@ -88,7 +88,7 @@ public class ShellyDeviceScriptTests
         device.IsPhaseNettedEnergyScriptEnabled = false;
 
         // Act
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
 
         // Assert
         Assert.Null(device.PhaseNettedEnergyScript);
@@ -171,7 +171,7 @@ public class ShellyDeviceScriptTests
         Assert.Empty(fake.Scripts);
         Assert.Equal(["Script.List", "Script.GetCode", "Script.Stop", "Script.Delete"], fake.Calls);
         Assert.Equal(0, server.FailedAuthentications);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class ShellyDeviceScriptTests
         // Act
         await SynchronizeAsync(device, authentication);
         var requestCount = server.Requests.Count;
-        var isDue = device.IsScriptSynchronizationDue;
+        var isDue = device.ManagedScripts.IsSynchronizationDue;
         await SynchronizeAsync(device, authentication);
 
         // Assert
@@ -214,7 +214,7 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
         Assert.Equal(ShellyAuthenticationException.PasswordRequiredMessage, device.PhaseNettedEnergyScript.StatusMessage);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
         Assert.Null(Assert.Single(server.Requests).Authorization);
         Assert.Empty(fake.Calls);
     }
@@ -281,7 +281,7 @@ public class ShellyDeviceScriptTests
         // Act
         await SynchronizeAsync(device, fake);
         var scriptsBeforeUpdate = fake.Scripts.Count;
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
         await SynchronizeAsync(device, fake);
 
         // Assert
@@ -333,10 +333,10 @@ public class ShellyDeviceScriptTests
         device.IsPhaseNettedEnergyScriptEnabled = false;
 
         // Act
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
 
         // Assert
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(new[] { LogLevel.Debug }, logger.Levels);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -368,7 +368,7 @@ public class ShellyDeviceScriptTests
         fake.Add(ShellyScriptDefinition.PhaseNettedEnergy.Name, ShellyScriptDefinition.PhaseNettedEnergy.UploadedCode, isRunning: false);
         await SynchronizeAsync(device, fake);
         device.IsPhaseNettedEnergyScriptEnabled = true;
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
 
         // Act
         await SynchronizeAsync(device, fake);
@@ -505,7 +505,7 @@ public class ShellyDeviceScriptTests
         var device = CreateDevice();
 
         // Assert
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -519,7 +519,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, fake);
 
         // Assert
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -537,7 +537,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -555,7 +555,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -571,7 +571,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -587,7 +587,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -603,7 +603,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -643,7 +643,7 @@ public class ShellyDeviceScriptTests
     public void WhenRelaySupportIsChecked_ThenBluetoothAndFirmwareVersionDecide(bool hasBluetooth, string? firmwareVersion, string? expectedMessage)
     {
         // Act
-        var message = ShellyDevice.GetBluetoothRelayUnsupportedMessage(
+        var message = ShellyManagedScripts.GetBluetoothRelayUnsupportedMessage(
             hasBluetooth, firmwareVersion is null ? null : Version.Parse(firmwareVersion));
 
         // Assert
@@ -737,7 +737,7 @@ public class ShellyDeviceScriptTests
         var script = Assert.Single(fake.Scripts);
         Assert.Equal(ShellyScriptDefinition.BluetoothRelay.Name, script.Name);
         Assert.Equal(ShellyScriptState.Running, device.BluetoothRelayScript!.State);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -777,7 +777,7 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);
         Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Theory]
@@ -802,7 +802,7 @@ public class ShellyDeviceScriptTests
         Assert.Equal(new[] { "Script.List", "Script.Create" }, fake.Calls);
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
         Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
         Assert.Equal(new[] { LogLevel.Warning, LogLevel.Warning }, logger.Levels);
     }
 
@@ -817,7 +817,7 @@ public class ShellyDeviceScriptTests
             ThrowWhen = (method, _) => method == "Script.Create" ? new HttpRequestException("Connection refused") : null
         };
         await SynchronizeAsync(device, fake);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
         fake.ThrowWhen = null;
 
         // Act
@@ -849,7 +849,7 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(new[] { "Script.List", "Script.GetCode" }, fake.Calls);
         Assert.Equal(2, fake.Scripts.Count);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
         Assert.Equal(new[] { LogLevel.Debug, LogLevel.Debug }, logger.Levels);
     }
 
@@ -885,7 +885,7 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Equal(new[] { "Script.List" }, fake.Calls);
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
         Assert.Equal(new[] { LogLevel.Warning, LogLevel.Debug }, logger.Levels);
     }
 
@@ -933,7 +933,7 @@ public class ShellyDeviceScriptTests
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
         Assert.Equal(ShellyScriptState.Failed, device.BluetoothRelayScript!.State);
         Assert.Equal(ShellyAuthenticationException.PasswordRejectedMessage, device.BluetoothRelayScript.StatusMessage);
-        Assert.False(device.IsScriptSynchronizationDue);
+        Assert.False(device.ManagedScripts.IsSynchronizationDue);
         Assert.Equal(2, server.Requests.Count);
         Assert.Equal(1, server.FailedAuthentications);
         Assert.Empty(fake.Calls);
@@ -954,7 +954,7 @@ public class ShellyDeviceScriptTests
         var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, commandClient);
 
         // Act
-        await device.SynchronizeScriptsAsync(openClient, authentication, CancellationToken.None);
+        await device.ManagedScripts.SynchronizeAsync(openClient, authentication, CancellationToken.None);
 
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
@@ -978,7 +978,7 @@ public class ShellyDeviceScriptTests
         // Assert
         Assert.Empty(fake.Calls);
         Assert.Equal(ShellyScriptState.Pending, device.PhaseNettedEnergyScript!.State);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     [Fact]
@@ -996,7 +996,7 @@ public class ShellyDeviceScriptTests
 
         // Assert
         Assert.Empty(server.Requests);
-        Assert.True(device.IsScriptSynchronizationDue);
+        Assert.True(device.ManagedScripts.IsSynchronizationDue);
     }
 
     private sealed class RecordingHandler(FakeShellyScriptDevice fake) : DelegatingHandler(fake)

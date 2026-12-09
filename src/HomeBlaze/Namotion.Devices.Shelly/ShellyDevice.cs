@@ -48,6 +48,8 @@ public partial class ShellyDevice : BackgroundService,
 
     internal ShellyStatusMapper StatusMapper { get; }
 
+    internal ShellyManagedScripts ManagedScripts { get; }
+
     // The device sends notifications to one connection per client name: another instance under the same name would take
     // them over. Stable for the subject, so that a reconnect takes over the route of its previous, possibly half-open,
     // connection instead of the device keeping both until that one times out.
@@ -60,13 +62,9 @@ public partial class ShellyDevice : BackgroundService,
     private readonly Lock _authenticationLock = new();
     private readonly ConcurrentDictionary<string, int> _commandNumbers = new();
 
-    private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
-
     private string? _stateHostAddress;
     private ShellyAuthentication? _authentication;
     private bool _isVirtualEnergyCounterReadFailing;
-
-    private readonly ManagedScript[] _managedScripts = CreateManagedScripts();
 
     [Configuration]
     public partial string Name { get; set; }
@@ -220,6 +218,7 @@ public partial class ShellyDevice : BackgroundService,
         BluetoothRelay = new ShellyBluetoothRelay(this, logger);
         VirtualEnergyCounters = new ShellyVirtualEnergyCounters();
         StatusMapper = new ShellyStatusMapper(this, _updateLock, VirtualEnergyCounters);
+        ManagedScripts = new ShellyManagedScripts(this, _updateLock, logger);
 
         Name = string.Empty;
         HostAddress = null;
@@ -297,47 +296,6 @@ public partial class ShellyDevice : BackgroundService,
         return client;
     }
 
-    /// <summary>
-    /// Creates or removes the managed script subjects to match the settings; a script whose subject changed is due for
-    /// synchronization again.
-    /// </summary>
-    internal void UpdateScriptSubjects()
-    {
-        // Runs only on the ExecuteAsync loop, which also runs the synchronization, so a subject never changes while a
-        // synchronization runs. A caller on another thread would let a finishing sync mark a changed script as synchronized.
-        lock (_updateLock)
-        {
-            foreach (var managedScript in _managedScripts)
-            {
-                var isEnabled = managedScript.IsEnabled(this);
-                if (isEnabled == (managedScript.GetSubject(this) != null))
-                    continue;
-
-                managedScript.SetSubject(this, isEnabled ? new ShellyScript(managedScript.Title) : null);
-                managedScript.IsSynchronized = false;
-                managedScript.NextSynchronization = DateTimeOffset.MinValue;
-            }
-        }
-    }
-
-    internal bool IsScriptSynchronizationDue
-    {
-        get
-        {
-            lock (_updateLock)
-            {
-                var now = DateTimeOffset.UtcNow;
-                foreach (var managedScript in _managedScripts)
-                {
-                    if (!managedScript.IsSynchronized && now >= managedScript.NextSynchronization)
-                        return true;
-                }
-
-                return false;
-            }
-        }
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Starts as null after every start, because the password can have changed on the device.
@@ -345,7 +303,7 @@ public partial class ShellyDevice : BackgroundService,
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            UpdateScriptSubjects();
+            ManagedScripts.UpdateSubjects();
 
             // Another host can be another device (or none); the same host keeps its children and counters.
             var authentication = GetAuthentication();
@@ -424,7 +382,7 @@ public partial class ShellyDevice : BackgroundService,
 
                 lock (_updateLock)
                 {
-                    ResetManagedScripts();
+                    ManagedScripts.Reset();
                 }
 
                 // Start WebSocket as parallel task alongside polling
@@ -491,8 +449,8 @@ public partial class ShellyDevice : BackgroundService,
                 Status = ServiceStatus.Running;
                 StatusMessage = null;
 
-                if (IsScriptSynchronizationDue)
-                    await SynchronizeScriptsAsync(client, authentication, stoppingToken);
+                if (ManagedScripts.IsSynchronizationDue)
+                    await ManagedScripts.SynchronizeAsync(client, authentication, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -505,7 +463,7 @@ public partial class ShellyDevice : BackgroundService,
                 {
                     lock (_updateLock)
                     {
-                        ResetManagedScripts();
+                        ManagedScripts.Reset();
                     }
 
                     return true;
@@ -667,174 +625,6 @@ public partial class ShellyDevice : BackgroundService,
         }
     }
 
-    /// <summary>
-    /// Synchronizes the managed scripts that are due: installs those that have a subject and removes the others, so a
-    /// setting written without <see cref="ApplyConfigurationAsync"/> takes effect only once <see cref="UpdateScriptSubjects"/>
-    /// runs at the next apply or reconnect. A script is synchronized once per connection, and a failed one is retried
-    /// after <see cref="RetryInterval"/> without the others. A transport failure, also one of the authentication, ends
-    /// the round for all of them. Never throws except on cancellation, so a failing synchronization does not disconnect.
-    /// Sends nothing when <paramref name="authentication"/> no longer matches the host address and password.
-    /// </summary>
-    /// <param name="client">The HTTP client of the connection, for the reads without a password.</param>
-    /// <param name="authentication">The authentication of the connection, which sends every script request and provides the firmware version.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    internal async Task SynchronizeScriptsAsync(
-        HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
-    {
-        // A host or password applied while the poll ran must not get one more round with the old one. The rounds stay
-        // due for the reconnect that the change causes.
-        if (!authentication.Matches(HostAddress, Password))
-            return;
-
-        var installs = new List<(ManagedScript ManagedScript, ShellyScript Subject)>();
-        var removals = new List<ManagedScript>();
-        lock (_updateLock)
-        {
-            var now = DateTimeOffset.UtcNow;
-            foreach (var managedScript in _managedScripts)
-            {
-                if (managedScript.IsSynchronized || now < managedScript.NextSynchronization)
-                    continue;
-
-                var subject = managedScript.GetSubject(this);
-                if (subject == null)
-                {
-                    removals.Add(managedScript);
-                }
-                else if (managedScript.GetUnsupportedMessage(this, authentication) is { } unsupportedMessage)
-                {
-                    subject.ApplySyncResult(new ShellyScriptSyncResult(ShellyScriptState.Unsupported, null, unsupportedMessage));
-                    managedScript.IsSynchronized = true;
-                    managedScript.IsFailing = false;
-                }
-                else
-                {
-                    installs.Add((managedScript, subject));
-                }
-            }
-        }
-
-        if (installs.Count == 0 && removals.Count == 0)
-            return;
-
-        var rpc = new ShellyRpcClient(authentication, client);
-        IReadOnlyList<ShellyDeviceScript>? scripts = null;
-        Exception? failure = null;
-        try
-        {
-            scripts = await ShellyScriptSynchronizer.ListAsync(rpc, cancellationToken);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            failure = exception;
-        }
-
-        // After a failed list or a transport failure, the remaining scripts fail without a request, so an unreachable
-        // device costs one timeout per sync and not one per script.
-        // Removals run last: the scripts are listed once, so an install after a removal would read a deleted script.
-        foreach (var (managedScript, subject) in installs)
-        {
-            if (failure is null)
-                failure = await InstallScriptAsync(rpc, managedScript, subject, scripts, cancellationToken);
-            else
-                OnInstallFailed(managedScript, subject, failure);
-        }
-
-        foreach (var managedScript in removals)
-        {
-            if (failure is null)
-                failure = await RemoveScriptAsync(rpc, managedScript, scripts, cancellationToken);
-            else
-                OnScriptSynchronizationFailed(managedScript, failure, failure.Message, isInstalling: false);
-        }
-    }
-
-    /// <returns>The exception of a transport failure, or null.</returns>
-    private async Task<Exception?> InstallScriptAsync(
-        ShellyRpcClient rpc, ManagedScript managedScript, ShellyScript subject, IReadOnlyList<ShellyDeviceScript>? scripts,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var result = await ShellyScriptSynchronizer.InstallAsync(rpc, managedScript.Definition, scripts, cancellationToken);
-
-            // One lock section, so a full status parsed in between cannot have its missing-script reset overwritten.
-            lock (_updateLock)
-            {
-                subject.ApplySyncResult(result);
-                if (result.State != ShellyScriptState.Failed)
-                    managedScript.IsSynchronized = true;
-            }
-
-            if (result.State == ShellyScriptState.Failed)
-                OnScriptSynchronizationFailed(managedScript, null, result.Message, isInstalling: true);
-            else
-                managedScript.IsFailing = false;
-
-            return null;
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            OnInstallFailed(managedScript, subject, exception);
-            return IsTransportFailure(exception) ? exception : null;
-        }
-    }
-
-    /// <returns>The exception of a transport failure, or null.</returns>
-    private async Task<Exception?> RemoveScriptAsync(
-        ShellyRpcClient rpc, ManagedScript managedScript, IReadOnlyList<ShellyDeviceScript>? scripts, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await ShellyScriptSynchronizer.RemoveAsync(rpc, managedScript.Definition, scripts, cancellationToken);
-            lock (_updateLock)
-            {
-                managedScript.IsSynchronized = true;
-            }
-
-            managedScript.IsFailing = false;
-            return null;
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: false);
-            return IsTransportFailure(exception) ? exception : null;
-        }
-    }
-
-    // The caller's filter already excludes a canceled stopping token, so a cancellation here is an HttpClient timeout.
-    private static bool IsTransportFailure(Exception exception) =>
-        exception is HttpRequestException or OperationCanceledException;
-
-    private void OnInstallFailed(ManagedScript managedScript, ShellyScript subject, Exception exception)
-    {
-        lock (_updateLock)
-        {
-            subject.ApplySyncFailure(exception.Message);
-        }
-
-        OnScriptSynchronizationFailed(managedScript, exception, exception.Message, isInstalling: true);
-    }
-
-    private void OnScriptSynchronizationFailed(ManagedScript managedScript, Exception? exception, string? message, bool isInstalling)
-    {
-        lock (_updateLock)
-        {
-            managedScript.NextSynchronization = DateTimeOffset.UtcNow + RetryInterval;
-        }
-
-        // A failed removal is always debug, so a device that never had the feature on gets no new warnings, and it does
-        // not count for the streak. Only the first install failure of a streak is a warning, so a persistent failure
-        // does not log one per retry.
-        var logLevel = isInstalling && !managedScript.IsFailing ? LogLevel.Warning : LogLevel.Debug;
-        _logger.Log(logLevel, exception,
-            "Shelly device {HostAddress} synchronization of the script '{ScriptName}' failed ({Message}), retrying after {RetryInterval}",
-            HostAddress, managedScript.Definition.Name, message, RetryInterval);
-
-        if (isInstalling)
-            managedScript.IsFailing = true;
-    }
-
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
         HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
     {
@@ -847,41 +637,6 @@ public partial class ShellyDevice : BackgroundService,
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         return ShellyVirtualEnergyCounters.ReadVirtualNumbers(document.RootElement, numbers);
-    }
-
-    // Called under _updateLock.
-    internal void UpdateScriptStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
-    {
-        foreach (var managedScript in _managedScripts)
-        {
-            var script = managedScript.GetSubject(this);
-            if (script?.ScriptId is not { } scriptId ||
-                script.State is not (ShellyScriptState.Running or ShellyScriptState.Stopped))
-            {
-                continue;
-            }
-
-            var isFound = false;
-            if (scriptData != null)
-            {
-                foreach (var (index, status) in scriptData)
-                {
-                    if (index == scriptId)
-                    {
-                        script.ApplyStatus(status.IsRunning, status.Errors, isPartialUpdate);
-                        isFound = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!isFound && !isPartialUpdate)
-            {
-                script.MarkMissing();
-                managedScript.IsSynchronized = false;
-                managedScript.NextSynchronization = DateTimeOffset.UtcNow + RetryInterval;
-            }
-        }
     }
 
     /// <summary>
@@ -902,7 +657,7 @@ public partial class ShellyDevice : BackgroundService,
         {
             StatusMapper.Reset();
             VirtualEnergyCounters.Reset();
-            ResetManagedScripts();
+            ManagedScripts.Reset();
         }
     }
 
@@ -928,86 +683,5 @@ public partial class ShellyDevice : BackgroundService,
         catch (SemaphoreFullException) { }
 
         return Task.CompletedTask;
-    }
-
-    // Called under _updateLock.
-    private void ResetManagedScripts()
-    {
-        foreach (var managedScript in _managedScripts)
-        {
-            managedScript.IsSynchronized = false;
-            managedScript.NextSynchronization = DateTimeOffset.MinValue;
-            managedScript.GetSubject(this)?.Reset();
-        }
-    }
-
-    private static ManagedScript[] CreateManagedScripts() =>
-    [
-        new ManagedScript(
-            ShellyScriptDefinition.PhaseNettedEnergy,
-            "Phase netted energy script",
-            static device => device.IsPhaseNettedEnergyScriptEnabled,
-            static device => device.PhaseNettedEnergyScript,
-            static (device, script) => device.PhaseNettedEnergyScript = script,
-            static (device, _) => device.StatusMapper.HasEnergyData
-                ? null
-                : "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)"),
-        new ManagedScript(
-            ShellyScriptDefinition.BluetoothRelay,
-            "Bluetooth relay script",
-            static device => device.IsBluetoothRelayEnabled,
-            static device => device.BluetoothRelayScript,
-            static (device, script) => device.BluetoothRelayScript = script,
-            static (device, authentication) => GetBluetoothRelayUnsupportedMessage(device.StatusMapper.HasBluetooth, authentication.FirmwareVersion))
-    ];
-
-    /// <summary>
-    /// Gets why a device cannot run the Bluetooth relay script, or null when it can.
-    /// </summary>
-    /// <param name="hasBluetooth">Whether the full status had a <c>ble</c> component.</param>
-    /// <param name="firmwareVersion">The firmware version as the connection parsed it, or null when unknown.</param>
-    internal static string? GetBluetoothRelayUnsupportedMessage(bool hasBluetooth, Version? firmwareVersion)
-    {
-        if (!hasBluetooth)
-            return "The device has no Bluetooth";
-        if (firmwareVersion is null)
-            return "The firmware version is unknown";
-        return firmwareVersion < BluetoothRelayMinimumFirmwareVersion ? "Requires firmware 1.5.0 or newer" : null;
-    }
-
-    /// <summary>
-    /// A managed script with its setting, subject and support check, and its synchronization state on the current connection.
-    /// </summary>
-    private sealed class ManagedScript(
-        ShellyScriptDefinition definition,
-        string title,
-        Func<ShellyDevice, bool> isEnabled,
-        Func<ShellyDevice, ShellyScript?> getSubject,
-        Action<ShellyDevice, ShellyScript?> setSubject,
-        Func<ShellyDevice, ShellyAuthentication, string?> getUnsupportedMessage)
-    {
-        public ShellyScriptDefinition Definition { get; } = definition;
-
-        /// <summary>Gets the title of the script subject.</summary>
-        public string Title { get; } = title;
-
-        // Guarded by _updateLock.
-        public bool IsSynchronized { get; set; }
-
-        // Guarded by _updateLock.
-        public DateTimeOffset NextSynchronization { get; set; }
-
-        // Polling loop only: whether the last install failed, so the next failure is logged at debug.
-        public bool IsFailing { get; set; }
-
-        public bool IsEnabled(ShellyDevice device) => isEnabled(device);
-
-        public ShellyScript? GetSubject(ShellyDevice device) => getSubject(device);
-
-        public void SetSubject(ShellyDevice device, ShellyScript? subject) => setSubject(device, subject);
-
-        /// <summary>Gets why the device cannot run the script, or null when it can. Called under _updateLock.</summary>
-        public string? GetUnsupportedMessage(ShellyDevice device, ShellyAuthentication authentication) =>
-            getUnsupportedMessage(device, authentication);
     }
 }

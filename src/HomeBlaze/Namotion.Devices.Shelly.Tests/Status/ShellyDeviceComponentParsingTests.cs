@@ -515,7 +515,7 @@ public class ShellyDeviceComponentParsingTests
         var device = CreateDevice();
         device.HostAddress = "shelly.test";
         device.IsPhaseNettedEnergyScriptEnabled = true;
-        device.UpdateScriptSubjects();
+        device.ManagedScripts.UpdateSubjects();
         device.DeviceInfo = new ShellyDeviceInfo { Id = "shellypro3em-a8032ab12345" };
         device.StatusMapper.Apply(Json($$"""
         {
@@ -536,7 +536,7 @@ public class ShellyDeviceComponentParsingTests
         using (var client = fake.CreateClient())
         {
             var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, client);
-            await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
+            await device.ManagedScripts.SynchronizeAsync(client, authentication, CancellationToken.None);
         }
 
         // Act
