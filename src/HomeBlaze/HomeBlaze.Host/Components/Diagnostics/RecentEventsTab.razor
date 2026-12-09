@@ -28,10 +28,10 @@
         }
         <MudSpacer />
         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-events-counts">
-            @HostSystem.Events.EntryCount.ToString("N0") kept
-            @if (HostSystem.Events.DroppedCount is > 0 and var droppedCount)
+            @_entryCount.ToString("N0") kept
+            @if (_droppedCount > 0)
             {
-                <span class="mud-error-text">, @droppedCount.ToString("N0") dropped</span>
+                <span class="mud-error-text">, @_droppedCount.ToString("N0") dropped</span>
             }
         </MudText>
     </MudStack>
@@ -100,6 +100,11 @@
     private bool _isPaused;
     private bool _hasNewEvents;
 
+    // The counts as shown. They change on the polling loop of the Host system, which a drop does not report through
+    // ChangeVersion, so Refresh compares them on their own.
+    private int _entryCount;
+    private long _droppedCount;
+
     [Parameter, EditorRequired] public HostSystem HostSystem { get; set; } = null!;
 
     protected override void OnParametersSet()
@@ -113,20 +118,17 @@
 
     /// <summary>
     /// Queries the entries again and renders when an event was kept since the last query; while paused it only shows
-    /// that there are new events.
+    /// that there are new events. Renders changed counts in either case.
     /// </summary>
     public void Refresh()
     {
-        if (HostSystem.Events.ChangeVersion == _shownVersion)
+        var hasCountsChanged = UpdateCounts();
+        if (HostSystem.Events.ChangeVersion == _shownVersion || _isPaused)
         {
-            return;
-        }
-
-        if (_isPaused)
-        {
-            if (!_hasNewEvents)
+            var hasNewEvents = _isPaused && HostSystem.Events.ChangeVersion != _shownVersion;
+            if (hasCountsChanged || hasNewEvents != _hasNewEvents)
             {
-                _hasNewEvents = true;
+                _hasNewEvents = hasNewEvents;
                 StateHasChanged();
             }
 
@@ -143,6 +145,7 @@
         var events = HostSystem.Events;
         _shownVersion = events.ChangeVersion;
         _hasNewEvents = false;
+        UpdateCounts();
         _entries = events.GetRecentEvents(
             subjectPath: string.IsNullOrWhiteSpace(_subjectPath) ? null : _subjectPath,
             eventType: _eventType,
@@ -158,6 +161,22 @@
         {
             _expandedEntries.IntersectWith(_entries);
         }
+    }
+
+    // Returns whether a count changed since it was last shown.
+    private bool UpdateCounts()
+    {
+        var events = HostSystem.Events;
+        var entryCount = events.EntryCount;
+        var droppedCount = events.DroppedCount;
+        if (entryCount == _entryCount && droppedCount == _droppedCount)
+        {
+            return false;
+        }
+
+        _entryCount = entryCount;
+        _droppedCount = droppedCount;
+        return true;
     }
 
     private void OnSubjectPathChanged(string? subjectPath)

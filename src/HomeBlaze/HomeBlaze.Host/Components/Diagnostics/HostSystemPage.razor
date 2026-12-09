@@ -79,10 +79,22 @@
 
     private async Task RefreshLoopAsync()
     {
-        // Disposing the timer ends the loop.
-        while (await _refreshTimer.WaitForNextTickAsync())
+        try
         {
-            await InvokeAsync(RefreshVisibleTab);
+            // Disposing the timer ends the loop.
+            while (await _refreshTimer.WaitForNextTickAsync())
+            {
+                await InvokeAsync(RefreshVisibleTab);
+            }
+        }
+        catch (Exception exception) when ((exception is ObjectDisposedException or OperationCanceledException) && _isDisposed)
+        {
+            // The page was closed during a tick.
+        }
+        catch (Exception exception)
+        {
+            // The loop runs unobserved, so a failure goes to the circuit rather than silently stopping the refresh.
+            await DispatchExceptionAsync(exception);
         }
     }
 
