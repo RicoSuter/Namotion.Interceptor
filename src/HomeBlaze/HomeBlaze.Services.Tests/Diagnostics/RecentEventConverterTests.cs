@@ -199,6 +199,17 @@ public class RecentEventConverterTests
     }
 
     [Fact]
+    public void WhenInterfaceTypedNestedMemberHoldsValueWithSecretMember_ThenTheSecretIsNotWritten()
+    {
+        // Act
+        var entry = Convert(new NamedWrapperEvent(Moment, new NamedWrapper(new NamedCredentials("x", "hunter2"))), null);
+
+        // Assert
+        Assert.Equal("""{"inner":null}""", entry.Payload.GetProperty("wrapper").GetRawText());
+        Assert.DoesNotContain("hunter2", entry.Payload.GetRawText());
+    }
+
+    [Fact]
     public void WhenValueHasNonAsciiOrHtmlSensitiveCharacters_ThenTheyAreNotEscaped()
     {
         // Arrange
@@ -291,6 +302,17 @@ public record SecretHolderListEvent(DateTimeOffset Timestamp, List<SecretHolderS
 public record SecretHolderWrapper(SecretHolderSource Holder);
 
 public record SecretHolderWrapperEvent(DateTimeOffset Timestamp, SecretHolderWrapper Wrapper) : IEvent;
+
+public interface INamed
+{
+    string Name { get; }
+}
+
+public record NamedCredentials(string Name, [property: Configuration(IsSecret = true)] string Password) : INamed;
+
+public record NamedWrapper(INamed Inner);
+
+public record NamedWrapperEvent(DateTimeOffset Timestamp, NamedWrapper Wrapper) : IEvent;
 
 public record DeviceListEvent(DateTimeOffset Timestamp, IReadOnlyList<IConverterDevice> Devices) : IEvent;
 

@@ -207,7 +207,8 @@ internal static class RecentEventConverter
 
     /// <summary>
     /// Writes a subject nested in a payload value as its path. A value declared as another interface is written as its
-    /// runtime type, as a top-level member is, so a subject behind that interface is found too.
+    /// runtime type, as a top-level member is, so a subject behind that interface is found too, or as null when that type
+    /// holds a secret.
     /// </summary>
     private sealed class NestedSubjectConverter : JsonConverter<object>
     {
@@ -223,6 +224,11 @@ internal static class RecentEventConverter
             if (value is IInterceptorSubject subject)
             {
                 WriteSubject(writer, subject, _currentResolver);
+            }
+            else if (SecretValueTypes.HoldsSecret(value))
+            {
+                // The runtime type can have members the interface hides, so it gets the secret check of a top-level member.
+                writer.WriteNullValue();
             }
             else
             {
