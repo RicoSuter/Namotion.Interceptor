@@ -56,6 +56,7 @@ var child = garage.TryGetRegisteredProperty(g => g.Cars)!.Children[0]; // Subjec
 ```
 
 - Both entries follow the assigned value, and paths built afterwards use the new index. The rules, including a subject held more than once and a value mutated in place, are in [Child Index Changes](tracking.md#child-index-changes).
+- Every property in the `Parents` of a `RegisteredSubject` the registry holds belongs to a `RegisteredSubject` the registry holds too, the one `TryGetRegisteredSubject` returns for its subject: before the registry unregisters a subject, it removes the subject's properties from the parents of its children. A reader that validates its reads with the [structure version](#structure-version) can therefore check only the instance it starts from, since every instance it reaches through `Parents` is held too. An instance the registry no longer holds can still list parents.
 - `Children` of a collection is in position order. A property declared as a dictionary is not reordered by key, so its children stay in the order they were attached, also when its value enumerates as positions. A property declared more broadly, such as `object`, that holds a dictionary with `int` keys has its children ordered by key.
 
 ### Structure version

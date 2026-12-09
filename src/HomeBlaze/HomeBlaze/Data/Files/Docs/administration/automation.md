@@ -401,9 +401,11 @@ A gust held for 20 seconds or rain for a minute retracts the blinds, at most onc
 }
 ```
 
-### Hue button
+### Button
 
-A short press ends with the button state `Release` and `PressCount` 1, while a press held long ends with `LongRelease`, which neither filter matches. Hue reports a double press as two events: the first press as a `Release` with `PressCount` 1 and then a `Release` with `PressCount` 2. So the first rule, which filters on `PressCount` 1, starts the music on every short press and still matches the first press of a double press, and the second rule skips to the next track only on a double press. Without the `PressCount` filter, the first rule would run for both events of a double press.
+A short press ends with the button state `Release` and `PressCount` 1, while a press held long ends with `LongRelease`, which neither filter matches. Every `LongRelease` also carries its press count (1 for a press held long), so a filter on `PressCount` alone, without `event/ButtonState == Release`, also matches a press held long.
+
+How a double press arrives depends on the device. A Hue button, as in this example, reports it as two events: the first press as a `Release` with `PressCount` 1 and then a `Release` with `PressCount` 2. So the first rule starts the music on every short press and still matches the first press of a double press, and the second rule skips to the next track only on a double press. A Shelly BLU or Z-Wave button reports a double press as one `Release` with `PressCount` 2, so there only the second rule runs. Without the `PressCount` filter, the first rule would run on every press, also on a double press.
 
 ```json
 {

@@ -111,11 +111,12 @@ public partial class HueButton :
     }
 
     /// <summary>
-    /// Gets the number of presses of a sequence that ends with the event, or null for an event that ends no sequence of short presses.
+    /// Gets the number of presses of the gesture that ends with the event, or null for an event that ends no gesture.
     /// </summary>
     internal static int? GetPressCount(HueButtonEventType eventType) => eventType switch
     {
         HueButtonEventType.short_release => 1,
+        HueButtonEventType.long_release => 1,
         HueButtonEventType.double_short_release => 2,
         _ => null
     };
@@ -195,7 +196,7 @@ public partial class HueButton :
             if (newButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.Repeat ||
                 ButtonState != HomeBlaze.Abstractions.Inputs.ButtonState.Repeat)
             {
-                // The count is set before the state, so that a reader of the Release state sees its count
+                // The count is set before the state, so that a reader of the Release or LongRelease state sees its count
                 PressCount = pressCount;
                 ButtonState = newButtonState;
 
