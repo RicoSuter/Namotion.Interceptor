@@ -19,20 +19,21 @@
                 <MudSelectItem T="string" Value="eventType">@eventType</MudSelectItem>
             }
         </MudSelect>
-        <MudButton Variant="Variant.Outlined" StartIcon="@(_isPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                   OnClick="TogglePause" aria-pressed="@(_isPaused ? "true" : "false")" data-testid="recent-events-pause">
-            @(_isPaused ? "Resume" : "Pause")
-        </MudButton>
-        @if (_hasNewEvents)
-        {
-            <MudChip T="string" Size="Size.Small" Color="Color.Info" Class="ma-0" data-testid="recent-events-new">New events</MudChip>
-        }
-        <MudSpacer />
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-events-counts">
-            @_entryCount.ToString("N0") kept
+        @* The badge and the fixed width keep the row from moving when the button toggles or new events arrive while paused. *@
+        <MudBadge Dot="true" Overlap="true" Color="Color.Info" Visible="_hasNewEvents" BadgeClass="recent-events-new"
+                  BadgeAriaLabel="New events" Style="flex-shrink: 0;">
+            <MudButton Variant="Variant.Outlined" StartIcon="@(_isPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                       OnClick="TogglePause" aria-pressed="@(_isPaused ? "true" : "false")" Style="min-width: 8rem;"
+                       title="@(_hasNewEvents ? "New events arrived while paused" : null)" data-testid="recent-events-pause">
+                @(_isPaused ? "Resume" : "Pause")
+            </MudButton>
+        </MudBadge>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex-shrink: 0; font-variant-numeric: tabular-nums;"
+                 title="Events kept in memory, newest first. When it is full, the oldest event makes room." data-testid="recent-events-counts">
+            @_entryCount.ToString("N0") of @_capacity.ToString("N0") events
             @if (_droppedCount > 0)
             {
-                <span class="mud-error-text">, @_droppedCount.ToString("N0") dropped</span>
+                <span class="mud-error-text" title="Events that arrived faster than they could be kept">, @_droppedCount.ToString("N0") dropped</span>
             }
         </MudText>
     </MudStack>
@@ -105,6 +106,7 @@
     // The counts as shown. A drop is not reported through ChangeVersion, so Refresh compares them on their own.
     private int _entryCount;
     private long _droppedCount;
+    private int _capacity;
 
     [Parameter, EditorRequired] public HostSystem HostSystem { get; set; } = null!;
 
@@ -170,13 +172,15 @@
         var events = HostSystem.Events;
         var entryCount = events.CurrentEntryCount;
         var droppedCount = events.CurrentDroppedCount;
-        if (entryCount == _entryCount && droppedCount == _droppedCount)
+        var capacity = events.Capacity;
+        if (entryCount == _entryCount && droppedCount == _droppedCount && capacity == _capacity)
         {
             return false;
         }
 
         _entryCount = entryCount;
         _droppedCount = droppedCount;
+        _capacity = capacity;
         return true;
     }
 

@@ -81,12 +81,12 @@ public class HostSystemPageTests
 
         // Assert
         // The page has seen the new event once it says so, and still lists none of it while paused.
-        await Assertions.Expect(page.GetByTestId("recent-events-new")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".recent-events-new")).ToBeVisibleAsync(new() { Timeout = Timeout });
         await Assertions.Expect(GetEventRows(page, automation.Name).Filter(new() { HasText = "Running" })).ToHaveCountAsync(0);
 
         await pause.ClickAsync();
         await Assertions.Expect(GetEventRows(page, automation.Name).Filter(new() { HasText = "Running" })).ToHaveCountAsync(1, new() { Timeout = Timeout });
-        await Assertions.Expect(page.GetByTestId("recent-events-new")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".recent-events-new")).ToHaveCountAsync(0);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class HostSystemPageTests
 
         // Assert
         await Assertions.Expect(page.GetByTestId("recent-events-counts"))
-            .ToContainTextAsync($"{hostSystem.Subject.Events.CurrentEntryCount:N0} kept", new() { Timeout = Timeout });
+            .ToContainTextAsync($"{hostSystem.Subject.Events.CurrentEntryCount:N0} of {hostSystem.Subject.Events.Capacity:N0} events", new() { Timeout = Timeout });
         Assert.Equal(lastUpdated, hostSystem.Subject.LastUpdated);
         Assert.NotEqual(hostSystem.Subject.Events.EntryCount, hostSystem.Subject.Events.CurrentEntryCount);
     }
