@@ -64,7 +64,6 @@ public partial class ShellyDevice : BackgroundService,
 
     private string? _stateHostAddress;
     private ShellyAuthentication? _authentication;
-    private bool _isVirtualEnergyCounterReadFailing;
 
     [Configuration]
     public partial string Name { get; set; }
@@ -216,7 +215,7 @@ public partial class ShellyDevice : BackgroundService,
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         BluetoothRelay = new ShellyBluetoothRelay(this, logger);
-        VirtualEnergyCounters = new ShellyVirtualEnergyCounters();
+        VirtualEnergyCounters = new ShellyVirtualEnergyCounters(this, _updateLock, logger);
         StatusMapper = new ShellyStatusMapper(this, _updateLock, VirtualEnergyCounters);
         ManagedScripts = new ShellyManagedScripts(this, _updateLock, logger);
 
@@ -441,7 +440,7 @@ public partial class ShellyDevice : BackgroundService,
             try
             {
                 await PollStatusAsync(client, stoppingToken);
-                await ReadVirtualEnergyCountersAsync(client, stoppingToken);
+                await VirtualEnergyCounters.ReadAsync(client, stoppingToken);
                 LastUpdated = DateTimeOffset.UtcNow;
 
                 // Polling continues after a pause for a 429.
@@ -568,75 +567,6 @@ public partial class ShellyDevice : BackgroundService,
         StatusMapper.Apply(statusJson);
 
         IsConnected = true;
-    }
-
-    /// <summary>
-    /// Reads the names and values of the virtual energy counters when the device has an energy meter and a read is required.
-    /// </summary>
-    internal async Task ReadVirtualEnergyCountersAsync(HttpClient client, CancellationToken cancellationToken)
-    {
-        ShellyEnergyMeter? energyMeter;
-        lock (_updateLock)
-        {
-            energyMeter = EnergyMeter;
-            if (energyMeter == null || !VirtualEnergyCounters.IsReadRequired)
-                return;
-        }
-
-        try
-        {
-            var numbers = new List<ShellyVirtualNumber>();
-
-            // The first page's revision is recorded: if the configuration changes while paging, the newer revision
-            // observed in the next status differs from it and triggers another read.
-            var (offset, total, configurationRevision) = await ReadVirtualNumbersPageAsync(client, 0, numbers, cancellationToken);
-            while (offset < total)
-            {
-                var requestedOffset = offset;
-                (offset, total, _) = await ReadVirtualNumbersPageAsync(client, offset, numbers, cancellationToken);
-
-                // Requiring progress stops a device that ignores the offset parameter from repeating the same page forever.
-                if (offset <= requestedOffset)
-                    break;
-            }
-
-            lock (_updateLock)
-            {
-                VirtualEnergyCounters.Apply(numbers, configurationRevision, energyMeter);
-            }
-
-            _isVirtualEnergyCounterReadFailing = false;
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Firmware without Shelly.GetComponents; reads wait for the next configuration change, so this is logged once per revision.
-            _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", HostAddress);
-            lock (_updateLock)
-            {
-                VirtualEnergyCounters.ApplyUnsupported(energyMeter);
-            }
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Only the first failure of a streak is a warning, so a persistent failure does not log one per poll.
-            _logger.Log(_isVirtualEnergyCounterReadFailing ? LogLevel.Debug : LogLevel.Warning, exception,
-                "Shelly device {HostAddress} virtual components could not be read, retrying on next poll", HostAddress);
-            _isVirtualEnergyCounterReadFailing = true;
-        }
-    }
-
-    private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
-        HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
-    {
-        // The comma is escaped because the digest authentication requires it.
-        using var response = await GetAuthentication().SendPollAsync(
-            client,
-            $"/rpc/Shelly.GetComponents?dynamic_only=true&include=%5B%22config%22%2C%22status%22%5D&offset={offset}",
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return ShellyVirtualEnergyCounters.ReadVirtualNumbers(document.RootElement, numbers);
     }
 
     /// <summary>
