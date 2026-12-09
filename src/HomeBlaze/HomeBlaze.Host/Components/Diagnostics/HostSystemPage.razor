@@ -1,0 +1,173 @@
+@attribute [SubjectComponent(SubjectComponentType.Page, typeof(HostSystem))]
+@implements ISubjectComponent
+@implements IDisposable
+@using System.Globalization
+@using HomeBlaze.Abstractions.Metadata
+@using HomeBlaze.Components.Abstractions.TimeZones
+@using HomeBlaze.Host.Components.Browser
+@using HomeBlaze.Services.Diagnostics
+@inject NavigationManager NavigationManager
+@inject IDialogService DialogService
+@inject IServiceProvider ServiceProvider
+@inject SubjectPathResolver PathResolver
+
+@if (Subject is HostSystem hostSystem)
+{
+    @* Fills the viewport below the app bar, so the header and the tabs stay in view and the tab content scrolls on its own. *@
+    <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2" data-testid="host-system-page"
+         style="height: calc(100vh - var(--mud-appbar-height)); height: calc(100dvh - var(--mud-appbar-height)); max-height: 100%;">
+        @* The right padding keeps the title clear of the page's edit mode menu, which floats over the top right corner. *@
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="pr-12 flex-shrink-0">
+            <MudIcon Icon="@Icons.Material.Filled.Computer" />
+            <MudText Typo="Typo.h5" Style="overflow-wrap: anywhere;">@hostSystem.Title</MudText>
+        </MudStack>
+        @* Panels stay alive, so the filters and the pause of a tab survive switching tabs. *@
+        <MudTabs Elevation="0" Border="true" MinimumTabWidth="0px" TabHeaderClass="mud-background" TabButtonsClass="px-2 px-sm-4"
+                 Class="flex-grow-1 overflow-hidden" TabPanelsClass="flex-grow-1 mt-5 overflow-y-auto" KeepPanelsAlive="true"
+                 ActivePanelIndex="_activeTabIndex" ActivePanelIndexChanged="OnActiveTabChanged">
+            @* MudTabPanel does not pass its attributes to the tab, so the test ids are on its content. *@
+            <MudTabPanel Text="Overview">
+                <TabContent><span data-testid="host-system-tab-overview">Overview</span></TabContent>
+                <ChildContent>
+                    <MudPaper Outlined="true" Class="subject-pane-rows-automatic">
+                        <SubjectPropertyPanel Subject="hostSystem"
+                                              SubjectRegistry="@GetSubjectRegistry(hostSystem)"
+                                              Path="@PathResolver.GetPath(hostSystem, PathStyle.Route)"
+                                              CanClose="false"
+                                              OnPropertyClick="@(args => OnPropertyClick(hostSystem, args))"
+                                              OnDelete="@((MethodMetadata deleteOperation) => OnDeleteAsync(hostSystem, deleteOperation))" />
+                    </MudPaper>
+                </ChildContent>
+            </MudTabPanel>
+            <MudTabPanel Text="Logs">
+                <TabContent><span data-testid="host-system-tab-logs">Logs</span></TabContent>
+                <ChildContent>
+                    <RecentLogsTab @ref="_logsTab" HostSystem="hostSystem" />
+                </ChildContent>
+            </MudTabPanel>
+            <MudTabPanel Text="Events">
+                <TabContent><span data-testid="host-system-tab-events">Events</span></TabContent>
+                <ChildContent>
+                    <RecentEventsTab @ref="_eventsTab" HostSystem="hostSystem" />
+                </ChildContent>
+            </MudTabPanel>
+        </MudTabs>
+    </div>
+}
+
+@code {
+    private const int LogsTabIndex = 1;
+    private const int EventsTabIndex = 2;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly PeriodicTimer _refreshTimer = new(RefreshInterval);
+    private RecentLogsTab? _logsTab;
+    private RecentEventsTab? _eventsTab;
+    private int _activeTabIndex;
+    private bool _isDisposed;
+
+    [Parameter] public IInterceptorSubject? Subject { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Only once the circuit is interactive: a prerender is disposed right after it renders.
+        if (firstRender)
+        {
+            _ = RefreshLoopAsync();
+        }
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        // Disposing the timer ends the loop.
+        while (await _refreshTimer.WaitForNextTickAsync())
+        {
+            await InvokeAsync(RefreshVisibleTab);
+        }
+    }
+
+    private static ISubjectRegistry? GetSubjectRegistry(IInterceptorSubject subject) =>
+        subject.Context.TryGetService<ISubjectRegistry>();
+
+    private void RefreshVisibleTab()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        switch (_activeTabIndex)
+        {
+            case LogsTabIndex:
+                _logsTab?.Refresh();
+                break;
+            case EventsTabIndex:
+                _eventsTab?.Refresh();
+                break;
+        }
+    }
+
+    private void OnActiveTabChanged(int index)
+    {
+        _activeTabIndex = index;
+        RefreshVisibleTab();
+    }
+
+    private void OnPropertyClick(HostSystem hostSystem, SubjectPropertyPanel.PropertyClickEventArgs args)
+    {
+        if (args.Index is null && ReferenceEquals(args.Subject, hostSystem.Logs))
+        {
+            OnActiveTabChanged(LogsTabIndex);
+        }
+        else if (args.Index is null && ReferenceEquals(args.Subject, hostSystem.Events))
+        {
+            OnActiveTabChanged(EventsTabIndex);
+        }
+        else if (PathResolver.GetPath(args.Subject, PathStyle.Route) is { } routePath)
+        {
+            NavigationManager.NavigateTo(BrowserUrls.FromRoutePath(routePath));
+        }
+    }
+
+    // As the delete of a pane in the subject browser, which then shows the browser at the root.
+    private async Task OnDeleteAsync(HostSystem hostSystem, MethodMetadata deleteOperation)
+    {
+        if (hostSystem.TryGetRegisteredSubject()?.TryGetProperty(deleteOperation.PropertyName)?.IsMethodEnabled() == false)
+        {
+            return;
+        }
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete",
+            $"Delete '{hostSystem.Title}'?",
+            yesText: "Delete",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await deleteOperation.InvokeAsync(null, ServiceProvider, CancellationToken.None);
+            NavigationManager.NavigateTo(BrowserUrls.Root);
+        }
+        catch (Exception exception)
+        {
+            await DialogService.ShowMessageBoxAsync(
+                "Delete Failed",
+                $"Failed to delete: {exception.Message}",
+                yesText: "OK");
+        }
+    }
+
+    /// <summary>The time of a recent entry with milliseconds, in the zone of the user.</summary>
+    internal static string FormatTime(ITimeZoneDisplay timeZone, DateTimeOffset timestamp) =>
+        timeZone.IsResolved ? timeZone.ToZoned(timestamp).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) : timeZone.Placeholder;
+
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _refreshTimer.Dispose();
+    }
+}

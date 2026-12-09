@@ -8,6 +8,7 @@ using HomeBlaze.History.InMemory.Blazor;
 using HomeBlaze.History.Mcp;
 using HomeBlaze.History.Sqlite.Blazor;
 using HomeBlaze.Host;
+using HomeBlaze.Host.Components.Diagnostics;
 using HomeBlaze.Samples;
 using HomeBlaze.OpcUa;
 using HomeBlaze.OpcUa.Blazor;
@@ -123,6 +124,7 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
 var typeProvider = app.Services.GetRequiredService<TypeProvider>();
 typeProvider
     .AddAssembly(typeof(HostSystem).Assembly)                  // HomeBlaze.Services
+    .AddAssembly(typeof(HostSystemPage).Assembly)              // HomeBlaze.Host
     .AddAssembly(typeof(FluentStorageContainer).Assembly)      // HomeBlaze.Storage
     .AddAssembly(typeof(MarkdownFilePageComponent).Assembly)   // HomeBlaze.Storage.Blazor
     .AddAssembly(typeof(Widget).Assembly)                      // HomeBlaze.Components
