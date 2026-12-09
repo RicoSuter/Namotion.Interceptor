@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
+using Namotion.Devices.Shelly.Bluetooth;
 
 namespace Namotion.Devices.Shelly.Tests;
 

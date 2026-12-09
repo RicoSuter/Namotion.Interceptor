@@ -18,6 +18,9 @@ using Namotion.Devices.Shelly.Model;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Devices.Shelly.Bluetooth;
+using Namotion.Devices.Shelly.Scripts;
+using Namotion.Devices.Shelly.Status;
 
 namespace Namotion.Devices.Shelly;
 

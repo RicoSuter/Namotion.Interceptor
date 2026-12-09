@@ -8,6 +8,8 @@ using HomeBlaze.Abstractions.Devices.Energy;
 using HomeBlaze.Abstractions.Inputs;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
+using Namotion.Devices.Shelly.Bluetooth;
+using Namotion.Devices.Shelly.Bluetooth.BTHome;
 using ButtonStateValue = HomeBlaze.Abstractions.Inputs.ButtonState;
 
 namespace Namotion.Devices.Shelly;
