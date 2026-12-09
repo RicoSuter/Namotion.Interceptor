@@ -137,6 +137,44 @@ public class ShellyDeviceComponentParsingTests
         Assert.Null(device.Switches[0].TotalExportedEnergy);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenSwitchStateBecomesKnown_ThenNoSwitchEventIsPublished(bool isPartialUpdate)
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "source": "init" } }"""));
+        var events = new List<SwitchEvent>();
+        using var subscription = device.Switches[0].Subscribe(events.Add);
+
+        // Act
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": false } }"""), isPartialUpdate);
+
+        // Assert
+        Assert.False(device.Switches[0].IsOn);
+        Assert.Empty(events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenSwitchIsToggled_ThenOneSwitchEventIsPublished(bool isPartialUpdate)
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": false } }"""));
+        var events = new List<SwitchEvent>();
+        using var subscription = device.Switches[0].Subscribe(events.Add);
+
+        // Act
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": true } }"""), isPartialUpdate);
+
+        // Assert
+        var switchEvent = Assert.Single(events);
+        Assert.True(switchEvent.IsOn);
+    }
+
     [Fact]
     public void WhenPartialSwitchUpdateHasReturnedEnergy_ThenOnlyExportedCounterChanges()
     {

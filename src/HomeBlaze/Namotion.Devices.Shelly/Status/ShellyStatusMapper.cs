@@ -217,7 +217,7 @@ internal sealed class ShellyStatusMapper
                 _device.Switches[i].Temperature = status.Temperature?.TemperatureCelsius;
                 _device.Switches[i].LastUpdated = DateTimeOffset.UtcNow;
 
-                if (previousIsOn != status.IsOutputOn && status.IsOutputOn != null)
+                if (previousIsOn != null && status.IsOutputOn != null && previousIsOn != status.IsOutputOn)
                     _device.Switches[i].PublishSwitchEvent();
             }
         }
@@ -239,7 +239,7 @@ internal sealed class ShellyStatusMapper
                 if (status.Temperature != null) sw.Temperature = status.Temperature.TemperatureCelsius;
                 sw.LastUpdated = DateTimeOffset.UtcNow;
 
-                if (previousIsOn != sw.IsOn && sw.IsOn != null)
+                if (previousIsOn != null && previousIsOn != sw.IsOn)
                     sw.PublishSwitchEvent();
             }
         }
