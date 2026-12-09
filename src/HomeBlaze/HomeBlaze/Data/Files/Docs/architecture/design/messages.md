@@ -1,16 +1,16 @@
 ---
 title: Events and Commands (Messages)
 navTitle: Messages
-status: Planned
+status: Partial
 ---
 
 # Events and Commands (Messages)
 
-## Overview [Planned]
+## Overview [Partial]
 
-HomeBlaze includes a pub/sub messaging system for domain events and commands. This is separate from property change tracking — property changes flow through the interceptor pipeline, while events represent discrete occurrences that subjects want to announce to other parts of the system.
+HomeBlaze includes a pub/sub messaging system for domain events and commands. This is separate from property change tracking. Property changes flow through the interceptor pipeline, while events represent discrete occurrences that subjects want to announce to other parts of the system.
 
-The messaging abstractions are defined (`HomeBlaze.Abstractions.Messaging`) but not yet implemented — no message bus implementation exists, and no subjects currently publish or subscribe to events.
+The event bus (`IEventBus`) is implemented: it relays the events of every subject in the object graph as one stream, and the [recent event log](../../administration/monitoring.md#recent-events) of the Host system is its first consumer. Commands, cross-instance events and event persistence are still planned.
 
 ## Architecture
 
@@ -20,11 +20,11 @@ Events can be consumed at two levels:
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│  System-wide: IMessageBus (IObservable<IMessage>)    │
-│  Merges all subject event streams into one           │
-│  Subscribe to all events, filter by type             │
+│  System-wide: IEventBus (IObservable<SubjectEvent>)  │
+│  Relays all subject event streams as one stream      │
+│  Each item carries the source subject and the event  │
 └──────────────────────┬───────────────────────────────┘
-                       │ merges
+                       │ relays
          ┌─────────────┼──────────────┐
          │             │              │
     ┌────▼──────┐  ┌───▼───────┐ ┌────▼──────┐
@@ -34,9 +34,9 @@ Events can be consumed at two levels:
     └───────────┘  └───────────┘ └───────────┘
 ```
 
-**Direct subscription** — subscribe to a specific subject's event stream. A subject declares which events it produces by implementing `IObservable<TEvent>` (standard Rx). This serves as both the static type declaration (discoverable via registry) and the subscription endpoint. Only the subject controls when events are pushed — external code can subscribe but not publish.
+**Direct subscription**: subscribe to a specific subject's event stream. A subject declares which events it produces by implementing `IObservable<TEvent>` (standard Rx). This serves as both the static type declaration (discoverable via registry) and the subscription endpoint. Only the subject controls when events are pushed, external code can subscribe but not publish.
 
-**Message bus** — `IMessageBus` aggregates all subject event streams into a single system-wide `IObservable<IMessage>`. Subscribers can filter by event type using standard Rx operators. Useful for system-wide monitoring, logging, AI agents watching for patterns across subjects, or the alarms system.
+**Event bus**: `IEventBus` relays the event streams of all subjects as a single system-wide `IObservable<SubjectEvent>`. Subscribers can filter by event type or source using standard Rx operators. Useful for system-wide monitoring, logging, AI agents watching for patterns across subjects, or the alarms system.
 
 ### Message Types [Implemented]
 
@@ -47,9 +47,9 @@ All messages implement `IMessage` (marker interface). Two categories:
 | Event | `IEvent` | Something that happened (past tense). Includes `Timestamp` | A switch turned on, a device disconnected, a threshold was crossed |
 | Command | `ICommand` | Request to do something (imperative) | Send a notification, trigger a calibration |
 
-### Subject as Event Source
+### Subject as Event Source [Implemented]
 
-A subject declares which events it produces by implementing `IObservable<TEvent>`. Internally it uses a private `Subject<T>` (Rx) to push events — external code can only subscribe, not publish.
+A subject declares which events it produces by implementing `IObservable<TEvent>`. Internally it uses a private `Subject<T>` (Rx) to push events. External code can only subscribe, not publish.
 
 ```csharp
 [InterceptorSubject]
@@ -57,7 +57,7 @@ public partial class HueBridge : IObservable<SwitchEvent>
 {
     private readonly Subject<SwitchEvent> _switchEvents = new();
 
-    // IObservable<SwitchEvent> — external code can subscribe
+    // IObservable<SwitchEvent> - external code can subscribe
     public IDisposable Subscribe(IObserver<SwitchEvent> observer)
         => _switchEvents.Subscribe(observer);
 
@@ -76,25 +76,28 @@ public partial class HueBridge : IObservable<SwitchEvent>
 ```
 
 **Why `IObservable<TEvent>`:**
-- **Static declaration** — the registry discovers `IObservable<SwitchEvent>` on the subject's interfaces
-- **No external publishing** — `IObservable<T>` only exposes `Subscribe`
-- **Standard pattern** — System.Reactive is already a dependency
-- **Composable** — subscribers get full Rx operators (filtering, throttling, buffering, combining)
+- **Static declaration**: the registry discovers `IObservable<SwitchEvent>` on the subject's interfaces
+- **No external publishing**: `IObservable<T>` only exposes `Subscribe`
+- **Standard pattern**: System.Reactive is already a dependency
+- **Composable**: subscribers get full Rx operators (filtering, throttling, buffering, combining)
 
-### Message Bus
+**Rule for event sources:** the bus calls `Subscribe` of the subject while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. The shipped sources (Rx `Subject<T>`) meet this.
 
-`IMessageBus` aggregates all subject event streams into a single system-wide observable:
+### Event Bus [Implemented]
+
+`IEventBus` relays all subject event streams as a single system-wide observable of `SubjectEvent`, an event together with the subject that published it:
 
 ```csharp
-public interface IMessageBus : IObservable<IMessage>
+public interface IEventBus : IObservable<SubjectEvent>
 {
-    void Publish(IMessage message);
 }
+
+public readonly record struct SubjectEvent(IInterceptorSubject Source, IEvent Event);
 ```
 
-The bus discovers all subjects implementing `IObservable<T>` (where T : IMessage) via the registry and merges their streams. The `Publish` method exists for infrastructure use (e.g., cross-instance event relay) — subjects use their own internal `Subject<T>`.
+The bus (`EventBus` in `HomeBlaze.Services`) is added to the context as a lifecycle handler. When a subject enters the object graph, it subscribes to every `IObservable<T>` of the subject where `T` implements `IEvent`, and when the subject leaves the graph it disposes these subscriptions. Subjects that are added later are immediately visible on the bus, and no subscription outlives its subject. The bus is read-only: events enter it only through the subjects.
 
-The bus implementation must subscribe to `LifecycleInterceptor.SubjectAttached` and `SubjectDetaching` events to dynamically subscribe/unsubscribe as subjects join or leave the graph. This prevents memory leaks from stale subscriptions and ensures new subjects are immediately visible on the bus.
+Observers are called on the thread that publishes the event, in the order the source publishes its events, and events of different sources can arrive concurrently. An observer must return quickly and must not change the graph or block, because it can be called while the graph is changing. An observer that throws is logged and skipped: the publisher does not see the exception and the other observers still receive the event. An error or completion of a source is not passed on.
 
 ### Subscription Examples
 
@@ -103,17 +106,18 @@ The bus implementation must subscribe to `LifecycleInterceptor.SubjectAttached` 
 var hueBridge = ...; // IObservable<SwitchEvent>
 hueBridge.Subscribe(e => HandleSwitchEvent(e));
 
-// Message bus: subscribe to all events system-wide
-messageBus.Subscribe(e => LogEvent(e));
+// Event bus: subscribe to all events system-wide
+eventBus.Subscribe(item => LogEvent(item.Source, item.Event));
 
-// Message bus: filter by event type
-messageBus.OfType<SwitchEvent>().Subscribe(e => HandleAnySwitchEvent(e));
+// Event bus: filter by event type
+eventBus
+    .Where(item => item.Event is SwitchEvent)
+    .Subscribe(item => HandleAnySwitchEvent(item.Source, (SwitchEvent)item.Event));
 
-// Message bus: filter by multiple criteria
-messageBus
-    .OfType<DeviceEvent>()
-    .Where(e => e.DeviceId.StartsWith("floor2/"))
-    .Subscribe(e => HandleFloor2Event(e));
+// Event bus: filter by multiple criteria
+eventBus
+    .Where(item => item.Event is DeviceEvent deviceEvent && deviceEvent.DeviceId.StartsWith("floor2/"))
+    .Subscribe(item => HandleFloor2Event(item.Source, (DeviceEvent)item.Event));
 ```
 
 ### Concrete Events [Implemented]
@@ -136,18 +140,9 @@ public record SwitchEvent : DeviceEvent
 
 Plugin authors define their own event records for domain-specific occurrences.
 
-### Typed Publishers [Implemented]
+### Why the Bus Carries Events Only
 
-`IMessagePublisher<TMessage>` provides an alternative injection-based publishing pattern for subjects that prefer not to implement `IObservable<T>` directly:
-
-```csharp
-public interface IMessagePublisher<in TMessage> where TMessage : IMessage
-{
-    void Publish(TMessage message);
-}
-```
-
-The DI container provides a typed publisher that routes to the message bus. Both patterns (`IObservable<T>` + internal `Subject<T>`, or injected `IMessagePublisher<T>`) result in events flowing through the bus.
+`IMessage` stays the shared base of events and commands, but the bus is typed by `SubjectEvent` rather than `IMessage`. A bus of `IMessage` would carry no source subject, which consumers such as the recent event log need, and it would promise commands that it never delivers. Commands are requests with one handler and an answer, as `[Operation]` methods are today, which a broadcast observable cannot model. Command routing is a later design.
 
 ## How Events Relate to Other Systems
 
@@ -162,7 +157,7 @@ The DI container provides a typed publisher that routes to the message bus. Both
 
 ## Cross-Instance Events [Planned]
 
-The in-process message bus only covers events within a single instance. For the central UNS to have full visibility of events across all satellites, events need a cross-instance transport.
+The in-process event bus only covers events within a single instance. For the central UNS to have full visibility of events across all satellites, events need a cross-instance transport.
 
 ### Why Not WebSocket (SubjectUpdate Protocol)
 
@@ -176,7 +171,7 @@ A shared message broker (e.g., MQTT, which is already a supported connector) ser
 ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
 │ Satellite A │  │ Satellite B │  │ Central UNS │
 │             │  │             │  │             │
-│ IMessageBus │  │ IMessageBus │  │ IMessageBus │
+│ IEventBus   │  │ IEventBus   │  │ IEventBus   │
 └─────┬───────┘  └──────┬──────┘  └──────┬──────┘
       │ publish         │ publish        │ subscribe
       └─────────────────┼────────────────┘
@@ -188,7 +183,7 @@ A shared message broker (e.g., MQTT, which is already a supported connector) ser
 ```
 
 - Satellites publish events from their local subjects to the broker
-- Central subscribes and feeds incoming events into its local `IMessageBus`
+- Central subscribes and feeds incoming events into its local `IEventBus`
 - The broker handles fan-out, buffering, and delivery guarantees (QoS)
 - Only the original subject (on the satellite) publishes — replicated subjects on central do not re-publish, preventing duplicates
 
@@ -248,10 +243,10 @@ Dedicated MCP tools in `HomeBlaze.Mcp`:
 |----------|--------|-----------|
 | Event model | Immutable records implementing `IEvent` | Timestamped, pattern-matchable, extensible by plugins |
 | Subject event declaration | `IObservable<TEvent>` on the subject | Static discovery via registry, no external publishing, standard Rx pattern, composable |
-| System-wide subscription | `IMessageBus` merging all subject streams | Single entry point for cross-cutting concerns (logging, AI, audit, alarms) |
+| System-wide subscription | `IEventBus` relaying all subject streams as `SubjectEvent` | Single entry point for cross-cutting concerns (logging, AI, audit, alarms) |
+| Bus content | Events only, each with its source subject | Commands have one handler and an answer, which a broadcast stream cannot model |
 | Separation from property changes | Events are a distinct mechanism | Property changes are continuous state; events are discrete occurrences |
 
 ## Open Questions
 
 - Cross-instance event propagation strategy
-- Should the bus auto-discover `IObservable<T>` subjects via registry, or require explicit registration?
