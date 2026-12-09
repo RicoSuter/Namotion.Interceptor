@@ -1,5 +1,8 @@
+using System.Buffers;
 using System.Net;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -13,6 +16,10 @@ namespace Namotion.Devices.Shelly;
 /// </summary>
 internal sealed class ShellyWebSocketClient
 {
+    // Firmware 2.x does not unescape \u escapes in the nonce, and its base64 nonces often contain '+', which the default
+    // encoder escapes as \u002B: the device would reject the login. The frame is never embedded in HTML.
+    private static readonly JsonWriterOptions FrameWriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private readonly ShellyDevice _device;
     private readonly ILogger _logger;
     private readonly TimeSpan _reconnectDelay;
@@ -86,13 +93,13 @@ internal sealed class ShellyWebSocketClient
         await ReceiveLoopAsync(webSocket, authentication, isProbe, buffer, cancellationToken);
     }
 
-    private static async Task SendStatusRequestAsync(
+    private async Task SendStatusRequestAsync(
         ClientWebSocket webSocket, ShellyAuthentication authentication, ShellyChallenge? challenge, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
             ["id"] = challenge is null ? 1 : 2,
-            ["src"] = $"HomeBlaze:{authentication.HostAddress}",
+            ["src"] = _device.ClientName,
             ["method"] = "Shelly.GetStatus",
             ["params"] = new JsonObject()
         };
@@ -100,8 +107,13 @@ internal sealed class ShellyWebSocketClient
         if (challenge is not null)
             request["auth"] = authentication.CreateWebSocketFrame(challenge);
 
-        await webSocket.SendAsync(
-            JsonSerializer.SerializeToUtf8Bytes(request), WebSocketMessageType.Text, true, cancellationToken);
+        var frame = new ArrayBufferWriter<byte>(512);
+        using (var writer = new Utf8JsonWriter(frame, FrameWriterOptions))
+        {
+            request.WriteTo(writer);
+        }
+
+        await webSocket.SendAsync(frame.WrittenMemory, WebSocketMessageType.Text, true, cancellationToken);
     }
 
     private async Task ReceiveLoopAsync(
@@ -169,18 +181,23 @@ internal sealed class ShellyWebSocketClient
     /// Applies a notification or the result of a request.
     /// </summary>
     /// <returns>The error code and message of a response, both empty when it succeeded, or <c>null</c> for any other message.</returns>
-    private (int? ErrorCode, string ErrorMessage)? HandleMessage(ReadOnlyMemory<byte> utf8Json)
+    internal (int? ErrorCode, string ErrorMessage)? HandleMessage(ReadOnlyMemory<byte> utf8Json)
     {
         try
         {
             using var document = JsonDocument.Parse(utf8Json);
             var root = document.RootElement;
+            var hasMethod = root.TryGetProperty("method", out var method) && method.ValueKind == JsonValueKind.String;
 
-            if (root.TryGetProperty("method", out var method) &&
-                method.GetString() == "NotifyStatus")
+            if (hasMethod && method.ValueEquals("NotifyStatus"u8))
             {
                 if (root.TryGetProperty("params", out var paramsElement))
                     _device.ParseStatusComponents(paramsElement, isPartialUpdate: true);
+            }
+            else if (hasMethod && method.ValueEquals("NotifyEvent"u8))
+            {
+                if (root.TryGetProperty("params", out var paramsElement))
+                    HandleEvents(paramsElement);
             }
             else if (root.TryGetProperty("result", out var resultElement))
             {
@@ -204,5 +221,37 @@ internal sealed class ShellyWebSocketClient
         }
 
         return null;
+    }
+
+    private void HandleEvents(JsonElement parameters)
+    {
+        if (parameters.ValueKind != JsonValueKind.Object || !parameters.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var entry in events.EnumerateArray())
+        {
+            // Any script counts: the event name is HomeBlaze's own, and the id of the managed relay is unknown until the
+            // first synchronization after a connect.
+            if (entry.ValueKind == JsonValueKind.Object &&
+                entry.TryGetProperty("event", out var eventName) && eventName.ValueKind == JsonValueKind.String &&
+                eventName.ValueEquals(ShellyDevice.BluetoothEventName) &&
+                entry.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String &&
+                IsScriptComponent(component) &&
+                entry.TryGetProperty("data", out var data))
+            {
+                _device.ReceiveBluetoothEvent(data);
+            }
+        }
+    }
+
+    private static bool IsScriptComponent(JsonElement component)
+    {
+        // The raw value includes the opening quote. Compared without allocating a string; only an escaped character, which a
+        // device does not send, needs the unescaped value.
+        var rawValue = JsonMarshal.GetRawUtf8Value(component);
+        if (rawValue.StartsWith("\"script:"u8))
+            return true;
+
+        return rawValue.Contains((byte)'\\') && component.GetString()!.StartsWith("script:", StringComparison.Ordinal);
     }
 }

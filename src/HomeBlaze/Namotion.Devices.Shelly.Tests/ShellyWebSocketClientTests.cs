@@ -15,11 +15,13 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     private readonly ShellyDevice _device;
     private readonly ShellyWebSocketClient _client;
     private Task _runTask = Task.CompletedTask;
+    private ShellyDevice? _otherDevice;
+    private Task _otherRunTask = Task.CompletedTask;
 
     public ShellyWebSocketClientTests()
     {
         _device = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
-        _client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
+        _client = CreateClient(_device);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -28,6 +30,8 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     {
         await _cancellation.CancelAsync();
         await _runTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await _otherRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        _otherDevice?.Dispose();
         _device.Dispose();
         _httpClientFactory.Dispose();
         await _server.DisposeAsync();
@@ -40,7 +44,19 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         _runTask = _client.RunAsync(_cancellation.Token);
     }
 
+    /// <summary>Connects a second subject of the same device, as another instance of the application would.</summary>
+    private ShellyDevice StartOtherSubject()
+    {
+        _otherDevice = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
+        _otherRunTask = CreateClient(_otherDevice).RunAsync(_cancellation.Token);
+        return _otherDevice;
+    }
+
+    private ShellyWebSocketClient CreateClient(ShellyDevice device) => new(device, _logger, reconnectDelay: TimeSpan.FromMilliseconds(20));
+
     private int CountExecuted() => _server.Executed.Count(entry => entry == "Shelly.GetStatus");
+
+    private string?[] GetClientNames() => [.. _server.WebSocketFrames.Select(frame => frame.GetProperty("src").GetString()).Distinct()];
 
     [Theory]
     [InlineData(null)]
@@ -133,6 +149,60 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         Assert.Equal(2, _server.WebSocketFrames.Count);
         Assert.False(_server.WebSocketFrames[0].TryGetProperty("auth", out _));
         Assert.Equal(0, _server.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenTwoSubjectsConnectToTheSameDevice_ThenBothReceiveNotifications()
+    {
+        // Arrange
+        Start(null);
+        var otherDevice = StartOtherSubject();
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches.Length == 1 && otherDevice.Switches.Length == 1);
+
+        // Act
+        await _server.PushAsync("""{ "method": "NotifyStatus", "params": { "switch:0": { "id": 0, "output": true } } }""");
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.Switches[0].IsOn == true && otherDevice.Switches[0].IsOn == true);
+        Assert.Equal(2, GetClientNames().Length);
+    }
+
+    [Fact]
+    public async Task WhenTheSameSubjectConnectsAgain_ThenItKeepsItsClientName()
+    {
+        // Arrange: with a password, the frames that answer a challenge carry the name too.
+        _server.Password = Password;
+        _device.Password = Password;
+        using var firstCancellation = new CancellationTokenSource();
+        var firstRunTask = _client.RunAsync(firstCancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
+        await firstCancellation.CancelAsync();
+        await firstRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+
+        // Act
+        _runTask = CreateClient(_device).RunAsync(_cancellation.Token);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
+
+        // Assert
+        Assert.Matches("^HomeBlaze-[0-9a-f]{8}$", Assert.Single(GetClientNames()));
+    }
+
+    [Fact]
+    public async Task WhenTheNonceContainsPlusAndSlash_ThenTheWebSocketConnects()
+    {
+        // Arrange
+        _server.Password = Password;
+        _server.IsNonceWithBase64Symbols = true;
+
+        // Act
+        Start(Password);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsWebSocketConnected);
+
+        // Assert
+        Assert.Null(_device.WebSocketStatusMessage);
+        Assert.Equal(1, CountExecuted());
+        Assert.Equal(0, _server.FailedAuthentications);
+        Assert.Contains("+/+/", _server.WebSocketFrames[1].GetProperty("auth").GetProperty("nonce").GetString());
     }
 
     [Fact]

@@ -31,16 +31,20 @@ public static class PathProviderExtensions
 
     /// <summary>
     /// Gets whether the property is effectively included (see <see cref="IsPropertyEffectivelyIncluded"/>) and, when it
-    /// is, its segment.
+    /// is, its segment as paths spell it.
     /// </summary>
+    /// <param name="pathProvider">The path provider.</param>
+    /// <param name="property">The property to check.</param>
+    /// <param name="segment">The segment of the property; null when it is not effectively included.</param>
+    /// <returns>True when the property is effectively included; otherwise, false.</returns>
+    public static bool TryGetEffectivelyIncludedSegment(
+        this PathProviderBase pathProvider, RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
+        => TryGetEffectivelyIncludedSegment(new BaseSegments(pathProvider), property, out segment);
+
+    /// <inheritdoc cref="TryGetEffectivelyIncludedSegment(PathProviderBase, RegisteredSubjectProperty, out string?)"/>
     internal static bool TryGetEffectivelyIncludedSegment(
         this IPathProvider pathProvider, RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
         => TryGetEffectivelyIncludedSegment(new InterfaceSegments(pathProvider), property, out segment);
-
-    /// <inheritdoc cref="TryGetEffectivelyIncludedSegment(IPathProvider, RegisteredSubjectProperty, out string?)"/>
-    internal static bool TryGetEffectivelyIncludedSegment(
-        this PathProviderBase pathProvider, RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
-        => TryGetEffectivelyIncludedSegment(new BaseSegments(pathProvider), property, out segment);
 
     // Generic over a struct so the path walk, which holds a PathProviderBase, calls the segment method virtually
     // rather than through the interface.

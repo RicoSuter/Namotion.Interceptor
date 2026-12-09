@@ -144,6 +144,41 @@ public class StateAttributeInitializerTests
         Assert.NotNull(metadata);
         Assert.Equal(int.MaxValue, metadata.Position);
     }
+
+    [Fact]
+    public void WhenIsHistorizedIsNotSet_ThenMetadataIsHistorized()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new StateTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(StateTestSubject.SimpleState))!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.True(metadata.IsHistorized);
+    }
+
+    [Theory]
+    [InlineData(nameof(MergeTestSubject.SignalStrength), false)]
+    [InlineData(nameof(MergeTestSubject.Humidity), false)]
+    [InlineData(nameof(MergeTestSubject.Noise), true)]
+    public void WhenInterfaceSetsIsHistorizedFalse_ThenMergedValueFollowsTheClassOnlyWhenItSetsIt(string propertyName, bool expected)
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new MergeTestSubject(context);
+
+        // Act
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.Equal(expected, metadata.IsHistorized);
+    }
 }
 
 [InterceptorSubject]
@@ -166,6 +201,15 @@ public interface IMergeTestPowerSensor
 
     [State(Unit = StateUnit.WattHour, IsCumulative = true)]
     decimal? TotalConsumedEnergy { get; }
+
+    [State(IsHistorized = false)]
+    double? SignalStrength { get; }
+
+    [State(IsHistorized = false)]
+    double? Noise { get; }
+
+    [State(IsHistorized = false)]
+    double? Humidity { get; }
 }
 
 [InterceptorSubject]
@@ -176,4 +220,13 @@ public partial class MergeTestSubject : IMergeTestPowerSensor
 
     // No [State] on class — should inherit from interface
     public partial decimal? TotalConsumedEnergy { get; set; }
+
+    // No [State] on class: IsHistorized = false comes from the interface
+    public partial double? SignalStrength { get; set; }
+
+    [State(IsHistorized = true)]  // Overrides the interface
+    public partial double? Noise { get; set; }
+
+    [State(Position = 3)]  // Does not set IsHistorized, so the interface value is kept
+    public partial double? Humidity { get; set; }
 }
