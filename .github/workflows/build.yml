@@ -34,6 +34,7 @@ jobs:
       websocket: ${{ github.event_name != 'pull_request' || steps.filter.outputs.websocket == 'true' }}
       mqtt: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mqtt == 'true' }}
       modbus: ${{ github.event_name != 'pull_request' || steps.filter.outputs.modbus == 'true' }}
+      matter: ${{ github.event_name != 'pull_request' || steps.filter.outputs.matter == 'true' }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -95,6 +96,13 @@ jobs:
               - *shared
               - 'src/Namotion.Interceptor.Modbus*/**'
               - 'src/HomeBlaze/Namotion.Devices.Luxtronik*/**'
+            matter:
+              - *shared
+              - *build-files
+              - 'src/HomeBlaze/Directory.Build.props'
+              - 'src/HomeBlaze/Namotion.Matter*/**'
+              - 'src/HomeBlaze/Namotion.Devices.Matter*/**'
+              - 'src/HomeBlaze/HomeBlaze.Abstractions/**'
 
   test:
     timeout-minutes: 20
@@ -468,6 +476,60 @@ jobs:
           path: '**/TestResults/**/coverage.cobertura.xml'
           if-no-files-found: warn
 
+  # Linux only, the platform the Matter integration is tested on; matterjs-server does not support Windows.
+  test-matter-integration:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.matter == 'true'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # The test fixtures install matterjs-server and the virtual light with npm ci from this lock file.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/HomeBlaze/Namotion.Matter.Tests/Integration/node/package-lock.json
+
+      - name: Build
+        run: |
+          dotnet build src/HomeBlaze/Namotion.Matter.Tests --configuration Release
+          dotnet build src/HomeBlaze/Namotion.Devices.Matter.Tests --configuration Release
+
+      - name: Run Matter integration tests
+        run: |
+          dotnet test src/HomeBlaze/Namotion.Matter.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Run Matter device integration tests
+        run: |
+          dotnet test src/HomeBlaze/Namotion.Devices.Matter.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Upload Matter integration test coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-coverage-matter-integration
+          path: '**/TestResults/**/coverage.cobertura.xml'
+          if-no-files-found: warn
+
   container-build:
     timeout-minutes: 20
     needs: [ changes ]
@@ -544,7 +606,7 @@ jobs:
   ci:
     timeout-minutes: 5
     if: always()
-    needs: [ changes, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration, container-build ]
+    needs: [ changes, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration, test-matter-integration, container-build ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a needed job failed or was canceled
@@ -562,7 +624,7 @@ jobs:
     concurrency:
       group: container-publish-${{ github.ref }}
       cancel-in-progress: false
-    needs: [ container-build, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration ]
+    needs: [ container-build, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration, test-matter-integration ]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -754,7 +816,7 @@ jobs:
     timeout-minutes: 15
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
-    needs: [ validate, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration ]
+    needs: [ validate, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration, test-matter-integration ]
     permissions:
       contents: read
       id-token: write # Required for NuGet trusted publishing (OIDC token exchange)
