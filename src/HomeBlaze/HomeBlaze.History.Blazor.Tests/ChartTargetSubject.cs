@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 
@@ -14,6 +15,12 @@ public enum ChartTargetMode
 [InterceptorSubject]
 public partial class ChartTargetSubject
 {
+    [State(IsHistorized = false)]
+    public partial GeoCoordinate? ParkedLocation { get; set; }
+
+    [State]
+    public partial GeoCoordinate? Location { get; set; }
+
     [State(Title = "Water temperature", Unit = StateUnit.DegreeCelsius)]
     public partial double Temperature { get; set; }
 

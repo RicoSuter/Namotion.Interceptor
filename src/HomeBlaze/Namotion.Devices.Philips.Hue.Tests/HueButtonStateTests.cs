@@ -201,7 +201,7 @@ public class HueButtonStateTests
     [InlineData(ButtonEvent.initial_press, null)]
     [InlineData(ButtonEvent.repeat, null)]
     [InlineData(ButtonEvent.short_release, 1)]
-    [InlineData(ButtonEvent.long_release, null)]
+    [InlineData(ButtonEvent.long_release, 1)]
     [InlineData(ButtonEvent.double_short_release, 2)]
     public void WhenEventType_ThenGetPressCountReturnsExpected(ButtonEvent eventType, int? expectedPressCount)
     {
@@ -231,6 +231,36 @@ public class HueButtonStateTests
         // Assert
         var releaseEvent = Assert.Single(events, e => e.ButtonState == ButtonState.Release);
         Assert.Equal(expectedPressCount, releaseEvent.PressCount);
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Null(button.PressCount);
+    }
+
+    [Fact]
+    public void WhenAPressHeldLongIsReleased_ThenTheLongReleaseCarriesPressCountOne()
+    {
+        // Arrange
+        var button = CreateButton();
+        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        int? pressCountDuringLongRelease = null;
+        using var subscription = button.Subscribe(buttonEvent =>
+        {
+            events.Add(buttonEvent);
+            if (buttonEvent.ButtonState == ButtonState.LongRelease)
+            {
+                pressCountDuringLongRelease = button.PressCount;
+            }
+        });
+
+        var pressTimestamp = DateTimeOffset.UtcNow;
+        Report(button, ButtonEvent.initial_press, pressTimestamp);
+
+        // Act
+        Report(button, ButtonEvent.long_release, pressTimestamp.AddSeconds(2));
+
+        // Assert
+        var longRelease = Assert.Single(events, e => e.ButtonState == ButtonState.LongRelease);
+        Assert.Equal(1, longRelease.PressCount);
+        Assert.Equal(1, pressCountDuringLongRelease);
         Assert.Equal(ButtonState.None, button.ButtonState);
         Assert.Null(button.PressCount);
     }

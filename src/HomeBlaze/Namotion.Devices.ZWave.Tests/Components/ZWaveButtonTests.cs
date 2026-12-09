@@ -117,6 +117,33 @@ public class ZWaveButtonTests
     }
 
     [Fact]
+    public void WhenAHoldEndsByReleaseOrTimeout_ThenTheLongReleaseCarriesPressCountOne()
+    {
+        // Arrange
+        var (button, events) = CreateButton();
+        var pressCountsDuringLongRelease = new List<int?>();
+        button.Subscribe(buttonEvent =>
+        {
+            if (buttonEvent.ButtonState == ButtonState.LongRelease)
+            {
+                pressCountsDuringLongRelease.Add(button.PressCount);
+            }
+        });
+
+        // Act
+        button.Apply(Notification(CentralSceneKeyAttributes.KeyHeldDown), _time.GetUtcNow());
+        button.Apply(Notification(CentralSceneKeyAttributes.KeyReleased), _time.GetUtcNow());
+        button.Apply(Notification(CentralSceneKeyAttributes.KeyHeldDown), _time.GetUtcNow());
+        _time.Advance(ZWaveButton.HeldTimeout);
+
+        // Assert
+        Assert.Equal(new int?[] { 1, 1 }, pressCountsDuringLongRelease);
+        Assert.All(events.Where(item => item.ButtonState == ButtonState.LongRelease), item => Assert.Equal(1, item.PressCount));
+        Assert.Equal(ButtonState.None, button.ButtonState);
+        Assert.Null(button.PressCount);
+    }
+
+    [Fact]
     public void WhenTheButtonIsDisposed_ThenAPendingTimerEmitsNothingAndTheStreamCompletes()
     {
         // Arrange

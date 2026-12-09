@@ -502,10 +502,9 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 ? null
                 : _pathProvider.TryGetPropertyFromPath(rootRegistered, path);
 
-            // Null rather than a guess when the type is not one history records: reporting an
-            // unrecordable property as "number" invites the caller to chart something that will never
-            // have samples.
-            if (resolved is { } match && HistoryColumns.IsRecordable(match.Property.Type))
+            // Null rather than a guess when history does not record the property: reporting it as
+            // "number" invites the caller to chart something that will never have samples.
+            if (resolved is { } match && match.Property.HasHistory())
             {
                 valueType = HistoryToolParsing.ValueType(match.Property.Type);
             }

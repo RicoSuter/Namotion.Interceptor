@@ -69,6 +69,19 @@ public class StateAttribute : Attribute
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether history records the property when its type can be recorded. Defaults to true.
+    /// </summary>
+    public bool IsHistorized
+    {
+        get;
+        set
+        {
+            field = value;
+            IsHistorizedSet = true;
+        }
+    } = true;
+
+    /// <summary>
     /// Gets or sets the display position of the property.
     /// </summary>
     public int Position
@@ -91,6 +104,8 @@ public class StateAttribute : Attribute
     public bool IsDiscreteSet { get; private set; }
     
     public bool IsEstimatedSet { get; private set; }
+
+    public bool IsHistorizedSet { get; private set; }
 
     public bool IsPositionSet { get; private set; }
 
