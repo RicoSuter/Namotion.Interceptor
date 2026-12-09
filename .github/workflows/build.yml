@@ -101,6 +101,8 @@ jobs:
               - *build-files
               - 'src/HomeBlaze/Directory.Build.props'
               - 'src/HomeBlaze/Namotion.Matter*/**'
+              - 'src/HomeBlaze/Namotion.Devices.Matter*/**'
+              - 'src/HomeBlaze/HomeBlaze.Abstractions/**'
 
   test:
     timeout-minutes: 20
@@ -488,7 +490,7 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      # The test fixture installs matterjs-server and the virtual light with npm ci from this lock file.
+      # The test fixtures install matterjs-server and the virtual light with npm ci from this lock file.
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -497,11 +499,23 @@ jobs:
           cache-dependency-path: src/HomeBlaze/Namotion.Matter.Tests/Integration/node/package-lock.json
 
       - name: Build
-        run: dotnet build src/HomeBlaze/Namotion.Matter.Tests --configuration Release
+        run: |
+          dotnet build src/HomeBlaze/Namotion.Matter.Tests --configuration Release
+          dotnet build src/HomeBlaze/Namotion.Devices.Matter.Tests --configuration Release
 
       - name: Run Matter integration tests
         run: |
           dotnet test src/HomeBlaze/Namotion.Matter.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Run Matter device integration tests
+        run: |
+          dotnet test src/HomeBlaze/Namotion.Devices.Matter.Tests `
             --configuration Release `
             --no-build `
             --filter "Category=Integration" `
