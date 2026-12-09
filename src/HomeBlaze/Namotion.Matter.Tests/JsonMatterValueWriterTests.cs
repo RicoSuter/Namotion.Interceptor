@@ -1,23 +1,9 @@
-using System.Buffers;
-using System.Text;
-using System.Text.Json;
-using Namotion.Matter.Server;
+using static Namotion.Matter.Tests.MatterJson;
 
 namespace Namotion.Matter.Tests;
 
 public class JsonMatterValueWriterTests
 {
-    private static string Write(IMatterPayload payload)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var jsonWriter = new Utf8JsonWriter(buffer))
-        {
-            JsonMatterValueWriter.WriteValue(jsonWriter, payload);
-        }
-
-        return Encoding.UTF8.GetString(buffer.WrittenSpan);
-    }
-
     [Fact]
     public void WhenWritingStruct_ThenFieldsAreKeyedByName()
     {

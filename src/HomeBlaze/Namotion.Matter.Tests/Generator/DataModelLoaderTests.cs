@@ -1,0 +1,399 @@
+using Namotion.Matter.Generator;
+using Namotion.Matter.Generator.Model;
+
+namespace Namotion.Matter.Tests.Generator;
+
+public class DataModelLoaderTests
+{
+    internal const string TestCluster = """
+        {"id": 4660, "name": "Test", "revision": 2,
+         "features": [{"bit": 0, "code": "LT", "name": "Lighting", "conformance": "optional"}],
+         "attributes": [
+           {"id": 0, "name": "Mode", "type": "ModeEnum", "nullable": true, "writable": true, "conformance": "mandatory"},
+           {"id": 1, "name": "Targets", "type": "list", "entry": "TargetStruct", "conformance": "mandatory"},
+           {"id": 2, "name": "Hidden", "type": "uint8", "conformance": "disallowed"},
+           {"id": 3, "name": "Reserved", "conformance": "deprecated"}],
+         "commands": [
+           {"id": 0, "name": "MoveTo", "direction": "request", "timed": true, "conformance": "mandatory", "fields": [
+             {"id": 0, "name": "Level", "type": "uint8", "conformance": "mandatory"},
+             {"id": 1, "name": "Options", "type": "OptionsBitmap", "conformance": "optional"},
+             {"id": 2, "name": "Steps", "type": "list", "entry": "uint8", "conformance": "mandatory"},
+             {"id": 3, "name": "Targets", "type": "list", "entry": "TargetStruct", "conformance": "optional"}]},
+           {"id": 1, "name": "Query", "direction": "request", "response": "QueryResponse", "conformance": "mandatory", "fields": []},
+           {"id": 2, "name": "QueryResponse", "direction": "response", "conformance": "mandatory", "fields": [
+             {"id": 0, "name": "Count", "type": "uint16", "conformance": "mandatory"}]}],
+         "events": [
+           {"id": 0, "name": "Changed", "priority": "critical", "conformance": "mandatory", "fields": [
+             {"id": 0, "name": "Time", "type": "epoch-s", "conformance": "mandatory"},
+             {"id": 1, "name": "Mode", "type": "ModeEnum", "conformance": "mandatory"}]}],
+         "datatypes": [
+           {"name": "ModeEnum", "kind": "enum", "base": "enum8", "items": [
+             {"value": 0, "name": "Auto", "conformance": "mandatory"},
+             {"value": 1, "name": "Manual", "conformance": "mandatory"}]},
+           {"name": "OptionsBitmap", "kind": "bitmap", "base": "map8", "bits": [
+             {"from": 0, "to": 0, "name": "Fast", "conformance": "mandatory"},
+             {"from": 1, "to": 2, "name": "Speed", "conformance": "mandatory"}]},
+           {"name": "TargetStruct", "kind": "struct", "fabricScoped": true, "fields": [
+             {"id": 0, "name": "NodeID", "propertyName": "nodeId", "type": "node-id", "conformance": "mandatory"},
+             {"id": 1, "name": "Label", "type": "string", "nullable": true, "conformance": "optional"},
+             {"id": 254, "name": "FabricIndex", "type": "fabric-idx", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string ModeBaseCluster = """
+        {"name": "ModeBase", "revision": 2,
+         "features": [{"bit": 0, "code": "DEPONOFF", "name": "OnOff", "conformance": "optional"}],
+         "attributes": [
+           {"id": 0, "name": "SupportedModes", "type": "list", "entry": "ModeOptionStruct", "conformance": "mandatory"},
+           {"id": 1, "name": "CurrentMode", "type": "uint8", "conformance": "mandatory"},
+           {"id": 3, "name": "OnMode", "type": "uint8", "nullable": true, "conformance": "mandatory", "conditional": true}],
+         "commands": [
+           {"id": 0, "name": "ChangeToMode", "direction": "request", "conformance": "mandatory", "fields": [
+             {"id": 0, "name": "NewMode", "type": "uint8", "conformance": "mandatory"}]}],
+         "datatypes": [
+           {"name": "ModeOptionStruct", "kind": "struct", "fields": [
+             {"id": 0, "name": "Label", "type": "string", "conformance": "mandatory"},
+             {"id": 1, "name": "Mode", "type": "uint8", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string DishwasherModeCluster = """
+        {"id": 89, "name": "DishwasherMode", "revision": 3, "base": "ModeBase",
+         "features": [{"bit": 0, "code": "DEPONOFF", "name": "OnOff", "conformance": "disallowed"}],
+         "attributes": [
+           {"id": 0, "name": "SupportedModes", "type": "list", "entry": "ModeOptionStruct", "conformance": "mandatory"},
+           {"id": 3, "name": "OnMode", "type": "uint8", "nullable": true, "conformance": "disallowed"}],
+         "datatypes": [
+           {"name": "ModeOptionStruct", "kind": "struct", "fields": [
+             {"id": 0, "name": "Label", "type": "string", "conformance": "mandatory"},
+             {"id": 1, "name": "Mode", "type": "uint8", "conformance": "mandatory"}]},
+           {"name": "ModeTag", "kind": "enum", "base": "enum16", "items": [
+             {"value": 16384, "name": "Normal", "conformance": "mandatory"},
+             {"value": 16385, "name": "Heavy", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string OperationalStateCluster = """
+        {"id": 96, "name": "OperationalState", "revision": 3,
+         "attributes": [{"id": 4, "name": "State", "type": "StateStruct", "conformance": "mandatory"}],
+         "events": [
+           {"id": 0, "name": "StateChanged", "priority": "info", "conformance": "mandatory", "fields": [
+             {"id": 0, "name": "State", "type": "StateStruct", "conformance": "mandatory"}]}],
+         "datatypes": [
+           {"name": "StateEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "Stopped", "conformance": "mandatory"}]},
+           {"name": "StateStruct", "kind": "struct", "fields": [
+             {"id": 0, "name": "StateID", "propertyName": "stateId", "type": "StateEnum", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string RvcOperationalStateCluster = """
+        {"id": 97, "name": "RvcOperationalState", "revision": 3, "base": "OperationalState",
+         "datatypes": [
+           {"name": "StateEnum", "kind": "enum", "base": "enum8", "items": [
+             {"value": 0, "name": "Stopped", "conformance": "mandatory"},
+             {"value": 64, "name": "Docked", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string ConcentrationMeasurementCluster = """
+        {"name": "ConcentrationMeasurement", "revision": 3,
+         "attributes": [{"id": 8, "name": "MeasurementUnit", "type": "MeasurementUnitEnum", "conformance": "mandatory"}],
+         "datatypes": [
+           {"name": "MeasurementUnitEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "Ppm", "conformance": "mandatory"}]}]}
+        """;
+
+    private const string CarbonMonoxideCluster = """{"id": 1036, "name": "CarbonMonoxideConcentrationMeasurement", "revision": 3, "base": "ConcentrationMeasurement"}""";
+
+    private const string CarbonDioxideCluster = """{"id": 1037, "name": "CarbonDioxideConcentrationMeasurement", "revision": 3, "base": "ConcentrationMeasurement"}""";
+
+    [Fact]
+    public void WhenLoadingCluster_ThenAttributesAndTypesAreResolved()
+    {
+        // Act
+        var cluster = LoadSingle(TestCluster);
+
+        // Assert
+        Assert.Equal("Test", cluster.Name);
+        Assert.Equal(0x1234u, cluster.Id);
+        Assert.Equal(2, cluster.Revision);
+        var feature = Assert.Single(cluster.Features);
+        Assert.Equal(("Lighting", "LT", 0), (feature.Name, feature.Code, feature.Bit));
+
+        Assert.Equal(["Mode", "Targets"], cluster.Attributes.Select(attribute => attribute.Name));
+        var mode = cluster.Attributes[0];
+        Assert.True(mode.IsNullable);
+        Assert.True(mode.IsWritable);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Enum, "ModeEnum", "Test"), mode.Type);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Struct, "TargetStruct", "Test"), cluster.Attributes[1].Type.EntryType);
+
+        var modeEnum = Assert.IsType<EnumDefinition>(cluster.DataTypes.Single(dataType => dataType.Name == "ModeEnum"));
+        Assert.Equal([(0ul, "Auto"), (1ul, "Manual")], modeEnum.Items.Select(item => (item.Value, item.Name)));
+        var bitmap = Assert.IsType<BitmapDefinition>(cluster.DataTypes.Single(dataType => dataType.Name == "OptionsBitmap"));
+        Assert.Equal([(0, 0), (1, 2)], bitmap.Bitfields.Select(bitfield => (bitfield.FromBit, bitfield.ToBit)));
+    }
+
+    [Fact]
+    public void WhenStructIsFabricScoped_ThenFabricIndexFieldIsOptional()
+    {
+        // Act
+        var cluster = LoadSingle(TestCluster);
+
+        // Assert
+        var target = Assert.IsType<StructDefinition>(cluster.DataTypes.Single(dataType => dataType.Name == "TargetStruct"));
+        Assert.Equal(["NodeId", "Label", "FabricIndex"], target.Fields.Select(field => field.Name));
+        Assert.Equal(["nodeId", "label", "fabricIndex"], target.Fields.Select(field => field.WireName));
+        Assert.Equal([false, true, true], target.Fields.Select(field => field.IsOptional));
+        Assert.Equal([false, true, false], target.Fields.Select(field => field.IsNullable));
+        Assert.Equal(254u, target.Fields[2].Id);
+    }
+
+    [Fact]
+    public void WhenLoadingCommandsAndEvents_ThenPayloadRecordsAreCreated()
+    {
+        // Act
+        var cluster = LoadSingle(TestCluster);
+
+        // Assert
+        var moveTo = cluster.Commands[0];
+        Assert.Equal(("MoveTo", "moveTo", true, true), (moveTo.Name, moveTo.WireName, moveTo.IsRequest, moveTo.IsTimed));
+        Assert.Null(moveTo.ResponseName);
+        Assert.Equal("MoveToRequest", moveTo.Payload?.Name);
+
+        var query = cluster.Commands[1];
+        Assert.Null(query.Payload);
+        Assert.Equal("QueryResponse", query.ResponseName);
+        Assert.Equal("QueryResponse", cluster.Commands[2].Payload?.Name);
+
+        var changed = Assert.Single(cluster.Events);
+        Assert.Equal(("Changed", "critical", "ChangedEvent"), (changed.Name, changed.Priority, changed.Payload?.Name));
+        Assert.Equal(PrimitiveType.EpochSeconds, changed.Fields[0].Type.Primitive);
+
+        var records = cluster.DataTypes.OfType<StructDefinition>().Where(structType => structType.Kind != StructKind.Struct);
+        Assert.Equal([("MoveToRequest", StructKind.Request), ("QueryResponse", StructKind.Response), ("ChangedEvent", StructKind.Event)],
+            records.Select(record => (record.Name, record.Kind)));
+    }
+
+    [Fact]
+    public void WhenRequestAndResponseShareAnId_ThenBothAreGenerated()
+    {
+        // Arrange
+        const string cluster = """
+            {"id": 4, "name": "Groups", "revision": 4, "commands": [
+              {"id": 0, "name": "AddGroup", "direction": "request", "response": "AddGroupResponse", "conformance": "mandatory", "fields": [
+                {"id": 0, "name": "GroupId", "type": "group-id", "conformance": "mandatory"},
+                {"id": 1, "name": "GroupName", "type": "string", "conformance": "mandatory"}]},
+              {"id": 0, "name": "AddGroupResponse", "direction": "response", "conformance": "mandatory", "fields": [
+                {"id": 0, "name": "Status", "type": "status", "conformance": "mandatory"},
+                {"id": 1, "name": "GroupId", "type": "group-id", "conformance": "mandatory"}]}]}
+            """;
+
+        // Act
+        var groups = LoadSingle(cluster);
+
+        // Assert
+        Assert.Equal([("AddGroup", 0u, true, "AddGroupRequest"), ("AddGroupResponse", 0u, false, "AddGroupResponse")],
+            groups.Commands.Select(command => (command.Name, command.Id, command.IsRequest, command.Payload?.Name)));
+        Assert.Equal("AddGroupResponse", groups.Commands[0].ResponseName);
+        Assert.Equal([("AddGroupRequest", StructKind.Request), ("AddGroupResponse", StructKind.Response)],
+            groups.DataTypes.OfType<StructDefinition>().Select(record => (record.Name, record.Kind)));
+    }
+
+    [Fact]
+    public void WhenElementIsDisallowedOrDeprecatedWithoutType_ThenItIsNotGenerated()
+    {
+        // Act
+        var cluster = LoadSingle(TestCluster);
+
+        // Assert
+        Assert.DoesNotContain(cluster.Attributes, attribute => attribute.Name is "Hidden" or "Reserved");
+    }
+
+    [Fact]
+    public void WhenClusterDerivesFromBase_ThenUnchangedTypesAndRecordsOfTheBaseAreReused()
+    {
+        // Act
+        var model = Load([ModeBaseCluster, DishwasherModeCluster]);
+
+        // Assert
+        var dishwasher = model.Clusters.Single(cluster => cluster.Name == "DishwasherMode");
+        Assert.Equal("ModeBase", dishwasher.BaseName);
+        Assert.Empty(dishwasher.Features);
+        Assert.Equal(["SupportedModes", "CurrentMode"], dishwasher.Attributes.Select(attribute => attribute.Name));
+        Assert.Equal("ModeBase", dishwasher.Attributes[0].Type.EntryType?.Owner);
+        Assert.Equal(TypeReference.ForDeclared(TypeKind.Struct, "ChangeToModeRequest", "ModeBase"), Assert.Single(dishwasher.Commands).Payload);
+        Assert.Equal(["ModeTag"], dishwasher.DataTypes.Select(dataType => dataType.Name));
+
+        var modeBase = model.Clusters.Single(cluster => cluster.Name == "ModeBase");
+        Assert.Null(modeBase.Id);
+        Assert.Equal(["ModeOptionStruct", "ChangeToModeRequest"], modeBase.DataTypes.Select(dataType => dataType.Name));
+    }
+
+    [Fact]
+    public void WhenDerivedClusterRedeclaresEnum_ThenStructsAndRecordsUsingItAreRedeclared()
+    {
+        // Act
+        var model = Load([OperationalStateCluster, RvcOperationalStateCluster]);
+
+        // Assert
+        var rvc = model.Clusters.Single(cluster => cluster.Name == "RvcOperationalState");
+        Assert.Equal(["StateEnum", "StateStruct", "StateChangedEvent"], rvc.DataTypes.Select(dataType => dataType.Name));
+        Assert.Equal("RvcOperationalState", rvc.Attributes.Single().Type.Owner);
+        Assert.Equal("RvcOperationalState", rvc.Events.Single().Payload?.Owner);
+        var state = Assert.IsType<StructDefinition>(rvc.DataTypes[1]);
+        Assert.Equal("RvcOperationalState", state.Fields.Single().Type.Owner);
+    }
+
+    [Fact]
+    public void WhenClustersDeriveFromBaseWithoutId_ThenEachIdGetsAClassAndTheTypesAreShared()
+    {
+        // Act
+        var model = Load([ConcentrationMeasurementCluster, CarbonMonoxideCluster, CarbonDioxideCluster]);
+
+        // Assert
+        Assert.Equal(["CarbonDioxideConcentrationMeasurement", "CarbonMonoxideConcentrationMeasurement", "ConcentrationMeasurement"], model.Clusters.Select(cluster => cluster.Name));
+        var carbonMonoxide = model.Clusters[1];
+        Assert.Equal(0x040Cu, carbonMonoxide.Id);
+        Assert.Empty(carbonMonoxide.DataTypes);
+        Assert.Equal("ConcentrationMeasurement", carbonMonoxide.Attributes.Single().Type.Owner);
+        Assert.Equal(["MeasurementUnitEnum"], model.Clusters[2].DataTypes.Select(dataType => dataType.Name));
+    }
+
+    [Fact]
+    public void WhenClusterRestatesGlobalType_ThenGlobalTypeIsUsed()
+    {
+        // Arrange
+        const string globals = """
+            {"name": "MeasurementTypeEnum", "kind": "enum", "base": "enum16", "items": [
+               {"value": 0, "name": "Unspecified", "conformance": "mandatory"},
+               {"value": 1, "name": "Voltage", "conformance": "mandatory"},
+               {"value": 2, "name": "Current", "conformance": "mandatory"}]},
+            {"name": "UnusedEnum", "kind": "enum", "base": "enum8", "items": [{"value": 0, "name": "None", "conformance": "mandatory"}]}
+            """;
+        const string globalAttributes = """
+            {"id": 65532, "name": "FeatureMap", "type": "map32", "conformance": "mandatory"},
+            {"id": 65533, "name": "ClusterRevision", "type": "uint16", "conformance": "mandatory"}
+            """;
+        const string cluster = """
+            {"id": 144, "name": "Power", "revision": 1,
+             "attributes": [{"id": 0, "name": "Type", "type": "MeasurementTypeEnum", "conformance": "mandatory"}],
+             "datatypes": [
+               {"name": "MeasurementTypeEnum", "kind": "enum", "base": "enum16", "items": [
+                 {"value": 0, "name": "Unspecified", "conformance": "mandatory"},
+                 {"value": 1, "name": "Voltage", "conformance": "mandatory"}]}]}
+            """;
+
+        // Act
+        var model = DataModelLoader.Load(
+            DataModelSource.Parse($$"""{"globalAttributes": [{{globalAttributes}}], "globalTypes": [{{globals}}], "clusters": [{{cluster}}]}"""),
+            new GeneratorOverrides());
+
+        // Assert
+        var power = Assert.Single(model.Clusters);
+        Assert.Empty(power.DataTypes);
+        Assert.Equal("Globals", power.Attributes.Single().Type.Owner);
+        Assert.Equal(["MeasurementTypeEnum"], model.Globals.DataTypes.Select(dataType => dataType.Name));
+        Assert.Equal(["FeatureMap", "ClusterRevision"], model.Globals.Attributes.Select(attribute => attribute.Name));
+    }
+
+    [Fact]
+    public void WhenCommandTakesAnotherCommandsFields_ThenThatRecordIsReused()
+    {
+        // Arrange
+        const string cluster = """
+            {"id": 8, "name": "LevelControl", "revision": 6, "commands": [
+              {"id": 0, "name": "MoveToLevel", "direction": "request", "conformance": "mandatory", "fields": [
+                {"id": 0, "name": "Level", "type": "uint8", "conformance": "mandatory"}]},
+              {"id": 4, "name": "MoveToLevelWithOnOff", "direction": "request", "conformance": "mandatory", "payloadOf": "MoveToLevel"}]}
+            """;
+
+        // Act
+        var levelControl = Assert.Single(Load([cluster]).Clusters);
+
+        // Assert
+        Assert.Equal(levelControl.Commands[0].Payload, levelControl.Commands[1].Payload);
+        Assert.Equal(["level"], levelControl.Commands[1].Fields.Select(field => field.WireName));
+        Assert.Equal(["MoveToLevelRequest"], levelControl.DataTypes.Select(dataType => dataType.Name));
+    }
+
+    [Fact]
+    public void WhenIdentifierIsOverridden_ThenOverrideReplacesTheNamingRule()
+    {
+        // Arrange
+        var overrides = new GeneratorOverrides { Identifiers = new Dictionary<string, string> { ["Test.ModeEnum.Auto"] = "Automatic" } };
+
+        // Act
+        var cluster = Assert.Single(Load([TestCluster], overrides).Clusters);
+
+        // Assert
+        Assert.Equal("Automatic", cluster.DataTypes.OfType<EnumDefinition>().Single().Items[0].Name);
+    }
+
+    [Fact]
+    public void WhenClusterIsExcluded_ThenItIsNotGenerated()
+    {
+        // Act
+        var model = Load([TestCluster, ConcentrationMeasurementCluster, CarbonMonoxideCluster], new GeneratorOverrides { ExcludedClusters = ["Test"] });
+
+        // Assert
+        Assert.DoesNotContain(model.Clusters, cluster => cluster.Name == "Test");
+    }
+
+    [Fact]
+    public void WhenExcludedClusterDoesNotExist_ThenLoadingThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([TestCluster], new GeneratorOverrides { ExcludedClusters = ["Missing"] }));
+        Assert.Contains("'Missing'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTypeDoesNotExist_ThenLoadingThrowsWithThePath()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"name\": \"Mode\", \"type\": \"ModeEnum\", \"nullable\"", "\"name\": \"Mode\", \"type\": \"MissingEnum\", \"nullable\"", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.Mode: the type 'MissingEnum' does not exist", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenElementWithoutTypeIsNotDeprecated_ThenLoadingThrowsWithThePath()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"name\": \"Reserved\", \"conformance\": \"deprecated\"", "\"name\": \"Reserved\", \"conformance\": \"optional\"", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("Test.Reserved has no type", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTwoNamesConvertToTheSameIdentifier_ThenLoadingThrows()
+    {
+        // Arrange
+        var cluster = TestCluster.Replace("\"name\": \"Manual\"", "\"name\": \"Automatic\", \"propertyName\": \"auto\"", StringComparison.Ordinal);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Load([cluster]));
+        Assert.Contains("'Auto' occurs more than once in Test.ModeEnum", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenLoadingBuiltInModel_ThenIncludedClustersAndDeviceTypesAreGenerated()
+    {
+        // Act
+        var model = DataModelLoader.LoadBuiltIn();
+
+        // Assert
+        Assert.Equal("1.6.1", model.Version);
+        Assert.Contains(model.Clusters, cluster => cluster is { Name: "OnOff", Id: 0x0006 });
+        Assert.DoesNotContain(model.Clusters, cluster => cluster.Name == "CameraAvStreamManagement");
+        Assert.Contains(model.DeviceTypes, deviceType => deviceType is { Name: "OnOffLight", Id: 0x0100 });
+        var groups = model.Clusters.Single(cluster => cluster.Name == "Groups");
+        Assert.Equal([(0u, "AddGroup"), (0u, "AddGroupResponse"), (1u, "ViewGroup"), (1u, "ViewGroupResponse")],
+            groups.Commands.Where(command => command.Id <= 1).Select(command => (command.Id, command.Name)));
+    }
+
+    internal static DataModelSource Source(IEnumerable<string> clusters) => DataModelSource.Parse($$"""{"specification": "test", "clusters": [{{string.Join(',', clusters)}}]}""");
+
+    private static ClusterDefinition LoadSingle(string cluster) => Assert.Single(Load([cluster]).Clusters);
+
+    private static DataModelDefinition Load(IEnumerable<string> clusters, GeneratorOverrides? overrides = null)
+        => DataModelLoader.Load(Source(clusters), overrides ?? new GeneratorOverrides());
+}

@@ -1,0 +1,9 @@
+Matter model export
+
+matterjs-model.json is an extract of the standard Matter model of the npm package @matter/model 0.18.1,
+part of matter.js (https://github.com/matter-js/matter.js), Copyright 2022-2026 Matter.js Authors,
+licensed under the Apache License, Version 2.0. LICENSE is the package's copy of the license.
+
+The file is modified: src/HomeBlaze/Namotion.Matter.Tests/Integration/node/export-model.mjs reduces the model to
+the names, IDs, types, qualities, access and conformance Namotion.Matter.Generator needs and writes them
+as JSON. It contains no descriptions.
