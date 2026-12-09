@@ -73,6 +73,18 @@ public partial class HostEvents : IConfigurable, ITitleProvider, IIconProvider
     public long ChangeVersion => _store.ChangeVersion;
 
     /// <summary>
+    /// The entries kept right now. Unlike <see cref="EntryCount"/>, which the polling loop of the host system refreshes,
+    /// it is read from the store on each call.
+    /// </summary>
+    public int CurrentEntryCount => _store.Count;
+
+    /// <summary>
+    /// The events dropped since the process started, right now. Unlike <see cref="DroppedCount"/>, which the polling
+    /// loop of the host system refreshes, it is read from the store on each call.
+    /// </summary>
+    public long CurrentDroppedCount => _store.DroppedCount;
+
+    /// <summary>
     /// Returns the kept events, newest first, that match all given filters.
     /// </summary>
     /// <param name="subjectPath">Start of the subject path, ignoring case, or null for any; an event without a path never matches.</param>

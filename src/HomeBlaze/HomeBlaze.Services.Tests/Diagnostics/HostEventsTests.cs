@@ -360,6 +360,37 @@ public class HostEventsTests
         Assert.True(events.ChangeVersion > changeVersion);
     }
 
+    [Fact]
+    public void WhenEntryIsKept_ThenCurrentEntryCountIncreasesBeforeEntryCountIsRefreshed()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var events = new HostEvents(store);
+
+        // Act
+        store.Add(CreateEntry());
+
+        // Assert
+        Assert.Equal(1, events.CurrentEntryCount);
+        Assert.Equal(0, events.EntryCount);
+    }
+
+    [Fact]
+    public void WhenEventIsDropped_ThenCurrentDroppedCountIncreasesBeforeDroppedCountIsRefreshed()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var events = new HostEvents(store);
+        var droppedCount = store.DroppedCount;
+
+        // Act
+        store.CountDropped();
+
+        // Assert
+        Assert.Equal(droppedCount + 1, events.CurrentDroppedCount);
+        Assert.Equal(droppedCount, events.DroppedCount);
+    }
+
     private static RecentEventEntry CreateEntry() =>
         new(Moment, "/Hall/Button", nameof(ConverterSource), nameof(ConverterEvent), JsonDocument.Parse("{}").RootElement.Clone());
 

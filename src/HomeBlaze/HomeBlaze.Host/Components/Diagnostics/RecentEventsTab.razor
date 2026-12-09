@@ -100,8 +100,7 @@
     private bool _isPaused;
     private bool _hasNewEvents;
 
-    // The counts as shown. They change on the polling loop of the Host system, which a drop does not report through
-    // ChangeVersion, so Refresh compares them on their own.
+    // The counts as shown. A drop is not reported through ChangeVersion, so Refresh compares them on their own.
     private int _entryCount;
     private long _droppedCount;
 
@@ -167,8 +166,8 @@
     private bool UpdateCounts()
     {
         var events = HostSystem.Events;
-        var entryCount = events.EntryCount;
-        var droppedCount = events.DroppedCount;
+        var entryCount = events.CurrentEntryCount;
+        var droppedCount = events.CurrentDroppedCount;
         if (entryCount == _entryCount && droppedCount == _droppedCount)
         {
             return false;

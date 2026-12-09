@@ -325,6 +325,8 @@ namespace HomeBlaze.Services.Diagnostics
         [System.ComponentModel.DataAnnotations.Range(0, 10000)]
         public int Capacity { get; set; }
         public long ChangeVersion { get; }
+        public long CurrentDroppedCount { get; }
+        public int CurrentEntryCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=403)]
         public long DroppedCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]

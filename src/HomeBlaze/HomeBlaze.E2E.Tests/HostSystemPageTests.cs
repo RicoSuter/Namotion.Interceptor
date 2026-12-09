@@ -90,36 +90,38 @@ public class HostSystemPageTests
     }
 
     [Fact]
-    public async Task WhenTheHostSystemPollsAfterTheLastEvent_ThenTheEventsTabShowsTheNewKeptCount()
+    public async Task WhenAnEventIsKeptBetweenPolls_ThenTheEventsTabShowsTheNewKeptCount()
     {
         // Arrange
-        await using var hostSystem = await AddHostSystemAsync();
+        // The Host system polls at start and once more when its first rate window passed, then not for an hour, so its
+        // count properties stay as they were before the event.
+        await using var hostSystem = await AddHostSystemAsync(created => created.PollingInterval = TimeSpan.FromHours(1));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => hostSystem.Subject.Process.CpuUsage is not null,
+            message: "The Host system did not poll after its first rate window");
         await using var automation = await AddStateChangingAutomationAsync();
         var page = await _fixture.OpenSubjectPageAsync(hostSystem.Name);
         await OpenEventsTabAsync(page);
+        var lastUpdated = hostSystem.Subject.LastUpdated;
+
+        // Act
         automation.Subject.Name = "Go";
         await Assertions.Expect(GetEventRows(page, automation.Name).Filter(new() { HasText = "Running" })).ToHaveCountAsync(1, new() { Timeout = Timeout });
 
-        // Act
-        // Applying the configuration polls at once, which refreshes the counts without a new event.
-        var lastUpdated = hostSystem.Subject.LastUpdated;
-        await hostSystem.Subject.ApplyConfigurationAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => hostSystem.Subject.LastUpdated != lastUpdated,
-            message: "The Host system did not poll");
-
         // Assert
         await Assertions.Expect(page.GetByTestId("recent-events-counts"))
-            .ToContainTextAsync($"{hostSystem.Subject.Events.EntryCount:N0} kept", new() { Timeout = Timeout });
+            .ToContainTextAsync($"{hostSystem.Subject.Events.CurrentEntryCount:N0} kept", new() { Timeout = Timeout });
+        Assert.Equal(lastUpdated, hostSystem.Subject.LastUpdated);
+        Assert.NotEqual(hostSystem.Subject.Events.EntryCount, hostSystem.Subject.Events.CurrentEntryCount);
     }
 
     /// <summary>
     /// Stores a Host system and waits until it runs, so that it keeps the events published from then on. Disposing it
     /// waits until it stopped, so that the Host system of the next test can keep the events.
     /// </summary>
-    private async Task<RunningHostSystem> AddHostSystemAsync()
+    private async Task<RunningHostSystem> AddHostSystemAsync(Action<HostSystem>? configure = null)
     {
-        var stored = await _fixture.AddStoredSubjectAsync<HostSystem>(_ => { });
+        var stored = await _fixture.AddStoredSubjectAsync<HostSystem>(configure ?? (_ => { }));
         await AsyncTestHelpers.WaitUntilAsync(
             () => stored.Subject.Status != ServiceStatus.Stopped,
             message: "The Host system did not start");
