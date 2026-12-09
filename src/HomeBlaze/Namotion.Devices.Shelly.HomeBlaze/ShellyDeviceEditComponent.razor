@@ -57,6 +57,16 @@
                      Max="600"
                      Class="mt-4" />
 
+    <MudCheckBox @bind-Value="_isPhaseNettedEnergyScriptEnabled"
+                 @bind-Value:after="OnFieldChanged"
+                 Label="Manage the phase netted energy script on this device (Pro 3EM)"
+                 Dense="true"
+                 Class="mt-4" />
+    <MudText Typo="Typo.caption" Class="d-block">
+        HomeBlaze creates, updates and runs the script 'HomeBlaze: Phase netted energy' on the device.
+        Turning this off deletes the script; the counters it published stay on the device and stop changing.
+    </MudText>
+
     @if (!IsCreating)
     {
         <MudDivider Class="my-4" />
@@ -93,6 +103,14 @@
         {
             <MudText>WiFi Signal: @DeviceSubject.SignalStrength dBm</MudText>
         }
+        @if (DeviceSubject?.PhaseNettedEnergyScript is { } script)
+        {
+            <MudText>Phase netted energy script: @script.State</MudText>
+            @if (!string.IsNullOrEmpty(script.StatusMessage))
+            {
+                <MudAlert Severity="@(script.State switch { ShellyScriptState.Failed => Severity.Error, ShellyScriptState.Unsupported or ShellyScriptState.Stopped => Severity.Warning, _ => Severity.Info })" Class="mt-2">@script.StatusMessage</MudAlert>
+            }
+        }
     }
 </MudForm>
 
@@ -114,11 +132,13 @@
     private bool _removePassword;
     private int _pollingIntervalSeconds = 15;
     private int _retryIntervalSeconds = 30;
+    private bool _isPhaseNettedEnergyScriptEnabled;
 
     private string _originalName = string.Empty;
     private string? _originalHostAddress;
     private int _originalPollingIntervalSeconds = 15;
     private int _originalRetryIntervalSeconds = 30;
+    private bool _originalIsPhaseNettedEnergyScriptEnabled;
 
     // Keeps the browser from autofilling another stored password.
     private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
@@ -144,7 +164,8 @@
                            !string.IsNullOrEmpty(_password) ||
                            IsPasswordRemoved ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
-                           _retryIntervalSeconds != _originalRetryIntervalSeconds;
+                           _retryIntervalSeconds != _originalRetryIntervalSeconds ||
+                           _isPhaseNettedEnergyScriptEnabled != _originalIsPhaseNettedEnergyScriptEnabled;
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -157,11 +178,13 @@
             _hostAddress = DeviceSubject.HostAddress;
             _pollingIntervalSeconds = (int)DeviceSubject.PollingInterval.TotalSeconds;
             _retryIntervalSeconds = (int)DeviceSubject.RetryInterval.TotalSeconds;
+            _isPhaseNettedEnergyScriptEnabled = DeviceSubject.IsPhaseNettedEnergyScriptEnabled;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
+            _originalIsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
 
             // A device picked on the Discover page fills in the form; the originals stay, so the values count as unsaved.
             if (IsCreating && DiscoveryResult is ShellyDiscoveredDevice discovered)
@@ -208,11 +231,13 @@
 
             DeviceSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             DeviceSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+            DeviceSubject.IsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
 
             _originalName = _name;
             _originalHostAddress = _hostAddress;
             _originalPollingIntervalSeconds = _pollingIntervalSeconds;
             _originalRetryIntervalSeconds = _retryIntervalSeconds;
+            _originalIsPhaseNettedEnergyScriptEnabled = _isPhaseNettedEnergyScriptEnabled;
 
             IsDirtyChanged?.Invoke(false);
         }

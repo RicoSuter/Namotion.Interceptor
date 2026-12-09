@@ -118,6 +118,11 @@ namespace Namotion.Devices.Shelly
         public string? IpAddress { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [System.ComponentModel.Description("HomeBlaze creates, updates and runs the script \'HomeBlaze: Phase netted energy\' o" +
+            "n this device. Turning this off deletes the script; the counters it published st" +
+            "ay on the device and stop changing.")]
+        public bool IsPhaseNettedEnergyScriptEnabled { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public bool IsWebSocketConnected { get; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -137,6 +142,8 @@ namespace Namotion.Devices.Shelly
         public string Name { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? Password { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public Namotion.Devices.Shelly.ShellyScript? PhaseNettedEnergyScript { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.TimeSpan PollingInterval { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -298,6 +305,37 @@ namespace Namotion.Devices.Shelly
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class ShellyScript : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public ShellyScript(string title) { }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public int? ScriptId { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public Namotion.Devices.Shelly.ShellyScriptState State { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StatusMessage { get; }
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum ShellyScriptState
+    {
+        Pending = 0,
+        Running = 1,
+        Stopped = 2,
+        Failed = 3,
+        Unsupported = 4,
     }
     public static class ShellyServiceCollectionExtensions
     {
