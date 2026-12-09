@@ -202,7 +202,7 @@ internal static class RecentEventConverter
         ReferenceHandler = ReferenceHandler.IgnoreCycles,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         TypeInfoResolver = typeInfoResolver,
-        Converters = { new NestedSubjectConverter() }
+        Converters = { new NestedSubjectConverter(), new JsonStringEnumConverter() }
     };
 
     /// <summary>

@@ -36,6 +36,16 @@ public class RecentEventConverterTests
     }
 
     [Fact]
+    public void WhenMemberIsEnum_ThenItIsWrittenAsName()
+    {
+        // Act
+        var entry = Convert(new EnumEvent(Moment, ConverterButtonState.Release), null);
+
+        // Assert
+        Assert.Equal("Release", entry.Payload.GetProperty("state").GetString());
+    }
+
+    [Fact]
     public void WhenMemberIsDeclaredAsInterfaceAndHoldsSubject_ThenItIsWrittenAsPath()
     {
         // Arrange
@@ -275,6 +285,14 @@ public partial class ConverterSource : IConverterDevice
 }
 
 public record ConverterEvent(DateTimeOffset Timestamp, string Name, int PressCount) : IEvent;
+
+public enum ConverterButtonState
+{
+    Press,
+    Release
+}
+
+public record EnumEvent(DateTimeOffset Timestamp, ConverterButtonState State) : IEvent;
 
 public record DeviceEvent(DateTimeOffset Timestamp, IConverterDevice? Device) : IEvent;
 

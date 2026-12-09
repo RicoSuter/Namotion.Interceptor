@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using Namotion.Devices.Shelly.Scripts;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Shelly;
