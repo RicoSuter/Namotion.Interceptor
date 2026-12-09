@@ -6,8 +6,8 @@ namespace Namotion.Devices.Shelly.Status;
 
 /// <summary>
 /// Reads the virtual number components published by the phase netted energy script (<c>Shelly.GetComponents</c>, paged)
-/// and applies them to the energy meter; a failed read is logged, never thrown except on cancellation.
-/// Its state is not thread-safe: the status mapper and the device reset call it under the update lock, and <see cref="ReadAsync"/> takes the lock itself.
+/// and applies them to the energy meter.
+/// Not thread-safe: callers hold the device's update lock, except for <see cref="ReadAsync"/>, which takes it itself.
 /// </summary>
 internal sealed class ShellyVirtualEnergyCounters
 {
@@ -42,6 +42,7 @@ internal sealed class ShellyVirtualEnergyCounters
 
     /// <summary>
     /// Reads the names and values of the virtual energy counters when the device has an energy meter and a read is required.
+    /// A failed read is logged and never thrown, except on cancellation.
     /// </summary>
     public async Task ReadAsync(HttpClient client, CancellationToken cancellationToken)
     {

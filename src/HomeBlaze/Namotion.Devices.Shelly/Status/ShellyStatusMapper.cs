@@ -140,8 +140,8 @@ internal sealed class ShellyStatusMapper
     }
 
     /// <summary>
-    /// Clears the components, the energy meter, the uptime and the network values, so the next status starts like the
-    /// one of a new device. The caller holds the update lock.
+    /// Clears the components, the energy meter, the uptime, the network values and the capability flags,
+    /// so the next status starts like the one of a new device. The caller holds the update lock.
     /// </summary>
     public void Reset()
     {

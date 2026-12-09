@@ -539,6 +539,9 @@ public class ShellyDeviceComponentParsingTests
             await device.ManagedScripts.SynchronizeAsync(client, authentication, CancellationToken.None);
         }
 
+        Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
+        Assert.NotNull(device.PhaseNettedEnergyScript.ScriptId);
+
         // Act
         device.ResetForConfigurationChange();
 
