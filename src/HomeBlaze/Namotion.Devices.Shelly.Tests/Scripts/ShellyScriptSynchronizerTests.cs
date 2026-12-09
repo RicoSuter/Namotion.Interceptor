@@ -1,4 +1,5 @@
 using Namotion.Devices.Shelly.Scripts;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Scripts;

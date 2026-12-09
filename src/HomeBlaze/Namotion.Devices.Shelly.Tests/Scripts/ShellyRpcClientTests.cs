@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Scripts;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests.Scripts;

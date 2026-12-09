@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Scripts;
 
-namespace Namotion.Devices.Shelly.Tests.Scripts;
+namespace Namotion.Devices.Shelly.Tests.Testing;
 
 /// <summary>
 /// Simulates the Script RPCs of a Shelly device over <c>POST /rpc</c> and records the called methods. It serves as the

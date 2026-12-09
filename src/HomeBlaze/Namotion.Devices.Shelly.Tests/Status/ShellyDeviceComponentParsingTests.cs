@@ -9,7 +9,6 @@ using Namotion.Devices.Shelly.Authentication;
 using Namotion.Devices.Shelly.Model;
 using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Status;
-using Namotion.Devices.Shelly.Tests.Scripts;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 

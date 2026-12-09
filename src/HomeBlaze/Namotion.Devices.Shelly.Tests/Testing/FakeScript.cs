@@ -1,4 +1,4 @@
-namespace Namotion.Devices.Shelly.Tests.Scripts;
+namespace Namotion.Devices.Shelly.Tests.Testing;
 
 internal sealed class FakeScript
 {
