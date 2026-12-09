@@ -113,6 +113,7 @@ public class EventBusTests
 
         // Assert
         Assert.Same(source, holder.Child);
+        Assert.Equal(1, bus.SubscribedSubjectCount);
         Assert.IsType<OtherEvent>(Assert.Single(received).Event);
     }
 
@@ -130,6 +131,8 @@ public class EventBusTests
         // Assert
         Assert.Null(holder.Child);
         Assert.Equal(0, bus.SubscribedSubjectCount);
+        Assert.False(source.TestEvents.HasObservers);
+        Assert.False(source.OtherEvents.HasObservers);
     }
 
     [Fact]
@@ -173,12 +176,15 @@ public class EventBusTests
     public void WhenNobodyObserves_ThenPublishingSucceeds()
     {
         // Arrange
-        var (_, holder) = Create();
+        var (bus, holder) = Create();
         var source = new EventSource();
         holder.Child = source;
 
-        // Act & Assert
+        // Act
         source.TestEvents.OnNext(new TestEvent("a"));
+
+        // Assert
+        Assert.Equal(1, bus.SubscribedSubjectCount);
     }
 
     [Fact]

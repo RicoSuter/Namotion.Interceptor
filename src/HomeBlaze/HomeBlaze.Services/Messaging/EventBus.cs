@@ -75,9 +75,15 @@ public sealed class EventBus : IEventBus, ILifecycleHandler
             }
         }
 
-        if (handles.Count > 0 && !_handles.TryAdd(subject, handles.ToArray()))
+        if (handles.Count == 0)
         {
-            Dispose(handles, subject);
+            return;
+        }
+
+        var handleArray = handles.ToArray();
+        if (!_handles.TryAdd(subject, handleArray))
+        {
+            DisposeHandles(handleArray, subject);
         }
     }
 
@@ -85,17 +91,17 @@ public sealed class EventBus : IEventBus, ILifecycleHandler
     {
         if (_handles.TryRemove(subject, out var handles))
         {
-            Dispose(handles, subject);
+            DisposeHandles(handles, subject);
         }
     }
 
-    private void Dispose(IEnumerable<IDisposable> handles, IInterceptorSubject subject)
+    private void DisposeHandles(IDisposable[] handles, IInterceptorSubject subject)
     {
-        foreach (var handle in handles)
+        for (var index = 0; index < handles.Length; index++)
         {
             try
             {
-                handle.Dispose();
+                handles[index].Dispose();
             }
             catch (Exception exception)
             {
@@ -122,7 +128,15 @@ public sealed class EventBus : IEventBus, ILifecycleHandler
 
     private sealed class Subscription(EventBus bus, IObserver<SubjectEvent> observer) : IDisposable
     {
-        public void Dispose() =>
-            ImmutableInterlocked.Update(ref bus._observers, static (observers, removed) => observers.Remove(removed), observer);
+        private IObserver<SubjectEvent>? _observer = observer;
+
+        public void Dispose()
+        {
+            var removed = Interlocked.Exchange(ref _observer, null);
+            if (removed is not null)
+            {
+                ImmutableInterlocked.Update(ref bus._observers, static (observers, item) => observers.Remove(item), removed);
+            }
+        }
     }
 }
