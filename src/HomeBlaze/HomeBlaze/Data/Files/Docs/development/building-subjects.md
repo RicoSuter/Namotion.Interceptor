@@ -106,6 +106,9 @@ public partial class Motor
 | `IsCumulative` | Counter that only grows, see [Naming Cumulative Properties](#naming-cumulative-properties) | `true` for energy meters, rain totals |
 | `IsDiscrete` | Discrete variable (binary on/off, every transition matters) vs analog (sensor readings) | `true` for commands, flags |
 | `IsEstimated` | Calculated/estimated value | `true` for predictions |
+| `IsHistorized` | Whether history records the property, `true` by default, see [History](../architecture/design/history.md#recording) | `false` for a noisy diagnostic value |
+
+A `[State]` property of a type other than a number, `bool`, `string` or enum is recorded only when its type is marked `[Historizable]`, see [Recording](../architecture/design/history.md#recording) for the stored shape and its rules.
 
 **Available units:**
 
