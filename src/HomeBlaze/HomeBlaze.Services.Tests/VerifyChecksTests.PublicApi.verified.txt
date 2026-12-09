@@ -491,6 +491,16 @@ namespace HomeBlaze.Services.Diagnostics
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
+    public sealed class RecentEventEntry : System.IEquatable<HomeBlaze.Services.Diagnostics.RecentEventEntry>
+    {
+        public RecentEventEntry(System.DateTimeOffset Timestamp, string? SubjectPath, string SubjectType, string EventType, System.Text.Json.JsonElement Payload) { }
+        public string EventType { get; init; }
+        public System.Text.Json.JsonElement Payload { get; init; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? SubjectPath { get; init; }
+        public string SubjectType { get; init; }
+        public System.DateTimeOffset Timestamp { get; init; }
+    }
     public sealed class RecentLogEntry : System.IEquatable<HomeBlaze.Services.Diagnostics.RecentLogEntry>
     {
         public RecentLogEntry(System.DateTimeOffset Timestamp, Microsoft.Extensions.Logging.LogLevel Level, string Category, int EventId, string? EventName, string Message, string? ExceptionType, string? ExceptionMessage) { }

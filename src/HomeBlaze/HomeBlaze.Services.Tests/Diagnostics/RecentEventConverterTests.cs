@@ -47,6 +47,7 @@ public class RecentEventConverterTests
 
         // Assert
         Assert.Equal("/Hall/Lamp", entry.Payload.GetProperty("device").GetString());
+        Assert.False(entry.Payload.TryGetProperty("label", out _));
         Assert.Equal(2, entry.Payload.EnumerateObject().Count());
     }
 
@@ -161,15 +162,20 @@ public class RecentEventConverterTests
     }
 }
 
+public interface IConverterDevice
+{
+    string? Label { get; }
+}
+
 [InterceptorSubject]
-public partial class ConverterSource
+public partial class ConverterSource : IConverterDevice
 {
     public partial string? Label { get; set; }
 }
 
 public record ConverterEvent(DateTimeOffset Timestamp, string Name, int PressCount) : IEvent;
 
-public record DeviceEvent(DateTimeOffset Timestamp, IInterceptorSubject? Device) : IEvent;
+public record DeviceEvent(DateTimeOffset Timestamp, IConverterDevice? Device) : IEvent;
 
 public record SecretMemberEvent(DateTimeOffset Timestamp, string Name, [property: Configuration(IsSecret = true)] string Token) : IEvent;
 
