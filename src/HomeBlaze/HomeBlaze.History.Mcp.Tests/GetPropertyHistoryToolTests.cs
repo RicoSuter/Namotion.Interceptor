@@ -383,6 +383,25 @@ public class GetPropertyHistoryToolTests
     }
 
     [Fact]
+    public async Task WhenPropertyHasHistorizableObjectType_ThenValueTypeIsObjectAndPointsAreObjects()
+    {
+        // Arrange
+        var coordinate = JsonSerializer.SerializeToElement(new { latitude = 47.5, longitude = 8.25 });
+
+        // Act
+        var json = await InvokeAsync(
+            new { paths = new[] { "/Location" }, from = "2026-06-24T00:00:00Z", to = "2026-06-24T01:00:00Z", time_zone = "UTC" },
+            store => store.Points = [new HistoryPoint(Start.AddMinutes(5), null, coordinate)]);
+
+        // Assert
+        var series = json.GetProperty("series").GetProperty("/Location");
+        Assert.Equal("object", series.GetProperty("value_type").GetString());
+        var value = series.GetProperty("points")[0][1];
+        Assert.Equal(47.5, value.GetProperty("latitude").GetDouble());
+        Assert.Equal(8.25, value.GetProperty("longitude").GetDouble());
+    }
+
+    [Fact]
     public async Task WhenPropertyTypeIsNotRecordable_ThenValueTypeIsNullRatherThanNumber()
     {
         // Arrange - Child is a subject-valued property: nothing records it, so claiming a value type

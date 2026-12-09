@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using HomeBlaze.History.Abstractions;
 
@@ -270,27 +271,24 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
 
     private JsonElement SerializeJson(object value, out int textLength)
     {
-        // enum -> name; string -> native JSON; oversize string -> placeholder.
-        JsonElement element = value is Enum
-            ? JsonSerializer.SerializeToElement(value.ToString())
-            : JsonSerializer.SerializeToElement(value);
-
-        if (element.ValueKind == JsonValueKind.String)
+        // Clone keeps a recorder-encoded JsonElement valid if the caller disposes its document; a no-op for a standalone element.
+        var element = value switch
         {
-            var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
-            if (size > _maxJsonSize)
-            {
-                Interlocked.Increment(ref _oversizeCount);
-                var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
-                textLength = placeholder.GetRawText().Length;
-                return placeholder;
-            }
+            JsonElement encoded => encoded.Clone(),
+            Enum => JsonSerializer.SerializeToElement(value.ToString()),
+            _ => JsonSerializer.SerializeToElement(value)
+        };
 
-            textLength = size;
-            return element;
+        var size = Encoding.UTF8.GetCharCount(JsonMarshal.GetRawUtf8Value(element)); // UTF-16 length is a safe upper-bound proxy for the cap
+        if (size > _maxJsonSize)
+        {
+            Interlocked.Increment(ref _oversizeCount);
+            var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
+            textLength = placeholder.GetRawText().Length;
+            return placeholder;
         }
 
-        textLength = element.GetRawText().Length;
+        textLength = size;
         return element;
     }
 

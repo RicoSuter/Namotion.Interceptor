@@ -5,7 +5,7 @@ namespace HomeBlaze.History
 {
     public sealed class HistoryChangeRecorder
     {
-        public HistoryChangeRecorder(HomeBlaze.History.Abstractions.IHistoryRecorder engine, HomeBlaze.Abstractions.ISubjectPathResolver resolver) { }
+        public HistoryChangeRecorder(HomeBlaze.History.Abstractions.IHistoryRecorder engine, HomeBlaze.Abstractions.ISubjectPathResolver resolver, Microsoft.Extensions.Logging.ILogger logger) { }
         public double IncomingChangesPerSecond { get; }
         public double RecordedChangesPerSecond { get; }
         public void Forget(Namotion.Interceptor.IInterceptorSubject subject) { }
@@ -15,6 +15,7 @@ namespace HomeBlaze.History
     public static class HistoryEligibility
     {
         public static bool HasHistory(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsRecordedAsJson(System.Type propertyType) { }
     }
     public static class HistoryPaths
     {
