@@ -14,11 +14,14 @@ public class RecentEventStoreTests
     {
         private readonly List<IObserver<SubjectEvent>> _observers = [];
 
+        public IObserver<SubjectEvent>? LastObserver { get; private set; }
+
         public int ObserverCount => _observers.Count;
 
         public IDisposable Subscribe(IObserver<SubjectEvent> observer)
         {
             _observers.Add(observer);
+            LastObserver = observer;
             return new Subscription(this, observer);
         }
 
@@ -247,5 +250,78 @@ public class RecentEventStoreTests
         // Assert
         Assert.False(capture.Reader.TryRead(out _));
         Assert.Equal(0, store.DroppedCount);
+    }
+
+    [Fact]
+    public void WhenRelayDeliversAfterDispose_ThenNoDropIsCounted()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        var bus = new FakeEventBus();
+        var capture = store.TryStartCapture(bus)!;
+        var observer = bus.LastObserver!;
+        capture.Dispose();
+
+        // Act
+        observer.OnNext(CreateSubjectEvent());
+
+        // Assert
+        Assert.Equal(0, store.DroppedCount);
+    }
+
+    [Fact]
+    public void WhenSubscribeThrows_ThenCaptureIsReleased()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => store.TryStartCapture(new ThrowingEventBus()));
+        using var capture = store.TryStartCapture(new FakeEventBus());
+        Assert.NotNull(capture);
+    }
+
+    [Fact]
+    public void WhenRingHasWrappedAndCapacityChanges_ThenNewestEntriesStayInOrder()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        store.Configure(3);
+        for (var index = 0; index < 5; index++)
+        {
+            store.Add(CreateEntry(index));
+        }
+
+        // Act
+        store.Configure(2);
+        var reduced = store.GetEntries(null, null, null, 10).Select(entry => entry.Timestamp).ToList();
+        store.Configure(5);
+        var raised = store.GetEntries(null, null, null, 10).Select(entry => entry.Timestamp).ToList();
+
+        // Assert
+        Assert.Equal([Start.AddSeconds(4), Start.AddSeconds(3)], reduced);
+        Assert.Equal(reduced, raised);
+    }
+
+    [Fact]
+    public void WhenCapacityIsZero_ThenAddChangesNothing()
+    {
+        // Arrange
+        var store = new RecentEventStore();
+        store.Configure(0);
+
+        // Act
+        store.Add(CreateEntry(0));
+        store.AddRange([CreateEntry(1)]);
+
+        // Assert
+        Assert.Equal(0, store.Count);
+        Assert.Equal(0, store.TotalCount);
+        Assert.Equal(0, store.ChangeVersion);
+    }
+
+    private sealed class ThrowingEventBus : IEventBus
+    {
+        public IDisposable Subscribe(IObserver<SubjectEvent> observer) => throw new InvalidOperationException();
     }
 }

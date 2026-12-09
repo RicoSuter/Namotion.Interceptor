@@ -78,7 +78,20 @@ public sealed class RecentEventStore
         }
     }
 
-    internal void Add(RecentEventEntry entry) => AddRange([entry]);
+    internal void Add(RecentEventEntry entry)
+    {
+        bool added;
+        lock (_lock)
+        {
+            added = AddCore(entry);
+        }
+
+        if (added)
+        {
+            Interlocked.Increment(ref _totalCount);
+            Interlocked.Increment(ref _changeVersion);
+        }
+    }
 
     /// <summary>Adds the entries in order under one lock, so a batch is visible all at once.</summary>
     internal void AddRange(IReadOnlyList<RecentEventEntry> entries)
@@ -86,22 +99,10 @@ public sealed class RecentEventStore
         var added = 0;
         lock (_lock)
         {
-            var capacity = _entries.Length;
-            if (capacity > 0)
+            for (var index = 0; index < entries.Count; index++)
             {
-                foreach (var entry in entries)
+                if (AddCore(entries[index]))
                 {
-                    var index = (_start + _count) % capacity;
-                    if (_count == capacity)
-                    {
-                        _start = (_start + 1) % capacity;
-                    }
-                    else
-                    {
-                        _count++;
-                    }
-
-                    _entries[index] = entry;
                     added++;
                 }
             }
@@ -160,7 +161,16 @@ public sealed class RecentEventStore
             return null;
         }
 
-        capture.Start();
+        try
+        {
+            capture.Start();
+        }
+        catch
+        {
+            ReleaseCapture(capture);
+            throw;
+        }
+
         return capture;
     }
 
@@ -168,6 +178,29 @@ public sealed class RecentEventStore
         Interlocked.CompareExchange(ref _activeCapture, null, capture);
 
     internal void CountDropped() => Interlocked.Increment(ref _droppedCount);
+
+    // Called under _lock; false when the capacity is 0.
+    private bool AddCore(RecentEventEntry entry)
+    {
+        var capacity = _entries.Length;
+        if (capacity == 0)
+        {
+            return false;
+        }
+
+        var index = (_start + _count) % capacity;
+        if (_count == capacity)
+        {
+            _start = (_start + 1) % capacity;
+        }
+        else
+        {
+            _count++;
+        }
+
+        _entries[index] = entry;
+        return true;
+    }
 
     // Keeps the newest entries that fit; called under _lock.
     private void Resize(int capacity)

@@ -32,13 +32,7 @@ internal sealed class RecentEventCapture : IDisposable
 
     internal void Start()
     {
-        var subscription = _eventBus.Subscribe(new Observer(this));
-        _subscription = subscription;
-        if (Volatile.Read(ref _disposed) == 1)
-        {
-            // Disposed while subscribing.
-            subscription.Dispose();
-        }
+        _subscription = _eventBus.Subscribe(new Observer(this));
     }
 
     public void Dispose()
@@ -61,7 +55,8 @@ internal sealed class RecentEventCapture : IDisposable
             return;
         }
 
-        if (!_channel.Writer.TryWrite(subjectEvent))
+        // A relay that started before Dispose may still deliver afterwards; that is not a full queue.
+        if (!_channel.Writer.TryWrite(subjectEvent) && Volatile.Read(ref _disposed) == 0)
         {
             _store.CountDropped();
         }
