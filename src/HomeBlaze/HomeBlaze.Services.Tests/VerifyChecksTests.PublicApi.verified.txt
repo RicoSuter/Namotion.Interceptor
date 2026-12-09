@@ -618,6 +618,7 @@ namespace HomeBlaze.Services.Messaging
     {
         public static System.Type? FindEventType(System.Type subjectType, string name) { }
         public static System.Collections.Immutable.ImmutableArray<System.Type> GetEventTypes(System.Type subjectType) { }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, System.Reflection.PropertyInfo> GetPayloadMembers(System.Type eventType) { }
         public static System.IDisposable Subscribe(object source, System.Type eventType, System.Action<HomeBlaze.Abstractions.Messaging.IEvent> onEvent) { }
     }
 }

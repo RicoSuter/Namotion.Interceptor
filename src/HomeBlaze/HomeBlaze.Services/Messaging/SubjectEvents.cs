@@ -1,8 +1,10 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Services.Display;
 
 namespace HomeBlaze.Services.Messaging;
 
@@ -20,6 +22,7 @@ public static class SubjectEvents
 
     private static readonly ConditionalWeakTable<Type, Type[]> EventTypesBySubjectType = new();
     private static readonly ConditionalWeakTable<Type, Func<object, Action<IEvent>, IDisposable>> SubscribersByEventType = new();
+    private static readonly ConditionalWeakTable<Type, FrozenDictionary<string, PropertyInfo>> PayloadMembersByEventType = new();
 
     /// <summary>Gets the event types that subjects of the type publish, in no particular order; empty when it publishes none.</summary>
     /// <param name="subjectType">The type of the subject.</param>
@@ -47,6 +50,18 @@ public static class SubjectEvents
 
         return null;
     }
+
+    /// <summary>
+    /// Gets the members of an event payload by name: the public readable instance properties that are no indexers, without
+    /// those that <see cref="SecretValueTypes.IsSecret"/> reports. The same instance is returned for a type.
+    /// </summary>
+    /// <param name="eventType">The type of the event.</param>
+    public static IReadOnlyDictionary<string, PropertyInfo> GetPayloadMembers(Type eventType) =>
+        PayloadMembersByEventType.GetValue(eventType, static type => type
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0 && !SecretValueTypes.IsSecret(property))
+            .DistinctBy(property => property.Name)
+            .ToFrozenDictionary(property => property.Name, StringComparer.Ordinal));
 
     /// <summary>
     /// Subscribes to the events of one type that a source publishes, until the subscription is disposed. An error or the
