@@ -1,10 +1,16 @@
 using System.Globalization;
 using System.Net;
+using System.Reactive;
 using System.Text;
 using System.Text.Json;
+using HomeBlaze.Abstractions.Devices;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Shelly.Authentication;
+using Namotion.Devices.Shelly.Tests.Scripts;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
+using Namotion.Devices.Shelly.Model;
+using Namotion.Devices.Shelly.Scripts;
 using Namotion.Devices.Shelly.Status;
 
 namespace Namotion.Devices.Shelly.Tests.Status;
@@ -45,7 +51,7 @@ public class ShellyDeviceComponentParsingTests
     {
         var device = CreateDevice();
         device.HostAddress = "shelly.test";
-        device.ParseStatusComponents(Json($$"""{ {{EnergyMeterStatus}}, "sys": { "cfg_rev": {{configurationRevision}} } }"""));
+        device.StatusMapper.Apply(Json($$"""{ {{EnergyMeterStatus}}, "sys": { "cfg_rev": {{configurationRevision}} } }"""));
         return device;
     }
 
@@ -53,7 +59,7 @@ public class ShellyDeviceComponentParsingTests
     {
         var device = CreateDevice();
         device.HostAddress = "shelly.test";
-        device.ParseStatusComponents(Json(DeviceCountersStatus(configurationRevision, deviceImported, deviceExported)));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(configurationRevision, deviceImported, deviceExported)));
         return device;
     }
 
@@ -80,7 +86,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal(2, device.Switches.Length);
@@ -104,7 +110,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal(-120.0m, device.Switches[0].MeasuredPower);
@@ -124,7 +130,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal(1500.5m, device.Switches[0].TotalImportedEnergy);
@@ -136,14 +142,14 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDevice();
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "switch:0": { "id": 0, "output": true, "aenergy": { "total": 1500.5 }, "ret_aenergy": { "total": 320.25 } }
         }
         """));
 
         // Act
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "switch:0": { "id": 0, "ret_aenergy": { "total": 321.0 } }
         }
@@ -171,7 +177,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Single(device.Covers);
@@ -195,7 +201,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal(2, device.Inputs.Length);
@@ -218,7 +224,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Single(device.TemperatureSensors);
@@ -243,7 +249,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.NotNull(device.EnergyMeter);
@@ -267,7 +273,7 @@ public class ShellyDeviceComponentParsingTests
             "switch:0": { "id": 0, "output": true }
         }
         """);
-        device.ParseStatusComponents(json1);
+        device.StatusMapper.Apply(json1);
         var originalSwitch = device.Switches[0];
 
         var json2 = JsonSerializer.Deserialize<JsonElement>("""
@@ -277,7 +283,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json2);
+        device.StatusMapper.Apply(json2);
 
         // Assert
         Assert.Same(originalSwitch, device.Switches[0]);
@@ -294,7 +300,7 @@ public class ShellyDeviceComponentParsingTests
             "switch:0": { "id": 0, "output": true }
         }
         """);
-        device.ParseStatusComponents(json1);
+        device.StatusMapper.Apply(json1);
         var originalSwitch = device.Switches[0];
 
         var json2 = JsonSerializer.Deserialize<JsonElement>("""
@@ -305,7 +311,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json2);
+        device.StatusMapper.Apply(json2);
 
         // Assert
         Assert.Equal(2, device.Switches.Length);
@@ -325,7 +331,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Single(device.Switches);
@@ -344,7 +350,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal(TimeSpan.FromHours(1), device.Uptime);
@@ -356,14 +362,14 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDevice();
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "sys": { "uptime": 3600, "cfg_rev": 7, "available_updates": { "stable": { "version": "1.5.0" } } }
         }
         """));
 
         // Act
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "sys": { "cfg_rev": 8 }
         }
@@ -378,14 +384,14 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDevice();
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "sys": { "available_updates": { "stable": { "version": "1.5.0" } } }
         }
         """));
 
         // Act
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "sys": { "available_updates": {} }
         }
@@ -407,7 +413,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal("192.0.2.100", device.IpAddress);
@@ -428,7 +434,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal("192.0.2.50", device.IpAddress);
@@ -449,7 +455,7 @@ public class ShellyDeviceComponentParsingTests
         """);
 
         // Act
-        device.ParseStatusComponents(json);
+        device.StatusMapper.Apply(json);
 
         // Assert
         Assert.Equal("192.0.2.133", device.IpAddress);
@@ -462,14 +468,14 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDevice();
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "wifi": { "sta_ip": "192.0.2.133", "status": "got ip", "ssid": "MyNetwork", "rssi": -51 }
         }
         """));
 
         // Act
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "wifi": { "rssi": -60 }
         }
@@ -486,7 +492,7 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDevice();
-        device.ParseStatusComponents(JsonSerializer.Deserialize<JsonElement>("""
+        device.StatusMapper.Apply(JsonSerializer.Deserialize<JsonElement>("""
         {
             "eth": { "ip": "192.0.2.50" },
             "wifi": { "sta_ip": null, "rssi": 0 }
@@ -500,6 +506,58 @@ public class ShellyDeviceComponentParsingTests
         Assert.Null(device.IpAddress);
         Assert.Null(device.IsWireless);
         Assert.Null(device.SignalStrength);
+    }
+
+    [Fact]
+    public async Task WhenConfigurationChangesAfterAFullStatus_ThenEveryComponentAndNetworkValueIsCleared()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.HostAddress = "shelly.test";
+        device.IsPhaseNettedEnergyScriptEnabled = true;
+        device.UpdateScriptSubjects();
+        device.DeviceInfo = new ShellyDeviceInfo { Id = "shellypro3em-a8032ab12345" };
+        device.StatusMapper.Apply(Json($$"""
+        {
+            "switch:0": { "id": 0, "output": true },
+            "cover:0": { "id": 0, "state": "stopped", "current_pos": 50 },
+            "input:0": { "id": 0, "state": true },
+            "temperature:0": { "id": 0, "tC": 22.5 },
+            {{EnergyMeterStatus}},
+            "emdata:0": { "id": 0, "total_act": 1000.0, "total_act_ret": 200.0 },
+            "ble": {},
+            "sys": { "uptime": 3600 },
+            "wifi": { "sta_ip": "192.0.2.51", "rssi": -60 }
+        }
+        """));
+        var oldSwitch = device.Switches[0];
+
+        var fake = new FakeShellyScriptDevice();
+        using (var client = fake.CreateClient())
+        {
+            var authentication = new ShellyAuthentication("shelly.test", null, TimeProvider.System, client);
+            await device.SynchronizeScriptsAsync(client, authentication, CancellationToken.None);
+        }
+
+        // Act
+        device.ResetForConfigurationChange();
+
+        // Assert
+        Assert.Empty(device.Switches);
+        Assert.Empty(device.Covers);
+        Assert.Empty(device.Inputs);
+        Assert.Empty(device.TemperatureSensors);
+        Assert.Throws<ObjectDisposedException>(() => oldSwitch.Subscribe(Observer.Create<SwitchEvent>(_ => { })));
+        Assert.Null(device.EnergyMeter);
+        Assert.Null(device.Uptime);
+        Assert.Null(device.IpAddress);
+        Assert.Null(device.IsWireless);
+        Assert.Null(device.SignalStrength);
+        Assert.Null(device.DeviceInfo);
+        Assert.False(device.StatusMapper.HasEnergyData);
+        Assert.False(device.StatusMapper.HasBluetooth);
+        Assert.Equal(ShellyScriptState.Pending, device.PhaseNettedEnergyScript!.State);
+        Assert.Null(device.PhaseNettedEnergyScript.ScriptId);
     }
 
     private const string EnergyDataPush = """
@@ -520,7 +578,7 @@ public class ShellyDeviceComponentParsingTests
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataPush), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json(EnergyDataPush), isPartialUpdate: true);
 
         // Assert
         Assert.Equal(1010.0m, device.EnergyMeter!.TotalImportedPhaseEnergy);
@@ -538,7 +596,7 @@ public class ShellyDeviceComponentParsingTests
         await ReadVirtualComponentsAsync(device, NoComponents);
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataPush), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json(EnergyDataPush), isPartialUpdate: true);
 
         // Assert
         Assert.False(device.EnergyMeter!.IsTotalEnergyPhaseNetted);
@@ -554,7 +612,7 @@ public class ShellyDeviceComponentParsingTests
         await ReadVirtualComponentsAsync(device, MappedComponents);
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataPush), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json(EnergyDataPush), isPartialUpdate: true);
 
         // Assert
         Assert.Equal(1010.0m, device.EnergyMeter!.TotalImportedPhaseEnergy);
@@ -569,7 +627,7 @@ public class ShellyDeviceComponentParsingTests
         var device = CreateDevice();
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataPush), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json(EnergyDataPush), isPartialUpdate: true);
 
         // Assert
         Assert.Null(device.EnergyMeter);
@@ -606,7 +664,7 @@ public class ShellyDeviceComponentParsingTests
         await ReadVirtualComponentsAsync(device, MappedComponents);
 
         // Act
-        device.ParseStatusComponents(Json($$"""{ {{EnergyMeterStatus}}, "sys": { "cfg_rev": 7 } }"""));
+        device.StatusMapper.Apply(Json($$"""{ {{EnergyMeterStatus}}, "sys": { "cfg_rev": 7 } }"""));
 
         // Assert
         Assert.Equal(100.0m, device.EnergyMeter!.TotalImportedEnergy);
@@ -621,8 +679,8 @@ public class ShellyDeviceComponentParsingTests
         await ReadVirtualComponentsAsync(device, MappedComponents);
 
         // Act
-        device.ParseStatusComponents(Json($$"""{ {{EnergyMeterStatus}}, "number:201": { "id": 201, "value": 2000.5 } }"""));
-        device.ParseStatusComponents(Json("""{ "number:205": { "id": 205, "value": 60.0 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json($$"""{ {{EnergyMeterStatus}}, "number:201": { "id": 201, "value": 2000.5 } }"""));
+        device.StatusMapper.Apply(Json("""{ "number:205": { "id": 205, "value": 60.0 } }"""), isPartialUpdate: true);
 
         // Assert
         Assert.Equal(100.0m, device.EnergyMeter!.TotalImportedEnergy);
@@ -677,7 +735,7 @@ public class ShellyDeviceComponentParsingTests
         // Act
         await ReadVirtualComponentsAsync(device, NoComponents);
         var importedAfterRead = device.EnergyMeter!.TotalImportedEnergy;
-        device.ParseStatusComponents(Json(DeviceCountersStatus(7, 1001.5m, 200.25m)));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(7, 1001.5m, 200.25m)));
 
         // Assert
         Assert.False(device.EnergyMeter.IsTotalEnergyPhaseNetted);
@@ -735,11 +793,11 @@ public class ShellyDeviceComponentParsingTests
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
         await ReadVirtualComponentsAsync(device, NoComponents);
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
 
         // Act
         await ReadVirtualComponentsAsync(device, ComponentsWithValues(950.0m, 150.0m, configurationRevision: 8));
-        device.ParseStatusComponents(Json(DeviceCountersStatus(8, 1002.0m, 202.0m)));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(8, 1002.0m, 202.0m)));
 
         // Assert
         Assert.True(device.EnergyMeter!.IsTotalEnergyPhaseNetted);
@@ -753,15 +811,15 @@ public class ShellyDeviceComponentParsingTests
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
         await ReadVirtualComponentsAsync(device, MappedComponents);
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
 
         // Act
         await ReadVirtualComponentsAsync(device, """{ "components": [], "cfg_rev": 8, "offset": 0, "total": 0 }""");
-        device.ParseStatusComponents(Json(DeviceCountersStatus(8, 1001.0m, 201.0m)));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(8, 1001.0m, 201.0m)));
         var isPhaseNettedWhileMissing = device.EnergyMeter!.IsTotalEnergyPhaseNetted;
         var importedWhileMissing = device.EnergyMeter.TotalImportedEnergy;
         var exportedWhileMissing = device.EnergyMeter.TotalExportedEnergy;
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 9 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 9 } }"""), isPartialUpdate: true);
         await ReadVirtualComponentsAsync(device, ComponentsWithValues(101.0m, 51.0m, configurationRevision: 9));
 
         // Assert
@@ -779,7 +837,7 @@ public class ShellyDeviceComponentParsingTests
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
         await ReadVirtualComponentsAsync(device, NoComponents);
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
 
         // Act
         await ReadVirtualComponentsAsync(device, ComponentsWithValues(0.0m, 0.0m, configurationRevision: 8));
@@ -918,7 +976,7 @@ public class ShellyDeviceComponentParsingTests
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
         await ReadVirtualComponentsAsync(device, ComponentsWithValues(0.0m, 0.0m));
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
 
         // Act
         await ReadVirtualComponentsAsync(device, """{ "components": [], "cfg_rev": 8, "offset": 0, "total": 0 }""");
@@ -944,7 +1002,7 @@ public class ShellyDeviceComponentParsingTests
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
         var requestCountBeforeConfigurationChange = handler.RequestUris.Count;
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
 
         // Assert
@@ -1064,7 +1122,7 @@ public class ShellyDeviceComponentParsingTests
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
 
         // Act
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
 
         // Assert
@@ -1165,7 +1223,7 @@ public class ShellyDeviceComponentParsingTests
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
         var requestCountBeforeConfigurationChange = handler.RequestUris.Count;
-        device.ParseStatusComponents(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
         await device.ReadVirtualEnergyCountersAsync(client, CancellationToken.None);
 
         // Assert
@@ -1195,7 +1253,7 @@ public class ShellyDeviceComponentParsingTests
         // Arrange
         var device = CreateDevice();
         device.HostAddress = "shelly.test";
-        device.ParseStatusComponents(Json("""{ "switch:0": { "id": 0, "output": true }, "sys": { "cfg_rev": 5 } }"""));
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": true }, "sys": { "cfg_rev": 5 } }"""));
         var handler = new StubHttpMessageHandler(_ => JsonResponse(MappedComponents));
         using var client = new HttpClient(handler);
 
@@ -1211,14 +1269,14 @@ public class ShellyDeviceComponentParsingTests
     {
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
-        device.ParseStatusComponents(Json("""{ "switch:0": { "id": 0, "output": true } }"""), isPartialUpdate: false);
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": true } }"""), isPartialUpdate: false);
         await ReadVirtualComponentsAsync(device, MappedComponents);
         var previousEnergyMeter = device.EnergyMeter;
 
         // Act
         device.ResetForConfigurationChange();
         var energyMeterAfterReset = device.EnergyMeter;
-        device.ParseStatusComponents(Json(DeviceCountersStatus(7, 1000.0m, 200.0m)));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(7, 1000.0m, 200.0m)));
         await ReadVirtualComponentsAsync(device, NoComponents);
 
         // Assert
@@ -1313,7 +1371,7 @@ public class ShellyDeviceComponentParsingTests
     public void WhenParsingComponentKey_ThenReturnsCorrectParts(string key, string expectedType, int expectedIndex)
     {
         // Act
-        var (componentType, index) = ShellyDevice.ParseComponentKey(key);
+        var (componentType, index) = ShellyStatusMapper.ParseComponentKey(key);
 
         // Assert
         Assert.Equal(expectedType, componentType);

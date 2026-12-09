@@ -193,7 +193,7 @@ internal sealed class ShellyWebSocketClient
             if (hasMethod && method.ValueEquals("NotifyStatus"u8))
             {
                 if (root.TryGetProperty("params", out var paramsElement))
-                    _device.ParseStatusComponents(paramsElement, isPartialUpdate: true);
+                    _device.StatusMapper.Apply(paramsElement, isPartialUpdate: true);
             }
             else if (hasMethod && method.ValueEquals("NotifyEvent"u8))
             {
@@ -202,7 +202,7 @@ internal sealed class ShellyWebSocketClient
             }
             else if (root.TryGetProperty("result", out var resultElement))
             {
-                _device.ParseStatusComponents(resultElement);
+                _device.StatusMapper.Apply(resultElement);
                 SetState(isConnected: true, null);
                 return (null, string.Empty);
             }

@@ -155,7 +155,7 @@ internal sealed class ShellyVirtualEnergyCounters
                     keyElement.ValueKind != JsonValueKind.String)
                     continue;
 
-                var (componentType, _) = ShellyDevice.ParseComponentKey(keyElement.GetString()!);
+                var (componentType, _) = ShellyStatusMapper.ParseComponentKey(keyElement.GetString()!);
                 if (componentType != "number")
                     continue;
 

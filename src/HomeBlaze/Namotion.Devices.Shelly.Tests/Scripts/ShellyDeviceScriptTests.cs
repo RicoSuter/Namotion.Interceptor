@@ -31,9 +31,9 @@ public class ShellyDeviceScriptTests
         };
         device.UpdateScriptSubjects();
         if (hasEnergyData)
-            device.ParseStatusComponents(Json(EnergyDataStatus));
+            device.StatusMapper.Apply(Json(EnergyDataStatus));
         if (hasBluetooth)
-            device.ParseStatusComponents(Json(BluetoothStatus));
+            device.StatusMapper.Apply(Json(BluetoothStatus));
         return device;
     }
 
@@ -406,7 +406,7 @@ public class ShellyDeviceScriptTests
         var id = device.PhaseNettedEnergyScript!.ScriptId;
 
         // Act
-        device.ParseStatusComponents(Json($$"""{ "script:{{id}}": { "id": {{id}}, "running": false, "errors": ["crashed"] } }"""));
+        device.StatusMapper.Apply(Json($$"""{ "script:{{id}}": { "id": {{id}}, "running": false, "errors": ["crashed"] } }"""));
 
         // Assert
         Assert.Equal(ShellyScriptState.Stopped, device.PhaseNettedEnergyScript.State);
@@ -424,7 +424,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, fake);
 
         // Act
-        device.ParseStatusComponents(Json("""{ "script:1": { "id": 1, "running": true } }"""));
+        device.StatusMapper.Apply(Json("""{ "script:1": { "id": 1, "running": true } }"""));
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
@@ -439,7 +439,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, fake);
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataStatus));
+        device.StatusMapper.Apply(Json(EnergyDataStatus));
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
@@ -455,7 +455,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, fake);
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataStatus), isPartialUpdate: true);
+        device.StatusMapper.Apply(Json(EnergyDataStatus), isPartialUpdate: true);
 
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript!.State);
@@ -472,7 +472,7 @@ public class ShellyDeviceScriptTests
         var id = device.PhaseNettedEnergyScript!.ScriptId;
 
         // Act
-        device.ParseStatusComponents(Json($$"""{ "script:1": { "id": 1, "running": false }, "script:{{id}}": { "id": {{id}}, "running": true } }"""));
+        device.StatusMapper.Apply(Json($$"""{ "script:1": { "id": 1, "running": false }, "script:{{id}}": { "id": {{id}}, "running": true } }"""));
 
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);
@@ -583,7 +583,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, new FakeShellyScriptDevice());
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataStatus));
+        device.StatusMapper.Apply(Json(EnergyDataStatus));
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
@@ -599,7 +599,7 @@ public class ShellyDeviceScriptTests
         await SynchronizeAsync(device, new FakeShellyScriptDevice());
 
         // Act
-        device.ParseStatusComponents(Json(EnergyDataStatus));
+        device.StatusMapper.Apply(Json(EnergyDataStatus));
 
         // Assert
         Assert.Equal(ShellyScriptState.Failed, device.PhaseNettedEnergyScript!.State);
@@ -750,7 +750,7 @@ public class ShellyDeviceScriptTests
         var relayId = device.BluetoothRelayScript!.ScriptId;
 
         // Act
-        device.ParseStatusComponents(Json($$"""
+        device.StatusMapper.Apply(Json($$"""
             {
                 "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true },
                 "script:{{relayId}}": { "id": {{relayId}}, "running": false }
@@ -772,7 +772,7 @@ public class ShellyDeviceScriptTests
         var phaseNettedEnergyId = device.PhaseNettedEnergyScript!.ScriptId;
 
         // Act
-        device.ParseStatusComponents(Json($$"""{ "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true } }"""));
+        device.StatusMapper.Apply(Json($$"""{ "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true } }"""));
 
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);

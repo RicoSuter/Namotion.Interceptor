@@ -44,6 +44,10 @@ public partial class ShellyDevice : BackgroundService,
 
     internal ShellyBluetoothRelay BluetoothRelay { get; }
 
+    internal ShellyVirtualEnergyCounters VirtualEnergyCounters { get; }
+
+    internal ShellyStatusMapper StatusMapper { get; }
+
     // The device sends notifications to one connection per client name: another instance under the same name would take
     // them over. Stable for the subject, so that a reconnect takes over the route of its previous, possibly half-open,
     // connection instead of the device keeping both until that one times out.
@@ -55,23 +59,15 @@ public partial class ShellyDevice : BackgroundService,
     private readonly Lock _updateLock = new();
     private readonly Lock _authenticationLock = new();
     private readonly ConcurrentDictionary<string, int> _commandNumbers = new();
-    private readonly ShellyVirtualEnergyCounters _virtualEnergyCounters = new();
 
     private static readonly Version BluetoothRelayMinimumFirmwareVersion = new(1, 5, 0);
 
-    private string? _ethernetIpAddress;
-    private string? _wifiIpAddress;
-    private int? _wifiSignalStrength;
     private string? _stateHostAddress;
     private ShellyAuthentication? _authentication;
     private bool _isVirtualEnergyCounterReadFailing;
 
     private readonly ManagedScript[] _managedScripts = CreateManagedScripts();
 
-    // Guarded by _updateLock: set by parsing, read by the synchronization.
-    private bool _hasEnergyData;
-    private bool _hasBluetooth;
-    
     [Configuration]
     public partial string Name { get; set; }
 
@@ -222,6 +218,8 @@ public partial class ShellyDevice : BackgroundService,
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         BluetoothRelay = new ShellyBluetoothRelay(this, logger);
+        VirtualEnergyCounters = new ShellyVirtualEnergyCounters();
+        StatusMapper = new ShellyStatusMapper(this, _updateLock, VirtualEnergyCounters);
 
         Name = string.Empty;
         HostAddress = null;
@@ -609,7 +607,7 @@ public partial class ShellyDevice : BackgroundService,
         response.EnsureSuccessStatusCode();
         var statusJson = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
 
-        ParseStatusComponents(statusJson);
+        StatusMapper.Apply(statusJson);
 
         IsConnected = true;
     }
@@ -623,7 +621,7 @@ public partial class ShellyDevice : BackgroundService,
         lock (_updateLock)
         {
             energyMeter = EnergyMeter;
-            if (energyMeter == null || !_virtualEnergyCounters.IsReadRequired)
+            if (energyMeter == null || !VirtualEnergyCounters.IsReadRequired)
                 return;
         }
 
@@ -646,7 +644,7 @@ public partial class ShellyDevice : BackgroundService,
 
             lock (_updateLock)
             {
-                _virtualEnergyCounters.Apply(numbers, configurationRevision, energyMeter);
+                VirtualEnergyCounters.Apply(numbers, configurationRevision, energyMeter);
             }
 
             _isVirtualEnergyCounterReadFailing = false;
@@ -657,7 +655,7 @@ public partial class ShellyDevice : BackgroundService,
             _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", HostAddress);
             lock (_updateLock)
             {
-                _virtualEnergyCounters.ApplyUnsupported(energyMeter);
+                VirtualEnergyCounters.ApplyUnsupported(energyMeter);
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -851,342 +849,8 @@ public partial class ShellyDevice : BackgroundService,
         return ShellyVirtualEnergyCounters.ReadVirtualNumbers(document.RootElement, numbers);
     }
 
-    internal void ParseStatusComponents(JsonElement root, bool isPartialUpdate = false)
-    {
-        lock (_updateLock)
-        {
-            ParseStatusComponentsCore(root, isPartialUpdate);
-        }
-    }
-
-    private void ParseStatusComponentsCore(JsonElement root, bool isPartialUpdate)
-    {
-        List<(int index, ShellySwitchStatus status)>? switches = null;
-        List<(int index, ShellyCoverStatus status)>? covers = null;
-        List<(int index, ShellyInputStatus status)>? inputs = null;
-        List<(int index, ShellyTemperatureStatus status)>? temperatures = null;
-        ShellyEmStatus? emStatus = null;
-        ShellyEmDataStatus? emDataStatus = null;
-        List<(int index, ShellyScriptStatus status)>? scripts = null;
-        var isNetworkChanged = false;
-
-        foreach (var property in root.EnumerateObject())
-        {
-            var (componentType, index) = ParseComponentKey(property.Name);
-            switch (componentType)
-            {
-                case "switch":
-                    var switchStatus = property.Value.Deserialize<ShellySwitchStatus>();
-                    if (switchStatus != null)
-                        (switches ??= []).Add((index, switchStatus));
-                    break;
-
-                case "cover":
-                    var coverStatus = property.Value.Deserialize<ShellyCoverStatus>();
-                    if (coverStatus != null)
-                        (covers ??= []).Add((index, coverStatus));
-                    break;
-
-                case "input":
-                    var inputStatus = property.Value.Deserialize<ShellyInputStatus>();
-                    if (inputStatus != null)
-                        (inputs ??= []).Add((index, inputStatus));
-                    break;
-
-                case "temperature":
-                    var tempStatus = property.Value.Deserialize<ShellyTemperatureStatus>();
-                    if (tempStatus != null)
-                        (temperatures ??= []).Add((index, tempStatus));
-                    break;
-
-                case "em":
-                    emStatus = property.Value.Deserialize<ShellyEmStatus>();
-                    break;
-
-                case "emdata":
-                    emDataStatus = property.Value.Deserialize<ShellyEmDataStatus>();
-                    if (emDataStatus != null)
-                        _hasEnergyData = true;
-                    break;
-
-                case "script":
-                    var scriptStatus = property.Value.Deserialize<ShellyScriptStatus>();
-                    if (scriptStatus != null)
-                        (scripts ??= []).Add((index, scriptStatus));
-                    break;
-
-                // Only a device with Bluetooth reports the ble component.
-                case "ble":
-                    _hasBluetooth = true;
-                    break;
-
-                case "sys":
-                    var sysStatus = property.Value.Deserialize<ShellySysStatus>();
-                    if (sysStatus != null)
-                        UpdateSysStatus(sysStatus);
-                    break;
-
-                // Pushes contain only the changed fields (e.g. rssi alone), so a missing field keeps its value.
-                case "eth":
-                    if (property.Value.TryGetProperty("ip", out var ethernetIp))
-                        _ethernetIpAddress = GetStringOrNull(ethernetIp);
-                    isNetworkChanged = true;
-                    break;
-
-                case "wifi":
-                    if (property.Value.TryGetProperty("sta_ip", out var wifiIp))
-                        _wifiIpAddress = GetStringOrNull(wifiIp);
-                    if (property.Value.TryGetProperty("rssi", out var rssi))
-                        _wifiSignalStrength = rssi.ValueKind == JsonValueKind.Number ? rssi.GetInt32() : null;
-                    isNetworkChanged = true;
-                    break;
-            }
-        }
-
-        if (isNetworkChanged)
-            UpdateNetworkAdapter();
-
-        // Only update component types that were actually present in the response.
-        // WebSocket NotifyStatus messages contain only changed components —
-        // calling UpdateX with an empty list would wipe existing children.
-        if (switches != null)
-            UpdateSwitches(switches, isPartialUpdate);
-        if (covers != null)
-            UpdateCovers(covers, isPartialUpdate);
-        if (inputs != null)
-            UpdateInputs(inputs, isPartialUpdate);
-        if (temperatures != null)
-            UpdateTemperatureSensors(temperatures, isPartialUpdate);
-        if (emStatus != null || emDataStatus != null)
-            UpdateEnergyMeter(emStatus, emDataStatus);
-
-        // Also called without script components: a full status without the managed script means it was deleted.
-        UpdateScriptStatus(scripts, isPartialUpdate);
-    }
-
-    private void UpdateNetworkAdapter()
-    {
-        IpAddress = _ethernetIpAddress ?? _wifiIpAddress;
-        IsWireless = _ethernetIpAddress != null ? false : _wifiIpAddress != null ? true : null;
-        SignalStrength = IsWireless == true ? _wifiSignalStrength : null;
-    }
-
-    private static string? GetStringOrNull(JsonElement element) =>
-        element.ValueKind == JsonValueKind.String ? element.GetString() : null;
-
-    internal static (string componentType, int index) ParseComponentKey(string key)
-    {
-        var colonIndex = key.IndexOf(':');
-        if (colonIndex < 0)
-            return (key, 0);
-
-        var componentType = key[..colonIndex];
-        if (int.TryParse(key[(colonIndex + 1)..], out var index))
-            return (componentType, index);
-
-        return (key, 0);
-    }
-
-    private void UpdateSwitches(List<(int index, ShellySwitchStatus status)> switchData, bool isPartialUpdate)
-    {
-        if (switchData.Count == 0 && Switches.Length == 0)
-            return;
-
-        if (!isPartialUpdate)
-        {
-            var ordered = switchData.OrderBy(s => s.index).ToList();
-
-            if (Switches.Length != ordered.Count)
-            {
-                foreach (var oldSwitch in Switches)
-                    oldSwitch.Dispose();
-                Switches = ordered.Select(s => new ShellySwitch(this, s.index)).ToArray();
-            }
-
-            for (var i = 0; i < ordered.Count; i++)
-            {
-                var status = ordered[i].status;
-                var previousIsOn = Switches[i].IsOn;
-
-                Switches[i].IsOn = status.IsOutputOn;
-                Switches[i].Source = status.Source;
-                Switches[i].MeasuredPower = status.ActivePower;
-                Switches[i].TotalImportedEnergy = status.ActiveEnergy?.Total;
-                Switches[i].TotalExportedEnergy = status.ReturnedActiveEnergy?.Total;
-                Switches[i].ElectricalVoltage = status.Voltage;
-                Switches[i].ElectricalCurrent = status.Current;
-                Switches[i].Temperature = status.Temperature?.TemperatureCelsius;
-                Switches[i].LastUpdated = DateTimeOffset.UtcNow;
-
-                if (previousIsOn != status.IsOutputOn && status.IsOutputOn != null)
-                    Switches[i].PublishSwitchEvent();
-            }
-        }
-        else
-        {
-            foreach (var (componentIndex, status) in switchData)
-            {
-                var sw = Switches.FirstOrDefault(s => s.Index == componentIndex);
-                if (sw == null) continue;
-
-                var previousIsOn = sw.IsOn;
-                if (status.IsOutputOn != null) sw.IsOn = status.IsOutputOn;
-                if (status.Source != null) sw.Source = status.Source;
-                if (status.ActivePower != null) sw.MeasuredPower = status.ActivePower;
-                if (status.ActiveEnergy != null) sw.TotalImportedEnergy = status.ActiveEnergy.Total;
-                if (status.ReturnedActiveEnergy != null) sw.TotalExportedEnergy = status.ReturnedActiveEnergy.Total;
-                if (status.Voltage != null) sw.ElectricalVoltage = status.Voltage;
-                if (status.Current != null) sw.ElectricalCurrent = status.Current;
-                if (status.Temperature != null) sw.Temperature = status.Temperature.TemperatureCelsius;
-                sw.LastUpdated = DateTimeOffset.UtcNow;
-
-                if (previousIsOn != sw.IsOn && sw.IsOn != null)
-                    sw.PublishSwitchEvent();
-            }
-        }
-    }
-
-    private void UpdateCovers(List<(int index, ShellyCoverStatus status)> coverData, bool isPartialUpdate)
-    {
-        if (coverData.Count == 0 && Covers.Length == 0)
-            return;
-
-        if (!isPartialUpdate)
-        {
-            var ordered = coverData.OrderBy(c => c.index).ToList();
-
-            if (Covers.Length != ordered.Count)
-            {
-                Covers = ordered.Select(c => new ShellyCover(this, c.index)).ToArray();
-            }
-
-            for (var i = 0; i < ordered.Count; i++)
-            {
-                var status = ordered[i].status;
-                Covers[i].MeasuredPower = status.ActivePower;
-                Covers[i].TotalImportedEnergy = status.ActiveEnergy?.Total;
-                Covers[i].ElectricalVoltage = status.Voltage;
-                Covers[i].ElectricalCurrent = status.Current;
-                Covers[i].ElectricalFrequency = status.Frequency;
-                Covers[i].PowerFactor = status.PowerFactor;
-                Covers[i].Temperature = status.Temperature?.TemperatureCelsius;
-                Covers[i].Source = status.Source;
-                Covers[i].LastDirection = status.LastDirection;
-                Covers[i].CurrentPosition = status.CurrentPosition;
-                Covers[i].ApiState = status.State;
-                Covers[i].IsCalibrating = status.HasPositionControl == false;
-                Covers[i].LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-        else
-        {
-            foreach (var (componentIndex, status) in coverData)
-            {
-                var cover = Covers.FirstOrDefault(c => c.Index == componentIndex);
-                if (cover == null) continue;
-
-                if (status.ActivePower != null) cover.MeasuredPower = status.ActivePower;
-                if (status.ActiveEnergy != null) cover.TotalImportedEnergy = status.ActiveEnergy.Total;
-                if (status.Voltage != null) cover.ElectricalVoltage = status.Voltage;
-                if (status.Current != null) cover.ElectricalCurrent = status.Current;
-                if (status.Frequency != null) cover.ElectricalFrequency = status.Frequency;
-                if (status.PowerFactor != null) cover.PowerFactor = status.PowerFactor;
-                if (status.Temperature != null) cover.Temperature = status.Temperature.TemperatureCelsius;
-                if (status.Source != null) cover.Source = status.Source;
-                if (status.LastDirection != null) cover.LastDirection = status.LastDirection;
-                if (status.CurrentPosition != null) cover.CurrentPosition = status.CurrentPosition;
-                if (status.State != null) cover.ApiState = status.State;
-                if (status.HasPositionControl != null) cover.IsCalibrating = status.HasPositionControl == false;
-                cover.LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-    }
-
-    private void UpdateInputs(List<(int index, ShellyInputStatus status)> inputData, bool isPartialUpdate)
-    {
-        if (inputData.Count == 0 && Inputs.Length == 0)
-            return;
-
-        if (!isPartialUpdate)
-        {
-            var ordered = inputData.OrderBy(i => i.index).ToList();
-
-            if (Inputs.Length != ordered.Count)
-            {
-                Inputs = ordered.Select(i => new ShellyInput(i.index)).ToArray();
-            }
-
-            for (var i = 0; i < ordered.Count; i++)
-            {
-                var status = ordered[i].status;
-                Inputs[i].IsActive = status.IsActive;
-                Inputs[i].TotalCount = status.Counts?.Total;
-                Inputs[i].CountFrequency = status.Frequency;
-                Inputs[i].LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-        else
-        {
-            foreach (var (componentIndex, status) in inputData)
-            {
-                var input = Inputs.FirstOrDefault(inp => inp.Index == componentIndex);
-                if (input == null) continue;
-
-                if (status.IsActive != null) input.IsActive = status.IsActive;
-                if (status.Counts != null) input.TotalCount = status.Counts.Total;
-                if (status.Frequency != null) input.CountFrequency = status.Frequency;
-                input.LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-    }
-
-    private void UpdateTemperatureSensors(List<(int index, ShellyTemperatureStatus status)> tempData, bool isPartialUpdate)
-    {
-        if (tempData.Count == 0 && TemperatureSensors.Length == 0)
-            return;
-
-        if (!isPartialUpdate)
-        {
-            var ordered = tempData.OrderBy(t => t.index).ToList();
-
-            if (TemperatureSensors.Length != ordered.Count)
-            {
-                TemperatureSensors = ordered.Select(t => new ShellyTemperatureSensor(t.index)).ToArray();
-            }
-
-            for (var i = 0; i < ordered.Count; i++)
-            {
-                TemperatureSensors[i].Temperature = ordered[i].status.TemperatureCelsius;
-                TemperatureSensors[i].LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-        else
-        {
-            foreach (var (componentIndex, status) in tempData)
-            {
-                var sensor = TemperatureSensors.FirstOrDefault(s => s.Index == componentIndex);
-                if (sensor == null) continue;
-
-                if (status.TemperatureCelsius != null) sensor.Temperature = status.TemperatureCelsius;
-                sensor.LastUpdated = DateTimeOffset.UtcNow;
-            }
-        }
-    }
-
-    private void UpdateEnergyMeter(ShellyEmStatus? emStatus, ShellyEmDataStatus? emDataStatus)
-    {
-        // Only em:0 creates the meter; the device pushes emdata:0 on its own once per minute.
-        if (emStatus != null)
-        {
-            EnergyMeter ??= new ShellyEnergyMeter();
-            EnergyMeter.UpdateFromStatus(emStatus);
-        }
-
-        if (emDataStatus != null)
-            EnergyMeter?.UpdateFromDataStatus(emDataStatus);
-    }
-
-    private void UpdateScriptStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
+    // Called under _updateLock.
+    internal void UpdateScriptStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
     {
         foreach (var managedScript in _managedScripts)
         {
@@ -1220,19 +884,6 @@ public partial class ShellyDevice : BackgroundService,
         }
     }
 
-    private void UpdateSysStatus(ShellySysStatus sysStatus)
-    {
-        if (sysStatus.Uptime != null)
-            Uptime = TimeSpan.FromSeconds(sysStatus.Uptime.Value);
-
-        if (sysStatus.ConfigurationRevision is { } configurationRevision)
-            _virtualEnergyCounters.ObserveConfigurationRevision(configurationRevision);
-
-        // Partial updates omit available_updates; a full status always contains it, possibly empty.
-        if (sysStatus.AvailableUpdates != null)
-            AvailableSoftwareUpdate = sysStatus.AvailableUpdates.Stable?.Version;
-    }
-
     /// <summary>
     /// Clears all device state, so the next connection starts like a new device.
     /// </summary>
@@ -1249,24 +900,9 @@ public partial class ShellyDevice : BackgroundService,
     {
         lock (_updateLock)
         {
-            foreach (var sw in Switches)
-                sw.Dispose();
-
-            Switches = [];
-            Covers = [];
-            Inputs = [];
-            TemperatureSensors = [];
-            EnergyMeter = null;
-            Uptime = null;
-            _virtualEnergyCounters.Reset();
-            _hasEnergyData = false;
-            _hasBluetooth = false;
+            StatusMapper.Reset();
+            VirtualEnergyCounters.Reset();
             ResetManagedScripts();
-
-            _ethernetIpAddress = null;
-            _wifiIpAddress = null;
-            _wifiSignalStrength = null;
-            UpdateNetworkAdapter();
         }
     }
 
@@ -1313,7 +949,7 @@ public partial class ShellyDevice : BackgroundService,
             static device => device.IsPhaseNettedEnergyScriptEnabled,
             static device => device.PhaseNettedEnergyScript,
             static (device, script) => device.PhaseNettedEnergyScript = script,
-            static (device, _) => device._hasEnergyData
+            static (device, _) => device.StatusMapper.HasEnergyData
                 ? null
                 : "Requires a Pro 3EM in the triphase profile (the device has no emdata:0 component)"),
         new ManagedScript(
@@ -1322,7 +958,7 @@ public partial class ShellyDevice : BackgroundService,
             static device => device.IsBluetoothRelayEnabled,
             static device => device.BluetoothRelayScript,
             static (device, script) => device.BluetoothRelayScript = script,
-            static (device, authentication) => GetBluetoothRelayUnsupportedMessage(device._hasBluetooth, authentication.FirmwareVersion))
+            static (device, authentication) => GetBluetoothRelayUnsupportedMessage(device.StatusMapper.HasBluetooth, authentication.FirmwareVersion))
     ];
 
     /// <summary>
