@@ -18,14 +18,12 @@ internal static class SunSpecBlockProperties
 
         var definition = block.GetDefinition();
         var points = SunSpecPointMapping.GetPropertyPoints(definition.Group, isTopLevel: false);
-        var pointNames = points.Select(point => point.Point.Name).ToHashSet(StringComparer.Ordinal);
         foreach (var (point, offset, map) in points)
         {
             definition.PointOptions.TryGetValue(point.Name, out var options);
-            var scaleFactorProperty = map.ScaleFactorPointName is { } name && pointNames.Contains(name) ? name : null;
             var unitFactor = map.Kind == SunSpecValueKind.Number ? SunSpecPointMapping.GetUnitFactor(point.Units) : 1m;
             var registerAttribute = SunSpecDynamicProperties.CreateRegisterAttribute(
-                map, offset, scaleFactorProperty, definition.WordOrder, isReadOnly: true,
+                map, offset, map.ScaleFactorPointName, definition.WordOrder, isReadOnly: true,
                 minimum: ToBound(options?.Minimum, unitFactor), maximum: ToBound(options?.Maximum, unitFactor));
 
             Attribute[] attributes;
