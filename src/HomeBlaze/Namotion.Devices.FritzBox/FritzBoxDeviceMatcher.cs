@@ -18,7 +18,8 @@ internal static class FritzBoxDeviceMatcher
     /// router keeps the last address of an absent device, and only when a single client has it, a present one before
     /// absent ones. A client that several subjects match gets none, so the result does not depend on the order of
     /// <paramref name="subjects"/>, and a match by MAC address wins over one by host. The subjects of this library
-    /// are never matched.
+    /// are never matched. Router client entries (<see cref="INetworkClient"/>), such as the clients of another router
+    /// integration, are never matched.
     /// </summary>
     /// <returns>The subject of each matched client.</returns>
     internal static Dictionary<FritzBoxClient, IInterceptorSubject> Match(
@@ -30,6 +31,7 @@ internal static class FritzBoxDeviceMatcher
         foreach (var subject in subjects)
         {
             if (subject is not (FritzBox or FritzBoxClient or FritzBoxAccessPoint or FritzBoxWlan) &&
+                subject is not INetworkClient &&
                 subject is INetworkAdapter or INetworkHost)
             {
                 ClaimClient(clientIndex, subject, byMacAddress, byHost);

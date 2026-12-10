@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.FritzBox.Parsing;
 using Namotion.Devices.FritzBox.Tests.Testing;
@@ -11,6 +12,57 @@ public sealed class FritzBoxDeviceMatcherTests : IDisposable
     private readonly FritzBox _router = new(NullLogger<FritzBox>.Instance);
 
     public void Dispose() => _router.Dispose();
+
+    [Fact]
+    public void WhenAnotherRoutersClientReportsTheMacAddressOfAClient_ThenItDoesNotMatch()
+    {
+        // Arrange
+        var client = CreateClient("AA:AA:AA:00:00:01", "192.168.178.20", "phone");
+        var otherRoutersClient = new TestNetworkClient("AA:AA:AA:00:00:01", "192.168.178.20");
+
+        // Act
+        var matches = FritzBoxDeviceMatcher.Match([otherRoutersClient], [client]);
+
+        // Assert
+        Assert.Empty(matches);
+    }
+
+    [Fact]
+    public void WhenADeviceAndAnotherRoutersClientReportTheMacAddressOfAClient_ThenTheDeviceMatches()
+    {
+        // Arrange
+        var client = CreateClient("AA:AA:AA:00:00:01", "192.168.178.20", "plug");
+        var device = new TestNetworkDevice("AA:AA:AA:00:00:01");
+        var otherRoutersClient = new TestNetworkClient("AA:AA:AA:00:00:01");
+
+        // Act
+        var matches = FritzBoxDeviceMatcher.Match([otherRoutersClient, device], [client]);
+
+        // Assert
+        Assert.Same(device, matches[client]);
+    }
+
+    [Fact]
+    public void WhenASubjectIsBothANetworkClientAndANetworkAdapter_ThenItDoesNotMatch()
+    {
+        // Arrange
+        var client = CreateClient("AA:AA:AA:00:00:01", "192.168.178.20", "phone");
+        var misdeclared = new TestNetworkClientAndAdapter("AA:AA:AA:00:00:01");
+
+        // Act
+        var matches = FritzBoxDeviceMatcher.Match([misdeclared], [client]);
+
+        // Assert
+        Assert.Empty(matches);
+    }
+
+    [Fact]
+    public void WhenFritzBoxClientIsInspected_ThenItIsANetworkClientAndNotANetworkAdapter()
+    {
+        // Act & Assert
+        Assert.True(typeof(INetworkClient).IsAssignableFrom(typeof(FritzBoxClient)));
+        Assert.False(typeof(INetworkAdapter).IsAssignableFrom(typeof(FritzBoxClient)));
+    }
 
     [Theory]
     [InlineData("AA:AA:AA:00:00:01")]

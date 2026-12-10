@@ -18,7 +18,7 @@ namespace Namotion.Devices.FritzBox;
 /// by agents or over MCP.
 /// </summary>
 [InterceptorSubject]
-public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitleProvider, IIconProvider
+public partial class FritzBoxClient : IPresenceSensor, INetworkClient, ITitleProvider, IIconProvider
 {
     // A field, not a property: a subject reference in a property would attach the router under its own client.
     private readonly FritzBox _router;
@@ -58,13 +58,7 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
 
     public partial string MacAddress { get; internal set; }
 
-    public string? SubnetMask => null;
-
-    public string? Gateway => null;
-
     public partial bool? IsWireless { get; internal set; }
-
-    public int? SignalStrength => null;
 
     [State(Position = 401)]
     [Category("Network")]

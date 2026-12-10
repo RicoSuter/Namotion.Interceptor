@@ -1068,6 +1068,21 @@ namespace HomeBlaze.Abstractions.Networking
         string? SubnetMask { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Entry a router or controller lists for a device it sees on the network, with its " +
+        "IP and MAC address.")]
+    public interface INetworkClient
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=860)]
+        [System.ComponentModel.Category("Network")]
+        string? IpAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=864)]
+        [System.ComponentModel.Category("Network")]
+        bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=861)]
+        [System.ComponentModel.Category("Network")]
+        string? MacAddress { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Device reached at a configured host name or IP address.")]
     public interface INetworkHost
     {
