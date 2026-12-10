@@ -7,11 +7,11 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 /// </summary>
 internal sealed class SunSpecBlockPointOptions
 {
-    /// <summary>Gets the smallest valid raw value (before scaling and unit conversion); smaller values become null.</summary>
+    /// <summary>Gets the smallest valid value, inclusive, in the point's unit after its fixed scale factor (0 to 100 for a "%" point); smaller values become null.</summary>
     [JsonPropertyName("minimum")]
     public decimal? Minimum { get; init; }
 
-    /// <summary>Gets the largest valid raw value (before scaling and unit conversion); larger values become null.</summary>
+    /// <summary>Gets the largest valid value, inclusive, in the point's unit after its fixed scale factor; larger values become null.</summary>
     [JsonPropertyName("maximum")]
     public decimal? Maximum { get; init; }
 

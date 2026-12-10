@@ -1,4 +1,3 @@
-using System.Globalization;
 using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Definitions;
 using Namotion.Devices.SunSpec.Models;
@@ -24,7 +23,10 @@ internal static class SunSpecBlockProperties
         {
             definition.PointOptions.TryGetValue(point.Name, out var options);
             var scaleFactorProperty = map.ScaleFactorPointName is { } name && pointNames.Contains(name) ? name : null;
-            var registerAttribute = SunSpecDynamicProperties.CreateRegisterAttribute(map, offset, scaleFactorProperty, definition.WordOrder, isReadOnly: true);
+            var unitFactor = map.Kind == SunSpecValueKind.Number ? SunSpecPointMapping.GetUnitFactor(point.Units) : 1m;
+            var registerAttribute = SunSpecDynamicProperties.CreateRegisterAttribute(
+                map, offset, scaleFactorProperty, definition.WordOrder, isReadOnly: true,
+                minimum: ToBound(options?.Minimum, unitFactor), maximum: ToBound(options?.Maximum, unitFactor));
 
             Attribute[] attributes;
             if (map.Kind == SunSpecValueKind.ScaleFactor)
@@ -42,24 +44,11 @@ internal static class SunSpecBlockProperties
                 attributes = [registerAttribute, stateAttribute];
             }
 
-            var filter = options is { Minimum: not null } or { Maximum: not null } ? CreateRangeFilter(options, map) : null;
-            SunSpecDynamicProperties.AddValueProperty(registered, point.Name, map.PropertyType, null, attributes, filter);
+            SunSpecDynamicProperties.AddValueProperty(registered, point.Name, map.PropertyType, null, attributes);
         }
     }
 
-    // Ranges compare the raw value: the property value divided by the point's static scale (unit conversion and fixed sf).
-    private static Func<object?, object?> CreateRangeFilter(SunSpecBlockPointOptions options, SunSpecPointMap map)
-    {
-        var divisor = map.Kind == SunSpecValueKind.Number && map.Scale != 0m ? map.Scale : 1m;
-        return value =>
-        {
-            if (value is null)
-            {
-                return null;
-            }
-
-            var raw = Convert.ToDecimal(value, CultureInfo.InvariantCulture) / divisor;
-            return raw < options.Minimum || raw > options.Maximum ? null : value;
-        };
-    }
+    // Options are in the point's own unit (0 to 100 for "%"), the property in its converted unit (0 to 1).
+    private static double ToBound(decimal? option, decimal unitFactor)
+        => option is { } value ? (double)(value * unitFactor) : double.NaN;
 }

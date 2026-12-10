@@ -34,23 +34,24 @@ public class SunSpecBlockTests
         Assert.Equal("Battery 0xE100", block.Title);
     }
 
-    [Theory]
-    [InlineData(55.5, 0.555)]
-    [InlineData(120.0, null)]
-    [InlineData(-1.0, null)]
-    public void WhenValueIsOutsideItsRange_ThenNullIsStored(double raw, double? expected)
+    [Fact]
+    public void WhenPointHasRange_ThenItsRegisterMappingCarriesTheBoundsInPropertyUnits()
     {
         // Arrange
         var definition = SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"];
         var block = TestRoot.Attach(new SunSpecBlock("Battery1", definition, 57600, 1));
+
+        // Act
         block.EnsureProperties();
-        var property = block.TryGetRegisteredSubject()!.TryGetProperty("StateOfEnergy")!;
 
-        // Act (the converter delivers the percentage as a fraction: raw * 0.01)
-        property.SetValue((decimal)raw * 0.01m);
-
-        // Assert
-        Assert.Equal(expected is null ? null : (decimal?)(decimal)expected.Value, (decimal?)property.GetValue());
+        // Assert (the definition sets 0 to 100 %, the property holds a fraction)
+        var registered = block.TryGetRegisteredSubject()!;
+        var stateOfEnergy = registered.TryGetProperty("StateOfEnergy")!.ReflectionAttributes.OfType<ModbusRegisterAttribute>().Single();
+        Assert.Equal(0.0, stateOfEnergy.Minimum);
+        Assert.Equal(1.0, stateOfEnergy.Maximum);
+        var power = registered.TryGetProperty("Power")!.ReflectionAttributes.OfType<ModbusRegisterAttribute>().Single();
+        Assert.True(double.IsNaN(power.Minimum));
+        Assert.True(double.IsNaN(power.Maximum));
     }
 
     [Fact]
