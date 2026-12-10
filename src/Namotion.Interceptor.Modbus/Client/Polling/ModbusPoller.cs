@@ -167,6 +167,8 @@ internal sealed class ModbusPoller
             apply(state, binding.Property, value);
         }
 
+        ApplyPendingNulls(state, apply);
+
         foreach (var binding in _bindings)
         {
             if (binding.HasCurrent)
@@ -199,6 +201,30 @@ internal sealed class ModbusPoller
     // Detaching a subject releases its claims while its bindings stay in the plan until the next connect.
     private bool IsOwned(ModbusRegisterBinding binding)
         => binding.Property.TryGetSource(out var owner) && ReferenceEquals(owner, _source);
+
+    private void ApplyPendingNulls<TState>(TState state, Action<TState, PropertyReference, object?> apply)
+    {
+        foreach (var binding in _bindings)
+        {
+            if (!binding.IsNullPending)
+            {
+                continue;
+            }
+
+            binding.IsNullPending = false;
+            if (IsOwned(binding) && IsNullable(binding.Property))
+            {
+                apply(state, binding.Property, null);
+            }
+        }
+    }
+
+    // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
+    private static bool IsNullable(PropertyReference property)
+    {
+        var type = property.Metadata.Type;
+        return !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
+    }
 
     private static bool TryGetScaleFactorExponent(ModbusRegisterBinding? scaleFactor, out int exponent)
     {
@@ -372,6 +398,7 @@ internal sealed class ModbusPoller
     private void MarkUnavailable(ModbusRegisterBinding binding, ModbusResponseException exception)
     {
         binding.IsUnavailable = true;
+        binding.IsNullPending = true;
         _logger.LogWarning(exception,
             "Modbus mapping {Path} ({AddressSpace} {Address}, unit {UnitId}) was rejected with exception code {ExceptionCode} and is not read again until the next connect.",
             binding.Path, binding.AddressSpace, binding.Address, binding.UnitId, exception.ExceptionCode);
