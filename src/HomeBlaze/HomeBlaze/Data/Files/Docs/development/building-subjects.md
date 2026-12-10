@@ -132,7 +132,7 @@ public enum StateUnit
     MillimeterPerHour,      // 5 mm/h
     Kilobyte,               // 1024 KB
     KilobytePerSecond,      // 100 KB/s
-    MegabitPerSecond,       // 100 Mbps
+    MegabitPerSecond,       // 100 Mbit/s
     LiterPerHour,           // 50 L/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA

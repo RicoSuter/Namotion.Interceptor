@@ -25,6 +25,7 @@ public static class StateUnitExtensions
         [(StateUnit.Milliampere, "mA", 1m), (StateUnit.Ampere, "A", 1000m)],
         [(StateUnit.Byte, "B", 1m), (StateUnit.Kilobyte, "kB", 1000m), (default, "MB", 1_000_000m), (default, "GB", 1_000_000_000m)],
         [(StateUnit.KilobytePerSecond, "kB/s", 1m), (default, "MB/s", 1000m)],
+        [(default, "bit/s", 1m), (default, "kbit/s", 1000m), (StateUnit.MegabitPerSecond, "Mbit/s", 1_000_000m), (default, "Gbit/s", 1_000_000_000m)],
     ];
 
     private static readonly Dictionary<StateUnit, (int FamilyIndex, int UnitIndex)> UnitFamilyLookup = BuildLookup();
