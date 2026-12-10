@@ -1,6 +1,37 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.SunSpec.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.SunSpec.Blocks
+{
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class SunSpecBlock : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusUnitIdProvider, System.ComponentModel.INotifyPropertyChanged
+    {
+        public int BaseAddress { get; }
+        public string DefinitionName { get; }
+        public string Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public Namotion.Devices.SunSpec.Blocks.SunSpecBlockState State { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StateMessage { get; }
+        public string Title { get; }
+        public byte UnitId { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum SunSpecBlockState
+    {
+        Pending = 0,
+        Active = 1,
+        Rejected = 2,
+        NotAnswered = 3,
+        Overlapping = 4,
+    }
+}
 namespace Namotion.Devices.SunSpec
 {
     public interface ISunSpecModel : Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider
@@ -96,6 +127,7 @@ namespace Namotion.Devices.SunSpec
     public class SunSpecUnit : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusUnitIdProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecUnit(byte unitId) { }
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.SunSpec.Blocks.SunSpecBlock> Blocks { get; }
         public Namotion.Devices.SunSpec.SunSpecLogicalDevice[] Devices { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public int? MarkerAddress { get; }

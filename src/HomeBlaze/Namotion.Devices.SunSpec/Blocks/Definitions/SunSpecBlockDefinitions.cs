@@ -10,7 +10,7 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 internal static partial class SunSpecBlockDefinitions
 {
     /// <summary>
-    /// Gets the member names of the block subject, which a point must not use.
+    /// Gets the member names of <see cref="SunSpecBlock"/>, which a point must not use.
     /// </summary>
     public static IReadOnlySet<string> ReservedPropertyNames { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
