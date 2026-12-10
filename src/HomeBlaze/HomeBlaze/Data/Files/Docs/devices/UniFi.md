@@ -147,7 +147,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `MacAddress` | MAC address of the gateway device. Shown only when exactly one device is the gateway. |
 | `DeviceCount`, `ConnectedDeviceCount` | All devices and the online ones |
 | `ClientCount`, `PresentClientCount` | All clients seen and the ones the console lists now |
-| `RemoteClientCount` | Clients the console lists that are not on the site's networks, such as VPN and Teleport clients |
+| `RemoteClientCount` | Clients the console lists without a MAC address, such as VPN and Teleport clients |
 | `PresentedPublicKeyPin` | The key the console presents while it is not the trusted one |
 | `PresentedCertificateFingerprint` | SHA-256 fingerprint of that certificate, the form browsers show, to compare before accepting it in the edit dialog |
 
@@ -216,7 +216,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 
 ## How It Works
 
-The console is polled every `PollingInterval`, read only: the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages, then the details and statistics of every device and the details of every network, and applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with the error `The device '<id>' has no MAC address.`
+The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages. It then reads the details and statistics of every device and the details of every network. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with the error `The device '<id>' has no MAC address.`
 
 The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
 
