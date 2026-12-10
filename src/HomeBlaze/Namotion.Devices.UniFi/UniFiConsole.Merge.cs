@@ -50,7 +50,7 @@ public partial class UniFiConsole
         }
 
         var servingWifiNetworks = IndexServingWifiNetworks(snapshot.WifiNetworks);
-        ApplyClients(snapshot, now, devicesByApiId, servingWifiNetworks);
+        var isKnownClientsChanged = ApplyClients(snapshot, now, devicesByApiId, servingWifiNetworks);
         ApplyDeviceChildren(snapshot.Devices);
         ApplySharedCollections(devicesByApiId, servingWifiNetworks);
 
@@ -58,16 +58,25 @@ public partial class UniFiConsole
         RemoteClientCount = snapshot.RemoteClientCount;
         MacAddress = FindGatewayMacAddress();
         LastUpdated = now;
+
+        _isKnownClientsDirty |= isKnownClientsChanged;
+        if (_isKnownClientsDirty || _lastKnownClientsSave is not { } lastSave || now - lastSave >= KnownClientsRefreshInterval)
+        {
+            SaveKnownClients();
+        }
     }
 
     /// <summary>
-    /// A client the snapshot no longer lists stays and is marked absent; it is not removed.
+    /// A client the snapshot no longer lists stays and is marked absent, until it has been unseen for
+    /// <see cref="ForgetClientsAfterDays"/> days.
     /// </summary>
-    private void ApplyClients(UniFiSnapshot snapshot, DateTimeOffset now, Dictionary<string, UniFiDevice> devicesByApiId, Dictionary<string, List<WifiNetworkInfo>> servingWifiNetworks)
+    /// <returns>Whether a client appeared, left or was dropped, which changes what the known client file holds.</returns>
+    private bool ApplyClients(UniFiSnapshot snapshot, DateTimeOffset now, Dictionary<string, UniFiDevice> devicesByApiId, Dictionary<string, List<WifiNetworkInfo>> servingWifiNetworks)
     {
         var current = Clients;
         var listed = new HashSet<string>(snapshot.Clients.Count, StringComparer.Ordinal);
         Dictionary<string, UniFiClient>? next = null;
+        var isChanged = false;
 
         foreach (var info in snapshot.Clients)
         {
@@ -79,6 +88,7 @@ public partial class UniFiConsole
                 client = new UniFiClient(macAddress);
                 next ??= new Dictionary<string, UniFiClient>(current, StringComparer.Ordinal);
                 next[macAddress] = client;
+                isChanged = true;
             }
 
             UniFiDevice? uplink = null;
@@ -91,18 +101,103 @@ public partial class UniFiConsole
             client.Update(info, now, uplink, network, FindWifiNetworkName(network, servingWifiNetworks));
         }
 
+        isChanged |= DepartUnlistedClients(current, listed, now, ref next);
+
+        if (next is not null)
+        {
+            Clients = next;
+        }
+
+        return isChanged;
+    }
+
+    /// <returns>Whether a client left or was dropped.</returns>
+    private static bool DepartUnlistedClients(Dictionary<string, UniFiClient> current, HashSet<string> listed, DateTimeOffset now, ref Dictionary<string, UniFiClient>? next)
+    {
+        var isChanged = false;
+        var forgetBefore = now - TimeSpan.FromDays(ForgetClientsAfterDays);
         foreach (var (macAddress, client) in current)
         {
-            if (!listed.Contains(macAddress) && client.IsPresent != false)
+            if (listed.Contains(macAddress))
             {
+                continue;
+            }
+
+            if (client.LastSeen is { } lastSeen && lastSeen < forgetBefore)
+            {
+                next ??= new Dictionary<string, UniFiClient>(current, StringComparer.Ordinal);
+                next.Remove(macAddress);
+                isChanged = true;
+            }
+            else if (client.IsPresent != false)
+            {
+                // A restored client has no presence yet: it is not a change of the file.
+                isChanged |= client.IsPresent == true;
                 client.Depart();
             }
+        }
+
+        return isChanged;
+    }
+
+    /// <summary>
+    /// Adds the clients of the known client file that the console does not hold yet, each with unknown presence until
+    /// the first poll. Called once, before the first snapshot is applied.
+    /// </summary>
+    internal void RestoreKnownClients(KnownClientFile file)
+    {
+        Dictionary<string, UniFiClient>? next = null;
+        foreach (var known in file.Clients)
+        {
+            if (known is null || MacAddresses.Normalize(known.MacAddress) is not { } macAddress || Clients.ContainsKey(macAddress) || next?.ContainsKey(macAddress) == true)
+            {
+                continue;
+            }
+
+            next ??= new Dictionary<string, UniFiClient>(Clients, StringComparer.Ordinal);
+            next[macAddress] = new UniFiClient(macAddress) { Name = known.Name, LastSeen = known.LastSeen };
         }
 
         if (next is not null)
         {
             Clients = next;
         }
+
+        _lastKnownClientsSave = TimeProvider.GetUtcNow();
+    }
+
+    /// <summary>
+    /// Writes the known client file now. Does nothing without a <see cref="KnownClientStore"/>. A write that fails is
+    /// retried by the next snapshot.
+    /// </summary>
+    internal void SaveKnownClients()
+    {
+        if (KnownClientStore is not { } store)
+        {
+            return;
+        }
+
+        var known = new List<KnownClient>(Clients.Count);
+        foreach (var (macAddress, client) in Clients)
+        {
+            if (client.LastSeen is { } lastSeen)
+            {
+                known.Add(new KnownClient(macAddress, client.Name, lastSeen));
+            }
+        }
+
+        try
+        {
+            store.Save(new KnownClientFile(SiteId, known));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _isKnownClientsDirty = true;
+            return;
+        }
+
+        _isKnownClientsDirty = false;
+        _lastKnownClientsSave = TimeProvider.GetUtcNow();
     }
 
     private void ApplyDeviceChildren(IReadOnlyList<DeviceInfo> infos)

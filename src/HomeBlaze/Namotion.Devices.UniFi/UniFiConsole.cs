@@ -227,6 +227,38 @@ public partial class UniFiConsole : BackgroundService,
     /// </summary>
     internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
+    /// <summary>
+    /// Clients the console has not listed for this many days are forgotten.
+    /// </summary>
+    internal const int ForgetClientsAfterDays = 30;
+
+    private static readonly TimeSpan KnownClientsRefreshInterval = TimeSpan.FromHours(24);
+
+    private string? _siteId;
+    private bool _isKnownClientsDirty;
+    private DateTimeOffset? _lastKnownClientsSave;
+
+    /// <summary>
+    /// Where the clients seen before are kept; null keeps nothing. Set before the first snapshot is applied.
+    /// </summary>
+    internal IUniFiKnownClientStore? KnownClientStore { get; set; }
+
+    /// <summary>
+    /// The id of the site the console resolved, saved with the known clients. Changing it saves them again.
+    /// </summary>
+    internal string? SiteId
+    {
+        get => _siteId;
+        set
+        {
+            if (!string.Equals(_siteId, value, StringComparison.Ordinal))
+            {
+                _siteId = value;
+                _isKnownClientsDirty = true;
+            }
+        }
+    }
+
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
