@@ -23,29 +23,10 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         }
     }
 
-    private sealed class CountingStore : IUniFiKnownClientStore
-    {
-        internal int SaveCount { get; private set; }
-
-        internal KnownClientFile? LastSaved { get; private set; }
-
-        public KnownClientFile Load(out bool isCorrupt)
-        {
-            isCorrupt = false;
-            return new KnownClientFile(null, []);
-        }
-
-        public void Save(KnownClientFile file)
-        {
-            SaveCount++;
-            LastSaved = file;
-        }
-    }
-
-    private static (UniFiConsole Console, CountingStore Store, FakeTimeProvider Time) CreateConsole()
+    private static (UniFiConsole Console, TestKnownClientStore Store, FakeTimeProvider Time) CreateConsole()
     {
         var time = new FakeTimeProvider(PollTime);
-        var store = new CountingStore();
+        var store = new TestKnownClientStore();
         return (new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = time, KnownClientStore = store }, store, time);
     }
 
@@ -249,7 +230,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         // Arrange
         var logger = new RecordingLogger<UniFiConsole>();
-        var store = new FailingStore { Failure = new IOException("Disk full.") };
+        var store = new TestKnownClientStore { Failure = new IOException("Disk full.") };
         var time = new FakeTimeProvider(PollTime);
         var console = new UniFiConsole(logger) { TimeProvider = time, KnownClientStore = store };
 
@@ -274,7 +255,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         // Arrange
         var logger = new RecordingLogger<UniFiConsole>();
-        var store = new FailingStore { Failure = new InvalidOperationException("Broken store.") };
+        var store = new TestKnownClientStore { Failure = new InvalidOperationException("Broken store.") };
         var console = new UniFiConsole(logger) { TimeProvider = new FakeTimeProvider(PollTime), KnownClientStore = store };
 
         // Act
@@ -283,27 +264,5 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         // Assert
         Assert.True(console.Clients[ClientMac].IsPresent);
         Assert.Single(logger.Errors);
-    }
-
-    private sealed class FailingStore : IUniFiKnownClientStore
-    {
-        internal Exception? Failure { get; set; }
-
-        internal int SaveCount { get; private set; }
-
-        public KnownClientFile Load(out bool isCorrupt)
-        {
-            isCorrupt = false;
-            return new KnownClientFile(null, []);
-        }
-
-        public void Save(KnownClientFile file)
-        {
-            SaveCount++;
-            if (Failure is { } failure)
-            {
-                throw failure;
-            }
-        }
     }
 }

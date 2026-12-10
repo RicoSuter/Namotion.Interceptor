@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Model;
@@ -13,12 +12,6 @@ public class UniFiEnumMappingTests
 {
     private static readonly Guid SiteId = Fixtures.GetId("siteId");
     private static readonly Guid SwitchId = Fixtures.GetId("switch");
-
-    private static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
-    {
-        using var connection = new UniFiConnection(handler, "unifi.test", "test-key", NullLogger.Instance);
-        return await UniFiPoller.PollAsync(connection, SiteId, CancellationToken.None);
-    }
 
     private static async Task<DeviceInfo> PollSwitchAsync(string? deviceState = null, Action<JsonObject>? changePort = null)
     {
@@ -37,7 +30,7 @@ public class UniFiEnumMappingTests
             handler.Override($"/sites/{SiteId}/devices/{SwitchId}", HttpStatusCode.OK, detail.ToJsonString());
         }
 
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
         return snapshot.Devices.Single(device => device.Id == SwitchId.ToString());
     }
 
@@ -166,7 +159,7 @@ public class UniFiEnumMappingTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/wifi/broadcasts", HttpStatusCode.OK, broadcasts.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(expected, snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);

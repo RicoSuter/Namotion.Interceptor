@@ -397,7 +397,7 @@ public class UniFiConsoleLoopTests
     public async Task WhenTheStoredSiteIdDiffersFromTheResolvedSite_ThenTheRestoredClientsAreDiscarded()
     {
         // Arrange
-        var store = new MemoryStore(new KnownClientFile(OtherSiteId, StoredClients()));
+        var store = new TestKnownClientStore(new KnownClientFile(OtherSiteId, StoredClients()));
         await using var test = new TestConsole(_ => Fixtures.CreateHandler(), store);
 
         // Act
@@ -418,7 +418,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var store = new MemoryStore(new KnownClientFile(SiteId.ToString(), StoredClients()));
+        var store = new TestKnownClientStore(new KnownClientFile(SiteId.ToString(), StoredClients()));
         await using var test = new TestConsole(_ => new GatedHandler(gate.Task, Fixtures.CreateHandler()), store);
 
         try
@@ -443,7 +443,7 @@ public class UniFiConsoleLoopTests
     public async Task WhenTheConsoleStops_ThenTheKnownClientsAreSavedAfterTheLastPoll()
     {
         // Arrange
-        var store = new MemoryStore(new KnownClientFile(null, []));
+        var store = new TestKnownClientStore(new KnownClientFile(null, []));
         var test = new TestConsole(_ => Fixtures.CreateHandler(), store);
         await test.StartAsync();
         await test.WaitForPollAsync();
@@ -463,7 +463,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         var logger = new RecordingLogger<UniFiConsole>();
-        var store = new MemoryStore(new KnownClientFile(null, [])) { IsCorrupt = true };
+        var store = new TestKnownClientStore(new KnownClientFile(null, [])) { IsCorrupt = true };
         await using var test = new TestConsole(_ => Fixtures.CreateHandler(), store, logger);
 
         // Act
@@ -694,23 +694,6 @@ public class UniFiConsoleLoopTests
             await Console.StopAsync(CancellationToken.None);
             Console.Dispose();
         }
-    }
-
-    private sealed class MemoryStore(KnownClientFile initial) : IUniFiKnownClientStore
-    {
-        private readonly ConcurrentQueue<KnownClientFile> _saved = new();
-
-        internal bool IsCorrupt { get; init; }
-
-        internal IReadOnlyList<KnownClientFile> Saved => _saved.ToArray();
-
-        public KnownClientFile Load(out bool isCorrupt)
-        {
-            isCorrupt = IsCorrupt;
-            return initial;
-        }
-
-        public void Save(KnownClientFile file) => _saved.Enqueue(file);
     }
 
     private sealed class GatedHandler(Task gate, HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)

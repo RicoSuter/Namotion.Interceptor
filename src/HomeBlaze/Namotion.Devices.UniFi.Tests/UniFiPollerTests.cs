@@ -1,8 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
-using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
@@ -12,15 +10,6 @@ public class UniFiPollerTests
 {
     private static readonly Guid SiteId = Fixtures.GetId("siteId");
 
-    private static UniFiConnection CreateConnection(HttpMessageHandler handler) =>
-        new(handler, "unifi.test", "test-key", NullLogger.Instance);
-
-    private static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
-    {
-        using var connection = CreateConnection(handler);
-        return await UniFiPoller.PollAsync(connection, SiteId, CancellationToken.None);
-    }
-
     [Fact]
     public async Task WhenTheSiteIsPolled_ThenEveryDeviceHasItsKind()
     {
@@ -28,7 +17,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler();
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var kinds = snapshot.Devices.ToDictionary(device => device.Id, device => device.Kind);
@@ -50,7 +39,7 @@ public class UniFiPollerTests
         var firstPort = detail["interfaces"]!["ports"]!.AsArray()[0]!;
 
         // Act
-        var snapshot = await PollAsync(Fixtures.CreateHandler());
+        var snapshot = await Fixtures.PollAsync(Fixtures.CreateHandler());
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
@@ -75,7 +64,7 @@ public class UniFiPollerTests
     public async Task WhenAnAccessPointIsPolled_ThenRadiosCarryBandAndRetries()
     {
         // Arrange & Act
-        var snapshot = await PollAsync(Fixtures.CreateHandler());
+        var snapshot = await Fixtures.PollAsync(Fixtures.CreateHandler());
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == Fixtures.GetId("accessPoint").ToString());
@@ -96,7 +85,7 @@ public class UniFiPollerTests
         var expectedZoneName = zones.Single(zone => zone!["id"]!.GetValue<string>() == iotDetail["zoneId"]!.GetValue<string>())!["name"]!.GetValue<string>();
 
         // Act
-        var snapshot = await PollAsync(Fixtures.CreateHandler());
+        var snapshot = await Fixtures.PollAsync(Fixtures.CreateHandler());
 
         // Assert
         var network = snapshot.Networks.Single(candidate => candidate.Id == Fixtures.GetId("iotNetwork").ToString());
@@ -115,7 +104,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler();
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(3, snapshot.WifiNetworks.Count);
@@ -143,7 +132,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/wifi/broadcasts", HttpStatusCode.OK, broadcasts.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var defaultNetworkId = Fixtures.GetId("defaultNetwork").ToString();
@@ -163,7 +152,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{accessPointId}", HttpStatusCode.OK, detail.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == accessPointId.ToString());
@@ -180,7 +169,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<Client.UniFiResponseException>(() => PollAsync(handler));
+        var exception = await Assert.ThrowsAsync<Client.UniFiResponseException>(() => Fixtures.PollAsync(handler));
         Assert.Equal("devices", exception.Endpoint);
         Assert.Contains("no MAC address", exception.Message);
     }
@@ -207,7 +196,7 @@ public class UniFiPollerTests
             .Override($"/sites/{SiteId}/devices/{accessPointId}", HttpStatusCode.OK, detail.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var accessPoint = snapshot.Devices.Single(device => device.Id == accessPointId.ToString());
@@ -227,7 +216,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.OK, detail.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(UniFiDeviceKind.Switch, snapshot.Devices.Single(device => device.Id == switchId.ToString()).Kind);
@@ -243,7 +232,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}/statistics/latest", HttpStatusCode.NotFound, """{"statusCode":404,"code":"api.not-found","message":"Not found"}""");
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
@@ -261,7 +250,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/networks", HttpStatusCode.InternalServerError, "{}");
 
         // Act & Assert
-        await Assert.ThrowsAsync<UniFiResponseException>(() => PollAsync(handler));
+        await Assert.ThrowsAsync<UniFiResponseException>(() => Fixtures.PollAsync(handler));
     }
 
     [Fact]
@@ -269,7 +258,7 @@ public class UniFiPollerTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
         using var source = new CancellationTokenSource();
         await source.CancelAsync();
 
@@ -295,7 +284,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var client = Assert.Single(snapshot.Clients, candidate => candidate.MacAddress == "00:00:5E:00:53:99");
@@ -313,7 +302,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler(maxPageSize: 2);
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(5, snapshot.Devices.Count);
@@ -334,7 +323,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(expectedCount, snapshot.Clients.Count);
@@ -357,7 +346,7 @@ public class UniFiPollerTests
             .Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.OK, detail.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(gatewayId.ToString(), Assert.Single(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway).Id);
@@ -374,7 +363,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
@@ -391,7 +380,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/wifi/broadcasts", HttpStatusCode.OK, broadcasts.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Equal(3, snapshot.WifiNetworks.Count);
@@ -413,7 +402,7 @@ public class UniFiPollerTests
             .Override($"/sites/{SiteId}/devices/{accessPointId}/statistics/latest", HttpStatusCode.OK, statistics.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == accessPointId.ToString());
@@ -432,7 +421,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{gatewayId}", HttpStatusCode.NotFound, """{"statusCode":404,"code":"api.not-found","message":"Not found"}""");
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Null(snapshot.Devices.Single(device => device.Id == gatewayId.ToString()).Kind);
@@ -449,7 +438,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.Unauthorized, """{"statusCode":401,"code":"api.authentication.missing-credentials","message":"Missing credentials"}""");
 
         // Act & Assert
-        await Assert.ThrowsAsync<UniFiAuthenticationException>(() => PollAsync(handler));
+        await Assert.ThrowsAsync<UniFiAuthenticationException>(() => Fixtures.PollAsync(handler));
     }
 
     [Fact]
@@ -460,7 +449,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.Forbidden, """{"statusCode":403,"code":"api.forbidden","message":"Forbidden"}""");
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
@@ -482,7 +471,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
 
         // Act
-        var snapshot = await PollAsync(handler);
+        var snapshot = await Fixtures.PollAsync(handler);
 
         // Assert
         Assert.Null(Assert.Single(snapshot.Clients, client => client.MacAddress == "00:00:5E:00:53:98").Type);

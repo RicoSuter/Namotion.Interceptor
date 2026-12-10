@@ -12,15 +12,12 @@ public class UniFiConnectionTests
 {
     private static readonly Guid SiteId = Fixtures.GetId("siteId");
 
-    private static UniFiConnection CreateConnection(HttpMessageHandler handler) =>
-        new(handler, "unifi.test", "test-key", NullLogger.Instance);
-
     [Fact]
     public async Task WhenARequestOtherThanGetIsSent_ThenItThrowsBeforeSending()
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => connection.Api.V1.Sites[SiteId].Firewall.Zones.PostAsync(new CreateOrUpdateFirewallZone()));
@@ -32,7 +29,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ReadOnlyViolationException>(() => connection.Api.V1.Sites[SiteId].Wifi.Broadcasts[Guid.NewGuid()].GetAsync());
@@ -63,7 +60,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
         var offsets = new List<int>();
 
         // Act
@@ -85,7 +82,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act
         var sites = await connection.GetSitesAsync(CancellationToken.None);
@@ -102,7 +99,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler().Override("/sites", HttpStatusCode.Unauthorized, """{"statusCode":401,"code":"api.authentication.missing-credentials","message":"Missing credentials"}""");
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act & Assert
         await Assert.ThrowsAsync<UniFiAuthenticationException>(() => connection.GetSitesAsync(CancellationToken.None));
@@ -113,7 +110,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.Forbidden, """{"statusCode":403,"code":"api.forbidden","message":"Forbidden"}""");
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act
         var exception = await Assert.ThrowsAsync<UniFiPermissionException>(() => connection.SendAsync(
@@ -128,7 +125,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler().Override("/sites", HttpStatusCode.OK, "{ this is not json");
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act
         var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => connection.GetSitesAsync(CancellationToken.None));
@@ -143,7 +140,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler().Override("/sites", HttpStatusCode.InternalServerError, """{"statusCode":500,"code":"api.internal","message":"Boom"}""");
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act
         var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => connection.GetSitesAsync(CancellationToken.None));
@@ -158,7 +155,7 @@ public class UniFiConnectionTests
     public async Task WhenAListHasAnEmptyPageBeforeTotalCount_ThenPagingStops()
     {
         // Arrange
-        using var connection = CreateConnection(Fixtures.CreateHandler());
+        using var connection = Fixtures.CreateConnection(Fixtures.CreateHandler());
         var calls = 0;
 
         // Act
@@ -178,7 +175,7 @@ public class UniFiConnectionTests
     public async Task WhenTotalCountIsMissing_ThenPagingContinuesWhilePagesAreFull()
     {
         // Arrange
-        using var connection = CreateConnection(Fixtures.CreateHandler());
+        using var connection = Fixtures.CreateConnection(Fixtures.CreateHandler());
 
         // Act
         var items = await connection.ReadAllPagesAsync<int>("clients", (offset, _, _) =>
@@ -211,7 +208,7 @@ public class UniFiConnectionTests
     {
         // Arrange
         var handler = Fixtures.CreateHandler(maxPageSize: 1);
-        using var connection = CreateConnection(handler);
+        using var connection = Fixtures.CreateConnection(handler);
 
         // Act
         var clients = await connection.ReadAllPagesAsync<ClientOverview>("clients", async (offset, limit, token) =>

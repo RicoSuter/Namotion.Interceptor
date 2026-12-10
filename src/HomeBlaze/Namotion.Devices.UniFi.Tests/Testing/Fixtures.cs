@@ -2,6 +2,9 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Model;
 
 namespace Namotion.Devices.UniFi.Tests.Testing;
 
@@ -15,6 +18,16 @@ internal static class Fixtures
     /// <summary>Creates a handler that serves the recorded fixtures by request path and query. Nothing leaves the process.</summary>
     /// <param name="maxPageSize">Caps the page size of list responses below the requested limit.</param>
     internal static FixtureHandler CreateHandler(int? maxPageSize = null) => new() { MaxPageSize = maxPageSize };
+
+    internal static UniFiConnection CreateConnection(HttpMessageHandler handler) =>
+        new(handler, "unifi.test", "test-key", NullLogger.Instance);
+
+    /// <summary>Polls the fixture site through <paramref name="handler"/>.</summary>
+    internal static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
+    {
+        using var connection = CreateConnection(handler);
+        return await UniFiPoller.PollAsync(connection, GetId("siteId"), CancellationToken.None);
+    }
 
     private static string GetPath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 }
