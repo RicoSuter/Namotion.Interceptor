@@ -9,7 +9,7 @@ namespace Namotion.Devices.UniFi;
 /// </summary>
 public sealed class UniFiConsoleDiscovery(IUdpDiscovery udpDiscovery) : SubjectDiscovery<UniFiConsole, UniFiDiscoveredConsole>
 {
-    internal static readonly byte[] DiscoveryRequest = [0x01, 0x00, 0x00, 0x00];
+    private static readonly byte[] DiscoveryRequest = [0x01, 0x00, 0x00, 0x00];
 
     private const int DiscoveryPort = 10001;
     private static readonly TimeSpan ListeningWindow = TimeSpan.FromSeconds(3);

@@ -144,20 +144,14 @@ public partial class UniFiConsole
     private void RestoreKnownClientsOfSite(KnownClientFile file)
     {
         var fileSiteId = file.SiteId ?? string.Empty;
-        if (_stateSiteId is null)
-        {
-            RestoreKnownClients(file);
+        _stateSiteId ??= fileSiteId;
 
-            // Compared with the resolved site, which discards the clients of another site.
-            _stateSiteId = fileSiteId;
-        }
-        else if (string.Equals(_stateSiteId, fileSiteId, StringComparison.Ordinal))
+        // The clients of another site are discarded; the save of the next applied poll, pending since the site was set,
+        // replaces the file.
+        if (string.Equals(_stateSiteId, fileSiteId, StringComparison.Ordinal))
         {
             RestoreKnownClients(file);
         }
-
-        // Otherwise the clients of the other site are discarded, and the save of the next applied poll, pending since
-        // the site was set, replaces the file.
     }
 
     /// <returns>The configured host address, or null when none is configured. Clears the state of the previous

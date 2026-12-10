@@ -15,7 +15,7 @@ public partial class UniFiConsole
     /// <see cref="UniFiDeviceMatcher"/> finds for it. Does nothing without a registry and a path resolver.
     /// Called by the polling loop only.
     /// </summary>
-    internal void ApplyDevicePaths()
+    private void ApplyDevicePaths()
     {
         var context = ((IInterceptorSubject)this).Context;
         var registry = context.TryGetService<ISubjectRegistry>();

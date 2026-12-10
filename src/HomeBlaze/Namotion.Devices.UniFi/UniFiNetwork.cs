@@ -105,7 +105,6 @@ public partial class UniFiNetwork : ITitleProvider, IIconProvider
 
     internal void Update(NetworkInfo info)
     {
-        Id = info.Id;
         Name = info.Name;
         VlanId = info.VlanId;
         IsEnabled = info.IsEnabled;

@@ -72,16 +72,7 @@ public partial class UniFiConsole : BackgroundService,
         IsConnected = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
-        LastUpdated = null;
-        ApplicationVersion = null;
-        MacAddress = null;
-        RemoteClientCount = 0;
-        Devices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
-        Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
-        Networks = new Dictionary<string, UniFiNetwork>(StringComparer.Ordinal);
-        WifiNetworks = new Dictionary<string, UniFiWifiNetwork>(StringComparer.Ordinal);
-        PresentedPublicKeyPin = null;
-        PresentedCertificateFingerprint = null;
+        ClearConsoleState();
     }
 
     [Configuration]
@@ -248,7 +239,7 @@ public partial class UniFiConsole : BackgroundService,
     /// <summary>
     /// Clients the console has not listed for this many days are forgotten.
     /// </summary>
-    internal const int ForgetClientsAfterDays = 30;
+    private const int ForgetClientsAfterDays = 30;
 
     private static readonly TimeSpan KnownClientsRefreshInterval = TimeSpan.FromHours(24);
 

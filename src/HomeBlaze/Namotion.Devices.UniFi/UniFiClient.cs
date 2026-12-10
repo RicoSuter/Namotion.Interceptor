@@ -146,7 +146,7 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         ConnectedSince = info.ConnectedAt;
         LastSeen = now;
         UplinkApiId = info.UplinkDeviceId;
-        UplinkDeviceName = uplink is null ? null : uplink.Name ?? uplink.Model ?? uplink.MacAddress;
+        UplinkDeviceName = uplink?.Title;
         UplinkDeviceMacAddress = uplink?.MacAddress;
         NetworkId = network?.Id;
         NetworkName = network?.Name;

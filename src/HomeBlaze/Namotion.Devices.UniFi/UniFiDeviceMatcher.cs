@@ -31,8 +31,7 @@ internal static class UniFiDeviceMatcher
         var byHost = new Dictionary<UniFiClient, IInterceptorSubject?>();
         foreach (var subject in subjects)
         {
-            if (subject is not (UniFiConsole or UniFiDevice) &&
-                subject is not INetworkClient &&
+            if (subject is not (UniFiConsole or UniFiDevice or INetworkClient) &&
                 subject is INetworkAdapter or INetworkHost)
             {
                 ClaimClient(clientIndex, subject, byMacAddress, byHost);

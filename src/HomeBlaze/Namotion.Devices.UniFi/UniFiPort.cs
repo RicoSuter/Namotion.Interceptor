@@ -60,7 +60,6 @@ public partial class UniFiPort : ITitleProvider, IIconProvider
 
     internal void Update(PortInfo info)
     {
-        Index = info.Index;
         State = info.State;
         Connector = info.Connector;
         Speed = info.Speed;

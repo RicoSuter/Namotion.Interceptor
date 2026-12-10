@@ -13,16 +13,15 @@ namespace Namotion.Devices.UniFi.Client;
 /// </summary>
 internal sealed class UniFiConnection : IDisposable
 {
-    internal const int PageSize = 200;
+    private const int PageSize = 200;
 
     private readonly HttpClient _httpClient;
     private readonly PinnedCertificateValidator _certificateValidator;
-    private readonly ILogger _logger;
     private readonly HttpClientRequestAdapter _adapter;
 
     internal UniFiConnection(HttpMessageHandler innerHandler, string hostAddress, string apiKey, ILogger logger, PinnedCertificateValidator? certificateValidator = null)
     {
-        _logger = logger;
+        Logger = logger;
         _certificateValidator = certificateValidator ?? new PinnedCertificateValidator(null);
         _httpClient = new HttpClient(new GetOnlyHandler(innerHandler)) { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -36,7 +35,7 @@ internal sealed class UniFiConnection : IDisposable
 
     internal UniFiApiClient Api { get; }
 
-    internal ILogger Logger => _logger;
+    internal ILogger Logger { get; }
 
     /// <summary>
     /// The certificate the console presented at the last handshake, null before the first.
@@ -121,7 +120,7 @@ internal sealed class UniFiConnection : IDisposable
         }
         catch (Exception exception) when (UniFiFailureTranslator.Translate(exception, endpoint, _certificateValidator.Rejected) is { } translated)
         {
-            _logger.LogDebug(exception, "The UniFi request for '{Endpoint}' failed: {Failure}", endpoint, translated.Message);
+            Logger.LogDebug(exception, "The UniFi request for '{Endpoint}' failed: {Failure}", endpoint, translated.Message);
             throw translated;
         }
     }

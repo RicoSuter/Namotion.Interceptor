@@ -26,7 +26,7 @@ internal sealed record UniFiDiscoveryReply(string MacAddress, string? Name, stri
     /// byte, a big-endian length (2 bytes) and the value.
     /// </summary>
     /// <returns>The reply, or null when the datagram is truncated, malformed or carries no MAC address.</returns>
-    public static UniFiDiscoveryReply? TryParse(ReadOnlySpan<byte> payload)
+    internal static UniFiDiscoveryReply? TryParse(ReadOnlySpan<byte> payload)
     {
         if (payload.Length < HeaderLength || payload[0] != 1 || payload[1] != 0)
         {
