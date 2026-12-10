@@ -84,6 +84,8 @@ public class SunSpecTestServerTests
 
         // Assert
         Assert.NotNull(silentRead);
+        Assert.IsNotType<ModbusException>(silentRead);
+        Assert.Contains(server.Requests, request => request is { UnitId: 1, Address: 57600 });
         Assert.Equal([0x5375, 0x6E53], marker);
     }
 }

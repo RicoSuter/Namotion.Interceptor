@@ -18,8 +18,7 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _silentRanges = [];
     private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
-    private readonly TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _silentWaiters;
+    private TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ModbusTcpServer? _server;
 
     public SunSpecTestServer(params byte[] unitIds)
@@ -35,7 +34,16 @@ internal sealed class SunSpecTestServer : IDisposable
     /// Gets how long a read of a silent range waits before it is answered with "illegal data address", which the
     /// client has stopped waiting for by then.
     /// </summary>
-    public TimeSpan SilenceDuration { get; init; } = TimeSpan.FromSeconds(2);
+    public TimeSpan SilenceDuration
+    {
+        get;
+        init
+        {
+            // FluentModbus closes connections idle for a minute and waits for their request handlers, so a longer wait would deadlock.
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(value, TimeSpan.FromMinutes(1));
+            field = value;
+        }
+    } = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Gets every read request received, in order.
@@ -55,7 +63,10 @@ internal sealed class SunSpecTestServer : IDisposable
             server.AddUnit(unitId);
         }
 
-        server.RequestValidator = ValidateRequest;
+        var silenceReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _silenceReleased = silenceReleased;
+        server.RequestValidator = (unitId, functionCode, address, quantity) =>
+            ValidateRequest(server, silenceReleased, unitId, functionCode, address, quantity);
         lock (_stateLock)
         {
             // The ranges of a previous run would make the fresh server accept reads of units without a chain.
@@ -78,18 +89,25 @@ internal sealed class SunSpecTestServer : IDisposable
     {
         // A stalled request handler returns before the server stops.
         _silenceReleased.TrySetResult();
-        if (Volatile.Read(ref _silentWaiters) > 0)
-        {
-            // The released handler's connection removes itself from the server while it is being stopped, which
-            // FluentModbus does not tolerate; let the abandoned connections close first.
-            SpinWait.SpinUntil(() => Volatile.Read(ref _silentWaiters) == 0 && ConnectionCount == 0, TimeSpan.FromSeconds(2));
-        }
-
         var server = _server;
         _server = null;
         if (server is not null)
         {
-            server.Stop();
+            // FluentModbus enumerates its request handlers without the lock while its cleanup removes closed ones under
+            // it, which throws when a client disconnected shortly before; a repeated stop is harmless and finishes the job.
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    server.Stop();
+                    break;
+                }
+                catch (InvalidOperationException) when (attempt < 3)
+                {
+                    Thread.Yield();
+                }
+            }
+
             server.Dispose();
         }
     }
@@ -186,7 +204,7 @@ internal sealed class SunSpecTestServer : IDisposable
 
     private ModbusTcpServer GetServer() => _server ?? throw new InvalidOperationException("The test server is not started.");
 
-    private ModbusExceptionCode ValidateRequest(byte unitId, ModbusFunctionCode functionCode, ushort address, ushort quantity)
+    private ModbusExceptionCode ValidateRequest(ModbusTcpServer server, TaskCompletionSource silenceReleased, byte unitId, ModbusFunctionCode functionCode, ushort address, ushort quantity)
     {
         if (functionCode != ModbusFunctionCode.ReadHoldingRegisters)
         {
@@ -210,25 +228,23 @@ internal sealed class SunSpecTestServer : IDisposable
         {
             // Simulates a stalled device; the wait is bounded and released when the server stops.
             // FluentModbus validates under the server-wide lock, which would stall the other connections too.
-            var serverLock = _server?.Lock;
+            var serverLock = server.Lock;
             var heldCount = 0;
-            while (serverLock is not null && Monitor.IsEntered(serverLock))
+            while (Monitor.IsEntered(serverLock))
             {
                 Monitor.Exit(serverLock);
                 heldCount++;
             }
 
-            Interlocked.Increment(ref _silentWaiters);
             try
             {
-                _silenceReleased.Task.Wait(SilenceDuration);
+                silenceReleased.Task.Wait(SilenceDuration);
             }
             finally
             {
-                Interlocked.Decrement(ref _silentWaiters);
                 for (; heldCount > 0; heldCount--)
                 {
-                    Monitor.Enter(serverLock!);
+                    Monitor.Enter(serverLock);
                 }
             }
 
