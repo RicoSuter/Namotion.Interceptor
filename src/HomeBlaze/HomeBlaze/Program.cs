@@ -32,6 +32,8 @@ using Namotion.Devices.Sonos;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.FritzBox;
 using Namotion.Devices.FritzBox.HomeBlaze;
+using Namotion.Devices.UniFi;
+using Namotion.Devices.UniFi.HomeBlaze;
 using Namotion.Devices.SunSpec;
 using Namotion.Devices.SunSpec.HomeBlaze;
 using Namotion.Devices.Wallbox;
@@ -166,6 +168,8 @@ typeProvider
     .AddAssembly(typeof(SonosSystemWidget).Assembly)                                        // Namotion.Devices.Sonos.HomeBlaze
     .AddAssembly(typeof(FritzBox).Assembly)                                                 // Namotion.Devices.FritzBox
     .AddAssembly(typeof(FritzBoxWidget).Assembly)                                           // Namotion.Devices.FritzBox.HomeBlaze
+    .AddAssembly(typeof(UniFiConsole).Assembly)                                            // Namotion.Devices.UniFi
+    .AddAssembly(typeof(UniFiConsoleSetupComponent).Assembly)                              // Namotion.Devices.UniFi.HomeBlaze
     .AddAssembly(typeof(ZWaveHub).Assembly)                                                 // Namotion.Devices.ZWave
     .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation

@@ -123,6 +123,7 @@
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.UniFi/Namotion.Devices.UniFi.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.UniFi.Tests/Namotion.Devices.UniFi.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.UniFi.HomeBlaze/Namotion.Devices.UniFi.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover/Namotion.Services.Pushover.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover.Tests/Namotion.Services.Pushover.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover.HomeBlaze/Namotion.Services.Pushover.HomeBlaze.csproj" />
