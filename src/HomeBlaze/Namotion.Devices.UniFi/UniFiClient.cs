@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Networking;
 using HomeBlaze.Abstractions.Sensors;
+using Namotion.Devices.Networking;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;

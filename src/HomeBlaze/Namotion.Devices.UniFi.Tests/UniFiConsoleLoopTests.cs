@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Networking;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor;

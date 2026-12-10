@@ -1,4 +1,5 @@
 using Microsoft.Kiota.Abstractions.Serialization;
+using Namotion.Devices.Networking;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Model;
 

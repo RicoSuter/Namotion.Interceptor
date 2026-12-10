@@ -238,7 +238,7 @@ The file is saved when a client appears, leaves or is dropped, when the site cha
 
 ### Linked Devices
 
-After each poll, a client's `DevicePath` points to the subject of the same device: by MAC address (`INetworkAdapter`), otherwise by IP address or host name (`INetworkHost`) while that subject is connected. A client that several subjects match is not linked. A `UniFiDevice` is an `INetworkAdapter`, so a client entry of another router integration for a UniFi switch links to the switch. The console and its own devices are never matched, and client entries of router integrations (`INetworkClient`), including `UniFiClient`, are never matched, so a UniFi console and another router integration, such as a FRITZ!Box, can run side by side.
+After each poll, a client's `DevicePath` points to the subject of the same device, found by MAC address, IP address or host name as described in [Linking Router Clients to Devices](../development/building-subjects.md#linking-router-clients-to-devices). A host name matches the first label of the client's `Name`, which is its host name unless renamed on the console. A `UniFiDevice` is an `INetworkAdapter`, so a client entry of another router integration for a UniFi switch links to the switch. The console and its own devices are never matched, and client entries of router integrations (`INetworkClient`), including `UniFiClient`, are never matched, so a UniFi console and another router integration, such as a FRITZ!Box, can run side by side.
 
 ### Certificate Trust
 

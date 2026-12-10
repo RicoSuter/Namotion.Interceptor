@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Networking;
 using Namotion.Devices.UniFi.Model;
 
 namespace Namotion.Devices.UniFi;
