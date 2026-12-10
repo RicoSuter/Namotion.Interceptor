@@ -1,0 +1,400 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.UniFi.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.UniFi.Client
+{
+    public sealed class UniFiAuthenticationException : Namotion.Devices.UniFi.Client.UniFiException { }
+    public sealed class UniFiCertificateException : Namotion.Devices.UniFi.Client.UniFiException
+    {
+        public string Fingerprint { get; }
+        public string PresentedPublicKeyPin { get; }
+    }
+    public abstract class UniFiException : System.Exception { }
+    public sealed class UniFiPermissionException : Namotion.Devices.UniFi.Client.UniFiException
+    {
+        public string Endpoint { get; }
+    }
+    public sealed class UniFiResponseException : Namotion.Devices.UniFi.Client.UniFiException
+    {
+        public string? Code { get; }
+        public string Endpoint { get; }
+        public int? StatusCode { get; }
+    }
+}
+namespace Namotion.Devices.UniFi
+{
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiClient : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.INetworkClient, HomeBlaze.Abstractions.Sensors.IPresenceSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiClient(string macAddress) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        [System.ComponentModel.Category("Network")]
+        public System.DateTimeOffset? ConnectedSince { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        [System.ComponentModel.Category("Network")]
+        public string? ConnectionType { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Device", Position=409)]
+        [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(Namotion.Interceptor.IInterceptorSubject))]
+        [System.ComponentModel.Category("Network")]
+        public string? DevicePath { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        public string? IpAddress { get; }
+        public bool? IsPresent { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=410)]
+        [Namotion.Interceptor.Attributes.Derived]
+        [System.ComponentModel.Category("Network")]
+        public bool IsPrivateMacAddress { get; }
+        public bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403)]
+        [System.ComponentModel.Category("Network")]
+        public System.DateTimeOffset? LastSeen { get; }
+        public string MacAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public string? Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=406)]
+        [System.ComponentModel.Category("Network")]
+        public string? NetworkName { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        [System.ComponentModel.Category("Network")]
+        public string? UplinkDeviceMacAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        [System.ComponentModel.Category("Network")]
+        public string? UplinkDeviceName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=407)]
+        [System.ComponentModel.Category("Network")]
+        public int? VlanId { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
+        [System.ComponentModel.Category("Network")]
+        public string? WifiNetworkName { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public static class UniFiConnectionCheck
+    {
+        public const string InvalidHostAddressMessage = "Enter the console\'s IP address or host name without https://, with a port only wh" +
+            "en it is not 443.";
+        public static System.Threading.Tasks.Task<Namotion.Devices.UniFi.UniFiConnectionCheckResult> CheckAsync(string hostAddress, string apiKey, System.Threading.CancellationToken cancellationToken) { }
+        public static bool TryNormalizeHostAddress(string? input, out string normalized) { }
+    }
+    public sealed class UniFiConnectionCheckResult : System.IEquatable<Namotion.Devices.UniFi.UniFiConnectionCheckResult>
+    {
+        public UniFiConnectionCheckResult(bool IsSuccess, string? HostAddress, string? ErrorMessage, string? ApplicationVersion, System.Collections.Generic.IReadOnlyList<string> SiteNames, string? PublicKeyPin, string? CertificateFingerprint) { }
+        public string? ApplicationVersion { get; init; }
+        public string? CertificateFingerprint { get; init; }
+        public string? ErrorMessage { get; init; }
+        public string? HostAddress { get; init; }
+        public bool IsSuccess { get; init; }
+        public string? PublicKeyPin { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> SiteNames { get; init; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("Router")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("Network")]
+    [System.ComponentModel.Description("UniFi OS console with the devices, clients, networks and Wi-Fi networks of its si" +
+        "te")]
+    [System.ComponentModel.DisplayName("UniFi Console")]
+    public class UniFiConsole : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public const string DefaultName = "UniFi";
+        public const int DefaultPollingIntervalSeconds = 15;
+        public const int DefaultRetryIntervalSeconds = 30;
+        public const int MaximumIntervalSeconds = 3600;
+        public const int MinimumIntervalSeconds = 5;
+        public UniFiConsole(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.UniFi.UniFiConsole> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiKey { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=110)]
+        public string? ApplicationVersion { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=130)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int ClientCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=962)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiClient> Clients { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=121)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int ConnectedDeviceCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=120)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int DeviceCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=960)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiDevice> Devices { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? HostAddress { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=950)]
+        public System.DateTimeOffset? LastUpdated { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=111)]
+        [System.ComponentModel.Category("Network")]
+        public string? MacAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=961)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiNetwork> Networks { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan PollingInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=131)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int PresentClientCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=941)]
+        [System.ComponentModel.Category("Certificate")]
+        public string? PresentedCertificateFingerprint { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=940)]
+        [System.ComponentModel.Category("Certificate")]
+        public string? PresentedPublicKeyPin { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? PublicKeyPin { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=112)]
+        public int RemoteClientCount { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan RetryInterval { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Site { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public HomeBlaze.Abstractions.ServiceStatus Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StatusMessage { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=963)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiWifiNetwork> WifiNetworks { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public sealed class UniFiConsoleDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.UniFi.UniFiConsole, Namotion.Devices.UniFi.UniFiDiscoveredConsole>
+    {
+        public UniFiConsoleDiscovery(HomeBlaze.Abstractions.Discovery.IUdpDiscovery udpDiscovery) { }
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.UniFi.UniFiConsoleDiscovery.<DiscoverAsync>d__5))]
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.UniFi.UniFiDiscoveredConsole> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiDevice : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiDevice(string macAddress) { }
+        public string? AvailableSoftwareUpdate { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=414)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int ClientCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=422)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiClient> Clients { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=423)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiDevice> ConnectedDevices { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=410, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        public decimal? CpuUtilization { get; }
+        public string? Gateway { get; }
+        public string? HardwareRevision { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
+        public string? IpAddress { get; }
+        public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403)]
+        [System.ComponentModel.Category("Device")]
+        public bool? IsFirmwareUpdatable { get; }
+        public bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        public Namotion.Devices.UniFi.UniFiDeviceKind Kind { get; }
+        public string MacAddress { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Manufacturer { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=411, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        public decimal? MemoryUtilization { get; }
+        public string? Model { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public string? Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=420)]
+        public System.Collections.Generic.Dictionary<int, Namotion.Devices.UniFi.UniFiPort> Ports { get; }
+        public string? ProductCode { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=421)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiRadio> Radios { get; }
+        public string? SerialNumber { get; }
+        public int? SignalStrength { get; }
+        public string? SoftwareVersion { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        public string? State { get; }
+        public string? SubnetMask { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=413)]
+        public long? UplinkReceiveRate { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=412)]
+        public long? UplinkTransmitRate { get; }
+        public System.TimeSpan? Uptime { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum UniFiDeviceKind
+    {
+        Unknown = 0,
+        Gateway = 1,
+        Switch = 2,
+        AccessPoint = 3,
+    }
+    public sealed class UniFiDiscoveredConsole : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.UniFi.UniFiConsole>, System.IEquatable<Namotion.Devices.UniFi.UniFiDiscoveredConsole>
+    {
+        public UniFiDiscoveredConsole(string MacAddress, string HostAddress, string? Name, string? Model, string NetworkVersion) { }
+        public string? Detail { get; }
+        public string DisplayName { get; }
+        public string HostAddress { get; init; }
+        public string Key { get; }
+        public string MacAddress { get; init; }
+        public string? Model { get; init; }
+        public string? Name { get; init; }
+        public string NetworkVersion { get; init; }
+        public bool Matches(Namotion.Devices.UniFi.UniFiConsole subject) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiNetwork : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiNetwork(string id) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=409)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public int ClientCount { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=420)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiClient> Clients { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
+        public string? FirewallZoneName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=407)]
+        public bool? HasInternetAccess { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public string Id { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        public bool IsDefault { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403)]
+        public bool IsEnabled { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=406)]
+        public bool? IsIsolated { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        public string Name { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        public string? Subnet { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        public int? VlanId { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=410)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? WifiNetworkNames { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=421)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiWifiNetwork> WifiNetworks { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiPort : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiPort(int index) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        public string? Connector { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public int Index { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
+        public int? MaximumSpeed { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        [System.ComponentModel.Category("PoE")]
+        public string? PoEStandard { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=406)]
+        [System.ComponentModel.Category("PoE")]
+        public string? PoEState { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
+        public int? Speed { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        public string? State { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiRadio : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiRadio(string key) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public string Band { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        public int? Channel { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        public int? ChannelWidth { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403)]
+        public string? Standard { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        public decimal? TransmitRetries { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public static class UniFiServiceCollectionExtensions
+    {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
+    }
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public UniFiWifiNetwork(string id) { }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        public string? Bands { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        public string Id { get; }
+        public bool? IsOn { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        public string? NetworkName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        public string? SecurityType { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        public string Ssid { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=403)]
+        public int? VlanId { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}

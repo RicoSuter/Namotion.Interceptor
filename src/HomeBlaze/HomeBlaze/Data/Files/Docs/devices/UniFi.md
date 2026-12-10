@@ -1,0 +1,303 @@
+---
+title: UniFi
+icon: Router
+---
+
+# UniFi
+
+Connects to a UniFi OS console over the official, documented UniFi Network API with a read-only API key, without a cloud account or Site Manager. One `UniFiConsole` reads one site of the console: its adopted devices (gateway, switches and access points) with their ports and radios, every client with presence, the networks (VLANs) and the Wi-Fi networks. Clients are linked to the devices and networks they use, so the subject browser shows what is connected where. Everything is read only: HomeBlaze sends only GET requests, and the client refuses any other request before it is sent.
+
+## Supported Devices
+
+- UniFi OS consoles (Cloud Gateway, Dream Machine and others) that run the UniFi Network application 10.1.84 or later, which introduced the official API.
+- Verified on a UCG Fiber with Network 11.1.61 (UniFi OS 6.0.19).
+- Not supported: a Network application that does not run on a UniFi OS console, access through Site Manager (`api.ui.com`), EdgeRouter, and UniFi Protect, Access and Talk.
+
+## Setup
+
+1. Create a read-only API key as described in [Creating a Read-Only API Key](#creating-a-read-only-api-key) and check it as described in [Checking the Key](#checking-the-key).
+2. In HomeBlaze, create a **UniFi Console**. The setup searches the network for consoles, see [Discovery](#discovery); select the one found or enter its address by hand. The address field accepts an IPv4 address, an IPv6 address or a host name, without a scheme and with a port only when it is not 443 (`192.168.1.1:8443`, `[fd00::1]:8443`). An IPv6 zone id (`%`) is rejected.
+3. Enter the API key and select **Test Connection**. The check reads the Network version and the sites of the console. When the console has several sites, choose the one to read.
+4. The console's certificate is self-signed, so your browser normally warns about it; open `https://<console address>` once and read the certificate details from that warning page or the padlock. Compare that SHA-256 fingerprint with the one HomeBlaze shows here, and tick the confirmation box only once they match, then save.
+
+The certificate key is pinned on first connection; see [Certificate Trust](#certificate-trust) for how it is trusted and how to accept a new one.
+
+## Creating a Read-Only API Key
+
+The official API has no read-only key scope: a key gets the rights of the admin who creates it. The UniFi interface does not let a View Only admin create a key, so the key is created while the admin has full rights, and the admin is set back to View Only afterwards. The key keeps only read access. This is what makes the key read only, so check it afterwards, see [Checking the Key](#checking-the-key). A key created under an admin that stays Full Admin can change the network.
+
+1. In the UniFi OS settings, create a local admin, for example `homeblaze`, and enable **Restrict to local access only**. A dedicated admin keeps the key apart from your own account.
+2. Give that admin the role **Full Admin** for the **Network** application.
+3. Log in to the console as that admin.
+4. Open **Settings > Control Plane > Integrations** and select **Create API Key**. Give it a name, for example `HomeBlaze`.
+5. Copy the key. The console shows it only once.
+6. Log in with your own account again and set the admin's role for the Network application back to **View Only**.
+7. Enter the key in HomeBlaze only. Do not store it anywhere else.
+
+Treat the key as a secret in its own right. Even a read-only key can read the Wi-Fi passphrases through the API. HomeBlaze never requests the Wi-Fi details that contain them and never logs the key, and the key is stored as a secret in the configuration.
+
+If the admin is deleted or its rights change, the key stops working, see [Troubleshooting](#troubleshooting).
+
+## Checking the Key
+
+Check that the key is read only before you rely on it, and repeat the check after Network application updates. A community report describes a key that kept write rights after the admin was downgraded on another version.
+
+The check sends a request that would create a firewall zone, but with an empty body, so it creates nothing in either case. Find the id of the site first:
+
+```
+curl -k -H "X-API-Key: <key>" https://<console>/proxy/network/integration/v1/sites
+```
+
+The response lists the sites with their `id`. Then send the empty request:
+
+```
+curl -k -X POST -H "X-API-Key: <key>" -H "Content-Type: application/json" -d '{}' https://<console>/proxy/network/integration/v1/sites/<site id>/firewall/zones
+```
+
+| Status | Meaning |
+|---|---|
+| 403 | The key is read only. This is the expected answer. |
+| 400 | The key can write: the console accepted the request and only rejected the empty body. Revoke the key and create a new one as described above. |
+| 401 | The key is wrong or revoked. |
+
+`-k` skips the certificate check of the console's self-signed certificate; use it only on your own network.
+
+## Discovery
+
+The Discover page of the create dialog finds consoles with the discovery request of UniFi devices: a 4-byte broadcast to UDP port 10001 of the local network. A console answers with its name, model, MAC address and Network version, and is listed with them. Only devices that report a Network version are listed, which leaves out switches and access points. A console that is already added is recognized by its MAC address, once the subject is connected, or by its host address.
+
+The broadcast reaches only the network the HomeBlaze host is in. A console in another VLAN, or HomeBlaze in a container on a bridge network, does not see it; enter the address by hand then.
+
+## Configuration
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `Name` | string | `UniFi` | Title |
+| `HostAddress` | string | | IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6 zone id is not supported. |
+| `ApiKey` | string | | The read-only API key, stored as a secret |
+| `Site` | string | | Name or internal reference (such as `default`) of the site to read, ignoring case. Empty reads the only site; a console with several sites needs it. |
+| `PublicKeyPin` | string | | Base64 SHA-256 of the trusted certificate's public key. Empty trusts the key the console presents next and stores it. |
+| `PollingInterval` | TimeSpan | 15 seconds | How often the console is polled |
+| `RetryInterval` | TimeSpan | 30 seconds | Wait after a failed connection |
+
+Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped, and zero or less uses the default.
+
+```json
+{
+  "$type": "Namotion.Devices.UniFi.UniFiConsole",
+  "name": "UniFi",
+  "hostAddress": "192.168.1.1",
+  "apiKey": null,
+  "site": null,
+  "publicKeyPin": null,
+  "pollingInterval": "00:00:15",
+  "retryInterval": "00:00:30"
+}
+```
+
+Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients.
+
+## Status
+
+| `Status` | When | `StatusMessage` |
+|---|---|---|
+| Stopped | `HostAddress` empty | "No host address configured" |
+| Starting | Connecting | "Connecting..." |
+| Running | Polling | Empty; "Data may be stale (n of 3): ..." after failed polls; or a warning when the trusted certificate could not be saved |
+| Error | No API key, invalid address, connection failed, key rejected, key not allowed to read, certificate changed, site not found or unreadable data | The cause, see [Troubleshooting](#troubleshooting) |
+
+## Subject Model
+
+```
+UniFiConsole
+├── Devices[MAC]                 adopted devices: gateway, switches, access points
+│     ├── Ports[index]           Ethernet ports
+│     ├── Radios[band]           access point radios
+│     ├── Clients[MAC]           the present clients whose uplink is this device
+│     └── ConnectedDevices[MAC]  the devices whose uplink is this device
+├── Clients[MAC]                 every client seen, present or not
+├── Networks[id]                 networks (VLANs)
+│     ├── Clients[MAC]           the present clients in this network
+│     └── WifiNetworks[id]       the enabled Wi-Fi networks that serve this network
+└── WifiNetworks[id]             Wi-Fi networks (SSIDs)
+```
+
+Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
+
+Only clients with a MAC address are modeled. VPN and Teleport clients without one are only counted in `RemoteClientCount`.
+
+## Interfaces
+
+| Subject | Interfaces |
+|---|---|
+| `UniFiConsole` | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkHost`, `IHubDevice`, `ITitleProvider`, `IIconProvider`, `ILastUpdatedProvider` |
+| `UniFiDevice` | `IDeviceInfo`, `ISoftwareState`, `INetworkAdapter`, `IConnectionState`, `IUptimeState`, `ITitleProvider`, `IIconProvider` |
+| `UniFiClient` | `IPresenceSensor`, `INetworkClient`, `ITitleProvider`, `IIconProvider` |
+| `UniFiNetwork` | `ITitleProvider` |
+| `UniFiWifiNetwork` | `ISwitchState` (read only), `ITitleProvider` |
+| `UniFiPort`, `UniFiRadio` | `ITitleProvider` |
+
+## State
+
+### UniFiConsole
+
+| Property | Description |
+|---|---|
+| `ApplicationVersion` | Version of the Network application |
+| `MacAddress` | MAC address of the gateway device. Shown only when exactly one device is the gateway. |
+| `DeviceCount`, `ConnectedDeviceCount` | All devices and the online ones |
+| `ClientCount`, `PresentClientCount` | All clients seen and the ones the console lists now |
+| `RemoteClientCount` | Clients the console lists that are not on the site's networks, such as VPN and Teleport clients |
+| `PresentedPublicKeyPin` | The key the console presents while it is not the trusted one |
+| `PresentedCertificateFingerprint` | SHA-256 fingerprint of that certificate, the form browsers show, to compare before accepting it in the edit dialog |
+
+### UniFiDevice
+
+| Property | Unit | Description |
+|---|---|---|
+| `Name`, `Model`, `Manufacturer` | | Identity; the manufacturer is always Ubiquiti |
+| `Kind` | | `Gateway`, `Switch`, `AccessPoint` or `Unknown`, see [How It Works](#how-it-works) |
+| `State`, `IsConnected` | | The state the console reports, such as `ONLINE`, and whether it is online |
+| `SoftwareVersion`, `IsFirmwareUpdatable` | | Firmware; the API says whether an update exists, not its version |
+| `IpAddress`, `MacAddress` | | Addresses |
+| `Uptime` | | Time since the device started |
+| `CpuUtilization`, `MemoryUtilization` | % | Load |
+| `UplinkTransmitRate`, `UplinkReceiveRate` | bit/s | Current traffic towards and from the uplink |
+| `ClientCount` | | Present clients connected to the device |
+
+### UniFiPort
+
+| Property | Unit | Description |
+|---|---|---|
+| `Index`, `State`, `Connector` | | Port number, link state (`UP` or `DOWN`) and connector type |
+| `Speed`, `MaximumSpeed` | Mbit/s | Negotiated and maximum link speed |
+| `PoEStandard`, `PoEState` | | Power over Ethernet standard and state |
+
+### UniFiRadio
+
+| Property | Unit | Description |
+|---|---|---|
+| `Band`, `Channel`, `ChannelWidth`, `Standard` | MHz for the width | Radio settings |
+| `TransmitRetries` | % | Share of transmissions that were retries |
+
+### UniFiClient
+
+| Property | Description |
+|---|---|
+| `IsPresent` | Whether the console lists the client; empty after a restart until the first successful poll |
+| `Name`, `IpAddress`, `MacAddress` | Identity. The name is often a generated vendor name with a MAC suffix. |
+| `IsPrivateMacAddress` | Whether `MacAddress` is locally administered: a private address, which a phone or computer may replace with a new one, or the address of a virtual adapter |
+| `IsWireless`, `ConnectionType` | How it is connected; the type as the console reports it, such as `WIRED` or `WIRELESS` |
+| `ConnectedSince`, `LastSeen` | When the connection started, and the time of the last poll that listed the client |
+| `UplinkDeviceName`, `UplinkDeviceMacAddress` | The device the client is connected to, empty while absent |
+| `NetworkName`, `VlanId` | The network of the client, empty while absent or when unknown, see [How It Works](#how-it-works) |
+| `WifiNetworkName` | The Wi-Fi of a wireless client, empty when the console does not tell it, see [How It Works](#how-it-works) |
+| `DevicePath` | Path of the subject of this device, see [Linked Devices](#linked-devices) |
+
+### UniFiNetwork
+
+| Property | Description |
+|---|---|
+| `Id`, `Name`, `VlanId` | Identity |
+| `IsEnabled`, `IsDefault` | Whether the network is enabled and the default one |
+| `Subnet` | CIDR notation, empty when the console reports none |
+| `IsIsolated`, `HasInternetAccess` | Isolation and internet access, empty when the console does not report them |
+| `FirewallZoneName` | The firewall zone of the network |
+| `ClientCount`, `WifiNetworkNames` | Present clients and the sorted SSIDs of the enabled Wi-Fi networks that serve the network |
+
+### UniFiWifiNetwork
+
+| Property | Description |
+|---|---|
+| `Id`, `Ssid` | Identity |
+| `IsOn` | Whether the Wi-Fi is enabled; read only |
+| `NetworkName`, `VlanId` | The network the Wi-Fi joins its clients to |
+| `Bands`, `SecurityType` | Bands it is broadcast on and the security type |
+
+## How It Works
+
+The console is polled every `PollingInterval`, read only: the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages, then the details and statistics of every device and the details of every network, and applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with the error `The device '<id>' has no MAC address.`
+
+The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
+
+### Device Kind
+
+The `gateway` and `accessPoint` features of a device decide its kind, otherwise the `switching` feature makes it a switch. Some gateways, such as the UCG Fiber, report only `switching`. When no device reports the `gateway` feature, the only online device without an uplink is taken as the gateway. With none or several such devices, no device is the gateway. The console's `MacAddress` is the gateway's, and is shown only when exactly one device is the gateway.
+
+### Network and Wi-Fi of a Client
+
+- **Network** and **VLAN** come from the network whose IPv4 subnet contains the client's IP address. A client in no subnet, or in several, has none.
+- **Wi-Fi network** is set for a wireless client only when its network is served by exactly one enabled Wi-Fi network. A Wi-Fi serves the network it joins its clients to, which for a Wi-Fi on the default network is the default network, and the networks of its preshared keys. When two SSIDs share a VLAN, their wireless clients have none.
+
+### Known Clients
+
+So that presence survives a restart, the clients seen are kept in a JSON file `UniFi/<canonical path of the subject>.json` under the data directory. It holds only the MAC address, name, time last seen and the id of the site of each client. On start, every kept client appears with `IsPresent` empty (unknown), so a restart does not report everyone as away, and the first successful poll sets it.
+
+The file is saved when a client appears, leaves or is dropped, when the site changes, at most once a day otherwise to refresh the time last seen, and when the subject stops. It is not written on every poll. A client that has not been listed for 30 days is dropped from the file and the model, so rotating private MAC addresses do not pile up. The clients of a file written for another site are discarded. Without a data directory, nothing is kept.
+
+### Linked Devices
+
+After each poll, a client's `DevicePath` points to the subject of the same device: by MAC address (`INetworkAdapter`), otherwise by IP address or host name (`INetworkHost`) while that subject is connected. A client that several subjects match is not linked. A `UniFiDevice` is an `INetworkAdapter`, so a client entry of another router integration for a UniFi switch links to the switch. The console and its own devices are never matched, and client entries of router integrations (`INetworkClient`), including `UniFiClient`, are never matched, so a UniFi console and another router integration, such as a FRITZ!Box, can run side by side.
+
+### Certificate Trust
+
+The console's certificate is self-signed, so its public key, not its certificate chain, is what gets checked against `PublicKeyPin`.
+
+- **No `PublicKeyPin` configured:** the connection trusts the key its first handshake presents, and refuses a later handshake on that connection with a different key. The trusted key is written to `PublicKeyPin` and saved through the subject's configuration storage; when that storage is not available, for example in a standalone host, the key is kept in memory only, and `StatusMessage` carries a warning until a save succeeds, retried on every reconnect.
+- **A key other than the configured `PublicKeyPin`:** the connection fails and the key is shown in `PresentedPublicKeyPin` and `PresentedCertificateFingerprint`. Accepting it with **Accept New Certificate** in the edit dialog takes effect once the dialog is saved.
+
+## Network and Firewall
+
+HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`. Discovery uses a UDP broadcast on port 10001.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Setup finds no console | The broadcast does not reach the console's network, for example from another VLAN or from a container on a bridge network, or UDP port 10001 is blocked. Enter the address by hand. |
+| "Enter the console's IP address or host name without https://, with a port only when it is not 443." | The address has a scheme, a path, a space or an IPv6 zone id, or the port is not 1 to 65535. |
+| "No API key configured." | `ApiKey` is empty, so the console is not contacted. |
+| "API key rejected. Check the key and that its admin still exists." | The key is wrong or revoked, or its admin was deleted. The next attempt waits 15 minutes, doubling up to 2 hours; saving the configuration retries at once. |
+| "The API key cannot read ..." | The key lacks the right to read the named endpoint, for example because the admin's role was changed. Create a new key as described above. |
+| "The console returned data HomeBlaze cannot read for ..." | The response does not match what this version of HomeBlaze expects, usually after a Network update. The endpoint is named so the mismatch can be reported. |
+| "The UniFi console presented a certificate other than the trusted one..." | The console's certificate key changed; see [Certificate Trust](#certificate-trust). |
+| Certificate error right after changing `HostAddress` | After changing the address to another console, accept its certificate (the pinned key belongs to the previous console). |
+| "The console lists no sites." | The Network application has no site the key can see. |
+| "The console has several sites. Set Site to one of: ..." | Set `Site` to one of the listed names. |
+| "Site '...' not found. Sites: ..." | `Site` matches neither the name nor the internal reference of a site; the sites are listed. |
+| "Site '...' matches several sites. Set Site to one of: ..." | Several sites share that name; use the internal reference instead. |
+| "The snapshot lists the key '...' more than once in the ..." | The console listed one device, client, network or Wi-Fi network twice; the poll is rejected and shown as stale data. |
+| "The device '...' has no MAC address." | The console lists a device without a MAC address; the poll fails until the console lists none. |
+| "Data may be stale (n of 3)" | A poll failed; after three in a row the connection is reset and retried after `RetryInterval`. |
+| A client shows no network | Its IP address is in no subnet or in several. The API reports no VLAN per client. |
+| A wireless client shows no Wi-Fi | Its network is served by no Wi-Fi network or by several, see [How It Works](#how-it-works). |
+
+## Limitations
+
+- The official API lists only connected clients; the clients seen earlier are kept by HomeBlaze, see [Known Clients](#known-clients).
+- The API reports no switch port and no Wi-Fi network per client. The Wi-Fi network is derived, and only when its network has one Wi-Fi network.
+- The API reports no WAN status and no external IP address.
+- Clients without a MAC address, such as VPN and Teleport clients, are only counted in `RemoteClientCount`.
+- Presence is delayed by up to `PollingInterval`: the API has no push.
+- No firewall policies or ACL rules yet.
+- One subject reads one site.
+
+## Follow-ups
+
+- Firewall policies and ACL rules, so reachability between networks can be answered.
+- The internal API as an optional second source: switch port, Wi-Fi network and VLAN per client, signal strength, first seen, offline clients, WAN status and external IP address.
+- Widgets and a topology view.
+- Live updates.
+
+## Regenerating the Client
+
+The API client in `Namotion.Devices.UniFi/Client/Generated` is generated with Kiota from the spec of the Network version in `Client/Spec`, and is internal. To move to a newer Network version:
+
+1. Open `https://<console>/proxy/network/api-docs/integration.json` in a browser with a logged-in session. The console serves the spec to a session only, not to an API key.
+2. Save it as `Client/Spec/unifi-network-integration-<version>.json`, delete the old file and update the file name in `Client/Generate.ps1`.
+3. Run `Client/Generate.ps1`. It patches a copy of the spec first (numeric schemas with string enum values lose the enum, which otherwise breaks parsing at runtime, and every operation gets error responses that carry the API's code and message), then runs the pinned Kiota tool.
+4. Review the patch output and the resulting diff, then run the tests. When a response of a new version no longer parses, add an explicit patch to the script.
+
+## References
+
+- [UniFi developer documentation](https://developer.ui.com/)
