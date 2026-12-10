@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
@@ -18,7 +19,7 @@ public class UniFiMergeTests
     private static readonly DateTimeOffset PollTime = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
 
     private static UniFiConsole CreateConsole(FakeTimeProvider? timeProvider = null) =>
-        new() { TimeProvider = timeProvider ?? new FakeTimeProvider(PollTime) };
+        new(NullLogger<UniFiConsole>.Instance) { TimeProvider = timeProvider ?? new FakeTimeProvider(PollTime) };
 
     private static List<DeviceInfo> DefaultDevices() =>
     [

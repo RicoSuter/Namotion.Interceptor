@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.UniFi;
@@ -43,8 +44,23 @@ public partial class UniFiConsole : BackgroundService,
     /// </summary>
     public const int DefaultRetryIntervalSeconds = 30;
 
-    public UniFiConsole()
+    /// <summary>
+    /// The shortest <see cref="PollingInterval"/> and <see cref="RetryInterval"/>, in seconds; a shorter one is raised to it.
+    /// </summary>
+    public const int MinimumIntervalSeconds = 5;
+
+    /// <summary>
+    /// The longest <see cref="PollingInterval"/> and <see cref="RetryInterval"/>, in seconds; a longer one is lowered to it.
+    /// </summary>
+    public const int MaximumIntervalSeconds = 3600;
+
+    private readonly ILogger<UniFiConsole> _logger;
+    private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+
+    public UniFiConsole(ILogger<UniFiConsole> logger)
     {
+        _logger = logger;
+
         Name = DefaultName;
         HostAddress = null;
         ApiKey = null;
@@ -72,7 +88,8 @@ public partial class UniFiConsole : BackgroundService,
     public partial string Name { get; set; }
 
     /// <summary>
-    /// The IP address or host name of the console, with a port when it is not 443. Empty stops the subject.
+    /// The IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6
+    /// zone id is not supported.
     /// </summary>
     [Configuration]
     public partial string? HostAddress { get; set; }
@@ -81,7 +98,8 @@ public partial class UniFiConsole : BackgroundService,
     public partial string? ApiKey { get; set; }
 
     /// <summary>
-    /// The name or id of the site to read. Empty reads the only site, or the default site when there are several.
+    /// The name or internal reference (such as <c>default</c>) of the site to read, ignoring case. Empty reads the only
+    /// site; a console with several sites needs it.
     /// </summary>
     [Configuration]
     public partial string? Site { get; set; }
@@ -223,7 +241,7 @@ public partial class UniFiConsole : BackgroundService,
     public string? IconColor => IsConnected ? "Success" : null;
 
     /// <summary>
-    /// The clock that stamps a poll.
+    /// The clock that stamps a poll and times the waits of the polling loop. Set before the subject starts.
     /// </summary>
     internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
@@ -236,6 +254,7 @@ public partial class UniFiConsole : BackgroundService,
 
     private string? _siteId;
     private bool _isKnownClientsDirty;
+    private bool _isKnownClientsSaveFailureLogged;
     private DateTimeOffset? _lastKnownClientsSave;
 
     /// <summary>
@@ -259,19 +278,73 @@ public partial class UniFiConsole : BackgroundService,
         }
     }
 
-    /// <inheritdoc />
-    public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    private TimeSpan EffectivePollingInterval => GetEffectiveInterval(PollingInterval, DefaultPollingIntervalSeconds);
+
+    private TimeSpan EffectiveRetryInterval => GetEffectiveInterval(RetryInterval, DefaultRetryIntervalSeconds);
+
+    /// <summary>
+    /// Returns the configured interval clamped to <see cref="MinimumIntervalSeconds"/> through
+    /// <see cref="MaximumIntervalSeconds"/>, or the default when it is zero or negative.
+    /// </summary>
+    internal static TimeSpan GetEffectiveInterval(TimeSpan configured, int defaultSeconds)
+    {
+        if (configured <= TimeSpan.Zero)
+        {
+            return TimeSpan.FromSeconds(defaultSeconds);
+        }
+
+        var minimum = TimeSpan.FromSeconds(MinimumIntervalSeconds);
+        var maximum = TimeSpan.FromSeconds(MaximumIntervalSeconds);
+        if (configured < minimum)
+        {
+            return minimum;
+        }
+
+        return configured > maximum ? maximum : configured;
+    }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await Task.Delay(Timeout.Infinite, stoppingToken);
+            _configurationChanged.Release();
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (SemaphoreFullException)
         {
-            // Stopped.
+            // A change is already pending.
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <returns>True when the configuration changed within <paramref name="timeout"/>, measured on <see cref="TimeProvider"/>.</returns>
+    private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken stoppingToken)
+    {
+        if (timeout == Timeout.InfiniteTimeSpan)
+        {
+            try
+            {
+                await _configurationChanged.WaitAsync(stoppingToken);
+                return true;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        // A canceled wait never takes the semaphore, so a change released after the timeout stays pending for the next wait.
+        using var timeoutSource = new CancellationTokenSource(timeout, TimeProvider);
+        using var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeoutSource.Token);
+        try
+        {
+            await _configurationChanged.WaitAsync(linkedSource.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (linkedSource.IsCancellationRequested)
+        {
+            return false;
         }
     }
 }

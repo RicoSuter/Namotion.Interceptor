@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using HomeBlaze.Abstractions;
+using Namotion.Interceptor;
 
 namespace Namotion.Devices.UniFi;
 
@@ -31,6 +33,23 @@ internal interface IUniFiKnownClientStore
 /// </summary>
 internal sealed class UniFiKnownClientStore(string filePath) : IUniFiKnownClientStore
 {
+    /// <returns>The store of the subject in <c>UniFi</c> below the data directory, named after the subject's canonical
+    /// path, which unlike the subject id stays the same across restarts; null without a data directory or a canonical
+    /// path.</returns>
+    internal static UniFiKnownClientStore? TryCreate(IInterceptorSubject subject)
+    {
+        var dataDirectory = subject.Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
+        if (dataDirectory is null)
+        {
+            return null;
+        }
+
+        var canonicalPath = subject.Context.TryGetService<ISubjectPathResolver>()?.GetPath(subject, PathStyle.Canonical);
+        return string.IsNullOrEmpty(canonicalPath)
+            ? null
+            : new UniFiKnownClientStore(Path.Combine(dataDirectory, "UniFi", GetFileName(canonicalPath) + ".json"));
+    }
+
     /// <returns>The file name, without the extension, for the canonical path of a subject: every character outside
     /// letters, digits, <c>-</c> and <c>_</c> becomes <c>_</c>.</returns>
     internal static string GetFileName(string canonicalPath) =>

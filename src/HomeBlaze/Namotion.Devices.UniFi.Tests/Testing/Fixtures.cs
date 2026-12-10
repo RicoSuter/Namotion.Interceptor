@@ -29,6 +29,7 @@ internal sealed class FixtureHandler : HttpMessageHandler
 {
     private readonly ConcurrentQueue<RecordedRequest> _requests = new();
     private readonly ConcurrentDictionary<string, (HttpStatusCode StatusCode, string Body)> _overrides = new();
+    private readonly ConcurrentDictionary<string, Exception> _failures = new();
 
     internal int? MaxPageSize { get; init; }
 
@@ -41,6 +42,20 @@ internal sealed class FixtureHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Fails requests to <paramref name="path"/> (below /v1) with the exception, as a transport failure does.</summary>
+    internal FixtureHandler Fail(string path, Exception exception)
+    {
+        _failures[path] = exception;
+        return this;
+    }
+
+    /// <summary>Serves <paramref name="path"/> from the fixtures again.</summary>
+    internal void Reset(string path)
+    {
+        _overrides.TryRemove(path, out _);
+        _failures.TryRemove(path, out _);
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -48,6 +63,11 @@ internal sealed class FixtureHandler : HttpMessageHandler
 
         var index = uri.AbsolutePath.IndexOf("/v1", StringComparison.Ordinal);
         var path = index < 0 ? uri.AbsolutePath : uri.AbsolutePath[(index + 3)..];
+
+        if (_failures.TryGetValue(path, out var failure))
+        {
+            return Task.FromException<HttpResponseMessage>(failure);
+        }
 
         if (_overrides.TryGetValue(path, out var overridden))
         {

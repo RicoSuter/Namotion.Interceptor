@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Namotion.Devices.UniFi.Model;
 
 namespace Namotion.Devices.UniFi;
@@ -168,7 +169,7 @@ public partial class UniFiConsole
 
     /// <summary>
     /// Writes the known client file now. Does nothing without a <see cref="KnownClientStore"/>. A write that fails is
-    /// retried by the next snapshot.
+    /// logged once per run of failures and retried by the next snapshot; it never fails the caller.
     /// </summary>
     internal void SaveKnownClients()
     {
@@ -190,14 +191,34 @@ public partial class UniFiConsole
         {
             store.Save(new KnownClientFile(SiteId, known));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
+            // The clients are only remembered for the next start, so a store failure must not fail the poll.
             _isKnownClientsDirty = true;
+            if (!_isKnownClientsSaveFailureLogged)
+            {
+                _isKnownClientsSaveFailureLogged = true;
+                LogKnownClientsSaveFailure(exception);
+            }
+
             return;
         }
 
         _isKnownClientsDirty = false;
+        _isKnownClientsSaveFailureLogged = false;
         _lastKnownClientsSave = TimeProvider.GetUtcNow();
+    }
+
+    private void LogKnownClientsSaveFailure(Exception exception)
+    {
+        if (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(exception, "UniFi console {HostAddress}: saving the known clients failed; retrying with the next poll.", HostAddress);
+        }
+        else
+        {
+            _logger.LogError(exception, "UniFi console {HostAddress}: the known client store failed; retrying with the next poll.", HostAddress);
+        }
     }
 
     private void ApplyDeviceChildren(IReadOnlyList<DeviceInfo> infos)

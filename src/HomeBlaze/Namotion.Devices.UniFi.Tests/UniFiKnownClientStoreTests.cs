@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.UniFi.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.UniFi.Tests;
@@ -44,7 +46,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         var time = new FakeTimeProvider(PollTime);
         var store = new CountingStore();
-        return (new UniFiConsole { TimeProvider = time, KnownClientStore = store }, store, time);
+        return (new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = time, KnownClientStore = store }, store, time);
     }
 
     [Fact]
@@ -231,7 +233,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     public void WhenThereIsNoStore_ThenSnapshotsAndStopDoNotSave()
     {
         // Arrange
-        var console = new UniFiConsole { TimeProvider = new FakeTimeProvider(PollTime) };
+        var console = new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = new FakeTimeProvider(PollTime) };
 
         // Act
         console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
@@ -240,5 +242,68 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         // Assert
         Assert.Null(console.KnownClientStore);
         Assert.Single(console.Clients);
+    }
+
+    [Fact]
+    public void WhenSavingFailsRepeatedly_ThenOneWarningIsLoggedPerFailureStreak()
+    {
+        // Arrange
+        var logger = new RecordingLogger<UniFiConsole>();
+        var store = new FailingStore { Failure = new IOException("Disk full.") };
+        var time = new FakeTimeProvider(PollTime);
+        var console = new UniFiConsole(logger) { TimeProvider = time, KnownClientStore = store };
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        time.Advance(TimeSpan.FromSeconds(15));
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        store.Failure = null;
+        time.Advance(TimeSpan.FromSeconds(15));
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        store.Failure = new IOException("Disk full.");
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac), Snapshots.Client(OtherClientMac)]));
+
+        // Assert
+        Assert.Equal(4, store.SaveCount);
+        Assert.Equal(2, logger.Warnings.Count);
+        Assert.Empty(logger.Errors);
+    }
+
+    [Fact]
+    public void WhenTheStoreThrowsAnUnexpectedException_ThenTheSnapshotIsAppliedAndAnErrorIsLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger<UniFiConsole>();
+        var store = new FailingStore { Failure = new InvalidOperationException("Broken store.") };
+        var console = new UniFiConsole(logger) { TimeProvider = new FakeTimeProvider(PollTime), KnownClientStore = store };
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+
+        // Assert
+        Assert.True(console.Clients[ClientMac].IsPresent);
+        Assert.Single(logger.Errors);
+    }
+
+    private sealed class FailingStore : IUniFiKnownClientStore
+    {
+        internal Exception? Failure { get; set; }
+
+        internal int SaveCount { get; private set; }
+
+        public KnownClientFile Load(out bool isCorrupt)
+        {
+            isCorrupt = false;
+            return new KnownClientFile(null, []);
+        }
+
+        public void Save(KnownClientFile file)
+        {
+            SaveCount++;
+            if (Failure is { } failure)
+            {
+                throw failure;
+            }
+        }
     }
 }
