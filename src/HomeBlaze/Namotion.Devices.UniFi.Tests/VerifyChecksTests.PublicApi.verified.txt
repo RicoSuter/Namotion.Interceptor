@@ -166,7 +166,7 @@ namespace Namotion.Devices.UniFi
         public string? PresentedPublicKeyPin { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? PublicKeyPin { get; set; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=112)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=132)]
         public int RemoteClientCount { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.TimeSpan RetryInterval { get; set; }
@@ -222,7 +222,7 @@ namespace Namotion.Devices.UniFi
         [System.ComponentModel.Category("Device")]
         public bool? IsFirmwareUpdatable { get; }
         public bool? IsWireless { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=401)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=391)]
         public Namotion.Devices.UniFi.UniFiDeviceKind Kind { get; }
         public string MacAddress { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -230,7 +230,7 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=411, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? MemoryUtilization { get; }
         public string? Model { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=400)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=390)]
         public string? Name { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=420)]
         public System.Collections.Generic.Dictionary<int, Namotion.Devices.UniFi.UniFiPort> Ports { get; }
@@ -240,7 +240,7 @@ namespace Namotion.Devices.UniFi
         public string? SerialNumber { get; }
         public int? SignalStrength { get; }
         public string? SoftwareVersion { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=392)]
         public Namotion.Devices.UniFi.UniFiDeviceState? State { get; }
         public string? SubnetMask { get; }
         [Namotion.Interceptor.Attributes.Derived]

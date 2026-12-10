@@ -159,7 +159,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `Kind` | | `Gateway`, `Switch`, `AccessPoint` or `Unknown`, see [How It Works](#how-it-works) |
 | `State`, `IsConnected` | | The state (`Online`, `Offline`, `PendingAdoption`, `Updating`, `GettingReady`, `Adopting`, `Deleting`, `ConnectionInterrupted`, `Isolated` or `IncorrectTopology`; empty when the console reports none or one this version does not know) and whether it is `Online` |
 | `SoftwareVersion`, `IsFirmwareUpdatable` | | Firmware; the API says whether an update exists, not its version |
-| `IpAddress`, `MacAddress` | | Addresses |
+| `IpAddress`, `MacAddress` | | Addresses; for the gateway the IP address is its WAN address, as the API reports it |
 | `Uptime` | | Time since the device started |
 | `CpuUtilization`, `MemoryUtilization` | % | Load |
 | `UplinkTransmitRate`, `UplinkReceiveRate` | Mbit/s | Current traffic towards and from the uplink |
@@ -277,7 +277,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 
 - The official API lists only connected clients; the clients seen earlier are kept by HomeBlaze, see [Known Clients](#known-clients).
 - The API reports no switch port and no Wi-Fi network per client. The Wi-Fi network is derived, and only when its network has one Wi-Fi network.
-- The API reports no WAN status and no external IP address.
+- The API reports no WAN status. The gateway's `IpAddress` is its WAN address.
 - Clients without a MAC address, such as VPN and Teleport clients, are only counted in `RemoteClientCount`.
 - Presence is delayed by up to `PollingInterval`: the API has no push.
 - No firewall policies or ACL rules yet.

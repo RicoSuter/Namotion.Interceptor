@@ -112,7 +112,10 @@ public class UniFiPollerTests
         Assert.All(snapshot.WifiNetworks, wifi => Assert.Contains(wifi.NetworkId, networkIds));
         var first = snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01");
         Assert.Equal(UniFiWifiSecurityType.Wpa3Personal, first.SecurityType);
-        Assert.Equal(["5GHz", "2.4GHz", "6GHz"], first.Bands);
+        Assert.Equal(["2.4GHz", "5GHz", "6GHz"], first.Bands);
+        var joinedNetwork = snapshot.Networks.Single(network => network.Id == first.NetworkId);
+        Assert.Equal(joinedNetwork.Name, first.NetworkName);
+        Assert.Equal(joinedNetwork.VlanId, first.VlanId);
         Assert.Empty(first.PresharedKeyNetworkIds);
         Assert.DoesNotContain(handler.Requests, request => request.Path.Contains("/wifi/broadcasts/", StringComparison.Ordinal));
     }

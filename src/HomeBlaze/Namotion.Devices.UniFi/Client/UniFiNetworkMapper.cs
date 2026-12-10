@@ -153,12 +153,19 @@ internal static class UniFiNetworkMapper
         var bands = new List<string>();
         if (overview is IntegrationStandardWifiBroadcastOverviewDto { BroadcastingFrequenciesGHz: { } frequencies })
         {
+            var values = new List<double>(frequencies.Count);
             foreach (var frequency in frequencies)
             {
                 if (frequency is { } value)
                 {
-                    bands.Add(UniFiDeviceMapper.GetBand(value));
+                    values.Add(value);
                 }
+            }
+
+            values.Sort();
+            foreach (var value in values)
+            {
+                bands.Add(UniFiDeviceMapper.GetBand(value));
             }
         }
 

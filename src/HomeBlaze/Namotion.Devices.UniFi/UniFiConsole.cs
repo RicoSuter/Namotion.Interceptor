@@ -133,7 +133,7 @@ public partial class UniFiConsole : BackgroundService,
     /// <summary>
     /// The number of clients the console lists without a MAC address, such as VPN and Teleport clients.
     /// </summary>
-    [State(Position = 112)]
+    [State(Position = 132)]
     public partial int RemoteClientCount { get; internal set; }
 
     /// <summary>

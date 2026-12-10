@@ -39,7 +39,7 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         Devices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
     }
 
-    [State(Position = 400)]
+    [State(Position = 390)]
     public partial string? Name { get; internal set; }
 
     [Derived]
@@ -53,13 +53,13 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
 
     public string? HardwareRevision => null;
 
-    [State(Position = 401)]
+    [State(Position = 391)]
     public partial UniFiDeviceKind Kind { get; internal set; }
 
     /// <summary>
     /// The state the console reports, null when it reports none or one this version does not know.
     /// </summary>
-    [State(Position = 402)]
+    [State(Position = 392)]
     public partial UniFiDeviceState? State { get; internal set; }
 
     public partial bool IsConnected { get; internal set; }
