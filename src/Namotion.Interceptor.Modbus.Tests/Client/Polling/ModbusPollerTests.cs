@@ -65,6 +65,13 @@ public partial class ModbusPollerTests
     }
 
     [InterceptorSubject]
+    public partial class RangeSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, Scale = 0.01, Minimum = 0, Maximum = 1)]
+        public partial decimal? Level { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class LongStringSubject
     {
         [ModbusRegister(0, ModbusDataType.String, Length = LongStringLength)]
@@ -262,6 +269,31 @@ public partial class ModbusPollerTests
         Assert.Null(Assert.Single(notAvailableCycle, pair => pair.Key == "Factor").Value);
         Assert.False(notAvailableCycle.ContainsKey("Scaled"));
         Assert.Equal(12.4m, availableAgainCycle["Scaled"]);
+    }
+
+    [Fact]
+    public async Task WhenValueIsOutsideRange_ThenNullIsAppliedOnceUntilTheRawValueChanges()
+    {
+        // Arrange
+        var subject = new RangeSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 120);
+
+        // Act
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var outOfRangeCycle = Apply(poller);
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var unchangedCycle = Apply(poller);
+        reader.SetRegister(0, 100);
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var inRangeCycle = Apply(poller);
+
+        // Assert
+        Assert.Null(Assert.Single(outOfRangeCycle).Value);
+        Assert.Empty(unchangedCycle);
+        Assert.Equal(1.00m, Assert.Single(inRangeCycle).Value);
     }
 
     [Fact]

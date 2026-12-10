@@ -23,6 +23,8 @@ namespace Namotion.Interceptor.Modbus.Attributes
         public Namotion.Interceptor.Modbus.ModbusAddressSpace AddressSpace { get; init; }
         public Namotion.Interceptor.Modbus.ModbusDataType DataType { get; }
         public int Length { get; init; }
+        public double Maximum { get; init; }
+        public double Minimum { get; init; }
         public Namotion.Interceptor.Modbus.ModbusNotAvailableValue NotAvailableValue { get; init; }
         public double Scale { get; init; }
         public string? ScaleFactorProperty { get; init; }

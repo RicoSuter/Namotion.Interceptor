@@ -34,6 +34,7 @@ internal static class ModbusValueConverters
         var isScaled = hasDynamicScale || attribute.Scale is not 1.0;
 
         ValidateNotAvailableValue(attribute, isNullable, propertyPath);
+        ValidateRange(attribute, targetType, isNullable, propertyPath);
 
         switch (dataType)
         {
@@ -75,6 +76,29 @@ internal static class ModbusValueConverters
         }
     }
 
+    private static void ValidateRange(ModbusRegisterAttribute attribute, Type targetType, bool isNullable, string propertyPath)
+    {
+        if (!ModbusValueRange.HasBounds(attribute))
+        {
+            return;
+        }
+
+        if (!isNullable)
+        {
+            throw ModbusConfigurationException.ForMapping(propertyPath, "Minimum and Maximum require a nullable property type.");
+        }
+
+        if (attribute.DataType is ModbusDataType.Boolean or ModbusDataType.String)
+        {
+            throw ModbusConfigurationException.ForMapping(propertyPath, $"Minimum and Maximum are not supported for {attribute.DataType}.");
+        }
+
+        if (targetType == typeof(bool) || targetType == typeof(TimeSpan) || targetType.IsEnum)
+        {
+            throw ModbusConfigurationException.ForMapping(propertyPath, $"Minimum and Maximum are not supported for {targetType.Name} properties.");
+        }
+    }
+
     private static bool IsScalableTarget(Type targetType)
         => targetType == typeof(decimal) || targetType == typeof(double) || targetType == typeof(float) || targetType == typeof(TimeSpan);
 
@@ -84,18 +108,20 @@ internal static class ModbusValueConverters
     {
         var wordOrder = attribute.WordOrder;
         var staticScale = attribute.Scale;
+        var range = new ModbusValueRange(attribute);
         if (targetType == typeof(float))
         {
             return (raw, exponent) =>
             {
                 var value = ModbusRegisterCodec.ReadSingle(raw, wordOrder);
-                return isScaled ? (float)ApplyDoubleScale(value, hasDynamicScale, staticScale, exponent) : value;
+                return range.GetValueOrNull(isScaled ? (float)ApplyDoubleScale(value, hasDynamicScale, staticScale, exponent) : value);
             };
         }
 
         if (targetType == typeof(double))
         {
-            return (raw, exponent) => ApplyDoubleScale(ModbusRegisterCodec.ReadSingle(raw, wordOrder), hasDynamicScale, staticScale, exponent);
+            return (raw, exponent) => range.GetValueOrNull(
+                ApplyDoubleScale(ModbusRegisterCodec.ReadSingle(raw, wordOrder), hasDynamicScale, staticScale, exponent));
         }
 
         if (targetType == typeof(decimal))
@@ -110,7 +136,7 @@ internal static class ModbusValueConverters
                     return null;
                 }
 
-                return ToDecimal(value) * GetDecimalScale(hasDynamicScale, decimalScale, exponent);
+                return range.GetValueOrNull(ToDecimal(value) * GetDecimalScale(hasDynamicScale, decimalScale, exponent));
             };
         }
 
@@ -152,13 +178,14 @@ internal static class ModbusValueConverters
         var wordOrder = attribute.WordOrder;
         var notAvailableValue = attribute.NotAvailableValue;
         var staticScale = attribute.Scale;
+        var range = new ModbusValueRange(attribute);
 
         if (targetType == typeof(decimal))
         {
             var decimalScale = ToDecimalScale(propertyPath, staticScale);
             return (raw, exponent) => ModbusRegisterCodec.IsNotAvailable(raw, dataType, wordOrder, notAvailableValue)
                 ? null
-                : (decimal)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder) * GetDecimalScale(hasDynamicScale, decimalScale, exponent);
+                : range.GetValueOrNull((decimal)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder) * GetDecimalScale(hasDynamicScale, decimalScale, exponent));
         }
 
         if (targetType == typeof(TimeSpan))
@@ -173,12 +200,12 @@ internal static class ModbusValueConverters
         {
             return (raw, exponent) => ModbusRegisterCodec.IsNotAvailable(raw, dataType, wordOrder, notAvailableValue)
                 ? null
-                : ApplyDoubleScale((double)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder), hasDynamicScale, staticScale, exponent);
+                : range.GetValueOrNull(ApplyDoubleScale((double)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder), hasDynamicScale, staticScale, exponent));
         }
 
         return (raw, exponent) => ModbusRegisterCodec.IsNotAvailable(raw, dataType, wordOrder, notAvailableValue)
             ? null
-            : (float)ApplyDoubleScale((double)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder), hasDynamicScale, staticScale, exponent);
+            : range.GetValueOrNull((float)ApplyDoubleScale((double)ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder), hasDynamicScale, staticScale, exponent));
     }
 
     private static ModbusValueReader CreateUnscaledIntegerReader(
@@ -212,10 +239,18 @@ internal static class ModbusValueConverters
         }
 
         var typeCode = Type.GetTypeCode(targetType);
+        var range = new ModbusValueRange(attribute);
         RequireIntegralRange(propertyPath, dataType, targetType);
-        return (raw, _) => ModbusRegisterCodec.IsNotAvailable(raw, dataType, wordOrder, notAvailableValue)
-            ? null
-            : BoxIntegral(ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder), typeCode);
+        return (raw, _) =>
+        {
+            if (ModbusRegisterCodec.IsNotAvailable(raw, dataType, wordOrder, notAvailableValue))
+            {
+                return null;
+            }
+
+            var value = ModbusRegisterCodec.ReadInteger(raw, dataType, wordOrder);
+            return range.Contains(value) ? BoxIntegral(value, typeCode) : null;
+        };
     }
 
     private static object BoxIntegral(Int128 value, TypeCode typeCode) => typeCode switch

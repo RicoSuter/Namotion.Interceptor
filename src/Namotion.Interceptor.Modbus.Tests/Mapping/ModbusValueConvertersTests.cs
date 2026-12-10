@@ -630,4 +630,126 @@ public class ModbusValueConvertersTests
             ModbusValueConverters.Create(new ModbusRegisterAttribute(0, dataType) { Length = dataType == ModbusDataType.String ? 1 : 0 },
                 typeof(TimeSpan?), "Test.Property", hasDynamicScale: false));
     }
+
+    [Theory]
+    [InlineData(9, null)]
+    [InlineData(10, 10)]
+    [InlineData(15, 15)]
+    [InlineData(20, 20)]
+    [InlineData(21, null)]
+    public void WhenIntegerIsOutsideRange_ThenNullIsReturned(ushort raw, int? expected)
+    {
+        // Arrange
+        var attribute = new ModbusRegisterAttribute(0, ModbusDataType.U16) { Minimum = 10, Maximum = 20 };
+
+        // Act
+        var value = Convert(attribute, typeof(int?), [(byte)(raw >> 8), (byte)raw]);
+
+        // Assert
+        Assert.Equal(expected, value);
+    }
+
+    [Theory]
+    [InlineData(-1, null)]
+    [InlineData(0, 0.0)]
+    [InlineData(100, 10.0)]
+    [InlineData(101, null)]
+    public void WhenScaledValueIsOutsideRange_ThenNullIsReturned(short raw, double? expected)
+    {
+        // Arrange
+        var attribute = new ModbusRegisterAttribute(0, ModbusDataType.S16) { Scale = 0.1, Minimum = 0, Maximum = 10 };
+
+        // Act
+        var value = Convert(attribute, typeof(decimal?), [(byte)(raw >> 8), (byte)raw]);
+
+        // Assert
+        Assert.Equal(expected is { } number ? (decimal)number : null, value);
+    }
+
+    [Theory]
+    [InlineData(10000, 100.0)]
+    [InlineData(10001, null)]
+    public void WhenDynamicallyScaledValueIsOutsideRange_ThenNullIsReturned(ushort raw, double? expected)
+    {
+        // Arrange
+        var attribute = new ModbusRegisterAttribute(0, ModbusDataType.U16) { ScaleFactorProperty = "Factor", Maximum = 100 };
+
+        // Act
+        var value = Convert(attribute, typeof(double?), [(byte)(raw >> 8), (byte)raw], exponent: -2);
+
+        // Assert
+        Assert.Equal(expected, value);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x42, 0xC8, 0x00, 0x00 }, 1.0)] // 100
+    [InlineData(new byte[] { 0x42, 0xC9, 0x00, 0x00 }, null)] // 100.5
+    [InlineData(new byte[] { 0xBF, 0x80, 0x00, 0x00 }, null)] // -1
+    [InlineData(new byte[] { 0x00, 0x00, 0x00, 0x00 }, 0.0)] // 0
+    public void WhenScaledFloatIsOutsideRange_ThenNullIsReturned(byte[] raw, double? expected)
+    {
+        // Arrange
+        var attribute = new ModbusRegisterAttribute(0, ModbusDataType.F32) { Scale = 0.01, Minimum = 0, Maximum = 1 };
+
+        // Act
+        var value = Convert(attribute, typeof(decimal?), raw);
+
+        // Assert
+        Assert.Equal(expected is { } number ? (decimal)number : null, value);
+    }
+
+    [Theory]
+    [InlineData(typeof(float?))]
+    [InlineData(typeof(double?))]
+    [InlineData(typeof(decimal?))]
+    public void WhenFloatIsNaNAndRangeIsSet_ThenNullIsReturned(Type propertyType)
+    {
+        // Act
+        var value = Convert(new ModbusRegisterAttribute(0, ModbusDataType.F32) { Minimum = 0 }, propertyType, [0x7F, 0xC0, 0x00, 0x00]);
+
+        // Assert
+        Assert.Null(value);
+    }
+
+    [Fact]
+    public void WhenFloatEqualsMaximumInFloatPrecision_ThenValueIsReturned()
+    {
+        // Act
+        var value = Convert(new ModbusRegisterAttribute(0, ModbusDataType.F32) { Maximum = 0.1 }, typeof(float?), [0x3D, 0xCC, 0xCC, 0xCD]);
+
+        // Assert
+        Assert.Equal(0.1f, value);
+    }
+
+    [Fact]
+    public void WhenRawMatchesNotAvailableValueAndIsInRange_ThenNullIsReturned()
+    {
+        // Act
+        var value = Convert(new ModbusRegisterAttribute(0, ModbusDataType.U16)
+            {
+                NotAvailableValue = ModbusNotAvailableValue.UnsignedMaximum,
+                Maximum = ushort.MaxValue
+            },
+            typeof(int?), [0xFF, 0xFF]);
+
+        // Assert
+        Assert.Null(value);
+    }
+
+    [Theory]
+    [InlineData(ModbusDataType.U16, typeof(int))]
+    [InlineData(ModbusDataType.F32, typeof(double))]
+    [InlineData(ModbusDataType.Boolean, typeof(bool?))]
+    [InlineData(ModbusDataType.String, typeof(string))]
+    [InlineData(ModbusDataType.U16, typeof(bool?))]
+    [InlineData(ModbusDataType.U16, typeof(Mode?))]
+    [InlineData(ModbusDataType.U16, typeof(TimeSpan?))]
+    public void WhenRangeIsUsedWithUnsupportedType_ThenConfigurationExceptionIsThrown(ModbusDataType dataType, Type propertyType)
+    {
+        // Act & Assert
+        Assert.Throws<ModbusConfigurationException>(() =>
+            ModbusValueConverters.Create(
+                new ModbusRegisterAttribute(0, dataType) { Length = dataType == ModbusDataType.String ? 1 : 0, Minimum = 0 },
+                propertyType, "Test.Property", hasDynamicScale: false));
+    }
 }

@@ -60,6 +60,7 @@ To create a source for a subject at runtime, for example in a device subject tha
 | `ScaleFactorProperty` | none | Name of an S16 register property on the same subject holding a power-of-ten exponent. Combines with `Scale` (value = raw * scale * 10^exponent), and the named property must not be excluded |
 | `Length` | 0 | Register count of `String` values, at least 1 and within the address space |
 | `NotAvailableValue` | `None` | Raw pattern mapped to `null`: `SignedMaximum` (0x7FFF, 0x7FFFFFFF or 0x7FFFFFFFFFFFFFFF), `SignedMinimum` (0x8000, 0x80000000 or 0x8000000000000000) or `UnsignedMaximum` (0xFFFF, 0xFFFFFFFF or 0xFFFFFFFFFFFFFFFF) |
+| `Minimum`, `Maximum` | `NaN` (no bound) | Inclusive valid range in property value units. A value outside it is mapped to `null` |
 | `Access` | `ReadWrite` | Declares writability for a later write stage, not enforced yet |
 
 Addresses are raw protocol addresses, without the `3xxxx`/`4xxxx` documentation prefixes and without the +1 offset some tools use.
@@ -72,6 +73,7 @@ Values convert as follows:
 - `TimeSpan` takes the value a `decimal` property would get as seconds, truncated to whole ticks; use `Scale` for other units, such as `Scale = 0.001` for milliseconds.
 - String reads two ASCII characters per register up to the first NUL and trims trailing spaces.
 - `NotAvailableValue` requires a nullable property and an integer data type, and is checked before scaling.
+- `Minimum` and `Maximum` compare the converted value, after `Scale` and the scale factor, in the precision of the property type, so `Scale = 0.01` with `Maximum = 1` accepts a raw 100. Like `NotAvailableValue`, they require a nullable property and apply when the value is read, so the property and its change subscribers see `null`; `NotAvailableValue` is checked first. They require an integer, `float`, `double` or `decimal` property, so not `bool`, enum, `TimeSpan` or `string`, must be finite with `Minimum` not greater than `Maximum`, and are not allowed on a scale factor property. A NaN F32 is outside every set range.
 - With a dynamic scale factor, a mapped value is not applied until its scale factor was read once, and is applied again whenever the scale factor changes. A scale factor reading as its own `NotAvailableValue` is unknown, so its dependents are not updated until it is available again.
 - `Scale` combined with a scale factor multiplies both, so a percentage reported as 0 to 100 with an exponent can be converted to a fraction with `Scale = 0.01`.
 
