@@ -13,17 +13,32 @@ public partial class UniFiConsole
     {
         var now = TimeProvider.GetUtcNow();
 
+        // Before anything is written, so a snapshot that is rejected changes nothing.
+        EnsureUniqueKeys(snapshot);
+
         // The owning collections first, so that a subject has its parent before another collection shares it. A subject
         // an owner drops is not in the shared collections computed from the owners afterwards.
         var networkInfos = IndexNetworks(snapshot.Networks);
-        SetIfReplaced(Networks, SyncOwned(Networks, snapshot.Networks, static info => info.Id, static info => new UniFiNetwork(info.Id),
-            static (network, info) => network.Update(info), StringComparer.Ordinal), value => Networks = value);
+        var networks = SyncOwned(Networks, snapshot.Networks, networkInfos, static info => info.Id, static info => new UniFiNetwork(info.Id),
+            static (network, info, _) => network.Update(info), StringComparer.Ordinal);
+        if (!ReferenceEquals(Networks, networks))
+        {
+            Networks = networks;
+        }
 
-        SetIfReplaced(WifiNetworks, SyncOwned(WifiNetworks, snapshot.WifiNetworks, static info => info.Id, static info => new UniFiWifiNetwork(info.Id),
-            (wifiNetwork, info) => wifiNetwork.Update(info, FindNetwork(networkInfos, info.NetworkId)), StringComparer.Ordinal), value => WifiNetworks = value);
+        var wifiNetworks = SyncOwned(WifiNetworks, snapshot.WifiNetworks, networkInfos, static info => info.Id, static info => new UniFiWifiNetwork(info.Id),
+            static (wifiNetwork, info, infos) => wifiNetwork.Update(info, FindNetwork(infos, info.NetworkId)), StringComparer.Ordinal);
+        if (!ReferenceEquals(WifiNetworks, wifiNetworks))
+        {
+            WifiNetworks = wifiNetworks;
+        }
 
-        SetIfReplaced(Devices, SyncOwned(Devices, snapshot.Devices, static info => MacAddresses.Normalize(info.MacAddress)!, static info => new UniFiDevice(MacAddresses.Normalize(info.MacAddress)!),
-            static (device, info) => device.Update(info), StringComparer.Ordinal), value => Devices = value);
+        var devices = SyncOwned(Devices, snapshot.Devices, networkInfos, static info => info.MacAddress, static info => new UniFiDevice(info.MacAddress),
+            static (device, info, _) => device.Update(info), StringComparer.Ordinal);
+        if (!ReferenceEquals(Devices, devices))
+        {
+            Devices = devices;
+        }
 
         var devicesByApiId = new Dictionary<string, UniFiDevice>(Devices.Count, StringComparer.Ordinal);
         foreach (var device in Devices.Values)
@@ -56,7 +71,7 @@ public partial class UniFiConsole
 
         foreach (var info in snapshot.Clients)
         {
-            var macAddress = MacAddresses.Normalize(info.MacAddress)!;
+            var macAddress = info.MacAddress;
             listed.Add(macAddress);
 
             if (!current.TryGetValue(macAddress, out var client))
@@ -94,11 +109,20 @@ public partial class UniFiConsole
     {
         foreach (var info in infos)
         {
-            var device = Devices[MacAddresses.Normalize(info.MacAddress)!];
-            SetIfReplaced(device.Ports, SyncOwned(device.Ports, info.Ports, static port => port.Index, static port => new UniFiPort(port.Index),
-                static (port, portInfo) => port.Update(portInfo), null), value => device.Ports = value);
-            SetIfReplaced(device.Radios, SyncOwned(device.Radios, info.Radios, static radio => radio.Band, static radio => new UniFiRadio(radio.Band),
-                static (radio, radioInfo) => radio.Update(radioInfo), StringComparer.Ordinal), value => device.Radios = value);
+            var device = Devices[info.MacAddress];
+            var ports = SyncOwned(device.Ports, info.Ports, 0, static port => port.Index, static port => new UniFiPort(port.Index),
+                static (port, portInfo, _) => port.Update(portInfo), null);
+            if (!ReferenceEquals(device.Ports, ports))
+            {
+                device.Ports = ports;
+            }
+
+            var radios = SyncOwned(device.Radios, info.Radios, 0, static radio => radio.Key, static radio => new UniFiRadio(radio.Key),
+                static (radio, radioInfo, _) => radio.Update(radioInfo), StringComparer.Ordinal);
+            if (!ReferenceEquals(device.Radios, radios))
+            {
+                device.Radios = radios;
+            }
         }
     }
 
@@ -128,7 +152,11 @@ public partial class UniFiConsole
 
         foreach (var (networkId, network) in Networks)
         {
-            SetIfReplaced(network.Clients, Share(network.Clients, clientsByNetwork.GetValueOrDefault(networkId), static client => client.MacAddress), value => network.Clients = value);
+            var clients = Share(network.Clients, clientsByNetwork.GetValueOrDefault(networkId), static client => client.MacAddress);
+            if (!ReferenceEquals(network.Clients, clients))
+            {
+                network.Clients = clients;
+            }
         }
 
         ApplyNetworkWifiNetworks(servingWifiNetworks);
@@ -139,8 +167,17 @@ public partial class UniFiConsole
         var apiId = device.ApiId;
         var clients = apiId is null ? null : clientsByDevice.GetValueOrDefault(apiId);
         var connectedDevices = apiId is null ? null : devicesByUplink.GetValueOrDefault(apiId);
-        SetIfReplaced(device.Clients, Share(device.Clients, clients, static client => client.MacAddress), value => device.Clients = value);
-        SetIfReplaced(device.ConnectedDevices, Share(device.ConnectedDevices, connectedDevices, static child => child.MacAddress), value => device.ConnectedDevices = value);
+        var sharedClients = Share(device.Clients, clients, static client => client.MacAddress);
+        if (!ReferenceEquals(device.Clients, sharedClients))
+        {
+            device.Clients = sharedClients;
+        }
+
+        var sharedDevices = Share(device.ConnectedDevices, connectedDevices, static child => child.MacAddress);
+        if (!ReferenceEquals(device.ConnectedDevices, sharedDevices))
+        {
+            device.ConnectedDevices = sharedDevices;
+        }
     }
 
     /// <summary>
@@ -170,21 +207,34 @@ public partial class UniFiConsole
                 }
             }
 
-            SetIfReplaced(network.WifiNetworks, Share(network.WifiNetworks, members, static wifiNetwork => wifiNetwork.Id), value => network.WifiNetworks = value);
+            var shared = Share(network.WifiNetworks, members, static wifiNetwork => wifiNetwork.Id);
+            if (!ReferenceEquals(network.WifiNetworks, shared))
+            {
+                network.WifiNetworks = shared;
+            }
         }
     }
 
+    /// <returns>The MAC address of the gateway, null unless exactly one device is a gateway.</returns>
     private string? FindGatewayMacAddress()
     {
+        string? macAddress = null;
         foreach (var device in Devices.Values)
         {
-            if (device.Kind == UniFiDeviceKind.Gateway)
+            if (device.Kind != UniFiDeviceKind.Gateway)
             {
-                return device.MacAddress;
+                continue;
             }
+
+            if (macAddress is not null)
+            {
+                return null;
+            }
+
+            macAddress = device.MacAddress;
         }
 
-        return null;
+        return macAddress;
     }
 
     private static Dictionary<string, NetworkInfo> IndexNetworks(IReadOnlyList<NetworkInfo> networks)
@@ -242,15 +292,12 @@ public partial class UniFiConsole
 
             if (wifiNetwork.NetworkId is { } networkId)
             {
-                AddTo(indexed, networkId, wifiNetwork);
+                AddDistinct(indexed, networkId, wifiNetwork);
             }
 
             foreach (var presharedKeyNetworkId in wifiNetwork.PresharedKeyNetworkIds)
             {
-                if (presharedKeyNetworkId != wifiNetwork.NetworkId)
-                {
-                    AddTo(indexed, presharedKeyNetworkId, wifiNetwork);
-                }
+                AddDistinct(indexed, presharedKeyNetworkId, wifiNetwork);
             }
         }
 
@@ -259,6 +306,19 @@ public partial class UniFiConsole
 
     private static string? FindWifiNetworkName(NetworkInfo? network, Dictionary<string, List<WifiNetworkInfo>> servingWifiNetworks) =>
         network is not null && servingWifiNetworks.TryGetValue(network.Id, out var serving) && serving.Count == 1 ? serving[0].Ssid : null;
+
+    /// <summary>
+    /// Adds the value unless it is the one added last: values are added one after the other, so that is where a repeat is.
+    /// </summary>
+    private static void AddDistinct<T>(Dictionary<string, List<T>> groups, string key, T value) where T : class
+    {
+        if (groups.TryGetValue(key, out var group) && ReferenceEquals(group[^1], value))
+        {
+            return;
+        }
+
+        AddTo(groups, key, value);
+    }
 
     private static void AddTo<T>(Dictionary<string, List<T>> groups, string key, T value)
     {
@@ -270,26 +330,18 @@ public partial class UniFiConsole
         group.Add(value);
     }
 
-    private static void SetIfReplaced<TKey, TValue>(Dictionary<TKey, TValue> current, Dictionary<TKey, TValue> next, Action<Dictionary<TKey, TValue>> assign)
-        where TKey : notnull
-    {
-        if (!ReferenceEquals(current, next))
-        {
-            assign(next);
-        }
-    }
-
     /// <summary>
     /// Patches the subjects of the keys that exist and returns <paramref name="current"/> when the keys are unchanged,
     /// otherwise a new dictionary with the existing subjects and new ones for the new keys. The keys of
-    /// <paramref name="infos"/> are unique.
+    /// <paramref name="infos"/> are unique, which <see cref="EnsureUniqueKeys"/> checks. <paramref name="state"/> reaches <paramref name="update"/> so that it needs no capturing delegate.
     /// </summary>
-    private static Dictionary<TKey, TSubject> SyncOwned<TKey, TSubject, TInfo>(
+    private static Dictionary<TKey, TSubject> SyncOwned<TKey, TSubject, TInfo, TState>(
         Dictionary<TKey, TSubject> current,
         IReadOnlyList<TInfo> infos,
+        TState state,
         Func<TInfo, TKey> getKey,
         Func<TInfo, TSubject> create,
-        Action<TSubject, TInfo> update,
+        Action<TSubject, TInfo, TState> update,
         IEqualityComparer<TKey>? comparer)
         where TKey : notnull
     {
@@ -298,7 +350,7 @@ public partial class UniFiConsole
         {
             if (current.TryGetValue(getKey(info), out var subject))
             {
-                update(subject, info);
+                update(subject, info, state);
             }
             else
             {
@@ -318,7 +370,7 @@ public partial class UniFiConsole
             if (!current.TryGetValue(key, out var subject))
             {
                 subject = create(info);
-                update(subject, info);
+                update(subject, info, state);
             }
 
             next[key] = subject;
@@ -330,7 +382,11 @@ public partial class UniFiConsole
     /// <returns><paramref name="current"/> when it holds exactly <paramref name="members"/>, otherwise a new dictionary of them.</returns>
     private static Dictionary<string, TSubject> Share<TSubject>(Dictionary<string, TSubject> current, List<TSubject>? members, Func<TSubject, string> getKey)
     {
-        members ??= [];
+        if (members is null)
+        {
+            return current.Count == 0 ? current : new Dictionary<string, TSubject>(StringComparer.Ordinal);
+        }
+
         if (HasSameMembers(current, members, getKey))
         {
             return current;
@@ -361,5 +417,38 @@ public partial class UniFiConsole
         }
 
         return true;
+    }
+
+    /// <exception cref="InvalidOperationException">A collection of the snapshot lists a key twice.</exception>
+    private static void EnsureUniqueKeys(UniFiSnapshot snapshot)
+    {
+        EnsureUnique("networks", snapshot.Networks, static info => info.Id, StringComparer.Ordinal);
+        EnsureUnique("Wi-Fi networks", snapshot.WifiNetworks, static info => info.Id, StringComparer.Ordinal);
+        EnsureUnique("devices", snapshot.Devices, static info => info.MacAddress, StringComparer.Ordinal);
+        EnsureUnique("clients", snapshot.Clients, static info => info.MacAddress, StringComparer.Ordinal);
+        foreach (var device in snapshot.Devices)
+        {
+            EnsureUnique($"ports of device {device.MacAddress}", device.Ports, static info => info.Index, null);
+            EnsureUnique($"radios of device {device.MacAddress}", device.Radios, static info => info.Key, StringComparer.Ordinal);
+        }
+    }
+
+    private static void EnsureUnique<TInfo, TKey>(string collection, IReadOnlyList<TInfo> infos, Func<TInfo, TKey> getKey, IEqualityComparer<TKey>? comparer)
+        where TKey : notnull
+    {
+        if (infos.Count < 2)
+        {
+            return;
+        }
+
+        var keys = new HashSet<TKey>(infos.Count, comparer);
+        foreach (var info in infos)
+        {
+            var key = getKey(info);
+            if (!keys.Add(key))
+            {
+                throw new InvalidOperationException($"The snapshot lists the key '{key}' more than once in the {collection}.");
+            }
+        }
     }
 }

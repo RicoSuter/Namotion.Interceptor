@@ -78,7 +78,8 @@ public sealed class UniFiResponseException : UniFiException
     {
         if (statusCode is null)
         {
-            return $"The UniFi console answered '{endpoint}' with a response that could not be read.";
+            var unreadable = string.IsNullOrEmpty(consoleMessage) ? string.Empty : $" {consoleMessage}";
+            return $"The UniFi console answered '{endpoint}' with a response that could not be read.{unreadable}";
         }
 
         var suffix = code is null ? string.Empty : $" ({code})";

@@ -121,15 +121,120 @@ public class UniFiMergeTests
         var console = CreateConsole();
         console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
         var client = console.Clients[ClientMac];
+        var clients = console.Clients;
+        var publishedClients = console.Devices[AccessPointMac].Clients;
 
         // Act
         console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: OtherAccessPointId)]));
 
         // Assert
+        Assert.Same(clients, console.Clients);
         Assert.Same(client, console.Clients[ClientMac]);
         Assert.Empty(console.Devices[AccessPointMac].Clients);
         Assert.Same(client, console.Devices[OtherAccessPointMac].Clients[ClientMac]);
         Assert.Equal(OtherAccessPointMac, client.UplinkDeviceMacAddress);
+        Assert.Same(client, publishedClients[ClientMac]);
+    }
+
+    [Fact]
+    public void WhenAnUnchangedSnapshotIsAppliedAgain_ThenTheSharedDictionariesKeepTheirInstances()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(
+            DefaultDevices(),
+            [Snapshots.Client(ClientMac, "10.0.40.130", uplinkDeviceId: AccessPointId)],
+            [Snapshots.Network("n40", "10.0.40.0/24", 40)],
+            [Snapshots.Wifi("w1", "n40")]);
+        console.ApplySnapshot(snapshot);
+        var deviceClients = console.Devices[AccessPointMac].Clients;
+        var connectedDevices = console.Devices[GatewayMac].ConnectedDevices;
+        var networkClients = console.Networks["n40"].Clients;
+        var networkWifiNetworks = console.Networks["n40"].WifiNetworks;
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.Same(deviceClients, console.Devices[AccessPointMac].Clients);
+        Assert.Same(connectedDevices, console.Devices[GatewayMac].ConnectedDevices);
+        Assert.Same(networkClients, console.Networks["n40"].Clients);
+        Assert.Same(networkWifiNetworks, console.Networks["n40"].WifiNetworks);
+    }
+
+    [Fact]
+    public void WhenTwoRadiosShareABand_ThenBothAreKeptByTheirKeys()
+    {
+        // Arrange
+        var console = CreateConsole();
+        RadioInfo[] radios = [new("5GHz", "5GHz", 36, 80, null, null), new("5GHz 2", "5GHz", 100, 80, null, null)];
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, radios: radios)]));
+
+        // Assert
+        var deviceRadios = console.Devices[AccessPointMac].Radios;
+        Assert.Equal(["5GHz", "5GHz 2"], deviceRadios.Keys.Order());
+        Assert.Equal(100, deviceRadios["5GHz 2"].Channel);
+        Assert.Equal("5GHz", deviceRadios["5GHz 2"].Band);
+    }
+
+    [Fact]
+    public void WhenAClientMacAddressIsListedTwice_ThenApplyingThrowsAndChangesNothing()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac), Snapshots.Client(ClientMac)]);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        Assert.Contains(ClientMac, exception.Message);
+        Assert.Contains("clients", exception.Message);
+        Assert.Empty(console.Devices);
+    }
+
+    [Fact]
+    public void WhenADeviceMacAddressIsListedTwice_ThenApplyingThrows()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create([Snapshots.Device(GatewayId, GatewayMac), Snapshots.Device(AccessPointId, GatewayMac)]);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        Assert.Contains(GatewayMac, exception.Message);
+        Assert.Contains("devices", exception.Message);
+    }
+
+    [Fact]
+    public void WhenTwoDevicesAreGateways_ThenTheConsoleHasNoGatewayMacAddress()
+    {
+        // Arrange
+        var console = CreateConsole();
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([
+            Snapshots.Device(GatewayId, GatewayMac, UniFiDeviceKind.Gateway),
+            Snapshots.Device(AccessPointId, AccessPointMac, UniFiDeviceKind.Gateway)]));
+
+        // Assert
+        Assert.Null(console.MacAddress);
+    }
+
+    [Fact]
+    public void WhenAWifiListsANetworkTwice_ThenTheNetworkHoldsItOnce()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(
+            networks: [Snapshots.Network("n40", "10.0.40.0/24", 40)],
+            wifiNetworks: [Snapshots.Wifi("w1", "n40", presharedKeyNetworkIds: ["n40", "n40"])]);
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.Single(console.Networks["n40"].WifiNetworks);
     }
 
     [Fact]

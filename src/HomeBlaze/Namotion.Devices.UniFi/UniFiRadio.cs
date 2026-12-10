@@ -6,19 +6,25 @@ using Namotion.Interceptor.Attributes;
 namespace Namotion.Devices.UniFi;
 
 /// <summary>
-/// One radio of a UniFi access point, keyed by its band (2.4GHz, 5GHz or 6GHz).
+/// One radio of a UniFi access point, keyed by its band (2.4GHz, 5GHz or 6GHz), with " 2" added for a second radio of the same band.
 /// </summary>
 [InterceptorSubject]
 public partial class UniFiRadio : ITitleProvider
 {
-    public UniFiRadio(string band)
+    public UniFiRadio(string key)
     {
-        Band = band;
+        Key = key;
+        Band = key;
         Channel = null;
         ChannelWidth = null;
         Standard = null;
         TransmitRetries = null;
     }
+
+    /// <summary>
+    /// The key in the device: the band, with " 2", " 3" added for further radios of the same band.
+    /// </summary>
+    internal string Key { get; }
 
     [State(Position = 400)]
     public partial string Band { get; internal set; }
@@ -42,7 +48,7 @@ public partial class UniFiRadio : ITitleProvider
     public partial decimal? TransmitRetries { get; internal set; }
 
     [Derived]
-    public string? Title => $"Radio {Band}";
+    public string? Title => $"Radio {Key}";
 
     internal void Update(RadioInfo info)
     {

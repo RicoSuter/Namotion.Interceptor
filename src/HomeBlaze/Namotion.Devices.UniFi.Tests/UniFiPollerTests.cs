@@ -153,6 +153,39 @@ public class UniFiPollerTests
     }
 
     [Fact]
+    public async Task WhenAnAccessPointHasTwoRadiosOnOneBand_ThenBothAreMappedWithUniqueKeys()
+    {
+        // Arrange
+        var accessPointId = Fixtures.GetId("accessPoint");
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{accessPointId}.json"))!.AsObject();
+        var radios = detail["interfaces"]!["radios"]!.AsArray();
+        radios.Add(JsonNode.Parse(radios[1]!.ToJsonString()));
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{accessPointId}", HttpStatusCode.OK, detail.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == accessPointId.ToString());
+        Assert.Equal(["2.4GHz", "5GHz", "6GHz", "5GHz 2"], device.Radios.Select(radio => radio.Key));
+        Assert.Equal(["2.4GHz", "5GHz", "6GHz", "5GHz"], device.Radios.Select(radio => radio.Band));
+    }
+
+    [Fact]
+    public async Task WhenADeviceHasNoMacAddress_ThenPollingThrowsAResponseException()
+    {
+        // Arrange
+        var overviews = JsonNode.Parse(Fixtures.Read("devices.json"))!;
+        overviews["data"]!.AsArray()[0]!.AsObject().Remove("macAddress");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<Client.UniFiResponseException>(() => PollAsync(handler));
+        Assert.Equal("devices", exception.Endpoint);
+        Assert.Contains("no MAC address", exception.Message);
+    }
+
+    [Fact]
     public async Task WhenAnOfflineDeviceHasNoUplink_ThenItIsNotTakenForTheGateway()
     {
         // Arrange

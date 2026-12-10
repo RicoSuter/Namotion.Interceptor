@@ -30,7 +30,7 @@ internal static class UniFiDeviceMapper
 
     private static DeviceInfo Create(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic, UniFiDeviceKind kind) => new(
         overview.Id!.Value.ToString(),
-        UniFiClientMapper.NormalizeMacAddress(overview.MacAddress) ?? string.Empty,
+        UniFiClientMapper.NormalizeMacAddress(overview.MacAddress) ?? throw CreateMissingMacAddress(overview),
         overview.IpAddress,
         overview.Name,
         overview.Model,
@@ -47,6 +47,9 @@ internal static class UniFiDeviceMapper
         (decimal?)statistic.MemoryUtilizationPct,
         statistic.Uplink?.TxRateBps,
         statistic.Uplink?.RxRateBps);
+
+    private static UniFiResponseException CreateMissingMacAddress(AdoptedDeviceOverview overview) =>
+        new("devices", null, null, consoleMessage: $"The device '{overview.Id}' has no MAC address.");
 
     // The gateway and accessPoint features decide first. A switching device without an uplink, or a device without any known feature,
     // is the gateway only when it is the only online device without an uplink and no device has the gateway feature; otherwise the switching feature still makes it a switch.
@@ -143,21 +146,25 @@ internal static class UniFiDeviceMapper
         }
 
         var result = new List<RadioInfo>(radios.Count);
+        var bandCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var radio in radios)
         {
             if (radio.FrequencyGHz is { } frequency)
             {
-                result.Add(MapRadio(radio, GetBand(frequency), statistic));
+                var band = GetBand(frequency);
+                bandCounts[band] = bandCounts.GetValueOrDefault(band) + 1;
+                var key = bandCounts[band] == 1 ? band : $"{band} {bandCounts[band]}";
+                result.Add(MapRadio(radio, key, band, statistic));
             }
         }
 
         return [.. result];
     }
 
-    private static RadioInfo MapRadio(WirelessRadioOverview radio, string band, LatestStatisticsForADevice statistic)
+    private static RadioInfo MapRadio(WirelessRadioOverview radio, string key, string band, LatestStatisticsForADevice statistic)
     {
         var retries = statistic.Interfaces?.Radios?.FirstOrDefault(candidate => candidate.FrequencyGHz is { } other && GetBand(other) == band)?.TxRetriesPct;
-        return new RadioInfo(band, radio.Channel, radio.ChannelWidthMHz, GetWlanStandard(radio.WlanStandard), (decimal?)retries);
+        return new RadioInfo(key, band, radio.Channel, radio.ChannelWidthMHz, GetWlanStandard(radio.WlanStandard), (decimal?)retries);
     }
 
     private static string? GetWlanStandard(WirelessRadioOverview_wlanStandard? standard) => standard switch
