@@ -77,4 +77,18 @@ public class SunSpecBlockTests
         // Assert
         Assert.Equal([(0, 125), (125, 75)], ranges);
     }
+
+    [Fact]
+    public void WhenContiguousPointsExceedOneRequest_ThenRangesStartOnPointBoundaries()
+    {
+        // Arrange
+        var points = string.Join(", ", Enumerable.Range(0, 63).Select(index => $$"""{ "name": "P{{index}}", "type": "float32", "size": 2 }"""));
+        var definition = SunSpecBlockDefinitionsTests.Parse($$"""{ "name": "floats", "group": { "name": "floats", "points": [ {{points}} ] } }""");
+
+        // Act
+        var ranges = SunSpecBlockRanges.GetReadRanges(definition, maximumGap: 2);
+
+        // Assert
+        Assert.Equal([(0, 124), (124, 2)], ranges);
+    }
 }

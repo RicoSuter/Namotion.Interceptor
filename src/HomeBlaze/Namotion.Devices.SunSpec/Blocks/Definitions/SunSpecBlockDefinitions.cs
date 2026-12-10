@@ -126,7 +126,21 @@ internal static partial class SunSpecBlockDefinitions
             SunSpecPointMapping.TryMap(point);
         }
 
+        ValidateScaleFactors(definition, points);
+
         return points;
+    }
+
+    private static void ValidateScaleFactors(SunSpecBlockDefinition definition, Dictionary<string, SunSpecPointDefinition> points)
+    {
+        foreach (var point in points.Values)
+        {
+            if (point.ScaleFactor.PointName is { } scaleFactorName &&
+                !(points.TryGetValue(scaleFactorName, out var scaleFactor) && scaleFactor.Type == "sunssf"))
+            {
+                throw new JsonException($"The point {point.Name} of block {definition.Name} names the scale factor {scaleFactorName}, which is not a sunssf point of the block.");
+            }
+        }
     }
 
     private static void ValidateAddresses(SunSpecBlockDefinition definition)
@@ -156,27 +170,41 @@ internal static partial class SunSpecBlockDefinitions
                 throw new JsonException($"The point options of block {definition.Name} name the unknown point {name}.");
             }
 
-            ValidatePointOption(definition, name, options, map);
+            ValidatePointOption(definition, name, options, point, map);
         }
     }
 
-    private static void ValidatePointOption(SunSpecBlockDefinition definition, string name, SunSpecBlockPointOptions options, SunSpecPointMap map)
+    private static void ValidatePointOption(SunSpecBlockDefinition definition, string name, SunSpecBlockPointOptions options, SunSpecPointDefinition point, SunSpecPointMap map)
     {
         if (options.Minimum > options.Maximum)
         {
             throw new JsonException($"The point {name} of block {definition.Name} has a minimum greater than its maximum.");
         }
 
-        var hasRange = options.Minimum is not null || options.Maximum is not null;
-        if (hasRange && map.Kind is not (SunSpecValueKind.Number or SunSpecValueKind.Integer))
-        {
-            throw new InvalidDataException($"The point {name} of block {definition.Name} cannot have a range.");
-        }
+        ValidateRange(definition, name, options, point, map);
 
         var isInteger = map.RawType != typeof(float) && map.RawType != typeof(string);
         if (options.IsCumulative && !isInteger)
         {
             throw new InvalidDataException($"The point {name} of block {definition.Name} cannot be cumulative.");
+        }
+    }
+
+    private static void ValidateRange(SunSpecBlockDefinition definition, string name, SunSpecBlockPointOptions options, SunSpecPointDefinition point, SunSpecPointMap map)
+    {
+        if (options.Minimum is null && options.Maximum is null)
+        {
+            return;
+        }
+
+        if (point.ScaleFactor.PointName is not null)
+        {
+            throw new JsonException($"The point {name} of block {definition.Name} has a scale factor and cannot have a range.");
+        }
+
+        if (map.Kind is not (SunSpecValueKind.Number or SunSpecValueKind.Integer))
+        {
+            throw new InvalidDataException($"The point {name} of block {definition.Name} cannot have a range.");
         }
     }
 }

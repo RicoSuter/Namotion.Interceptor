@@ -14,30 +14,44 @@ internal static class SunSpecBlockRanges
 
     public static IReadOnlyList<(int Offset, int Count)> GetReadRanges(SunSpecBlockDefinition definition, int maximumGap)
     {
-        var merged = new List<(int Start, int End)>();
+        var ranges = new List<(int Offset, int Count)>();
+        var start = 0;
+        var end = 0;
+        var hasRange = false;
         foreach (var point in SunSpecPointMapping.GetPropertyPoints(definition.Group, isTopLevel: false).OrderBy(point => point.Offset))
         {
-            var start = point.Offset;
-            var end = point.Offset + point.Point.Size;
-            if (merged.Count > 0 && start - merged[^1].End <= maximumGap)
+            var pointStart = point.Offset;
+            var pointEnd = point.Offset + point.Point.Size;
+            if (hasRange && pointStart - end <= maximumGap && Math.Max(end, pointEnd) - start <= MaximumRegistersPerRead)
             {
-                merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, end));
+                end = Math.Max(end, pointEnd);
+                continue;
             }
-            else
+
+            if (hasRange)
             {
-                merged.Add((start, end));
+                AddChunks(ranges, start, end);
             }
+
+            start = pointStart;
+            end = pointEnd;
+            hasRange = true;
         }
 
-        var ranges = new List<(int Offset, int Count)>();
-        foreach (var (start, end) in merged)
+        if (hasRange)
         {
-            for (var offset = start; offset < end; offset += MaximumRegistersPerRead)
-            {
-                ranges.Add((offset, Math.Min(MaximumRegistersPerRead, end - offset)));
-            }
+            AddChunks(ranges, start, end);
         }
 
         return ranges;
+    }
+
+    // Only a single point longer than one request is cut; ranges of several points never are, so no request starts inside a point.
+    private static void AddChunks(List<(int Offset, int Count)> ranges, int start, int end)
+    {
+        for (var offset = start; offset < end; offset += MaximumRegistersPerRead)
+        {
+            ranges.Add((offset, Math.Min(MaximumRegistersPerRead, end - offset)));
+        }
     }
 }
