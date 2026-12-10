@@ -206,10 +206,10 @@ namespace Namotion.Devices.UniFi
         public int ClientCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=422)]
         public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiClient> Clients { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=423)]
-        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiDevice> ConnectedDevices { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=410, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         public decimal? CpuUtilization { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=423)]
+        public System.Collections.Generic.Dictionary<string, Namotion.Devices.UniFi.UniFiDevice> Devices { get; }
         public string? Gateway { get; }
         public string? HardwareRevision { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -298,7 +298,7 @@ namespace Namotion.Devices.UniFi
         public bool Matches(Namotion.Devices.UniFi.UniFiConsole subject) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class UniFiNetwork : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiNetwork : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiNetwork(string id) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=409)]
@@ -310,6 +310,7 @@ namespace Namotion.Devices.UniFi
         public string? FirewallZoneName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=407)]
         public bool? HasInternetAccess { get; }
+        public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         public string Id { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
@@ -346,11 +347,12 @@ namespace Namotion.Devices.UniFi
         Limited = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class UniFiPort : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiPort : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiPort(int index) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public Namotion.Devices.UniFi.UniFiPortConnector? Connector { get; }
+        public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         public int Index { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=404, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
@@ -389,7 +391,7 @@ namespace Namotion.Devices.UniFi
         Down = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class UniFiRadio : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiRadio : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiRadio(string key) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
@@ -398,6 +400,7 @@ namespace Namotion.Devices.UniFi
         public int? Channel { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public int? ChannelWidth { get; }
+        public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=403)]
         public string? Standard { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -417,11 +420,12 @@ namespace Namotion.Devices.UniFi
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiWifiNetwork(string id) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
         public string? Bands { get; }
+        public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         public string Id { get; }
         public bool? IsOn { get; }

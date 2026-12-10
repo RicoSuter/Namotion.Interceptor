@@ -78,7 +78,7 @@ public class UniFiMergeTests
     }
 
     [Fact]
-    public void WhenADeviceUplinksToAnotherDevice_ThenItIsInThatDevicesConnectedDevices()
+    public void WhenADeviceUplinksToAnotherDevice_ThenItIsInThatDevicesDevices()
     {
         // Arrange
         var console = CreateConsole();
@@ -87,10 +87,10 @@ public class UniFiMergeTests
         console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
 
         // Assert
-        Assert.Equal([AccessPointMac], console.Devices[GatewayMac].ConnectedDevices.Keys);
-        Assert.Same(console.Devices[AccessPointMac], console.Devices[GatewayMac].ConnectedDevices[AccessPointMac]);
-        Assert.Equal([OtherAccessPointMac], console.Devices[AccessPointMac].ConnectedDevices.Keys);
-        Assert.Empty(console.Devices[OtherAccessPointMac].ConnectedDevices);
+        Assert.Equal([AccessPointMac], console.Devices[GatewayMac].Devices.Keys);
+        Assert.Same(console.Devices[AccessPointMac], console.Devices[GatewayMac].Devices[AccessPointMac]);
+        Assert.Equal([OtherAccessPointMac], console.Devices[AccessPointMac].Devices.Keys);
+        Assert.Empty(console.Devices[OtherAccessPointMac].Devices);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class UniFiMergeTests
             [Snapshots.Wifi("w1", "n40")]);
         console.ApplySnapshot(snapshot);
         var deviceClients = console.Devices[AccessPointMac].Clients;
-        var connectedDevices = console.Devices[GatewayMac].ConnectedDevices;
+        var connectedDevices = console.Devices[GatewayMac].Devices;
         var networkClients = console.Networks["n40"].Clients;
         var networkWifiNetworks = console.Networks["n40"].WifiNetworks;
 
@@ -158,7 +158,7 @@ public class UniFiMergeTests
 
         // Assert
         Assert.Same(deviceClients, console.Devices[AccessPointMac].Clients);
-        Assert.Same(connectedDevices, console.Devices[GatewayMac].ConnectedDevices);
+        Assert.Same(connectedDevices, console.Devices[GatewayMac].Devices);
         Assert.Same(networkClients, console.Networks["n40"].Clients);
         Assert.Same(networkWifiNetworks, console.Networks["n40"].WifiNetworks);
     }
@@ -388,7 +388,7 @@ public class UniFiMergeTests
 
         // Assert
         Assert.DoesNotContain(AccessPointMac, console.Devices.Keys);
-        Assert.Empty(gateway.ConnectedDevices);
+        Assert.Empty(gateway.Devices);
         Assert.Null(console.Clients[ClientMac].UplinkDeviceMacAddress);
         Assert.Equal(2, console.DeviceCount);
     }

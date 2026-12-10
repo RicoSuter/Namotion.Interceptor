@@ -114,7 +114,7 @@ UniFiConsole
 │     ├── Ports[index]           Ethernet ports
 │     ├── Radios[band]           access point radios
 │     ├── Clients[MAC]           the present clients whose uplink is this device
-│     └── ConnectedDevices[MAC]  the devices whose uplink is this device
+│     └── Devices[MAC]           the devices whose uplink is this device
 ├── Clients[MAC]                 every client seen, present or not
 ├── Networks[id]                 networks (VLANs)
 │     ├── Clients[MAC]           the present clients in this network
@@ -171,7 +171,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | Property | Unit | Description |
 |---|---|---|
 | `Index`, `State`, `Connector` | | Port number, link state (`Up` or `Down`) and connector type (`Rj45`, `Sfp`, `SfpPlus`, `Sfp28` or `Qsfp28`); the state and connector are empty when the console reports none or one this version does not know |
-| `Speed`, `MaximumSpeed` | Mbit/s | Negotiated and maximum link speed |
+| `Speed`, `MaximumSpeed` | Mbit/s | Negotiated link speed (empty while the port is down) and maximum link speed |
 | `PoEStandard`, `PoEState` | | Power over Ethernet standard (such as `802.3at`) and state (`Up`, `Down` or `Limited`) |
 
 ### UniFiRadio

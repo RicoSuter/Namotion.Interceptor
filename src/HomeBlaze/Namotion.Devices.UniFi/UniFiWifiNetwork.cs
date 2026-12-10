@@ -10,7 +10,7 @@ namespace Namotion.Devices.UniFi;
 /// A Wi-Fi network (SSID) of the site, keyed by its id. Read only: it is not switched through the console.
 /// </summary>
 [InterceptorSubject]
-public partial class UniFiWifiNetwork : ISwitchState, ITitleProvider
+public partial class UniFiWifiNetwork : ISwitchState, ITitleProvider, IIconProvider
 {
     public UniFiWifiNetwork(string id)
     {
@@ -54,6 +54,8 @@ public partial class UniFiWifiNetwork : ISwitchState, ITitleProvider
 
     [Derived]
     public string? Title => Ssid;
+
+    public string IconName => "Wifi";
 
     internal void Update(WifiNetworkInfo info, NetworkInfo? network)
     {

@@ -171,4 +171,20 @@ public class UniFiEnumMappingTests
         // Assert
         Assert.Equal(expected, snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);
     }
+
+    [Fact]
+    public async Task WhenAPortIsDown_ThenItsSpeedIsNull()
+    {
+        // Arrange & Act
+        var device = await PollSwitchAsync(changePort: port =>
+        {
+            port["state"] = "DOWN";
+            port["speedMbps"] = 10;
+        });
+
+        // Assert
+        var port = device.Ports.Single(candidate => candidate.Index == 1);
+        Assert.Equal(UniFiPortState.Down, port.State);
+        Assert.Null(port.Speed);
+    }
 }

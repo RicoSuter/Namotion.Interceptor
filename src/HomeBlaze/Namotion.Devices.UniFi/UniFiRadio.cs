@@ -9,7 +9,7 @@ namespace Namotion.Devices.UniFi;
 /// One radio of a UniFi access point, keyed by its band (2.4GHz, 5GHz or 6GHz), with " 2" added for a second radio of the same band.
 /// </summary>
 [InterceptorSubject]
-public partial class UniFiRadio : ITitleProvider
+public partial class UniFiRadio : ITitleProvider, IIconProvider
 {
     public UniFiRadio(string key)
     {
@@ -49,6 +49,8 @@ public partial class UniFiRadio : ITitleProvider
 
     [Derived]
     public string? Title => $"Radio {Key}";
+
+    public string IconName => "SettingsInputAntenna";
 
     internal void Update(RadioInfo info)
     {

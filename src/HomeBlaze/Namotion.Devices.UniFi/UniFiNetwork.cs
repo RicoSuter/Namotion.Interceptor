@@ -9,7 +9,7 @@ namespace Namotion.Devices.UniFi;
 /// A network (VLAN) of the site, keyed by its id.
 /// </summary>
 [InterceptorSubject]
-public partial class UniFiNetwork : ITitleProvider
+public partial class UniFiNetwork : ITitleProvider, IIconProvider
 {
     public UniFiNetwork(string id)
     {
@@ -100,6 +100,8 @@ public partial class UniFiNetwork : ITitleProvider
 
     [Derived]
     public string? Title => Name;
+
+    public string IconName => "Lan";
 
     internal void Update(NetworkInfo info)
     {

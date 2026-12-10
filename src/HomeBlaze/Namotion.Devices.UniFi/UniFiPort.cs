@@ -11,7 +11,7 @@ namespace Namotion.Devices.UniFi;
 /// One Ethernet port of a UniFi device, keyed by its port index.
 /// </summary>
 [InterceptorSubject]
-public partial class UniFiPort : ITitleProvider
+public partial class UniFiPort : ITitleProvider, IIconProvider
 {
     public UniFiPort(int index)
     {
@@ -37,7 +37,7 @@ public partial class UniFiPort : ITitleProvider
     public partial UniFiPortConnector? Connector { get; internal set; }
 
     /// <summary>
-    /// The negotiated link speed, in megabits per second.
+    /// The negotiated link speed, in megabits per second, null while the port is not up.
     /// </summary>
     [State(Position = 403, Unit = StateUnit.MegabitPerSecond)]
     public partial int? Speed { get; internal set; }
@@ -55,6 +55,8 @@ public partial class UniFiPort : ITitleProvider
 
     [Derived]
     public string? Title => $"Port {Index}";
+
+    public string IconName => "SettingsEthernet";
 
     internal void Update(PortInfo info)
     {

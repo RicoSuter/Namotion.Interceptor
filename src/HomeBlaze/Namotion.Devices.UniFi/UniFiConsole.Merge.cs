@@ -295,10 +295,10 @@ public partial class UniFiConsole
             device.Clients = sharedClients;
         }
 
-        var sharedDevices = Share(device.ConnectedDevices, connectedDevices, static child => child.MacAddress);
-        if (!ReferenceEquals(device.ConnectedDevices, sharedDevices))
+        var sharedDevices = Share(device.Devices, connectedDevices, static child => child.MacAddress);
+        if (!ReferenceEquals(device.Devices, sharedDevices))
         {
-            device.ConnectedDevices = sharedDevices;
+            device.Devices = sharedDevices;
         }
     }
 

@@ -139,14 +139,19 @@ internal static class UniFiDeviceMapper
         return result;
     }
 
-    private static PortInfo MapPort(PortOverview port, int fallbackIndex) => new(
-        port.Idx ?? fallbackIndex,
-        MapPortState(port.State),
-        MapConnector(port.Connector),
-        port.SpeedMbps,
-        port.MaxSpeedMbps,
-        GetPoEStandard(port.Poe?.Standard),
-        MapPoEState(port.Poe?.State));
+    private static PortInfo MapPort(PortOverview port, int fallbackIndex)
+    {
+        var state = MapPortState(port.State);
+        return new PortInfo(
+            port.Idx ?? fallbackIndex,
+            state,
+            MapConnector(port.Connector),
+            // The console keeps reporting the last negotiated speed for a port that has gone down.
+            state == UniFiPortState.Up ? port.SpeedMbps : null,
+            port.MaxSpeedMbps,
+            GetPoEStandard(port.Poe?.Standard),
+            MapPoEState(port.Poe?.State));
+    }
 
     private static readonly Dictionary<AdoptedDeviceOverview_state, UniFiDeviceState> DeviceStates = new()
     {

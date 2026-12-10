@@ -36,7 +36,7 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         Ports = new Dictionary<int, UniFiPort>();
         Radios = new Dictionary<string, UniFiRadio>(StringComparer.Ordinal);
         Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
-        ConnectedDevices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
+        Devices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
     }
 
     [State(Position = 400)]
@@ -139,7 +139,7 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     /// The devices that use this device as their uplink, the same subjects as in <see cref="UniFiConsole.Devices"/>.
     /// </summary>
     [State(Position = 423)]
-    public partial Dictionary<string, UniFiDevice> ConnectedDevices { get; internal set; }
+    public partial Dictionary<string, UniFiDevice> Devices { get; internal set; }
 
     [Derived]
     [State(Position = 414)]
