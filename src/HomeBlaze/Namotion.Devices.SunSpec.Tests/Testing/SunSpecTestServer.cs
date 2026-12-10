@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using FluentModbus;
@@ -14,6 +15,11 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Lock _stateLock = new();
     private readonly Dictionary<byte, (int Start, int End)> _ranges = [];
     private readonly Dictionary<byte, ModbusExceptionCode> _unitExceptions = [];
+    private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
+    private readonly Dictionary<byte, List<(int Start, int End)>> _silentRanges = [];
+    private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
+    private readonly TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _silentWaiters;
     private ModbusTcpServer? _server;
 
     public SunSpecTestServer(params byte[] unitIds)
@@ -24,6 +30,17 @@ internal sealed class SunSpecTestServer : IDisposable
     }
 
     public int Port { get; }
+
+    /// <summary>
+    /// Gets how long a read of a silent range waits before it is answered with "illegal data address", which the
+    /// client has stopped waiting for by then.
+    /// </summary>
+    public TimeSpan SilenceDuration { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Gets every read request received, in order.
+    /// </summary>
+    public IReadOnlyCollection<(byte UnitId, int Address, int Quantity)> Requests => _requests;
 
     public int ConnectionCount => _server?.ConnectionCount ?? 0;
 
@@ -59,6 +76,15 @@ internal sealed class SunSpecTestServer : IDisposable
     /// </summary>
     public void Stop()
     {
+        // A stalled request handler returns before the server stops.
+        _silenceReleased.TrySetResult();
+        if (Volatile.Read(ref _silentWaiters) > 0)
+        {
+            // The released handler's connection removes itself from the server while it is being stopped, which
+            // FluentModbus does not tolerate; let the abandoned connections close first.
+            SpinWait.SpinUntil(() => Volatile.Read(ref _silentWaiters) == 0 && ConnectionCount == 0, TimeSpan.FromSeconds(2));
+        }
+
         var server = _server;
         _server = null;
         if (server is not null)
@@ -122,7 +148,41 @@ internal sealed class SunSpecTestServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Answers reads inside [<paramref name="start"/>, <paramref name="end"/>) of a unit, in addition to its chain.
+    /// </summary>
+    public void AllowRange(int start, int end, byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            GetOrAdd(_allowedRanges, unitId).Add((start, end));
+        }
+    }
+
+    /// <summary>
+    /// Leaves reads overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit unanswered, like a device
+    /// whose Modbus service stalls.
+    /// </summary>
+    public void SetSilentRange(int start, int end, byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            GetOrAdd(_silentRanges, unitId).Add((start, end));
+        }
+    }
+
     public void Dispose() => Stop();
+
+    private static List<(int Start, int End)> GetOrAdd(Dictionary<byte, List<(int Start, int End)>> ranges, byte unitId)
+    {
+        if (!ranges.TryGetValue(unitId, out var list))
+        {
+            list = [];
+            ranges[unitId] = list;
+        }
+
+        return list;
+    }
 
     private ModbusTcpServer GetServer() => _server ?? throw new InvalidOperationException("The test server is not started.");
 
@@ -133,6 +193,8 @@ internal sealed class SunSpecTestServer : IDisposable
             return ModbusExceptionCode.IllegalFunction;
         }
 
+        _requests.Enqueue((unitId, address, quantity));
+        bool isSilent;
         lock (_stateLock)
         {
             if (_unitExceptions.TryGetValue(unitId, out var exceptionCode))
@@ -140,9 +202,45 @@ internal sealed class SunSpecTestServer : IDisposable
                 return exceptionCode;
             }
 
-            return _ranges.TryGetValue(unitId, out var range) && address >= range.Start && address + quantity <= range.End
-                ? ModbusExceptionCode.OK
-                : ModbusExceptionCode.IllegalDataAddress;
+            isSilent = _silentRanges.TryGetValue(unitId, out var silent) &&
+                       silent.Exists(range => address < range.End && address + quantity > range.Start);
+        }
+
+        if (isSilent)
+        {
+            // Simulates a stalled device; the wait is bounded and released when the server stops.
+            // FluentModbus validates under the server-wide lock, which would stall the other connections too.
+            var serverLock = _server?.Lock;
+            var heldCount = 0;
+            while (serverLock is not null && Monitor.IsEntered(serverLock))
+            {
+                Monitor.Exit(serverLock);
+                heldCount++;
+            }
+
+            Interlocked.Increment(ref _silentWaiters);
+            try
+            {
+                _silenceReleased.Task.Wait(SilenceDuration);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _silentWaiters);
+                for (; heldCount > 0; heldCount--)
+                {
+                    Monitor.Enter(serverLock!);
+                }
+            }
+
+            return ModbusExceptionCode.IllegalDataAddress;
+        }
+
+        lock (_stateLock)
+        {
+            var isInChain = _ranges.TryGetValue(unitId, out var range) && address >= range.Start && address + quantity <= range.End;
+            var isAllowed = _allowedRanges.TryGetValue(unitId, out var allowed) &&
+                            allowed.Exists(candidate => address >= candidate.Start && address + quantity <= candidate.End);
+            return isInChain || isAllowed ? ModbusExceptionCode.OK : ModbusExceptionCode.IllegalDataAddress;
         }
     }
 
