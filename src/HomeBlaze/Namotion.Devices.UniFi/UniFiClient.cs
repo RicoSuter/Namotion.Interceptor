@@ -56,11 +56,11 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
     public partial bool? IsWireless { get; internal set; }
 
     /// <summary>
-    /// The connection type as the console reports it, for example WIRED or WIRELESS; null when it reports none.
+    /// The connection type; null when the console reports none or one this version does not know.
     /// </summary>
     [State(Position = 401)]
     [Category("Network")]
-    public partial string? ConnectionType { get; internal set; }
+    public partial UniFiClientConnectionType? ConnectionType { get; internal set; }
 
     [State(Position = 402)]
     [Category("Network")]
@@ -154,10 +154,10 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         WifiNetworkName = IsWireless == true ? wifiNetworkName : null;
     }
 
-    private static bool? IsWirelessType(string? type) => type switch
+    private static bool? IsWirelessType(UniFiClientConnectionType? type) => type switch
     {
-        "WIRELESS" => true,
-        "WIRED" => false,
+        UniFiClientConnectionType.Wireless => true,
+        UniFiClientConnectionType.Wired => false,
         _ => null
     };
 

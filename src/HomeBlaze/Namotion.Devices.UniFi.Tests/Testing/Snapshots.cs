@@ -23,13 +23,13 @@ internal static class Snapshots
         string? uplinkDeviceId = null,
         IReadOnlyList<PortInfo>? ports = null,
         IReadOnlyList<RadioInfo>? radios = null) =>
-        new(id, macAddress, "10.0.0.2", "Device " + id, "Model", kind, "ONLINE", true, "1.0.0", false, uplinkDeviceId,
+        new(id, macAddress, "10.0.0.2", "Device " + id, "Model", kind, UniFiDeviceState.Online, true, "1.0.0", false, uplinkDeviceId,
             ports ?? [], radios ?? [], TimeSpan.FromHours(1), 5m, 40m, 1000, 2000);
 
     internal static ClientInfo Client(
         string macAddress,
         string? ipAddress = null,
-        string? type = "WIRELESS",
+        UniFiClientConnectionType? type = UniFiClientConnectionType.Wireless,
         string? uplinkDeviceId = null) =>
         new(macAddress, ipAddress, "Client " + macAddress, type, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), uplinkDeviceId);
 
@@ -41,5 +41,5 @@ internal static class Snapshots
         string networkId,
         bool isEnabled = true,
         IReadOnlyList<string>? presharedKeyNetworkIds = null) =>
-        new(id, "Wifi " + id, isEnabled, networkId, presharedKeyNetworkIds ?? [], ["5GHz"], "WPA2");
+        new(id, "Wifi " + id, isEnabled, networkId, presharedKeyNetworkIds ?? [], ["5GHz"], UniFiWifiSecurityType.Wpa2Personal);
 }

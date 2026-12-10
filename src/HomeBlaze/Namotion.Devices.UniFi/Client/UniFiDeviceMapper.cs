@@ -35,7 +35,7 @@ internal static class UniFiDeviceMapper
         overview.Name,
         overview.Model,
         kind,
-        overview.State?.ToString(),
+        MapState(overview.State),
         overview.State == AdoptedDeviceOverview_state.ONLINE,
         overview.FirmwareVersion,
         overview.FirmwareUpdatable,
@@ -141,12 +141,54 @@ internal static class UniFiDeviceMapper
 
     private static PortInfo MapPort(PortOverview port, int fallbackIndex) => new(
         port.Idx ?? fallbackIndex,
-        port.State?.ToString(),
-        port.Connector?.ToString(),
+        MapPortState(port.State),
+        MapConnector(port.Connector),
         port.SpeedMbps,
         port.MaxSpeedMbps,
         GetPoEStandard(port.Poe?.Standard),
-        port.Poe?.State?.ToString());
+        MapPoEState(port.Poe?.State));
+
+    private static readonly Dictionary<AdoptedDeviceOverview_state, UniFiDeviceState> DeviceStates = new()
+    {
+        [AdoptedDeviceOverview_state.ONLINE] = UniFiDeviceState.Online,
+        [AdoptedDeviceOverview_state.OFFLINE] = UniFiDeviceState.Offline,
+        [AdoptedDeviceOverview_state.PENDING_ADOPTION] = UniFiDeviceState.PendingAdoption,
+        [AdoptedDeviceOverview_state.UPDATING] = UniFiDeviceState.Updating,
+        [AdoptedDeviceOverview_state.GETTING_READY] = UniFiDeviceState.GettingReady,
+        [AdoptedDeviceOverview_state.ADOPTING] = UniFiDeviceState.Adopting,
+        [AdoptedDeviceOverview_state.DELETING] = UniFiDeviceState.Deleting,
+        [AdoptedDeviceOverview_state.CONNECTION_INTERRUPTED] = UniFiDeviceState.ConnectionInterrupted,
+        [AdoptedDeviceOverview_state.ISOLATED] = UniFiDeviceState.Isolated,
+        [AdoptedDeviceOverview_state.U5G_INCORRECT_TOPOLOGY] = UniFiDeviceState.IncorrectTopology
+    };
+
+    private static UniFiDeviceState? MapState(AdoptedDeviceOverview_state? state) =>
+        state is { } value && DeviceStates.TryGetValue(value, out var mapped) ? mapped : null;
+
+    private static UniFiPortState? MapPortState(PortOverview_state? state) => state switch
+    {
+        PortOverview_state.UP => UniFiPortState.Up,
+        PortOverview_state.DOWN => UniFiPortState.Down,
+        _ => null
+    };
+
+    private static UniFiPoEState? MapPoEState(PortPoEOverview_state? state) => state switch
+    {
+        PortPoEOverview_state.UP => UniFiPoEState.Up,
+        PortPoEOverview_state.DOWN => UniFiPoEState.Down,
+        PortPoEOverview_state.LIMITED => UniFiPoEState.Limited,
+        _ => null
+    };
+
+    private static UniFiPortConnector? MapConnector(PortOverview_connector? connector) => connector switch
+    {
+        PortOverview_connector.RJ45 => UniFiPortConnector.Rj45,
+        PortOverview_connector.SFP => UniFiPortConnector.Sfp,
+        PortOverview_connector.SFPPLUS => UniFiPortConnector.SfpPlus,
+        PortOverview_connector.SFP28 => UniFiPortConnector.Sfp28,
+        PortOverview_connector.QSFP28 => UniFiPortConnector.Qsfp28,
+        _ => null
+    };
 
     private static string? GetPoEStandard(PortPoEOverview_standard? standard) => standard switch
     {

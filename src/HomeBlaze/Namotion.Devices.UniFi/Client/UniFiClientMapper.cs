@@ -20,12 +20,21 @@ internal static class UniFiClientMapper
             }
             else
             {
-                clients.Add(new ClientInfo(macAddress, overview.IpAddress, overview.Name, overview.Type, overview.ConnectedAt, GetUplinkDeviceId(overview)));
+                clients.Add(new ClientInfo(macAddress, overview.IpAddress, overview.Name, MapConnectionType(overview.Type), overview.ConnectedAt, GetUplinkDeviceId(overview)));
             }
         }
 
         return ([.. clients], remote);
     }
+
+    private static UniFiClientConnectionType? MapConnectionType(string? type) => type switch
+    {
+        "WIRED" => UniFiClientConnectionType.Wired,
+        "WIRELESS" => UniFiClientConnectionType.Wireless,
+        "VPN" => UniFiClientConnectionType.Vpn,
+        "TELEPORT" => UniFiClientConnectionType.Teleport,
+        _ => null
+    };
 
     internal static string? NormalizeMacAddress(string? macAddress) =>
         string.IsNullOrWhiteSpace(macAddress) ? null : macAddress.Trim().Replace('-', ':').ToUpperInvariant();

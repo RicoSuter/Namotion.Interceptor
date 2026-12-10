@@ -65,10 +65,10 @@ public class UniFiPollerTests
         var port = device.Ports.Single(candidate => candidate.Index == 1);
         Assert.Equal(firstPort["speedMbps"]!.GetValue<int>(), port.Speed);
         Assert.Equal(firstPort["maxSpeedMbps"]!.GetValue<int>(), port.MaximumSpeed);
-        Assert.Equal(firstPort["poe"]!["state"]!.GetValue<string>(), port.PoEState);
+        Assert.Equal(UniFiPoEState.Up, port.PoEState);
         Assert.Equal(firstPort["poe"]!["standard"]!.GetValue<string>(), port.PoEStandard);
-        Assert.Equal("RJ45", port.Connector);
-        Assert.Equal("UP", port.State);
+        Assert.Equal(UniFiPortConnector.Rj45, port.Connector);
+        Assert.Equal(UniFiPortState.Up, port.State);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class UniFiPollerTests
         var networkIds = snapshot.Networks.Select(network => (string?)network.Id).ToHashSet();
         Assert.All(snapshot.WifiNetworks, wifi => Assert.Contains(wifi.NetworkId, networkIds));
         var first = snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01");
-        Assert.Equal("WPA3_PERSONAL", first.SecurityType);
+        Assert.Equal(UniFiWifiSecurityType.Wpa3Personal, first.SecurityType);
         Assert.Equal(["5GHz", "2.4GHz", "6GHz"], first.Bands);
         Assert.Empty(first.PresharedKeyNetworkIds);
         Assert.DoesNotContain(handler.Requests, request => request.Path.Contains("/wifi/broadcasts/", StringComparison.Ordinal));
@@ -213,7 +213,7 @@ public class UniFiPollerTests
         var accessPoint = snapshot.Devices.Single(device => device.Id == accessPointId.ToString());
         Assert.Equal(UniFiDeviceKind.AccessPoint, accessPoint.Kind);
         Assert.False(accessPoint.IsConnected);
-        Assert.Equal("OFFLINE", accessPoint.State);
+        Assert.Equal(UniFiDeviceState.Offline, accessPoint.State);
         Assert.Equal(Fixtures.GetId("gateway").ToString(), Assert.Single(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway).Id);
     }
 
@@ -298,7 +298,8 @@ public class UniFiPollerTests
         var snapshot = await PollAsync(handler);
 
         // Assert
-        var client = Assert.Single(snapshot.Clients, candidate => candidate.Type == "SOMETHING_NEW");
+        var client = Assert.Single(snapshot.Clients, candidate => candidate.MacAddress == "00:00:5E:00:53:99");
+        Assert.Null(client.Type);
         Assert.Equal("00:00:5E:00:53:99", client.MacAddress);
         Assert.Equal("10.0.1.99", client.IpAddress);
         Assert.Equal(expectedCount, snapshot.Clients.Count);
@@ -394,7 +395,7 @@ public class UniFiPollerTests
 
         // Assert
         Assert.Equal(3, snapshot.WifiNetworks.Count);
-        Assert.Equal("WPA9_FUTURE", snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);
+        Assert.Null(snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);
     }
 
     [Fact]

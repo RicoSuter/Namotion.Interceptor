@@ -157,7 +157,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 |---|---|---|
 | `Name`, `Model`, `Manufacturer` | | Identity; the manufacturer is always Ubiquiti |
 | `Kind` | | `Gateway`, `Switch`, `AccessPoint` or `Unknown`, see [How It Works](#how-it-works) |
-| `State`, `IsConnected` | | The state the console reports, such as `ONLINE`, and whether it is online |
+| `State`, `IsConnected` | | The state (`Online`, `Offline`, `PendingAdoption`, `Updating`, `GettingReady`, `Adopting`, `Deleting`, `ConnectionInterrupted`, `Isolated` or `IncorrectTopology`; empty when the console reports none or one this version does not know) and whether it is `Online` |
 | `SoftwareVersion`, `IsFirmwareUpdatable` | | Firmware; the API says whether an update exists, not its version |
 | `IpAddress`, `MacAddress` | | Addresses |
 | `Uptime` | | Time since the device started |
@@ -170,9 +170,9 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 
 | Property | Unit | Description |
 |---|---|---|
-| `Index`, `State`, `Connector` | | Port number, link state (`UP` or `DOWN`) and connector type |
+| `Index`, `State`, `Connector` | | Port number, link state (`Up` or `Down`) and connector type (`Rj45`, `Sfp`, `SfpPlus`, `Sfp28` or `Qsfp28`); the state and connector are empty when the console reports none or one this version does not know |
 | `Speed`, `MaximumSpeed` | Mbit/s | Negotiated and maximum link speed |
-| `PoEStandard`, `PoEState` | | Power over Ethernet standard and state |
+| `PoEStandard`, `PoEState` | | Power over Ethernet standard (such as `802.3at`) and state (`Up`, `Down` or `Limited`) |
 
 ### UniFiRadio
 
@@ -188,7 +188,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `IsPresent` | Whether the console lists the client; empty after a restart until the first successful poll |
 | `Name`, `IpAddress`, `MacAddress` | Identity. The name is often a generated vendor name with a MAC suffix. |
 | `IsPrivateMacAddress` | Whether `MacAddress` is locally administered: a private address, which a phone or computer may replace with a new one, or the address of a virtual adapter |
-| `IsWireless`, `ConnectionType` | How it is connected; the type as the console reports it, such as `WIRED` or `WIRELESS`. `IsWireless` is empty for another type, such as `VPN`, and `ConnectionType` is empty when the console reports none. |
+| `IsWireless`, `ConnectionType` | How it is connected: `Wired`, `Wireless`, `Vpn` or `Teleport`. `IsWireless` is empty for `Vpn` and `Teleport`, and both are empty when the console reports none or a type this version does not know. |
 | `ConnectedSince`, `LastSeen` | When the connection started, and the time of the last poll that listed the client |
 | `UplinkDeviceName`, `UplinkDeviceMacAddress` | The device the client is connected to, empty while absent |
 | `NetworkName`, `VlanId` | The network of the client, empty while absent or when unknown, see [How It Works](#how-it-works) |
@@ -213,7 +213,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `Id`, `Ssid` | Identity |
 | `IsOn` | Whether the Wi-Fi is enabled; read only |
 | `NetworkName`, `VlanId` | The network the Wi-Fi joins its clients to |
-| `Bands`, `SecurityType` | Bands it is broadcast on and the security type |
+| `Bands`, `SecurityType` | Bands it is broadcast on and the security type (`Open`, `Wpa2Personal`, `Wpa2Enterprise`, `Wpa3Personal`, `Wpa3Enterprise`, `Wpa2Wpa3Personal` or `Wpa2Wpa3Enterprise`; empty for a type this version does not know) |
 
 ## How It Works
 

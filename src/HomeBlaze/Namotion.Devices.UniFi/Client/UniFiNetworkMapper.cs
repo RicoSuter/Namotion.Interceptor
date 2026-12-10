@@ -90,12 +90,24 @@ internal static class UniFiNetworkMapper
                     ResolveNetworkId(overview.Network, defaultNetworkId),
                     GetPresharedKeyNetworkIds(overview.SecurityConfiguration, defaultNetworkId),
                     GetBands(overview),
-                    overview.SecurityConfiguration?.Type));
+                    MapSecurityType(overview.SecurityConfiguration?.Type)));
             }
         }
 
         return [.. result];
     }
+
+    private static UniFiWifiSecurityType? MapSecurityType(string? type) => type switch
+    {
+        "OPEN" => UniFiWifiSecurityType.Open,
+        "WPA2_PERSONAL" => UniFiWifiSecurityType.Wpa2Personal,
+        "WPA2_ENTERPRISE" => UniFiWifiSecurityType.Wpa2Enterprise,
+        "WPA3_PERSONAL" => UniFiWifiSecurityType.Wpa3Personal,
+        "WPA3_ENTERPRISE" => UniFiWifiSecurityType.Wpa3Enterprise,
+        "WPA2_WPA3_PERSONAL" => UniFiWifiSecurityType.Wpa2Wpa3Personal,
+        "WPA2_WPA3_ENTERPRISE" => UniFiWifiSecurityType.Wpa2Wpa3Enterprise,
+        _ => null
+    };
 
     // Only the type and the referenced networks of the security configuration are read, never a passphrase.
     private static List<string> GetPresharedKeyNetworkIds(WifiSecurityConfigurationOverview? security, string? defaultNetworkId)

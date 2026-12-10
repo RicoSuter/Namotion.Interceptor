@@ -33,7 +33,7 @@ namespace Namotion.Devices.UniFi
         public System.DateTimeOffset? ConnectedSince { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]
         [System.ComponentModel.Category("Network")]
-        public string? ConnectionType { get; }
+        public Namotion.Devices.UniFi.UniFiClientConnectionType? ConnectionType { get; }
         [HomeBlaze.Abstractions.Attributes.State("Device", Position=409)]
         [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(Namotion.Interceptor.IInterceptorSubject))]
         [System.ComponentModel.Category("Network")]
@@ -79,6 +79,13 @@ namespace Namotion.Devices.UniFi
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum UniFiClientConnectionType
+    {
+        Wired = 0,
+        Wireless = 1,
+        Vpn = 2,
+        Teleport = 3,
     }
     public static class UniFiConnectionCheck
     {
@@ -234,7 +241,7 @@ namespace Namotion.Devices.UniFi
         public int? SignalStrength { get; }
         public string? SoftwareVersion { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
-        public string? State { get; }
+        public Namotion.Devices.UniFi.UniFiDeviceState? State { get; }
         public string? SubnetMask { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
@@ -263,6 +270,19 @@ namespace Namotion.Devices.UniFi
         Gateway = 1,
         Switch = 2,
         AccessPoint = 3,
+    }
+    public enum UniFiDeviceState
+    {
+        Online = 0,
+        Offline = 1,
+        PendingAdoption = 2,
+        Updating = 3,
+        GettingReady = 4,
+        Adopting = 5,
+        Deleting = 6,
+        ConnectionInterrupted = 7,
+        Isolated = 8,
+        IncorrectTopology = 9,
     }
     public sealed class UniFiDiscoveredConsole : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.UniFi.UniFiConsole>, System.IEquatable<Namotion.Devices.UniFi.UniFiDiscoveredConsole>
     {
@@ -319,12 +339,18 @@ namespace Namotion.Devices.UniFi
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
+    public enum UniFiPoEState
+    {
+        Up = 0,
+        Down = 1,
+        Limited = 2,
+    }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiPort : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiPort(int index) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
-        public string? Connector { get; }
+        public Namotion.Devices.UniFi.UniFiPortConnector? Connector { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         public int Index { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=404, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
@@ -334,11 +360,11 @@ namespace Namotion.Devices.UniFi
         public string? PoEStandard { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=406)]
         [System.ComponentModel.Category("PoE")]
-        public string? PoEState { get; }
+        public Namotion.Devices.UniFi.UniFiPoEState? PoEState { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=403, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
         public int? Speed { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]
-        public string? State { get; }
+        public Namotion.Devices.UniFi.UniFiPortState? State { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -348,6 +374,19 @@ namespace Namotion.Devices.UniFi
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum UniFiPortConnector
+    {
+        Rj45 = 0,
+        Sfp = 1,
+        SfpPlus = 2,
+        Sfp28 = 3,
+        Qsfp28 = 4,
+    }
+    public enum UniFiPortState
+    {
+        Up = 0,
+        Down = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiRadio : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
@@ -389,7 +428,7 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public string? NetworkName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=405)]
-        public string? SecurityType { get; }
+        public Namotion.Devices.UniFi.UniFiWifiSecurityType? SecurityType { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]
         public string Ssid { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -403,5 +442,15 @@ namespace Namotion.Devices.UniFi
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public enum UniFiWifiSecurityType
+    {
+        Open = 0,
+        Wpa2Personal = 1,
+        Wpa2Enterprise = 2,
+        Wpa3Personal = 3,
+        Wpa3Enterprise = 4,
+        Wpa2Wpa3Personal = 5,
+        Wpa2Wpa3Enterprise = 6,
     }
 }

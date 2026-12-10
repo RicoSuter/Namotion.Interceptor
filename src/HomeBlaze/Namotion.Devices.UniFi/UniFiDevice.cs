@@ -57,10 +57,10 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     public partial UniFiDeviceKind Kind { get; internal set; }
 
     /// <summary>
-    /// The state as the console reports it, for example ONLINE or OFFLINE.
+    /// The state the console reports, null when it reports none or one this version does not know.
     /// </summary>
     [State(Position = 402)]
-    public partial string? State { get; internal set; }
+    public partial UniFiDeviceState? State { get; internal set; }
 
     public partial bool IsConnected { get; internal set; }
 

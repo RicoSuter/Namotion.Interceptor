@@ -21,7 +21,7 @@ internal sealed record DeviceInfo(
     string? Name,
     string? Model,
     UniFiDeviceKind? Kind,
-    string? State,
+    UniFiDeviceState? State,
     bool IsConnected,
     string? FirmwareVersion,
     bool? IsFirmwareUpdatable,
@@ -34,13 +34,13 @@ internal sealed record DeviceInfo(
     decimal? UplinkTransmitRate,
     decimal? UplinkReceiveRate);
 
-internal sealed record PortInfo(int Index, string? State, string? Connector, int? Speed, int? MaximumSpeed, string? PoEStandard, string? PoEState);
+internal sealed record PortInfo(int Index, UniFiPortState? State, UniFiPortConnector? Connector, int? Speed, int? MaximumSpeed, string? PoEStandard, UniFiPoEState? PoEState);
 
 // Band: 2.4GHz, 5GHz or 6GHz. Key: unique among the radios of a device; the first radio of a band uses the band, later ones add " 2", " 3".
 internal sealed record RadioInfo(string Key, string Band, int? Channel, int? ChannelWidth, string? Standard, decimal? TransmitRetries);
 
 // MacAddress: upper case with colons.
-internal sealed record ClientInfo(string MacAddress, string? IpAddress, string? Name, string? Type, DateTimeOffset? ConnectedAt, string? UplinkDeviceId);
+internal sealed record ClientInfo(string MacAddress, string? IpAddress, string? Name, UniFiClientConnectionType? Type, DateTimeOffset? ConnectedAt, string? UplinkDeviceId);
 
 // Subnet: in network-address form, null when the console reported no address or prefix length.
 internal sealed record NetworkInfo(
@@ -62,4 +62,4 @@ internal sealed record WifiNetworkInfo(
     string? NetworkId,
     IReadOnlyList<string> PresharedKeyNetworkIds,
     IReadOnlyList<string> Bands,
-    string? SecurityType);
+    UniFiWifiSecurityType? SecurityType);

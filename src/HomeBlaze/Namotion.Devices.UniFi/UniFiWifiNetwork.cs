@@ -50,7 +50,7 @@ public partial class UniFiWifiNetwork : ISwitchState, ITitleProvider
     public partial string? Bands { get; internal set; }
 
     [State(Position = 405)]
-    public partial string? SecurityType { get; internal set; }
+    public partial UniFiWifiSecurityType? SecurityType { get; internal set; }
 
     [Derived]
     public string? Title => Ssid;

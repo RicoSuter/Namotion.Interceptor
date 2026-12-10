@@ -28,13 +28,13 @@ public partial class UniFiPort : ITitleProvider
     public partial int Index { get; internal set; }
 
     /// <summary>
-    /// The link state as the console reports it, for example UP or DOWN.
+    /// The link state, null when the console reports none or one this version does not know.
     /// </summary>
     [State(Position = 401)]
-    public partial string? State { get; internal set; }
+    public partial UniFiPortState? State { get; internal set; }
 
     [State(Position = 402)]
-    public partial string? Connector { get; internal set; }
+    public partial UniFiPortConnector? Connector { get; internal set; }
 
     /// <summary>
     /// The negotiated link speed, in megabits per second.
@@ -51,7 +51,7 @@ public partial class UniFiPort : ITitleProvider
 
     [State(Position = 406)]
     [Category("PoE")]
-    public partial string? PoEState { get; internal set; }
+    public partial UniFiPoEState? PoEState { get; internal set; }
 
     [Derived]
     public string? Title => $"Port {Index}";

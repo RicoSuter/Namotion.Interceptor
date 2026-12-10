@@ -52,7 +52,7 @@ public class UniFiMergeTests
         // Arrange
         var console = CreateConsole();
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, "UP", null, 1000, 2500, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Up, null, 1000, 2500, null, null)])],
             [Snapshots.Client(ClientMac, "10.0.0.5")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
         var device = console.Devices[AccessPointMac];
@@ -63,7 +63,7 @@ public class UniFiMergeTests
 
         // Act
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, "DOWN", null, null, 2500, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Down, null, null, 2500, null, null)])],
             [Snapshots.Client(ClientMac, "10.0.0.6")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
 
@@ -73,7 +73,7 @@ public class UniFiMergeTests
         Assert.Same(network, console.Networks["n1"]);
         Assert.Same(port, device.Ports[1]);
         Assert.Same(devices, console.Devices);
-        Assert.Equal("DOWN", port.State);
+        Assert.Equal(UniFiPortState.Down, port.State);
         Assert.Equal("10.0.0.6", client.IpAddress);
     }
 
@@ -283,7 +283,7 @@ public class UniFiMergeTests
         // Arrange
         var console = CreateConsole();
         var snapshot = Snapshots.Create(
-            clients: [Snapshots.Client(ClientMac, "10.0.40.130"), Snapshots.Client("BB:00:00:00:00:02", "10.0.40.131", "WIRED")],
+            clients: [Snapshots.Client(ClientMac, "10.0.40.130"), Snapshots.Client("BB:00:00:00:00:02", "10.0.40.131", UniFiClientConnectionType.Wired)],
             networks: [Snapshots.Network("n40", "10.0.40.0/24", 40)],
             wifiNetworks: [Snapshots.Wifi("w1", "n40"), Snapshots.Wifi("w2", "n40", isEnabled: false)]);
 
@@ -465,12 +465,12 @@ public class UniFiMergeTests
     }
 
     [Theory]
-    [InlineData("WIRELESS", true)]
-    [InlineData("WIRED", false)]
-    [InlineData("VPN", null)]
-    [InlineData("TELEPORT", null)]
+    [InlineData(UniFiClientConnectionType.Wireless, true)]
+    [InlineData(UniFiClientConnectionType.Wired, false)]
+    [InlineData(UniFiClientConnectionType.Vpn, null)]
+    [InlineData(UniFiClientConnectionType.Teleport, null)]
     [InlineData(null, null)]
-    public void WhenAClientHasAConnectionType_ThenIsWirelessIsOnlySetForWiredAndWireless(string? type, bool? expectedIsWireless)
+    public void WhenAClientHasAConnectionType_ThenIsWirelessIsOnlySetForWiredAndWireless(UniFiClientConnectionType? type, bool? expectedIsWireless)
     {
         // Arrange
         var console = CreateConsole();
@@ -488,7 +488,7 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        PortInfo[] ports = [new(1, "UP", null, null, null, null, null), new(1, "DOWN", null, null, null, null, null)];
+        PortInfo[] ports = [new(1, UniFiPortState.Up, null, null, null, null, null), new(1, UniFiPortState.Down, null, null, null, null, null)];
         var snapshot = Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: ports)]);
 
         // Act & Assert
