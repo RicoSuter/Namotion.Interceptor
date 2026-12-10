@@ -130,16 +130,29 @@ internal sealed class UniFiConnection : IDisposable
         _httpClient.Dispose();
     }
 
-    /// <param name="hostAddress">A host name, IPv4 or IPv6 address (bracketed or not, with a zone id), optionally with a port.</param>
+    /// <param name="hostAddress">A host name, IPv4 or IPv6 address (bracketed or not), optionally with a port. A zone id (%) is not supported.</param>
+    /// <exception cref="ArgumentException">The host address contains a zone id or is not a valid host.</exception>
     internal static string CreateBaseUrl(string hostAddress)
     {
+        if (hostAddress.Contains('%', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The host address must not contain an IPv6 zone id.", nameof(hostAddress));
+        }
+
         var isBareIpv6 = !hostAddress.StartsWith('[')
             && System.Net.IPAddress.TryParse(hostAddress, out var address)
             && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
         var authority = isBareIpv6 ? $"[{hostAddress}]" : hostAddress;
-        // The authority text is kept as given because Uri.Authority drops an IPv6 zone id; parsing only rejects invalid input.
         var baseUrl = $"https://{authority}/proxy/network/integration";
-        _ = new Uri(baseUrl);
+        try
+        {
+            _ = new Uri(baseUrl);
+        }
+        catch (UriFormatException exception)
+        {
+            throw new ArgumentException("The host address is invalid.", nameof(hostAddress), exception);
+        }
+
         return baseUrl;
     }
 }

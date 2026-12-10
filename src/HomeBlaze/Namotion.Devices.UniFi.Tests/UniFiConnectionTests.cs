@@ -184,7 +184,6 @@ public class UniFiConnectionTests
     [InlineData("::1", "https://[::1]")]
     [InlineData("[::1]", "https://[::1]")]
     [InlineData("[::1]:8443", "https://[::1]:8443")]
-    [InlineData("fe80::1%2", "https://[fe80::1%2]")]
     public void WhenTheBaseUrlIsCreated_ThenHostFormsAreNormalized(string host, string expectedOrigin)
     {
         // Act
@@ -217,5 +216,22 @@ public class UniFiConnectionTests
         var queries = handler.Requests.Select(request => request.Query).ToList();
         Assert.Contains(queries, query => query.Contains("offset=1", StringComparison.Ordinal));
         Assert.Contains(queries, query => query.Contains("limit=200", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("fe80::1%2")]
+    [InlineData("[fe80::1%2]:8443")]
+    public void WhenTheHostHasAZoneId_ThenCreatingTheBaseUrlThrows(string host)
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => UniFiConnection.CreateBaseUrl(host));
+    }
+
+    [Fact]
+    public void WhenTheHostIsInvalid_ThenCreatingTheBaseUrlThrowsWithTheParseFailureInside()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => UniFiConnection.CreateBaseUrl("bad host name"));
+        Assert.IsType<UriFormatException>(exception.InnerException);
     }
 }
