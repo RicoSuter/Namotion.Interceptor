@@ -239,6 +239,22 @@ public class UniFiMergeTests
     }
 
     [Fact]
+    public void WhenAWifiServesANetwork_ThenTheNetworkReferencesTheConsolesWifiSubject()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(
+            networks: [Snapshots.Network("n40", "10.0.40.0/24", 40)],
+            wifiNetworks: [Snapshots.Wifi("w1", "n40")]);
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.Same(console.WifiNetworks["w1"], console.Networks["n40"].WifiNetworks["w1"]);
+    }
+
+    [Fact]
     public void WhenAClientsIpIsInOneSubnet_ThenItGetsThatNetworksVlan()
     {
         // Arrange
