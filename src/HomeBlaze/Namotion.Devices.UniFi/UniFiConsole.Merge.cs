@@ -143,7 +143,7 @@ public partial class UniFiConsole
 
     /// <summary>
     /// Adds the clients of the known client file that the console does not hold yet, each with unknown presence until
-    /// the first poll. Called once, before the first snapshot is applied.
+    /// the next applied poll. Called once, by the polling loop, when the store is created or set.
     /// </summary>
     internal void RestoreKnownClients(KnownClientFile file)
     {

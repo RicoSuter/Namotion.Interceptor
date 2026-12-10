@@ -258,7 +258,8 @@ public partial class UniFiConsole : BackgroundService,
     private DateTimeOffset? _lastKnownClientsSave;
 
     /// <summary>
-    /// Where the clients seen before are kept; null keeps nothing. Set before the first snapshot is applied.
+    /// Where the clients seen before are kept. Set before the subject starts; while null, the polling loop creates the
+    /// store once the subject has a data directory and a canonical path, and keeps nothing until then.
     /// </summary>
     internal IUniFiKnownClientStore? KnownClientStore { get; set; }
 

@@ -506,6 +506,57 @@ public class UniFiConsoleLoopTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheSubjectGetsItsPathAfterStarting_ThenTheKnownClientStoreIsCreatedLoadedAndSaved(bool isFileOfTheSite)
+    {
+        // Arrange
+        const string canonicalPath = "Network/UniFi Console.json";
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "unifi-loop-tests-" + Guid.NewGuid().ToString("N"));
+        var expectedFile = Path.Combine(dataDirectory, "UniFi", UniFiKnownClientStore.GetFileName(canonicalPath) + ".json");
+        new UniFiKnownClientStore(expectedFile).Save(new KnownClientFile(isFileOfTheSite ? SiteId.ToString() : OtherSiteId, StoredClients()));
+        var logger = new RecordingLogger<UniFiConsole>();
+        var resolver = new FakePathResolver();
+        var test = new TestConsole(_ => Fixtures.CreateHandler(), logger: logger);
+        try
+        {
+            Attach(CreateContext(resolver, dataDirectory), test.Console);
+            await test.StartAsync();
+            await test.WaitForTimerAsync(1);
+            Assert.DoesNotContain(StoredClientMac, test.Console.Clients.Keys);
+            Assert.Null(test.Console.KnownClientStore);
+
+            // Act
+            resolver.Paths[test.Console] = canonicalPath;
+            test.Time.Advance(PollingInterval);
+            await test.WaitForTimerAsync(2);
+
+            // Assert
+            Assert.NotNull(test.Console.KnownClientStore);
+            Assert.Equal(isFileOfTheSite, test.Console.Clients.ContainsKey(StoredClientMac));
+            if (isFileOfTheSite)
+            {
+                Assert.False(test.Console.Clients[StoredClientMac].IsPresent);
+            }
+
+            var saved = new UniFiKnownClientStore(expectedFile).Load(out var isCorrupt);
+            Assert.False(isCorrupt);
+            Assert.Equal(SiteId.ToString(), saved.SiteId);
+            Assert.Equal(test.Console.Clients.Count, saved.Clients.Count);
+            Assert.Equal(isFileOfTheSite, saved.Clients.Any(client => client.MacAddress == StoredClientMac));
+            Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Information && entry.Message.Contains("no path yet", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await test.DisposeAsync();
+            if (Directory.Exists(dataDirectory))
+            {
+                Directory.Delete(dataDirectory, true);
+            }
+        }
+    }
+
     [Fact]
     public async Task WhenADeviceSubjectReportsTheMacAddressOfAClient_ThenTheClientLinksToItAfterThePoll()
     {

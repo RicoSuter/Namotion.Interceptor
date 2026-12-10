@@ -33,12 +33,15 @@ internal interface IUniFiKnownClientStore
 /// </summary>
 internal sealed class UniFiKnownClientStore(string filePath) : IUniFiKnownClientStore
 {
+    /// <param name="subject">The subject the store keeps the clients of.</param>
+    /// <param name="hasDataDirectory">Whether a data directory exists, so that only the canonical path is missing when the result is null.</param>
     /// <returns>The store of the subject in <c>UniFi</c> below the data directory, named after the subject's canonical
     /// path, which unlike the subject id stays the same across restarts; null without a data directory or a canonical
     /// path.</returns>
-    internal static UniFiKnownClientStore? TryCreate(IInterceptorSubject subject)
+    internal static UniFiKnownClientStore? TryCreate(IInterceptorSubject subject, out bool hasDataDirectory)
     {
         var dataDirectory = subject.Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
+        hasDataDirectory = dataDirectory is not null;
         if (dataDirectory is null)
         {
             return null;

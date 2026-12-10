@@ -20,6 +20,7 @@ public partial class UniFiConsole
     private string? _stateSiteId;
     private string? _unsavedPublicKeyPin;
     private bool _isKnownClientsLoaded;
+    private bool _isMissingKnownClientPathLogged;
     private bool _isSnapshotApplied;
     private TimeSpan _apiKeyRetryDelay = InitialApiKeyRetryDelay;
 
@@ -33,10 +34,10 @@ public partial class UniFiConsole
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        LoadKnownClients();
         while (!stoppingToken.IsCancellationRequested)
         {
             var hostAddress = UpdateHostAddress();
+            LoadKnownClients();
             if (hostAddress is null)
             {
                 IsConnected = false;
@@ -82,7 +83,8 @@ public partial class UniFiConsole
 
     /// <summary>
     /// Creates the known client store when none is set and the subject has a data directory and a canonical path, and
-    /// restores the clients of its file. Runs once, before the first connection.
+    /// restores the clients of its file once the store exists. A subject created at runtime starts before it has a
+    /// parent and so a canonical path, so this runs before every connection and every applied poll until it succeeds.
     /// </summary>
     private void LoadKnownClients()
     {
@@ -91,15 +93,14 @@ public partial class UniFiConsole
             return;
         }
 
-        _isKnownClientsLoaded = true;
         try
         {
-            KnownClientStore ??= UniFiKnownClientStore.TryCreate(this);
-            if (KnownClientStore is not { } store)
+            if (TryGetKnownClientStore() is not { } store)
             {
                 return;
             }
 
+            _isKnownClientsLoaded = true;
             var file = store.Load(out var isCorrupt);
             if (isCorrupt)
             {
@@ -108,16 +109,55 @@ public partial class UniFiConsole
 
             if (file.Clients.Count > 0)
             {
-                RestoreKnownClients(file);
-
-                // Compared with the resolved site, which discards the clients of another site.
-                _stateSiteId = file.SiteId ?? string.Empty;
+                RestoreKnownClientsOfSite(file);
             }
         }
         catch (Exception exception)
         {
+            _isKnownClientsLoaded = true;
             _logger.LogError(exception, "UniFi console {HostAddress}: loading the known clients failed.", HostAddress);
         }
+    }
+
+    /// <returns>The known client store, created when none is set yet; null while the subject has no data directory or
+    /// no canonical path.</returns>
+    private IUniFiKnownClientStore? TryGetKnownClientStore()
+    {
+        if (KnownClientStore is { } store)
+        {
+            return store;
+        }
+
+        KnownClientStore = UniFiKnownClientStore.TryCreate(this, out var hasDataDirectory);
+        if (KnownClientStore is null && hasDataDirectory && !_isMissingKnownClientPathLogged)
+        {
+            _isMissingKnownClientPathLogged = true;
+            _logger.LogInformation("UniFi console {HostAddress}: the subject has no path yet, so the known clients are kept once it has one.", HostAddress);
+        }
+
+        return KnownClientStore;
+    }
+
+    /// <summary>
+    /// Restores the clients of the file unless a site is resolved already and the file was written for another one.
+    /// </summary>
+    private void RestoreKnownClientsOfSite(KnownClientFile file)
+    {
+        var fileSiteId = file.SiteId ?? string.Empty;
+        if (_stateSiteId is null)
+        {
+            RestoreKnownClients(file);
+
+            // Compared with the resolved site, which discards the clients of another site.
+            _stateSiteId = fileSiteId;
+        }
+        else if (string.Equals(_stateSiteId, fileSiteId, StringComparison.Ordinal))
+        {
+            RestoreKnownClients(file);
+        }
+
+        // Otherwise the clients of the other site are discarded, and the save of the next applied poll, pending since
+        // the site was set, replaces the file.
     }
 
     /// <returns>The configured host address, or null when none is configured. Clears the state of the previous
@@ -261,6 +301,7 @@ public partial class UniFiConsole
             try
             {
                 var snapshot = await UniFiPoller.PollAsync(connection, siteId, stoppingToken);
+                LoadKnownClients();
                 ApplySnapshot(snapshot);
                 _isSnapshotApplied = true;
                 failures = 0;
