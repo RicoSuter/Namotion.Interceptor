@@ -29,7 +29,7 @@ internal sealed class UniFiConnection : IDisposable
         var authenticationProvider = new ApiKeyAuthenticationProvider(apiKey, "X-API-Key", ApiKeyAuthenticationProvider.KeyLocation.Header);
         _adapter = new HttpClientRequestAdapter(authenticationProvider, httpClient: _httpClient)
         {
-            BaseUrl = $"https://{FormatHost(hostAddress)}/proxy/network/integration"
+            BaseUrl = CreateBaseUrl(hostAddress)
         };
         Api = new UniFiApiClient(_adapter);
     }
@@ -76,15 +76,15 @@ internal sealed class UniFiConnection : IDisposable
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount ?? 0);
+            return page is null ? null : (page.Data ?? [], page.TotalCount);
         }, cancellationToken);
 
     /// <summary>
-    /// Reads a list endpoint page by page until <c>totalCount</c> items were read or a page comes back empty.
+    /// Reads a list endpoint page by page until <c>totalCount</c> items were read or a page comes back empty; without a <c>totalCount</c> it continues while pages are full.
     /// </summary>
     internal async Task<IReadOnlyList<T>> ReadAllPagesAsync<T>(
         string endpoint,
-        Func<int, int, CancellationToken, Task<(IReadOnlyList<T> Items, long TotalCount)?>> readPage,
+        Func<int, int, CancellationToken, Task<(IReadOnlyList<T> Items, long? TotalCount)?>> readPage,
         CancellationToken cancellationToken)
     {
         var result = new List<T>();
@@ -100,7 +100,8 @@ internal sealed class UniFiConnection : IDisposable
             }
 
             result.AddRange(page.Items);
-            if (result.Count >= page.TotalCount)
+            var isComplete = page.TotalCount is { } totalCount ? result.Count >= totalCount : page.Items.Count < PageSize;
+            if (isComplete)
             {
                 return result;
             }
@@ -129,8 +130,16 @@ internal sealed class UniFiConnection : IDisposable
         _httpClient.Dispose();
     }
 
-    private static string FormatHost(string hostAddress) =>
-        System.Net.IPAddress.TryParse(hostAddress, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
-            ? $"[{hostAddress}]"
-            : hostAddress;
+    /// <param name="hostAddress">A host name, IPv4 or IPv6 address (bracketed or not, with a zone id), optionally with a port.</param>
+    internal static string CreateBaseUrl(string hostAddress)
+    {
+        var isBareIpv6 = !hostAddress.StartsWith('[')
+            && System.Net.IPAddress.TryParse(hostAddress, out var address)
+            && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+        var authority = isBareIpv6 ? $"[{hostAddress}]" : hostAddress;
+        // The authority text is kept as given because Uri.Authority drops an IPv6 zone id; parsing only rejects invalid input.
+        var baseUrl = $"https://{authority}/proxy/network/integration";
+        _ = new Uri(baseUrl);
+        return baseUrl;
+    }
 }

@@ -17,6 +17,13 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
         return SendCoreAsync(request, cancellationToken);
     }
 
+    private static string GetEndpoint(Uri uri)
+    {
+        const string marker = "/v1/";
+        var index = uri.AbsolutePath.IndexOf(marker, StringComparison.Ordinal);
+        return index < 0 ? uri.AbsolutePath : uri.AbsolutePath[(index + marker.Length)..];
+    }
+
     private async Task<HttpResponseMessage> SendCoreAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken);
@@ -24,7 +31,7 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
         {
             var statusCode = (int)response.StatusCode;
             response.Dispose();
-            throw new UniFiResponseException(request.RequestUri!.AbsolutePath, statusCode, null);
+            throw new UniFiResponseException(GetEndpoint(request.RequestUri!), statusCode, null);
         }
 
         return response;

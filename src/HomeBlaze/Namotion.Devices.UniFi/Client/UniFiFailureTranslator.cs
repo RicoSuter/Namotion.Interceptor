@@ -25,7 +25,7 @@ internal static class UniFiFailureTranslator
                 return new UniFiPermissionException(endpoint, exception);
 
             case Error20Message error:
-                return new UniFiResponseException(endpoint, error.ResponseStatusCode, error.Code, exception);
+                return new UniFiResponseException(endpoint, error.ResponseStatusCode, error.Code, exception, error.MessageEscaped);
 
             case ApiException { InnerException: JsonException }:
                 return new UniFiResponseException(endpoint, null, null, exception);

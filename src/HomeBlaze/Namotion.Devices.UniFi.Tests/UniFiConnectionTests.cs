@@ -41,6 +41,7 @@ public class UniFiConnectionTests
 
         // Assert
         Assert.Equal(302, exception.StatusCode);
+        Assert.Equal("info", exception.Endpoint);
         Assert.Equal(0, target.RequestCount);
     }
 
@@ -58,7 +59,7 @@ public class UniFiConnectionTests
             offsets.Add(offset);
             Assert.Equal(200, limit);
             IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [200];
-            return Task.FromResult<(IReadOnlyList<int>, long)?>((page, 201));
+            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, 201));
         }, CancellationToken.None);
 
         // Assert
@@ -137,6 +138,7 @@ public class UniFiConnectionTests
         // Assert
         Assert.Equal(500, exception.StatusCode);
         Assert.Equal("api.internal", exception.Code);
+        Assert.Contains("Boom", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -151,11 +153,69 @@ public class UniFiConnectionTests
         {
             calls++;
             IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [];
-            return Task.FromResult<(IReadOnlyList<int>, long)?>((page, 500));
+            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, 500));
         }, CancellationToken.None);
 
         // Assert
         Assert.Equal(200, items.Count);
         Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task WhenTotalCountIsMissing_ThenPagingContinuesWhilePagesAreFull()
+    {
+        // Arrange
+        using var connection = CreateConnection(Fixtures.CreateHandler());
+
+        // Act
+        var items = await connection.ReadAllPagesAsync<int>("clients", (offset, _, _) =>
+        {
+            IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [200];
+            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, null));
+        }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(201, items.Count);
+    }
+
+    [Theory]
+    [InlineData("192.168.1.1", "https://192.168.1.1")]
+    [InlineData("console.local", "https://console.local")]
+    [InlineData("::1", "https://[::1]")]
+    [InlineData("[::1]", "https://[::1]")]
+    [InlineData("[::1]:8443", "https://[::1]:8443")]
+    [InlineData("fe80::1%2", "https://[fe80::1%2]")]
+    public void WhenTheBaseUrlIsCreated_ThenHostFormsAreNormalized(string host, string expectedOrigin)
+    {
+        // Act
+        var baseUrl = UniFiConnection.CreateBaseUrl(host);
+
+        // Assert
+        Assert.Equal($"{expectedOrigin}/proxy/network/integration", baseUrl);
+    }
+
+    [Fact]
+    public async Task WhenSitesAreReadWithASmallerPageCap_ThenTheNextOffsetIsSentOnTheWire()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler(maxPageSize: 1);
+        using var connection = CreateConnection(handler);
+
+        // Act
+        var clients = await connection.ReadAllPagesAsync<ClientOverview>("clients", async (offset, limit, token) =>
+        {
+            var page = await connection.Api.V1.Sites[SiteId].Clients.GetAsync(configuration =>
+            {
+                configuration.QueryParameters.Offset = offset;
+                configuration.QueryParameters.Limit = limit;
+            }, token);
+            return (page!.Data!, page.TotalCount);
+        }, CancellationToken.None);
+
+        // Assert
+        Assert.True(clients.Count > 1);
+        var queries = handler.Requests.Select(request => request.Query).ToList();
+        Assert.Contains(queries, query => query.Contains("offset=1", StringComparison.Ordinal));
+        Assert.Contains(queries, query => query.Contains("limit=200", StringComparison.Ordinal));
     }
 }

@@ -58,8 +58,8 @@ public sealed class UniFiCertificateException : UniFiException
 /// </summary>
 public sealed class UniFiResponseException : UniFiException
 {
-    internal UniFiResponseException(string endpoint, int? statusCode, string? code, Exception? innerException = null)
-        : base(CreateMessage(endpoint, statusCode, code), innerException)
+    internal UniFiResponseException(string endpoint, int? statusCode, string? code, Exception? innerException = null, string? consoleMessage = null)
+        : base(CreateMessage(endpoint, statusCode, code, consoleMessage), innerException)
     {
         Endpoint = endpoint;
         StatusCode = statusCode;
@@ -74,7 +74,7 @@ public sealed class UniFiResponseException : UniFiException
     /// <summary>The error code of the console's error body, or null when it sent none.</summary>
     public string? Code { get; }
 
-    private static string CreateMessage(string endpoint, int? statusCode, string? code)
+    private static string CreateMessage(string endpoint, int? statusCode, string? code, string? consoleMessage)
     {
         if (statusCode is null)
         {
@@ -82,6 +82,7 @@ public sealed class UniFiResponseException : UniFiException
         }
 
         var suffix = code is null ? string.Empty : $" ({code})";
-        return $"The UniFi console answered '{endpoint}' with status {statusCode}{suffix}.";
+        var detail = string.IsNullOrEmpty(consoleMessage) ? string.Empty : $" {consoleMessage}";
+        return $"The UniFi console answered '{endpoint}' with status {statusCode}{suffix}.{detail}";
     }
 }
