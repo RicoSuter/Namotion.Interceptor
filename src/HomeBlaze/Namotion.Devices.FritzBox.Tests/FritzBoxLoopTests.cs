@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Parsing;
 using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;

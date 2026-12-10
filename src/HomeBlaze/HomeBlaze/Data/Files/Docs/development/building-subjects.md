@@ -1182,6 +1182,17 @@ public partial class Doorbell : IObservable<DoorbellEvent>
 
 Event source rule: the bus calls `Subscribe` while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. An Rx `Subject<T>` meets this. See [Messages](../architecture/design/messages.md) for the bus and its contract.
 
+### Linking Router Clients to Devices
+
+A router integration lists each device it sees on the network as a client entry (`INetworkClient`) and links it to the subject of the same device through a `DevicePath` state. `NetworkDeviceMatcher<TClient>` in `Namotion.Devices.Networking` finds that subject after each poll:
+
+- A subject that reports the MAC address of a client (`INetworkAdapter`), in any notation, matches that client.
+- Any other subject matches by its IP address or its `INetworkHost.HostAddress`, as an IP address or by the first label of a host name, but only while it is connected (`IConnectionState`), because a router keeps the last address of an absent device. The address must lead to a single client, a present one before absent ones.
+- A client that several subjects match is not linked, whatever the order of the subjects, and a match by MAC address wins over one by address.
+- Client entries (`INetworkClient`) of any router integration are never matched, and neither are the subjects of the integration itself, such as the router, so several router integrations can run side by side.
+
+A device subject is linked when it implements `INetworkAdapter`, or `INetworkHost` together with `IConnectionState`. The device page of each router integration names its own subjects and which client value is the host name.
+
 ---
 
 ## Building Subject Components

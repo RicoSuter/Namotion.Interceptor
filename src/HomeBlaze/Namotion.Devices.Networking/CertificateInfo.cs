@@ -1,13 +1,19 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace Namotion.Devices.FritzBox.Client;
+namespace Namotion.Devices.Networking;
 
+/// <summary>
+/// The identity of a certificate a device presents.
+/// </summary>
 /// <param name="Pin">Base64 SHA-256 of the SubjectPublicKeyInfo; a certificate renewed with the same key keeps it.</param>
 /// <param name="Fingerprint">SHA-256 of the whole certificate as colon-separated hex, the form browsers show.</param>
-internal sealed record CertificateInfo(string Pin, string Fingerprint)
+public sealed record CertificateInfo(string Pin, string Fingerprint)
 {
-    internal static CertificateInfo Create(X509Certificate certificate)
+    /// <summary>
+    /// Takes the pin and fingerprint of a certificate.
+    /// </summary>
+    public static CertificateInfo Create(X509Certificate certificate)
     {
         if (certificate is X509Certificate2 certificate2)
         {

@@ -3,6 +3,7 @@ using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Parsing;
+using Namotion.Devices.Networking;
 using Namotion.Devices.Upnp;
 using Namotion.Interceptor.Tracking.Parent;
 

@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.FritzBox.Client;
+using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.FritzBox.Tests.Testing;
 

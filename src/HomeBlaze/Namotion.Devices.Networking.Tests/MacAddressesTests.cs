@@ -1,16 +1,17 @@
 using Xunit;
 
-namespace Namotion.Devices.FritzBox.Tests;
+namespace Namotion.Devices.Networking.Tests;
 
 public class MacAddressesTests
 {
     [Theory]
     [InlineData("aa:bb:cc:00:11:22", "AA:BB:CC:00:11:22")]
     [InlineData("  AA:BB:CC:00:11:22 ", "AA:BB:CC:00:11:22")]
+    [InlineData("aa-bb-cc-00-11-22", "AA:BB:CC:00:11:22")]
     [InlineData("", null)]
     [InlineData("   ", null)]
     [InlineData(null, null)]
-    public void WhenAnAddressIsNormalized_ThenItIsTrimmedAndUpperCaseOrNullWhenEmpty(string? input, string? expected)
+    public void WhenAnAddressIsNormalized_ThenItIsTrimmedWithColonsAndUpperCaseOrNullWhenEmpty(string? input, string? expected)
     {
         // Act
         var normalized = MacAddresses.Normalize(input);
@@ -26,16 +27,18 @@ public class MacAddressesTests
     [InlineData(" aabbcc001122 ", "AABBCC001122")]
     [InlineData("AA:BB:CC:00:11", null)]
     [InlineData("AA:BB:CC:00:11:22:33", null)]
+    [InlineData("AABBCC00112233", null)]
     [InlineData("GG:BB:CC:00:11:22", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
-    public void WhenAnAddressIsReducedToItsHexDigits_ThenAnyNotationGivesTheSameDigitsOrNullWhenInvalid(string? input, string? expected)
+    public void WhenAnAddressIsParsed_ThenAnyNotationGivesTheSameAddressOrNoneWhenInvalid(string? input, string? expected)
     {
         // Act
-        var digits = MacAddresses.ToHexDigits(input);
+        var isParsed = MacAddresses.TryParse(input, out var address);
 
         // Assert
-        Assert.Equal(expected, digits);
+        Assert.Equal(expected is not null, isParsed);
+        Assert.Equal(expected, address?.ToString());
     }
 
     [Theory]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.FritzBox.Parsing;
 

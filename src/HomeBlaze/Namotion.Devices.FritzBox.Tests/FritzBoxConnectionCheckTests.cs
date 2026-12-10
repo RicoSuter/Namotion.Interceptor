@@ -1,5 +1,6 @@
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking;
 using Namotion.Interceptor.Testing;
 using Xunit;
 

@@ -1,9 +1,8 @@
 using System.Net.Security;
-using Namotion.Devices.FritzBox.Client;
-using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.FritzBox.Tests;
+namespace Namotion.Devices.Networking.Tests;
 
 public class PinnedCertificateValidatorTests
 {
@@ -11,7 +10,7 @@ public class PinnedCertificateValidatorTests
     public void WhenCreatedWithoutAPin_ThenTheFirstKeyIsTrustedForLaterHandshakes()
     {
         // Arrange
-        using var first = FakeFritzBox.CreateCertificate();
+        using var first = TestCertificates.Create();
         var validator = new PinnedCertificateValidator(null);
         var pinBeforeHandshake = validator.TrustedPin;
 
@@ -31,8 +30,8 @@ public class PinnedCertificateValidatorTests
     public void WhenCreatedWithoutAPinAndALaterHandshakePresentsAnotherKey_ThenItIsRejected()
     {
         // Arrange
-        using var first = FakeFritzBox.CreateCertificate();
-        using var other = FakeFritzBox.CreateCertificate();
+        using var first = TestCertificates.Create();
+        using var other = TestCertificates.Create();
         var validator = new PinnedCertificateValidator(null);
         validator.Validate(this, first, null, SslPolicyErrors.None);
 
@@ -50,8 +49,8 @@ public class PinnedCertificateValidatorTests
     public void WhenCreatedWithAPin_ThenOnlyThatKeyIsAccepted()
     {
         // Arrange
-        using var pinned = FakeFritzBox.CreateCertificate();
-        using var other = FakeFritzBox.CreateCertificate();
+        using var pinned = TestCertificates.Create();
+        using var other = TestCertificates.Create();
         var validator = new PinnedCertificateValidator(CertificateInfo.Create(pinned).Pin);
 
         // Act
@@ -68,8 +67,8 @@ public class PinnedCertificateValidatorTests
     public void WhenAnAcceptedHandshakeFollowsARejectedOne_ThenTheRejectedCertificateIsStillReported()
     {
         // Arrange
-        using var pinned = FakeFritzBox.CreateCertificate();
-        using var other = FakeFritzBox.CreateCertificate();
+        using var pinned = TestCertificates.Create();
+        using var other = TestCertificates.Create();
         var validator = new PinnedCertificateValidator(CertificateInfo.Create(pinned).Pin);
         validator.Validate(this, other, null, SslPolicyErrors.None);
 

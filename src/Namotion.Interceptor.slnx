@@ -109,6 +109,8 @@
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec.Tests/Namotion.Devices.SunSpec.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp/Namotion.Devices.Upnp.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp.Tests/Namotion.Devices.Upnp.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Networking/Namotion.Devices.Networking.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Networking.Tests/Namotion.Devices.Networking.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave/Namotion.ZWave.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave.Generator/Namotion.ZWave.Generator.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave.Probe/Namotion.ZWave.Probe.csproj" />
