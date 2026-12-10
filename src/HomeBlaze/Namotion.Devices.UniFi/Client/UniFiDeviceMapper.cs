@@ -49,15 +49,17 @@ internal static class UniFiDeviceMapper
         statistic.Uplink?.RxRateBps);
 
     // The gateway and accessPoint features decide first. A switching device without an uplink, or a device without any known feature,
-    // is the gateway only when it is the only online device without an uplink; otherwise the switching feature still makes it a switch.
+    // is the gateway only when it is the only online device without an uplink and no device has the gateway feature; otherwise the switching feature still makes it a switch.
     private static UniFiDeviceKind[] GetKinds(AdoptedDeviceOverview[] overviews, AdoptedDeviceDetails?[] details)
     {
         var kinds = new UniFiDeviceKind[overviews.Length];
         var candidateIndex = -1;
         var candidates = 0;
+        var hasGatewayFeature = false;
         for (var index = 0; index < overviews.Length; index++)
         {
             kinds[index] = GetFeatureKind(overviews[index]);
+            hasGatewayFeature |= kinds[index] == UniFiDeviceKind.Gateway;
             if (kinds[index] is UniFiDeviceKind.Unknown or UniFiDeviceKind.Switch && IsGatewayCandidate(overviews[index], details[index]))
             {
                 candidateIndex = index;
@@ -65,7 +67,7 @@ internal static class UniFiDeviceMapper
             }
         }
 
-        if (candidates == 1)
+        if (candidates == 1 && !hasGatewayFeature)
         {
             kinds[candidateIndex] = UniFiDeviceKind.Gateway;
         }

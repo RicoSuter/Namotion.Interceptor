@@ -88,6 +88,9 @@ internal static class UniFiPoller
         }
     }
 
+    /// <summary>
+    /// Only a <see cref="UniFiException"/> (an error response) leaves the detail empty; a transport failure such as a timeout or a connection error propagates and fails the poll.
+    /// </summary>
     private static async ValueTask<T?> ReadDetailAsync<T>(UniFiConnection connection, string endpoint, Func<CancellationToken, Task<T?>> request, CancellationToken cancellationToken)
         where T : class
     {

@@ -306,4 +306,61 @@ public class UniFiPollerTests
         Assert.Equal(expectedCount, snapshot.Clients.Count);
         Assert.Equal(1, snapshot.RemoteClientCount);
     }
+
+    [Fact]
+    public async Task WhenADeviceHasTheGatewayFeature_ThenAnUplinkFreeDeviceIsNotPromotedToGateway()
+    {
+        // Arrange
+        var gatewayId = Fixtures.GetId("gateway");
+        var overviews = JsonNode.Parse(Fixtures.Read("devices.json"))!;
+        var gateway = overviews["data"]!.AsArray().Single(device => device!["id"]!.GetValue<string>() == gatewayId.ToString())!;
+        gateway["features"] = new JsonArray("gateway", "switching");
+        var switchId = Fixtures.GetId("switch");
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{switchId}.json"))!.AsObject();
+        detail.Remove("uplink");
+        var handler = Fixtures.CreateHandler()
+            .Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString())
+            .Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.OK, detail.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(gatewayId.ToString(), Assert.Single(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway).Id);
+        Assert.Equal(UniFiDeviceKind.Switch, snapshot.Devices.Single(device => device.Id == switchId.ToString()).Kind);
+    }
+
+    [Fact]
+    public async Task WhenADeviceHasAnUnknownState_ThenItPollsWithNullStateAndIsNotConnected()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var overviews = JsonNode.Parse(Fixtures.Read("devices.json"))!;
+        overviews["data"]!.AsArray().Single(device => device!["id"]!.GetValue<string>() == switchId.ToString())!["state"] = "SOMETHING_NEW";
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
+        Assert.Null(device.State);
+        Assert.False(device.IsConnected);
+    }
+
+    [Fact]
+    public async Task WhenAWifiHasAnUnknownSecurityType_ThenItPollsWithoutFailing()
+    {
+        // Arrange
+        var broadcasts = JsonNode.Parse(Fixtures.Read("wifi-broadcasts.json"))!;
+        broadcasts["data"]!.AsArray()[0]!["securityConfiguration"] = new JsonObject { ["type"] = "WPA9_FUTURE" };
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/wifi/broadcasts", HttpStatusCode.OK, broadcasts.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(3, snapshot.WifiNetworks.Count);
+        Assert.Equal("WPA9_FUTURE", snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);
+    }
 }
