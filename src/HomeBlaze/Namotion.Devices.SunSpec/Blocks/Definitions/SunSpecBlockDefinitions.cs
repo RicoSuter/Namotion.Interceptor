@@ -108,11 +108,6 @@ internal static partial class SunSpecBlockDefinitions
 
     private static void ValidateAddresses(SunSpecBlockDefinition definition)
     {
-        if (definition.Addresses.Count == 0)
-        {
-            throw new JsonException($"The block {definition.Name} must have at least one address.");
-        }
-
         var length = definition.Length;
         var seen = new HashSet<int>();
         foreach (var address in definition.Addresses)

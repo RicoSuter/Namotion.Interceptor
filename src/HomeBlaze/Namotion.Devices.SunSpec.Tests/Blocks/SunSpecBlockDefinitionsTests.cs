@@ -74,8 +74,6 @@ public class SunSpecBlockDefinitionsTests
         { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "uint16", "size": 0 }"""), "size of at least 1" },
         { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "pad", "size": -3 }"""), "size of at least 1" },
         { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "pad", "size": 2147483647 }, { "name": "B", "type": "pad", "size": 2147483647 }"""), "is longer than" },
-        { Block(""), "at least one address" },
-        { Block("\"addresses\": [],"), "at least one address" },
         { Block("\"addresses\": [ -1 ],"), "address -1" },
         { Block("\"addresses\": [ 65536 ],"), "address 65536" },
         { Block("\"addresses\": [ 65535, 65535 ],"), "listed twice" },
@@ -93,6 +91,16 @@ public class SunSpecBlockDefinitionsTests
         // Assert
         Assert.True(exception is JsonException or InvalidDataException, exception?.GetType().Name ?? "no exception");
         Assert.Contains(messageFragment, exception!.Message);
+    }
+
+    [Fact]
+    public void WhenAddressesAreMissing_ThenParsingSucceedsWithoutSuggestedAddresses()
+    {
+        // Act
+        var definition = Parse(Block(""));
+
+        // Assert
+        Assert.Empty(definition.Addresses);
     }
 
     [Fact]
