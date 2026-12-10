@@ -31,6 +31,29 @@ internal static partial class SunSpecBlockDefinitions
         return definition;
     }
 
+    private const string ResourcePrefix = "SunSpecBlocks/";
+
+    private static readonly Lazy<IReadOnlyDictionary<string, SunSpecBlockDefinition>> BuiltIn = new(LoadBuiltIn);
+
+    /// <summary>
+    /// Gets the embedded block definitions by name, parsed once.
+    /// </summary>
+    public static IReadOnlyDictionary<string, SunSpecBlockDefinition> GetBuiltIn() => BuiltIn.Value;
+
+    private static IReadOnlyDictionary<string, SunSpecBlockDefinition> LoadBuiltIn()
+    {
+        var assembly = typeof(SunSpecBlockDefinitions).Assembly;
+        var definitions = new Dictionary<string, SunSpecBlockDefinition>(StringComparer.Ordinal);
+        foreach (var resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(ResourcePrefix, StringComparison.Ordinal)))
+        {
+            using var stream = assembly.GetManifestResourceStream(resource)!;
+            var definition = Parse(stream);
+            definitions.Add(definition.Name, definition);
+        }
+
+        return definitions;
+    }
+
     private const int MaximumLength = 0xFFFF;
 
     [GeneratedRegex(@"^[a-z0-9_]+\z")]
