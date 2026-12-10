@@ -12,13 +12,14 @@ Anonymization is consistent across files:
 - IPv4 addresses move into 10.0.0.0/8, one /16 per original /16, keeping the last two octets
 - names become Client 01, Switch 01, Access Point 01, Gateway 01, Network 01, Wifi 01, Zone 01
 - ids (and the site id) are replaced with new GUIDs
-The raw responses are held in memory only. fixture-index.json maps roles to anonymized ids.
+IPv6 addresses are not anonymized, so a response that contains one fails the recording before any file is written.
+The raw responses are held in memory only, unless -RawCacheDirectory is given. fixture-index.json maps roles to anonymized ids.
 #>
 param(
     [Parameter(Mandatory)] [string] $KeyPath,
     [string] $Console = '192.168.1.1',
-    # Raw responses are cached here (outside the repository) and replayed on later runs, so anonymization can be debugged without the console. They contain secrets: delete the directory afterwards.
-    [string] $RawCacheDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) 'unifi-raw')
+    # Optional. Raw responses are cached here (outside the repository) and replayed on later runs, so anonymization can be debugged without the console. They contain secrets: delete the directory afterwards.
+    [string] $RawCacheDirectory
 )
 $ErrorActionPreference = 'Stop'
 $outputDirectory = $PSScriptRoot
@@ -26,13 +27,47 @@ $apiKey = (Get-Content -Raw $KeyPath).Trim()
 $baseUrl = "https://$Console/proxy/network/integration"
 
 function Get-Api([string] $path) {
-    New-Item -ItemType Directory -Force $RawCacheDirectory | Out-Null
-    $cacheFile = Join-Path $RawCacheDirectory (($path -replace '[^A-Za-z0-9]', '_') + '.json')
-    if (-not (Test-Path $cacheFile)) {
-        $response = Invoke-WebRequest -Method Get -Uri "$baseUrl$path" -Headers @{ 'X-API-Key' = $apiKey } -SkipCertificateCheck
-        Set-Content -Path $cacheFile -Value $response.Content -Encoding utf8
+    if ($RawCacheDirectory) {
+        New-Item -ItemType Directory -Force $RawCacheDirectory | Out-Null
+        $cacheFile = Join-Path $RawCacheDirectory (($path -replace '[^A-Za-z0-9]', '_') + '.json')
+        if (-not (Test-Path $cacheFile)) {
+            $response = Invoke-WebRequest -Method Get -Uri "$baseUrl$path" -Headers @{ 'X-API-Key' = $apiKey } -SkipCertificateCheck
+            Set-Content -Path $cacheFile -Value $response.Content -Encoding utf8
+        }
+        $content = Get-Content -Raw $cacheFile
     }
-    Get-Content -Raw $cacheFile | ConvertFrom-Json -AsHashtable -Depth 100
+    else {
+        $content = (Invoke-WebRequest -Method Get -Uri "$baseUrl$path" -Headers @{ 'X-API-Key' = $apiKey } -SkipCertificateCheck).Content
+    }
+
+    $node = $content | ConvertFrom-Json -AsHashtable -Depth 100
+    if (Test-Ipv6 $node) {
+        throw "The response of '$path' contains an IPv6 address. Anonymization covers IPv4 addresses only, so no fixture was written."
+    }
+    $node
+}
+
+# Whether a string anywhere in the node, a key or a value, contains an IPv6 address, alone or within text such as a CIDR.
+function Test-Ipv6($node) {
+    if ($node -is [System.Collections.IDictionary]) {
+        foreach ($key in $node.Keys) {
+            if ((Test-Ipv6 ([string]$key)) -or (Test-Ipv6 $node[$key])) { return $true }
+        }
+        return $false
+    }
+    if ($node -is [System.Collections.IList]) {
+        foreach ($item in $node) { if (Test-Ipv6 $item) { return $true } }
+        return $false
+    }
+    if ($node -is [string] -and $node.Contains(':')) {
+        foreach ($token in $node -split '[\s,;/\[\]()"]+') {
+            $address = $null
+            if ($token.Contains(':') -and [System.Net.IPAddress]::TryParse($token, [ref] $address) -and $address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+                return $true
+            }
+        }
+    }
+    return $false
 }
 
 function Get-AllPages([string] $path) {
