@@ -42,30 +42,102 @@ public class SunSpecBlockDefinitionsTests
     public void WhenWordOrderIsMissing_ThenHighWordFirstIsUsed()
     {
         // Act
-        var definition = Parse("""{ "name": "x", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""");
+        var definition = Parse("""{ "name": "x", "addresses": [ 100 ], "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""");
 
         // Assert
         Assert.Equal(ModbusWordOrder.HighWordFirst, definition.WordOrder);
-        Assert.Empty(definition.Addresses);
         Assert.Null(definition.Match);
     }
 
-    [Theory]
-    [InlineData("""{ "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "Bad Name", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "id": 64000, "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "wordOrder": "Sideways", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ], "groups": [ { "name": "g", "points": [] } ] } }""")]
-    [InlineData("""{ "name": "x", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 }, { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "group": { "name": "x", "points": [ { "name": "State", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "pointOptions": { "Missing": { "minimum": 0 } }, "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""")]
-    [InlineData("""{ "name": "x", "pointOptions": { "S": { "minimum": 0 } }, "group": { "name": "x", "points": [ { "name": "S", "type": "string", "size": 4 } ] } }""")]
-    [InlineData("""{ "name": "x", "pointOptions": { "F": { "cumulative": true } }, "group": { "name": "x", "points": [ { "name": "F", "type": "float32", "size": 2 } ] } }""")]
-    [InlineData("""{ "name": "x", "group": { "name": "x", "points": [ { "name": "A", "type": "nonsense", "size": 1 } ] } }""")]
-    public void WhenDefinitionIsInvalid_ThenParsingFails(string json)
+    private const string Point = """{ "name": "A", "type": "uint16", "size": 1 }""";
+
+    private static string Block(string members, string points = Point)
+        => $$"""{ "name": "x", {{members}} "group": { "name": "x", "points": [ {{points}} ] } }""";
+
+    public static TheoryData<string, string> InvalidDefinitions => new()
     {
-        // Act & Assert
+        { """{ "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""", "name" },
+        { Block("\"name\": \"Bad Name\",").Replace("\"name\": \"x\", \"name\"", "\"name\""), "must use lowercase" },
+        { """{ "name": "x\n", "addresses": [ 1 ], "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }""", "must use lowercase" },
+        { Block("\"addresses\": [ 1 ], \"id\": 64000,"), "must not have an id" },
+        { Block("\"addresses\": [ 1 ], \"wordOrder\": \"Sideways\","), "" },
+        { Block("\"addresses\": [ 1 ], \"wordOrder\": 7,"), "word order 7" },
+        { """{ "name": "x", "addresses": [ 1 ], "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ], "groups": [ { "name": "g", "points": [] } ] } }""", "nested groups" },
+        { Block("\"addresses\": [ 1 ],", Point + "," + Point), "defined twice" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "State", "type": "uint16", "size": 1 }"""), "is reserved" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "Title", "type": "uint16", "size": 1 }"""), "is reserved" },
+        { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"Missing\": { \"minimum\": 0 } },"), "unknown point Missing" },
+        { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"S\": { \"minimum\": 0 } },", """{ "name": "S", "type": "string", "size": 4 }"""), "cannot have a range" },
+        { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"F\": { \"cumulative\": true } },", """{ "name": "F", "type": "float32", "size": 2 }"""), "cannot be cumulative" },
+        { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"A\": { \"minimum\": 5, \"maximum\": 1 } },"), "minimum greater than its maximum" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "nonsense", "size": 1 }"""), "" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "uint16", "size": 0 }"""), "size of at least 1" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "pad", "size": -3 }"""), "size of at least 1" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "pad", "size": 2147483647 }, { "name": "B", "type": "pad", "size": 2147483647 }"""), "is longer than" },
+        { Block(""), "at least one address" },
+        { Block("\"addresses\": [],"), "at least one address" },
+        { Block("\"addresses\": [ -1 ],"), "address -1" },
+        { Block("\"addresses\": [ 65536 ],"), "address 65536" },
+        { Block("\"addresses\": [ 65535, 65535 ],"), "listed twice" },
+        { Block("\"addresses\": [ 100, 100 ],"), "listed twice" },
+        { Block("\"addresses\": [ 65535 ],", """{ "name": "A", "type": "uint32", "size": 2 }"""), "address 65535" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidDefinitions))]
+    public void WhenDefinitionIsInvalid_ThenParsingFails(string json, string messageFragment)
+    {
+        // Act
         var exception = Record.Exception(() => Parse(json));
+
+        // Assert
         Assert.True(exception is JsonException or InvalidDataException, exception?.GetType().Name ?? "no exception");
+        Assert.Contains(messageFragment, exception!.Message);
+    }
+
+    [Fact]
+    public void WhenAddressEndsAtRegisterLimit_ThenParsingSucceeds()
+    {
+        // Act
+        var definition = Parse(Block("\"addresses\": [ 65535 ],"));
+
+        // Assert
+        Assert.Equal([65535], definition.Addresses);
+    }
+
+    [Theory]
+    [InlineData("SolarEdge", null, true)]
+    [InlineData("solaredge", "anything", true)]
+    [InlineData("SolarEdge", "Nexis", true)]
+    [InlineData("Fronius", "Nexis", false)]
+    [InlineData(null, "Nexis", false)]
+    public void WhenMatchHasManufacturerOnly_ThenOnlyManufacturerIsCompared(string? manufacturer, string? model, bool expected)
+    {
+        // Arrange
+        var match = new SunSpecBlockMatch { Manufacturer = "SolarEdge" };
+
+        // Act
+        var result = match.IsMatch(manufacturer, model);
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("SolarEdge", "SE-Nexis 10", true)]
+    [InlineData(" solaredge ", " se-nexis", true)]
+    [InlineData("SolarEdge", "Other", false)]
+    [InlineData("Fronius", "SE-Nexis 10", false)]
+    [InlineData("SolarEdge", null, false)]
+    public void WhenMatchHasModelPrefix_ThenModelPrefixIsCompared(string manufacturer, string? model, bool expected)
+    {
+        // Arrange
+        var match = new SunSpecBlockMatch { Manufacturer = "SolarEdge", Model = "SE-Nexis" };
+
+        // Act
+        var result = match.IsMatch(manufacturer, model);
+
+        // Assert
+        Assert.Equal(expected, result);
     }
 }

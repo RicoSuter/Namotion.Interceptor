@@ -31,7 +31,9 @@ internal static partial class SunSpecBlockDefinitions
         return definition;
     }
 
-    [GeneratedRegex("^[a-z0-9_]+$")]
+    private const int MaximumLength = 0xFFFF;
+
+    [GeneratedRegex(@"^[a-z0-9_]+\z")]
     private static partial Regex NamePattern();
 
     private static void Validate(SunSpecBlockDefinition definition)
@@ -51,17 +53,34 @@ internal static partial class SunSpecBlockDefinitions
             throw new JsonException($"The block {definition.Name} must not have nested groups.");
         }
 
-        if (definition.Length > 0xFFFF)
+        if (!Enum.IsDefined(definition.WordOrder))
         {
-            throw new JsonException($"The block {definition.Name} is longer than 65535 registers.");
+            throw new JsonException($"The word order {(int)definition.WordOrder} of block {definition.Name} is not valid.");
         }
 
         var points = ValidatePoints(definition);
+        ValidateAddresses(definition);
         ValidatePointOptions(definition, points);
     }
 
     private static Dictionary<string, SunSpecPointDefinition> ValidatePoints(SunSpecBlockDefinition definition)
     {
+        // Sizes are validated before Length is computed, so the sum can neither be wrong, zero nor overflow.
+        long length = 0;
+        foreach (var point in definition.Group.Points)
+        {
+            if (point.Size < 1)
+            {
+                throw new JsonException($"The point {point.Name} of block {definition.Name} must have a size of at least 1.");
+            }
+
+            length += point.Size;
+            if (length > MaximumLength)
+            {
+                throw new JsonException($"The block {definition.Name} is longer than {MaximumLength} registers.");
+            }
+        }
+
         var points = new Dictionary<string, SunSpecPointDefinition>(StringComparer.Ordinal);
         foreach (var point in definition.Group.Points)
         {
@@ -87,6 +106,29 @@ internal static partial class SunSpecBlockDefinitions
         return points;
     }
 
+    private static void ValidateAddresses(SunSpecBlockDefinition definition)
+    {
+        if (definition.Addresses.Count == 0)
+        {
+            throw new JsonException($"The block {definition.Name} must have at least one address.");
+        }
+
+        var length = definition.Length;
+        var seen = new HashSet<int>();
+        foreach (var address in definition.Addresses)
+        {
+            if (address < 0 || (long)address + length > 65536)
+            {
+                throw new JsonException($"The address {address} of block {definition.Name} is outside the register range 0 to 65535 for a block of {length} registers.");
+            }
+
+            if (!seen.Add(address))
+            {
+                throw new JsonException($"The address {address} of block {definition.Name} is listed twice.");
+            }
+        }
+    }
+
     private static void ValidatePointOptions(SunSpecBlockDefinition definition, Dictionary<string, SunSpecPointDefinition> points)
     {
         foreach (var (name, options) in definition.PointOptions)
@@ -96,17 +138,27 @@ internal static partial class SunSpecBlockDefinitions
                 throw new JsonException($"The point options of block {definition.Name} name the unknown point {name}.");
             }
 
-            var hasRange = options.Minimum is not null || options.Maximum is not null;
-            if (hasRange && map.Kind is not (SunSpecValueKind.Number or SunSpecValueKind.Integer))
-            {
-                throw new InvalidDataException($"The point {name} of block {definition.Name} cannot have a range.");
-            }
+            ValidatePointOption(definition, name, options, map);
+        }
+    }
 
-            var isInteger = map.RawType != typeof(float) && map.RawType != typeof(string);
-            if (options.IsCumulative && !isInteger)
-            {
-                throw new InvalidDataException($"The point {name} of block {definition.Name} cannot be cumulative.");
-            }
+    private static void ValidatePointOption(SunSpecBlockDefinition definition, string name, SunSpecBlockPointOptions options, SunSpecPointMap map)
+    {
+        if (options.Minimum > options.Maximum)
+        {
+            throw new JsonException($"The point {name} of block {definition.Name} has a minimum greater than its maximum.");
+        }
+
+        var hasRange = options.Minimum is not null || options.Maximum is not null;
+        if (hasRange && map.Kind is not (SunSpecValueKind.Number or SunSpecValueKind.Integer))
+        {
+            throw new InvalidDataException($"The point {name} of block {definition.Name} cannot have a range.");
+        }
+
+        var isInteger = map.RawType != typeof(float) && map.RawType != typeof(string);
+        if (options.IsCumulative && !isInteger)
+        {
+            throw new InvalidDataException($"The point {name} of block {definition.Name} cannot be cumulative.");
         }
     }
 }
