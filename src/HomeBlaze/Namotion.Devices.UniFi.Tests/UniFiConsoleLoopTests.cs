@@ -558,6 +558,29 @@ public class UniFiConsoleLoopTests
     }
 
     [Fact]
+    public async Task WhenADeviceHasNoMacAddress_ThenTheStatusMessageNamesTheDevice()
+    {
+        // Arrange
+        var overviews = System.Text.Json.Nodes.JsonNode.Parse(Fixtures.Read("devices.json"))!;
+        var device = overviews["data"]!.AsArray()[0]!.AsObject();
+        device.Remove("macAddress");
+        var deviceId = device["id"]!.GetValue<string>();
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
+        await using var test = new TestConsole(_ => handler);
+
+        // Act
+        await test.StartAsync();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => test.Console.StatusMessage?.StartsWith("Data may be stale (1 of 3)", StringComparison.Ordinal) == true,
+            message: "The console should report the failed poll.");
+        Assert.Equal(
+            $"Data may be stale (1 of 3): The console returned data HomeBlaze cannot read for devices: The device '{deviceId}' has no MAC address.",
+            test.Console.StatusMessage);
+    }
+
+    [Fact]
     public async Task WhenADeviceSubjectReportsTheMacAddressOfAClient_ThenTheClientLinksToItAfterThePoll()
     {
         // Arrange

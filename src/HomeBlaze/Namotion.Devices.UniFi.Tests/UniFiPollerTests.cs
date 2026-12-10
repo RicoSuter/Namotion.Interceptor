@@ -396,4 +396,94 @@ public class UniFiPollerTests
         Assert.Equal(3, snapshot.WifiNetworks.Count);
         Assert.Equal("WPA9_FUTURE", snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01").SecurityType);
     }
+
+    [Fact]
+    public async Task WhenAnAccessPointHasTwoRadiosOnOneBand_ThenThatBandHasNoRetries()
+    {
+        // Arrange
+        var accessPointId = Fixtures.GetId("accessPoint");
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{accessPointId}.json"))!.AsObject();
+        var radios = detail["interfaces"]!["radios"]!.AsArray();
+        radios.Add(JsonNode.Parse(radios[1]!.ToJsonString()));
+        var statistics = JsonNode.Parse(Fixtures.Read($"device-statistics-{accessPointId}.json"))!.AsObject();
+        statistics["interfaces"]!["radios"]!.AsArray().Add(new JsonObject { ["frequencyGHz"] = 5, ["txRetriesPct"] = 42.0 });
+        var handler = Fixtures.CreateHandler()
+            .Override($"/sites/{SiteId}/devices/{accessPointId}", HttpStatusCode.OK, detail.ToJsonString())
+            .Override($"/sites/{SiteId}/devices/{accessPointId}/statistics/latest", HttpStatusCode.OK, statistics.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == accessPointId.ToString());
+        var retries = device.Radios.ToDictionary(radio => radio.Key, radio => radio.TransmitRetries);
+        Assert.Null(retries["5GHz"]);
+        Assert.Null(retries["5GHz 2"]);
+        Assert.Equal(25.0m, retries["2.4GHz"]);
+        Assert.Equal(10.6m, retries["6GHz"]);
+    }
+
+    [Fact]
+    public async Task WhenTheGatewayDetailFails_ThenItsKindIsNullAndNoDeviceIsTakenForTheGateway()
+    {
+        // Arrange
+        var gatewayId = Fixtures.GetId("gateway");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{gatewayId}", HttpStatusCode.NotFound, """{"statusCode":404,"code":"api.not-found","message":"Not found"}""");
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Null(snapshot.Devices.Single(device => device.Id == gatewayId.ToString()).Kind);
+        Assert.Equal(UniFiDeviceKind.Switch, snapshot.Devices.Single(device => device.Id == Fixtures.GetId("switch").ToString()).Kind);
+        Assert.Equal(UniFiDeviceKind.AccessPoint, snapshot.Devices.Single(device => device.Id == Fixtures.GetId("accessPoint").ToString()).Kind);
+        Assert.DoesNotContain(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway);
+    }
+
+    [Fact]
+    public async Task WhenADeviceDetailAnswers401_ThenThePollFailsWithTheRejectedApiKey()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.Unauthorized, """{"statusCode":401,"code":"api.authentication.missing-credentials","message":"Missing credentials"}""");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<UniFiAuthenticationException>(() => PollAsync(handler));
+    }
+
+    [Fact]
+    public async Task WhenADeviceDetailAnswers403_ThenThePollSucceedsWithoutItsDetail()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.Forbidden, """{"statusCode":403,"code":"api.forbidden","message":"Forbidden"}""");
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
+        Assert.Empty(device.Ports);
+        Assert.NotNull(device.Uptime);
+    }
+
+    [Fact]
+    public async Task WhenAClientHasNoType_ThenItsTypeIsNull()
+    {
+        // Arrange
+        var clients = JsonNode.Parse(Fixtures.Read("clients.json"))!;
+        clients["data"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Typeless client",
+            ["macAddress"] = "00:00:5e:00:53:98"
+        });
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Null(Assert.Single(snapshot.Clients, client => client.MacAddress == "00:00:5E:00:53:98").Type);
+    }
 }

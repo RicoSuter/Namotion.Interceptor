@@ -17,6 +17,7 @@ namespace Namotion.Devices.UniFi.Client
     public sealed class UniFiResponseException : Namotion.Devices.UniFi.Client.UniFiException
     {
         public string? Code { get; }
+        public string? Detail { get; }
         public string Endpoint { get; }
         public int? StatusCode { get; }
     }
@@ -237,6 +238,12 @@ namespace Namotion.Devices.UniFi
         public string? SubnetMask { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        [System.ComponentModel.Category("Network")]
+        public string? UplinkDeviceMacAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        [System.ComponentModel.Category("Network")]
+        public string? UplinkDeviceName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=413)]
         public long? UplinkReceiveRate { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=412)]

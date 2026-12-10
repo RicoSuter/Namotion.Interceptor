@@ -140,7 +140,7 @@ public partial class UniFiConsole : BackgroundService,
     public partial string? MacAddress { get; internal set; }
 
     /// <summary>
-    /// The number of clients the console lists that are not on this site's networks, such as VPN and Teleport clients.
+    /// The number of clients the console lists without a MAC address, such as VPN and Teleport clients.
     /// </summary>
     [State(Position = 112)]
     public partial int RemoteClientCount { get; internal set; }

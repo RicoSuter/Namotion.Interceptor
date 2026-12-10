@@ -263,7 +263,7 @@ public partial class UniFiConsole
 
         foreach (var device in Devices.Values)
         {
-            ApplyDeviceSharedCollections(device, clientsByDevice, devicesByUplink);
+            ApplyDeviceSharedCollections(device, devicesByApiId, clientsByDevice, devicesByUplink);
         }
 
         foreach (var (networkId, network) in Networks)
@@ -278,8 +278,14 @@ public partial class UniFiConsole
         ApplyNetworkWifiNetworks(servingWifiNetworks);
     }
 
-    private static void ApplyDeviceSharedCollections(UniFiDevice device, Dictionary<string, List<UniFiClient>> clientsByDevice, Dictionary<string, List<UniFiDevice>> devicesByUplink)
+    private static void ApplyDeviceSharedCollections(
+        UniFiDevice device,
+        Dictionary<string, UniFiDevice> devicesByApiId,
+        Dictionary<string, List<UniFiClient>> clientsByDevice,
+        Dictionary<string, List<UniFiDevice>> devicesByUplink)
     {
+        device.UpdateUplink(device.UplinkApiId is { } uplinkId ? devicesByApiId.GetValueOrDefault(uplinkId) : null);
+
         var apiId = device.ApiId;
         var clients = apiId is null ? null : clientsByDevice.GetValueOrDefault(apiId);
         var connectedDevices = apiId is null ? null : devicesByUplink.GetValueOrDefault(apiId);
@@ -538,18 +544,21 @@ public partial class UniFiConsole
     /// <exception cref="InvalidOperationException">A collection of the snapshot lists a key twice.</exception>
     private static void EnsureUniqueKeys(UniFiSnapshot snapshot)
     {
-        EnsureUnique("networks", snapshot.Networks, static info => info.Id, StringComparer.Ordinal);
-        EnsureUnique("Wi-Fi networks", snapshot.WifiNetworks, static info => info.Id, StringComparer.Ordinal);
-        EnsureUnique("devices", snapshot.Devices, static info => info.MacAddress, StringComparer.Ordinal);
-        EnsureUnique("clients", snapshot.Clients, static info => info.MacAddress, StringComparer.Ordinal);
+        EnsureUnique("networks", null, snapshot.Networks, static info => info.Id, StringComparer.Ordinal);
+        EnsureUnique("Wi-Fi networks", null, snapshot.WifiNetworks, static info => info.Id, StringComparer.Ordinal);
+        EnsureUnique("devices", null, snapshot.Devices, static info => info.MacAddress, StringComparer.Ordinal);
+        EnsureUnique("clients", null, snapshot.Clients, static info => info.MacAddress, StringComparer.Ordinal);
         foreach (var device in snapshot.Devices)
         {
-            EnsureUnique($"ports of device {device.MacAddress}", device.Ports, static info => info.Index, null);
-            EnsureUnique($"radios of device {device.MacAddress}", device.Radios, static info => info.Key, StringComparer.Ordinal);
+            EnsureUnique("ports of device", device.MacAddress, device.Ports, static info => info.Index, null);
+            EnsureUnique("radios of device", device.MacAddress, device.Radios, static info => info.Key, StringComparer.Ordinal);
         }
     }
 
-    private static void EnsureUnique<TInfo, TKey>(string collection, IReadOnlyList<TInfo> infos, Func<TInfo, TKey> getKey, IEqualityComparer<TKey>? comparer)
+    /// <summary>
+    /// The message names the collection, followed by the owner when one is given; that label is built only for a duplicate.
+    /// </summary>
+    private static void EnsureUnique<TInfo, TKey>(string collection, string? owner, IReadOnlyList<TInfo> infos, Func<TInfo, TKey> getKey, IEqualityComparer<TKey>? comparer)
         where TKey : notnull
     {
         if (infos.Count < 2)
@@ -563,7 +572,8 @@ public partial class UniFiConsole
             var key = getKey(info);
             if (!keys.Add(key))
             {
-                throw new InvalidOperationException($"The snapshot lists the key '{key}' more than once in the {collection}.");
+                var label = owner is null ? collection : $"{collection} {owner}";
+                throw new InvalidOperationException($"The snapshot lists the key '{key}' more than once in the {label}.");
             }
         }
     }

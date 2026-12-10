@@ -13,14 +13,14 @@ internal sealed record UniFiSnapshot(
     IReadOnlyList<NetworkInfo> Networks,
     IReadOnlyList<WifiNetworkInfo> WifiNetworks);
 
-// MacAddress: upper case with colons.
+// MacAddress: upper case with colons. Kind: null when this poll cannot tell it, which keeps the kind the device had.
 internal sealed record DeviceInfo(
     string Id,
     string MacAddress,
     string? IpAddress,
     string? Name,
     string? Model,
-    UniFiDeviceKind Kind,
+    UniFiDeviceKind? Kind,
     string? State,
     bool IsConnected,
     string? FirmwareVersion,
@@ -40,7 +40,7 @@ internal sealed record PortInfo(int Index, string? State, string? Connector, int
 internal sealed record RadioInfo(string Key, string Band, int? Channel, int? ChannelWidth, string? Standard, decimal? TransmitRetries);
 
 // MacAddress: upper case with colons.
-internal sealed record ClientInfo(string MacAddress, string? IpAddress, string? Name, string Type, DateTimeOffset? ConnectedAt, string? UplinkDeviceId);
+internal sealed record ClientInfo(string MacAddress, string? IpAddress, string? Name, string? Type, DateTimeOffset? ConnectedAt, string? UplinkDeviceId);
 
 // Subnet: in network-address form, null when the console reported no address or prefix length.
 internal sealed record NetworkInfo(

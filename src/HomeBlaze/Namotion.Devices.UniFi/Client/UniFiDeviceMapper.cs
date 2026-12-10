@@ -21,14 +21,14 @@ internal static class UniFiDeviceMapper
         return devices;
     }
 
-    private static DeviceInfo Map(AdoptedDeviceOverview overview, AdoptedDeviceDetails? loadedDetail, LatestStatisticsForADevice? loadedStatistic, UniFiDeviceKind kind)
+    private static DeviceInfo Map(AdoptedDeviceOverview overview, AdoptedDeviceDetails? loadedDetail, LatestStatisticsForADevice? loadedStatistic, UniFiDeviceKind? kind)
     {
         var detail = loadedDetail ?? EmptyDetails;
         var statistic = loadedStatistic ?? EmptyStatistics;
         return Create(overview, detail, statistic, kind);
     }
 
-    private static DeviceInfo Create(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic, UniFiDeviceKind kind) => new(
+    private static DeviceInfo Create(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic, UniFiDeviceKind? kind) => new(
         overview.Id!.Value.ToString(),
         UniFiClientMapper.NormalizeMacAddress(overview.MacAddress) ?? throw CreateMissingMacAddress(overview),
         overview.IpAddress,
@@ -49,25 +49,40 @@ internal static class UniFiDeviceMapper
         statistic.Uplink?.RxRateBps);
 
     private static UniFiResponseException CreateMissingMacAddress(AdoptedDeviceOverview overview) =>
-        new("devices", null, null, consoleMessage: $"The device '{overview.Id}' has no MAC address.");
+        new("devices", null, null, detail: $"The device '{overview.Id}' has no MAC address.");
 
-    // The gateway and accessPoint features decide first. A switching device without an uplink, or a device without any known feature,
-    // is the gateway only when it is the only online device without an uplink and no device has the gateway feature; otherwise the switching feature still makes it a switch.
-    private static UniFiDeviceKind[] GetKinds(AdoptedDeviceOverview[] overviews, AdoptedDeviceDetails?[] details)
+    /// <summary>
+    /// The gateway and accessPoint features decide first. A switching device without an uplink, or a device without any
+    /// known feature, is the gateway only when it is the only online device without an uplink and no device has the
+    /// gateway feature; otherwise the switching feature still makes it a switch. Without its detail the uplink of such
+    /// a device is unknown, so its kind is null, which keeps the kind of the previous poll, and it is neither promoted
+    /// to the gateway nor counted as a candidate.
+    /// </summary>
+    private static UniFiDeviceKind?[] GetKinds(AdoptedDeviceOverview[] overviews, AdoptedDeviceDetails?[] details)
     {
-        var kinds = new UniFiDeviceKind[overviews.Length];
+        var kinds = new UniFiDeviceKind?[overviews.Length];
         var candidateIndex = -1;
         var candidates = 0;
         var hasGatewayFeature = false;
         for (var index = 0; index < overviews.Length; index++)
         {
-            kinds[index] = GetFeatureKind(overviews[index]);
-            hasGatewayFeature |= kinds[index] == UniFiDeviceKind.Gateway;
-            if (kinds[index] is UniFiDeviceKind.Unknown or UniFiDeviceKind.Switch && IsGatewayCandidate(overviews[index], details[index]))
+            var kind = GetFeatureKind(overviews[index]);
+            hasGatewayFeature |= kind == UniFiDeviceKind.Gateway;
+            if (kind is UniFiDeviceKind.Unknown or UniFiDeviceKind.Switch)
             {
-                candidateIndex = index;
-                candidates++;
+                if (details[index] is not { } detail)
+                {
+                    continue;
+                }
+
+                if (IsGatewayCandidate(overviews[index], detail))
+                {
+                    candidateIndex = index;
+                    candidates++;
+                }
             }
+
+            kinds[index] = kind;
         }
 
         if (candidates == 1 && !hasGatewayFeature)
@@ -99,9 +114,8 @@ internal static class UniFiDeviceMapper
         return features.Contains(AdoptedDeviceOverview_features.Switching) ? UniFiDeviceKind.Switch : UniFiDeviceKind.Unknown;
     }
 
-    // Without the detail the uplink is unknown, so such a device never counts as the gateway.
-    private static bool IsGatewayCandidate(AdoptedDeviceOverview overview, AdoptedDeviceDetails? detail) =>
-        overview.State == AdoptedDeviceOverview_state.ONLINE && detail is not null && detail.Uplink?.DeviceId is null;
+    private static bool IsGatewayCandidate(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail) =>
+        overview.State == AdoptedDeviceOverview_state.ONLINE && detail.Uplink?.DeviceId is null;
 
     private static PortInfo[] MapPorts(AdoptedDeviceDetails detail)
     {
@@ -145,6 +159,17 @@ internal static class UniFiDeviceMapper
             return [];
         }
 
+        var bandTotals = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var radio in radios)
+        {
+            if (radio.FrequencyGHz is { } frequency)
+            {
+                var band = GetBand(frequency);
+                bandTotals[band] = bandTotals.GetValueOrDefault(band) + 1;
+            }
+        }
+
+        var statisticsRadios = statistic.Interfaces?.Radios;
         var result = new List<RadioInfo>(radios.Count);
         var bandCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var radio in radios)
@@ -152,19 +177,40 @@ internal static class UniFiDeviceMapper
             if (radio.FrequencyGHz is { } frequency)
             {
                 var band = GetBand(frequency);
-                bandCounts[band] = bandCounts.GetValueOrDefault(band) + 1;
-                var key = bandCounts[band] == 1 ? band : $"{band} {bandCounts[band]}";
-                result.Add(MapRadio(radio, key, band, statistic));
+                var count = bandCounts[band] = bandCounts.GetValueOrDefault(band) + 1;
+                var key = count == 1 ? band : $"{band} {count}";
+                var retries = bandTotals[band] == 1 ? GetSingleTransmitRetries(statisticsRadios, band) : null;
+                result.Add(new RadioInfo(key, band, radio.Channel, radio.ChannelWidthMHz, GetWlanStandard(radio.WlanStandard), retries));
             }
         }
 
         return [.. result];
     }
 
-    private static RadioInfo MapRadio(WirelessRadioOverview radio, string key, string band, LatestStatisticsForADevice statistic)
+    /// <returns>The retries of the only statistics radio of the band; null when none or several have the band, because
+    /// the API names no radio, so the statistics of two radios on one band cannot be told apart.</returns>
+    private static decimal? GetSingleTransmitRetries(List<LatestStatisticsForWirelessRadio>? statisticsRadios, string band)
     {
-        var retries = statistic.Interfaces?.Radios?.FirstOrDefault(candidate => candidate.FrequencyGHz is { } other && GetBand(other) == band)?.TxRetriesPct;
-        return new RadioInfo(key, band, radio.Channel, radio.ChannelWidthMHz, GetWlanStandard(radio.WlanStandard), (decimal?)retries);
+        if (statisticsRadios is null)
+        {
+            return null;
+        }
+
+        LatestStatisticsForWirelessRadio? match = null;
+        foreach (var candidate in statisticsRadios)
+        {
+            if (candidate.FrequencyGHz is { } frequency && GetBand(frequency) == band)
+            {
+                if (match is not null)
+                {
+                    return null;
+                }
+
+                match = candidate;
+            }
+        }
+
+        return (decimal?)match?.TxRetriesPct;
     }
 
     private static string? GetWlanStandard(WirelessRadioOverview_wlanStandard? standard) => standard switch

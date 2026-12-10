@@ -31,6 +31,8 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         MemoryUtilization = null;
         UplinkTransmitRate = null;
         UplinkReceiveRate = null;
+        UplinkDeviceName = null;
+        UplinkDeviceMacAddress = null;
         Ports = new Dictionary<int, UniFiPort>();
         Radios = new Dictionary<string, UniFiRadio>(StringComparer.Ordinal);
         Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
@@ -72,6 +74,22 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     [State(Position = 403)]
     [Category("Device")]
     public partial bool? IsFirmwareUpdatable { get; internal set; }
+
+    /// <summary>
+    /// The name of the device this device uses as its uplink, null for the gateway or when the uplink is not a device
+    /// of the site.
+    /// </summary>
+    [State(Position = 404)]
+    [Category("Network")]
+    public partial string? UplinkDeviceName { get; internal set; }
+
+    /// <summary>
+    /// The MAC address of the device this device uses as its uplink, null for the gateway or when the uplink is not a
+    /// device of the site.
+    /// </summary>
+    [State(Position = 405)]
+    [Category("Network")]
+    public partial string? UplinkDeviceMacAddress { get; internal set; }
 
     public partial string? IpAddress { get; internal set; }
 
@@ -153,7 +171,16 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     internal string? UplinkApiId { get; private set; }
 
     /// <summary>
-    /// Writes every value but the collections, which the console maintains.
+    /// Writes the name and MAC address of the uplink device, null when there is none.
+    /// </summary>
+    internal void UpdateUplink(UniFiDevice? uplink)
+    {
+        UplinkDeviceName = uplink is null ? null : uplink.Name ?? uplink.Model ?? uplink.MacAddress;
+        UplinkDeviceMacAddress = uplink?.MacAddress;
+    }
+
+    /// <summary>
+    /// Writes every value but the uplink device and the collections, which the console maintains.
     /// </summary>
     internal void Update(DeviceInfo info)
     {
@@ -161,7 +188,7 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         UplinkApiId = info.UplinkDeviceId;
         Name = info.Name;
         Model = info.Model;
-        Kind = info.Kind;
+        Kind = info.Kind ?? Kind;
         State = info.State;
         IsConnected = info.IsConnected;
         SoftwareVersion = info.FirmwareVersion;

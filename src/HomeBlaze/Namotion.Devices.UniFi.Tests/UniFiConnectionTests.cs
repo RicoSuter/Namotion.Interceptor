@@ -28,6 +28,19 @@ public class UniFiConnectionTests
     }
 
     [Fact]
+    public async Task WhenTheDetailOfAWifiNetworkIsRequested_ThenItThrowsBeforeSending()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+        using var connection = CreateConnection(handler);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ReadOnlyViolationException>(() => connection.Api.V1.Sites[SiteId].Wifi.Broadcasts[Guid.NewGuid()].GetAsync());
+        Assert.Contains("Wi-Fi passphrases", exception.Message);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task WhenTheConsoleRedirects_ThenTheRedirectIsNotFollowed()
     {
         // Arrange

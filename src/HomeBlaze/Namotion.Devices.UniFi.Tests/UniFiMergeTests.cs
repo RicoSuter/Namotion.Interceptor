@@ -392,4 +392,107 @@ public class UniFiMergeTests
         Assert.Null(console.Clients[ClientMac].UplinkDeviceMacAddress);
         Assert.Equal(2, console.DeviceCount);
     }
+
+    [Fact]
+    public void WhenADeviceUplinksToAnotherDevice_ThenItCarriesTheUplinkNameAndMacAddress()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var devices = DefaultDevices();
+        devices.Add(Snapshots.Device("orphan-id", "AA:00:00:00:00:09", uplinkDeviceId: "unknown-id"));
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create(devices));
+
+        // Assert
+        Assert.Equal("Device " + GatewayId, console.Devices[AccessPointMac].UplinkDeviceName);
+        Assert.Equal(GatewayMac, console.Devices[AccessPointMac].UplinkDeviceMacAddress);
+        Assert.Equal("Device " + AccessPointId, console.Devices[OtherAccessPointMac].UplinkDeviceName);
+        Assert.Equal(AccessPointMac, console.Devices[OtherAccessPointMac].UplinkDeviceMacAddress);
+        Assert.Null(console.Devices[GatewayMac].UplinkDeviceName);
+        Assert.Null(console.Devices[GatewayMac].UplinkDeviceMacAddress);
+        Assert.Null(console.Devices["AA:00:00:00:00:09"].UplinkDeviceName);
+        Assert.Null(console.Devices["AA:00:00:00:00:09"].UplinkDeviceMacAddress);
+    }
+
+    [Fact]
+    public void WhenTheUplinkDeviceLeaves_ThenTheUplinkNameAndMacAddressAreCleared()
+    {
+        // Arrange
+        var console = CreateConsole();
+        console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
+        var otherAccessPoint = console.Devices[OtherAccessPointMac];
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create(
+            [Snapshots.Device(GatewayId, GatewayMac, UniFiDeviceKind.Gateway), Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
+
+        // Assert
+        Assert.Null(otherAccessPoint.UplinkDeviceName);
+        Assert.Null(otherAccessPoint.UplinkDeviceMacAddress);
+    }
+
+    [Fact]
+    public void WhenAPollCannotTellTheKindOfADevice_ThenItKeepsItsKindAndTheConsoleKeepsTheGatewayMacAddress()
+    {
+        // Arrange
+        var console = CreateConsole();
+        console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([
+            Snapshots.Device(GatewayId, GatewayMac, kind: null),
+            Snapshots.Device(AccessPointId, AccessPointMac, uplinkDeviceId: GatewayId),
+            Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
+
+        // Assert
+        Assert.Equal(UniFiDeviceKind.Gateway, console.Devices[GatewayMac].Kind);
+        Assert.Equal(GatewayMac, console.MacAddress);
+    }
+
+    [Fact]
+    public void WhenTheKindOfANewDeviceIsUnknown_ThenItsKindIsUnknown()
+    {
+        // Arrange
+        var console = CreateConsole();
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(GatewayId, GatewayMac, kind: null)]));
+
+        // Assert
+        Assert.Equal(UniFiDeviceKind.Unknown, console.Devices[GatewayMac].Kind);
+        Assert.Null(console.MacAddress);
+    }
+
+    [Theory]
+    [InlineData("WIRELESS", true)]
+    [InlineData("WIRED", false)]
+    [InlineData("VPN", null)]
+    [InlineData("TELEPORT", null)]
+    [InlineData(null, null)]
+    public void WhenAClientHasAConnectionType_ThenIsWirelessIsOnlySetForWiredAndWireless(string? type, bool? expectedIsWireless)
+    {
+        // Arrange
+        var console = CreateConsole();
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac, type: type)]));
+
+        // Assert
+        Assert.Equal(expectedIsWireless, console.Clients[ClientMac].IsWireless);
+        Assert.Equal(type, console.Clients[ClientMac].ConnectionType);
+    }
+
+    [Fact]
+    public void WhenADeviceListsAPortTwice_ThenApplyingThrowsWithTheDeviceInTheMessage()
+    {
+        // Arrange
+        var console = CreateConsole();
+        PortInfo[] ports = [new(1, "UP", null, null, null, null, null), new(1, "DOWN", null, null, null, null, null)];
+        var snapshot = Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: ports)]);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        Assert.Equal($"The snapshot lists the key '1' more than once in the ports of device {AccessPointMac}.", exception.Message);
+    }
 }

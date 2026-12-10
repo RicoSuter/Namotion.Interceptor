@@ -50,10 +50,13 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
 
     public partial string MacAddress { get; internal set; }
 
+    /// <summary>
+    /// True for a wireless client and false for a wired one; null for another connection type, such as VPN, or none.
+    /// </summary>
     public partial bool? IsWireless { get; internal set; }
 
     /// <summary>
-    /// The connection type as the console reports it, for example WIRED or WIRELESS.
+    /// The connection type as the console reports it, for example WIRED or WIRELESS; null when it reports none.
     /// </summary>
     [State(Position = 401)]
     [Category("Network")]
@@ -138,7 +141,7 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         Name = info.Name;
         IsPresent = true;
         IpAddress = info.IpAddress;
-        IsWireless = info.Type == "WIRELESS";
+        IsWireless = IsWirelessType(info.Type);
         ConnectionType = info.Type;
         ConnectedSince = info.ConnectedAt;
         LastSeen = now;
@@ -150,6 +153,13 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         VlanId = network?.VlanId;
         WifiNetworkName = IsWireless == true ? wifiNetworkName : null;
     }
+
+    private static bool? IsWirelessType(string? type) => type switch
+    {
+        "WIRELESS" => true,
+        "WIRED" => false,
+        _ => null
+    };
 
     /// <summary>
     /// Marks the client as no longer listed. It keeps its last name, IP address and time last seen.

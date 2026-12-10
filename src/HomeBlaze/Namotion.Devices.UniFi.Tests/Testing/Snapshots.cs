@@ -19,7 +19,7 @@ internal static class Snapshots
     internal static DeviceInfo Device(
         string id,
         string macAddress,
-        UniFiDeviceKind kind = UniFiDeviceKind.AccessPoint,
+        UniFiDeviceKind? kind = UniFiDeviceKind.AccessPoint,
         string? uplinkDeviceId = null,
         IReadOnlyList<PortInfo>? ports = null,
         IReadOnlyList<RadioInfo>? radios = null) =>
@@ -29,7 +29,7 @@ internal static class Snapshots
     internal static ClientInfo Client(
         string macAddress,
         string? ipAddress = null,
-        string type = "WIRELESS",
+        string? type = "WIRELESS",
         string? uplinkDeviceId = null) =>
         new(macAddress, ipAddress, "Client " + macAddress, type, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), uplinkDeviceId);
 

@@ -20,7 +20,7 @@ internal static class UniFiClientMapper
             }
             else
             {
-                clients.Add(new ClientInfo(macAddress, overview.IpAddress, overview.Name, overview.Type ?? "UNKNOWN", overview.ConnectedAt, GetUplinkDeviceId(overview)));
+                clients.Add(new ClientInfo(macAddress, overview.IpAddress, overview.Name, overview.Type, overview.ConnectedAt, GetUplinkDeviceId(overview)));
             }
         }
 

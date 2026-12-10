@@ -89,7 +89,9 @@ internal static class UniFiPoller
     }
 
     /// <summary>
-    /// Only a <see cref="UniFiException"/> (an error response) leaves the detail empty; a transport failure such as a timeout or a connection error propagates and fails the poll.
+    /// Only a <see cref="UniFiException"/> (an error response) leaves the detail empty. A rejected API key or certificate,
+    /// which concerns the whole connection, and a transport failure such as a timeout or a connection error propagate and
+    /// fail the poll.
     /// </summary>
     private static async ValueTask<T?> ReadDetailAsync<T>(UniFiConnection connection, string endpoint, Func<CancellationToken, Task<T?>> request, CancellationToken cancellationToken)
         where T : class
@@ -98,7 +100,7 @@ internal static class UniFiPoller
         {
             return await connection.SendAsync(endpoint, request, cancellationToken);
         }
-        catch (UniFiException exception)
+        catch (UniFiException exception) when (exception is not (UniFiAuthenticationException or UniFiCertificateException))
         {
             connection.Logger.LogDebug(exception, "The UniFi request for '{Endpoint}' failed, its values stay empty.", endpoint);
             return null;

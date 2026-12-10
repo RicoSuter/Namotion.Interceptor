@@ -17,7 +17,7 @@ internal static class UniFiStatusMessages
         UniFiAuthenticationException => ApiKeyRejected,
         UniFiPermissionException permission => $"The API key cannot read {permission.Endpoint}.",
         UniFiResponseException { StatusCode: null } response =>
-            $"The console returned data HomeBlaze cannot read for {response.Endpoint}: {response.InnerException?.GetBaseException().Message ?? "the response was empty"}",
+            $"The console returned data HomeBlaze cannot read for {response.Endpoint}: {response.Detail ?? response.InnerException?.GetBaseException().Message ?? "the response was empty"}",
         _ => exception.Message
     };
 }

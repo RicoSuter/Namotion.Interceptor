@@ -2,11 +2,13 @@ namespace Namotion.Devices.UniFi.Client;
 
 /// <summary>
 /// Lets only GET requests through, so the read-only integration cannot change the console even when a generated
-/// builder for a modifying endpoint is called, and fails a redirect answer, which the generated client would
-/// otherwise treat as an empty success.
+/// builder for a modifying endpoint is called, never requests the details of a Wi-Fi network, which contain its
+/// passphrase, and fails a redirect answer, which the generated client would otherwise treat as an empty success.
 /// </summary>
 internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
 {
+    private const string WifiBroadcastsSegment = "/wifi/broadcasts/";
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Method != HttpMethod.Get)
@@ -14,7 +16,20 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
             throw new ReadOnlyViolationException($"The UniFi integration is read-only and does not send {request.Method} requests.");
         }
 
+        if (IsWifiBroadcastDetail(request.RequestUri!))
+        {
+            throw new ReadOnlyViolationException("The UniFi integration never requests the details of a Wi-Fi network: that endpoint returns Wi-Fi passphrases.");
+        }
+
         return SendCoreAsync(request, cancellationToken);
+    }
+
+    /// <returns>Whether the path has a segment after <c>wifi/broadcasts/</c>, as <c>/v1/sites/{id}/wifi/broadcasts/{id}</c> has.</returns>
+    private static bool IsWifiBroadcastDetail(Uri uri)
+    {
+        var path = uri.AbsolutePath;
+        var index = path.IndexOf(WifiBroadcastsSegment, StringComparison.OrdinalIgnoreCase);
+        return index >= 0 && path.AsSpan(index + WifiBroadcastsSegment.Length).TrimStart('/').Length > 0;
     }
 
     private static string GetEndpoint(Uri uri)
@@ -39,6 +54,6 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
 }
 
 /// <summary>
-/// A request other than GET was attempted: a programming error, not a failure of the console.
+/// A request other than GET, or one for a blocked endpoint, was attempted: a programming error, not a failure of the console.
 /// </summary>
 internal sealed class ReadOnlyViolationException(string message) : InvalidOperationException(message);
