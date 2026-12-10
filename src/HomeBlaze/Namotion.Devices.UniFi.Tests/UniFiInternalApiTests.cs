@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Common;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -96,6 +97,29 @@ public class UniFiInternalApiTests
         Assert.Equal(-80, console.Clients[OtherWifiClientMac].SignalStrength);
         Assert.Equal("Wifi 02", console.Clients[GuestClientMac].WifiNetworkName);
         Assert.Null(console.Clients[UnlistedClientMac].WifiNetworkName);
+    }
+
+    [Theory]
+    [InlineData("\"8.73\"", 8.73)]
+    [InlineData("8.73", 8.73)]
+    [InlineData("\"n/a\"", null)]
+    [InlineData("true", null)]
+    [InlineData("{}", null)]
+    public async Task WhenThePoEPowerHasAnUnexpectedShape_ThenOnlyThatValueIsAffected(string json, double? expected)
+    {
+        // Arrange
+        var devices = JsonNode.Parse(Fixtures.Read("stat-device.json"))!;
+        var switchEntry = devices["data"]!.AsArray().Single(entry => string.Equals(entry!["mac"]!.GetValue<string>(), SwitchMac, StringComparison.OrdinalIgnoreCase))!;
+        switchEntry["port_table"]!.AsArray().Single(port => port!["port_idx"]!.GetValue<int>() == 1)!["poe_power"] = JsonNode.Parse(json);
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, HttpStatusCode.OK, devices.ToJsonString());
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        var device = GetDevice(snapshot, SwitchMac);
+        Assert.Equal((decimal?)expected, device.Ports.Single(port => port.Index == 1).PoEPower);
+        Assert.Equal(52.5m, device.Temperature);
     }
 
     [Theory]

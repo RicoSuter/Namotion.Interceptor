@@ -22,7 +22,7 @@ internal sealed record UniFiInternalDevice(
 
 internal sealed record UniFiInternalPort(
     [property: JsonPropertyName("port_idx")] int? Index,
-    [property: JsonPropertyName("poe_power")] string? PoEPower);
+    [property: JsonPropertyName("poe_power"), JsonConverter(typeof(LenientDecimalConverter))] decimal? PoEPower);
 
 internal sealed record UniFiInternalClient(
     [property: JsonPropertyName("mac")] string? MacAddress,

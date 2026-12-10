@@ -1,4 +1,3 @@
-using System.Globalization;
 using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.UniFi.Client;
@@ -50,14 +49,10 @@ internal static class UniFiInternalMapper
         {
             if (port.Index is { } index)
             {
-                powers.TryAdd(index, ParsePower(port.PoEPower));
+                powers.TryAdd(index, port.PoEPower);
             }
         }
 
         return powers;
     }
-
-    /// <returns>The watts of a value such as <c>8.73</c>, null when it is missing or not a number.</returns>
-    private static decimal? ParsePower(string? value) =>
-        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var watts) ? watts : null;
 }
