@@ -1,0 +1,37 @@
+namespace Namotion.Devices.UniFi.Client;
+
+/// <summary>
+/// Lets only GET requests through, so the read-only integration cannot change the console even when a generated
+/// builder for a modifying endpoint is called, and fails a redirect answer, which the generated client would
+/// otherwise treat as an empty success.
+/// </summary>
+internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Method != HttpMethod.Get)
+        {
+            throw new ReadOnlyViolationException($"The UniFi integration is read-only and does not send {request.Method} requests.");
+        }
+
+        return SendCoreAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendCoreAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await base.SendAsync(request, cancellationToken);
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            var statusCode = (int)response.StatusCode;
+            response.Dispose();
+            throw new UniFiResponseException(request.RequestUri!.AbsolutePath, statusCode, null);
+        }
+
+        return response;
+    }
+}
+
+/// <summary>
+/// A request other than GET was attempted: a programming error, not a failure of the console.
+/// </summary>
+internal sealed class ReadOnlyViolationException(string message) : InvalidOperationException(message);
