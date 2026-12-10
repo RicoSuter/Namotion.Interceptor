@@ -35,7 +35,7 @@ public partial class UniFiRadio : ITitleProvider, IIconProvider
     /// <summary>
     /// The channel width, in megahertz.
     /// </summary>
-    [State(Position = 402)]
+    [State(Position = 402, Unit = StateUnit.Megahertz)]
     public partial int? ChannelWidth { get; internal set; }
 
     [State(Position = 403)]

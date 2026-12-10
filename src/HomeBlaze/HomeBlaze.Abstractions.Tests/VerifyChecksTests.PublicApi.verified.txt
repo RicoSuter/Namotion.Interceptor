@@ -143,6 +143,7 @@ namespace HomeBlaze.Abstractions.Attributes
         Bar = 39,
         PartsPerMillion = 40,
         MicrogramPerCubicMeter = 41,
+        Megahertz = 42,
     }
     [System.AttributeUsage(System.AttributeTargets.Interface)]
     public class SubjectAbstractionAttribute : System.Attribute

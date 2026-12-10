@@ -278,6 +278,7 @@ public static class StateUnitExtensions
         StateUnit.Bar => ("bar", true),
         StateUnit.PartsPerMillion => ("ppm", true),
         StateUnit.MicrogramPerCubicMeter => ("µg/m³", true),
+        StateUnit.Megahertz => ("MHz", true),
         _ => null
     };
 

@@ -398,7 +398,7 @@ namespace Namotion.Devices.UniFi
         public string Band { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]
         public int? Channel { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=402)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=402, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Megahertz)]
         public int? ChannelWidth { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=403)]

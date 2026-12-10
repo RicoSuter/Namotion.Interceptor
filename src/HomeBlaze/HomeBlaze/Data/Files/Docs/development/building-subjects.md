@@ -156,7 +156,8 @@ public enum StateUnit
     KilometerPerHour,       // 87 km/h (vehicle speed)
     Bar,                    // 2.9 bar (tire pressure)
     PartsPerMillion,        // 612 ppm (carbon dioxide)
-    MicrogramPerCubicMeter  // 12.5 µg/m³ (particulate matter)
+    MicrogramPerCubicMeter, // 12.5 µg/m³ (particulate matter)
+    Megahertz               // 80 MHz (Wi-Fi channel width)
 }
 ```
 

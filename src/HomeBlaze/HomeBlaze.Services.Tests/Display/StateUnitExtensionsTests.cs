@@ -52,6 +52,7 @@ public class StateUnitExtensionsTests
     [InlineData(StateUnit.Bar, 2.9, "2.9 bar")]
     [InlineData(StateUnit.PartsPerMillion, 612, "612 ppm")]
     [InlineData(StateUnit.MicrogramPerCubicMeter, 12.5, "12.5 µg/m³")]
+    [InlineData(StateUnit.Megahertz, 80, "80 MHz")]
     [InlineData(StateUnit.WattHour, 10500, "10.5 kWh")]
     [InlineData(StateUnit.WattHour, 500, "500 Wh")]
     [InlineData(StateUnit.KilowattHour, 0.8, "800 Wh")]
