@@ -55,10 +55,10 @@ public class UniFiPollerTests
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
         Assert.Equal(TimeSpan.FromSeconds(statistics["uptimeSec"]!.GetValue<long>()), device.Uptime);
-        Assert.Equal(statistics["cpuUtilizationPct"]!.GetValue<decimal>(), device.CpuUtilization);
-        Assert.Equal(statistics["memoryUtilizationPct"]!.GetValue<decimal>(), device.MemoryUtilization);
-        Assert.Equal(statistics["uplink"]!["txRateBps"]!.GetValue<long>(), device.UplinkTransmitRate);
-        Assert.Equal(statistics["uplink"]!["rxRateBps"]!.GetValue<long>(), device.UplinkReceiveRate);
+        Assert.Equal(statistics["cpuUtilizationPct"]!.GetValue<decimal>() / 100m, device.CpuUtilization);
+        Assert.Equal(statistics["memoryUtilizationPct"]!.GetValue<decimal>() / 100m, device.MemoryUtilization);
+        Assert.Equal(statistics["uplink"]!["txRateBps"]!.GetValue<long>() / 1_000_000m, device.UplinkTransmitRate);
+        Assert.Equal(statistics["uplink"]!["rxRateBps"]!.GetValue<long>() / 1_000_000m, device.UplinkReceiveRate);
         Assert.True(device.IsConnected);
         Assert.Equal("00:00:5E:00:53:33", device.MacAddress);
 
@@ -80,7 +80,7 @@ public class UniFiPollerTests
         // Assert
         var device = snapshot.Devices.Single(candidate => candidate.Id == Fixtures.GetId("accessPoint").ToString());
         Assert.Equal(["2.4GHz", "5GHz", "6GHz"], device.Radios.Select(radio => radio.Band));
-        Assert.Equal(25.0m, device.Radios[0].TransmitRetries);
+        Assert.Equal(0.25m, device.Radios[0].TransmitRetries);
         Assert.Equal(6, device.Radios[0].Channel);
         Assert.Equal(160, device.Radios[2].ChannelWidth);
         Assert.Equal("802.11be", device.Radios[0].Standard);
@@ -419,8 +419,8 @@ public class UniFiPollerTests
         var retries = device.Radios.ToDictionary(radio => radio.Key, radio => radio.TransmitRetries);
         Assert.Null(retries["5GHz"]);
         Assert.Null(retries["5GHz 2"]);
-        Assert.Equal(25.0m, retries["2.4GHz"]);
-        Assert.Equal(10.6m, retries["6GHz"]);
+        Assert.Equal(0.25m, retries["2.4GHz"]);
+        Assert.Equal(0.106m, retries["6GHz"]);
     }
 
     [Fact]

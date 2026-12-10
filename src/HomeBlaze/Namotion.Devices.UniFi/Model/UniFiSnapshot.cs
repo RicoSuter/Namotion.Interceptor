@@ -31,8 +31,8 @@ internal sealed record DeviceInfo(
     TimeSpan? Uptime,
     decimal? CpuUtilization,
     decimal? MemoryUtilization,
-    long? UplinkTransmitRate,
-    long? UplinkReceiveRate);
+    decimal? UplinkTransmitRate,
+    decimal? UplinkReceiveRate);
 
 internal sealed record PortInfo(int Index, string? State, string? Connector, int? Speed, int? MaximumSpeed, string? PoEStandard, string? PoEState);
 

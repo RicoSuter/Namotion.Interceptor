@@ -162,7 +162,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `IpAddress`, `MacAddress` | | Addresses |
 | `Uptime` | | Time since the device started |
 | `CpuUtilization`, `MemoryUtilization` | % | Load |
-| `UplinkTransmitRate`, `UplinkReceiveRate` | bit/s | Current traffic towards and from the uplink |
+| `UplinkTransmitRate`, `UplinkReceiveRate` | Mbit/s | Current traffic towards and from the uplink |
 | `UplinkDeviceName`, `UplinkDeviceMacAddress` | | The device this device uses as its uplink, empty for the gateway or when the uplink is not a device of the site |
 | `ClientCount` | | Present clients connected to the device |
 

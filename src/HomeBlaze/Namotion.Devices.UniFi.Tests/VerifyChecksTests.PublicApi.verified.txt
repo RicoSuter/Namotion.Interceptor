@@ -244,10 +244,10 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
         [System.ComponentModel.Category("Network")]
         public string? UplinkDeviceName { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=413)]
-        public long? UplinkReceiveRate { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=412)]
-        public long? UplinkTransmitRate { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=413, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
+        public decimal? UplinkReceiveRate { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=412, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
+        public decimal? UplinkTransmitRate { get; }
         public System.TimeSpan? Uptime { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;

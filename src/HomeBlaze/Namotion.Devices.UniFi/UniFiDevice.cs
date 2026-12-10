@@ -112,16 +112,16 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     public partial decimal? MemoryUtilization { get; internal set; }
 
     /// <summary>
-    /// The rate towards the uplink, in bits per second.
+    /// The rate towards the uplink, in megabits per second.
     /// </summary>
-    [State(Position = 412)]
-    public partial long? UplinkTransmitRate { get; internal set; }
+    [State(Position = 412, Unit = StateUnit.MegabitPerSecond)]
+    public partial decimal? UplinkTransmitRate { get; internal set; }
 
     /// <summary>
-    /// The rate from the uplink, in bits per second.
+    /// The rate from the uplink, in megabits per second.
     /// </summary>
-    [State(Position = 413)]
-    public partial long? UplinkReceiveRate { get; internal set; }
+    [State(Position = 413, Unit = StateUnit.MegabitPerSecond)]
+    public partial decimal? UplinkReceiveRate { get; internal set; }
 
     [State(Position = 420)]
     public partial Dictionary<int, UniFiPort> Ports { get; internal set; }

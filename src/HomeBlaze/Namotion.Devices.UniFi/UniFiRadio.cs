@@ -42,7 +42,7 @@ public partial class UniFiRadio : ITitleProvider
     public partial string? Standard { get; internal set; }
 
     /// <summary>
-    /// The share of transmissions that were retries, in percent.
+    /// The share of transmissions that were retries (0..1).
     /// </summary>
     [State(Position = 404, Unit = StateUnit.Percent)]
     public partial decimal? TransmitRetries { get; internal set; }

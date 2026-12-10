@@ -43,10 +43,15 @@ internal static class UniFiDeviceMapper
         MapPorts(detail),
         MapRadios(detail, statistic),
         statistic.UptimeSec is { } uptime ? TimeSpan.FromSeconds(uptime) : null,
-        (decimal?)statistic.CpuUtilizationPct,
-        (decimal?)statistic.MemoryUtilizationPct,
-        statistic.Uplink?.TxRateBps,
-        statistic.Uplink?.RxRateBps);
+        ToFraction(statistic.CpuUtilizationPct),
+        ToFraction(statistic.MemoryUtilizationPct),
+        ToMegabitsPerSecond(statistic.Uplink?.TxRateBps),
+        ToMegabitsPerSecond(statistic.Uplink?.RxRateBps));
+
+    /// <summary>Converts the API's percent (0..100) to the 0..1 scale of <c>StateUnit.Percent</c>.</summary>
+    private static decimal? ToFraction(double? percent) => percent is { } value ? (decimal)value / 100m : null;
+
+    private static decimal? ToMegabitsPerSecond(long? bitsPerSecond) => bitsPerSecond is { } value ? value / 1_000_000m : null;
 
     private static UniFiResponseException CreateMissingMacAddress(AdoptedDeviceOverview overview) =>
         new("devices", null, null, detail: $"The device '{overview.Id}' has no MAC address.");
@@ -210,7 +215,7 @@ internal static class UniFiDeviceMapper
             }
         }
 
-        return (decimal?)match?.TxRetriesPct;
+        return ToFraction(match?.TxRetriesPct);
     }
 
     private static string? GetWlanStandard(WirelessRadioOverview_wlanStandard? standard) => standard switch
