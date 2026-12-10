@@ -1,0 +1,309 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Model;
+using Namotion.Devices.UniFi.Tests.Testing;
+using Xunit;
+
+namespace Namotion.Devices.UniFi.Tests;
+
+public class UniFiPollerTests
+{
+    private static readonly Guid SiteId = Fixtures.GetId("siteId");
+
+    private static UniFiConnection CreateConnection(HttpMessageHandler handler) =>
+        new(handler, "unifi.test", "test-key", NullLogger.Instance);
+
+    private static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
+    {
+        using var connection = CreateConnection(handler);
+        return await UniFiPoller.PollAsync(connection, SiteId, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenEveryDeviceHasItsKind()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var kinds = snapshot.Devices.ToDictionary(device => device.Id, device => device.Kind);
+        Assert.Equal(5, kinds.Count);
+        Assert.Equal(UniFiDeviceKind.Gateway, kinds[Fixtures.GetId("gateway").ToString()]);
+        Assert.Equal(UniFiDeviceKind.AccessPoint, kinds[Fixtures.GetId("accessPoint").ToString()]);
+        Assert.Equal(UniFiDeviceKind.Switch, kinds[Fixtures.GetId("switch").ToString()]);
+        Assert.Equal(1, kinds.Values.Count(kind => kind == UniFiDeviceKind.Gateway));
+        Assert.Equal(3, kinds.Values.Count(kind => kind == UniFiDeviceKind.Switch));
+    }
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenDeviceStatisticsAndPortsAreMapped()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var statistics = JsonNode.Parse(Fixtures.Read($"device-statistics-{switchId}.json"))!;
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{switchId}.json"))!;
+        var firstPort = detail["interfaces"]!["ports"]!.AsArray()[0]!;
+
+        // Act
+        var snapshot = await PollAsync(Fixtures.CreateHandler());
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
+        Assert.Equal(TimeSpan.FromSeconds(statistics["uptimeSec"]!.GetValue<long>()), device.Uptime);
+        Assert.Equal(statistics["cpuUtilizationPct"]!.GetValue<decimal>(), device.CpuUtilization);
+        Assert.Equal(statistics["memoryUtilizationPct"]!.GetValue<decimal>(), device.MemoryUtilization);
+        Assert.Equal(statistics["uplink"]!["txRateBps"]!.GetValue<long>(), device.UplinkTransmitRate);
+        Assert.Equal(statistics["uplink"]!["rxRateBps"]!.GetValue<long>(), device.UplinkReceiveRate);
+        Assert.True(device.IsConnected);
+        Assert.Equal("00:00:5E:00:53:33", device.MacAddress);
+
+        var port = device.Ports.Single(candidate => candidate.Index == 1);
+        Assert.Equal(firstPort["speedMbps"]!.GetValue<int>(), port.Speed);
+        Assert.Equal(firstPort["maxSpeedMbps"]!.GetValue<int>(), port.MaximumSpeed);
+        Assert.Equal(firstPort["poe"]!["state"]!.GetValue<string>(), port.PoEState);
+        Assert.Equal(firstPort["poe"]!["standard"]!.GetValue<string>(), port.PoEStandard);
+        Assert.Equal("RJ45", port.Connector);
+        Assert.Equal("UP", port.State);
+    }
+
+    [Fact]
+    public async Task WhenAnAccessPointIsPolled_ThenRadiosCarryBandAndRetries()
+    {
+        // Arrange & Act
+        var snapshot = await PollAsync(Fixtures.CreateHandler());
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == Fixtures.GetId("accessPoint").ToString());
+        Assert.Equal(["2.4GHz", "5GHz", "6GHz"], device.Radios.Select(radio => radio.Band));
+        Assert.Equal(25.0m, device.Radios[0].TransmitRetries);
+        Assert.Equal(6, device.Radios[0].Channel);
+        Assert.Equal(160, device.Radios[2].ChannelWidth);
+        Assert.Equal("802.11be", device.Radios[0].Standard);
+        Assert.Equal(Fixtures.GetId("switch").ToString(), device.UplinkDeviceId);
+    }
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenNetworksHaveSubnetVlanAndZoneName()
+    {
+        // Arrange
+        var zones = JsonNode.Parse(Fixtures.Read("firewall-zones.json"))!["data"]!.AsArray();
+        var iotDetail = JsonNode.Parse(Fixtures.Read($"network-{Fixtures.GetId("iotNetwork")}.json"))!;
+        var expectedZoneName = zones.Single(zone => zone!["id"]!.GetValue<string>() == iotDetail["zoneId"]!.GetValue<string>())!["name"]!.GetValue<string>();
+
+        // Act
+        var snapshot = await PollAsync(Fixtures.CreateHandler());
+
+        // Assert
+        var network = snapshot.Networks.Single(candidate => candidate.Id == Fixtures.GetId("iotNetwork").ToString());
+        Assert.Equal(40, network.VlanId);
+        Assert.Equal("10.0.1.0/24", network.Subnet?.ToString());
+        Assert.Equal(expectedZoneName, network.FirewallZoneName);
+        Assert.False(network.IsDefault);
+        Assert.True(network.IsEnabled);
+        Assert.Single(snapshot.Networks, candidate => candidate.IsDefault);
+    }
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenWifiNetworksReferenceTheirNetwork()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(3, snapshot.WifiNetworks.Count);
+        var networkIds = snapshot.Networks.Select(network => (string?)network.Id).ToHashSet();
+        Assert.All(snapshot.WifiNetworks, wifi => Assert.Contains(wifi.NetworkId, networkIds));
+        var first = snapshot.WifiNetworks.Single(wifi => wifi.Ssid == "Wifi 01");
+        Assert.Equal("WPA3_PERSONAL", first.SecurityType);
+        Assert.Equal(["5GHz", "2.4GHz", "6GHz"], first.Bands);
+        Assert.Empty(first.PresharedKeyNetworkIds);
+        Assert.DoesNotContain(handler.Requests, request => request.Path.Contains("/wifi/broadcasts/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenAWifiUsesTheNativeNetwork_ThenItReferencesTheDefaultNetwork()
+    {
+        // Arrange
+        var broadcasts = JsonNode.Parse(Fixtures.Read("wifi-broadcasts.json"))!;
+        var first = broadcasts["data"]!.AsArray()[0]!;
+        first["network"] = new JsonObject { ["type"] = "NATIVE" };
+        first["securityConfiguration"] = new JsonObject
+        {
+            ["type"] = "WPA2_PERSONAL",
+            ["presharedKeyNetworkIds"] = new JsonArray(new JsonObject { ["type"] = "NATIVE" }, new JsonObject { ["type"] = "SPECIFIC", ["networkId"] = Fixtures.GetId("guestNetwork").ToString() })
+        };
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/wifi/broadcasts", HttpStatusCode.OK, broadcasts.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var defaultNetworkId = Fixtures.GetId("defaultNetwork").ToString();
+        var wifi = snapshot.WifiNetworks.Single(candidate => candidate.Ssid == "Wifi 01");
+        Assert.Equal(defaultNetworkId, wifi.NetworkId);
+        Assert.Equal([defaultNetworkId, Fixtures.GetId("guestNetwork").ToString()], wifi.PresharedKeyNetworkIds);
+    }
+
+    [Fact]
+    public async Task WhenAnOfflineDeviceHasNoUplink_ThenItIsNotTakenForTheGateway()
+    {
+        // Arrange
+        var accessPointId = Fixtures.GetId("accessPoint");
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{accessPointId}.json"))!.AsObject();
+        detail["state"] = "OFFLINE";
+        detail.Remove("uplink");
+        var overviews = JsonNode.Parse(Fixtures.Read("devices.json"))!;
+        foreach (var overview in overviews["data"]!.AsArray())
+        {
+            if (overview!["id"]!.GetValue<string>() == accessPointId.ToString())
+            {
+                overview["state"] = "OFFLINE";
+            }
+        }
+
+        var handler = Fixtures.CreateHandler()
+            .Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString())
+            .Override($"/sites/{SiteId}/devices/{accessPointId}", HttpStatusCode.OK, detail.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var accessPoint = snapshot.Devices.Single(device => device.Id == accessPointId.ToString());
+        Assert.Equal(UniFiDeviceKind.AccessPoint, accessPoint.Kind);
+        Assert.False(accessPoint.IsConnected);
+        Assert.Equal("OFFLINE", accessPoint.State);
+        Assert.Equal(Fixtures.GetId("gateway").ToString(), Assert.Single(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway).Id);
+    }
+
+    [Fact]
+    public async Task WhenTwoOnlineDevicesHaveNoUplinkAndNoGatewayFeature_ThenNeitherIsTakenForTheGateway()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var detail = JsonNode.Parse(Fixtures.Read($"device-{switchId}.json"))!.AsObject();
+        detail.Remove("uplink");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}", HttpStatusCode.OK, detail.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(UniFiDeviceKind.Switch, snapshot.Devices.Single(device => device.Id == switchId.ToString()).Kind);
+        Assert.Equal(UniFiDeviceKind.Switch, snapshot.Devices.Single(device => device.Id == Fixtures.GetId("gateway").ToString()).Kind);
+        Assert.DoesNotContain(snapshot.Devices, device => device.Kind == UniFiDeviceKind.Gateway);
+    }
+
+    [Fact]
+    public async Task WhenOneDevicesStatisticsFail_ThenThePollSucceedsWithNullStatisticsForIt()
+    {
+        // Arrange
+        var switchId = Fixtures.GetId("switch");
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices/{switchId}/statistics/latest", HttpStatusCode.NotFound, """{"statusCode":404,"code":"api.not-found","message":"Not found"}""");
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var device = snapshot.Devices.Single(candidate => candidate.Id == switchId.ToString());
+        Assert.Null(device.Uptime);
+        Assert.Null(device.CpuUtilization);
+        Assert.Null(device.UplinkTransmitRate);
+        Assert.NotEmpty(device.Ports);
+        Assert.NotNull(snapshot.Devices.Single(candidate => candidate.Id == Fixtures.GetId("gateway").ToString()).Uptime);
+    }
+
+    [Fact]
+    public async Task WhenAListFails_ThenThePollFails()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/networks", HttpStatusCode.InternalServerError, "{}");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<UniFiResponseException>(() => PollAsync(handler));
+    }
+
+    [Fact]
+    public async Task WhenThePollIsCanceled_ThenItIsNotTurnedIntoMissingDetails()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+        using var connection = CreateConnection(handler);
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UniFiPoller.PollAsync(connection, SiteId, source.Token));
+    }
+
+    [Fact]
+    public async Task WhenAClientHasAnUnknownType_ThenItsMacAddressIsStillRead()
+    {
+        // Arrange
+        var clients = JsonNode.Parse(Fixtures.Read("clients.json"))!;
+        var data = clients["data"]!.AsArray();
+        var expectedCount = data.Count(client => client!["macAddress"] is not null) + 1;
+        data.Add(new JsonObject
+        {
+            ["type"] = "SOMETHING_NEW",
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Future client",
+            ["macAddress"] = "00:00:5e:00:53:99",
+            ["ipAddress"] = "10.0.1.99"
+        });
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        var client = Assert.Single(snapshot.Clients, candidate => candidate.Type == "SOMETHING_NEW");
+        Assert.Equal("00:00:5E:00:53:99", client.MacAddress);
+        Assert.Equal("10.0.1.99", client.IpAddress);
+        Assert.Equal(expectedCount, snapshot.Clients.Count);
+        Assert.Equal(0, snapshot.RemoteClientCount);
+    }
+
+    [Fact]
+    public async Task WhenListsSpanSeveralPages_ThenEveryListIsReadCompletely()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler(maxPageSize: 2);
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(5, snapshot.Devices.Count);
+        Assert.Equal(3, snapshot.Networks.Count);
+        Assert.Equal(3, snapshot.WifiNetworks.Count);
+        Assert.Equal(49, snapshot.Clients.Count);
+        Assert.All(snapshot.Networks, network => Assert.Equal("Internal", network.FirewallZoneName));
+    }
+
+    [Fact]
+    public async Task WhenAClientHasNoMacAddress_ThenItIsCountedAsRemoteClient()
+    {
+        // Arrange
+        var clients = JsonNode.Parse(Fixtures.Read("clients.json"))!;
+        var data = clients["data"]!.AsArray();
+        var expectedCount = data.Count;
+        data.Add(new JsonObject { ["type"] = "VPN", ["id"] = Guid.NewGuid().ToString(), ["name"] = "Remote", ["ipAddress"] = "10.0.99.2" });
+        var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/clients", HttpStatusCode.OK, clients.ToJsonString());
+
+        // Act
+        var snapshot = await PollAsync(handler);
+
+        // Assert
+        Assert.Equal(expectedCount, snapshot.Clients.Count);
+        Assert.Equal(1, snapshot.RemoteClientCount);
+    }
+}

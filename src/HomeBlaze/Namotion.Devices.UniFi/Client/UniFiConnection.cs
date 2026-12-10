@@ -36,6 +36,8 @@ internal sealed class UniFiConnection : IDisposable
 
     internal UniFiApiClient Api { get; }
 
+    internal ILogger Logger => _logger;
+
     /// <summary>
     /// The certificate the console presented at the last handshake, null before the first.
     /// </summary>

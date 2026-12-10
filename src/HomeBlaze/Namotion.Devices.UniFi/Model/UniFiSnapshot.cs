@@ -1,0 +1,65 @@
+using System.Net;
+
+namespace Namotion.Devices.UniFi.Model;
+
+/// <summary>
+/// The state of one site at one poll, independent of the generated API types.
+/// </summary>
+internal sealed record UniFiSnapshot(
+    string? ApplicationVersion,
+    IReadOnlyList<DeviceInfo> Devices,
+    IReadOnlyList<ClientInfo> Clients,
+    int RemoteClientCount,
+    IReadOnlyList<NetworkInfo> Networks,
+    IReadOnlyList<WifiNetworkInfo> WifiNetworks);
+
+// MacAddress: upper case with colons.
+internal sealed record DeviceInfo(
+    string Id,
+    string MacAddress,
+    string? IpAddress,
+    string? Name,
+    string? Model,
+    UniFiDeviceKind Kind,
+    string? State,
+    bool IsConnected,
+    string? FirmwareVersion,
+    bool? IsFirmwareUpdatable,
+    string? UplinkDeviceId,
+    IReadOnlyList<PortInfo> Ports,
+    IReadOnlyList<RadioInfo> Radios,
+    TimeSpan? Uptime,
+    decimal? CpuUtilization,
+    decimal? MemoryUtilization,
+    long? UplinkTransmitRate,
+    long? UplinkReceiveRate);
+
+internal sealed record PortInfo(int Index, string? State, string? Connector, int? Speed, int? MaximumSpeed, string? PoEStandard, string? PoEState);
+
+// Band: 2.4GHz, 5GHz or 6GHz.
+internal sealed record RadioInfo(string Band, int? Channel, int? ChannelWidth, string? Standard, decimal? TransmitRetries);
+
+// MacAddress: upper case with colons.
+internal sealed record ClientInfo(string MacAddress, string? IpAddress, string? Name, string Type, DateTimeOffset? ConnectedAt, string? UplinkDeviceId);
+
+// Subnet: in network-address form, null when the console reported no address or prefix length.
+internal sealed record NetworkInfo(
+    string Id,
+    string Name,
+    int? VlanId,
+    bool IsEnabled,
+    bool IsDefault,
+    IPNetwork? Subnet,
+    bool? IsIsolated,
+    bool? HasInternetAccess,
+    string? FirewallZoneName);
+
+// NetworkId: a native reference is resolved to the id of the default network.
+internal sealed record WifiNetworkInfo(
+    string Id,
+    string Ssid,
+    bool IsEnabled,
+    string? NetworkId,
+    IReadOnlyList<string> PresharedKeyNetworkIds,
+    IReadOnlyList<string> Bands,
+    string? SecurityType);
