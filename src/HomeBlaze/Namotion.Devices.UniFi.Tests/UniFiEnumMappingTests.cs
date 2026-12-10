@@ -136,7 +136,7 @@ public class UniFiEnumMappingTests
         overview.AdditionalData["macAddress"] = "aa:bb:cc:dd:ee:ff";
 
         // Act
-        var (clients, _) = UniFiClientMapper.Map([overview]);
+        var (clients, _) = UniFiClientMapper.Map([overview], null);
 
         // Assert
         Assert.Equal(expected, Assert.Single(clients).Type);

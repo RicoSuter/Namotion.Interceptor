@@ -198,17 +198,17 @@ public partial class UniFiConsole
             await TrustCertificateAsync(connection, stoppingToken);
 
             var sites = await connection.GetSitesAsync(stoppingToken);
-            if (!UniFiSiteResolver.TryResolve(sites, Site, out var siteId, out var siteError))
+            if (!UniFiSiteResolver.TryResolve(sites, Site, out var site, out var siteError))
             {
                 _logger.LogWarning("UniFi console {HostAddress}: {Message}", hostAddress, siteError);
                 SetError(siteError);
                 return EffectiveRetryInterval;
             }
 
-            ApplySite(siteId.ToString());
+            ApplySite(site.Id.ToString());
             Status = ServiceStatus.Running;
             StatusMessage = CertificateWarning;
-            await RunPollingLoopAsync(connection, siteId, stoppingToken);
+            await RunPollingLoopAsync(connection, site, stoppingToken);
             return null;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -287,14 +287,14 @@ public partial class UniFiConsole
         SetError(exception.Message);
     }
 
-    private async Task RunPollingLoopAsync(UniFiConnection connection, Guid siteId, CancellationToken stoppingToken)
+    private async Task RunPollingLoopAsync(UniFiConnection connection, UniFiSite site, CancellationToken stoppingToken)
     {
         var failures = 0;
         while (true)
         {
             try
             {
-                var snapshot = await UniFiPoller.PollAsync(connection, siteId, stoppingToken);
+                var snapshot = await UniFiPoller.PollAsync(connection, site, stoppingToken);
                 LoadKnownClients();
                 ApplySnapshot(snapshot);
                 _isSnapshotApplied = true;

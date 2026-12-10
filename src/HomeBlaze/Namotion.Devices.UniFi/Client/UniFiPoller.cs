@@ -6,7 +6,8 @@ using Namotion.Devices.UniFi.Model;
 namespace Namotion.Devices.UniFi.Client;
 
 /// <summary>
-/// Reads one site through the official Network API and maps the responses into a <see cref="UniFiSnapshot"/>.
+/// Reads one site through the official Network API, and a few values through the internal API, and maps the responses
+/// into a <see cref="UniFiSnapshot"/>.
 /// </summary>
 internal static class UniFiPoller
 {
@@ -14,17 +15,18 @@ internal static class UniFiPoller
 
     /// <summary>
     /// A failing list fails the poll. A failing detail or statistics request of one item leaves that item's detail values null.
+    /// A failing internal API request leaves the values it provides null; it never fails the poll, only canceling the poll does.
     /// </summary>
-    internal static async Task<UniFiSnapshot> PollAsync(UniFiConnection connection, Guid siteId, CancellationToken cancellationToken)
+    internal static async Task<UniFiSnapshot> PollAsync(UniFiConnection connection, UniFiSite site, CancellationToken cancellationToken)
     {
-        var site = connection.Api.V1.Sites[siteId];
+        var siteRequest = connection.Api.V1.Sites[site.Id];
 
         var versionTask = connection.GetApplicationVersionAsync(cancellationToken);
-        var clientsTask = UniFiSiteLists.ReadClientsAsync(connection, site, cancellationToken);
-        var devicesTask = UniFiSiteLists.ReadDevicesAsync(connection, site, cancellationToken);
-        var networksTask = UniFiSiteLists.ReadNetworksAsync(connection, site, cancellationToken);
-        var wifiTask = UniFiSiteLists.ReadWifiBroadcastsAsync(connection, site, cancellationToken);
-        var zonesTask = UniFiSiteLists.ReadFirewallZonesAsync(connection, site, cancellationToken);
+        var clientsTask = UniFiSiteLists.ReadClientsAsync(connection, siteRequest, cancellationToken);
+        var devicesTask = UniFiSiteLists.ReadDevicesAsync(connection, siteRequest, cancellationToken);
+        var networksTask = UniFiSiteLists.ReadNetworksAsync(connection, siteRequest, cancellationToken);
+        var wifiTask = UniFiSiteLists.ReadWifiBroadcastsAsync(connection, siteRequest, cancellationToken);
+        var zonesTask = UniFiSiteLists.ReadFirewallZonesAsync(connection, siteRequest, cancellationToken);
         await Task.WhenAll(versionTask, clientsTask, devicesTask, networksTask, wifiTask, zonesTask);
 
         var deviceOverviews = devicesTask.Result.Where(device => device.Id is not null).ToArray();
@@ -33,9 +35,15 @@ internal static class UniFiPoller
         var deviceStatistics = new LatestStatisticsForADevice?[deviceOverviews.Length];
         var networkDetails = new NetworkDetails?[networkOverviews.Length];
 
-        var work = new List<Func<CancellationToken, ValueTask>>(deviceOverviews.Length * 2 + networkOverviews.Length);
-        AddDeviceWork(work, connection, site, deviceOverviews, deviceDetails, deviceStatistics);
-        AddNetworkWork(work, connection, site, networkOverviews, networkDetails);
+        UniFiInternalRead<UniFiInternalDevice> internalDevices = default;
+        UniFiInternalRead<UniFiInternalClient> internalClients = default;
+        var work = new List<Func<CancellationToken, ValueTask>>(deviceOverviews.Length * 2 + networkOverviews.Length + 2)
+        {
+            async token => internalDevices = await connection.Internal.ReadDevicesAsync(site.InternalReference, token),
+            async token => internalClients = await connection.Internal.ReadClientsAsync(site.InternalReference, token)
+        };
+        AddDeviceWork(work, connection, siteRequest, deviceOverviews, deviceDetails, deviceStatistics);
+        AddNetworkWork(work, connection, siteRequest, networkOverviews, networkDetails);
         await Parallel.ForEachAsync(work, new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxDetailConcurrency,
@@ -43,14 +51,18 @@ internal static class UniFiPoller
         }, static async (action, token) => await action(token));
 
         var networks = UniFiNetworkMapper.MapNetworks(networkOverviews, networkDetails, UniFiNetworkMapper.GetZoneNames(zonesTask.Result));
-        var (clients, remoteClientCount) = UniFiClientMapper.Map(clientsTask.Result);
-        return new UniFiSnapshot(
+        var (clients, remoteClientCount) = UniFiClientMapper.Map(clientsTask.Result, internalClients.Items);
+        var snapshot = new UniFiSnapshot(
             versionTask.Result,
-            UniFiDeviceMapper.Map(deviceOverviews, deviceDetails, deviceStatistics),
+            UniFiDeviceMapper.Map(deviceOverviews, deviceDetails, deviceStatistics, internalDevices.Items),
             clients,
             remoteClientCount,
             networks,
             UniFiNetworkMapper.MapWifiNetworks(wifiTask.Result, networks));
+
+        // Only once the poll succeeded, so that a poll that fails as a whole does not start or end a run of failures.
+        connection.Internal.Report(internalDevices.Failure, internalClients.Failure);
+        return snapshot;
     }
 
     private static void AddDeviceWork(

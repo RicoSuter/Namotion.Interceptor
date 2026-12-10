@@ -266,7 +266,7 @@ public class UniFiPollerTests
         await source.CancelAsync();
 
         // Act & Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UniFiPoller.PollAsync(connection, SiteId, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UniFiPoller.PollAsync(connection, Fixtures.Site, source.Token));
     }
 
     [Fact]

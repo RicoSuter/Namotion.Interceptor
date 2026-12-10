@@ -14,6 +14,7 @@ Anonymization is consistent across files:
 - ids (and the site id) are replaced with new GUIDs
 IPv6 addresses are not anonymized, so a response that contains one fails the recording before any file is written.
 The raw responses are held in memory only, unless -RawCacheDirectory is given. fixture-index.json maps roles to anonymized ids.
+The internal API responses stat-device.json and stat-sta.json are written by hand and never recorded, because stat/device carries device secrets; after a recording, align their MAC addresses with the new devices.json and clients.json.
 #>
 param(
     [Parameter(Mandatory)] [string] $KeyPath,

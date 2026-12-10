@@ -22,6 +22,7 @@ public partial class UniFiPort : ITitleProvider, IIconProvider
         MaximumSpeed = null;
         PoEStandard = null;
         PoEState = null;
+        PoEPower = null;
     }
 
     [State(Position = 400)]
@@ -53,6 +54,13 @@ public partial class UniFiPort : ITitleProvider, IIconProvider
     [Category("PoE")]
     public partial UniFiPoEState? PoEState { get; internal set; }
 
+    /// <summary>
+    /// The power the port delivers over PoE, in watts, from the internal API; null when the internal API does not tell it.
+    /// </summary>
+    [State(Position = 407, Unit = StateUnit.Watt)]
+    [Category("PoE")]
+    public partial decimal? PoEPower { get; internal set; }
+
     [Derived]
     public string? Title => $"Port {Index}";
 
@@ -66,5 +74,6 @@ public partial class UniFiPort : ITitleProvider, IIconProvider
         MaximumSpeed = info.MaximumSpeed;
         PoEStandard = info.PoEStandard;
         PoEState = info.PoEState;
+        PoEPower = info.PoEPower;
     }
 }

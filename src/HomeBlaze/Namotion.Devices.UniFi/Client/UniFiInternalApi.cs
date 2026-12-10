@@ -1,0 +1,95 @@
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.Logging;
+
+namespace Namotion.Devices.UniFi.Client;
+
+/// <summary>
+/// The result of one internal API request in a poll: the items, or why the request failed.
+/// </summary>
+internal readonly record struct UniFiInternalRead<T>(T[]? Items, Exception? Failure);
+
+/// <summary>
+/// Reads the lists of the internal API, <c>/proxy/network/api/s/{site}/...</c>, that add values the official API
+/// lacks. The internal API is not documented and can change with a firmware update, so every read is optional.
+/// </summary>
+/// <param name="httpClient">The client of the connection, with its pinning, GET-only handler.</param>
+/// <param name="baseUrl">The URL of the internal API, without a trailing slash.</param>
+/// <param name="apiKey">The API key, sent with every request.</param>
+/// <param name="logger">The logger of the connection.</param>
+internal sealed class UniFiInternalApi(HttpClient httpClient, string baseUrl, string apiKey, ILogger logger)
+{
+    internal const string DevicesEndpoint = "stat/device";
+    internal const string ClientsEndpoint = "stat/sta";
+
+    private readonly UniFiOptionalRequest _devices = new(DevicesEndpoint);
+    private readonly UniFiOptionalRequest _clients = new(ClientsEndpoint);
+
+    /// <inheritdoc cref="ReadAsync"/>
+    internal ValueTask<UniFiInternalRead<UniFiInternalDevice>> ReadDevicesAsync(string? siteReference, CancellationToken cancellationToken) =>
+        ReadAsync(siteReference, DevicesEndpoint, UniFiInternalJsonContext.Default.UniFiInternalResponseUniFiInternalDevice, cancellationToken);
+
+    /// <inheritdoc cref="ReadAsync"/>
+    internal ValueTask<UniFiInternalRead<UniFiInternalClient>> ReadClientsAsync(string? siteReference, CancellationToken cancellationToken) =>
+        ReadAsync(siteReference, ClientsEndpoint, UniFiInternalJsonContext.Default.UniFiInternalResponseUniFiInternalClient, cancellationToken);
+
+    /// <summary>
+    /// Logs the start and the end of a run of failures of each read, once. Called once per successful poll.
+    /// </summary>
+    internal void Report(Exception? devicesFailure, Exception? clientsFailure)
+    {
+        _devices.Report(logger, devicesFailure);
+        _clients.Report(logger, clientsFailure);
+    }
+
+    /// <summary>
+    /// Any failure, such as a failure status (including a rejected API key), a timeout, a body that cannot be parsed or
+    /// one without success, is returned instead of thrown. Only the cancellation of <paramref name="cancellationToken"/>
+    /// propagates.
+    /// </summary>
+    private async ValueTask<UniFiInternalRead<T>> ReadAsync<T>(
+        string? siteReference,
+        string endpoint,
+        JsonTypeInfo<UniFiInternalResponse<T>> typeInfo,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(siteReference))
+        {
+            return new UniFiInternalRead<T>(null, new InvalidOperationException("The site has no internal reference, which the internal API needs."));
+        }
+
+        try
+        {
+            return new UniFiInternalRead<T>(await ReadListAsync(siteReference, endpoint, typeInfo, cancellationToken), null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            return new UniFiInternalRead<T>(null, exception);
+        }
+    }
+
+    // The body is parsed into the declared fields only and never kept or logged: stat/device also carries device secrets.
+    private async Task<T[]> ReadListAsync<T>(string siteReference, string endpoint, JsonTypeInfo<UniFiInternalResponse<T>> typeInfo, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/s/{Uri.EscapeDataString(siteReference)}/{endpoint}");
+        request.Headers.Add(UniFiConnection.ApiKeyHeader, apiKey);
+        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new UniFiResponseException(endpoint, (int)response.StatusCode, null);
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var body = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);
+        if (body?.Meta?.ResultCode != "ok" || body.Data is null)
+        {
+            throw new UniFiResponseException(endpoint, null, null, detail: "The response does not report success.");
+        }
+
+        return body.Data;
+    }
+}

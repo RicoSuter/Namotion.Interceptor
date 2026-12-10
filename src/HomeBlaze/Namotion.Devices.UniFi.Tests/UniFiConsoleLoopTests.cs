@@ -299,6 +299,8 @@ public class UniFiConsoleLoopTests
         // Assert
         Assert.Contains(handler.Requests, request => request.Path.EndsWith($"/v1/sites/{OtherSiteId}/clients", StringComparison.Ordinal));
         Assert.DoesNotContain(handler.Requests, request => request.Path.Contains($"/v1/sites/{SiteId}/", StringComparison.Ordinal));
+        Assert.Contains(handler.Requests, request => request.Path == "/proxy/network/api/s/second/stat/device");
+        Assert.DoesNotContain(handler.Requests, request => request.Path.Contains("/api/s/default/", StringComparison.Ordinal));
     }
 
     [Fact]

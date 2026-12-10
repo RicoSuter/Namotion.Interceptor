@@ -1,0 +1,317 @@
+using System.Net;
+using HomeBlaze.Abstractions.Common;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Model;
+using Namotion.Devices.UniFi.Tests.Testing;
+using Namotion.Interceptor.Testing;
+using Xunit;
+
+namespace Namotion.Devices.UniFi.Tests;
+
+public class UniFiInternalApiTests
+{
+    private const string SwitchMac = "00:00:5E:00:53:33";
+    private const string GatewayMac = "00:00:5E:00:53:36";
+    private const string FirstSwitchMac = "00:00:5E:00:53:32";
+    private const string UnlistedSwitchMac = "00:00:5E:00:53:34";
+    private const string WifiClientMac = "00:00:5E:00:53:01";
+    private const string OtherWifiClientMac = "00:00:5E:00:53:02";
+    private const string GuestClientMac = "02:00:5E:00:53:31";
+    private const string WiredClientMac = "00:00:5E:00:53:08";
+    private const string UnlistedClientMac = "00:00:5E:00:53:03";
+    private const string DeviceWarning = "The UniFi internal API request for 'stat/device' failed; its values stay empty until it works again.";
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenTheInternalValuesAreMapped()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        var device = GetDevice(snapshot, SwitchMac);
+        Assert.Equal(52.5m, device.Temperature);
+        Assert.Equal("7.6.12.17300", device.AvailableFirmwareVersion);
+        var poePowers = device.Ports.ToDictionary(port => port.Index, port => port.PoEPower);
+        Assert.Equal(8.73m, poePowers[1]);
+        Assert.Equal(0m, poePowers[3]);
+        Assert.Null(poePowers[9]);
+        Assert.Null(poePowers[10]);
+        Assert.Null(GetDevice(snapshot, FirstSwitchMac).AvailableFirmwareVersion);
+        Assert.Null(GetDevice(snapshot, UnlistedSwitchMac).Temperature);
+        Assert.All(GetDevice(snapshot, UnlistedSwitchMac).Ports, port => Assert.Null(port.PoEPower));
+
+        var client = GetClient(snapshot, WifiClientMac);
+        Assert.Equal("Wifi 01", client.WifiNetworkName);
+        Assert.Equal(-47, client.SignalStrength);
+        Assert.Null(GetClient(snapshot, GuestClientMac).WifiNetworkName);
+        Assert.Equal(-66, GetClient(snapshot, GuestClientMac).SignalStrength);
+        Assert.Null(GetClient(snapshot, WiredClientMac).SignalStrength);
+        Assert.Null(GetClient(snapshot, UnlistedClientMac).SignalStrength);
+    }
+
+    [Fact]
+    public async Task WhenADeviceHasNoTemperatureSensor_ThenItsTemperatureIsNull()
+    {
+        // Arrange
+        const string devices = """
+            {"meta":{"rc":"ok"},"data":[{"mac":"00:00:5e:00:53:36","has_temperature":false,"general_temperature":60}]}
+            """;
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, HttpStatusCode.OK, devices);
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        Assert.Null(GetDevice(snapshot, GatewayMac).Temperature);
+    }
+
+    [Fact]
+    public async Task WhenThePollIsApplied_ThenTheSubjectsCarryTheInternalValues()
+    {
+        // Arrange
+        var snapshot = await Fixtures.PollAsync(Fixtures.CreateHandler());
+        var console = new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = new FakeTimeProvider() };
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        var device = console.Devices[SwitchMac];
+        Assert.Equal(52.5m, device.Temperature);
+        Assert.Equal("7.6.12.17300", device.AvailableSoftwareUpdate);
+        Assert.True(((ISoftwareState)device).HasSoftwareUpdate);
+        Assert.Equal(8.73m, device.Ports[1].PoEPower);
+        Assert.Null(console.Devices[GatewayMac].Temperature);
+        Assert.Null(console.Devices[GatewayMac].AvailableSoftwareUpdate);
+
+        // Wifi 01 and Wifi 03 both serve the network of these clients, so only the reported name tells it.
+        Assert.Equal("Wifi 01", console.Clients[WifiClientMac].WifiNetworkName);
+        Assert.Equal("Wifi 03", console.Clients[OtherWifiClientMac].WifiNetworkName);
+        Assert.Equal(-80, console.Clients[OtherWifiClientMac].SignalStrength);
+        Assert.Equal("Wifi 02", console.Clients[GuestClientMac].WifiNetworkName);
+        Assert.Null(console.Clients[UnlistedClientMac].WifiNetworkName);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "{}")]
+    [InlineData(HttpStatusCode.NotFound, "")]
+    [InlineData(HttpStatusCode.Unauthorized, "")]
+    [InlineData(HttpStatusCode.Forbidden, "")]
+    [InlineData(HttpStatusCode.OK, "{not json")]
+    [InlineData(HttpStatusCode.OK, """{"meta":{"rc":"error","msg":"api.err.NoSiteContext"},"data":[]}""")]
+    [InlineData(HttpStatusCode.OK, """{"data":[]}""")]
+    public async Task WhenTheDeviceRequestFails_ThenOnlyItsValuesAreNull(HttpStatusCode statusCode, string body)
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, statusCode, body);
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        var device = GetDevice(snapshot, SwitchMac);
+        Assert.Null(device.Temperature);
+        Assert.Null(device.AvailableFirmwareVersion);
+        Assert.NotEmpty(device.Ports);
+        Assert.All(device.Ports, port => Assert.Null(port.PoEPower));
+        Assert.NotNull(device.Uptime);
+        Assert.Equal("7.6.11", device.FirmwareVersion);
+        Assert.Equal(UniFiPoEState.Up, device.Ports.Single(port => port.Index == 1).PoEState);
+        Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "{}")]
+    [InlineData(HttpStatusCode.NotFound, "")]
+    [InlineData(HttpStatusCode.Unauthorized, "")]
+    [InlineData(HttpStatusCode.Forbidden, "")]
+    [InlineData(HttpStatusCode.OK, "{not json")]
+    [InlineData(HttpStatusCode.OK, """{"meta":{"rc":"error","msg":"api.err.NoSiteContext"},"data":[]}""")]
+    [InlineData(HttpStatusCode.OK, """{"data":[]}""")]
+    public async Task WhenTheClientRequestFails_ThenOnlyItsValuesAreNull(HttpStatusCode statusCode, string body)
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalClientsPath, statusCode, body);
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        Assert.Equal(49, snapshot.Clients.Count);
+        Assert.All(snapshot.Clients, client => Assert.Null(client.WifiNetworkName));
+        Assert.All(snapshot.Clients, client => Assert.Null(client.SignalStrength));
+        var client = GetClient(snapshot, WifiClientMac);
+        Assert.Equal("10.0.1.130", client.IpAddress);
+        Assert.Equal(UniFiClientConnectionType.Wireless, client.Type);
+        Assert.Equal(52.5m, GetDevice(snapshot, SwitchMac).Temperature);
+    }
+
+    public static TheoryData<Exception> TransportFailures => new()
+    {
+        new HttpRequestException("The connection was reset."),
+        new TaskCanceledException("The request timed out.", new TimeoutException())
+    };
+
+    [Theory]
+    [MemberData(nameof(TransportFailures))]
+    public async Task WhenAnInternalRequestFailsInTransport_ThenThePollSucceedsWithoutItsValues(Exception failure)
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler()
+            .Fail(Fixtures.InternalDevicesPath, failure)
+            .Fail(Fixtures.InternalClientsPath, failure);
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.Null(GetClient(snapshot, WifiClientMac).SignalStrength);
+        Assert.NotNull(GetDevice(snapshot, SwitchMac).Uptime);
+    }
+
+    [Fact]
+    public async Task WhenThePollIsCanceledDuringAnInternalRequest_ThenThePollIsCanceled()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+        var arrived = handler.Hold(Fixtures.InternalDevicesPath);
+        using var connection = Fixtures.CreateConnection(handler);
+        using var source = new CancellationTokenSource();
+        var poll = UniFiPoller.PollAsync(connection, Fixtures.Site, source.Token);
+        await arrived;
+
+        // Act
+        await source.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => poll);
+    }
+
+    [Fact]
+    public async Task WhenAnInternalRequestKeepsFailing_ThenOneWarningIsLoggedAndItsValuesReturnWhenItWorksAgain()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, HttpStatusCode.InternalServerError, "{}");
+        using var connection = Fixtures.CreateConnection(handler, logger);
+        for (var poll = 0; poll < 3; poll++)
+        {
+            await UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None);
+        }
+
+        var warningsWhileFailing = logger.Warnings;
+        handler.Reset(Fixtures.InternalDevicesPath);
+
+        // Act
+        var snapshot = await UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([DeviceWarning], warningsWhileFailing);
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Information && entry.Message == "The UniFi internal API request for 'stat/device' works again.");
+        Assert.Equal(52.5m, GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.Single(logger.Warnings);
+    }
+
+    [Fact]
+    public async Task WhenThePollFailsAsAWhole_ThenAnInternalFailureIsNotLogged()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var handler = Fixtures.CreateHandler()
+            .Override($"/sites/{Fixtures.Site.Id}/networks", HttpStatusCode.InternalServerError, "{}")
+            .Override(Fixtures.InternalDevicesPath, HttpStatusCode.InternalServerError, "{}");
+        using var connection = Fixtures.CreateConnection(handler, logger);
+
+        // Act
+        await Assert.ThrowsAsync<UniFiResponseException>(() => UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None));
+
+        // Assert
+        Assert.Empty(logger.Warnings);
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceResponseCannotBeParsed_ThenNoPartOfItIsLogged()
+    {
+        // Arrange
+        const string devices = """
+            {"meta":{"rc":"ok"},"data":[{"mac":"00:00:5e:00:53:33","x_authkey":"secret-device-key","has_temperature":"secret-value"}]}
+            """;
+        var logger = new RecordingLogger();
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, HttpStatusCode.OK, devices);
+        using var connection = Fixtures.CreateConnection(handler, logger);
+
+        // Act
+        var snapshot = await UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None);
+
+        // Assert
+        Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.Equal([DeviceWarning], logger.Warnings);
+        Assert.All(logger.Entries, entry =>
+        {
+            var text = entry.Message + entry.Exception;
+            Assert.DoesNotContain("secret", text, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task WhenTheSiteIsPolled_ThenEachInternalListIsReadOnceWithAGetRequestForTheInternalReference()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+
+        // Act
+        await Fixtures.PollAsync(handler);
+
+        // Assert
+        var internalRequests = handler.Requests.Where(request => request.Path.StartsWith("/proxy/network/api/", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, internalRequests.Length);
+        Assert.All(internalRequests, request => Assert.Equal(HttpMethod.Get, request.Method));
+        Assert.Contains(internalRequests, request => request.Path == Fixtures.InternalDevicesPath);
+        Assert.Contains(internalRequests, request => request.Path == Fixtures.InternalClientsPath);
+    }
+
+    [Fact]
+    public async Task WhenTheSiteHasNoInternalReference_ThenNoInternalRequestIsSentAndItsValuesAreNull()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+        using var connection = Fixtures.CreateConnection(handler);
+
+        // Act
+        var snapshot = await UniFiPoller.PollAsync(connection, new UniFiSite(Fixtures.Site.Id, null), CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain(handler.Requests, request => request.Path.StartsWith("/proxy/network/api/", StringComparison.Ordinal));
+        Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.Null(GetClient(snapshot, WifiClientMac).SignalStrength);
+        Assert.NotNull(GetDevice(snapshot, SwitchMac).Uptime);
+    }
+
+    [Fact]
+    public async Task WhenPolledOverHttps_ThenTheInternalApiIsReadThroughThePinnedConnectionWithTheApiKey()
+    {
+        // Arrange
+        await using var console = await FakeUniFiConsole.StartAsync();
+        using var connection = UniFiConnection.Create(new UniFiConnectionOptions(console.HostAddress, FakeUniFiConsole.ApiKey, console.PublicKeyPin), NullLogger.Instance);
+
+        // Act
+        var snapshot = await UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(52.5m, GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
+    }
+
+    private static DeviceInfo GetDevice(UniFiSnapshot snapshot, string macAddress) =>
+        snapshot.Devices.Single(device => device.MacAddress == macAddress);
+
+    private static ClientInfo GetClient(UniFiSnapshot snapshot, string macAddress) =>
+        snapshot.Clients.Single(client => client.MacAddress == macAddress);
+}

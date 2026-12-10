@@ -7,9 +7,12 @@ namespace Namotion.Devices.UniFi.Client;
 
 internal static class UniFiClientMapper
 {
+    /// <param name="overviews">The clients of the official API.</param>
+    /// <param name="internalClients">The clients of the internal API, null when its request failed.</param>
     /// <returns>The clients with a MAC address, and the number of the others (for example VPN clients), which cannot be identified by a MAC address.</returns>
-    internal static (IReadOnlyList<ClientInfo> Clients, int RemoteClientCount) Map(IReadOnlyList<ClientOverview> overviews)
+    internal static (IReadOnlyList<ClientInfo> Clients, int RemoteClientCount) Map(IReadOnlyList<ClientOverview> overviews, UniFiInternalClient[]? internalClients)
     {
+        var internalByMacAddress = UniFiInternalMapper.IndexByMacAddress(internalClients, static client => client.MacAddress);
         var clients = new List<ClientInfo>(overviews.Count);
         var remote = 0;
         foreach (var overview in overviews)
@@ -21,7 +24,16 @@ internal static class UniFiClientMapper
             }
             else
             {
-                clients.Add(new ClientInfo(macAddress, overview.IpAddress, overview.Name, MapConnectionType(overview.Type), overview.ConnectedAt, GetUplinkDeviceId(overview)));
+                var internalClient = internalByMacAddress?.GetValueOrDefault(macAddress);
+                clients.Add(new ClientInfo(
+                    macAddress,
+                    overview.IpAddress,
+                    overview.Name,
+                    MapConnectionType(overview.Type),
+                    overview.ConnectedAt,
+                    GetUplinkDeviceId(overview),
+                    string.IsNullOrEmpty(internalClient?.Ssid) ? null : internalClient.Ssid,
+                    internalClient?.Signal));
             }
         }
 

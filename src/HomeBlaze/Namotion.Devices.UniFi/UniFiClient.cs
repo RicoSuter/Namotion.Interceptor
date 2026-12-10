@@ -36,6 +36,7 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         NetworkName = null;
         VlanId = null;
         WifiNetworkName = null;
+        SignalStrength = null;
         DevicePath = null;
     }
 
@@ -94,12 +95,20 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
     public partial int? VlanId { get; internal set; }
 
     /// <summary>
-    /// The name of the Wi-Fi of a wireless client, null when the console does not tell it: when not exactly one
-    /// enabled Wi-Fi serves the network of the client.
+    /// The name of the Wi-Fi of a wireless client: the one the internal API reports, otherwise the only enabled Wi-Fi
+    /// that serves the network of the client; null when neither tells it.
     /// </summary>
     [State(Position = 408)]
     [Category("Network")]
     public partial string? WifiNetworkName { get; internal set; }
+
+    /// <summary>
+    /// The signal strength of a wireless client, in dBm, from the internal API; null for another client, while it is
+    /// absent or when the internal API does not tell it.
+    /// </summary>
+    [State(Position = 411, Unit = StateUnit.DecibelMilliwatt)]
+    [Category("Network")]
+    public partial int? SignalStrength { get; internal set; }
 
     /// <summary>
     /// The canonical path of the subject of this device, null when no subject matches it unambiguously.
@@ -153,6 +162,7 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         NetworkName = network?.Name;
         VlanId = network?.VlanId;
         WifiNetworkName = IsWireless == true ? wifiNetworkName : null;
+        SignalStrength = IsWireless == true ? info.SignalStrength : null;
     }
 
     private static bool? IsWirelessType(UniFiClientConnectionType? type) => type switch
@@ -176,5 +186,6 @@ public partial class UniFiClient : IPresenceSensor, INetworkClient, ITitleProvid
         NetworkName = null;
         VlanId = null;
         WifiNetworkName = null;
+        SignalStrength = null;
     }
 }

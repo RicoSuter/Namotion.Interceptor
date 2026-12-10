@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
+using HomeBlaze.Abstractions.Sensors;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Interceptor.Attributes;
 
@@ -13,7 +14,7 @@ namespace Namotion.Devices.UniFi;
 /// A UniFi device of the site, such as the gateway, a switch or an access point, keyed by its MAC address.
 /// </summary>
 [InterceptorSubject]
-public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter, IConnectionState, IUptimeState, ITitleProvider, IIconProvider
+public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter, IConnectionState, IUptimeState, ITemperatureSensor, ITitleProvider, IIconProvider
 {
     public UniFiDevice(string macAddress)
     {
@@ -24,7 +25,9 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         State = null;
         IsConnected = false;
         SoftwareVersion = null;
+        AvailableSoftwareUpdate = null;
         IsFirmwareUpdatable = null;
+        Temperature = null;
         IpAddress = null;
         Uptime = null;
         CpuUtilization = null;
@@ -67,9 +70,10 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     public partial string? SoftwareVersion { get; internal set; }
 
     /// <summary>
-    /// Always null: the API reports whether a firmware update exists, see <see cref="IsFirmwareUpdatable"/>, but not its version.
+    /// The firmware version an update installs, from the internal API; null when no update is available or the
+    /// internal API does not tell it.
     /// </summary>
-    public string? AvailableSoftwareUpdate => null;
+    public partial string? AvailableSoftwareUpdate { get; internal set; }
 
     [State(Position = 403)]
     [Category("Device")]
@@ -104,6 +108,12 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     public int? SignalStrength => null;
 
     public partial TimeSpan? Uptime { get; internal set; }
+
+    /// <summary>
+    /// The temperature of the device, from the internal API; null when the device has no sensor or the internal API
+    /// does not tell it.
+    /// </summary>
+    public partial decimal? Temperature { get; internal set; }
 
     [State(Position = 410, Unit = StateUnit.Percent)]
     public partial decimal? CpuUtilization { get; internal set; }
@@ -192,7 +202,9 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
         State = info.State;
         IsConnected = info.IsConnected;
         SoftwareVersion = info.FirmwareVersion;
+        AvailableSoftwareUpdate = info.AvailableFirmwareVersion;
         IsFirmwareUpdatable = info.IsFirmwareUpdatable;
+        Temperature = info.Temperature;
         IpAddress = info.IpAddress;
         Uptime = info.Uptime;
         CpuUtilization = info.CpuUtilization;

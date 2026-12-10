@@ -24,14 +24,19 @@ internal static class Snapshots
         IReadOnlyList<PortInfo>? ports = null,
         IReadOnlyList<RadioInfo>? radios = null) =>
         new(id, macAddress, "10.0.0.2", "Device " + id, "Model", kind, UniFiDeviceState.Online, true, "1.0.0", false, uplinkDeviceId,
-            ports ?? [], radios ?? [], TimeSpan.FromHours(1), 5m, 40m, 1000, 2000);
+            ports ?? [], radios ?? [], TimeSpan.FromHours(1), 5m, 40m, 1000, 2000, null, null);
+
+    internal static PortInfo Port(int index, UniFiPortState? state = UniFiPortState.Up, int? speed = 1000, decimal? poePower = null) =>
+        new(index, state, null, speed, 2500, null, null, poePower);
 
     internal static ClientInfo Client(
         string macAddress,
         string? ipAddress = null,
         UniFiClientConnectionType? type = UniFiClientConnectionType.Wireless,
-        string? uplinkDeviceId = null) =>
-        new(macAddress, ipAddress, "Client " + macAddress, type, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), uplinkDeviceId);
+        string? uplinkDeviceId = null,
+        string? wifiNetworkName = null,
+        int? signalStrength = null) =>
+        new(macAddress, ipAddress, "Client " + macAddress, type, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), uplinkDeviceId, wifiNetworkName, signalStrength);
 
     internal static NetworkInfo Network(string id, string? subnet, int? vlanId = null) =>
         new(id, "Network " + id, vlanId, true, false, subnet is null ? null : IPNetwork.Parse(subnet), null, null, null);

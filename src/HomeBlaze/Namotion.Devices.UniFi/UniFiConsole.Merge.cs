@@ -99,7 +99,7 @@ public partial class UniFiConsole
             }
 
             var network = FindClientNetwork(info.IpAddress, snapshot.Networks);
-            client.Update(info, now, uplink, network, FindWifiNetworkName(network, servingWifiNetworks));
+            client.Update(info, now, uplink, network, info.WifiNetworkName ?? FindWifiNetworkName(network, servingWifiNetworks));
         }
 
         isChanged |= DepartUnlistedClients(current, listed, now, ref next);

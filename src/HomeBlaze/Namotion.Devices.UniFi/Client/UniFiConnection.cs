@@ -9,12 +9,16 @@ using Namotion.Devices.UniFi.Client.Generated.Models;
 namespace Namotion.Devices.UniFi.Client;
 
 /// <summary>
-/// A read-only connection to the official Network API of a UniFi console: the generated client over a handler that
-/// pins the console's key, sends only GET requests, follows no redirect and authenticates with the API key.
+/// A read-only connection to the Network API of a UniFi console: the generated client of the official API, and the
+/// few reads of the internal API, over a handler that pins the console's key, sends only GET requests, follows no
+/// redirect and authenticates with the API key.
 /// </summary>
 internal sealed class UniFiConnection : IDisposable
 {
     private const int PageSize = 200;
+    internal const string ApiKeyHeader = "X-API-Key";
+    private const string OfficialApiPath = "/integration";
+    private const string InternalApiPath = "/api";
 
     private readonly HttpClient _httpClient;
     private readonly PinnedCertificateValidator _certificateValidator;
@@ -23,18 +27,23 @@ internal sealed class UniFiConnection : IDisposable
     internal UniFiConnection(HttpMessageHandler innerHandler, string hostAddress, string apiKey, ILogger logger, PinnedCertificateValidator? certificateValidator = null)
     {
         Logger = logger;
+        var networkUrl = CreateNetworkUrl(hostAddress);
         _certificateValidator = certificateValidator ?? new PinnedCertificateValidator(null);
         _httpClient = new HttpClient(new GetOnlyHandler(innerHandler)) { Timeout = TimeSpan.FromSeconds(15) };
 
-        var authenticationProvider = new ApiKeyAuthenticationProvider(apiKey, "X-API-Key", ApiKeyAuthenticationProvider.KeyLocation.Header);
+        var authenticationProvider = new ApiKeyAuthenticationProvider(apiKey, ApiKeyHeader, ApiKeyAuthenticationProvider.KeyLocation.Header);
         _adapter = new HttpClientRequestAdapter(authenticationProvider, httpClient: _httpClient)
         {
-            BaseUrl = CreateBaseUrl(hostAddress)
+            BaseUrl = networkUrl + OfficialApiPath
         };
         Api = new UniFiApiClient(_adapter);
+        Internal = new UniFiInternalApi(_httpClient, networkUrl + InternalApiPath, apiKey, logger);
     }
 
     internal UniFiApiClient Api { get; }
+
+    /// <summary>The few reads of the internal API, over the same handler.</summary>
+    internal UniFiInternalApi Internal { get; }
 
     internal ILogger Logger { get; }
 
@@ -132,9 +141,14 @@ internal sealed class UniFiConnection : IDisposable
         _httpClient.Dispose();
     }
 
+    /// <returns>The base URL of the official API.</returns>
+    /// <inheritdoc cref="CreateNetworkUrl"/>
+    internal static string CreateBaseUrl(string hostAddress) => CreateNetworkUrl(hostAddress) + OfficialApiPath;
+
     /// <param name="hostAddress">A host name, IPv4 or IPv6 address (bracketed or not), optionally with a port. A zone id (%) is not supported.</param>
+    /// <returns>The URL of the Network application, below which the official and the internal API are.</returns>
     /// <exception cref="ArgumentException">The host address contains a zone id or is not a valid host.</exception>
-    internal static string CreateBaseUrl(string hostAddress)
+    private static string CreateNetworkUrl(string hostAddress)
     {
         if (hostAddress.Contains('%', StringComparison.Ordinal))
         {
@@ -145,16 +159,16 @@ internal sealed class UniFiConnection : IDisposable
             && System.Net.IPAddress.TryParse(hostAddress, out var address)
             && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
         var authority = isBareIpv6 ? $"[{hostAddress}]" : hostAddress;
-        var baseUrl = $"https://{authority}/proxy/network/integration";
+        var networkUrl = $"https://{authority}/proxy/network";
         try
         {
-            _ = new Uri(baseUrl);
+            _ = new Uri(networkUrl);
         }
         catch (UriFormatException exception)
         {
             throw new ArgumentException("The host address is invalid.", nameof(hostAddress), exception);
         }
 
-        return baseUrl;
+        return networkUrl;
     }
 }

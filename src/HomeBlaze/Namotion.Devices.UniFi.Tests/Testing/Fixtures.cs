@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Model;
@@ -10,6 +11,15 @@ namespace Namotion.Devices.UniFi.Tests.Testing;
 
 internal static class Fixtures
 {
+    /// <summary>The path of the hand-written internal stat/device response of the fixture site, which Record.ps1 does not record.</summary>
+    internal const string InternalDevicesPath = "/proxy/network/api/s/default/stat/device";
+
+    /// <summary>The path of the hand-written internal stat/sta response of the fixture site, which Record.ps1 does not record.</summary>
+    internal const string InternalClientsPath = "/proxy/network/api/s/default/stat/sta";
+
+    /// <summary>The fixture site with its internal reference.</summary>
+    internal static UniFiSite Site => new(GetId("siteId"), "default");
+
     internal static string Read(string name) => File.ReadAllText(GetPath(name));
 
     /// <summary>Resolves a role (gateway, switch, accessPoint, defaultNetwork, iotNetwork, guestNetwork, siteId) to its anonymized id from fixture-index.json.</summary>
@@ -19,14 +29,14 @@ internal static class Fixtures
     /// <param name="maxPageSize">Caps the page size of list responses below the requested limit.</param>
     internal static FixtureHandler CreateHandler(int? maxPageSize = null) => new() { MaxPageSize = maxPageSize };
 
-    internal static UniFiConnection CreateConnection(HttpMessageHandler handler) =>
-        new(handler, "unifi.test", "test-key", NullLogger.Instance);
+    internal static UniFiConnection CreateConnection(HttpMessageHandler handler, ILogger? logger = null) =>
+        new(handler, "unifi.test", "test-key", logger ?? NullLogger.Instance);
 
     /// <summary>Polls the fixture site through <paramref name="handler"/>.</summary>
     internal static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
     {
         using var connection = CreateConnection(handler);
-        return await UniFiPoller.PollAsync(connection, GetId("siteId"), CancellationToken.None);
+        return await UniFiPoller.PollAsync(connection, Site, CancellationToken.None);
     }
 
     private static string GetPath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
@@ -35,14 +45,16 @@ internal static class Fixtures
 internal sealed record RecordedRequest(HttpMethod Method, string Path, string Query);
 
 /// <summary>
-/// Serves fixtures: /v1/info, /v1/sites, the site lists (clients, devices, networks, wifi/broadcasts, firewall/zones, paged by offset and limit)
-/// and the details /devices/{id}, /devices/{id}/statistics/latest and /networks/{id}. Everything else answers 404.
+/// Serves fixtures: /v1/info, /v1/sites, the site lists (clients, devices, networks, wifi/broadcasts, firewall/zones, paged by offset and limit),
+/// the details /devices/{id}, /devices/{id}/statistics/latest and /networks/{id}, and the internal stat/device and stat/sta of any site.
+/// Everything else answers 404. A path below /v1 is given without the part up to /v1, any other path in full.
 /// </summary>
 internal sealed class FixtureHandler : HttpMessageHandler
 {
     private readonly ConcurrentQueue<RecordedRequest> _requests = new();
     private readonly ConcurrentDictionary<string, (HttpStatusCode StatusCode, string Body)> _overrides = new();
     private readonly ConcurrentDictionary<string, Exception> _failures = new();
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _holds = new();
 
     internal int? MaxPageSize { get; init; }
 
@@ -62,11 +74,21 @@ internal sealed class FixtureHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Holds requests to <paramref name="path"/> until they are canceled.</summary>
+    /// <returns>A task that completes when a request to the path arrives.</returns>
+    internal Task Hold(string path)
+    {
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _holds[path] = arrived;
+        return arrived.Task;
+    }
+
     /// <summary>Serves <paramref name="path"/> from the fixtures again.</summary>
     internal void Reset(string path)
     {
         _overrides.TryRemove(path, out _);
         _failures.TryRemove(path, out _);
+        _holds.TryRemove(path, out _);
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -80,6 +102,12 @@ internal sealed class FixtureHandler : HttpMessageHandler
         if (_failures.TryGetValue(path, out var failure))
         {
             return Task.FromException<HttpResponseMessage>(failure);
+        }
+
+        if (_holds.TryGetValue(path, out var arrived))
+        {
+            arrived.TrySetResult();
+            return HoldAsync(cancellationToken);
         }
 
         if (_overrides.TryGetValue(path, out var overridden))
@@ -105,6 +133,8 @@ internal sealed class FixtureHandler : HttpMessageHandler
             ["sites", _, "devices", var deviceId] => ($"device-{deviceId}.json", false),
             ["sites", _, "devices", var deviceId, "statistics", "latest"] => ($"device-statistics-{deviceId}.json", false),
             ["sites", _, "networks", var networkId] => ($"network-{networkId}.json", false),
+            ["proxy", "network", "api", "s", _, "stat", "device"] => ("stat-device.json", false),
+            ["proxy", "network", "api", "s", _, "stat", "sta"] => ("stat-sta.json", false),
             _ => (null, false)
         };
 
@@ -137,6 +167,12 @@ internal sealed class FixtureHandler : HttpMessageHandler
         page["totalCount"] = data.Count;
         page["data"] = slice;
         return page.ToJsonString();
+    }
+
+    private static async Task<HttpResponseMessage> HoldAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        throw new InvalidOperationException("A held request ends only by cancellation.");
     }
 
     private static HttpResponseMessage Json(HttpStatusCode statusCode, string body) => new(statusCode)

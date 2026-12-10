@@ -58,6 +58,9 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=406)]
         [System.ComponentModel.Category("Network")]
         public string? NetworkName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=411, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
+        [System.ComponentModel.Category("Network")]
+        public int? SignalStrength { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=405)]
@@ -197,7 +200,7 @@ namespace Namotion.Devices.UniFi
         protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.UniFi.UniFiDiscoveredConsole> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class UniFiDevice : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class UniFiDevice : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public UniFiDevice(string macAddress) { }
         public string? AvailableSoftwareUpdate { get; }
@@ -243,6 +246,7 @@ namespace Namotion.Devices.UniFi
         [HomeBlaze.Abstractions.Attributes.State(Position=392)]
         public Namotion.Devices.UniFi.UniFiDeviceState? State { get; }
         public string? SubnetMask { get; }
+        public decimal? Temperature { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=405)]
@@ -357,6 +361,9 @@ namespace Namotion.Devices.UniFi
         public int Index { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=404, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MegabitPerSecond)]
         public int? MaximumSpeed { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=407, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
+        [System.ComponentModel.Category("PoE")]
+        public decimal? PoEPower { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=405)]
         [System.ComponentModel.Category("PoE")]
         public string? PoEStandard { get; }

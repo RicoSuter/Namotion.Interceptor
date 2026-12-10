@@ -1,3 +1,4 @@
+using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 
 namespace Namotion.Devices.UniFi;
@@ -13,16 +14,16 @@ internal static class UniFiSiteResolver
     /// </summary>
     /// <param name="sites">The sites the console lists.</param>
     /// <param name="configuredSite">The configured <see cref="UniFiConsole.Site"/>.</param>
-    /// <param name="siteId">The id of the site found, empty when none was.</param>
+    /// <param name="site">The site found, the default when none was.</param>
     /// <param name="error">Why no site was found, naming the sites; empty when one was.</param>
-    internal static bool TryResolve(IReadOnlyList<SiteOverview> sites, string? configuredSite, out Guid siteId, out string error)
+    internal static bool TryResolve(IReadOnlyList<SiteOverview> sites, string? configuredSite, out UniFiSite site, out string error)
     {
         var candidates = new List<SiteOverview>(sites.Count);
-        foreach (var site in sites)
+        foreach (var candidate in sites)
         {
-            if (site.Id is not null)
+            if (candidate.Id is not null)
             {
-                candidates.Add(site);
+                candidates.Add(candidate);
             }
         }
 
@@ -35,12 +36,12 @@ internal static class UniFiSiteResolver
 
         if (matches.Count == 1)
         {
-            siteId = matches[0].Id!.Value;
+            site = new UniFiSite(matches[0].Id!.Value, matches[0].InternalReference);
             error = string.Empty;
             return true;
         }
 
-        siteId = Guid.Empty;
+        site = default;
         error = CreateError(candidates, configured, matches.Count);
         return false;
     }

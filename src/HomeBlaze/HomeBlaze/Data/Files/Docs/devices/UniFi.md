@@ -5,7 +5,7 @@ icon: Router
 
 # UniFi
 
-Connects to a UniFi OS console over the official, documented UniFi Network API with a read-only API key, without a cloud account or Site Manager. One `UniFiConsole` reads one site of the console: its adopted devices (gateway, switches and access points) with their ports and radios, every client with presence, the networks (VLANs) and the Wi-Fi networks. Clients are linked to the devices and networks they use, so the subject browser shows what is connected where. Everything is read only: HomeBlaze sends only GET requests, and the client refuses any other request before it is sent.
+Connects to a UniFi OS console over the official, documented UniFi Network API with a read-only API key, without a cloud account or Site Manager. One `UniFiConsole` reads one site of the console: its adopted devices (gateway, switches and access points) with their ports and radios, every client with presence, the networks (VLANs) and the Wi-Fi networks. Clients are linked to the devices and networks they use, so the subject browser shows what is connected where. A few values the official API lacks, such as device temperatures, come from the undocumented internal API, see [Values from the Internal API](#values-from-the-internal-api). Everything is read only: HomeBlaze sends only GET requests, and the client refuses any other request before it is sent.
 
 ## Supported Devices
 
@@ -131,7 +131,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | Subject | Interfaces |
 |---|---|
 | `UniFiConsole` | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkHost`, `IHubDevice`, `ITitleProvider`, `IIconProvider`, `ILastUpdatedProvider` |
-| `UniFiDevice` | `IDeviceInfo`, `ISoftwareState`, `INetworkAdapter`, `IConnectionState`, `IUptimeState`, `ITitleProvider`, `IIconProvider` |
+| `UniFiDevice` | `IDeviceInfo`, `ISoftwareState`, `INetworkAdapter`, `IConnectionState`, `IUptimeState`, `ITemperatureSensor`, `ITitleProvider`, `IIconProvider` |
 | `UniFiClient` | `IPresenceSensor`, `INetworkClient`, `ITitleProvider`, `IIconProvider` |
 | `UniFiNetwork` | `ITitleProvider`, `IIconProvider` |
 | `UniFiWifiNetwork` | `ISwitchState` (read only), `ITitleProvider`, `IIconProvider` |
@@ -158,7 +158,9 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `Name`, `Model`, `Manufacturer` | | Identity; the manufacturer is always Ubiquiti |
 | `Kind` | | `Gateway`, `Switch`, `AccessPoint` or `Unknown`, see [How It Works](#how-it-works) |
 | `State`, `IsConnected` | | The state (`Online`, `Offline`, `PendingAdoption`, `Updating`, `GettingReady`, `Adopting`, `Deleting`, `ConnectionInterrupted`, `Isolated` or `IncorrectTopology`; empty when the console reports none or one this version does not know) and whether it is `Online` |
-| `SoftwareVersion`, `IsFirmwareUpdatable` | | Firmware; the API says whether an update exists, not its version |
+| `SoftwareVersion`, `IsFirmwareUpdatable` | | Firmware version, and whether the official API reports an update |
+| `AvailableSoftwareUpdate` | | The firmware version an available update installs, from the internal API |
+| `Temperature` | °C | Temperature of a device with a sensor, from the internal API |
 | `IpAddress`, `MacAddress` | | Addresses; for the gateway the IP address is its WAN address, as the API reports it |
 | `Uptime` | | Time since the device started |
 | `CpuUtilization`, `MemoryUtilization` | % | Load |
@@ -173,6 +175,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `Index`, `State`, `Connector` | | Port number, link state (`Up` or `Down`) and connector type (`Rj45`, `Sfp`, `SfpPlus`, `Sfp28` or `Qsfp28`); the state and connector are empty when the console reports none or one this version does not know |
 | `Speed`, `MaximumSpeed` | Mbit/s | Negotiated link speed (empty unless the port is up) and maximum link speed |
 | `PoEStandard`, `PoEState` | | Power over Ethernet standard (such as `802.3at`) and state (`Up`, `Down` or `Limited`, empty when unknown) |
+| `PoEPower` | W | Power the port delivers over PoE, from the internal API |
 
 ### UniFiRadio
 
@@ -193,6 +196,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `UplinkDeviceName`, `UplinkDeviceMacAddress` | The device the client is connected to, empty while absent |
 | `NetworkName`, `VlanId` | The network of the client, empty while absent or when unknown, see [How It Works](#how-it-works) |
 | `WifiNetworkName` | The Wi-Fi of a wireless client, empty when the console does not tell it, see [How It Works](#how-it-works) |
+| `SignalStrength` | Signal strength of a wireless client in dBm, from the internal API; empty while absent |
 | `DevicePath` | Path of the subject of this device, see [Linked Devices](#linked-devices) |
 
 ### UniFiNetwork
@@ -217,7 +221,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 
 ## How It Works
 
-The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages. It then reads the details and statistics of every device and the details of every network. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll, and so does a rejected API key or certificate on any request. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases, and the client refuses such a request before it is sent. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with an error that ends with `The device '<id>' has no MAC address.`
+The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages. It then reads the details and statistics of every device, the details of every network and the two lists of the internal API. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll, and so does a rejected API key or certificate on any request. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases, and the client refuses such a request before it is sent. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with an error that ends with `The device '<id>' has no MAC address.`
 
 The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
 
@@ -228,7 +232,18 @@ The `gateway` and `accessPoint` features of a device decide its kind, otherwise 
 ### Network and Wi-Fi of a Client
 
 - **Network** and **VLAN** come from the network whose IPv4 subnet contains the client's IP address. A client in no subnet, or in several, has none.
-- **Wi-Fi network** is set for a wireless client only when its network is served by exactly one enabled Wi-Fi network. A Wi-Fi serves the network it joins its clients to, which for a Wi-Fi on the default network is the default network, and the networks of its preshared keys. When two SSIDs share a VLAN, their wireless clients have none.
+- **Wi-Fi network** of a wireless client is the one the internal API reports. Without it, it is set only when the client's network is served by exactly one enabled Wi-Fi network. A Wi-Fi serves the network it joins its clients to, which for a Wi-Fi on the default network is the default network, and the networks of its preshared keys. When two SSIDs share a VLAN, their wireless clients have none.
+
+### Values from the Internal API
+
+The official API lacks a few values, so they are read from the internal API of the Network application, which the UniFi web interface uses. Every poll sends two more GET requests through the same connection, with the same API key and pinned certificate: `stat/device` and `stat/sta` below `/proxy/network/api/s/<site>/`, where `<site>` is the internal reference of the site, such as `default`.
+
+| Request | Values |
+|---|---|
+| `stat/device` | `Temperature` (devices with a sensor) and `AvailableSoftwareUpdate` of a device, `PoEPower` of a port |
+| `stat/sta` | `WifiNetworkName` and `SignalStrength` of a wireless client |
+
+The internal API is not documented and can change with any firmware update; it was checked with Network 11.1.61. Each request is optional: when it fails, for example with an error status, a response that cannot be read or a timeout, only the values it provides are empty for that poll. A warning is logged when a request starts failing and an information line when it works again. The `stat/device` response also carries device secrets, so only the fields above are read, and no response is ever logged or stored. The fixture recorder does not record these requests either; their test responses are written by hand.
 
 ### Known Clients
 
@@ -271,12 +286,13 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 | "The console returned data HomeBlaze cannot read for devices: The device '...' has no MAC address." | The console lists a device without a MAC address; the poll fails until the console lists none. |
 | "Data may be stale (n of 3)" | A poll failed; after three in a row the connection is reset and retried after `RetryInterval`. |
 | A client shows no network | Its IP address is in no subnet or in several. The API reports no VLAN per client. |
-| A wireless client shows no Wi-Fi | Its network is served by no Wi-Fi network or by several, see [How It Works](#how-it-works). |
+| A wireless client shows no Wi-Fi | The internal API did not report it, and its network is served by no Wi-Fi network or by several, see [How It Works](#how-it-works). |
+| No temperature, firmware update, PoE power or signal strength | The internal API request failed; the log names the request and the cause, see [Values from the Internal API](#values-from-the-internal-api). |
 
 ## Limitations
 
 - The official API lists only connected clients; the clients seen earlier are kept by HomeBlaze, see [Known Clients](#known-clients).
-- The API reports no switch port and no Wi-Fi network per client. The Wi-Fi network is derived, and only when its network has one Wi-Fi network.
+- No switch port per client.
 - The API reports no WAN status. The gateway's `IpAddress` is its WAN address.
 - Clients without a MAC address, such as VPN and Teleport clients, are only counted in `RemoteClientCount`.
 - Presence is delayed by up to `PollingInterval`: the API has no push.
@@ -286,7 +302,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 ## Follow-ups
 
 - Firewall policies and ACL rules, so reachability between networks can be answered.
-- The internal API as an optional second source: switch port, Wi-Fi network and VLAN per client, signal strength, first seen, offline clients, WAN status and external IP address.
+- More values from the internal API: switch port and VLAN per client, first seen, offline clients, WAN status and external IP address.
 - Widgets and a topology view.
 - Live updates.
 

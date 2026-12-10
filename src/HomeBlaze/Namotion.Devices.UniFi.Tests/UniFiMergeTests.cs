@@ -52,7 +52,7 @@ public class UniFiMergeTests
         // Arrange
         var console = CreateConsole();
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Up, null, 1000, 2500, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Up, null, 1000, 2500, null, null, null)])],
             [Snapshots.Client(ClientMac, "10.0.0.5")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
         var device = console.Devices[AccessPointMac];
@@ -63,7 +63,7 @@ public class UniFiMergeTests
 
         // Act
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Down, null, null, 2500, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Down, null, null, 2500, null, null, null)])],
             [Snapshots.Client(ClientMac, "10.0.0.6")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
 
@@ -313,6 +313,80 @@ public class UniFiMergeTests
     }
 
     [Fact]
+    public void WhenTheClientReportsItsWifi_ThenItWinsOverTheInferredOne()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(
+            clients: [Snapshots.Client(ClientMac, "10.0.40.130", wifiNetworkName: "Wifi reported"), Snapshots.Client("BB:00:00:00:00:02", "10.0.40.131")],
+            networks: [Snapshots.Network("n40", "10.0.40.0/24", 40)],
+            wifiNetworks: [Snapshots.Wifi("w1", "n40")]);
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.Equal("Wifi reported", console.Clients[ClientMac].WifiNetworkName);
+        Assert.Equal("Wifi w1", console.Clients["BB:00:00:00:00:02"].WifiNetworkName);
+    }
+
+    [Fact]
+    public void WhenAWiredClientReportsAWifiAndSignal_ThenBothAreNull()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(clients: [Snapshots.Client(ClientMac, type: UniFiClientConnectionType.Wired, wifiNetworkName: "Wifi reported", signalStrength: -50)]);
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.Null(console.Clients[ClientMac].WifiNetworkName);
+        Assert.Null(console.Clients[ClientMac].SignalStrength);
+    }
+
+    [Fact]
+    public void WhenAWirelessClientLeaves_ThenItsSignalStrengthIsCleared()
+    {
+        // Arrange
+        var console = CreateConsole();
+        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac, signalStrength: -61)]));
+        var signalWhilePresent = console.Clients[ClientMac].SignalStrength;
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create());
+
+        // Assert
+        Assert.Equal(-61, signalWhilePresent);
+        Assert.False(console.Clients[ClientMac].IsPresent);
+        Assert.Null(console.Clients[ClientMac].SignalStrength);
+    }
+
+    [Fact]
+    public void WhenADeviceAndPortCarryInternalValues_ThenTheSubjectsTakeThemAndClearThemWhenTheyAreGone()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var device = Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1, poePower: 4.5m)]) with
+        {
+            Temperature = 48m,
+            AvailableFirmwareVersion = "8.9.0"
+        };
+        console.ApplySnapshot(Snapshots.Create([device]));
+        var subject = console.Devices[AccessPointMac];
+        var valuesBefore = (subject.Temperature, subject.AvailableSoftwareUpdate, subject.Ports[1].PoEPower);
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1)])]));
+
+        // Assert
+        Assert.Equal((48m, "8.9.0", 4.5m), valuesBefore);
+        Assert.Null(subject.Temperature);
+        Assert.Null(subject.AvailableSoftwareUpdate);
+        Assert.Null(subject.Ports[1].PoEPower);
+    }
+
+    [Fact]
     public void WhenTheNetworkHasTwoEnabledWifis_ThenTheWifiNameIsNull()
     {
         // Arrange
@@ -504,7 +578,7 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        PortInfo[] ports = [new(1, UniFiPortState.Up, null, null, null, null, null), new(1, UniFiPortState.Down, null, null, null, null, null)];
+        PortInfo[] ports = [new(1, UniFiPortState.Up, null, null, null, null, null, null), new(1, UniFiPortState.Down, null, null, null, null, null, null)];
         var snapshot = Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: ports)]);
 
         // Act & Assert
