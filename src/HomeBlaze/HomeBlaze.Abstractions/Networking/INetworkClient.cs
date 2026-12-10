@@ -6,8 +6,8 @@ namespace HomeBlaze.Abstractions.Networking;
 /// <summary>
 /// An entry a router or controller lists for a device it sees on the network, not the device itself. Device matchers,
 /// which link router clients to the subjects of their devices through <see cref="INetworkAdapter"/> and
-/// <see cref="INetworkHost"/>, never take a network client for a device. A type implements either this or
-/// <see cref="INetworkAdapter"/>, not both.
+/// <see cref="INetworkHost"/>, never take a network client for a device. A type that implements both this and
+/// <see cref="INetworkAdapter"/> is treated as a client and never matched as a device.
 /// </summary>
 [SubjectAbstraction]
 [Description("Entry a router or controller lists for a device it sees on the network, with its IP and MAC address.")]

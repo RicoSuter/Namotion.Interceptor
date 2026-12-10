@@ -163,6 +163,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `Uptime` | | Time since the device started |
 | `CpuUtilization`, `MemoryUtilization` | % | Load |
 | `UplinkTransmitRate`, `UplinkReceiveRate` | bit/s | Current traffic towards and from the uplink |
+| `UplinkDeviceName`, `UplinkDeviceMacAddress` | | The device this device uses as its uplink, empty for the gateway or when the uplink is not a device of the site |
 | `ClientCount` | | Present clients connected to the device |
 
 ### UniFiPort
@@ -178,7 +179,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | Property | Unit | Description |
 |---|---|---|
 | `Band`, `Channel`, `ChannelWidth`, `Standard` | MHz for the width | Radio settings |
-| `TransmitRetries` | % | Share of transmissions that were retries |
+| `TransmitRetries` | % | Share of transmissions that were retries; empty when the device has several radios on the band, because the API does not tell their statistics apart |
 
 ### UniFiClient
 
@@ -187,7 +188,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `IsPresent` | Whether the console lists the client; empty after a restart until the first successful poll |
 | `Name`, `IpAddress`, `MacAddress` | Identity. The name is often a generated vendor name with a MAC suffix. |
 | `IsPrivateMacAddress` | Whether `MacAddress` is locally administered: a private address, which a phone or computer may replace with a new one, or the address of a virtual adapter |
-| `IsWireless`, `ConnectionType` | How it is connected; the type as the console reports it, such as `WIRED` or `WIRELESS` |
+| `IsWireless`, `ConnectionType` | How it is connected; the type as the console reports it, such as `WIRED` or `WIRELESS`. `IsWireless` is empty for another type, such as `VPN`, and `ConnectionType` is empty when the console reports none. |
 | `ConnectedSince`, `LastSeen` | When the connection started, and the time of the last poll that listed the client |
 | `UplinkDeviceName`, `UplinkDeviceMacAddress` | The device the client is connected to, empty while absent |
 | `NetworkName`, `VlanId` | The network of the client, empty while absent or when unknown, see [How It Works](#how-it-works) |
@@ -216,13 +217,13 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 
 ## How It Works
 
-The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages. It then reads the details and statistics of every device and the details of every network. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with the error `The device '<id>' has no MAC address.`
+The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages. It then reads the details and statistics of every device and the details of every network. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll, and so does a rejected API key or certificate on any request. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases, and the client refuses such a request before it is sent. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a MAC address fails the poll with an error that ends with `The device '<id>' has no MAC address.`
 
 The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
 
 ### Device Kind
 
-The `gateway` and `accessPoint` features of a device decide its kind, otherwise the `switching` feature makes it a switch. Some gateways, such as the UCG Fiber, report only `switching`. When no device reports the `gateway` feature, the only online device without an uplink is taken as the gateway. With none or several such devices, no device is the gateway. The console's `MacAddress` is the gateway's, and is shown only when exactly one device is the gateway.
+The `gateway` and `accessPoint` features of a device decide its kind, otherwise the `switching` feature makes it a switch. Some gateways, such as the UCG Fiber, report only `switching`. When no device reports the `gateway` feature, the only online device without an uplink is taken as the gateway. With none or several such devices, no device is the gateway. When the details of a device without the `gateway` or `accessPoint` feature cannot be read in a poll, its uplink is unknown: it keeps the kind it had (`Unknown` when it is new) and is not taken as the gateway. The console's `MacAddress` is the gateway's, and is shown only when exactly one device is the gateway.
 
 ### Network and Wi-Fi of a Client
 
@@ -233,7 +234,7 @@ The `gateway` and `accessPoint` features of a device decide its kind, otherwise 
 
 So that presence survives a restart, the clients seen are kept in a JSON file `UniFi/<canonical path of the subject>.json` under the data directory. It holds only the MAC address, name, time last seen and the id of the site of each client. On start, every kept client appears with `IsPresent` empty (unknown), so a restart does not report everyone as away, and the first successful poll sets it.
 
-The file is saved when a client appears, leaves or is dropped, when the site changes, at most once a day otherwise to refresh the time last seen, and when the subject stops. It is not written on every poll. A client that has not been listed for 30 days is dropped from the file and the model, so rotating private MAC addresses do not pile up. The clients of a file written for another site are discarded. Without a data directory, nothing is kept.
+The file is saved when a client appears, leaves or is dropped, when the site changes, at most once a day otherwise to refresh the time last seen, and when the subject stops. It is not written on every poll. A client that has not been listed for 30 days is dropped from the file and the model, so rotating private MAC addresses do not pile up. The clients of a file written for another site are discarded. Without a data directory, nothing is kept. A console created in the create dialog starts before it has a canonical path; its file is read and written from the first poll after it has one.
 
 ### Linked Devices
 
@@ -267,7 +268,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 | "Site '...' not found. Sites: ..." | `Site` matches neither the name nor the internal reference of a site; the sites are listed. |
 | "Site '...' matches several sites. Set Site to one of: ..." | Several sites share that name; use the internal reference instead. |
 | "The snapshot lists the key '...' more than once in the ..." | The console listed one device, client, network or Wi-Fi network twice; the poll is rejected and shown as stale data. |
-| "The device '...' has no MAC address." | The console lists a device without a MAC address; the poll fails until the console lists none. |
+| "The console returned data HomeBlaze cannot read for devices: The device '...' has no MAC address." | The console lists a device without a MAC address; the poll fails until the console lists none. |
 | "Data may be stale (n of 3)" | A poll failed; after three in a row the connection is reset and retried after `RetryInterval`. |
 | A client shows no network | Its IP address is in no subnet or in several. The API reports no VLAN per client. |
 | A wireless client shows no Wi-Fi | Its network is served by no Wi-Fi network or by several, see [How It Works](#how-it-works). |
