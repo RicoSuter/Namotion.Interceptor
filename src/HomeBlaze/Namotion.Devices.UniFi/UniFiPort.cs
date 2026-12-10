@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
+using Namotion.Devices.UniFi.Model;
+using Namotion.Interceptor.Attributes;
+
+namespace Namotion.Devices.UniFi;
+
+/// <summary>
+/// One Ethernet port of a UniFi device, keyed by its port index.
+/// </summary>
+[InterceptorSubject]
+public partial class UniFiPort : ITitleProvider
+{
+    public UniFiPort(int index)
+    {
+        Index = index;
+        State = null;
+        Connector = null;
+        Speed = null;
+        MaximumSpeed = null;
+        PoEStandard = null;
+        PoEState = null;
+    }
+
+    [State(Position = 400)]
+    public partial int Index { get; internal set; }
+
+    /// <summary>
+    /// The link state as the console reports it, for example UP or DOWN.
+    /// </summary>
+    [State(Position = 401)]
+    public partial string? State { get; internal set; }
+
+    [State(Position = 402)]
+    public partial string? Connector { get; internal set; }
+
+    /// <summary>
+    /// The negotiated link speed, in megabits per second.
+    /// </summary>
+    [State(Position = 403, Unit = StateUnit.MegabitPerSecond)]
+    public partial int? Speed { get; internal set; }
+
+    [State(Position = 404, Unit = StateUnit.MegabitPerSecond)]
+    public partial int? MaximumSpeed { get; internal set; }
+
+    [State(Position = 405)]
+    [Category("PoE")]
+    public partial string? PoEStandard { get; internal set; }
+
+    [State(Position = 406)]
+    [Category("PoE")]
+    public partial string? PoEState { get; internal set; }
+
+    [Derived]
+    public string? Title => $"Port {Index}";
+
+    internal void Update(PortInfo info)
+    {
+        Index = info.Index;
+        State = info.State;
+        Connector = info.Connector;
+        Speed = info.Speed;
+        MaximumSpeed = info.MaximumSpeed;
+        PoEStandard = info.PoEStandard;
+        PoEState = info.PoEState;
+    }
+}

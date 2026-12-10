@@ -1,0 +1,176 @@
+using System.ComponentModel;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.UniFi.Model;
+using Namotion.Interceptor.Attributes;
+
+namespace Namotion.Devices.UniFi;
+
+/// <summary>
+/// A UniFi device of the site, such as the gateway, a switch or an access point, keyed by its MAC address.
+/// </summary>
+[InterceptorSubject]
+public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter, IConnectionState, IUptimeState, ITitleProvider, IIconProvider
+{
+    public UniFiDevice(string macAddress)
+    {
+        MacAddress = macAddress;
+        Name = null;
+        Model = null;
+        Kind = UniFiDeviceKind.Unknown;
+        State = null;
+        IsConnected = false;
+        SoftwareVersion = null;
+        IsFirmwareUpdatable = null;
+        IpAddress = null;
+        Uptime = null;
+        CpuUtilization = null;
+        MemoryUtilization = null;
+        UplinkTransmitRate = null;
+        UplinkReceiveRate = null;
+        Ports = new Dictionary<int, UniFiPort>();
+        Radios = new Dictionary<string, UniFiRadio>(StringComparer.Ordinal);
+        Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
+        ConnectedDevices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
+    }
+
+    [State(Position = 400)]
+    public partial string? Name { get; internal set; }
+
+    [Derived]
+    public string? Manufacturer => "Ubiquiti";
+
+    public partial string? Model { get; internal set; }
+
+    public string? ProductCode => null;
+
+    public string? SerialNumber => null;
+
+    public string? HardwareRevision => null;
+
+    [State(Position = 401)]
+    public partial UniFiDeviceKind Kind { get; internal set; }
+
+    /// <summary>
+    /// The state as the console reports it, for example ONLINE or OFFLINE.
+    /// </summary>
+    [State(Position = 402)]
+    public partial string? State { get; internal set; }
+
+    public partial bool IsConnected { get; internal set; }
+
+    public partial string? SoftwareVersion { get; internal set; }
+
+    /// <summary>
+    /// Always null: the API reports whether a firmware update exists, see <see cref="IsFirmwareUpdatable"/>, but not its version.
+    /// </summary>
+    public string? AvailableSoftwareUpdate => null;
+
+    [State(Position = 403)]
+    [Category("Device")]
+    public partial bool? IsFirmwareUpdatable { get; internal set; }
+
+    public partial string? IpAddress { get; internal set; }
+
+    public partial string MacAddress { get; internal set; }
+
+    public string? SubnetMask => null;
+
+    public string? Gateway => null;
+
+    public bool? IsWireless => null;
+
+    public int? SignalStrength => null;
+
+    public partial TimeSpan? Uptime { get; internal set; }
+
+    [State(Position = 410, Unit = StateUnit.Percent)]
+    public partial decimal? CpuUtilization { get; internal set; }
+
+    [State(Position = 411, Unit = StateUnit.Percent)]
+    public partial decimal? MemoryUtilization { get; internal set; }
+
+    /// <summary>
+    /// The rate towards the uplink, in bits per second.
+    /// </summary>
+    [State(Position = 412)]
+    public partial long? UplinkTransmitRate { get; internal set; }
+
+    /// <summary>
+    /// The rate from the uplink, in bits per second.
+    /// </summary>
+    [State(Position = 413)]
+    public partial long? UplinkReceiveRate { get; internal set; }
+
+    [State(Position = 420)]
+    public partial Dictionary<int, UniFiPort> Ports { get; internal set; }
+
+    [State(Position = 421)]
+    public partial Dictionary<string, UniFiRadio> Radios { get; internal set; }
+
+    /// <summary>
+    /// The present clients connected to this device, the same subjects as in <see cref="UniFiConsole.Clients"/>.
+    /// </summary>
+    [State(Position = 422)]
+    public partial Dictionary<string, UniFiClient> Clients { get; internal set; }
+
+    /// <summary>
+    /// The devices that use this device as their uplink, the same subjects as in <see cref="UniFiConsole.Devices"/>.
+    /// </summary>
+    [State(Position = 423)]
+    public partial Dictionary<string, UniFiDevice> ConnectedDevices { get; internal set; }
+
+    [Derived]
+    [State(Position = 414)]
+    public int ClientCount => Clients.Count;
+
+    [Derived]
+    public string? Title => Name ?? Model ?? MacAddress;
+
+    [Derived]
+    public string IconName => Kind switch
+    {
+        UniFiDeviceKind.Gateway => "Router",
+        UniFiDeviceKind.Switch => "Hub",
+        UniFiDeviceKind.AccessPoint => "WifiTethering",
+        _ => "DeviceUnknown"
+    };
+
+    [Derived]
+    public string? IconColor => IsConnected ? "Success" : null;
+
+    /// <summary>
+    /// The id of the device in the API, which clients and other devices use to name their uplink.
+    /// </summary>
+    internal string? ApiId { get; set; }
+
+    /// <summary>
+    /// The API id of the uplink device, null for the gateway.
+    /// </summary>
+    internal string? UplinkApiId { get; private set; }
+
+    /// <summary>
+    /// Writes every value but the collections, which the console maintains.
+    /// </summary>
+    internal void Update(DeviceInfo info)
+    {
+        ApiId = info.Id;
+        UplinkApiId = info.UplinkDeviceId;
+        Name = info.Name;
+        Model = info.Model;
+        Kind = info.Kind;
+        State = info.State;
+        IsConnected = info.IsConnected;
+        SoftwareVersion = info.FirmwareVersion;
+        IsFirmwareUpdatable = info.IsFirmwareUpdatable;
+        IpAddress = info.IpAddress;
+        Uptime = info.Uptime;
+        CpuUtilization = info.CpuUtilization;
+        MemoryUtilization = info.MemoryUtilization;
+        UplinkTransmitRate = info.UplinkTransmitRate;
+        UplinkReceiveRate = info.UplinkReceiveRate;
+    }
+}
