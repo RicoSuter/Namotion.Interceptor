@@ -75,26 +75,47 @@ internal static class UniFiNetworkMapper
         return new IPNetwork(new IPAddress(bytes), prefix);
     }
 
-    // defaultNetworkId is what a native network reference resolves to.
-    internal static WifiNetworkInfo[] MapWifiNetworks(IReadOnlyList<WifiBroadcastOverview> overviews, string? defaultNetworkId)
+    internal static IReadOnlyList<WifiNetworkInfo> MapWifiNetworks(IReadOnlyList<WifiBroadcastOverview> overviews, NetworkInfo[] networks)
     {
+        // What a native network reference resolves to.
+        var defaultNetworkId = Array.Find(networks, static network => network.IsDefault)?.Id;
         var result = new List<WifiNetworkInfo>(overviews.Count);
         foreach (var overview in overviews)
         {
             if (overview.Id is { } id)
             {
+                var networkId = ResolveNetworkId(overview.Network, defaultNetworkId);
+                var network = FindNetwork(networks, networkId);
                 result.Add(new WifiNetworkInfo(
                     id.ToString(),
                     overview.Name ?? string.Empty,
                     overview.Enabled ?? false,
-                    ResolveNetworkId(overview.Network, defaultNetworkId),
+                    networkId,
+                    network?.Name,
+                    network?.VlanId,
                     GetPresharedKeyNetworkIds(overview.SecurityConfiguration, defaultNetworkId),
                     GetBands(overview),
                     MapSecurityType(overview.SecurityConfiguration?.Type)));
             }
         }
 
-        return [.. result];
+        return result;
+    }
+
+    private static NetworkInfo? FindNetwork(NetworkInfo[] networks, string? networkId)
+    {
+        if (networkId is not null)
+        {
+            foreach (var network in networks)
+            {
+                if (network.Id == networkId)
+                {
+                    return network;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static UniFiWifiSecurityType? MapSecurityType(string? type) => type switch

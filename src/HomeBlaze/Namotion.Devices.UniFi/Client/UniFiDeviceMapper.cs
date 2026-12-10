@@ -25,28 +25,26 @@ internal static class UniFiDeviceMapper
     {
         var detail = loadedDetail ?? EmptyDetails;
         var statistic = loadedStatistic ?? EmptyStatistics;
-        return Create(overview, detail, statistic, kind);
+        return new DeviceInfo(
+            overview.Id!.Value.ToString(),
+            MacAddresses.Normalize(overview.MacAddress) ?? throw CreateMissingMacAddress(overview),
+            overview.IpAddress,
+            overview.Name,
+            overview.Model,
+            kind,
+            MapState(overview.State),
+            overview.State == AdoptedDeviceOverview_state.ONLINE,
+            overview.FirmwareVersion,
+            overview.FirmwareUpdatable,
+            detail.Uplink?.DeviceId?.ToString(),
+            MapPorts(detail),
+            MapRadios(detail, statistic),
+            statistic.UptimeSec is { } uptime ? TimeSpan.FromSeconds(uptime) : null,
+            ToFraction(statistic.CpuUtilizationPct),
+            ToFraction(statistic.MemoryUtilizationPct),
+            ToMegabitsPerSecond(statistic.Uplink?.TxRateBps),
+            ToMegabitsPerSecond(statistic.Uplink?.RxRateBps));
     }
-
-    private static DeviceInfo Create(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic, UniFiDeviceKind? kind) => new(
-        overview.Id!.Value.ToString(),
-        UniFiClientMapper.NormalizeMacAddress(overview.MacAddress) ?? throw CreateMissingMacAddress(overview),
-        overview.IpAddress,
-        overview.Name,
-        overview.Model,
-        kind,
-        MapState(overview.State),
-        overview.State == AdoptedDeviceOverview_state.ONLINE,
-        overview.FirmwareVersion,
-        overview.FirmwareUpdatable,
-        detail.Uplink?.DeviceId?.ToString(),
-        MapPorts(detail),
-        MapRadios(detail, statistic),
-        statistic.UptimeSec is { } uptime ? TimeSpan.FromSeconds(uptime) : null,
-        ToFraction(statistic.CpuUtilizationPct),
-        ToFraction(statistic.MemoryUtilizationPct),
-        ToMegabitsPerSecond(statistic.Uplink?.TxRateBps),
-        ToMegabitsPerSecond(statistic.Uplink?.RxRateBps));
 
     /// <summary>Converts the API's percent (0..100) to the 0..1 scale of <c>StateUnit.Percent</c>.</summary>
     private static decimal? ToFraction(double? percent) => percent is { } value ? (decimal)value / 100m : null;
@@ -203,7 +201,7 @@ internal static class UniFiDeviceMapper
         _ => null
     };
 
-    private static RadioInfo[] MapRadios(AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic)
+    private static IReadOnlyList<RadioInfo> MapRadios(AdoptedDeviceDetails detail, LatestStatisticsForADevice statistic)
     {
         var radios = detail.Interfaces?.Radios;
         if (radios is null)
@@ -236,7 +234,7 @@ internal static class UniFiDeviceMapper
             }
         }
 
-        return [.. result];
+        return result;
     }
 
     /// <returns>The retries of the only statistics radio of the band; null when none or several have the band, because

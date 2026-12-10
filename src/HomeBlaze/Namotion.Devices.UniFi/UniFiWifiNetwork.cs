@@ -57,13 +57,12 @@ public partial class UniFiWifiNetwork : ISwitchState, ITitleProvider, IIconProvi
 
     public string IconName => "Wifi";
 
-    internal void Update(WifiNetworkInfo info, NetworkInfo? network)
+    internal void Update(WifiNetworkInfo info)
     {
-        Id = info.Id;
         Ssid = info.Ssid;
         IsOn = info.IsEnabled;
-        NetworkName = network?.Name;
-        VlanId = network?.VlanId;
+        NetworkName = info.NetworkName;
+        VlanId = info.VlanId;
         Bands = info.Bands.Count == 0 ? null : string.Join(", ", info.Bands);
         SecurityType = info.SecurityType;
     }

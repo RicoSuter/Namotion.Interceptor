@@ -19,23 +19,22 @@ public partial class UniFiConsole
 
         // The owning collections first, so that a subject has its parent before another collection shares it. A subject
         // an owner drops is not in the shared collections computed from the owners afterwards.
-        var networkInfos = IndexNetworks(snapshot.Networks);
-        var networks = SyncOwned(Networks, snapshot.Networks, networkInfos, static info => info.Id, static info => new UniFiNetwork(info.Id),
-            static (network, info, _) => network.Update(info), StringComparer.Ordinal);
+        var networks = SyncOwned(Networks, snapshot.Networks, static info => info.Id, static info => new UniFiNetwork(info.Id),
+            static (network, info) => network.Update(info));
         if (!ReferenceEquals(Networks, networks))
         {
             Networks = networks;
         }
 
-        var wifiNetworks = SyncOwned(WifiNetworks, snapshot.WifiNetworks, networkInfos, static info => info.Id, static info => new UniFiWifiNetwork(info.Id),
-            static (wifiNetwork, info, infos) => wifiNetwork.Update(info, FindNetwork(infos, info.NetworkId)), StringComparer.Ordinal);
+        var wifiNetworks = SyncOwned(WifiNetworks, snapshot.WifiNetworks, static info => info.Id, static info => new UniFiWifiNetwork(info.Id),
+            static (wifiNetwork, info) => wifiNetwork.Update(info));
         if (!ReferenceEquals(WifiNetworks, wifiNetworks))
         {
             WifiNetworks = wifiNetworks;
         }
 
-        var devices = SyncOwned(Devices, snapshot.Devices, networkInfos, static info => info.MacAddress, static info => new UniFiDevice(info.MacAddress),
-            static (device, info, _) => device.Update(info), StringComparer.Ordinal);
+        var devices = SyncOwned(Devices, snapshot.Devices, static info => info.MacAddress, static info => new UniFiDevice(info.MacAddress),
+            static (device, info) => device.Update(info));
         if (!ReferenceEquals(Devices, devices))
         {
             Devices = devices;
@@ -226,15 +225,15 @@ public partial class UniFiConsole
         foreach (var info in infos)
         {
             var device = Devices[info.MacAddress];
-            var ports = SyncOwned(device.Ports, info.Ports, 0, static port => port.Index, static port => new UniFiPort(port.Index),
-                static (port, portInfo, _) => port.Update(portInfo), null);
+            var ports = SyncOwned(device.Ports, info.Ports, static port => port.Index, static port => new UniFiPort(port.Index),
+                static (port, portInfo) => port.Update(portInfo));
             if (!ReferenceEquals(device.Ports, ports))
             {
                 device.Ports = ports;
             }
 
-            var radios = SyncOwned(device.Radios, info.Radios, 0, static radio => radio.Key, static radio => new UniFiRadio(radio.Key),
-                static (radio, radioInfo, _) => radio.Update(radioInfo), StringComparer.Ordinal);
+            var radios = SyncOwned(device.Radios, info.Radios, static radio => radio.Key, static radio => new UniFiRadio(radio.Key),
+                static (radio, radioInfo) => radio.Update(radioInfo));
             if (!ReferenceEquals(device.Radios, radios))
             {
                 device.Radios = radios;
@@ -359,20 +358,6 @@ public partial class UniFiConsole
         return macAddress;
     }
 
-    private static Dictionary<string, NetworkInfo> IndexNetworks(IReadOnlyList<NetworkInfo> networks)
-    {
-        var indexed = new Dictionary<string, NetworkInfo>(networks.Count, StringComparer.Ordinal);
-        foreach (var network in networks)
-        {
-            indexed[network.Id] = network;
-        }
-
-        return indexed;
-    }
-
-    private static NetworkInfo? FindNetwork(Dictionary<string, NetworkInfo> networks, string? networkId) =>
-        networkId is not null && networks.TryGetValue(networkId, out var network) ? network : null;
-
     /// <returns>The network whose subnet contains the address, null when none or several do.</returns>
     private static NetworkInfo? FindClientNetwork(string? ipAddress, IReadOnlyList<NetworkInfo> networks)
     {
@@ -455,16 +440,14 @@ public partial class UniFiConsole
     /// <summary>
     /// Patches the subjects of the keys that exist and returns <paramref name="current"/> when the keys are unchanged,
     /// otherwise a new dictionary with the existing subjects and new ones for the new keys. The keys of
-    /// <paramref name="infos"/> are unique, which <see cref="EnsureUniqueKeys"/> checks. <paramref name="state"/> reaches <paramref name="update"/> so that it needs no capturing delegate.
+    /// <paramref name="infos"/> are unique, which <see cref="EnsureUniqueKeys"/> checks.
     /// </summary>
-    private static Dictionary<TKey, TSubject> SyncOwned<TKey, TSubject, TInfo, TState>(
+    private static Dictionary<TKey, TSubject> SyncOwned<TKey, TSubject, TInfo>(
         Dictionary<TKey, TSubject> current,
         IReadOnlyList<TInfo> infos,
-        TState state,
         Func<TInfo, TKey> getKey,
         Func<TInfo, TSubject> create,
-        Action<TSubject, TInfo, TState> update,
-        IEqualityComparer<TKey>? comparer)
+        Action<TSubject, TInfo> update)
         where TKey : notnull
     {
         var isChanged = infos.Count != current.Count;
@@ -472,7 +455,7 @@ public partial class UniFiConsole
         {
             if (current.TryGetValue(getKey(info), out var subject))
             {
-                update(subject, info, state);
+                update(subject, info);
             }
             else
             {
@@ -485,14 +468,14 @@ public partial class UniFiConsole
             return current;
         }
 
-        var next = new Dictionary<TKey, TSubject>(infos.Count, comparer);
+        var next = new Dictionary<TKey, TSubject>(infos.Count);
         foreach (var info in infos)
         {
             var key = getKey(info);
             if (!current.TryGetValue(key, out var subject))
             {
                 subject = create(info);
-                update(subject, info, state);
+                update(subject, info);
             }
 
             next[key] = subject;
@@ -544,21 +527,21 @@ public partial class UniFiConsole
     /// <exception cref="InvalidOperationException">A collection of the snapshot lists a key twice.</exception>
     private static void EnsureUniqueKeys(UniFiSnapshot snapshot)
     {
-        EnsureUnique("networks", null, snapshot.Networks, static info => info.Id, StringComparer.Ordinal);
-        EnsureUnique("Wi-Fi networks", null, snapshot.WifiNetworks, static info => info.Id, StringComparer.Ordinal);
-        EnsureUnique("devices", null, snapshot.Devices, static info => info.MacAddress, StringComparer.Ordinal);
-        EnsureUnique("clients", null, snapshot.Clients, static info => info.MacAddress, StringComparer.Ordinal);
+        EnsureUnique("networks", null, snapshot.Networks, static info => info.Id);
+        EnsureUnique("Wi-Fi networks", null, snapshot.WifiNetworks, static info => info.Id);
+        EnsureUnique("devices", null, snapshot.Devices, static info => info.MacAddress);
+        EnsureUnique("clients", null, snapshot.Clients, static info => info.MacAddress);
         foreach (var device in snapshot.Devices)
         {
-            EnsureUnique("ports of device", device.MacAddress, device.Ports, static info => info.Index, null);
-            EnsureUnique("radios of device", device.MacAddress, device.Radios, static info => info.Key, StringComparer.Ordinal);
+            EnsureUnique("ports of device", device.MacAddress, device.Ports, static info => info.Index);
+            EnsureUnique("radios of device", device.MacAddress, device.Radios, static info => info.Key);
         }
     }
 
     /// <summary>
     /// The message names the collection, followed by the owner when one is given; that label is built only for a duplicate.
     /// </summary>
-    private static void EnsureUnique<TInfo, TKey>(string collection, string? owner, IReadOnlyList<TInfo> infos, Func<TInfo, TKey> getKey, IEqualityComparer<TKey>? comparer)
+    private static void EnsureUnique<TInfo, TKey>(string collection, string? owner, IReadOnlyList<TInfo> infos, Func<TInfo, TKey> getKey)
         where TKey : notnull
     {
         if (infos.Count < 2)
@@ -566,7 +549,7 @@ public partial class UniFiConsole
             return;
         }
 
-        var keys = new HashSet<TKey>(infos.Count, comparer);
+        var keys = new HashSet<TKey>(infos.Count);
         foreach (var info in infos)
         {
             var key = getKey(info);

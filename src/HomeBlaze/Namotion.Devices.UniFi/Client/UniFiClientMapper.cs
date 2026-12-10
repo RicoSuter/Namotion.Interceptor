@@ -7,13 +7,13 @@ namespace Namotion.Devices.UniFi.Client;
 internal static class UniFiClientMapper
 {
     /// <returns>The clients with a MAC address, and the number of the others (for example VPN clients), which cannot be identified by a MAC address.</returns>
-    internal static (ClientInfo[] Clients, int RemoteClientCount) Map(IReadOnlyList<ClientOverview> overviews)
+    internal static (IReadOnlyList<ClientInfo> Clients, int RemoteClientCount) Map(IReadOnlyList<ClientOverview> overviews)
     {
         var clients = new List<ClientInfo>(overviews.Count);
         var remote = 0;
         foreach (var overview in overviews)
         {
-            var macAddress = NormalizeMacAddress(GetMacAddress(overview));
+            var macAddress = MacAddresses.Normalize(GetMacAddress(overview));
             if (macAddress is null)
             {
                 remote++;
@@ -24,7 +24,7 @@ internal static class UniFiClientMapper
             }
         }
 
-        return ([.. clients], remote);
+        return (clients, remote);
     }
 
     private static UniFiClientConnectionType? MapConnectionType(string? type) => type switch
@@ -35,9 +35,6 @@ internal static class UniFiClientMapper
         "TELEPORT" => UniFiClientConnectionType.Teleport,
         _ => null
     };
-
-    internal static string? NormalizeMacAddress(string? macAddress) =>
-        string.IsNullOrWhiteSpace(macAddress) ? null : macAddress.Trim().Replace('-', ':').ToUpperInvariant();
 
     private static string? GetUplinkDeviceId(ClientOverview overview) => overview switch
     {

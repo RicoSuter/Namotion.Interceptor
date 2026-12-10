@@ -4,9 +4,9 @@ internal static class MacAddresses
 {
     private const int HexDigitCount = 12;
 
-    /// <returns>The address trimmed and in upper case, or null when it is empty.</returns>
+    /// <returns>The address trimmed, with colons as separators and in upper case, or null when it is empty.</returns>
     internal static string? Normalize(string? macAddress) =>
-        string.IsNullOrWhiteSpace(macAddress) ? null : macAddress.Trim().ToUpperInvariant();
+        string.IsNullOrWhiteSpace(macAddress) ? null : macAddress.Trim().Replace('-', ':').ToUpperInvariant();
 
     /// <returns>
     /// The twelve hex digits of the address in upper case, without the separators of any notation

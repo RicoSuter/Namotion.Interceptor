@@ -50,7 +50,7 @@ internal static class UniFiPoller
             clients,
             remoteClientCount,
             networks,
-            UniFiNetworkMapper.MapWifiNetworks(wifiTask.Result, networks.FirstOrDefault(network => network.IsDefault)?.Id));
+            UniFiNetworkMapper.MapWifiNetworks(wifiTask.Result, networks));
     }
 
     private static void AddDeviceWork(

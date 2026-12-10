@@ -41,5 +41,5 @@ internal static class Snapshots
         string networkId,
         bool isEnabled = true,
         IReadOnlyList<string>? presharedKeyNetworkIds = null) =>
-        new(id, "Wifi " + id, isEnabled, networkId, presharedKeyNetworkIds ?? [], ["5GHz"], UniFiWifiSecurityType.Wpa2Personal);
+        new(id, "Wifi " + id, isEnabled, networkId, "Network " + networkId, null, presharedKeyNetworkIds ?? [], ["5GHz"], UniFiWifiSecurityType.Wpa2Personal);
 }
