@@ -89,6 +89,18 @@ public partial class ShellyEnergyMeter :
 
     public ShellyEnergyMeter()
     {
+        Phases =
+        [
+            new ShellyEnergyMeterPhase("a"),
+            new ShellyEnergyMeterPhase("b"),
+            new ShellyEnergyMeterPhase("c")
+        ];
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value, also of the phases, back to unknown and forgets whether script values were used, as on a new meter.</summary>
+    internal void ClearValues()
+    {
         MeasuredPower = null;
         TotalImportedEnergy = null;
         TotalExportedEnergy = null;
@@ -98,13 +110,10 @@ public partial class ShellyEnergyMeter :
         TotalImportedPhaseEnergy = null;
         TotalExportedPhaseEnergy = null;
         IsTotalEnergyPhaseNetted = null;
+        HasUsedScriptValues = false;
         LastUpdated = null;
-        Phases =
-        [
-            new ShellyEnergyMeterPhase("a"),
-            new ShellyEnergyMeterPhase("b"),
-            new ShellyEnergyMeterPhase("c")
-        ];
+        foreach (var phase in Phases)
+            phase.ClearValues();
     }
 
     internal void UpdateFromStatus(ShellyEmStatus status)

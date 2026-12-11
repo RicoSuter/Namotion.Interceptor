@@ -236,9 +236,10 @@ internal sealed class ShellyManagedScripts
     }
 
     /// <summary>
-    /// Applies the script statuses of a poll or a WebSocket notification. The caller holds the update lock.
+    /// Applies the script statuses of a poll or a WebSocket notification. A managed script that a complete status does not
+    /// report is marked missing. The caller holds the update lock.
     /// </summary>
-    public void ApplyStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate)
+    public void ApplyStatus(List<(int index, ShellyScriptStatus status)>? scriptData, bool isPartialUpdate, bool isCompleteStatus)
     {
         foreach (var managedScript in _managedScripts)
         {
@@ -263,7 +264,7 @@ internal sealed class ShellyManagedScripts
                 }
             }
 
-            if (!isFound && !isPartialUpdate)
+            if (!isFound && isCompleteStatus)
             {
                 script.MarkMissing();
                 managedScript.IsSynchronized = false;
