@@ -23,7 +23,7 @@ internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChai
 }
 
 /// <summary>
-/// Finds the "SunS" marker and walks the model chain behind it.
+/// Reads the "SunS" marker at 40000 and walks the model chain behind it.
 /// </summary>
 internal static class SunSpecChainReader
 {
@@ -40,47 +40,43 @@ internal static class SunSpecChainReader
 
     private const ushort EndModelId = 0xFFFF;
 
-    // The base addresses the SunSpec specification allows for the marker, in the order they are tried.
-    private static readonly int[] MarkerAddresses = [40000, 50000, 0];
+    /// <summary>The only address the "SunS" marker is read at.</summary>
+    public const int MarkerAddress = 40000;
+
+    /// <summary>The maximum number of registers from the marker to the end of the last model of a chain.</summary>
+    public const int MaximumChainSpan = 10000;
 
     /// <summary>
-    /// Reads the chain, or returns <c>null</c> when no allowed base address holds the "SunS" marker. With
-    /// <paramref name="knownMarkerAddress"/> only that address is tried, so a device that answers the marker read wrongly
-    /// for a moment, while it restarts, never gets reads at base addresses it may not support.
+    /// Reads the chain, or returns <c>null</c> when the registers at <see cref="MarkerAddress"/> do not hold the "SunS"
+    /// marker. The SunSpec specification also allows 50000 and 0, which are not read: a device that does not support a
+    /// read may stop answering for a long time.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// The chain is malformed: it overruns the address space, has more than <see cref="MaximumModelCount"/> models, has a
-    /// model with ID 0, or a
-    /// read inside it is rejected or returns the wrong number of registers. A rejected read of a model's ID and length
-    /// registers is accepted when the ID register alone holds the end model ID.
+    /// The chain is malformed: a model ends more than <see cref="MaximumChainSpan"/> registers past the marker, it has
+    /// more than <see cref="MaximumModelCount"/> models, has a model with ID 0, or a read inside it is rejected or
+    /// returns the wrong number of registers. A rejected read of a model's ID and length registers is accepted when the
+    /// ID register alone holds the end model ID.
     /// </exception>
-    public static async Task<SunSpecChain?> ReadAsync(SunSpecRegisterReader read, int? knownMarkerAddress, CancellationToken cancellationToken)
+    public static async Task<SunSpecChain?> ReadAsync(SunSpecRegisterReader read, CancellationToken cancellationToken)
     {
-        foreach (var markerAddress in knownMarkerAddress is { } known ? [known] : MarkerAddresses)
+        var marker = await read(MarkerAddress, 2, cancellationToken).ConfigureAwait(false);
+        if (marker is not [0x5375, 0x6E53])
         {
-            var marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
-            if (marker is [0x5375, 0x6E53])
-            {
-                var models = await ReadModelsAsync(read, markerAddress + 2, cancellationToken).ConfigureAwait(false);
-                return new SunSpecChain(markerAddress, models);
-            }
+            return null;
         }
 
-        return null;
+        var models = await ReadModelsAsync(read, MarkerAddress, cancellationToken).ConfigureAwait(false);
+        return new SunSpecChain(MarkerAddress, models);
     }
 
-    // Every model advances the address by at least its two header registers and must end inside the address space,
-    // so the walk terminates and the total allocation is bounded by the address space.
-    private static async Task<IReadOnlyList<SunSpecChainEntry>> ReadModelsAsync(SunSpecRegisterReader read, int address, CancellationToken cancellationToken)
+    // Every model advances the address by at least its two header registers and must end within the maximum span, so
+    // the walk terminates and the total allocation is bounded by the span.
+    private static async Task<IReadOnlyList<SunSpecChainEntry>> ReadModelsAsync(SunSpecRegisterReader read, int markerAddress, CancellationToken cancellationToken)
     {
         var models = new List<SunSpecChainEntry>();
+        var address = markerAddress + 2;
         while (true)
         {
-            if (address + 2 > AddressCount)
-            {
-                throw new InvalidDataException($"The model chain runs past address 65535 at {address}.");
-            }
-
             var header = await ReadHeaderAsync(read, address, cancellationToken).ConfigureAwait(false);
             if (header is null || header[0] == EndModelId)
             {
@@ -101,9 +97,9 @@ internal static class SunSpecChainReader
 
             var length = header[1];
             var end = address + 2 + length;
-            if (end > AddressCount)
+            if (end - markerAddress > MaximumChainSpan)
             {
-                throw new InvalidDataException($"Model {header[0]} at {address} with length {length} runs past address 65535.");
+                throw new InvalidDataException($"Model {header[0]} at {address} with length {length} ends more than {MaximumChainSpan} registers past the marker.");
             }
 
             var registers = new ushort[length + 2];

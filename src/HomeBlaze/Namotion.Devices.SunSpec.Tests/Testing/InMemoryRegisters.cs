@@ -20,5 +20,5 @@ internal static class InMemoryRegisters
     }
 
     public static Task<SunSpecChain?> ReadAsync(SunSpecTestChain chain)
-        => SunSpecChainReader.ReadAsync(CreateReader(chain), null, CancellationToken.None);
+        => SunSpecChainReader.ReadAsync(CreateReader(chain), CancellationToken.None);
 }

@@ -9,7 +9,7 @@ Reads inverters, meters and batteries that implement the [SunSpec](https://sunsp
 
 ## How It Works
 
-A SunSpec device describes itself with a chain of models after the "SunS" marker at register 40000 (or 50000 or 0). On every connect HomeBlaze walks this chain for each configured unit ID and shows what it finds:
+A SunSpec device describes itself with a chain of models after the "SunS" marker at register 40000. On every connect HomeBlaze walks this chain for each configured unit ID and shows what it finds:
 
 - **Units**: one entry per unit ID. A meter or battery can sit behind the same connection under another unit ID.
 - **Logical devices**: each Common model (model 1) starts a new device, so an inverter and the meters connected to it appear as separate devices with their own manufacturer, model and serial number.
@@ -111,7 +111,7 @@ Scaling stays in the Modbus connector, so a value and its scale factor always co
 
 `SunSpecDevice` owns the Modbus source and implements `IModbusDiscovery`, so discovery runs on every connect before the registers are bound:
 
-1. For each unit ID the chain reader probes 40000, 50000 and 0 for the "SunS" marker and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. Once a unit's marker is found, later discoveries read only that address until the configuration changes or the application restarts, so a device that answers wrongly while it restarts never gets reads at base addresses it may not support. A device that moves its chain to another base address is found again after a configuration change. A chain longer than 500 models, past the address space or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
+1. For each unit ID the chain reader reads the "SunS" marker at 40000 only and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. A chain longer than 500 models, with a model that ends more than 10000 registers past the marker or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
 2. Each Common model starts a logical device. Each model becomes a generated class, a dynamic model (user definition) or an unknown model; an existing subject is kept when its address, ID and length are unchanged, so the UI and history keep their references across reconnects.
 3. Repeating groups are resolved from the counts the device reports and created as child subjects.
 4. Registers beyond the length a device reports for a model, and the values scaled by them, are excluded from polling.

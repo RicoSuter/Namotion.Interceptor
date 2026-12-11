@@ -78,10 +78,6 @@ public partial class SunSpecDevice :
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
-    // The marker address each unit was found at, so later discoveries read only that address. Written and read by the
-    // discovery on the source's thread; cleared on a configuration change, while no source runs.
-    private readonly Dictionary<byte, int> _knownMarkerAddresses = [];
-
     // The blocks switched off until their configuration or definition changes; in memory only, so a restart of the
     // application probes them again. Written and read by the discovery on the source's thread; replaced before the next
     // source starts.
@@ -383,12 +379,9 @@ public partial class SunSpecDevice :
         foreach (var unitId in _unitIds)
         {
             var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
-            var search = new SunSpecUnitSearch(
-                _knownMarkerAddresses.TryGetValue(unitId, out var markerAddress) ? markerAddress : null, _missingUnitIds.Contains(unitId));
-            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, search, context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
+            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
             {
                 units[unitId] = unit;
-                _knownMarkerAddresses[unitId] = unit.MarkerAddress!.Value;
             }
         }
 
@@ -638,9 +631,6 @@ public partial class SunSpecDevice :
         {
             unit.ChainDescription = null;
         }
-
-        // The host or port may now point to another device, whose marker is searched at every allowed address again.
-        _knownMarkerAddresses.Clear();
     }
 
     /// <summary>

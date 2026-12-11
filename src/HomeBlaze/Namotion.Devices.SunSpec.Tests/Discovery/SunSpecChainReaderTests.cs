@@ -5,26 +5,40 @@ namespace Namotion.Devices.SunSpec.Tests.Discovery;
 
 public class SunSpecChainReaderTests
 {
-    [Theory]
-    [InlineData(40000)]
-    [InlineData(50000)]
-    [InlineData(0)]
-    public async Task WhenMarkerIsAtAWellKnownAddress_ThenTheChainIsRead(int markerAddress)
+    [Fact]
+    public async Task WhenMarkerIsAt40000_ThenTheChainIsRead()
     {
         // Arrange
-        var chain = new SunSpecTestChain(markerAddress).AddModel(1).AddModel(103);
+        var chain = new SunSpecTestChain().AddModel(1).AddModel(103);
 
         // Act
         var result = await InMemoryRegisters.ReadAsync(chain);
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(markerAddress, result.MarkerAddress);
+        Assert.Equal(40000, result.MarkerAddress);
         Assert.Equal(new[] { 1, 103 }, result.Models.Select(model => model.ModelId));
-        Assert.Equal(markerAddress + 2, result.Models[0].Address);
+        Assert.Equal(40002, result.Models[0].Address);
         Assert.Equal(66, result.Models[0].Length);
-        Assert.Equal(markerAddress + 2 + 68, result.Models[1].Address);
+        Assert.Equal(40002 + 68, result.Models[1].Address);
         Assert.Equal(52, result.Models[1].Registers.Length);
+    }
+
+    [Theory]
+    [InlineData(50000)]
+    [InlineData(0)]
+    public async Task WhenMarkerIsOnlyAt50000Or0_ThenNoChainIsReturnedAndOnly40000IsRead(int markerAddress)
+    {
+        // Arrange
+        var chain = new SunSpecTestChain(markerAddress).AddModel(1);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+
+        // Assert
+        Assert.Null(result);
+        Assert.Equal([(40000, 2)], reads);
     }
 
     [Fact]
@@ -34,14 +48,14 @@ public class SunSpecChainReaderTests
         SunSpecRegisterReader reader = (_, _, _) => Task.FromResult<ushort[]?>(null);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
 
         // Assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task WhenTheMarkerAddressIsKnownAndHoldsNoMarker_ThenNoOtherBaseAddressIsRead()
+    public async Task WhenMarkerAddressHoldsZeros_ThenNoOtherAddressIsRead()
     {
         // Arrange
         var reads = new List<(int Address, int Count)>();
@@ -52,11 +66,40 @@ public class SunSpecChainReaderTests
         };
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, 40000, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
 
         // Assert
         Assert.Null(result);
         Assert.Equal([(40000, 2)], reads);
+    }
+
+    [Fact]
+    public async Task WhenAModelEndsTooFarPastTheMarker_ThenTheChainIsMalformedWithoutReadingItsBody()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddRawModel([64950, 10000]);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None));
+        Assert.Contains("more than 10000 registers past the marker", exception.Message);
+        Assert.Equal([(40000, 2), (40002, 2)], reads);
+    }
+
+    [Fact]
+    public async Task WhenAModelEndsExactlyAtTheMaximumSpan_ThenTheChainIsRead()
+    {
+        // Arrange: the model starts at 40002 and ends at 50000, exactly 10000 registers past the marker.
+        var registers = new ushort[9998];
+        registers[0] = 64950;
+        registers[1] = 9996;
+        var chain = new SunSpecTestChain().AddRawModel(registers);
+
+        // Act
+        var result = await InMemoryRegisters.ReadAsync(chain);
+
+        // Assert
+        Assert.Equal(9998, Assert.Single(result!.Models).Registers.Length);
     }
 
     [Fact]
@@ -67,7 +110,7 @@ public class SunSpecChainReaderTests
         var reads = new List<(int Address, int Count)>();
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None));
         Assert.Equal(40070, reads.Max(read => read.Address));
     }
 
@@ -82,7 +125,7 @@ public class SunSpecChainReaderTests
         var reads = new List<(int Address, int Count)>();
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), null, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
 
         // Assert
         Assert.Equal(302, Assert.Single(result!.Models).Registers.Length);
@@ -101,46 +144,18 @@ public class SunSpecChainReaderTests
     }
 
     [Fact]
-    public async Task WhenSeveralBasesHaveAMarker_ThenTheMarkerAt40000Wins()
+    public async Task WhenAMarkerProbeReturnsTheWrongRegisterCount_ThenNoChainIsReturned()
     {
         // Arrange
-        var readers = new[] { 0, 50000, 40000 }
-            .Select(markerAddress => InMemoryRegisters.CreateReader(new SunSpecTestChain(markerAddress).AddModel(1)))
-            .ToArray();
-        SunSpecRegisterReader reader = async (address, count, cancellationToken) =>
-        {
-            foreach (var inner in readers)
-            {
-                if (await inner(address, count, cancellationToken) is { } registers)
-                {
-                    return registers;
-                }
-            }
-
-            return null;
-        };
-
-        // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(40000, result!.MarkerAddress);
-    }
-
-    [Fact]
-    public async Task WhenAMarkerProbeReturnsTheWrongRegisterCount_ThenTheNextBaseIsTried()
-    {
-        // Arrange
-        var inner = InMemoryRegisters.CreateReader(new SunSpecTestChain(50000).AddModel(1));
+        var inner = InMemoryRegisters.CreateReader(new SunSpecTestChain().AddModel(1));
         SunSpecRegisterReader reader = async (address, count, cancellationToken)
             => address == 40000 ? [0x5375] : await inner(address, count, cancellationToken);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
 
         // Assert
-        Assert.Equal(50000, result!.MarkerAddress);
-        Assert.Equal(1, Assert.Single(result.Models).ModelId);
+        Assert.Null(result);
     }
 
     [Fact]
@@ -154,7 +169,7 @@ public class SunSpecChainReaderTests
             => address == endAddress && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
 
         // Assert
         Assert.Equal(new[] { 1, 103 }, result!.Models.Select(model => model.ModelId));
@@ -171,7 +186,7 @@ public class SunSpecChainReaderTests
             => address == endAddress ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
     }
 
     [Fact]
@@ -184,31 +199,7 @@ public class SunSpecChainReaderTests
             => address == 40070 && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task WhenChainReachesTheEndOfTheAddressSpaceWithoutEndModel_ThenTheChainIsMalformed()
-    {
-        // Arrange
-        var registers = new ushort[65536 - 50002];
-        registers[0] = 64950;
-        registers[1] = (ushort)(registers.Length - 2);
-        var chain = new SunSpecTestChain(50000).AddRawModel(registers);
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidDataException>(() => InMemoryRegisters.ReadAsync(chain));
-        Assert.Contains("at 65536", exception.Message);
-    }
-
-    [Fact]
-    public async Task WhenModelRunsPastTheAddressSpace_ThenTheChainIsMalformed()
-    {
-        // Arrange
-        var chain = new SunSpecTestChain(50000).AddRawModel([64950, 65535]);
-
-        // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => InMemoryRegisters.ReadAsync(chain));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
     }
 
     [Fact]
@@ -235,7 +226,7 @@ public class SunSpecChainReaderTests
             => address == 40070 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
     }
 
     [Fact]
@@ -248,6 +239,6 @@ public class SunSpecChainReaderTests
             => address == 40002 ? [1] : await inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
     }
 }

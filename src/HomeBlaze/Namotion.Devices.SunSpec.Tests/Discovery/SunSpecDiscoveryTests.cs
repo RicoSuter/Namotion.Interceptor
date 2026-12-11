@@ -19,16 +19,16 @@ public class SunSpecDiscoveryTests
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
-    private static SunSpecTestChain CreateChain(int markerAddress = 40000) => new SunSpecTestChain(markerAddress)
+    private static SunSpecTestChain CreateChain() => new SunSpecTestChain()
         .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
         .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 });
 
     [Fact]
     public async Task WhenAConfiguredUnitHasNoMarker_ThenOnlyTheOtherUnitsAreDiscovered()
     {
-        // Arrange: unit 1 has its marker at the second candidate address, so the read at 40000 is rejected first.
+        // Arrange
         using var server = new SunSpecTestServer(1, 2);
-        server.Start((1, CreateChain(markerAddress: 50000)));
+        server.Start((1, CreateChain()));
         var logger = new RecordingLogger<SunSpecDevice>();
 
         // Act
@@ -41,7 +41,7 @@ public class SunSpecDiscoveryTests
             WaitTimeout,
             message: "Unit 1 should be discovered and read.");
         Assert.Equal([1], device.Units.Keys);
-        Assert.Equal(50000, device.Units[1].MarkerAddress);
+        Assert.Equal(40000, device.Units[1].MarkerAddress);
         Assert.Contains(logger.Warnings, warning => warning.Contains("unit 2 has no \"SunS\" marker", StringComparison.Ordinal));
         Assert.Equal(ServiceStatus.Running, device.Status);
         Assert.Equal("Unit 2 not found", device.StatusMessage);
@@ -76,7 +76,7 @@ public class SunSpecDiscoveryTests
     }
 
     [Fact]
-    public async Task WhenAFoundUnitLosesItsMarker_ThenLaterDiscoveriesReadOnlyItsKnownMarkerAddress()
+    public async Task WhenAFoundUnitLosesItsMarker_ThenLaterDiscoveriesReadNoOtherAddress()
     {
         // Arrange
         using var server = new SunSpecTestServer(1, 2);
