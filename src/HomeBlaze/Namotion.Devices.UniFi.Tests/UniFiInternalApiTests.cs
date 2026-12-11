@@ -123,6 +123,31 @@ public class UniFiInternalApiTests
     }
 
     [Fact]
+    public async Task WhenTheInternalListsHoldNullElements_ThenOnlyThoseAreSkipped()
+    {
+        // Arrange
+        var devices = JsonNode.Parse(Fixtures.Read("stat-device.json"))!;
+        var deviceEntries = devices["data"]!.AsArray();
+        var switchEntry = deviceEntries.Single(entry => string.Equals(entry!["mac"]!.GetValue<string>(), SwitchMac, StringComparison.OrdinalIgnoreCase))!;
+        switchEntry["port_table"]!.AsArray().Insert(0, null);
+        deviceEntries.Insert(0, null);
+        var clients = JsonNode.Parse(Fixtures.Read("stat-sta.json"))!;
+        clients["data"]!.AsArray().Insert(0, null);
+        var handler = Fixtures.CreateHandler()
+            .Override(Fixtures.InternalDevicesPath, HttpStatusCode.OK, devices.ToJsonString())
+            .Override(Fixtures.InternalClientsPath, HttpStatusCode.OK, clients.ToJsonString());
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        var device = GetDevice(snapshot, SwitchMac);
+        Assert.Equal(52.5m, device.Temperature);
+        Assert.Equal(8.73m, device.Ports.Single(port => port.Index == 1).PoEPower);
+        Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
+    }
+
+    [Fact]
     public async Task WhenALargeDeviceResponseHasPoEPowersOfUnexpectedShapes_ThenOnlyThoseValuesAreNull()
     {
         // Arrange

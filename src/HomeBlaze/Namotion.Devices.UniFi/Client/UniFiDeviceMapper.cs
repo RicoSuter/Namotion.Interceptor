@@ -14,7 +14,7 @@ internal static class UniFiDeviceMapper
         AdoptedDeviceOverview[] overviews,
         AdoptedDeviceDetails?[] details,
         LatestStatisticsForADevice?[] statistics,
-        UniFiInternalDevice[]? internalDevices)
+        UniFiInternalDevice?[]? internalDevices)
     {
         var kinds = GetKinds(overviews, details);
         var internalByMacAddress = UniFiInternalMapper.IndexByMacAddress(internalDevices, static device => device.MacAddress);
@@ -50,7 +50,7 @@ internal static class UniFiDeviceMapper
             overview.FirmwareVersion,
             overview.FirmwareUpdatable,
             detail.Uplink?.DeviceId?.ToString(),
-            MapPorts(detail, UniFiInternalMapper.GetPoEPowers(internalDevice)),
+            MapPorts(detail, internalDevice),
             MapRadios(detail, statistic),
             statistic.UptimeSec is { } uptime ? TimeSpan.FromSeconds(uptime) : null,
             ToFraction(statistic.CpuUtilizationPct),
@@ -135,7 +135,7 @@ internal static class UniFiDeviceMapper
     private static bool IsGatewayCandidate(AdoptedDeviceOverview overview, AdoptedDeviceDetails detail) =>
         overview.State == AdoptedDeviceOverview_state.ONLINE && detail.Uplink?.DeviceId is null;
 
-    private static PortInfo[] MapPorts(AdoptedDeviceDetails detail, Dictionary<int, decimal?>? poePowers)
+    private static PortInfo[] MapPorts(AdoptedDeviceDetails detail, UniFiInternalDevice? internalDevice)
     {
         var ports = detail.Interfaces?.Ports;
         if (ports is null)
@@ -143,16 +143,17 @@ internal static class UniFiDeviceMapper
             return [];
         }
 
+        var internalPorts = internalDevice?.Ports;
         var result = new PortInfo[ports.Count];
         for (var index = 0; index < ports.Count; index++)
         {
-            result[index] = MapPort(ports[index], index + 1, poePowers);
+            result[index] = MapPort(ports[index], index + 1, internalPorts);
         }
 
         return result;
     }
 
-    private static PortInfo MapPort(PortOverview port, int fallbackIndex, Dictionary<int, decimal?>? poePowers)
+    private static PortInfo MapPort(PortOverview port, int fallbackIndex, UniFiInternalPort?[]? internalPorts)
     {
         var state = MapPortState(port.State);
         var index = port.Idx ?? fallbackIndex;
@@ -165,7 +166,7 @@ internal static class UniFiDeviceMapper
             port.MaxSpeedMbps,
             GetPoEStandard(port.Poe?.Standard),
             MapPoEState(port.Poe?.State),
-            poePowers?.GetValueOrDefault(index));
+            UniFiInternalMapper.FindPoEPower(internalPorts, index));
     }
 
     private static readonly Dictionary<AdoptedDeviceOverview_state, UniFiDeviceState> DeviceStates = new()

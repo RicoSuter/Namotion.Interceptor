@@ -7,9 +7,10 @@ namespace Namotion.Devices.UniFi.Client;
 /// </summary>
 internal static class UniFiInternalMapper
 {
-    /// <returns>The items by normalized MAC address, the first one for a repeated address; items without a valid
-    /// MAC address are left out. Null when <paramref name="items"/> is null.</returns>
-    internal static Dictionary<string, T>? IndexByMacAddress<T>(T[]? items, Func<T, string?> getMacAddress)
+    /// <returns>The items by normalized MAC address, the first one for a repeated address; null items and items without
+    /// a valid MAC address are left out. Null when <paramref name="items"/> is null.</returns>
+    internal static Dictionary<string, T>? IndexByMacAddress<T>(T?[]? items, Func<T, string?> getMacAddress)
+        where T : class
     {
         if (items is null)
         {
@@ -19,7 +20,7 @@ internal static class UniFiInternalMapper
         var indexed = new Dictionary<string, T>(items.Length, StringComparer.Ordinal);
         foreach (var item in items)
         {
-            if (MacAddresses.Normalize(getMacAddress(item)) is { } macAddress)
+            if (item is not null && MacAddresses.Normalize(getMacAddress(item)) is { } macAddress)
             {
                 indexed.TryAdd(macAddress, item);
             }
@@ -36,23 +37,18 @@ internal static class UniFiInternalMapper
     internal static string? GetAvailableFirmwareVersion(UniFiInternalDevice? device) =>
         device?.IsUpgradable == true && !string.IsNullOrEmpty(device.UpgradeFirmwareVersion) ? device.UpgradeFirmwareVersion : null;
 
-    /// <returns>The PoE power in watts by port index, the first one for a repeated index; null when the device is not listed.</returns>
-    internal static Dictionary<int, decimal?>? GetPoEPowers(UniFiInternalDevice? device)
+    /// <returns>The PoE power in watts of the port with the index, the first one for a repeated index; null when the
+    /// device or the port is not listed.</returns>
+    internal static decimal? FindPoEPower(UniFiInternalPort?[]? ports, int index)
     {
-        if (device is null)
+        foreach (var port in ports ?? [])
         {
-            return null;
-        }
-
-        var powers = new Dictionary<int, decimal?>(device.Ports?.Length ?? 0);
-        foreach (var port in device.Ports ?? [])
-        {
-            if (port.Index is { } index)
+            if (port?.Index == index)
             {
-                powers.TryAdd(index, port.PoEPower);
+                return port.PoEPower;
             }
         }
 
-        return powers;
+        return null;
     }
 }
