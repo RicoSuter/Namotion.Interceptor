@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -93,6 +94,10 @@ public partial class SunSpecDevice :
 
     // Written and read by the run loop; tests read it through TimeoutRetryDelay.
     private long _timeoutRetryDelayTicks;
+
+    // The source's last error when its first discovery started, boxed because that error may be null; null until then.
+    // Reset by the run loop before a source starts, set by that source's first discovery, read by the status loop.
+    private StrongBox<Exception?>? _errorAtFirstDiscovery;
 
     private int _discoveryCount;
 
@@ -255,6 +260,7 @@ public partial class SunSpecDevice :
     /// </summary>
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
+        RecordErrorAtFirstDiscovery(context);
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
@@ -457,9 +463,9 @@ public partial class SunSpecDevice :
                 StatusMessage = "Connecting...";
             }
 
-            var discoveryCountAtStart = DiscoveryCount;
+            Volatile.Write(ref _errorAtFirstDiscovery, null);
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
-            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, discoveryCountAtStart, stoppingToken).ConfigureAwait(false);
+            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -506,7 +512,7 @@ public partial class SunSpecDevice :
     /// restart or the configuration changes.
     /// </summary>
     private async Task<SourceRestart> MonitorSourceAsync(
-        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, int discoveryCountAtStart, CancellationToken stoppingToken)
+        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, CancellationToken stoppingToken)
     {
         // A planned rediscovery keeps the previous connection's state until this one is up or fails, so the device does
         // not appear to restart.
@@ -522,7 +528,7 @@ public partial class SunSpecDevice :
             }
 
             ResetTimeoutRetryDelayOncePolled(diagnostics);
-            if (HasTimedOut(diagnostics, discoveryCountAtStart))
+            if (HasTimedOut(diagnostics))
             {
                 return SourceRestart.TimedOut;
             }
@@ -742,10 +748,23 @@ public partial class SunSpecDevice :
         }
     }
 
+    private void RecordErrorAtFirstDiscovery(ModbusDiscoveryContext context)
+    {
+        if (Volatile.Read(ref _errorAtFirstDiscovery) is null)
+        {
+            var lastError = (context.Source as ModbusSubjectClientSource)?.Diagnostics.LastError;
+            Volatile.Write(ref _errorAtFirstDiscovery, new StrongBox<Exception?>(lastError));
+        }
+    }
+
     // Before the first discovery of the source, a connect timeout keeps the normal retry. Afterwards any timeout, also one
-    // of the source's own reconnects, means the device stopped answering requests.
-    private bool HasTimedOut(ModbusClientDiagnostics diagnostics, int discoveryCountAtStart)
-        => diagnostics.LastError is { } lastError && IsRequestTimeout(lastError) && DiscoveryCount > discoveryCountAtStart;
+    // of the source's own reconnects, means the device stopped answering requests. The source keeps its last error until
+    // it stops, so an error that was already there when the first discovery started is no new timeout.
+    private bool HasTimedOut(ModbusClientDiagnostics diagnostics)
+        => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
+           diagnostics.LastError is { } lastError &&
+           !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
+           IsRequestTimeout(lastError);
 
     private static bool IsRequestTimeout(Exception exception)
     {

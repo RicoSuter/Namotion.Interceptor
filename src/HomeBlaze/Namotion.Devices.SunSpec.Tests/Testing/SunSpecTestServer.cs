@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Reactive.Disposables;
 using FluentModbus;
 
 namespace Namotion.Devices.SunSpec.Tests.Testing;
@@ -217,6 +218,51 @@ internal sealed class SunSpecTestServer : IDisposable
         lock (_stateLock)
         {
             GetOrAdd(_droppedRanges, unitId).Add((start, end));
+        }
+    }
+
+    /// <summary>
+    /// Occupies the port of the stopped server with a listener that never accepts and whose queue is full, so a connect
+    /// is neither accepted nor refused and times out, like a device that does not answer at all. Dispose the result
+    /// before <see cref="Start"/>.
+    /// </summary>
+    /// <remarks>
+    /// Linux and macOS drop connection requests to a full queue; Windows refuses them, so there the client sees a
+    /// refused connection instead of a timeout.
+    /// </remarks>
+    public async Task<IDisposable> StallConnectsAsync()
+    {
+        var endpoint = new IPEndPoint(IPAddress.Loopback, Port);
+        var sockets = new List<Socket>();
+        var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        sockets.Add(listener);
+        try
+        {
+            listener.Bind(endpoint);
+            listener.Listen(1);
+
+            // The kernel completes a few connections without an accept; the first one that does not complete shows the queue is full.
+            for (var attempt = 0; attempt < 100; attempt++)
+            {
+                var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                sockets.Add(client);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+                try
+                {
+                    await client.ConnectAsync(endpoint, timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    return Disposable.Create(() => sockets.ForEach(socket => socket.Dispose()));
+                }
+            }
+
+            throw new InvalidOperationException("The connection queue of the stalling listener did not fill up.");
+        }
+        catch
+        {
+            sockets.ForEach(socket => socket.Dispose());
+            throw;
         }
     }
 

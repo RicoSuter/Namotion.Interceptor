@@ -274,6 +274,29 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenTheFirstConnectTimesOutAndTheNextSucceeds_ThenTheDiscoveryIsNotCountedAsATimeout()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        var stall = await server.StallConnectsAsync();
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage?.StartsWith("Connecting to ", StringComparison.Ordinal) == true,
+            WaitTimeout,
+            message: "The first connect should time out.");
+
+        // Act
+        stall.Dispose();
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Assert: the source connects again after its retry time (10 s by default).
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Running && GetInverter(host.Device)?.W == 1500m, TimeSpan.FromSeconds(60), message: "The device should connect and read.");
+        Assert.Equal(1, host.Device.DiscoveryCount);
+        Assert.Equal(TimeSpan.Zero, host.Device.TimeoutRetryDelay);
+    }
+
+    [Fact]
     public async Task WhenNoUnitHasAMarker_ThenStatusSaysSo()
     {
         // Arrange
