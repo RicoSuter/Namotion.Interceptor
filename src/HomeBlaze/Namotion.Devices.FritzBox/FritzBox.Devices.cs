@@ -10,7 +10,7 @@ public partial class FritzBox
     private bool _isDeviceLinkFailureLogged;
 
     /// <summary>
-    /// Matches the clients to the subjects of their devices; the router and its access points are never matched.
+    /// Matches the clients to the subjects of their devices.
     /// </summary>
     internal static readonly NetworkDeviceMatcher<FritzBoxClient> DeviceMatcher = new(
         static client => client.HostName,
