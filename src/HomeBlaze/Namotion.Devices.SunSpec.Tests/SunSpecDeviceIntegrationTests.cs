@@ -44,12 +44,23 @@ public class SunSpecDeviceIntegrationTests
         return (chain, inverterAddress + 2, chain.NextAddress);
     }
 
-    private static Task<HostedSunSpecDevice> StartWithShortTimeoutsAsync(int port)
+    private static Task<HostedSunSpecDevice> StartWithShortTimeoutsAsync(int port, Action<SunSpecDevice>? configure = null)
         => HostedSunSpecDevice.StartAsync(port, device =>
         {
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
             device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
+            configure?.Invoke(device);
         });
+
+    private static Task<HostedSunSpecDevice> StartWithShortValueExpiryAsync(int port, Action<SunSpecDevice>? configure = null)
+        => StartWithShortTimeoutsAsync(port, device =>
+        {
+            device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
+            configure?.Invoke(device);
+        });
+
+    private static SunSpecAcMeter? GetMeter(SunSpecDevice device)
+        => device.Units.GetValueOrDefault(1)?.Devices.ElementAtOrDefault(1)?.Models.OfType<SunSpecAcMeter>().FirstOrDefault();
 
     [Fact]
     public async Task WhenSolarEdgeLayoutIsServed_ThenInverterAndMetersAreDiscoveredAndRead()
@@ -411,6 +422,193 @@ public class SunSpecDeviceIntegrationTests
                   message.Contains("next attempt in", StringComparison.Ordinal),
             WaitTimeout,
             message: "The refused reconnect should name the next attempt.");
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceIsUnreachableLongerThanTheExpiry_ThenValuesAreCleared()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && GetMeter(host.Device)?.W == -800m && !host.Device.AreValuesCleared,
+            WaitTimeout,
+            message: "The inverter and meter should be read.");
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
+        var inverter = GetInverter(host.Device)!;
+        Assert.Null(inverter.MeasuredPower);
+        Assert.Null(inverter.W_SF);
+        Assert.Null(inverter.Hz);
+        Assert.Null(GetMeter(host.Device)!.W);
+    }
+
+    [Fact]
+    public async Task WhenValuesAreCleared_ThenStringPointsAndModelIdsAreKept()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var device = host.Device.Units[1].Devices[0];
+
+        // Act
+        server.Stop();
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.AreValuesCleared && GetInverter(host.Device)?.W is null, WaitTimeout, message: "The values should be cleared.");
+
+        // Assert
+        Assert.Equal("SolarEdge", device.Common!.Mn);
+        Assert.Equal("SE-NX20K", device.Common.Md);
+        Assert.Equal("SolarEdge SE-NX20K", device.Title);
+        Assert.Equal((ushort)103, GetInverter(host.Device)!.ModelIdRegister);
+        Assert.Equal((ushort)1, device.Common.ModelIdRegister);
+    }
+
+    [Fact]
+    public async Task WhenValuesAreCleared_ThenRepeatingGroupValuesAreClearedToo()
+    {
+        // Arrange
+        var modules = new[]
+        {
+            new Dictionary<string, object?> { ["DCA"] = 1234 },
+            new Dictionary<string, object?> { ["DCA"] = 567 }
+        };
+        var chain = new SunSpecTestChain()
+            .AddModel(1, length: 65)
+            .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })
+            .AddModel(160, new Dictionary<string, object?> { ["DCA_SF"] = -2, ["N"] = 2, ["module"] = modules });
+        using var server = new SunSpecTestServer();
+        server.Start((1, chain));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        SunSpecMppt? GetMppt() => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecMppt>().FirstOrDefault();
+        await AsyncTestHelpers.WaitUntilAsync(() => GetMppt()?.Module.LastOrDefault()?.DCA == 5.67m, WaitTimeout, message: "The modules should be read.");
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.AreValuesCleared && GetInverter(host.Device)?.W is null, WaitTimeout, message: "The values should be cleared.");
+        var mppt = GetMppt()!;
+        Assert.Null(mppt.DCA_SF);
+        Assert.All(mppt.Module, module => Assert.Null(module.DCA));
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceAnswersAgainAfterClearing_ThenAllValuesAreBack()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        server.Stop();
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.AreValuesCleared && GetInverter(host.Device)?.W is null, WaitTimeout, message: "The values should be cleared.");
+
+        // Act: the same chain keeps the model subjects and every raw register value.
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && GetMeter(host.Device)?.W == -800m && !host.Device.AreValuesCleared,
+            WaitTimeout,
+            message: "The values should be back.");
+        var inverter = GetInverter(host.Device)!;
+        Assert.Equal((short)0, inverter.W_SF);
+        Assert.Equal(50m, inverter.Hz);
+        Assert.Equal(45.2m, inverter.Temperature);
+    }
+
+    [Fact]
+    public async Task WhenAPlannedRediscoveryReconnects_ThenValuesAreNotCleared()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.UnitIds = [1, 2];
+            device.MinimumRediscoveryInterval = TimeSpan.FromMilliseconds(200);
+            device.MinimumValueExpiry = TimeSpan.FromSeconds(5);
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var inverter = GetInverter(host.Device)!;
+        var discoveryCount = host.Device.DiscoveryCount;
+        var observedPowers = new ConcurrentQueue<decimal?>();
+        using var subscription = host.Context.GetPropertyChangeObservable()
+            .Where(change => ReferenceEquals(change.Property.Subject, inverter) && change.Property.Name == nameof(SunSpecInverter.W))
+            .Subscribe(change => observedPowers.Enqueue(change.GetNewValue<decimal?>()));
+
+        // Act
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.DiscoveryCount >= discoveryCount + 2, WaitTimeout, message: "Two planned rediscoveries should run.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && inverter.W == 1500m, WaitTimeout, message: "The inverter should be read after the rediscoveries.");
+
+        // Assert
+        Assert.DoesNotContain(null, observedPowers);
+        Assert.False(host.Device.AreValuesCleared);
+    }
+
+    [Fact]
+    public async Task WhenConfigurationBecomesInvalid_ThenValuesAreCleared()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act
+        host.Device.UnitIds = [0];
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
+        Assert.Equal(ServiceStatus.Error, host.Device.Status);
+        Assert.Equal("Unit IDs must be between 1 and 247", host.Device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenNoHostAddressIsConfigured_ThenValuesAreCleared()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act
+        host.Device.HostAddress = null;
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
+        Assert.Equal("No host address configured", host.Device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenASourceCannotConnectAfterAConfigurationChange_ThenValuesAreCleared()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act: the change starts a source that retries its refused connect on its own, before any discovery.
+        server.Stop();
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
     }
 
     [Fact]

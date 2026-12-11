@@ -574,6 +574,36 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenValuesAreCleared_ThenBlockValuesAreClearedAndItsStringsKept()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        server.WriteRegisters(BlockAddress, [0x5345, 0x4247]);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
+            device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device) is { } block && GetValue(block, "StateOfEnergy") is 0.555m, WaitTimeout, message: "The block should be read.");
+        var block = GetBlock(host.Device)!;
+        var manufacturer = GetValue(block, "Manufacturer");
+        Assert.False(string.IsNullOrEmpty(manufacturer as string));
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.AreValuesCleared && GetValue(block, "StateOfEnergy") is null, WaitTimeout, message: "The block values should be cleared.");
+        Assert.Null(GetValue(block, "Power"));
+        Assert.Null(GetValue(block, "RatedEnergy"));
+        Assert.Equal(manufacturer, GetValue(block, "Manufacturer"));
+    }
+
+    [Fact]
     public async Task WhenManufacturerIsSolarEdge_ThenBatteryBlocksAreSuggestedWithoutReadingThem()
     {
         // Arrange

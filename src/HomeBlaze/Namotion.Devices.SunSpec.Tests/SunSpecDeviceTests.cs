@@ -225,6 +225,21 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
+    [InlineData(10, 60)]
+    [InlineData(30, 90)]
+    public void WhenValueExpiryIsComputed_ThenItIsThreePollingIntervalsAndAtLeastTheMinimum(int pollingSeconds, int expectedSeconds)
+    {
+        // Arrange
+        var minimum = TimeSpan.FromSeconds(60);
+
+        // Act
+        var expiry = SunSpecDevice.GetValueExpiry(TimeSpan.FromSeconds(pollingSeconds), minimum);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), expiry);
+    }
+
+    [Theory]
     [InlineData(240, true, true, 60)]
     [InlineData(240, false, true, 60)]
     [InlineData(240, false, false, 240)]
