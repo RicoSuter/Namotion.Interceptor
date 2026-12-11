@@ -147,6 +147,8 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
 
     /// <summary>
     /// The devices that use this device as their uplink, the same subjects as in <see cref="UniFiConsole.Devices"/>.
+    /// A device whose uplinks lead back to itself, such as one that reports itself as its uplink, is not listed under
+    /// any device of that loop, so the collection never forms a cycle.
     /// </summary>
     [State(Position = 423)]
     public partial Dictionary<string, UniFiDevice> Devices { get; internal set; }

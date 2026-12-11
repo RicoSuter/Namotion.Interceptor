@@ -255,10 +255,16 @@ public partial class UniFiConsole
             }
         }
 
+        // A device is not added below its own uplink chain, so Devices never forms a cycle, whatever the uplinks report.
         var devicesByUplink = new Dictionary<string, List<UniFiDevice>>(StringComparer.Ordinal);
         foreach (var device in Devices.Values)
         {
-            GroupIfKnown(devicesByUplink, device.UplinkApiId, devicesByApiId, device);
+            if (device.UplinkApiId is { } uplinkId &&
+                devicesByApiId.TryGetValue(uplinkId, out var uplink) &&
+                !IsOnUplinkChain(device, uplink, devicesByApiId))
+            {
+                AddTo(devicesByUplink, uplinkId, device);
+            }
         }
 
         foreach (var device in Devices.Values)
@@ -305,6 +311,29 @@ public partial class UniFiConsole
     /// <summary>
     /// Adds the value to the group of the key when the key is not null and an owner still holds a subject for it.
     /// </summary>
+    /// <returns>Whether <paramref name="device"/> is <paramref name="start"/> or a device on its uplink chain.</returns>
+    private static bool IsOnUplinkChain(UniFiDevice device, UniFiDevice start, Dictionary<string, UniFiDevice> devicesByApiId)
+    {
+        var current = start;
+        // A chain that loops without reaching the device visits no more than every device once before it repeats.
+        for (var step = 0; step <= devicesByApiId.Count; step++)
+        {
+            if (ReferenceEquals(current, device))
+            {
+                return true;
+            }
+
+            if (current.UplinkApiId is not { } uplinkId || !devicesByApiId.TryGetValue(uplinkId, out var next))
+            {
+                return false;
+            }
+
+            current = next;
+        }
+
+        return false;
+    }
+
     private static void GroupIfKnown<TOwned, TValue>(Dictionary<string, List<TValue>> groups, string? key, Dictionary<string, TOwned> owners, TValue value)
     {
         if (key is not null && owners.ContainsKey(key))

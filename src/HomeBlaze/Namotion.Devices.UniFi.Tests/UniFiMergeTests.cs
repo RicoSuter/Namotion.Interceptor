@@ -2,6 +2,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace Namotion.Devices.UniFi.Tests;
@@ -15,6 +18,7 @@ public class UniFiMergeTests
     private const string AccessPointMac = "AA:00:00:00:00:02";
     private const string OtherAccessPointMac = "AA:00:00:00:00:03";
     private const string ClientMac = "BB:00:00:00:00:01";
+    private const string LeafMac = "CC:00:00:00:00:FF";
 
     private static readonly DateTimeOffset PollTime = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -584,5 +588,88 @@ public class UniFiMergeTests
         // Act & Assert
         var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
         Assert.Equal($"The snapshot lists the key '1' more than once in the ports of device {AccessPointMac}.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void WhenDeviceUplinksFormACycle_ThenNoDeviceIsListedBelowItself(int cycleLength)
+    {
+        // Arrange
+        var console = CreateConsole();
+        var snapshot = Snapshots.Create(CreateUplinkCycle(cycleLength));
+
+        // Act
+        console.ApplySnapshot(snapshot);
+
+        // Assert
+        Assert.All(console.Devices.Values, device => Assert.False(IsBelowItself(device)));
+        Assert.Equal([LeafMac], console.Devices[CycleMac(0)].Devices.Keys);
+        for (var index = 0; index < cycleLength; index++)
+        {
+            Assert.Equal(CycleMac((index + 1) % cycleLength), console.Devices[CycleMac(index)].UplinkDeviceMacAddress);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void WhenDevicesInAnUplinkCycleAreNoLongerListed_ThenTheyAreDetached(int cycleLength)
+    {
+        // Arrange
+        var console = CreateConsole();
+        ((IInterceptorSubject)console).Context.AddFallbackContext(InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry());
+        console.ApplySnapshot(Snapshots.Create(CreateUplinkCycle(cycleLength)));
+        var devices = console.Devices.Values.ToArray();
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create());
+
+        // Assert
+        Assert.Empty(console.Devices);
+        Assert.All(devices, device => Assert.Null(device.TryGetRegisteredSubject()));
+    }
+
+    private static string CycleMac(int index) => $"CC:00:00:00:00:{index:X2}";
+
+    /// <returns>Devices whose uplinks form a cycle of the given length, and a device whose uplink is the first of them.</returns>
+    private static List<DeviceInfo> CreateUplinkCycle(int cycleLength)
+    {
+        var devices = new List<DeviceInfo>();
+        for (var index = 0; index < cycleLength; index++)
+        {
+            devices.Add(Snapshots.Device($"cycle-{index}", CycleMac(index), uplinkDeviceId: $"cycle-{(index + 1) % cycleLength}"));
+        }
+
+        devices.Add(Snapshots.Device("leaf", LeafMac, uplinkDeviceId: "cycle-0"));
+        return devices;
+    }
+
+    private static bool IsBelowItself(UniFiDevice device)
+    {
+        var pending = new Stack<UniFiDevice>(device.Devices.Values);
+        var visited = new HashSet<UniFiDevice>(ReferenceEqualityComparer.Instance);
+        while (pending.TryPop(out var current))
+        {
+            if (ReferenceEquals(current, device))
+            {
+                return true;
+            }
+
+            if (visited.Add(current))
+            {
+                foreach (var child in current.Devices.Values)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return false;
     }
 }

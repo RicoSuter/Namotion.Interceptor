@@ -122,7 +122,7 @@ UniFiConsole
 └── WifiNetworks[id]             Wi-Fi networks (SSIDs)
 ```
 
-Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
+Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. A device whose uplinks lead back to itself, for example while a mesh access point changes its parent during a poll, is not listed in the `Devices` of any device of that loop, so the tree never contains a device below itself; its `UplinkDeviceName` and `UplinkDeviceMacAddress` still show what the console reports. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
 
 Only clients with a MAC address are modeled. VPN and Teleport clients without one are only counted in `RemoteClientCount`.
 
