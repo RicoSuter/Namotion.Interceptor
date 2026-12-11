@@ -75,7 +75,7 @@ The broadcast reaches only the network the HomeBlaze host is in. A console in an
 | `Name` | string | `UniFi` | Title |
 | `HostAddress` | string | | IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6 zone id is not supported. |
 | `ApiKey` | string | | The read-only API key, stored as a secret |
-| `Site` | string | | Internal reference (such as `default`) or name of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, so renaming the site does not break it. |
+| `Site` | string | | Internal reference (such as `default`), name or id of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does, and that before one whose id does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, so renaming the site does not break it; for a site without one it stores the name, else the id. |
 | `PublicKeyPin` | string | | Base64 SHA-256 of the trusted certificate's public key. Empty trusts the key the console presents next and stores it. |
 | `PollingInterval` | TimeSpan | 15 seconds | How often the console is polled |
 | `RetryInterval` | TimeSpan | 30 seconds | Wait after a failed connection |
@@ -124,7 +124,7 @@ UniFiConsole
 
 Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. A device whose uplinks lead back to itself, for example while a mesh access point changes its parent during a poll, is not listed in the `Devices` of any device of that loop, so the tree never contains a device below itself; its `UplinkDeviceName` and `UplinkDeviceMacAddress` still show what the console reports. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
 
-Only clients with a MAC address are modeled. VPN and Teleport clients without one are only counted in `RemoteClientCount`.
+Only clients with a valid MAC address are modeled. A client without one, such as a VPN or Teleport client, or with a MAC address that does not parse, is only counted in `RemoteClientCount`.
 
 ## Interfaces
 
@@ -147,7 +147,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 | `MacAddress` | MAC address of the gateway device. Shown only when exactly one device is the gateway. |
 | `DeviceCount`, `ConnectedDeviceCount` | All devices and the online ones |
 | `ClientCount`, `PresentClientCount` | All clients seen and the ones the console lists now |
-| `RemoteClientCount` | Clients the console lists without a MAC address, such as VPN and Teleport clients |
+| `RemoteClientCount` | Clients the console lists without a valid MAC address, such as VPN and Teleport clients |
 | `PresentedPublicKeyPin` | The key the console presents while it is not the trusted one |
 | `PresentedCertificateFingerprint` | SHA-256 fingerprint of that certificate, the form browsers show, to compare before accepting it in the edit dialog |
 
@@ -221,7 +221,7 @@ Only clients with a MAC address are modeled. VPN and Teleport clients without on
 
 ## How It Works
 
-The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages; a list whose page reports another offset than the one requested, or that does not end within 1000 pages, fails the poll. It then reads the details and statistics of every device, the details of every network and the two lists of the internal API. Finally it applies one snapshot to the existing subjects in place. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll, and so does a rejected API key on any request of the official API, or a rejected certificate on any request. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases, and the client refuses such a request before it is sent. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a valid MAC address fails the poll with an error that ends with `The device '<id>' has no valid MAC address.`
+The console is polled every `PollingInterval`, read only. A poll reads the clients, devices, networks, Wi-Fi networks and firewall zones, each across all its pages; a list whose page reports another offset than the one requested, or that does not end within 1000 pages, fails the poll. It then reads the details and statistics of every device, the details of every network and the two lists of the internal API. Finally it applies one snapshot to the existing subjects in place. A response body larger than 32 MB fails its request. A failed detail or statistics request of a single item leaves that item's values empty; a failed list fails the poll, and so does a rejected API key on any request of the official API, or a rejected certificate on any request. The Wi-Fi details are never requested, because they contain the Wi-Fi passphrases, and the client refuses such a request before it is sent. A poll that lists a key twice in one collection is rejected with an error that names the collection and the key, and changes nothing. A device without a valid MAC address fails the poll with an error that ends with `The device '<id>' has no valid MAC address.`
 
 The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
 
@@ -280,7 +280,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 | Certificate error right after changing `HostAddress` | After changing the address to another console, accept its certificate (the pinned key belongs to the previous console). |
 | "The console lists no sites." | The Network application has no site the key can see. |
 | "The console has several sites. Set Site to one of: ..." | Set `Site` to one of the listed names. |
-| "Site '...' not found. Sites: ..." | `Site` matches neither the name nor the internal reference of a site; the sites are listed. |
+| "Site '...' not found. Sites: ..." | `Site` matches neither the internal reference, the name nor the id of a site; the sites are listed. |
 | "Site '...' matches several sites. Set Site to one of: ..." | Several sites share that name; use the internal reference instead. |
 | "The snapshot lists the key '...' more than once in the ..." | The console listed one device, client, network or Wi-Fi network twice; the poll is rejected and shown as stale data. |
 | "The console returned data HomeBlaze cannot read for devices: The device '...' has no valid MAC address." | The console lists a device without a valid MAC address; the poll fails until the console lists none. |
@@ -294,7 +294,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 - The official API lists only connected clients; the clients seen earlier are kept by HomeBlaze, see [Known Clients](#known-clients).
 - No switch port per client.
 - The API reports no WAN status. The gateway's `IpAddress` is its WAN address.
-- Clients without a MAC address, such as VPN and Teleport clients, are only counted in `RemoteClientCount`.
+- Clients without a valid MAC address, such as VPN and Teleport clients, are only counted in `RemoteClientCount`.
 - Presence is delayed by up to `PollingInterval`: the API has no push.
 - No firewall policies or ACL rules yet.
 - One subject reads one site.

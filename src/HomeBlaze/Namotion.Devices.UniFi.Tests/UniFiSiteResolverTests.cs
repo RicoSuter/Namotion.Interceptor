@@ -47,15 +47,17 @@ public class UniFiSiteResolverTests
     }
 
     [Fact]
-    public void WhenSitesAreOffered_ThenTheInternalReferenceIsTheValueAndSitesThatCannotBeConfiguredAreLeftOut()
+    public void WhenSitesAreOffered_ThenTheInternalReferenceIsTheValueAndSitesWithoutAnIdAreLeftOut()
     {
         // Arrange
+        var unreferencedSiteId = Guid.Parse("00000000-0000-0000-0000-000000000003");
+        var anonymousSiteId = Guid.Parse("00000000-0000-0000-0000-000000000004");
         SiteOverview[] sites =
         [
             new() { Id = FirstSiteId, InternalReference = "default", Name = "Home" },
             new() { Id = SecondSiteId, InternalReference = "second" },
-            new() { Id = Guid.NewGuid(), Name = "Unreferenced" },
-            new() { Id = Guid.NewGuid() },
+            new() { Id = unreferencedSiteId, Name = "Unreferenced" },
+            new() { Id = anonymousSiteId },
             new() { InternalReference = "noid", Name = "No id" }
         ];
 
@@ -64,7 +66,49 @@ public class UniFiSiteResolverTests
 
         // Assert
         Assert.Equal(
-            [new UniFiSiteOption("Home", "default"), new UniFiSiteOption("second", "second"), new UniFiSiteOption("Unreferenced", "Unreferenced")],
+            [
+                new UniFiSiteOption("Home", "default"),
+                new UniFiSiteOption("second", "second"),
+                new UniFiSiteOption("Unreferenced", "Unreferenced"),
+                new UniFiSiteOption("00000000-0000-0000-0000-000000000004", "00000000-0000-0000-0000-000000000004")
+            ],
             options);
+    }
+
+    [Fact]
+    public void WhenEveryOfferedValueIsConfigured_ThenItResolvesTheSiteItWasOfferedFor()
+    {
+        // Arrange
+        SiteOverview[] sites =
+        [
+            new() { Id = FirstSiteId, Name = "Site 01" },
+            new() { Id = SecondSiteId }
+        ];
+        var options = sites.Select(UniFiSiteResolver.CreateOption).OfType<UniFiSiteOption>().ToArray();
+
+        // Act
+        var resolved = options.Select(option => UniFiSiteResolver.TryResolve(sites, option.Value, out var site, out _) ? site.Id : (Guid?)null).ToArray();
+
+        // Assert
+        Assert.Equal(sites.Length, options.Length);
+        Assert.Equal([FirstSiteId, SecondSiteId], resolved);
+    }
+
+    [Fact]
+    public void WhenTheConfiguredSiteIsAnIdAndAnotherSiteHasItAsName_ThenTheNameWins()
+    {
+        // Arrange
+        SiteOverview[] sites =
+        [
+            new() { Id = FirstSiteId },
+            new() { Id = SecondSiteId, Name = FirstSiteId.ToString() }
+        ];
+
+        // Act
+        var isResolved = UniFiSiteResolver.TryResolve(sites, FirstSiteId.ToString().ToUpperInvariant(), out var site, out _);
+
+        // Assert
+        Assert.True(isResolved);
+        Assert.Equal(SecondSiteId, site.Id);
     }
 }

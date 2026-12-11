@@ -10,7 +10,7 @@ internal static class UniFiSiteResolver
 {
     /// <summary>
     /// Finds the site that <paramref name="configuredSite"/> names by its internal reference, else by its name, both
-    /// ignoring case, or the only site when it is empty. Sites without an id are ignored.
+    /// ignoring case, else by its id, or the only site when it is empty. Sites without an id are ignored.
     /// </summary>
     /// <param name="sites">The sites the console lists.</param>
     /// <param name="configuredSite">The configured <see cref="UniFiConsole.Site"/>.</param>
@@ -42,14 +42,23 @@ internal static class UniFiSiteResolver
         return false;
     }
 
-    /// <returns>The sites whose internal reference is <paramref name="configured"/>, else those with that name.</returns>
+    /// <returns>The sites whose internal reference is <paramref name="configured"/>, else those with that name, else the one with that id.</returns>
     private static List<SiteOverview> FindMatches(List<SiteOverview> candidates, string configured)
     {
         var byInternalReference = candidates.FindAll(candidate =>
             string.Equals(candidate.InternalReference, configured, StringComparison.OrdinalIgnoreCase));
-        return byInternalReference.Count > 0
-            ? byInternalReference
-            : candidates.FindAll(candidate => string.Equals(candidate.Name, configured, StringComparison.OrdinalIgnoreCase));
+        if (byInternalReference.Count > 0)
+        {
+            return byInternalReference;
+        }
+
+        var byName = candidates.FindAll(candidate => string.Equals(candidate.Name, configured, StringComparison.OrdinalIgnoreCase));
+        if (byName.Count > 0 || !Guid.TryParse(configured, out var id))
+        {
+            return byName;
+        }
+
+        return candidates.FindAll(candidate => candidate.Id == id);
     }
 
     /// <returns>The name of the site, else its internal reference, else its id.</returns>
@@ -63,11 +72,11 @@ internal static class UniFiSiteResolver
         return string.IsNullOrEmpty(site.InternalReference) ? site.Id?.ToString() ?? string.Empty : site.InternalReference;
     }
 
-    /// <returns>The site as a setup dialog offers it, null for a site without an id or without both an internal
-    /// reference and a name, which <see cref="TryResolve"/> cannot find by a configured value.</returns>
+    /// <returns>The site as a setup dialog offers it, with the value <see cref="TryResolve"/> finds it by; null for a
+    /// site without an id, which <see cref="TryResolve"/> ignores.</returns>
     internal static UniFiSiteOption? CreateOption(SiteOverview site)
     {
-        if (site.Id is null)
+        if (site.Id is not { } id)
         {
             return null;
         }
@@ -77,7 +86,8 @@ internal static class UniFiSiteResolver
             return new UniFiSiteOption(string.IsNullOrEmpty(site.Name) ? site.InternalReference : site.Name, site.InternalReference);
         }
 
-        return string.IsNullOrEmpty(site.Name) ? null : new UniFiSiteOption(site.Name, site.Name);
+        var value = string.IsNullOrEmpty(site.Name) ? id.ToString() : site.Name;
+        return new UniFiSiteOption(value, value);
     }
 
     private static string CreateError(List<SiteOverview> candidates, string? configured, int matchCount)

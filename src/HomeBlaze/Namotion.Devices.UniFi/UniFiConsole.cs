@@ -89,9 +89,9 @@ public partial class UniFiConsole : BackgroundService,
     public partial string? ApiKey { get; set; }
 
     /// <summary>
-    /// The internal reference (such as <c>default</c>) or the name of the site to read, ignoring case; a site whose
-    /// internal reference matches is chosen before one whose name does. Empty reads the only site; a console with
-    /// several sites needs it.
+    /// The internal reference (such as <c>default</c>), the name or the id of the site to read, ignoring case; a site
+    /// whose internal reference matches is chosen before one whose name does, and that before one whose id does. Empty
+    /// reads the only site; a console with several sites needs it.
     /// </summary>
     [Configuration]
     public partial string? Site { get; set; }
@@ -132,7 +132,7 @@ public partial class UniFiConsole : BackgroundService,
     public partial string? MacAddress { get; internal set; }
 
     /// <summary>
-    /// The number of clients the console lists without a MAC address, such as VPN and Teleport clients.
+    /// The number of clients the console lists without a valid MAC address, such as VPN and Teleport clients.
     /// </summary>
     [State(Position = 132)]
     public partial int RemoteClientCount { get; internal set; }
