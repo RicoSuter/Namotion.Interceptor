@@ -70,6 +70,7 @@ namespace HomeBlaze.Abstractions.Attributes
     public class QueryAttribute : HomeBlaze.Abstractions.Attributes.SubjectMethodAttribute
     {
         public QueryAttribute() { }
+        public bool IsUnfiltered { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class SingleInstanceAttribute : System.Attribute
@@ -1014,6 +1015,7 @@ namespace HomeBlaze.Abstractions.Metadata
         public string? Description { get; init; }
         public string? Icon { get; init; }
         public bool IsBrowsable { get; init; }
+        public bool IsUnfiltered { get; init; }
         public HomeBlaze.Abstractions.Metadata.MethodKind Kind { get; init; }
         public HomeBlaze.Abstractions.Metadata.MethodParameter[] Parameters { get; init; }
         public int Position { get; init; }

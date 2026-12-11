@@ -1,3 +1,7 @@
+@inherits PermissionsComponentBase
+@using System.Runtime.ExceptionServices
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Services.Diagnostics
 @using Microsoft.Extensions.Logging
@@ -5,61 +9,68 @@
 
 @* Fills the tab panel, so only the body of the table scrolls and its header stays in view. *@
 <div class="d-flex flex-column gap-2 flex-grow-1" style="min-height: 0;">
-    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
-        <MudSelect T="LogLevel?" Value="_minimumLevel" ValueChanged="OnMinimumLevelChanged" Label="Minimum level"
-                   Placeholder="Any level" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                   Style="min-width: 160px;" data-testid="recent-logs-level">
-            @foreach (var level in Levels)
-            {
-                <MudSelectItem T="LogLevel?" Value="level">@level</MudSelectItem>
-            }
-        </MudSelect>
-        <MudTextField T="string" Value="_category" ValueChanged="OnCategoryChanged" Label="Category" Placeholder="Start of the category"
-                      Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      data-testid="recent-logs-category" />
-        <MudTextField T="string" Value="_contains" ValueChanged="OnContainsChanged" Label="Text" Placeholder="Message or exception"
-                      Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      data-testid="recent-logs-text" />
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex-shrink: 0; font-variant-numeric: tabular-nums;"
-                 title="@($"Log entries from {_keptLevel} up, kept in memory, newest first. When it is full, the oldest entry makes room.")"
-                 data-testid="recent-logs-counts">
-            @_entryCount.ToString("N0") of @_capacity.ToString("N0") entries
-        </MudText>
-    </MudStack>
-
-    @if (_entries.Count == 0)
+    @if (_logs is null)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-logs-empty">No log entries.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-logs-denied">@AccessDeniedTexts.Invoke</MudText>
     }
     else
     {
-        <MudSimpleTable Dense="true" Hover="true" FixedHeader="true" Class="recent-entries-table">
-            <thead>
-                <tr>
-                    <th>Time</th>
-                    <th>Level</th>
-                    <th>Category</th>
-                    <th>Message</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var entry in _entries)
+        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+            <MudSelect T="LogLevel?" Value="_minimumLevel" ValueChanged="OnMinimumLevelChanged" Label="Minimum level"
+                       Placeholder="Any level" Clearable="true" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Style="min-width: 160px;" data-testid="recent-logs-level">
+                @foreach (var level in Levels)
                 {
-                    <tr data-testid="recent-log-row">
-                        <td style="white-space: nowrap;">@HostSystemPage.FormatTime(TimeZone, entry.Timestamp)</td>
-                        <td><MudText Typo="Typo.body2" Color="@GetLevelColor(entry.Level)">@entry.Level</MudText></td>
-                        <td style="overflow-wrap: anywhere;">@entry.Category</td>
-                        <td style="overflow-wrap: anywhere;">
-                            @entry.Message
-                            @if (entry.ExceptionType is not null)
-                            {
-                                <div class="mud-text-secondary">@entry.ExceptionType: @entry.ExceptionMessage</div>
-                            }
-                        </td>
-                    </tr>
+                    <MudSelectItem T="LogLevel?" Value="level">@level</MudSelectItem>
                 }
-            </tbody>
-        </MudSimpleTable>
+            </MudSelect>
+            <MudTextField T="string" Value="_category" ValueChanged="OnCategoryChanged" Label="Category" Placeholder="Start of the category"
+                          Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          data-testid="recent-logs-category" />
+            <MudTextField T="string" Value="_contains" ValueChanged="OnContainsChanged" Label="Text" Placeholder="Message or exception"
+                          Immediate="true" DebounceInterval="300" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          data-testid="recent-logs-text" />
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex-shrink: 0; font-variant-numeric: tabular-nums;"
+                     title="@($"Log entries from {_keptLevel} up, kept in memory, newest first. When it is full, the oldest entry makes room.")"
+                     data-testid="recent-logs-counts">
+                @_entryCount.ToString("N0") of @_capacity.ToString("N0") entries
+            </MudText>
+        </MudStack>
+
+        @if (_entries.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-logs-empty">No log entries.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Hover="true" FixedHeader="true" Class="recent-entries-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Level</th>
+                        <th>Category</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in _entries)
+                    {
+                        <tr data-testid="recent-log-row">
+                            <td style="white-space: nowrap;">@HostSystemPage.FormatTime(TimeZone, entry.Timestamp)</td>
+                            <td><MudText Typo="Typo.body2" Color="@GetLevelColor(entry.Level)">@entry.Level</MudText></td>
+                            <td style="overflow-wrap: anywhere;">@entry.Category</td>
+                            <td style="overflow-wrap: anywhere;">
+                                @entry.Message
+                                @if (entry.ExceptionType is not null)
+                                {
+                                    <div class="mud-text-secondary">@entry.ExceptionType: @entry.ExceptionMessage</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
     }
 </div>
 
@@ -70,37 +81,48 @@
         [LogLevel.Trace, LogLevel.Debug, LogLevel.Information, LogLevel.Warning, LogLevel.Error, LogLevel.Critical];
 
     private HostSystem? _queriedHostSystem;
+
+    // The logs of the last query, null while the viewer may not run it.
+    private HostLogs? _logs;
+    private int _queryCount;
+    private bool _isDisposed;
     private IReadOnlyList<RecentLogEntry> _entries = [];
     private long _shownVersion;
     private LogLevel? _minimumLevel;
     private string? _category;
     private string? _contains;
 
-    // The counts as shown. Lowering the capacity drops entries without a new version, so Refresh compares them on their own.
+    // The counts as shown. Lowering the capacity drops entries without a new version, so RefreshEntriesAsync compares them on their own.
     private int _entryCount;
     private int _capacity;
     private LogLevel _keptLevel;
 
     [Parameter, EditorRequired] public HostSystem HostSystem { get; set; } = null!;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         if (!ReferenceEquals(_queriedHostSystem, HostSystem))
         {
             _queriedHostSystem = HostSystem;
-            Query();
+            await QueryAsync();
         }
     }
 
     /// <summary>
     /// Queries the entries again and renders when an entry was kept since the last query. Renders changed counts as well.
+    /// Does nothing while the viewer may not run the query; a change of permissions queries again.
     /// </summary>
-    public void Refresh()
+    public async Task RefreshEntriesAsync()
     {
-        var hasCountsChanged = UpdateCounts();
-        if (HostSystem.Logs.ChangeVersion != _shownVersion)
+        if (_logs is null)
         {
-            Query();
+            return;
+        }
+
+        var hasCountsChanged = UpdateCounts(_logs);
+        if (_logs.ChangeVersion != _shownVersion)
+        {
+            await QueryAsync();
             StateHasChanged();
         }
         else if (hasCountsChanged)
@@ -109,23 +131,59 @@
         }
     }
 
-    private void Query()
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(async () =>
     {
+        if (!_isDisposed)
+        {
+            await QueryAsync();
+            StateHasChanged();
+        }
+    });
+
+    // Runs the query through the permissions of the viewer, who must be shown the logs and may run it.
+    private async Task QueryAsync()
+    {
+        var queryNumber = ++_queryCount;
+        var member = Permissions.TryRead(HostSystem, static host => host.Logs, out var logs)
+            ? logs.TryGetMethodMember(nameof(HostLogs.GetRecentLogs))
+            : null;
+        if (logs is null || member is null || !Permissions.CanInvoke(member))
+        {
+            _logs = null;
+            _entries = [];
+            return;
+        }
+
         // Read before the query, so an entry kept during it leads to another query.
-        var logs = HostSystem.Logs;
-        _shownVersion = logs.ChangeVersion;
-        UpdateCounts();
-        _entries = logs.GetRecentLogs(
-            minimumLevel: _minimumLevel,
-            contains: string.IsNullOrWhiteSpace(_contains) ? null : _contains,
-            category: string.IsNullOrWhiteSpace(_category) ? null : _category,
-            maxCount: MaximumCount);
+        var shownVersion = logs.ChangeVersion;
+        object?[] parameters =
+        [
+            _minimumLevel,
+            null,
+            string.IsNullOrWhiteSpace(_contains) ? null : _contains,
+            string.IsNullOrWhiteSpace(_category) ? null : _category,
+            MaximumCount
+        ];
+        var result = await Permissions.TryInvokeAsync(member, parameters, null, CancellationToken.None);
+        if (queryNumber != _queryCount)
+        {
+            return;
+        }
+
+        if (result.Outcome == PermittedOperationOutcome.Failed)
+        {
+            ExceptionDispatchInfo.Throw(result.Exception!);
+        }
+
+        _logs = result.Outcome == PermittedOperationOutcome.Completed ? logs : null;
+        _shownVersion = shownVersion;
+        _entries = result.Result as IReadOnlyList<RecentLogEntry> ?? [];
+        UpdateCounts(logs);
     }
 
     // Returns whether a count changed since it was last shown.
-    private bool UpdateCounts()
+    private bool UpdateCounts(HostLogs logs)
     {
-        var logs = HostSystem.Logs;
         var entryCount = logs.CurrentEntryCount;
         var capacity = logs.Capacity;
         var keptLevel = logs.MinimumLevel ?? LogLevel.Warning;
@@ -140,22 +198,28 @@
         return true;
     }
 
-    private void OnMinimumLevelChanged(LogLevel? minimumLevel)
+    private Task OnMinimumLevelChanged(LogLevel? minimumLevel)
     {
         _minimumLevel = minimumLevel;
-        Query();
+        return QueryAsync();
     }
 
-    private void OnCategoryChanged(string? category)
+    private Task OnCategoryChanged(string? category)
     {
         _category = category;
-        Query();
+        return QueryAsync();
     }
 
-    private void OnContainsChanged(string? contains)
+    private Task OnContainsChanged(string? contains)
     {
         _contains = contains;
-        Query();
+        return QueryAsync();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        _isDisposed = true;
+        base.Dispose(disposing);
     }
 
     private static Color GetLevelColor(LogLevel level) => level switch

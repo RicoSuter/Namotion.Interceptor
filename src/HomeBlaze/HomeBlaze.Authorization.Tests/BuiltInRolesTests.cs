@@ -106,6 +106,49 @@ public class BuiltInRolesTests
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
     }
 
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, false)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenABuiltInRoleIsAskedToExecuteAnUnfilteredQuery_ThenOnlyEverythingAllowsIt(string roleName, bool expected)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(roleName, subject.Subject);
+
+        // Act
+        var canExecute = policy.IsAllowed(subject.TryGetProperty("GetEntries")!, AuthorizationActions.Execute);
+        var canRead = policy.CanRead(subject.TryGetProperty("GetEntries")!);
+
+        // Assert
+        Assert.Equal(expected, canExecute);
+        Assert.True(canRead);
+    }
+
+    [Fact]
+    public void WhenACustomRoleAllowsExecutingAnUnfilteredQueryByItsPath_ThenItExecutesItButReaderAloneDoesNot()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var logReader = new AuthorizationRole
+        {
+            Name = "log-reader",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["**/GetEntries"], Actions = [AuthorizationActions.Execute] }]
+        };
+        var compiler = new RoleCompiler([.. BuiltInRoles.All, logReader], RulePathProvider.Instance, subject.Subject);
+        var query = subject.TryGetProperty("GetEntries")!;
+
+        // Act
+        var logReaderCanExecute = compiler.Compile([logReader.Name], PrincipalKind.NonHuman).Policy.IsAllowed(query, AuthorizationActions.Execute);
+        var readerCanExecute = compiler.Compile([BuiltInRoles.ReaderName], PrincipalKind.NonHuman).Policy.IsAllowed(query, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(logReaderCanExecute);
+        Assert.False(readerCanExecute);
+    }
+
     [Fact]
     public void WhenTheRoleIsOperator_ThenItExecutesOperationsAndWritesEveryMemberButConfiguration()
     {

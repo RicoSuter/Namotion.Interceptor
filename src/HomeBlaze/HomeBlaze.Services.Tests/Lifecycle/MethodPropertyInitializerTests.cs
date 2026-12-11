@@ -729,6 +729,37 @@ public class MethodPropertyInitializerTests
         Assert.True(setUp.RequiresUserInterface);
     }
 
+    [Theory]
+    [InlineData("GetEntries", true)]
+    [InlineData("GetOwnEntries", true)]
+    [InlineData("GetCount", false)]
+    public void WhenAQueryIsUnfilteredOrImplementsAnUnfilteredInterfaceQuery_ThenTheMetadataIsUnfiltered(string propertyName, bool expected)
+    {
+        // Arrange
+        var subject = new UnfilteredQueryTestSubject(CreateContext());
+
+        // Act
+        var method = GetMethod(subject, propertyName);
+
+        // Assert
+        Assert.Equal(MethodKind.Query, method.Kind);
+        Assert.Equal(expected, method.IsUnfiltered);
+    }
+
+    [Fact]
+    public void WhenAQueryOverridesAnUnfilteredBaseQuery_ThenItIsStillUnfiltered()
+    {
+        // Arrange
+        var subject = new UnfilteredQueryOverrideSubject(CreateContext());
+
+        // Act
+        var method = GetMethod(subject, "GetEntries");
+
+        // Assert
+        Assert.Equal("Entries now", method.Title);
+        Assert.True(method.IsUnfiltered);
+    }
+
     [Fact]
     public void WhenASubjectHasNoMethods_ThenNoMethodPropertiesAreRegistered()
     {
@@ -1468,6 +1499,39 @@ public partial class OwnUserInterfaceOperationOverrideSubject : UserInterfaceOpe
 {
     [Operation(Title = "Set up now")]
     public override Task SetUpAsync() => Task.CompletedTask;
+}
+
+public interface IUnfilteredQueryTestInterface
+{
+    [Query(IsUnfiltered = true)]
+    int GetEntries();
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryTestSubject : IUnfilteredQueryTestInterface
+{
+    [Query(Title = "Entries")]
+    public int GetEntries() => 1;
+
+    [Query(IsUnfiltered = true)]
+    public int GetOwnEntries() => 1;
+
+    [Query]
+    public int GetCount() => 1;
+}
+
+[InterceptorSubject]
+public abstract partial class UnfilteredQueryBaseSubject
+{
+    [Query(IsUnfiltered = true)]
+    public virtual int GetEntries() => 1;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryOverrideSubject : UnfilteredQueryBaseSubject
+{
+    [Query(Title = "Entries now")]
+    public override int GetEntries() => 2;
 }
 
 [InterceptorSubject]

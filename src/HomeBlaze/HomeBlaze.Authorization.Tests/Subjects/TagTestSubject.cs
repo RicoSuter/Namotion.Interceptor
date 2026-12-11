@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization.Tests.Subjects;
 /// A subject with one member per HomeBlaze marker that the tag provider maps to tags.
 /// </summary>
 [InterceptorSubject]
-public partial class TagTestSubject
+public partial class TagTestSubject : IUnfilteredTagTestQueries
 {
     [State]
     public partial double Temperature { get; set; }
@@ -36,6 +36,9 @@ public partial class TagTestSubject
     [Query]
     public int GetCount() => 1;
 
+    [Query(IsUnfiltered = true)]
+    public int GetEntries() => 1;
+
     [Operation]
     public Task StartAsync() => Task.CompletedTask;
 
@@ -50,4 +53,7 @@ public partial class TagTestSubject
 
     [Operation(RequiresUserInterface = true)]
     public Task PairAsync() => Task.CompletedTask;
+
+    [Operation(RequiresConfirmation = true)]
+    public Task ExportAsync() => Task.CompletedTask;
 }

@@ -127,6 +127,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
             RequiresConfirmation = traits.RequiresConfirmation,
             RequiresAdministration = traits.RequiresAdministration,
             RequiresUserInterface = traits.RequiresUserInterface,
+            IsUnfiltered = traits.IsUnfiltered,
             Purpose = GetPurpose(operationAttribute, traits.Parameters),
             IsBrowsable = traits.IsBrowsable,
             Parameters = traits.Parameters,
@@ -177,7 +178,8 @@ public class MethodPropertyInitializer : ILifecycleHandler
     /// The traits of a discovered method of one subject type.
     /// </summary>
     private readonly record struct MethodTraits(
-        string? Category, bool RequiresConfirmation, bool RequiresAdministration, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
+        string? Category, bool RequiresConfirmation, bool RequiresAdministration, bool RequiresUserInterface, bool IsUnfiltered,
+        MethodParameter[] Parameters, bool IsBrowsable);
 
     /// <summary>The interface maps of a subject type and the traits of its methods, computed once per method.</summary>
     private sealed class SubjectTypeMethods
@@ -211,9 +213,10 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
             return new MethodTraits(
                 FindCategory(method, isInterfaceMethod, classMethod, implementedMethods),
-                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresConfirmation),
-                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresAdministration),
-                Requires(method, classMethod, implementedMethods, static attribute => attribute.RequiresUserInterface),
+                Requires(method, classMethod, implementedMethods, static candidate => candidate.GetCustomAttribute<OperationAttribute>() is { RequiresConfirmation: true }),
+                Requires(method, classMethod, implementedMethods, static candidate => candidate.GetCustomAttribute<OperationAttribute>() is { RequiresAdministration: true }),
+                Requires(method, classMethod, implementedMethods, static candidate => candidate.GetCustomAttribute<OperationAttribute>() is { RequiresUserInterface: true }),
+                Requires(method, classMethod, implementedMethods, static candidate => candidate.GetCustomAttribute<QueryAttribute>() is { IsUnfiltered: true }),
                 CreateParameters(method),
                 isBrowsable);
         }
@@ -277,15 +280,10 @@ public class MethodPropertyInitializer : ILifecycleHandler
         }
 
         private static bool Requires(
-            MethodInfo method, MethodInfo? classMethod, List<MethodInfo> implementedMethods, Func<OperationAttribute, bool> requirement)
-        {
-            bool RequiredBy(MethodInfo candidate) =>
-                candidate.GetCustomAttribute<OperationAttribute>() is { } attribute && requirement(attribute);
-
-            return RequiredBy(method) ||
-                (classMethod is not null && AnyOverriddenMethodRequires(classMethod, RequiredBy)) ||
-                implementedMethods.Exists(RequiredBy);
-        }
+            MethodInfo method, MethodInfo? classMethod, List<MethodInfo> implementedMethods, Predicate<MethodInfo> requiredBy) =>
+            requiredBy(method) ||
+            (classMethod is not null && AnyOverriddenMethodRequires(classMethod, requiredBy)) ||
+            implementedMethods.Exists(requiredBy);
 
         // Every level, not only the base definition: an intermediate override may add the requirement, and an own
         // attribute on a further override hides the inherited one.
