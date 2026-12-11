@@ -6,6 +6,8 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Connection;
 using Namotion.Devices.UniFi.KnownClients;
 using Namotion.Interceptor.Attributes;
 
@@ -56,11 +58,12 @@ public partial class UniFiConsole : BackgroundService,
     public const int MaximumIntervalSeconds = 3600;
 
     private readonly ILogger<UniFiConsole> _logger;
-    private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+    private readonly UniFiConnectionLoop _connectionLoop;
 
     public UniFiConsole(ILogger<UniFiConsole> logger)
     {
         _logger = logger;
+        _connectionLoop = new UniFiConnectionLoop(this, logger);
 
         Name = DefaultName;
         HostAddress = null;
@@ -272,9 +275,14 @@ public partial class UniFiConsole : BackgroundService,
         }
     }
 
-    private TimeSpan EffectivePollingInterval => GetEffectiveInterval(PollingInterval, DefaultPollingIntervalSeconds);
+    /// <summary>
+    /// Creates the connection for the options instead of <see cref="UniFiConnection.Create"/>. Set before the subject starts.
+    /// </summary>
+    internal Func<UniFiConnectionOptions, UniFiConnection>? ConnectionFactory { get; set; }
 
-    private TimeSpan EffectiveRetryInterval => GetEffectiveInterval(RetryInterval, DefaultRetryIntervalSeconds);
+    internal TimeSpan EffectivePollingInterval => GetEffectiveInterval(PollingInterval, DefaultPollingIntervalSeconds);
+
+    internal TimeSpan EffectiveRetryInterval => GetEffectiveInterval(RetryInterval, DefaultRetryIntervalSeconds);
 
     /// <summary>
     /// Returns the configured interval clamped to <see cref="MinimumIntervalSeconds"/> through
@@ -300,45 +308,26 @@ public partial class UniFiConsole : BackgroundService,
     /// <inheritdoc />
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _configurationChanged.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // A change is already pending.
-        }
-
+        _connectionLoop.NotifyConfigurationChanged();
         return Task.CompletedTask;
     }
 
-    /// <returns>True when the configuration changed within <paramref name="timeout"/>, measured on <see cref="TimeProvider"/>.</returns>
-    private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken stoppingToken)
-    {
-        if (timeout == Timeout.InfiniteTimeSpan)
-        {
-            try
-            {
-                await _configurationChanged.WaitAsync(stoppingToken);
-                return true;
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return false;
-            }
-        }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => _connectionLoop.RunAsync(stoppingToken);
 
-        // A canceled wait never takes the semaphore, so a change released after the timeout stays pending for the next wait.
-        using var timeoutSource = new CancellationTokenSource(timeout, TimeProvider);
-        using var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeoutSource.Token);
-        try
-        {
-            await _configurationChanged.WaitAsync(linkedSource.Token);
-            return true;
-        }
-        catch (OperationCanceledException) when (linkedSource.IsCancellationRequested)
-        {
-            return false;
-        }
+    /// <summary>
+    /// Clears what was read from the console. Called by the constructor and by the polling loop only.
+    /// </summary>
+    internal void ClearConsoleState()
+    {
+        Devices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
+        Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
+        Networks = new Dictionary<string, UniFiNetwork>(StringComparer.Ordinal);
+        WifiNetworks = new Dictionary<string, UniFiWifiNetwork>(StringComparer.Ordinal);
+        ApplicationVersion = null;
+        MacAddress = null;
+        RemoteClientCount = 0;
+        PresentedPublicKeyPin = null;
+        PresentedCertificateFingerprint = null;
+        LastUpdated = null;
     }
 }

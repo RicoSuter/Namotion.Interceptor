@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking.Tests.Testing;
+using Namotion.Devices.UniFi.Merge;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
@@ -32,7 +33,7 @@ public sealed class UniFiDeviceMatcherTests : IDisposable
         var device = new TestNetworkDevice(hostAddress: "laptop.example.lan");
 
         // Act
-        var matches = UniFiConsole.DeviceMatcher.Match([device], [client]);
+        var matches = UniFiClientDeviceLinker.DeviceMatcher.Match([device], [client]);
 
         // Assert
         Assert.Same(device, matches[client]);
@@ -48,7 +49,7 @@ public sealed class UniFiDeviceMatcherTests : IDisposable
         _console.IsConnected = true;
 
         // Act
-        var matches = UniFiConsole.DeviceMatcher.Match([device, _console], [client]);
+        var matches = UniFiClientDeviceLinker.DeviceMatcher.Match([device, _console], [client]);
 
         // Assert
         Assert.Empty(matches);

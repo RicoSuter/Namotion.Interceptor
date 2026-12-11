@@ -1,41 +1,62 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.KnownClients;
+using Namotion.Devices.UniFi.Merge;
 using Namotion.Devices.UniFi.Setup;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Tracking.Parent;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Connection;
 
-public partial class UniFiConsole
+/// <summary>
+/// The background loop of a <see cref="UniFiConsole"/>: connects with its configuration, polls its site and applies
+/// every poll to it until the configuration changes, the service stops or the connection fails, then connects again.
+/// </summary>
+internal sealed class UniFiConnectionLoop
 {
     private const int MaximumConsecutivePollFailures = 3;
-    private const string UnsavedCertificateWarning = "The trusted certificate could not be saved and is trusted anew after a restart.";
 
     private static readonly TimeSpan InitialApiKeyRetryDelay = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan MaximumApiKeyRetryDelay = TimeSpan.FromHours(2);
 
+    private readonly UniFiConsole _console;
+    private readonly ILogger _logger;
+    private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+    private readonly UniFiCertificateTrust _certificateTrust;
+    private readonly UniFiClientDeviceLinker _deviceLinker;
+
     // Read and written by the polling loop only.
     private string? _stateHostAddress;
     private string? _stateSiteId;
-    private string? _unsavedPublicKeyPin;
     private bool _isKnownClientsLoaded;
     private bool _isMissingKnownClientPathLogged;
     private bool _isSnapshotApplied;
     private TimeSpan _apiKeyRetryDelay = InitialApiKeyRetryDelay;
 
+    public UniFiConnectionLoop(UniFiConsole console, ILogger logger)
+    {
+        _console = console;
+        _logger = logger;
+        _certificateTrust = new UniFiCertificateTrust(console, logger);
+        _deviceLinker = new UniFiClientDeviceLinker(console, logger);
+    }
+
     /// <summary>
-    /// Creates the connection for the options instead of <see cref="UniFiConnection.Create"/>. Set before the subject starts.
+    /// Ends the current wait of the loop, or the next one, so the loop reads the configuration again.
     /// </summary>
-    internal Func<UniFiConnectionOptions, UniFiConnection>? ConnectionFactory { get; set; }
+    public void NotifyConfigurationChanged()
+    {
+        try
+        {
+            _configurationChanged.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // A change is already pending.
+        }
+    }
 
-    private string? CertificateWarning =>
-        _unsavedPublicKeyPin is not null && PublicKeyPin == _unsavedPublicKeyPin ? UnsavedCertificateWarning : null;
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public async Task RunAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -43,9 +64,9 @@ public partial class UniFiConsole
             LoadKnownClients();
             if (hostAddress is null)
             {
-                IsConnected = false;
-                Status = ServiceStatus.Stopped;
-                StatusMessage = UniFiStatusMessages.NoHostAddress;
+                _console.IsConnected = false;
+                _console.Status = ServiceStatus.Stopped;
+                _console.StatusMessage = UniFiStatusMessages.NoHostAddress;
                 await WaitForConfigurationChangeAsync(Timeout.InfiniteTimeSpan, stoppingToken);
                 continue;
             }
@@ -58,7 +79,7 @@ public partial class UniFiConsole
                 continue;
             }
 
-            var apiKey = ApiKey;
+            var apiKey = _console.ApiKey;
             if (string.IsNullOrWhiteSpace(apiKey))
             {
                 SetError(UniFiStatusMessages.NoApiKey);
@@ -73,16 +94,18 @@ public partial class UniFiConsole
             }
         }
 
-        IsConnected = false;
-        Status = ServiceStatus.Stopped;
-        StatusMessage = null;
+        _console.IsConnected = false;
+        _console.Status = ServiceStatus.Stopped;
+        _console.StatusMessage = null;
 
         // The loop has ended, so no snapshot is applied concurrently.
         if (_isSnapshotApplied)
         {
-            SaveKnownClients();
+            _console.SaveKnownClients();
         }
     }
+
+    internal static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// Creates the known client store when none is set and the subject has a data directory and a canonical path, and
@@ -107,7 +130,7 @@ public partial class UniFiConsole
             var file = store.Load(out var isCorrupt);
             if (isCorrupt)
             {
-                _logger.LogWarning("UniFi console {HostAddress}: the known client file is unreadable or corrupt; the clients seen before are not restored.", HostAddress);
+                _logger.LogWarning("UniFi console {HostAddress}: the known client file is unreadable or corrupt; the clients seen before are not restored.", _console.HostAddress);
             }
 
             if (file.Clients.Count > 0)
@@ -118,7 +141,7 @@ public partial class UniFiConsole
         catch (Exception exception)
         {
             _isKnownClientsLoaded = true;
-            _logger.LogError(exception, "UniFi console {HostAddress}: loading the known clients failed.", HostAddress);
+            _logger.LogError(exception, "UniFi console {HostAddress}: loading the known clients failed.", _console.HostAddress);
         }
     }
 
@@ -126,19 +149,19 @@ public partial class UniFiConsole
     /// no canonical path.</returns>
     private IUniFiKnownClientStore? TryGetKnownClientStore()
     {
-        if (KnownClientStore is { } store)
+        if (_console.KnownClientStore is { } store)
         {
             return store;
         }
 
-        KnownClientStore = UniFiKnownClientStore.TryCreate(this, out var hasDataDirectory);
-        if (KnownClientStore is null && hasDataDirectory && !_isMissingKnownClientPathLogged)
+        _console.KnownClientStore = UniFiKnownClientStore.TryCreate(_console, out var hasDataDirectory);
+        if (_console.KnownClientStore is null && hasDataDirectory && !_isMissingKnownClientPathLogged)
         {
             _isMissingKnownClientPathLogged = true;
-            _logger.LogInformation("UniFi console {HostAddress}: the subject has no path yet, so the known clients are kept once it has one.", HostAddress);
+            _logger.LogInformation("UniFi console {HostAddress}: the subject has no path yet, so the known clients are kept once it has one.", _console.HostAddress);
         }
 
-        return KnownClientStore;
+        return _console.KnownClientStore;
     }
 
     /// <summary>
@@ -153,7 +176,7 @@ public partial class UniFiConsole
         // replaces the file.
         if (string.Equals(_stateSiteId, fileSiteId, StringComparison.Ordinal))
         {
-            RestoreKnownClients(file);
+            _console.RestoreKnownClients(file);
         }
     }
 
@@ -161,11 +184,11 @@ public partial class UniFiConsole
     /// console when the address changed.</returns>
     private string? UpdateHostAddress()
     {
-        var hostAddress = NullIfBlank(HostAddress);
+        var hostAddress = NullIfBlank(_console.HostAddress);
         var stateHostAddress = hostAddress ?? string.Empty;
         if (_stateHostAddress is not null && stateHostAddress != _stateHostAddress)
         {
-            ClearConsoleState();
+            _console.ClearConsoleState();
         }
 
         _stateHostAddress = stateHostAddress;
@@ -182,12 +205,12 @@ public partial class UniFiConsole
         UniFiConnection? connection = null;
         try
         {
-            Status = ServiceStatus.Starting;
-            StatusMessage = "Connecting...";
-            var options = new UniFiConnectionOptions(hostAddress, apiKey, NullIfBlank(PublicKeyPin));
+            _console.Status = ServiceStatus.Starting;
+            _console.StatusMessage = "Connecting...";
+            var options = new UniFiConnectionOptions(hostAddress, apiKey, NullIfBlank(_console.PublicKeyPin));
             try
             {
-                connection = ConnectionFactory?.Invoke(options) ?? UniFiConnection.Create(options, _logger);
+                connection = _console.ConnectionFactory?.Invoke(options) ?? UniFiConnection.Create(options, _logger);
             }
             catch (ArgumentException exception)
             {
@@ -198,19 +221,19 @@ public partial class UniFiConsole
 
             await connection.GetApplicationVersionAsync(stoppingToken);
             _apiKeyRetryDelay = InitialApiKeyRetryDelay;
-            await TrustCertificateAsync(connection, stoppingToken);
+            await _certificateTrust.TrustAsync(connection, stoppingToken);
 
             var sites = await connection.GetSitesAsync(stoppingToken);
-            if (!UniFiSiteResolver.TryResolve(sites, Site, out var site, out var siteError))
+            if (!UniFiSiteResolver.TryResolve(sites, _console.Site, out var site, out var siteError))
             {
                 _logger.LogWarning("UniFi console {HostAddress}: {Message}", hostAddress, siteError);
                 SetError(siteError);
-                return EffectiveRetryInterval;
+                return _console.EffectiveRetryInterval;
             }
 
             ApplySite(site.Id.ToString());
-            Status = ServiceStatus.Running;
-            StatusMessage = CertificateWarning;
+            _console.Status = ServiceStatus.Running;
+            _console.StatusMessage = _certificateTrust.Warning;
             await RunPollingLoopAsync(connection, site, stoppingToken);
             return null;
         }
@@ -231,11 +254,11 @@ public partial class UniFiConsole
         {
             _logger.LogWarning(exception, "UniFi console {HostAddress} connection failed.", hostAddress);
             SetError(UniFiStatusMessages.Describe(exception));
-            return EffectiveRetryInterval;
+            return _console.EffectiveRetryInterval;
         }
         finally
         {
-            IsConnected = false;
+            _console.IsConnected = false;
             connection?.Dispose();
         }
     }
@@ -248,26 +271,12 @@ public partial class UniFiConsole
     {
         var isOtherSite = _stateSiteId is not null && !string.Equals(_stateSiteId, siteId, StringComparison.Ordinal);
         _stateSiteId = siteId;
-        SiteId = siteId;
+        _console.SiteId = siteId;
         if (isOtherSite)
         {
-            ClearConsoleState();
-            SaveKnownClients();
+            _console.ClearConsoleState();
+            _console.SaveKnownClients();
         }
-    }
-
-    private void ClearConsoleState()
-    {
-        Devices = new Dictionary<string, UniFiDevice>(StringComparer.Ordinal);
-        Clients = new Dictionary<string, UniFiClient>(StringComparer.Ordinal);
-        Networks = new Dictionary<string, UniFiNetwork>(StringComparer.Ordinal);
-        WifiNetworks = new Dictionary<string, UniFiWifiNetwork>(StringComparer.Ordinal);
-        ApplicationVersion = null;
-        MacAddress = null;
-        RemoteClientCount = 0;
-        PresentedPublicKeyPin = null;
-        PresentedCertificateFingerprint = null;
-        LastUpdated = null;
     }
 
     /// <returns>How long to wait before the next attempt.</returns>
@@ -285,8 +294,8 @@ public partial class UniFiConsole
     private void OnCertificateRejected(string hostAddress, UniFiCertificateException exception)
     {
         _logger.LogWarning("UniFi console {HostAddress} presented the untrusted certificate key {PublicKeyPin}.", hostAddress, exception.PresentedPublicKeyPin);
-        PresentedPublicKeyPin = exception.PresentedPublicKeyPin;
-        PresentedCertificateFingerprint = exception.Fingerprint;
+        _console.PresentedPublicKeyPin = exception.PresentedPublicKeyPin;
+        _console.PresentedCertificateFingerprint = exception.Fingerprint;
         SetError(exception.Message);
     }
 
@@ -299,12 +308,12 @@ public partial class UniFiConsole
             {
                 var snapshot = await UniFiPoller.PollAsync(connection, site, stoppingToken);
                 LoadKnownClients();
-                ApplySnapshot(snapshot);
+                _console.ApplySnapshot(snapshot);
                 _isSnapshotApplied = true;
                 failures = 0;
-                IsConnected = true;
-                StatusMessage = CertificateWarning;
-                TryApplyDevicePaths();
+                _console.IsConnected = true;
+                _console.StatusMessage = _certificateTrust.Warning;
+                _deviceLinker.TryApplyDevicePaths();
             }
             catch (Exception exception) when (IsTolerated(exception, stoppingToken))
             {
@@ -314,7 +323,7 @@ public partial class UniFiConsole
                     throw;
                 }
 
-                StatusMessage = $"Data may be stale ({failures} of {MaximumConsecutivePollFailures}): {UniFiStatusMessages.Describe(exception)}";
+                _console.StatusMessage = $"Data may be stale ({failures} of {MaximumConsecutivePollFailures}): {UniFiStatusMessages.Describe(exception)}";
                 _logger.LogWarning(
                     exception,
                     "UniFi console poll failed ({FailureCount} in a row, connection reset after {MaximumFailureCount}).",
@@ -322,7 +331,7 @@ public partial class UniFiConsole
                     MaximumConsecutivePollFailures);
             }
 
-            if (await WaitForConfigurationChangeAsync(EffectivePollingInterval, stoppingToken))
+            if (await WaitForConfigurationChangeAsync(_console.EffectivePollingInterval, stoppingToken))
             {
                 return;
             }
@@ -336,74 +345,40 @@ public partial class UniFiConsole
         exception is not (UniFiAuthenticationException or UniFiCertificateException or UniFiPermissionException) &&
         !(exception is OperationCanceledException && stoppingToken.IsCancellationRequested);
 
-    private async Task TrustCertificateAsync(UniFiConnection connection, CancellationToken cancellationToken)
+    /// <returns>True when the configuration changed within <paramref name="timeout"/>, measured on <see cref="UniFiConsole.TimeProvider"/>.</returns>
+    private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken stoppingToken)
     {
-        PresentedPublicKeyPin = null;
-        PresentedCertificateFingerprint = null;
-        if (NullIfBlank(PublicKeyPin) is not null)
+        if (timeout == Timeout.InfiniteTimeSpan)
         {
-            await RetryUnsavedCertificateAsync(cancellationToken);
-            return;
+            try
+            {
+                await _configurationChanged.WaitAsync(stoppingToken);
+                return true;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return false;
+            }
         }
 
-        if (connection.TrustedPublicKeyPin is not { } trustedPin)
-        {
-            return;
-        }
-
-        PublicKeyPin = trustedPin;
-        _logger.LogInformation("Trusting the certificate key {PublicKeyPin} of UniFi console {HostAddress} on first use.", trustedPin, HostAddress);
-
-        var isWritten = await TryWriteConfigurationAsync(cancellationToken);
-        _unsavedPublicKeyPin = isWritten ? null : trustedPin;
-        if (!isWritten)
-        {
-            _logger.LogWarning("The trusted certificate key of UniFi console {HostAddress} could not be saved.", HostAddress);
-        }
-    }
-
-    /// <summary>
-    /// Saves a key trusted earlier that could not be saved then, so the warning ends once a writer stores it.
-    /// </summary>
-    private async Task RetryUnsavedCertificateAsync(CancellationToken cancellationToken)
-    {
-        if (_unsavedPublicKeyPin is null)
-        {
-            return;
-        }
-
-        if (_unsavedPublicKeyPin != PublicKeyPin || await TryWriteConfigurationAsync(cancellationToken))
-        {
-            _unsavedPublicKeyPin = null;
-        }
-    }
-
-    /// <returns>Whether a configuration writer stored the configuration.</returns>
-    private async Task<bool> TryWriteConfigurationAsync(CancellationToken cancellationToken)
-    {
-        var writer = this.TryGetFirstParent<IConfigurationWriter>();
-        if (writer is null)
-        {
-            return false;
-        }
-
+        // A canceled wait never takes the semaphore, so a change released after the timeout stays pending for the next wait.
+        using var timeoutSource = new CancellationTokenSource(timeout, _console.TimeProvider);
+        using var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeoutSource.Token);
         try
         {
-            return await writer.WriteConfigurationAsync(this, cancellationToken);
+            await _configurationChanged.WaitAsync(linkedSource.Token);
+            return true;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (linkedSource.IsCancellationRequested)
         {
-            _logger.LogWarning(exception, "Writing the configuration of UniFi console {HostAddress} failed.", HostAddress);
             return false;
         }
     }
-
-    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private void SetError(string message)
     {
-        IsConnected = false;
-        Status = ServiceStatus.Error;
-        StatusMessage = message;
+        _console.IsConnected = false;
+        _console.Status = ServiceStatus.Error;
+        _console.StatusMessage = message;
     }
 }
