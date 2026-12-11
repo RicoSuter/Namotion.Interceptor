@@ -369,24 +369,19 @@ public class UniFiConsoleLoopTests
         await using var test = new TestConsole(_ => handler);
         await test.StartAsync();
         await test.WaitForTimerAsync(1);
-        TimeSpan[] expectedDelays =
-        [
-            TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2), TimeSpan.FromHours(2)
-        ];
-        var connectionCounts = new List<(int BeforeDelay, int AfterDelay)>();
 
         // Act
-        for (var index = 0; index < expectedDelays.Length; index++)
+        for (var timer = 1; timer < 6; timer++)
         {
-            test.Time.Advance(expectedDelays[index] - TimeSpan.FromSeconds(1));
-            var beforeDelay = test.ConnectionCount;
-            test.Time.Advance(TimeSpan.FromSeconds(1));
-            await test.WaitForTimerAsync(index + 2);
-            connectionCounts.Add((beforeDelay, test.ConnectionCount));
+            test.Time.Advance(test.Time.DueTimes[^1]);
+            await test.WaitForTimerAsync(timer + 1);
         }
 
         // Assert
-        Assert.Equal([(1, 2), (2, 3), (3, 4), (4, 5), (5, 6)], connectionCounts);
+        Assert.Equal(
+            [TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2), TimeSpan.FromHours(2), TimeSpan.FromHours(2)],
+            test.Time.DueTimes);
+        Assert.Equal(6, test.ConnectionCount);
         Assert.Equal(ServiceStatus.Error, test.Console.Status);
     }
 
