@@ -11,7 +11,7 @@ namespace Namotion.Devices.SunSpec.Blocks;
 /// </remarks>
 public sealed record SunSpecBlockConfiguration
 {
-    /// <summary>Gets the name, the key of the block in its unit; a letter followed by letters, digits or underscores.</summary>
+    /// <summary>Gets the name, unique across the device and the key of the block in its unit; a letter followed by letters, digits or underscores.</summary>
     [Configuration]
     public required string Name { get; init; }
 

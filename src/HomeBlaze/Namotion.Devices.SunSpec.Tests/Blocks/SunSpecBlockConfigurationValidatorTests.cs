@@ -52,6 +52,18 @@ public class SunSpecBlockConfigurationValidatorTests
     }
 
     [Fact]
+    public void WhenAnEntryIsNull_ThenValidationFailsWithItsPosition()
+    {
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600), null!], [1], Definitions, out _, out var error);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Equal("Block entry 2 is empty", error);
+    }
+
+    [Fact]
     public void WhenNamesRepeat_ThenValidationFails()
     {
         // Act

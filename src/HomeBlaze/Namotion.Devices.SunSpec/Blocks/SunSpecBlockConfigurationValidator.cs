@@ -25,8 +25,14 @@ internal static partial class SunSpecBlockConfigurationValidator
         var result = new List<SunSpecBlockConfiguration>(configured.Length);
         var names = new HashSet<string>(StringComparer.Ordinal);
         var ranges = new List<(byte UnitId, int Start, int End, string Name)>();
-        foreach (var block in configured)
+        for (var index = 0; index < configured.Length; index++)
         {
+            if (configured[index] is not { } block)
+            {
+                error = $"Block entry {index + 1} is empty";
+                return false;
+            }
+
             if (!TryValidateBlock(block, unitIds, definitions, names, ranges, out var effective, out error))
             {
                 return false;
