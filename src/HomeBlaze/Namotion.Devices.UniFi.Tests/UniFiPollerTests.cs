@@ -163,18 +163,26 @@ public class UniFiPollerTests
         Assert.Equal(["2.4GHz", "5GHz", "6GHz", "5GHz"], device.Radios.Select(radio => radio.Band));
     }
 
-    [Fact]
-    public async Task WhenADeviceHasNoMacAddress_ThenPollingThrowsAResponseException()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not a MAC address")]
+    public async Task WhenADeviceHasNoValidMacAddress_ThenPollingThrowsAResponseException(string? macAddress)
     {
         // Arrange
         var overviews = JsonNode.Parse(Fixtures.Read("devices.json"))!;
-        overviews["data"]!.AsArray()[0]!.AsObject().Remove("macAddress");
+        var overview = overviews["data"]!.AsArray()[0]!.AsObject();
+        overview.Remove("macAddress");
+        if (macAddress is not null)
+        {
+            overview["macAddress"] = macAddress;
+        }
+
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<Client.UniFiResponseException>(() => Fixtures.PollAsync(handler));
         Assert.Equal("devices", exception.Endpoint);
-        Assert.Contains("no MAC address", exception.Message);
+        Assert.Contains("no valid MAC address", exception.Message);
     }
 
     [Fact]

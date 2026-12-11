@@ -1,4 +1,4 @@
-using Namotion.Devices.Networking;
+using HomeBlaze.Abstractions.Networking;
 
 namespace Namotion.Devices.UniFi.Client;
 

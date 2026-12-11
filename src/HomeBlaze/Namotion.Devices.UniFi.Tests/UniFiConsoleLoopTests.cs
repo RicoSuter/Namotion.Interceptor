@@ -5,6 +5,7 @@ using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor;
@@ -225,7 +226,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         await using var fake = await FakeUniFiConsole.StartAsync();
-        using var other = FakeUniFiConsole.CreateCertificate();
+        using var other = TestCertificates.Create();
         var otherPin = CertificateInfo.Create(other).Pin;
         await using var test = TestConsole.ForFake(fake, otherPin);
 
@@ -249,7 +250,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         await using var fake = await FakeUniFiConsole.StartAsync();
-        using var other = FakeUniFiConsole.CreateCertificate();
+        using var other = TestCertificates.Create();
         await using var test = TestConsole.ForFake(fake, CertificateInfo.Create(other).Pin);
         await test.StartAsync();
         await AsyncTestHelpers.WaitUntilAsync(
@@ -579,7 +580,7 @@ public class UniFiConsoleLoopTests
             () => test.Console.StatusMessage?.StartsWith("Data may be stale (1 of 3)", StringComparison.Ordinal) == true,
             message: "The console should report the failed poll.");
         Assert.Equal(
-            $"Data may be stale (1 of 3): The console returned data HomeBlaze cannot read for devices: The device '{deviceId}' has no MAC address.",
+            $"Data may be stale (1 of 3): The console returned data HomeBlaze cannot read for devices: The device '{deviceId}' has no valid MAC address.",
             test.Console.StatusMessage);
     }
 

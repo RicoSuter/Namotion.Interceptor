@@ -1,5 +1,5 @@
 using System.Globalization;
-using Namotion.Devices.Networking;
+using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Model;
 
@@ -67,7 +67,7 @@ internal static class UniFiDeviceMapper
     private static decimal? ToMegabitsPerSecond(long? bitsPerSecond) => bitsPerSecond is { } value ? value / 1_000_000m : null;
 
     private static UniFiResponseException CreateMissingMacAddress(AdoptedDeviceOverview overview) =>
-        new("devices", null, null, detail: $"The device '{overview.Id}' has no MAC address.");
+        new("devices", null, null, detail: $"The device '{overview.Id}' has no valid MAC address.");
 
     /// <summary>
     /// The gateway and accessPoint features decide first. A switching device without an uplink, or a device without any
