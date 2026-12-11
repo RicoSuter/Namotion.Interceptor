@@ -16,7 +16,7 @@ internal static class UniFiSiteLists
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 
     internal static Task<IReadOnlyList<AdoptedDeviceOverview>> ReadDevicesAsync(UniFiConnection connection, WithSiteItemRequestBuilder site, CancellationToken cancellationToken) =>
@@ -27,7 +27,7 @@ internal static class UniFiSiteLists
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 
     internal static Task<IReadOnlyList<NetworkOverview>> ReadNetworksAsync(UniFiConnection connection, WithSiteItemRequestBuilder site, CancellationToken cancellationToken) =>
@@ -38,7 +38,7 @@ internal static class UniFiSiteLists
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 
     internal static Task<IReadOnlyList<WifiBroadcastOverview>> ReadWifiBroadcastsAsync(UniFiConnection connection, WithSiteItemRequestBuilder site, CancellationToken cancellationToken) =>
@@ -49,7 +49,7 @@ internal static class UniFiSiteLists
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 
     internal static Task<IReadOnlyList<FirewallZone>> ReadFirewallZonesAsync(UniFiConnection connection, WithSiteItemRequestBuilder site, CancellationToken cancellationToken) =>
@@ -60,6 +60,6 @@ internal static class UniFiSiteLists
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 }

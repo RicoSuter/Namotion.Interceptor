@@ -16,6 +16,7 @@ namespace Namotion.Devices.UniFi.Client;
 internal sealed class UniFiConnection : IDisposable
 {
     private const int PageSize = 200;
+    internal const int MaxPageCount = 1000;
     internal const string ApiKeyHeader = "X-API-Key";
     private const string OfficialApiPath = "/integration";
     private const string InternalApiPath = "/api";
@@ -94,23 +95,34 @@ internal sealed class UniFiConnection : IDisposable
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return page is null ? null : (page.Data ?? [], page.TotalCount);
+            return page is null ? null : (page.Data ?? [], page.Offset, page.TotalCount);
         }, cancellationToken);
 
     /// <summary>
-    /// Reads a list endpoint page by page until <c>totalCount</c> items were read or a page comes back empty; without a <c>totalCount</c> it continues while pages are full.
+    /// Reads a list endpoint page by page until <c>totalCount</c> items were read or a page comes back empty; without a
+    /// <c>totalCount</c> it continues while pages are full.
     /// </summary>
+    /// <exception cref="UniFiResponseException">
+    /// A page reports another offset than the one requested, or the list does not end within
+    /// <see cref="MaxPageCount"/> pages.
+    /// </exception>
     internal async Task<IReadOnlyList<T>> ReadAllPagesAsync<T>(
         string endpoint,
-        Func<int, int, CancellationToken, Task<(IReadOnlyList<T> Items, long? TotalCount)?>> readPage,
+        Func<int, int, CancellationToken, Task<(IReadOnlyList<T> Items, long? Offset, long? TotalCount)?>> readPage,
         CancellationToken cancellationToken)
     {
         var result = new List<T>();
-        while (true)
+        for (var pageCount = 0; pageCount < MaxPageCount; pageCount++)
         {
             var offset = result.Count;
             var page = await SendAsync(endpoint, token => readPage(offset, PageSize, token), cancellationToken)
                 ?? throw new UniFiResponseException(endpoint, null, null);
+
+            if (page.Offset is { } reportedOffset && reportedOffset != offset)
+            {
+                throw new UniFiResponseException(endpoint, null, null,
+                    detail: $"The console returned the page at offset {reportedOffset} when asked for offset {offset}.");
+            }
 
             if (page.Items.Count == 0)
             {
@@ -124,6 +136,8 @@ internal sealed class UniFiConnection : IDisposable
                 return result;
             }
         }
+
+        throw new UniFiResponseException(endpoint, null, null, detail: $"The list does not end within {MaxPageCount} pages.");
     }
 
     /// <summary>

@@ -85,7 +85,7 @@ public class UniFiConnectionTests
             offsets.Add(offset);
             Assert.Equal(200, limit);
             IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [200];
-            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, 201));
+            return Task.FromResult<(IReadOnlyList<int>, long?, long?)?>((page, offset, 201));
         }, CancellationToken.None);
 
         // Assert
@@ -179,12 +179,55 @@ public class UniFiConnectionTests
         {
             calls++;
             IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [];
-            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, 500));
+            return Task.FromResult<(IReadOnlyList<int>, long?, long?)?>((page, offset, 500));
         }, CancellationToken.None);
 
         // Assert
         Assert.Equal(200, items.Count);
         Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task WhenAPageReportsAnotherOffsetThanRequested_ThenPagingFails()
+    {
+        // Arrange
+        using var connection = Fixtures.CreateConnection(Fixtures.CreateHandler());
+        var calls = 0;
+
+        // Act
+        var reading = connection.ReadAllPagesAsync<int>("clients", (_, _, _) =>
+        {
+            calls++;
+            IReadOnlyList<int> page = Enumerable.Range(0, 200).ToArray();
+            return Task.FromResult<(IReadOnlyList<int>, long?, long?)?>((page, 0, null));
+        }, CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => reading);
+        Assert.Equal("clients", exception.Endpoint);
+        Assert.Contains("offset 0 when asked for offset 200", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task WhenAListDoesNotEndWithinTheMaximumPageCount_ThenPagingFails()
+    {
+        // Arrange
+        using var connection = Fixtures.CreateConnection(Fixtures.CreateHandler());
+        var calls = 0;
+
+        // Act
+        var reading = connection.ReadAllPagesAsync<int>("clients", (offset, _, _) =>
+        {
+            calls++;
+            IReadOnlyList<int> page = Enumerable.Range(offset, 200).ToArray();
+            return Task.FromResult<(IReadOnlyList<int>, long?, long?)?>((page, null, null));
+        }, CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => reading);
+        Assert.Contains($"does not end within {UniFiConnection.MaxPageCount} pages", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(UniFiConnection.MaxPageCount, calls);
     }
 
     [Fact]
@@ -197,7 +240,7 @@ public class UniFiConnectionTests
         var items = await connection.ReadAllPagesAsync<int>("clients", (offset, _, _) =>
         {
             IReadOnlyList<int> page = offset == 0 ? Enumerable.Range(0, 200).ToArray() : [200];
-            return Task.FromResult<(IReadOnlyList<int>, long?)?>((page, null));
+            return Task.FromResult<(IReadOnlyList<int>, long?, long?)?>((page, offset, null));
         }, CancellationToken.None);
 
         // Assert
@@ -234,7 +277,7 @@ public class UniFiConnectionTests
                 configuration.QueryParameters.Offset = offset;
                 configuration.QueryParameters.Limit = limit;
             }, token);
-            return (page!.Data!, page.TotalCount);
+            return (page!.Data!, page.Offset, page.TotalCount);
         }, CancellationToken.None);
 
         // Assert
