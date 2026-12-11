@@ -29,7 +29,8 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serviceProvider),
             context,
-            pathResolver);
+            pathResolver,
+            new HomeBlaze.Services.Messaging.EventBus());
         _rootManager.Root = new PathTargetSubject(context);
 
         Services.AddSingleton(_rootManager);
