@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Devices.Energy;
@@ -399,7 +400,7 @@ public class SunSpecDeviceIntegrationTests
         // Assert: the status loop checks the source every second.
         var backoff = await Record.ExceptionAsync(() =>
             AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, TimeSpan.FromSeconds(3)));
-        Assert.NotNull(backoff);
+        Assert.IsType<TimeoutException>(backoff);
         Assert.Equal(0, host.Device.DiscoveryCount);
     }
 
@@ -535,7 +536,10 @@ public class SunSpecDeviceIntegrationTests
         {
             device.UnitIds = [1, 2];
             device.MinimumRediscoveryInterval = TimeSpan.FromMilliseconds(200);
-            device.MinimumValueExpiry = TimeSpan.FromSeconds(5);
+
+            // Shorter than the reconnect delay of a planned rediscovery, so the time since the last data exceeds it when
+            // the next source starts.
+            device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
         var inverter = GetInverter(host.Device)!;
@@ -601,6 +605,10 @@ public class SunSpecDeviceIntegrationTests
         server.Start((1, CreateSolarEdgeChain()));
         await using var host = await StartWithShortValueExpiryAsync(server.Port);
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var statusMessages = new ConcurrentQueue<string?>();
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => ReferenceEquals(change.Property.Subject, host.Device) && change.Property.Name == nameof(SunSpecDevice.StatusMessage))
+            .Subscribe(change => statusMessages.Enqueue(change.GetNewValue<string?>()));
 
         // Act: the change starts a source that retries its refused connect on its own, before any discovery.
         server.Stop();
@@ -609,6 +617,7 @@ public class SunSpecDeviceIntegrationTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
             () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, WaitTimeout, message: "The values should be cleared.");
+        Assert.Contains(statusMessages, message => message?.StartsWith("The device delivered no data for 1 seconds; next attempt in ", StringComparison.Ordinal) == true);
     }
 
     [Fact]

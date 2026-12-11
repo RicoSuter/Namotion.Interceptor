@@ -184,19 +184,60 @@ public class SunSpecDeviceTests
     [InlineData("closed", "The device closed the connection")]
     [InlineData("timeout", "The device stopped answering")]
     [InlineData("malformed", "The device answered with a reply that does not fit")]
+    [InlineData("unreachable", "The device cannot be reached")]
+    [InlineData("unresolved", "The device cannot be reached")]
+    [InlineData("none", "The device cannot be reached")]
     public void WhenAConnectionFailureBacksOff_ThenTheStatusNamesItsCause(string error, string expectedCause)
     {
         // Act
-        var cause = SunSpecDevice.GetConnectionFailureCause(CreateError(error));
+        var cause = SunSpecDevice.GetConnectionFailureCause(error == "none" ? null : CreateError(error));
 
         // Assert
         Assert.Equal(expectedCause, cause);
+    }
+
+    [Theory]
+    [InlineData("NoData", "refused", "The device delivered no data for 60 seconds")]
+    [InlineData("NoData", "none", "The device delivered no data for 60 seconds")]
+    [InlineData("Unreachable", "refused", "Connection refused: the device may accept only one Modbus TCP client")]
+    public void WhenTheReconnectDelayGrows_ThenTheStatusNamesWhy(string restart, string error, string expectedCause)
+    {
+        // Arrange
+        var valueExpiry = TimeSpan.FromSeconds(60);
+
+        // Act
+        var cause = SunSpecDevice.GetBackOffCause(
+            Enum.Parse<SunSpecDevice.SourceRestart>(restart), error == "none" ? null : CreateError(error), valueExpiry);
+
+        // Assert
+        Assert.Equal(expectedCause, cause);
+    }
+
+    [Theory]
+    [InlineData(5_000, 500, false)]
+    [InlineData(5_000, 1_000, true)]
+    [InlineData(500, 5_000, false)]
+    [InlineData(1_000, 5_000, true)]
+    public void WhenASourceIsCheckedForData_ThenTheTimeCountsFromTheLaterOfItsStartAndTheLastData(
+        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, bool expected)
+    {
+        // Arrange
+        var valueExpiry = TimeSpan.FromSeconds(1);
+
+        // Act
+        var hasDeliveredNoData = SunSpecDevice.HasDeliveredNoData(
+            TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
+
+        // Assert
+        Assert.Equal(expected, hasDeliveredNoData);
     }
 
     private static Exception CreateError(string error) => error switch
     {
         "refused" => new SocketException((int)SocketError.ConnectionRefused),
         "reset" => new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset)),
+        "unreachable" => new SocketException((int)SocketError.HostUnreachable),
+        "unresolved" => new SocketException((int)SocketError.HostNotFound),
         "closed" => new EndOfStreamException(),
         "timeout" => new TimeoutException("The Modbus request did not complete.", new OperationCanceledException()),
         "malformed" => new IOException("The Modbus device sent a malformed frame.", new InvalidDataException("The Modbus device sent a malformed frame.")),

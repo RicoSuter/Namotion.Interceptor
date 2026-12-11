@@ -56,6 +56,8 @@ public partial class SunSpecDevice :
 
     private const string ConnectionRefusedMessage = "Connection refused: the device may accept only one Modbus TCP client";
 
+    private const string CannotBeReachedMessage = "The device cannot be reached";
+
     // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
     private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
 
@@ -126,7 +128,11 @@ public partial class SunSpecDevice :
         Rediscovery,
 
         // A connection failure after a discovery: reconnect after a growing delay.
-        Unreachable
+        Unreachable,
+
+        // No data for the value expiry since the later of the source's start and the last data: reconnect after a
+        // growing delay, like Unreachable.
+        NoData
     }
 
     /// <summary>
@@ -515,8 +521,9 @@ public partial class SunSpecDevice :
             Volatile.Write(
                 ref _errorAtFirstDiscovery,
                 Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) ? new StrongBox<Exception?>(null) : null);
+            var sourceStartTimestamp = Stopwatch.GetTimestamp();
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
-            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, valueExpiry, stoppingToken).ConfigureAwait(false);
+            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, valueExpiry, sourceStartTimestamp, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -537,20 +544,9 @@ public partial class SunSpecDevice :
         // A poll the source completed after the last status update.
         ObservePolledData(source.Diagnostics);
 
-        TimeSpan reconnectDelay;
-        if (restart == SourceRestart.Unreachable)
-        {
-            reconnectDelay = GetNextTimeoutRetryDelay(TimeoutRetryDelay, pollingInterval, MinimumTimeoutRetryDelay);
-            Volatile.Write(ref _timeoutRetryDelayTicks, reconnectDelay.Ticks);
-            Status = ServiceStatus.Error;
-            StatusMessage = JoinMessages(
-                $"{GetConnectionFailureCause(source.Diagnostics.LastError)}; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
-                Volatile.Read(ref _discoveryStatusMessage));
-        }
-        else
-        {
-            reconnectDelay = GetReconnectDelay(restart, pollingInterval);
-        }
+        var reconnectDelay = restart is SourceRestart.Unreachable or SourceRestart.NoData
+            ? BackOff(GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry), pollingInterval)
+            : GetReconnectDelay(restart, pollingInterval);
 
         // A planned rediscovery reconnects within a moment and keeps the values, so it never clears them.
         var hasConfigurationChanged = restart == SourceRestart.Rediscovery
@@ -565,7 +561,8 @@ public partial class SunSpecDevice :
     /// restart or the configuration changes.
     /// </summary>
     private async Task<SourceRestart> MonitorSourceAsync(
-        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, TimeSpan valueExpiry, CancellationToken stoppingToken)
+        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, TimeSpan valueExpiry, long sourceStartTimestamp,
+        CancellationToken stoppingToken)
     {
         // A planned rediscovery keeps the previous connection's state until this one is up or fails, so the device does
         // not appear to restart.
@@ -589,10 +586,10 @@ public partial class SunSpecDevice :
 
             // Values are only cleared while no source exists, so a source that cannot deliver ends, for example one that
             // keeps retrying its connect before its first discovery after a configuration change.
-            if (!isOperational && HaveValuesExpired(valueExpiry))
+            if (!isOperational && HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
             {
                 _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
-                return SourceRestart.Unreachable;
+                return SourceRestart.NoData;
             }
 
             if (HasChainChanged(hostAddress))
@@ -658,6 +655,22 @@ public partial class SunSpecDevice :
         var next = previous > TimeSpan.Zero ? previous * 2 : first;
         return next < MaximumTimeoutRetryDelay ? next : MaximumTimeoutRetryDelay;
     }
+
+    /// <summary>
+    /// Gets whether a source delivered no data for <paramref name="valueExpiry"/>, measured from the later of the last
+    /// data and the source's start, so a source never ends for the time before it started.
+    /// </summary>
+    internal static bool HasDeliveredNoData(TimeSpan sinceLastData, TimeSpan sinceSourceStart, TimeSpan valueExpiry)
+        => (sinceLastData < sinceSourceStart ? sinceLastData : sinceSourceStart) >= valueExpiry;
+
+    /// <summary>
+    /// Gets what the status names as the cause of a growing reconnect delay: no data for <paramref name="valueExpiry"/>
+    /// after <see cref="SourceRestart.NoData"/>, otherwise <see cref="GetConnectionFailureCause"/>.
+    /// </summary>
+    internal static string GetBackOffCause(SourceRestart restart, Exception? lastError, TimeSpan valueExpiry)
+        => restart == SourceRestart.NoData
+            ? $"The device delivered no data for {valueExpiry.TotalSeconds:0} seconds"
+            : GetConnectionFailureCause(lastError);
 
     /// <summary>
     /// Gets how long the device may deliver no data before its values are cleared: three polling intervals, at least
@@ -810,13 +823,14 @@ public partial class SunSpecDevice :
 
     /// <summary>
     /// Gets what the status names as the cause of a connection failure: a refused connection, a reply that does not fit,
-    /// a device that stopped answering, or otherwise a closed connection.
+    /// a device that stopped answering, a device that cannot be reached (no error, or a socket error other than a
+    /// refused or closed connection, such as an unreachable host or an unresolved name), or otherwise a closed connection.
     /// </summary>
     internal static string GetConnectionFailureCause(Exception? exception)
     {
         if (exception is null)
         {
-            return "The device closed the connection";
+            return CannotBeReachedMessage;
         }
 
         if (IsConnectionRefused(exception))
@@ -830,10 +844,23 @@ public partial class SunSpecDevice :
             return "The device answered with a reply that does not fit";
         }
 
-        return HasInChain(exception, static current => current is TimeoutException)
-            ? "The device stopped answering"
+        if (HasInChain(exception, static current => current is TimeoutException))
+        {
+            return "The device stopped answering";
+        }
+
+        return HasInChain(exception, static current => current is SocketException socketException && !IsClosedConnection(socketException.SocketErrorCode))
+            ? CannotBeReachedMessage
             : "The device closed the connection";
     }
+
+    private static bool IsClosedConnection(SocketError error)
+        => error switch
+        {
+            SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.Shutdown => true,
+            SocketError.Disconnecting or SocketError.NotConnected => true,
+            _ => false
+        };
 
     private static bool IsConnectionRefused(Exception exception)
         => HasInChain(exception, static current => current is SocketException { SocketErrorCode: SocketError.ConnectionRefused });
@@ -964,6 +991,22 @@ public partial class SunSpecDevice :
     private bool HaveValuesExpired(TimeSpan valueExpiry)
         => Volatile.Read(ref _hasUnclearedValues) && Stopwatch.GetElapsedTime(_lastDataTimestamp) >= valueExpiry;
 
+    private bool HasSourceDeliveredNoData(long sourceStartTimestamp, TimeSpan valueExpiry)
+        => Volatile.Read(ref _hasUnclearedValues) &&
+           HasDeliveredNoData(Stopwatch.GetElapsedTime(_lastDataTimestamp), Stopwatch.GetElapsedTime(sourceStartTimestamp), valueExpiry);
+
+    /// <summary>
+    /// Sets the next growing reconnect delay and an error status naming <paramref name="cause"/> and the next attempt.
+    /// </summary>
+    private TimeSpan BackOff(string cause, TimeSpan pollingInterval)
+    {
+        var delay = GetNextTimeoutRetryDelay(TimeoutRetryDelay, pollingInterval, MinimumTimeoutRetryDelay);
+        Volatile.Write(ref _timeoutRetryDelayTicks, delay.Ticks);
+        Status = ServiceStatus.Error;
+        StatusMessage = JoinMessages($"{cause}; next attempt in {delay.TotalSeconds:0} seconds", Volatile.Read(ref _discoveryStatusMessage));
+        return delay;
+    }
+
     // Only called while no source exists: a source applies its fresh bindings once it is operational, and a clear after
     // that apply would leave unchanged values null until their registers change.
     private void ClearExpiredValues(TimeSpan valueExpiry)
@@ -978,12 +1021,19 @@ public partial class SunSpecDevice :
         try
         {
             SunSpecValueClearing.ClearValues(Units.Values, this);
-            _logger.LogWarning("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; its values are cleared until it answers again.", HostAddress, valueExpiry.TotalSeconds);
+            _logger.LogWarning("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; its values are cleared until it answers again.", GetLoggedHostAddress(), valueExpiry.TotalSeconds);
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Failed to clear the values of SunSpec device {HostAddress}.", HostAddress);
+            _logger.LogError(exception, "Failed to clear the values of SunSpec device {HostAddress}.", GetLoggedHostAddress());
         }
+    }
+
+    // Values are also cleared while no host address is configured.
+    private string GetLoggedHostAddress()
+    {
+        var hostAddress = HostAddress;
+        return string.IsNullOrWhiteSpace(hostAddress) ? $"{Title} (no host)" : hostAddress;
     }
 
     private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
