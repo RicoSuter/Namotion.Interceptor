@@ -74,7 +74,7 @@ The broadcast reaches only the network the HomeBlaze host is in. A console in an
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `Name` | string | `UniFi` | Title |
+| `Name` | string | `UniFi Console` | Title |
 | `HostAddress` | string | | IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6 zone id is not supported. |
 | `ApiKey` | string | | The API key, stored as a secret; a read-only key is recommended |
 | `Site` | string | | Internal reference (such as `default`), name or id of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does, and that before one whose id does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, else the id, so renaming the site does not break it. |
@@ -87,7 +87,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 ```json
 {
   "$type": "Namotion.Devices.UniFi.UniFiConsole",
-  "name": "UniFi",
+  "name": "UniFi Console",
   "hostAddress": "192.168.1.1",
   "apiKey": null,
   "site": null,

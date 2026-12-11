@@ -36,7 +36,7 @@ public partial class UniFiConsole : BackgroundService,
     /// <summary>
     /// The default <see cref="Name"/>.
     /// </summary>
-    public const string DefaultName = "UniFi";
+    public const string DefaultName = "UniFi Console";
 
     /// <summary>
     /// The default <see cref="PollingInterval"/>, in seconds.
