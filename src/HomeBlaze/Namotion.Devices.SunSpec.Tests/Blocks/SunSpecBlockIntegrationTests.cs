@@ -100,7 +100,8 @@ public class SunSpecBlockIntegrationTests
         ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
         await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
         await AsyncTestHelpers.WaitUntilAsync(
-            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m && GetValue(block, "RatedEnergy") is 15000m,
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m &&
+                  GetValue(block, "RatedEnergy") is 15000m && GetValue(block, "Power") is 1200m,
             WaitTimeout, message: "The block should be read.");
         var block = GetBlock(host.Device)!;
 
@@ -108,9 +109,13 @@ public class SunSpecBlockIntegrationTests
         server.WriteRegisters(BlockAddress + RatedEnergyOffset, [0, 0]);
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => GetValue(block, "StateOfEnergy") is null && GetValue(block, "RatedEnergy") is null, WaitTimeout, message: "The values should be null while the rated energy is zero.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetValue(block, "StateOfEnergy") is null && GetValue(block, "RatedEnergy") is null && GetValue(block, "Power") is null,
+            WaitTimeout, message: "The values should be null while the rated energy is zero.");
         server.WriteRegisters(BlockAddress + RatedEnergyOffset, LowWordFirst(15000f));
-        await AsyncTestHelpers.WaitUntilAsync(() => GetValue(block, "StateOfEnergy") is 0.555m && GetValue(block, "RatedEnergy") is 15000m, WaitTimeout, message: "The values should be back with the rated energy.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetValue(block, "StateOfEnergy") is 0.555m && GetValue(block, "RatedEnergy") is 15000m && GetValue(block, "Power") is 1200m,
+            WaitTimeout, message: "The values should be back with the rated energy.");
     }
 
     [Fact]
