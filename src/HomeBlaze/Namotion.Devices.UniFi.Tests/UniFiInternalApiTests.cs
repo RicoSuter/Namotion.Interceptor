@@ -122,6 +122,40 @@ public class UniFiInternalApiTests
         Assert.Equal(52.5m, device.Temperature);
     }
 
+    [Fact]
+    public async Task WhenALargeDeviceResponseHasPoEPowersOfUnexpectedShapes_ThenOnlyThoseValuesAreNull()
+    {
+        // Arrange
+        var devices = JsonNode.Parse(Fixtures.Read("stat-device.json"))!;
+        var entries = devices["data"]!.AsArray();
+        var switchEntry = entries.Single(entry => string.Equals(entry!["mac"]!.GetValue<string>(), SwitchMac, StringComparison.OrdinalIgnoreCase))!;
+        var ports = switchEntry["port_table"]!.AsArray();
+        ports.Single(port => port!["port_idx"]!.GetValue<int>() == 1)!["poe_power"] = true;
+        ports.Single(port => port!["port_idx"]!.GetValue<int>() == 3)!["poe_power"] = new JsonObject { ["watts"] = 1 };
+
+        // Unknown devices before and after the switch put its ports in the middle of a body read in several buffers.
+        var padding = new string('x', 1024);
+        for (var index = 0; index < 40; index++)
+        {
+            entries.Insert(0, new JsonObject { ["mac"] = $"02:00:00:00:00:{index:X2}", ["x_padding"] = padding });
+            entries.Add(new JsonObject { ["mac"] = $"02:00:00:00:01:{index:X2}", ["x_padding"] = padding });
+        }
+
+        var body = devices.ToJsonString();
+        var handler = Fixtures.CreateHandler().Override(Fixtures.InternalDevicesPath, HttpStatusCode.OK, body);
+
+        // Act
+        var snapshot = await Fixtures.PollAsync(handler);
+
+        // Assert
+        Assert.True(body.Length > 64 * 1024);
+        var device = GetDevice(snapshot, SwitchMac);
+        Assert.Null(device.Ports.Single(port => port.Index == 1).PoEPower);
+        Assert.Null(device.Ports.Single(port => port.Index == 3).PoEPower);
+        Assert.Equal(52.5m, device.Temperature);
+        Assert.Equal("7.6.12.17300", device.AvailableFirmwareVersion);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "{}")]
     [InlineData(HttpStatusCode.NotFound, "")]
