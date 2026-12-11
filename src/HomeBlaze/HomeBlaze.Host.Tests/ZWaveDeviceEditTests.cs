@@ -40,7 +40,8 @@ public sealed class ZWaveDeviceEditTests : WidgetAccessTestBase
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             context,
-            pathResolver);
+            pathResolver,
+            new HomeBlaze.Services.Messaging.EventBus());
         Services.AddSingleton(_rootManager);
         Services.AddSingleton(pathResolver);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(ZWaveDeviceEditComponent).Assembly)));
