@@ -26,6 +26,7 @@ Values the device does not implement are shown as empty, and so are registers be
 | Unit IDs | 1 | Comma-separated Modbus unit IDs, 1 to 247 |
 | Polling Interval | 10 s | 1 s to 1 h |
 | Model Definitions Folder | data directory `SunSpec/Models` | SunSpec JSON files for models without a built-in class |
+| Blocks | none | Vendor blocks to read, see [Vendor Blocks](#vendor-blocks) |
 | Log register dump | off | Logs all registers of the chain when it is discovered |
 
 A configuration change restarts the connection.
@@ -51,6 +52,21 @@ Inverters report their AC output as a measured circuit: production is export, so
 
 Models that are newer than the built-in catalog, or vendor models published in the SunSpec JSON format, can be added as files in the model definitions folder. They are read when the device connects. A file for a built-in model, a second file for the same model, and an invalid file (for example with null values, or reserved or duplicate point names) are logged and skipped. A model without any definition is shown as an unknown model with its ID, address and length.
 
+## Vendor Blocks
+
+Some manufacturers keep values outside the SunSpec chain, in their own registers at fixed addresses. SolarEdge, for example, reports the charge level, power and energy counters of each battery stack in blocks at 0xE100 (57600) and 0xE200 (57856). A vendor block reads such registers over the same connection. Block points are always read only.
+
+- **Opt-in only:** nothing outside the SunSpec chain is read unless a block is configured. A known block is suggested by the manufacturer in model 1 (and an optional model prefix); a suggestion is never read. Suggestions show in the device's state and in the edit dialog with an Add button, and the status says "1 known block available" or "N known blocks available".
+- **Configuration:** each entry in `blocks` has a `name` (the path key, for example `Units[1]/Blocks[Battery1]/StateOfEnergy`), a `definition`, an `address` and an optional `unitId` (default: the first configured unit ID). A name starts with a letter, uses letters, digits and underscores only, and is unique across the device.
+- **Spacing:** blocks on the same unit must be more than 2 registers apart, because the read planner bridges gaps of up to 2 registers and would otherwise read registers that belong to no block. A block within 2 registers of the SunSpec chain is reported as overlapping and is not read.
+- **Built-in definitions:** `solaredge_battery` (SolarEdge battery stack). Its layout comes from solaredge-modbus-multi and evcc; SolarEdge does not publish it.
+- **Own definitions:** SunSpec JSON files in a `Blocks` folder next to the model definitions folder (by default `SunSpec/Blocks` in the data directory; for a custom model definitions folder, the sibling folder named `Blocks`). A file has a `name` instead of an `id`, no ID and length points, and the optional `label`, `wordOrder`, `match`, `addresses` and `pointOptions`. A file with the name of a built-in definition replaces it. Invalid files are logged and skipped; a broken file that would replace a built-in leaves the built-in in place. Undocumented registers are `pad` points; they are never read.
+- **Rules for definitions:** point sizes must be at least 1. `addresses` are the usual addresses, used only for suggestions; each must fit (address plus length at most 65536) and none may repeat. An unknown `wordOrder` value is rejected. `pointOptions` set `minimum` and `maximum` (in the point's own unit, so 0 to 100 for a percentage, and a value outside reads as empty) and `cumulative`. A point with a scale factor (`sf`) cannot have a range, and `sf` must name a `sunssf` point of the same block.
+- **Probe:** at every connect, each configured block is read once before polling. The outcome is one of Active, Rejected (the device answered with an exception), NotAnswered (timeout or lost connection) or Overlapping. A Rejected or NotAnswered block is not read again while its configuration and definition are unchanged, and the status names it. Block states survive reconnects and changes to other settings. To probe a block again, rename it, or remove it, save and add it again. Do not change its address, which would read a different range. A block that times out while polling is probed once more at the next connect before it is switched off.
+- **Reconnect delay:** after a request timeout, the first reconnect delay is the longer of the polling interval and 10 seconds. It doubles with each further timeout, up to 10 minutes, and starts over only after the device completed its initial load and a poll cycle again. A configuration change also resets it.
+
+Some SolarEdge firmware does not answer a read of registers it does not support and then stops answering Modbus altogether, until Modbus is switched off and on in the installer app or the inverter restarts. Only enable blocks your device supports.
+
 ## Register Dump
 
 Enable "Log register dump" to log the raw registers of every model in the chain. The dump is logged on the first discovery after a configuration change and whenever the chain changes. The dump can be replayed in tests, which is the easiest way to report a device that is not read correctly.
@@ -61,7 +77,7 @@ Enable "Log register dump" to log the raw registers of every model in the chain.
 - After enabling it, connect within about 2 minutes the first time.
 - SolarEdge accepts only one Modbus TCP client at a time. A refused connection usually means another client (another home automation system, an energy manager) is connected. HomeBlaze retries every 10 seconds.
 - Meters connected to the inverter appear as their own logical devices.
-- Battery data outside the SunSpec models (the SolarEdge battery registers at 0xE100) is not read yet.
+- Battery data outside the SunSpec models (the SolarEdge battery registers at 0xE100 and 0xE200) is read with a [vendor block](#vendor-blocks), which you enable yourself.
 
 ## Known Limitations
 
@@ -102,6 +118,10 @@ Scaling stays in the Modbus connector, so a value and its scale factor always co
 ### Dynamic and Unknown Models
 
 A user definition is parsed and validated when the source starts (point and group names must be unique and must not hide built-in members); parsed definitions are cached by file content, so an unchanged file keeps its subjects across restarts. A dynamic model adds one registry property per point at runtime, with the same register and state attributes the generator writes, so it is polled and displayed like a generated model. An unknown model only maps its ID register.
+
+### Vendor Blocks
+
+`Blocks/` holds the block subjects, the probe and the suggestions, and `Blocks/Definitions/` the definition format, the built-in definitions and the user definitions folder. Block points are mapped read only. The Modbus range mapping behind `minimum` and `maximum` is described in [Modbus connector: register mapping](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/connectors-modbus.md).
 
 ### Tests
 
