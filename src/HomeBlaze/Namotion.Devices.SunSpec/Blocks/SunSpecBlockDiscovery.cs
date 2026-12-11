@@ -142,7 +142,7 @@ internal static class SunSpecBlockDiscovery
             {
                 terminalStates[key] = state;
                 logger.LogWarning(
-                    "SunSpec block {Name} at {Address} of unit {UnitId} was rejected by the device and is not read until its configuration or definition changes.",
+                    "SunSpec block {Name} at {Address} of unit {UnitId} was rejected by the device and is not read again until its configuration or definition changes or the application restarts.",
                     block.Name, block.BaseAddress, block.UnitId);
             }
 
@@ -156,7 +156,7 @@ internal static class SunSpecBlockDiscovery
             SetState(block, SunSpecBlockState.NotAnswered);
             ExcludeAndClear(block, context);
             logger.LogError(exception,
-                "The SunSpec device stopped answering while reading block {Name} at {Address} of unit {UnitId}. It may not answer Modbus until Modbus is switched off and on in the installer app or the device restarts. The block is not read until its configuration or definition changes.",
+                "The SunSpec device stopped answering while reading block {Name} at {Address} of unit {UnitId}. It may not answer Modbus until Modbus is switched off and on in the installer app or the device restarts. The block is not read again until its configuration or definition changes or the application restarts; remove the block to avoid reading it after a restart.",
                 block.Name, block.BaseAddress, block.UnitId);
 
             var message = $"The device stopped answering while reading SunSpec block {block.Name} at {block.BaseAddress} of unit {block.UnitId}.";
@@ -195,7 +195,7 @@ internal static class SunSpecBlockDiscovery
         block.StateMessage = state switch
         {
             SunSpecBlockState.Rejected => "rejected by the device, not read",
-            SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read until its configuration or definition changes. Switch Modbus off and on in the installer app if the device does not answer at all",
+            SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read again until its configuration or definition changes or the application restarts, so remove it to avoid reading it after a restart. Switch Modbus off and on in the installer app if the device does not answer at all",
             SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain or is too close to it, not read",
             _ => null
         };

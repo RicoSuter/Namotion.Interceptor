@@ -78,8 +78,9 @@ public partial class SunSpecDevice :
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
-    // The blocks switched off until their configuration or definition changes. Written and read by the discovery on the
-    // source's thread; replaced before the next source starts.
+    // The blocks switched off until their configuration or definition changes; in memory only, so a restart of the
+    // application probes them again. Written and read by the discovery on the source's thread; replaced before the next
+    // source starts.
     private Dictionary<(byte UnitId, string Name), SunSpecBlockState> _blockStates = [];
 
     // Written by the discovery, read by the status loop: false while a discovery replaces model subjects, whose
