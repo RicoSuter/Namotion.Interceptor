@@ -18,6 +18,9 @@ internal sealed class ModbusPoller
     private readonly (ModbusRegisterBinding Guard, long? ExpectedValue, ModbusRegisterBinding[] Bindings)[] _guards;
     private readonly Dictionary<PropertyReference, ModbusRegisterBinding> _bindingsByProperty;
     private readonly int _maximumRegisterGap;
+
+    // 0 when values that stay unread keep their last value.
+    private readonly int _maximumUnreadCycles;
     private readonly ISubjectSource _source;
     private readonly ModbusPollingMetrics _metrics;
     private readonly ILogger _logger;
@@ -33,7 +36,7 @@ internal sealed class ModbusPoller
     private (int StartAddress, int Count) _failedSplitRequest;
 
     public ModbusPoller(
-        IReadOnlyCollection<ModbusRegisterBinding> bindings, int maximumRegisterGap,
+        IReadOnlyCollection<ModbusRegisterBinding> bindings, int maximumRegisterGap, int? maximumUnreadCycles,
         ISubjectSource source, ModbusPollingMetrics metrics, ILogger logger)
     {
         _bindings = bindings.ToArray();
@@ -44,6 +47,7 @@ internal sealed class ModbusPoller
             .Select(group => (group.Key.Guard, group.Key.GuardExpectedValue, group.ToArray()))
             .ToArray();
         _maximumRegisterGap = maximumRegisterGap;
+        _maximumUnreadCycles = maximumUnreadCycles ?? 0;
         _source = source;
         _metrics = metrics;
         _logger = logger;
@@ -146,7 +150,8 @@ internal sealed class ModbusPoller
     /// Applies the bindings whose raw value changed, whose scale factor changed, or that were asked to be reapplied,
     /// then remembers the current raw values. Skips the bindings whose property the source no longer owns. A binding
     /// whose guard or scale factor was not read this cycle is held, and one whose guard failed (except a string, which is
-    /// held) or whose scale factor reads as its Not Available value is set to <c>null</c>.
+    /// held) or whose scale factor reads as its Not Available value is set to <c>null</c>. A binding held for the
+    /// configured maximum of unread cycles in a row is set to <c>null</c> too, except a string.
     /// </summary>
     public void ApplyChanges<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
@@ -192,9 +197,20 @@ internal sealed class ModbusPoller
 
     private void ApplyValue<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
     {
+        if (binding.HasCurrent)
+        {
+            binding.UnreadCycleCount = 0;
+        }
+
         if (binding.ScaleFactor is { HasCurrent: true } scaleFactor && IsNotAvailable(scaleFactor))
         {
             NullWhileScaleFactorIsNotAvailable(state, apply, binding, scaleFactor);
+            return;
+        }
+
+        if (!binding.HasCurrent)
+        {
+            HoldUnreadValue(state, apply, binding);
             return;
         }
 
@@ -302,23 +318,50 @@ internal sealed class ModbusPoller
         }
     }
 
-    // Call at most once per binding per cycle: it consumes the reapply request and may clear HasLast.
+    // Call at most once per binding per cycle with a current value: it consumes the reapply request.
     private static bool ConsumeApplyRequirement(ModbusRegisterBinding binding)
     {
-        var isScaleFactorChanged = binding.ScaleFactor is { ChangedThisCycle: true };
-        if (!binding.HasCurrent)
-        {
-            if (isScaleFactorChanged)
-            {
-                // The applied value still uses the old scale factor, so the next read must apply even unchanged words.
-                binding.HasLast = false;
-            }
+        var isReapplyRequested = binding.ConsumeReapplyRequest();
+        return binding.ChangedThisCycle || isReapplyRequested || binding.ScaleFactor is { ChangedThisCycle: true };
+    }
 
-            return false;
+    /// <summary>
+    /// Keeps the value of a binding without a current value this cycle, and sets it to <c>null</c> once it stayed
+    /// unread for the configured maximum of cycles in a row, and again after a local write while it stays unread. It
+    /// then forgets its last raw value, so it applies in full on its next cycle with a current value. A string, an
+    /// unavailable binding and one nulled by its failing guard are left as they are.
+    /// </summary>
+    private void HoldUnreadValue<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
+    {
+        if (binding.ScaleFactor is { ChangedThisCycle: true })
+        {
+            // The applied value still uses the old scale factor, so the next read must apply even unchanged words.
+            binding.HasLast = false;
         }
 
-        var isReapplyRequested = binding.ConsumeReapplyRequest();
-        return binding.ChangedThisCycle || isReapplyRequested || isScaleFactorChanged;
+        if (_maximumUnreadCycles == 0 || binding.IsString || binding.IsUnavailable || binding.IsGuardNulled)
+        {
+            return;
+        }
+
+        if (binding.UnreadCycleCount == _maximumUnreadCycles)
+        {
+            // A local write while the value stays unread is reverted to null, so it never looks like a device value.
+            if (binding.ConsumeReapplyRequest())
+            {
+                ApplyNull(state, apply, binding);
+            }
+
+            return;
+        }
+
+        binding.UnreadCycleCount++;
+        if (binding.UnreadCycleCount == _maximumUnreadCycles)
+        {
+            binding.ConsumeReapplyRequest();
+            binding.HasLast = false;
+            ApplyNull(state, apply, binding);
+        }
     }
 
     // Detaching a subject releases its claims while its bindings stay in the plan until the next connect.

@@ -109,6 +109,12 @@ internal sealed class ModbusRegisterBinding
     public bool IsGuardNulled { get; set; }
 
     /// <summary>
+    /// Gets or sets the number of cycles in a row that ended without a current value, saturating at the configured
+    /// maximum, at which the property was set to <c>null</c>.
+    /// </summary>
+    public int UnreadCycleCount { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of cycles in a row in which the two reads of a binding larger than one request disagreed.
     /// </summary>
     public int ConsecutiveMismatchCount { get; set; }

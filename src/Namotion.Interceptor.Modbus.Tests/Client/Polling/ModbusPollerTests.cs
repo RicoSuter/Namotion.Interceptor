@@ -105,7 +105,7 @@ public partial class ModbusPollerTests
     }
 
     internal static ModbusPoller CreatePoller(
-        List<ModbusRegisterBinding> bindings, int maximumRegisterGap, ModbusPollingMetrics metrics, ILogger logger)
+        List<ModbusRegisterBinding> bindings, int maximumRegisterGap, ModbusPollingMetrics metrics, ILogger logger, int? maximumUnreadCycles = null)
     {
         var source = Mock.Of<ISubjectSource>();
         foreach (var binding in bindings)
@@ -113,7 +113,7 @@ public partial class ModbusPollerTests
             Assert.True(binding.Property.SetSource(source));
         }
 
-        return new ModbusPoller(bindings, maximumRegisterGap, source, metrics, logger);
+        return new ModbusPoller(bindings, maximumRegisterGap, maximumUnreadCycles, source, metrics, logger);
     }
 
     private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateSeparateScaleFactor()

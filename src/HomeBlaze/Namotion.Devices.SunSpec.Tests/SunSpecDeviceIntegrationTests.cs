@@ -310,6 +310,41 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenAGatewayStopsReachingOneUnit_ThenItsMeasurementsAreNullWhileTheOtherUnitKeepsItsValues()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start(
+            (1, new SunSpecTestChain()
+                .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Inverter" }, length: 65)
+                .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })),
+            (2, new SunSpecTestChain()
+                .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Meter" }, length: 65)
+                .AddModel(203, new Dictionary<string, object?> { ["W"] = -800, ["W_SF"] = 0 })));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port, device => device.UnitIds = [1, 2]);
+        SunSpecAcMeter? GetUnitMeter() => host.Device.Units.GetValueOrDefault(2)?.Devices.FirstOrDefault()?.Models.OfType<SunSpecAcMeter>().FirstOrDefault();
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 1500m && GetUnitMeter()?.W == -800m, message: "Both units should be read.");
+        var inverter = GetInverter(host.Device)!;
+        var meter = GetUnitMeter()!;
+        var inverterPowers = new ConcurrentQueue<decimal?>();
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => ReferenceEquals(change.Property.Subject, inverter) && change.Property.Name == nameof(SunSpecInverter.W))
+            .Subscribe(change => inverterPowers.Enqueue(change.GetNewValue<decimal?>()));
+
+        // Act
+        server.SetUnitException(2, FluentModbus.ModbusExceptionCode.GatewayTargetDeviceFailedToRespond);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => meter.W is null, message: "The meter's measurements should be null.");
+        Assert.Equal(1500m, inverter.W);
+        Assert.DoesNotContain(null, inverterPowers);
+        Assert.Equal("Vendor", host.Device.Units[2].Devices[0].Common?.Mn);
+        Assert.True(host.Device.HasSource);
+        Assert.False(host.Device.AreValuesCleared);
+    }
+
+    [Fact]
     public async Task WhenDeviceReconnects_ThenUnchangedModelsAreKept()
     {
         // Arrange

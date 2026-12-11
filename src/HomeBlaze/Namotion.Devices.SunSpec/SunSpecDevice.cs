@@ -725,6 +725,17 @@ public partial class SunSpecDevice :
         return expiry > minimum ? expiry : minimum;
     }
 
+    /// <summary>
+    /// Gets after how many poll cycles in a row without a current value the connector sets a value to <c>null</c>
+    /// (<see cref="ModbusClientConfiguration.MaximumUnreadCycles"/>): <paramref name="valueExpiry"/> in polling
+    /// intervals, rounded up, at least 3.
+    /// </summary>
+    internal static int GetMaximumUnreadCycles(TimeSpan pollingInterval, TimeSpan valueExpiry)
+    {
+        var cycles = (valueExpiry.Ticks + pollingInterval.Ticks - 1) / pollingInterval.Ticks;
+        return (int)Math.Max(cycles, 3);
+    }
+
     // A configuration change starts the rediscovery back-off over and reports missing units and chains again.
     private void ResetDiscoveryState(TimeSpan pollingInterval)
     {
@@ -805,7 +816,8 @@ public partial class SunSpecDevice :
                         UnitId = unitIds[0],
                         PollingInterval = pollingInterval,
                         RequestTimeout = RequestTimeout,
-                        MaximumRegisterGap = MaximumRegisterGap
+                        MaximumRegisterGap = MaximumRegisterGap,
+                        MaximumUnreadCycles = GetMaximumUnreadCycles(pollingInterval, valueExpiry)
                     },
                     _logger);
             }

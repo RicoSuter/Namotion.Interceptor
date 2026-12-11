@@ -308,6 +308,21 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
+    [InlineData(10_000, 60_000, 6)]
+    [InlineData(7_000, 60_000, 9)]
+    [InlineData(200, 1_000, 5)]
+    [InlineData(600, 1_000, 3)]
+    [InlineData(3_600_000, 10_800_000, 3)]
+    public void WhenTheValueExpiryIsSet_ThenTheMaximumUnreadCyclesCoverItAndAreAtLeastThree(int pollingMilliseconds, int expiryMilliseconds, int expectedCycles)
+    {
+        // Act
+        var cycles = SunSpecDevice.GetMaximumUnreadCycles(TimeSpan.FromMilliseconds(pollingMilliseconds), TimeSpan.FromMilliseconds(expiryMilliseconds));
+
+        // Assert
+        Assert.Equal(expectedCycles, cycles);
+    }
+
+    [Theory]
     [InlineData(240, true, true, 60)]
     [InlineData(240, false, true, 60)]
     [InlineData(240, false, false, 240)]
