@@ -80,6 +80,7 @@ internal static class ModbusRegisterResolver
         ValidateEnums(path, attribute);
         ValidateDataType(path, attribute);
         ValidateScale(path, attribute);
+        ValidateRange(path, attribute);
 
         // Summed in 64 bits so a large base address cannot overflow into the valid range.
         var address = (long)baseAddress + attribute.Address;
@@ -172,6 +173,19 @@ internal static class ModbusRegisterResolver
         }
     }
 
+    private static void ValidateRange(string path, ModbusRegisterAttribute attribute)
+    {
+        if (double.IsInfinity(attribute.Minimum) || double.IsInfinity(attribute.Maximum))
+        {
+            throw ModbusConfigurationException.ForMapping(path, "Minimum and Maximum must be finite numbers, or NaN for no bound.");
+        }
+
+        if (attribute.Minimum > attribute.Maximum)
+        {
+            throw ModbusConfigurationException.ForMapping(path, $"Minimum {attribute.Minimum} is greater than Maximum {attribute.Maximum}.");
+        }
+    }
+
     private static void LinkScaleFactors(List<ModbusRegisterBinding> bindings)
     {
         Dictionary<PropertyReference, ModbusRegisterBinding>? bindingsByProperty = null;
@@ -189,6 +203,12 @@ internal static class ModbusRegisterResolver
             {
                 throw ModbusConfigurationException.ForMapping(binding.Path,
                     $"Scale factor property '{reference.Name}' of {reference.Subject.GetType().Name} must be an S16 register property that is mapped and not excluded.");
+            }
+
+            // The exponent is read from the raw registers, which a range on the scale factor property would not restrict.
+            if (ModbusValueRange.HasBounds(scaleFactor.Attribute))
+            {
+                throw ModbusConfigurationException.ForMapping(scaleFactor.Path, "A scale factor property cannot have Minimum or Maximum.");
             }
 
             binding.ScaleFactor = scaleFactor;

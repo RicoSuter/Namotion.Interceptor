@@ -34,10 +34,41 @@ public class SunSpecChainReaderTests
         SunSpecRegisterReader reader = (_, _, _) => Task.FromResult<ushort[]?>(null);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
 
         // Assert
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task WhenTheMarkerAddressIsKnownAndHoldsNoMarker_ThenNoOtherBaseAddressIsRead()
+    {
+        // Arrange
+        var reads = new List<(int Address, int Count)>();
+        SunSpecRegisterReader reader = (address, count, _) =>
+        {
+            reads.Add((address, count));
+            return Task.FromResult<ushort[]?>([0, 0]);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, 40000, CancellationToken.None);
+
+        // Assert
+        Assert.Null(result);
+        Assert.Equal([(40000, 2)], reads);
+    }
+
+    [Fact]
+    public async Task WhenAModelHasIdZero_ThenTheWalkStopsThere()
+    {
+        // Arrange
+        var chain = new SunSpecTestChain().AddModel(1).AddRawModel(new ushort[4]);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), null, CancellationToken.None));
+        Assert.Equal(40070, reads.Max(read => read.Address));
     }
 
     [Fact]
@@ -51,7 +82,7 @@ public class SunSpecChainReaderTests
         var reads = new List<(int Address, int Count)>();
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), null, CancellationToken.None);
 
         // Assert
         Assert.Equal(302, Assert.Single(result!.Models).Registers.Length);
@@ -90,7 +121,7 @@ public class SunSpecChainReaderTests
         };
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
 
         // Assert
         Assert.Equal(40000, result!.MarkerAddress);
@@ -105,7 +136,7 @@ public class SunSpecChainReaderTests
             => address == 40000 ? [0x5375] : await inner(address, count, cancellationToken);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
 
         // Assert
         Assert.Equal(50000, result!.MarkerAddress);
@@ -123,7 +154,7 @@ public class SunSpecChainReaderTests
             => address == endAddress && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act
-        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+        var result = await SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None);
 
         // Assert
         Assert.Equal(new[] { 1, 103 }, result!.Models.Select(model => model.ModelId));
@@ -140,7 +171,7 @@ public class SunSpecChainReaderTests
             => address == endAddress ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
     }
 
     [Fact]
@@ -153,7 +184,7 @@ public class SunSpecChainReaderTests
             => address == 40070 && count == 2 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
     }
 
     [Fact]
@@ -204,7 +235,7 @@ public class SunSpecChainReaderTests
             => address == 40070 ? Task.FromResult<ushort[]?>(null) : inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
     }
 
     [Fact]
@@ -217,6 +248,6 @@ public class SunSpecChainReaderTests
             => address == 40002 ? [1] : await inner(address, count, cancellationToken);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(reader, null, CancellationToken.None));
     }
 }

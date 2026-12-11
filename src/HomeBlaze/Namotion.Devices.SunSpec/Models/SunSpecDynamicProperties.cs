@@ -119,23 +119,30 @@ internal static class SunSpecDynamicProperties
         }
     }
 
-    private static void AddValueProperty(RegisteredSubject registered, string name, Type type, object? initialValue, Attribute[] attributes)
+    internal static void AddValueProperty(
+        RegisteredSubject registered, string name, Type type, object? initialValue, Attribute[] attributes)
     {
         // A reference write is atomic, so readers on other threads never see a torn value.
         var holder = new StrongBox<object?>(initialValue);
         registered.AddProperty(name, type, _ => holder.Value, (_, value) => holder.Value = value, attributes);
     }
 
-    private static ModbusRegisterAttribute CreateRegisterAttribute(SunSpecPointMap map, int offset, string? scaleFactorProperty) => new(offset, map.DataType)
+    internal static ModbusRegisterAttribute CreateRegisterAttribute(
+        SunSpecPointMap map, int offset, string? scaleFactorProperty,
+        ModbusWordOrder wordOrder = ModbusWordOrder.HighWordFirst, bool isReadOnly = false,
+        double minimum = double.NaN, double maximum = double.NaN) => new(offset, map.DataType)
     {
         Length = map.StringLength,
         Scale = (double)map.Scale,
         ScaleFactorProperty = scaleFactorProperty,
         NotAvailableValue = map.NotAvailableValue,
-        Access = map.IsReadOnly ? ModbusAccess.ReadOnly : ModbusAccess.ReadWrite
+        WordOrder = wordOrder,
+        Access = isReadOnly || map.IsReadOnly ? ModbusAccess.ReadOnly : ModbusAccess.ReadWrite,
+        Minimum = minimum,
+        Maximum = maximum
     };
 
-    private static StateAttribute CreateStateAttribute(SunSpecPointMap map)
+    internal static StateAttribute CreateStateAttribute(SunSpecPointMap map)
     {
         var attribute = new StateAttribute(map.Title);
         if (map.Unit != StateUnit.Default)

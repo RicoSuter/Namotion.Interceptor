@@ -70,6 +70,12 @@ internal sealed class ModbusRegisterBinding
     public bool IsUnavailable { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the property must be set to <c>null</c> once, because the binding became unavailable and
+    /// its last value would otherwise look current.
+    /// </summary>
+    public bool IsNullPending { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of cycles in a row in which the two reads of a binding larger than one request disagreed.
     /// </summary>
     public int ConsecutiveMismatchCount { get; set; }
