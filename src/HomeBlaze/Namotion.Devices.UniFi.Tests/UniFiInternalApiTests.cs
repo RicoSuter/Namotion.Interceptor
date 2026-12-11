@@ -184,14 +184,19 @@ public class UniFiInternalApiTests
         Assert.Equal("7.6.12.17300", device.AvailableFirmwareVersion);
     }
 
+    public static TheoryData<HttpStatusCode, string> FailedResponses => new()
+    {
+        { HttpStatusCode.InternalServerError, "{}" },
+        { HttpStatusCode.NotFound, "" },
+        { HttpStatusCode.Unauthorized, "" },
+        { HttpStatusCode.Forbidden, "" },
+        { HttpStatusCode.OK, "{not json" },
+        { HttpStatusCode.OK, """{"meta":{"rc":"error","msg":"api.err.NoSiteContext"},"data":[]}""" },
+        { HttpStatusCode.OK, """{"data":[]}""" }
+    };
+
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, "{}")]
-    [InlineData(HttpStatusCode.NotFound, "")]
-    [InlineData(HttpStatusCode.Unauthorized, "")]
-    [InlineData(HttpStatusCode.Forbidden, "")]
-    [InlineData(HttpStatusCode.OK, "{not json")]
-    [InlineData(HttpStatusCode.OK, """{"meta":{"rc":"error","msg":"api.err.NoSiteContext"},"data":[]}""")]
-    [InlineData(HttpStatusCode.OK, """{"data":[]}""")]
+    [MemberData(nameof(FailedResponses))]
     public async Task WhenTheDeviceRequestFails_ThenOnlyItsValuesAreNull(HttpStatusCode statusCode, string body)
     {
         // Arrange
@@ -213,13 +218,7 @@ public class UniFiInternalApiTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, "{}")]
-    [InlineData(HttpStatusCode.NotFound, "")]
-    [InlineData(HttpStatusCode.Unauthorized, "")]
-    [InlineData(HttpStatusCode.Forbidden, "")]
-    [InlineData(HttpStatusCode.OK, "{not json")]
-    [InlineData(HttpStatusCode.OK, """{"meta":{"rc":"error","msg":"api.err.NoSiteContext"},"data":[]}""")]
-    [InlineData(HttpStatusCode.OK, """{"data":[]}""")]
+    [MemberData(nameof(FailedResponses))]
     public async Task WhenTheClientRequestFails_ThenOnlyItsValuesAreNull(HttpStatusCode statusCode, string body)
     {
         // Arrange

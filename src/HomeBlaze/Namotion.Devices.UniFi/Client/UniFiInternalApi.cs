@@ -13,7 +13,7 @@ internal readonly record struct UniFiInternalRead<T>(T?[]? Items, Exception? Fai
 
 /// <summary>
 /// Reads the lists of the internal API, <c>/proxy/network/api/s/{site}/...</c>, that add values the official API
-/// lacks. The internal API is not documented and can change with a firmware update, so every read is optional.
+/// lacks. A failed read is returned, not thrown, see <see cref="ReadAsync"/>.
 /// </summary>
 /// <param name="httpClient">The client of the connection, with its pinning, GET-only handler.</param>
 /// <param name="baseUrl">The URL of the internal API, without a trailing slash.</param>
@@ -27,11 +27,12 @@ internal sealed class UniFiInternalApi(
     PinnedCertificateValidator certificateValidator,
     ILogger logger)
 {
-    internal const string DevicesEndpoint = "stat/device";
-    internal const string ClientsEndpoint = "stat/sta";
+    private const string DevicesEndpoint = "stat/device";
+    private const string ClientsEndpoint = "stat/sta";
 
-    private readonly UniFiOptionalRequest _devices = new(DevicesEndpoint);
-    private readonly UniFiOptionalRequest _clients = new(ClientsEndpoint);
+    // Read and written by the polling loop only.
+    private bool _isDevicesFailing;
+    private bool _isClientsFailing;
 
     /// <inheritdoc cref="ReadAsync"/>
     internal ValueTask<UniFiInternalRead<UniFiInternalDevice>> ReadDevicesAsync(string? siteReference, CancellationToken cancellationToken) =>
@@ -46,8 +47,29 @@ internal sealed class UniFiInternalApi(
     /// </summary>
     internal void Report(Exception? devicesFailure, Exception? clientsFailure)
     {
-        _devices.Report(logger, devicesFailure);
-        _clients.Report(logger, clientsFailure);
+        Report(ref _isDevicesFailing, DevicesEndpoint, devicesFailure);
+        Report(ref _isClientsFailing, ClientsEndpoint, clientsFailure);
+    }
+
+    private void Report(ref bool isFailing, string endpoint, Exception? failure)
+    {
+        if (failure is not null)
+        {
+            if (!isFailing)
+            {
+                isFailing = true;
+                logger.LogWarning(failure, "The UniFi internal API request for '{Endpoint}' failed; its values stay empty until it works again.", endpoint);
+            }
+            else
+            {
+                logger.LogDebug(failure, "The UniFi internal API request for '{Endpoint}' still fails.", endpoint);
+            }
+        }
+        else if (isFailing)
+        {
+            isFailing = false;
+            logger.LogInformation("The UniFi internal API request for '{Endpoint}' works again.", endpoint);
+        }
     }
 
     /// <summary>
