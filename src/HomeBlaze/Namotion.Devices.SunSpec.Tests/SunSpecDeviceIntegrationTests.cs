@@ -632,7 +632,7 @@ public class SunSpecDeviceIntegrationTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
-            () => host.Device.IsConnected && host.Device.StatusMessage == "No SunSpec unit found: no \"SunS\" marker at 40000", WaitTimeout, message: "The missing marker should be reported.");
+            () => host.Device.IsConnected && host.Device.StatusMessage == "No SunSpec unit found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)", WaitTimeout, message: "The missing marker should be reported.");
         Assert.Empty(host.Device.Units);
         Assert.Equal(ServiceStatus.Running, host.Device.Status);
     }

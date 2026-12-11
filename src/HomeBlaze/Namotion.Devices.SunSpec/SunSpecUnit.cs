@@ -27,7 +27,7 @@ public partial class SunSpecUnit : IModbusUnitIdProvider, ITitleProvider
     public byte UnitId { get; }
 
     /// <summary>
-    /// Gets the address of the "SunS" marker the chain starts at (always 40000), or <c>null</c> before discovery.
+    /// Gets the address of the "SunS" marker the chain starts at (40000, 50000 or 0), or <c>null</c> before discovery.
     /// </summary>
     [State]
     public partial int? MarkerAddress { get; internal set; }

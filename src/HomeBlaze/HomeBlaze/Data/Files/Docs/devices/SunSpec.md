@@ -9,13 +9,13 @@ Reads inverters, meters and batteries that implement the [SunSpec](https://sunsp
 
 ## How It Works
 
-A SunSpec device describes itself with a chain of models after the "SunS" marker at register 40000. On every connect HomeBlaze walks this chain for each configured unit ID and shows what it finds:
+A SunSpec device describes itself with a chain of models after the "SunS" marker at register 40000, 50000 or 0. On every connect HomeBlaze walks this chain for each configured unit ID and shows what it finds:
 
 - **Units**: one entry per unit ID. A meter or battery can sit behind the same connection under another unit ID.
 - **Logical devices**: each Common model (model 1) starts a new device, so an inverter and the meters connected to it appear as separate devices with their own manufacturer, model and serial number.
 - **Models**: every SunSpec model of the official catalog has a typed class. Inverters (101 to 103, 111 to 113), the DER AC measurement (701) and meters (201 to 204, 211 to 214) report power and energy; storage (713) and batteries (802) report the battery level. Common models such as nameplate (120), settings (121), status (122), batteries (802 to 805) and weather sensors (302, 307) have named classes, all others are `SunSpecModel{Id}`.
 
-The marker is read only at register 40000, the address SolarEdge and most devices use. A device whose map starts at 50000 or 0, which the SunSpec specification also allows, is not found: the unit is reported as missing. This is a breaking change from earlier versions, which also tried 50000 and 0. Reads at other addresses are avoided because a device that does not support them may stop answering.
+The marker is read at 40000 first, the address SolarEdge and most devices use, then at 50000 and then at 0. The next address is read only when the device rejects the current one as unsupported (Modbus exceptions 1 to 3). Any other answer ends the search and leaves the unit missing until the next discovery: registers without the marker (a device that is restarting may answer zeros), a timeout, a busy or gateway error, or a reply that does not fit. This way a device that misbehaves for a moment never gets reads at addresses it may not support, which can make it stop answering.
 
 Values the device does not implement are shown as empty, and so are registers beyond the length a model reports and the values scaled by them. Percentages are fractions from 0 to 1 (shown as percent), and durations (`Secs`, `mSecs` and similar units) are time spans.
 
@@ -41,7 +41,7 @@ Only configure unit IDs that exist. A unit ID the device does not answer at all 
 |---|---|---|
 | Stopped | No host address configured | "No host address configured" |
 | Starting | Connecting, no error yet | "Connecting..." |
-| Running | Connected and polling | Empty, or the missing units, such as "Unit 2 not found" or "No SunSpec unit found", followed by ": no "SunS" marker at 40000" when the missing units have no marker (or "... for unit 2" when only some of them), and the blocks that are not read |
+| Running | Connected and polling | Empty, or the missing units, such as "Unit 2 not found" or "No SunSpec unit found", followed by why a unit has no marker, such as ": no "SunS" marker at 40000" (the address that answered without it) or ": no "SunS" marker at 40000, 50000 or 0 (all reads rejected)", with "for unit 2" when only some missing units have that cause, and the blocks that are not read |
 | Error | The connection failed (stays set while reconnecting), or the configuration is invalid | The last error, or the configuration error |
 
 While a configured unit is missing or a vendor block is still pending, the device discovers its units again: first after one minute (or one polling interval, when longer), then twice as long after each attempt that finds the same units, up to once an hour. The interval starts over when a unit is found or lost, or the configuration changes. Each attempt briefly reconnects; the status stays Running meanwhile. A unit that a gateway cannot reach (Modbus exceptions 10 and 11) is skipped; the other units are still read. When a polled model ID no longer matches the discovered chain, for example after a firmware update, the device disconnects, waits one polling interval and discovers the chain again.
@@ -121,7 +121,7 @@ Scaling stays in the Modbus connector, so a value and its scale factor always co
 
 `SunSpecDevice` owns the Modbus source and implements `IModbusDiscovery`, so discovery runs on every connect before the registers are bound:
 
-1. For each unit ID the chain reader reads the "SunS" marker at 40000 only and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. A chain longer than 500 models, with a model that ends so far past the marker that the header read after it would end more than 10000 registers past the marker (checked before the model is read, so nothing at 50000 or beyond is read) or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
+1. For each unit ID the chain reader reads the "SunS" marker at 40000, 50000 and 0, moving on only when the device rejects an address (see [How It Works](#how-it-works)), and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. A chain longer than 500 models, with a model that ends so far past the marker that the header read after it would end more than 10000 registers past the marker (checked before the model is read, so a chain at 0 or 40000 never reaches the next marker address) or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
 2. Each Common model starts a logical device. Each model becomes a generated class, a dynamic model (user definition) or an unknown model; an existing subject is kept when its address, ID and length are unchanged, so the UI and history keep their references across reconnects.
 3. Repeating groups are resolved from the counts the device reports and created as child subjects.
 4. Registers beyond the length a device reports for a model, and the values scaled by them, are excluded from polling.

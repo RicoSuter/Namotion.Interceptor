@@ -44,7 +44,94 @@ public class SunSpecDiscoveryTests
         Assert.Equal(40000, device.Units[1].MarkerAddress);
         Assert.Contains(logger.Warnings, warning => warning.Contains("unit 2 has no \"SunS\" marker", StringComparison.Ordinal));
         Assert.Equal(ServiceStatus.Running, device.Status);
-        Assert.Equal("Unit 2 not found: no \"SunS\" marker at 40000", device.StatusMessage);
+        Assert.Equal("Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)", device.StatusMessage);
+    }
+
+    [Theory]
+    [InlineData(50000)]
+    [InlineData(0)]
+    public async Task WhenTheMarkerAddressesBeforeTheChainAreRejected_ThenTheChainIsFoundAtTheNextOne(int markerAddress)
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(markerAddress)
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
+            .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.Units.GetValueOrDefault(1)?.Devices[0].Common?.Mn == "Vendor",
+            WaitTimeout,
+            message: "The chain should be found behind the rejected marker addresses.");
+        Assert.Equal(markerAddress, device.Units[1].MarkerAddress);
+        Assert.Null(device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersZeros_ThenTheChainAtTheNextAddressIsNotRead()
+    {
+        // Arrange: 40000 answers zeros like a restarting device, and a valid chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.AllowRange(40000, 40002);
+        var logger = new RecordingLogger<SunSpecDevice>();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, logger: logger);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "No SunSpec unit found: no \"SunS\" marker at 40000",
+            WaitTimeout,
+            message: "The unit should be missing because 40000 answered without the marker.");
+        Assert.Empty(device.Units);
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Contains(logger.Warnings, warning => warning.Contains("unit 1 has no \"SunS\" marker at 40000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressIsBusy_ThenNoOtherAddressIsRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.SetBusyRange(40000, 40002);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && server.Requests.Any(request => request.Address == 40000),
+            WaitTimeout,
+            message: "The busy marker read should fail the connect.");
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Empty(host.Device.Units);
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressTimesOut_ThenNoOtherAddressIsRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.SetSilentRange(40000, 40002);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.RequestTimeout = TimeSpan.FromMilliseconds(300));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && server.Requests.Any(request => request.Address == 40000),
+            WaitTimeout,
+            message: "The marker read should time out and fail the connect.");
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Empty(host.Device.Units);
     }
 
     [Fact]
@@ -60,7 +147,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 
@@ -88,7 +175,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
         var discoveryCount = device.DiscoveryCount;
@@ -121,7 +208,7 @@ public class SunSpecDiscoveryTests
         }, logger);
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 

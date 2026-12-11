@@ -88,12 +88,34 @@ public class SunSpecModelCompletionTests
         // Arrange
         var unitIds = configured.Select(unitId => (byte)unitId).ToArray();
         var units = found.ToDictionary(unitId => unitId, unitId => new SunSpecUnit((byte)unitId));
-        var unitIdsWithoutMarker = withoutMarker.Select(unitId => (byte)unitId).ToArray();
+        var missingMarkerCauses = withoutMarker.ToDictionary(unitId => (byte)unitId, _ => "no \"SunS\" marker at 40000");
 
         // Act
-        var message = SunSpecDiscovery.GetStatusMessage(unitIds, units, unitIdsWithoutMarker);
+        var message = SunSpecDiscoveryStatus.GetStatusMessage(unitIds, units, missingMarkerCauses);
 
         // Assert
         Assert.Equal(expected, message);
+    }
+
+    [Fact]
+    public void WhenMissingUnitsHaveDifferentMarkerCauses_ThenTheStatusMessageNamesEachCauseWithItsUnits()
+    {
+        // Arrange
+        byte[] unitIds = [1, 2, 3, 4];
+        var units = new Dictionary<int, SunSpecUnit> { [1] = new SunSpecUnit(1) };
+        var missingMarkerCauses = new Dictionary<byte, string>
+        {
+            [2] = "no \"SunS\" marker at 40000",
+            [3] = "no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
+            [4] = "no \"SunS\" marker at 40000"
+        };
+
+        // Act
+        var message = SunSpecDiscoveryStatus.GetStatusMessage(unitIds, units, missingMarkerCauses);
+
+        // Assert
+        Assert.Equal(
+            "Units 2, 3, 4 not found: no \"SunS\" marker at 40000 for units 2, 4; no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected) for unit 3",
+            message);
     }
 }

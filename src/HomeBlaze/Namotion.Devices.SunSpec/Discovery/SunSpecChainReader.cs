@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Namotion.Devices.SunSpec.Discovery;
 
 /// <summary>
@@ -23,7 +25,7 @@ internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChai
 }
 
 /// <summary>
-/// Reads the "SunS" marker at 40000 and walks the model chain behind it.
+/// Searches the "SunS" marker at the addresses the SunSpec specification allows and walks the model chain behind it.
 /// </summary>
 internal static class SunSpecChainReader
 {
@@ -40,18 +42,22 @@ internal static class SunSpecChainReader
 
     private const ushort EndModelId = 0xFFFF;
 
-    /// <summary>The only address the "SunS" marker is read at.</summary>
-    public const int MarkerAddress = 40000;
+    /// <summary>
+    /// The addresses the SunSpec specification allows for the marker, in the order they are read. The next one is read
+    /// only when the device rejects the current one (Modbus exception codes 1 to 3).
+    /// </summary>
+    public static readonly ImmutableArray<int> MarkerAddresses = [40000, 50000, 0];
 
     /// <summary>
     /// The maximum number of registers from the marker to the end of the header read after the last model of a chain, so
-    /// a chain at 40000 is never read at 50000 or beyond.
+    /// a chain at 0 or 40000 is never read at the next marker address, and a chain at 50000 stays inside the address space.
     /// </summary>
     public const int MaximumChainSpan = 10000;
 
     /// <summary>
-    /// Reads the chain, or returns <c>null</c> when the registers at <see cref="MarkerAddress"/> do not hold the "SunS"
-    /// marker. The SunSpec specification also allows 50000 and 0, which are not read: a device that does not support a
+    /// Reads the marker at each of <see cref="MarkerAddresses"/> until one holds it, and reads the chain behind it. The
+    /// search moves on only when the device rejects a marker read: an address that answers without the marker ends it,
+    /// because a device that is restarting may answer zeros at its real address, and a device that does not support a
     /// read may stop answering for a long time.
     /// </summary>
     /// <exception cref="InvalidDataException">
@@ -61,16 +67,26 @@ internal static class SunSpecChainReader
     /// returns the wrong number of registers. A rejected read of a model's ID and length registers is accepted when the
     /// ID register alone holds the end model ID.
     /// </exception>
-    public static async Task<SunSpecChain?> ReadAsync(SunSpecRegisterReader read, CancellationToken cancellationToken)
+    public static async Task<SunSpecMarkerSearchResult> ReadAsync(SunSpecRegisterReader read, CancellationToken cancellationToken)
     {
-        var marker = await read(MarkerAddress, 2, cancellationToken).ConfigureAwait(false);
-        if (marker is not [0x5375, 0x6E53])
+        foreach (var markerAddress in MarkerAddresses)
         {
-            return null;
+            var marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
+            if (marker is null)
+            {
+                continue;
+            }
+
+            if (marker is not [0x5375, 0x6E53])
+            {
+                return new SunSpecMarkerSearchResult(null, markerAddress);
+            }
+
+            var models = await ReadModelsAsync(read, markerAddress, cancellationToken).ConfigureAwait(false);
+            return new SunSpecMarkerSearchResult(new SunSpecChain(markerAddress, models), null);
         }
 
-        var models = await ReadModelsAsync(read, MarkerAddress, cancellationToken).ConfigureAwait(false);
-        return new SunSpecChain(MarkerAddress, models);
+        return new SunSpecMarkerSearchResult(null, null);
     }
 
     // Every model advances the address by at least its two header registers and the next header read must end within

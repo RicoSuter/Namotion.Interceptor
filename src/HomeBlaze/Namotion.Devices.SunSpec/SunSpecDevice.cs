@@ -298,8 +298,8 @@ public partial class SunSpecDevice :
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
-        var (units, unitIdsWithoutMarker) = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
-        var unitStatusMessage = SunSpecDiscovery.GetStatusMessage(_unitIds, units, unitIdsWithoutMarker);
+        var (units, missingMarkerCauses) = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
+        var unitStatusMessage = SunSpecDiscoveryStatus.GetStatusMessage(_unitIds, units, missingMarkerCauses);
 
         var haveFoundUnitsChanged = !SunSpecDiscovery.HaveSameUnitIds(Units, units);
         if (!SunSpecDiscovery.HaveSameUnits(Units, units))
@@ -404,26 +404,26 @@ public partial class SunSpecDevice :
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
     }
 
-    private async Task<(Dictionary<int, SunSpecUnit> Units, List<byte> UnitIdsWithoutMarker)> DiscoverUnitsAsync(
+    private async Task<(Dictionary<int, SunSpecUnit> Units, Dictionary<byte, string> MissingMarkerCauses)> DiscoverUnitsAsync(
         ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
         var units = new Dictionary<int, SunSpecUnit>();
-        var unitIdsWithoutMarker = new List<byte>();
+        var missingMarkerCauses = new Dictionary<byte, string>();
         foreach (var unitId in _unitIds)
         {
             var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
-            var result = await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false);
+            var (result, missingMarkerCause) = await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false);
             if (result == SunSpecUnitDiscoveryResult.Found)
             {
                 units[unitId] = unit;
             }
-            else if (result == SunSpecUnitDiscoveryResult.NoMarker)
+            else if (missingMarkerCause is not null)
             {
-                unitIdsWithoutMarker.Add(unitId);
+                missingMarkerCauses[unitId] = missingMarkerCause;
             }
         }
 
-        return (units, unitIdsWithoutMarker);
+        return (units, missingMarkerCauses);
     }
 
     /// <summary>
