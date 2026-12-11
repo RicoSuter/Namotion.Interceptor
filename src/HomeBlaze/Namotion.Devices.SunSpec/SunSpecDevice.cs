@@ -286,7 +286,16 @@ public partial class SunSpecDevice :
             SunSpecBlockDiscovery.UpdateBlocks(unit, BlockConfigurations, BlockDefinitions);
         }
 
-        await SunSpecBlockDiscovery.ProbeAsync(units.Values, _blockStates, context, MaximumRegisterGap, _logger, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SunSpecBlockDiscovery.ProbeAsync(units.Values, _blockStates, context, MaximumRegisterGap, _logger, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The status during the reconnect delay names the block the device did not answer.
+            Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
+            throw;
+        }
 
         var suggestions = SunSpecBlockSuggestions.Get(units.Values, BlockConfigurations, BlockDefinitions);
         if (!suggestions.SequenceEqual(SuggestedBlocks))
@@ -555,11 +564,11 @@ public partial class SunSpecDevice :
     /// <summary>
     /// Gets how long to wait before the next connect: one polling interval after a failure or a chain change, which
     /// may come from a device still rebuilding its chain, a short moment after a planned rediscovery, and none after a
-    /// configuration change.
+    /// configuration change. A request timeout waits <see cref="GetNextTimeoutRetryDelay"/> instead.
     /// </summary>
     internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval) => restart switch
     {
-        SourceRestart.Failed or SourceRestart.ChainChanged or SourceRestart.TimedOut => pollingInterval,
+        SourceRestart.Failed or SourceRestart.ChainChanged => pollingInterval,
         SourceRestart.Rediscovery => RediscoveryReconnectDelay,
         _ => TimeSpan.Zero
     };

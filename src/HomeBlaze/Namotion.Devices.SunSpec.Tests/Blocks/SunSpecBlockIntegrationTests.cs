@@ -286,6 +286,30 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenBlockIsNotAnswered_ThenTheStatusNamesItDuringTheReconnectDelay()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, CreateChain()));
+        server.SetSilentRange(BlockAddress, BlockAddress + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumTimeoutRetryDelay = TimeSpan.FromMinutes(1);
+        });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.StatusMessage?.StartsWith("The device stopped answering; next attempt in 60 seconds", StringComparison.Ordinal) == true,
+            WaitTimeout, message: "The device should wait before reconnecting.");
+        Assert.Equal(ServiceStatus.Error, host.Device.Status);
+        Assert.Contains("Battery1 (0xE100): the device stopped answering while reading it", host.Device.StatusMessage);
+    }
+
+    [Fact]
     public async Task WhenBlockReadLosesTheConnection_ThenItIsReadOnceAndTheChainIsStillPolled()
     {
         // Arrange

@@ -149,7 +149,6 @@ public class SunSpecDeviceTests
     [InlineData("Failed", 10_000)]
     [InlineData("ChainChanged", 10_000)]
     [InlineData("Rediscovery", 1_000)]
-    [InlineData("TimedOut", 10_000)]
     public void WhenTheSourceStops_ThenTheReconnectDelayDependsOnWhy(string restart, int expectedMilliseconds)
     {
         // Arrange
