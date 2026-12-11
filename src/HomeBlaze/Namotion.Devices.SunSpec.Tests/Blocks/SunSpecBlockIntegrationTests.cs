@@ -191,6 +191,30 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenPortChangesAfterTheBlockIsSwitchedOff_ThenTheBlockIsProbedAgain()
+    {
+        // Arrange
+        using var stallingServer = new SunSpecTestServer();
+        stallingServer.Start((1, CreateChain()));
+        stallingServer.SetDroppedRange(BlockAddress, BlockAddress + BlockLength);
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 40f, power: 900f);
+        await using var host = await HostedSunSpecDevice.StartAsync(stallingServer.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
+
+        // Act
+        host.Device.Port = server.Port;
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.4m,
+            WaitTimeout,
+            message: "The block should be probed on the other endpoint and read.");
+    }
+
+    [Fact]
     public async Task WhenBlockOverlapsTheChain_ThenItIsNotRead()
     {
         // Arrange

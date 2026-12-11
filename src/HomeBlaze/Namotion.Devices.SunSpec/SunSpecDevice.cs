@@ -83,6 +83,9 @@ public partial class SunSpecDevice :
     // source starts.
     private Dictionary<(byte UnitId, string Name), SunSpecBlockState> _blockStates = [];
 
+    // The configured endpoint _blockStates were found on; another endpoint may be another device.
+    private (string? HostAddress, int Port) _blockStatesEndpoint;
+
     // Written by the discovery, read by the status loop: false while a discovery replaces model subjects, whose
     // polled model IDs would otherwise look like a chain change.
     private bool _isChainGuardArmed;
@@ -664,6 +667,12 @@ public partial class SunSpecDevice :
 
                 // Not reset with the other discovery state: changing an unrelated setting must not probe a block that may
                 // stall the device again.
+                if (_blockStatesEndpoint != (HostAddress, Port))
+                {
+                    _blockStatesEndpoint = (HostAddress, Port);
+                    _blockStates = [];
+                }
+
                 _blockStates = SunSpecBlockDiscovery.KeepUnchangedStates(_blockStates, BlockConfigurations, BlockDefinitions, blocks, blockDefinitions);
                 BlockDefinitions = blockDefinitions;
                 BlockConfigurations = blocks;
