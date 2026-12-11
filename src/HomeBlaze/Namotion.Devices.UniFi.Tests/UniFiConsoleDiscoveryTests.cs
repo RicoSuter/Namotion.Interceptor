@@ -71,6 +71,28 @@ public class UniFiConsoleDiscoveryTests
     }
 
     [Fact]
+    public void WhenAReplyTextHasControlOrFormatCharactersOrIsLong_ThenTheyAreRemovedAndTheTextIsCut()
+    {
+        // Arrange
+        var name = System.Text.Encoding.UTF8.GetBytes(" uni\nfi\u202E1\u0007 ");
+        var model = System.Text.Encoding.UTF8.GetBytes(new string('M', 100));
+        var entries = new List<byte> { 0x01, 0x00, 0x06, 0x00, 0x00, 0x5E, 0x00, 0x53, 0x02 };
+        entries.AddRange([0x0B, 0x00, (byte)name.Length]);
+        entries.AddRange(name);
+        entries.AddRange([0x0C, 0x00, (byte)model.Length]);
+        entries.AddRange(model);
+        byte[] payload = [0x01, 0x00, 0x00, (byte)entries.Count, .. entries];
+
+        // Act
+        var reply = UniFiDiscoveryReply.TryParse(payload);
+
+        // Assert
+        Assert.NotNull(reply);
+        Assert.Equal("unifi1", reply.Name);
+        Assert.Equal(new string('M', UniFiDiscoveryReply.MaximumTextLength), reply.Model);
+    }
+
+    [Fact]
     public void WhenAReplyHasNoNetworkVersion_ThenItIsNotListed()
     {
         // Arrange

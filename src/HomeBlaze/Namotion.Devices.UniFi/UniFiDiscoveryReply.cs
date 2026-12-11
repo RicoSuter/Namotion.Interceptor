@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 
 namespace Namotion.Devices.UniFi;
@@ -8,6 +9,10 @@ namespace Namotion.Devices.UniFi;
 /// </summary>
 /// <param name="MacAddress">The MAC address in upper case with colons.</param>
 /// <param name="Name">The host name, or null when the reply carries none.</param>
+/// <remarks>
+/// Any host can answer, so each text is read without control and format characters, trimmed and cut to
+/// <see cref="MaximumTextLength"/> characters.
+/// </remarks>
 /// <param name="Model">The short model, such as <c>UCGF</c>, or null.</param>
 /// <param name="NetworkVersion">The version of the Network application, which only a console reports, or null.</param>
 internal sealed record UniFiDiscoveryReply(string MacAddress, string? Name, string? Model, string? NetworkVersion)
@@ -20,6 +25,7 @@ internal sealed record UniFiDiscoveryReply(string MacAddress, string? Name, stri
     private const byte ModelType = 0x0C;
     private const byte NetworkVersionType = 0x16;
     private const string HexDigits = "0123456789ABCDEF";
+    internal const int MaximumTextLength = 64;
 
     /// <summary>
     /// Reads a reply from one datagram: version 1, command 0, the big-endian length of the rest, then entries of a type
@@ -77,7 +83,24 @@ internal sealed record UniFiDiscoveryReply(string MacAddress, string? Name, stri
 
         private static string? ReadText(ReadOnlySpan<byte> value)
         {
-            var text = Encoding.UTF8.GetString(value).Trim();
+            var decoded = Encoding.UTF8.GetString(value);
+            var builder = new StringBuilder(Math.Min(decoded.Length, MaximumTextLength));
+            foreach (var character in decoded)
+            {
+                if (!char.IsControl(character) && CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.Format)
+                {
+                    builder.Append(character);
+                }
+            }
+
+            var text = builder.ToString().Trim();
+            if (text.Length > MaximumTextLength)
+            {
+                // A surrogate pair is never cut in half.
+                var length = char.IsHighSurrogate(text[MaximumTextLength - 1]) ? MaximumTextLength - 1 : MaximumTextLength;
+                text = text[..length].TrimEnd();
+            }
+
             return text.Length == 0 ? null : text;
         }
 

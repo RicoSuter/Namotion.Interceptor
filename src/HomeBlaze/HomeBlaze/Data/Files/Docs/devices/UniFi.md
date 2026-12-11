@@ -64,7 +64,7 @@ curl -k -X POST -H "X-API-Key: <key>" -H "Content-Type: application/json" -d '{}
 
 ## Discovery
 
-The Discover page of the create dialog finds consoles with the discovery request of UniFi devices: a 4-byte broadcast to UDP port 10001 of the local network. A console answers with its name, model, MAC address and Network version, and is listed with them. Only devices that report a Network version are listed, which leaves out switches and access points. A console that is already added is recognized by its MAC address, once the subject is connected, or by its host address.
+The Discover page of the create dialog finds consoles with the discovery request of UniFi devices: a 4-byte broadcast to UDP port 10001 of the local network. A console answers with its name, model, MAC address and Network version, and is listed with them. Any host on the network can answer, so the name, model and version are read without control and format characters and cut to 64 characters. Only devices that report a Network version are listed, which leaves out switches and access points. A console that is already added is recognized by its MAC address, once the subject is connected, or by its host address.
 
 The broadcast reaches only the network the HomeBlaze host is in. A console in another VLAN, or HomeBlaze in a container on a bridge network, does not see it; enter the address by hand then.
 
