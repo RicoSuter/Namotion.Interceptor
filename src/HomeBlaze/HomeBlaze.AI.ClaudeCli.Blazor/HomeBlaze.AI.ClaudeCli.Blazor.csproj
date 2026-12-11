@@ -9,6 +9,7 @@
         <ProjectReference Include="..\HomeBlaze.AI.ClaudeCli\HomeBlaze.AI.ClaudeCli.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI.Blazor\HomeBlaze.AI.Blazor.csproj" />
         <PackageReference Include="MudBlazor" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
         <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
     </ItemGroup>
 

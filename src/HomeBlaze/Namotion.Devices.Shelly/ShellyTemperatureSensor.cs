@@ -32,6 +32,12 @@ public partial class ShellyTemperatureSensor :
     public ShellyTemperatureSensor(int index)
     {
         Index = index;
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value back to unknown, as on a new sensor.</summary>
+    internal void ClearValues()
+    {
         Temperature = null;
         LastUpdated = null;
     }

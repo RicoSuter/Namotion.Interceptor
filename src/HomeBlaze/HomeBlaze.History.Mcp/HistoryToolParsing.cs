@@ -198,7 +198,7 @@ public static class HistoryToolParsing
     }
 
     /// <summary>
-    /// Maps a property's declared type to the response value-type hint (number / string / boolean / enum).
+    /// Maps a property's declared type to the response value-type hint (number / string / boolean / enum / object).
     /// Derived from the type itself, not the storage column, so bool and enum are distinguished from their columns.
     /// </summary>
     public static string ValueType(Type type)
@@ -217,6 +217,11 @@ public static class HistoryToolParsing
         if (underlying == typeof(string))
         {
             return "string";
+        }
+
+        if (HistoryEligibility.IsRecordedAsJson(underlying))
+        {
+            return "object";
         }
 
         return "number";

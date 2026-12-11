@@ -76,6 +76,38 @@ public class SunSpecDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenAFoundUnitLosesItsMarker_ThenLaterDiscoveriesReadOnlyItsKnownMarkerAddress()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start((1, CreateChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.UnitIds = [1, 2];
+            device.MinimumRediscoveryInterval = TimeSpan.FromMilliseconds(200);
+        });
+        var device = host.Device;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            WaitTimeout,
+            message: "Unit 1 should be discovered without unit 2.");
+        var discoveryCount = device.DiscoveryCount;
+        var requestCount = server.Requests.Count;
+
+        // Act
+        server.WriteRegisters(40000, [0, 0]);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.DiscoveryCount >= discoveryCount + 3,
+            WaitTimeout,
+            message: "Several rediscoveries should run.");
+
+        // Assert
+        var unitOneRequests = server.Requests.Skip(requestCount).Where(request => request.UnitId == 1).ToArray();
+        Assert.Contains(unitOneRequests, request => request.Address == 40000);
+        Assert.DoesNotContain(unitOneRequests, request => request.Address is 50000 or 0);
+    }
+
+    [Fact]
     public async Task WhenAPlannedRediscoveryRuns_ThenTheStatusStaysRunningAndTheMissingUnitIsWarnedOnce()
     {
         // Arrange

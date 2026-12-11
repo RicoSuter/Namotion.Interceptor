@@ -14,7 +14,13 @@ internal sealed record SunSpecChainEntry(int ModelId, int Address, int Length, u
 /// <summary>
 /// The model chain of one unit.
 /// </summary>
-internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChainEntry> Models);
+internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChainEntry> Models)
+{
+    /// <summary>
+    /// Gets the manufacturer and model from the Common model the chain starts with, or <c>null</c> without one.
+    /// </summary>
+    public (string? Manufacturer, string? Model) GetCommonIdentity() => SunSpecCommonIdentity.Read(this);
+}
 
 /// <summary>
 /// Finds the "SunS" marker and walks the model chain behind it.
@@ -26,24 +32,31 @@ internal static class SunSpecChainReader
     /// </summary>
     public const int MaximumModelCount = 500;
 
-    private const int MaximumRegistersPerRead = 125;
+    /// <summary>The Modbus limit of registers per read request.</summary>
+    public const int MaximumRegistersPerRead = 125;
+
+    /// <summary>The number of addressable registers, 0 to 65535.</summary>
+    public const int AddressCount = 65536;
+
     private const ushort EndModelId = 0xFFFF;
-    private const int AddressCount = 65536;
 
     // The base addresses the SunSpec specification allows for the marker, in the order they are tried.
     private static readonly int[] MarkerAddresses = [40000, 50000, 0];
 
     /// <summary>
-    /// Reads the chain, or returns <c>null</c> when no allowed base address holds the "SunS" marker.
+    /// Reads the chain, or returns <c>null</c> when no allowed base address holds the "SunS" marker. With
+    /// <paramref name="knownMarkerAddress"/> only that address is tried, so a device that answers the marker read wrongly
+    /// for a moment, while it restarts, never gets reads at base addresses it may not support.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// The chain is malformed: it overruns the address space, has more than <see cref="MaximumModelCount"/> models, or a
+    /// The chain is malformed: it overruns the address space, has more than <see cref="MaximumModelCount"/> models, has a
+    /// model with ID 0, or a
     /// read inside it is rejected or returns the wrong number of registers. A rejected read of a model's ID and length
     /// registers is accepted when the ID register alone holds the end model ID.
     /// </exception>
-    public static async Task<SunSpecChain?> ReadAsync(SunSpecRegisterReader read, CancellationToken cancellationToken)
+    public static async Task<SunSpecChain?> ReadAsync(SunSpecRegisterReader read, int? knownMarkerAddress, CancellationToken cancellationToken)
     {
-        foreach (var markerAddress in MarkerAddresses)
+        foreach (var markerAddress in knownMarkerAddress is { } known ? [known] : MarkerAddresses)
         {
             var marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
             if (marker is [0x5375, 0x6E53])
@@ -72,6 +85,13 @@ internal static class SunSpecChainReader
             if (header is null || header[0] == EndModelId)
             {
                 return models;
+            }
+
+            // No model has ID 0; a device that is still starting may answer with zeros, so the walk stops here
+            // instead of reading on through registers that belong to nothing.
+            if (header[0] == 0)
+            {
+                throw new InvalidDataException($"The model chain has a model with ID 0 at {address}.");
             }
 
             if (models.Count == MaximumModelCount)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using Xunit;
@@ -8,6 +9,127 @@ namespace HomeBlaze.History.Blazor.Tests;
 public class PropertyHistoryChartModelTests
 {
     private static readonly IReadOnlyList<string> NumberAggregations = HistoryAggregations.All;
+
+    [Theory]
+    [InlineData("""{"latitude":47.5,"longitude":8.25,"position":{"floor":2}}""", """latitude 47.5, longitude 8.25, position {"floor":2}""")]
+    [InlineData("\"On\"", "On")]
+    [InlineData("""{"$oversize":true,"size":99}""", "(value too large)")]
+    [InlineData("{}", "(empty)")]
+    [InlineData(null, "no value")]
+    public void WhenTableValueIsFormatted_ThenTextMatches(string? json, string expected)
+    {
+        // Arrange
+        var point = new HistoryPoint(DateTimeOffset.UnixEpoch, null,
+            json is null ? null : JsonSerializer.Deserialize<JsonElement>(json));
+
+        // Act
+        var text = PropertyHistoryChartModel.FormatTableValue(point);
+
+        // Assert
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void WhenTableRowsAreBuilt_ThenNewestIsFirst()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(1), "\"A\""), CreateJsonPoint(from.AddMinutes(2), "\"B\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(2), "B"), (from.AddMinutes(1), "A")], rows);
+    }
+
+    [Fact]
+    public void WhenRawSampleIsNull_ThenRowShowsNoValue()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from.AddMinutes(1), null, null)];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(1), "no value")], rows);
+    }
+
+    [Fact]
+    public void WhenNumericRawWindowHoldsOnlyNulls_ThenNoRowIsBuilt()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from.AddMinutes(1), null, null), new(from.AddMinutes(2), null, null)];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(null, from, points, isRaw: true, keepsRecordedNulls: false);
+
+        // Assert
+        Assert.Empty(rows);
+    }
+
+    [Fact]
+    public void WhenBucketIsNull_ThenRowIsDropped()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        HistoryPoint[] points = [new(from, null, null), CreateJsonPoint(from.AddHours(1), "\"A\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(CreateJsonPoint(from.AddDays(-1), "\"Held\""), from, points, isRaw: false, keepsRecordedNulls: false);
+
+        // Assert
+        Assert.Equal([(from.AddHours(1), "A")], rows);
+    }
+
+    [Fact]
+    public void WhenValueIsHeldAtStart_ThenItIsOldestRowAtStart()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var held = CreateJsonPoint(from.AddDays(-3), "\"Parked\"");
+        HistoryPoint[] points = [CreateJsonPoint(from.AddMinutes(5), "\"Driving\"")];
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, points, isRaw: true, keepsRecordedNulls: true);
+
+        // Assert
+        Assert.Equal([(from.AddMinutes(5), "Driving"), (from, "Parked")], rows);
+    }
+
+    [Fact]
+    public void WhenValueIsHeldAndNoSampleIsInWindow_ThenHeldValueIsOnlyRow()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var held = CreateJsonPoint(from.AddDays(-3), "\"Parked\"");
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(held, from, [], isRaw: true, keepsRecordedNulls: true);
+
+        // Assert
+        Assert.Equal([(from, "Parked")], rows);
+    }
+
+    [Fact]
+    public void WhenSampleIsAtStart_ThenHeldValueIsNotDuplicated()
+    {
+        // Arrange
+        var from = DateTimeOffset.UnixEpoch;
+        var sample = CreateJsonPoint(from, "\"Parked\"");
+
+        // Act
+        var rows = PropertyHistoryChartModel.BuildTableRows(sample, from, [sample], isRaw: true, keepsRecordedNulls: true);
+
+        // Assert
+        Assert.Equal([(from, "Parked")], rows);
+    }
+
+    private static HistoryPoint CreateJsonPoint(DateTimeOffset timestamp, string json) =>
+        new(timestamp, null, JsonSerializer.Deserialize<JsonElement>(json));
 
     [Theory]
     [InlineData(1, 0, 0, 30)]    // 1h range / 200 = 18s -> 30s
@@ -825,7 +947,7 @@ public class PropertyHistoryChartModelTests
     public void WhenTheDialogOpensWithoutSettings_ThenItShowsTheLastHourAutoAndTheFirstOfferedAggregation()
     {
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(null, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(null, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(new PropertyHistoryChartModel.DialogSelection(0, 0, HistoryAggregations.TimeWeightedAverage), selection);
@@ -838,7 +960,7 @@ public class PropertyHistoryChartModelTests
         string[] offered = [HistoryAggregations.Last, HistoryAggregations.First, HistoryAggregations.Count];
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, isDiscrete: true);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(null, offered, opensOnRawSamples: true);
 
         // Assert
         Assert.True(PropertyHistoryChartModel.Periods[selection.PeriodIndex].IsRaw);
@@ -853,7 +975,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(TimeSpan.FromHours(6), period, HistoryAggregations.Maximum);
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal("Last 6 hours", PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
@@ -871,7 +993,7 @@ public class PropertyHistoryChartModelTests
 
         // Act
         var selection = PropertyHistoryChartModel.GetInitialSelection(
-            new PropertyHistoryDialogSettings(Period: period), NumberAggregations, isDiscrete: false);
+            new PropertyHistoryDialogSettings(Period: period), NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(period, PropertyHistoryChartModel.Periods[selection.PeriodIndex]);
@@ -889,7 +1011,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(TimeSpan.FromMinutes(rangeMinutes));
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, NumberAggregations, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(expectedLabel, PropertyHistoryChartModel.RangePresets[selection.RangeIndex].Label);
@@ -904,7 +1026,7 @@ public class PropertyHistoryChartModelTests
         var settings = new PropertyHistoryDialogSettings(Aggregation: HistoryAggregations.Sum);
 
         // Act
-        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, offered, isDiscrete: false);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(settings, offered, opensOnRawSamples: false);
 
         // Assert
         Assert.Equal(HistoryAggregations.Last, selection.Aggregation);

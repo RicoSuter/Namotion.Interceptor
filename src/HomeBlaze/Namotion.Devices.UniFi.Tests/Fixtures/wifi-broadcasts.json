@@ -1,0 +1,69 @@
+{
+  "offset": 0,
+  "limit": 200,
+  "count": 3,
+  "totalCount": 3,
+  "data": [
+    {
+      "type": "STANDARD",
+      "id": "fd01a108-9e59-40bf-969d-9a0e60d41216",
+      "name": "Wifi 01",
+      "enabled": true,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      },
+      "network": {
+        "type": "SPECIFIC",
+        "networkId": "7c4fd60e-b9ed-4488-97e4-649543c671c4"
+      },
+      "securityConfiguration": {
+        "type": "WPA3_PERSONAL"
+      },
+      "broadcastingFrequenciesGHz": [
+        5,
+        2.4,
+        6
+      ]
+    },
+    {
+      "type": "STANDARD",
+      "id": "635b3ad8-711b-4bcc-9a2d-a2abb942681b",
+      "name": "Wifi 02",
+      "enabled": true,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      },
+      "network": {
+        "type": "SPECIFIC",
+        "networkId": "ddd0069d-8ff9-4159-a6ce-7fc615dc4f5a"
+      },
+      "securityConfiguration": {
+        "type": "WPA2_WPA3_PERSONAL"
+      },
+      "broadcastingFrequenciesGHz": [
+        5,
+        2.4
+      ]
+    },
+    {
+      "type": "STANDARD",
+      "id": "8c6953c6-45f1-4fcb-96cf-0c529435c15e",
+      "name": "Wifi 03",
+      "enabled": true,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      },
+      "network": {
+        "type": "SPECIFIC",
+        "networkId": "7c4fd60e-b9ed-4488-97e4-649543c671c4"
+      },
+      "securityConfiguration": {
+        "type": "WPA2_PERSONAL"
+      },
+      "broadcastingFrequenciesGHz": [
+        5,
+        2.4
+      ]
+    }
+  ]
+}

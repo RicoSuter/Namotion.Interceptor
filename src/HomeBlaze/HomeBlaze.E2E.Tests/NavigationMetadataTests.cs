@@ -564,7 +564,8 @@ public class NavigationMetadataTests
 
             // MudDialog puts its test id on its content, which does not hold the actions.
             var dialog = page.Locator(".mud-dialog").Filter(new() { Has = page.GetByTestId("metadata-edit-dialog") });
-            var alignment = dialog.Locator("input[data-testid='metadata-alignment']");
+            // MudSelect puts the test id on the element showing the selected item, not on the input holding the value.
+            var alignment = dialog.Locator(".mud-input-control").Filter(new() { Has = page.GetByTestId("metadata-alignment") }).Locator("input");
             await Assertions.Expect(alignment).ToHaveValueAsync("Right");
 
             // Act

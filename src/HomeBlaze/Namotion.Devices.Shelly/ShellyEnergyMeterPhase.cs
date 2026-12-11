@@ -55,6 +55,12 @@ public partial class ShellyEnergyMeterPhase :
     public ShellyEnergyMeterPhase(string phase)
     {
         Phase = phase;
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value back to unknown, as on a new phase.</summary>
+    internal void ClearValues()
+    {
         ElectricalVoltage = null;
         ElectricalCurrent = null;
         ElectricalFrequency = null;

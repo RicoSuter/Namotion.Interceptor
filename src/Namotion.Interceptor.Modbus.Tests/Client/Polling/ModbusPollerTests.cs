@@ -65,6 +65,13 @@ public partial class ModbusPollerTests
     }
 
     [InterceptorSubject]
+    public partial class RangeSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, Scale = 0.01, Minimum = 0, Maximum = 1)]
+        public partial decimal? Level { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class LongStringSubject
     {
         [ModbusRegister(0, ModbusDataType.String, Length = LongStringLength)]
@@ -265,6 +272,31 @@ public partial class ModbusPollerTests
     }
 
     [Fact]
+    public async Task WhenValueIsOutsideRange_ThenNullIsAppliedOnceUntilTheRawValueChanges()
+    {
+        // Arrange
+        var subject = new RangeSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 120);
+
+        // Act
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var outOfRangeCycle = Apply(poller);
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var unchangedCycle = Apply(poller);
+        reader.SetRegister(0, 100);
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var inRangeCycle = Apply(poller);
+
+        // Assert
+        Assert.Null(Assert.Single(outOfRangeCycle).Value);
+        Assert.Empty(unchangedCycle);
+        Assert.Equal(1.00m, Assert.Single(inRangeCycle).Value);
+    }
+
+    [Fact]
     public async Task WhenConversionFails_ThenOtherValuesAreStillApplied()
     {
         // Arrange (a scale factor exponent of 29 is outside the decimal range)
@@ -353,7 +385,8 @@ public partial class ModbusPollerTests
         await poller.ReadAsync(reader, CancellationToken.None);
 
         // Assert
-        Assert.False(applied.ContainsKey("Second"));
+        Assert.True(applied.ContainsKey("Second"));
+        Assert.Null(applied["Second"]);
         Assert.Equal(42, applied["First"]);
         Assert.Equal(12.3m, applied["Scaled"]);
         Assert.Equal(1, metrics.UnavailablePropertyCount);
@@ -376,12 +409,30 @@ public partial class ModbusPollerTests
         await poller.ReadAsync(reader, CancellationToken.None);
 
         // Assert
-        Assert.False(applied.ContainsKey("Pump"));
+        Assert.True(applied.ContainsKey("Pump"));
+        Assert.Null(applied["Pump"]);
         Assert.Equal(42, applied["First"]);
         Assert.Equal(1, metrics.TotalFailedRequests);
         Assert.Equal(1, metrics.UnavailablePropertyCount);
         Assert.Equal(1, metrics.BatchCount);
         Assert.DoesNotContain(reader.Requests, request => request.AddressSpace == ModbusAddressSpace.Coil);
+    }
+
+    [Fact]
+    public async Task WhenMappingBecomesUnavailable_ThenNullIsAppliedOnlyOnce()
+    {
+        // Arrange
+        var (poller, reader, _) = Create();
+        reader.Reject(0, ModbusAddressSpace.Coil);
+        await poller.ReadAsync(reader, CancellationToken.None);
+        Apply(poller);
+
+        // Act
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var secondCycle = Apply(poller);
+
+        // Assert
+        Assert.False(secondCycle.ContainsKey("Pump"));
     }
 
     [Theory]
@@ -780,7 +831,8 @@ public partial class ModbusPollerTests
         await poller.ReadAsync(reader, CancellationToken.None);
 
         // Assert
-        Assert.Equal(7, Assert.Single(applied).Value);
+        Assert.Equal(7, applied["After"]);
+        Assert.Null(applied[nameof(LongStringSubject.Text)]);
         Assert.Equal(1, metrics.TotalFailedRequests);
         Assert.Equal(1, metrics.UnavailablePropertyCount);
         Assert.Equal(1, metrics.BatchCount);

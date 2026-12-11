@@ -98,7 +98,7 @@ public partial class SqliteHistoryStoreSubject :
     public partial string DatabasePath { get; set; }
 
     /// <summary>
-    /// Maximum JSON value size in characters; larger string values are recorded as an oversize placeholder.
+    /// Maximum JSON value size in characters; larger JSON values (a string, enum or historizable value) are recorded as an oversize placeholder.
     /// </summary>
     [Configuration]
     public partial int MaxJsonSize { get; set; }
@@ -125,7 +125,7 @@ public partial class SqliteHistoryStoreSubject :
     public partial long RecordedCount { get; set; }
 
     /// <summary>
-    /// Number of oversize string values replaced with a placeholder.
+    /// Number of oversize JSON values (a string, enum or historizable value) replaced with a placeholder.
     /// </summary>
     [State]
     [Category("Statistics")]
@@ -294,7 +294,7 @@ public partial class SqliteHistoryStoreSubject :
             // The change-queue subscription is live from construction, before the first await. The
             // coverage session starts only afterwards, so no change can fall inside claimed coverage
             // without reaching the engine.
-            recorder = new HistoryChangeRecorder(engine, resolver);
+            recorder = new HistoryChangeRecorder(engine, resolver, _logger);
             _recorder = recorder;
 
             // A recorder is not a sink that can fall behind the model, so the settled condition never holds
