@@ -335,6 +335,85 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenTheConnectionIsLostAfterADiscovery_ThenTheReconnectDelayGrows()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The lost connection should back off.");
+        var firstDelay = host.Device.TimeoutRetryDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The delay should grow after the next failure.");
+    }
+
+    [Fact]
+    public async Task WhenReconnectsAreRefusedAfterADiscovery_ThenTheReconnectDelayGrows()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act: the server stays stopped, so every later source is refused before its own discovery.
+        server.Stop();
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The lost connection should back off.");
+        var firstDelay = host.Device.TimeoutRetryDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The refused reconnect should back off longer.");
+        var secondDelay = host.Device.TimeoutRetryDelay;
+
+        // Assert
+        Assert.Equal(firstDelay * 2, secondDelay);
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionIsRefusedBeforeAnyDiscovery_ThenTheDelayDoesNotGrow()
+    {
+        // Arrange: the server is never started, so nothing listens on its port.
+        using var server = new SunSpecTestServer();
+
+        // Act
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage == "Connection refused: the device may accept only one Modbus TCP client",
+            WaitTimeout,
+            message: "The refused connection should be reported.");
+
+        // Assert: the status loop checks the source every second.
+        var backoff = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, TimeSpan.FromSeconds(3)));
+        Assert.NotNull(backoff);
+        Assert.Equal(0, host.Device.DiscoveryCount);
+    }
+
+    [Fact]
+    public async Task WhenRefusedAfterADiscovery_ThenTheStatusNamesTheNextAttempt()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.StatusMessage is { } message &&
+                  message.StartsWith("Connection refused: the device may accept only one Modbus TCP client", StringComparison.Ordinal) &&
+                  message.Contains("next attempt in", StringComparison.Ordinal),
+            WaitTimeout,
+            message: "The refused reconnect should name the next attempt.");
+    }
+
+    [Fact]
     public async Task WhenNoUnitHasAMarker_ThenStatusSaysSo()
     {
         // Arrange

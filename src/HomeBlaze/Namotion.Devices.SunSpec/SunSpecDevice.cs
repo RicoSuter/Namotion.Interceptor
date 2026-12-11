@@ -99,8 +99,11 @@ public partial class SunSpecDevice :
     // Written and read by the run loop; tests read it through TimeoutRetryDelay.
     private long _timeoutRetryDelayTicks;
 
+    // Set by a discovery, cleared by a configuration change, read by the run loop when a source starts.
+    private bool _hasDiscoveredSinceConfigurationChange;
+
     // The source's last error when its first discovery started, boxed because that error may be null; null until then.
-    // Reset by the run loop before a source starts, set by that source's first discovery, read by the status loop.
+    // Set by the run loop when a source starts, by that source's first discovery while still null, read by the status loop.
     private StrongBox<Exception?>? _errorAtFirstDiscovery;
 
     private int _discoveryCount;
@@ -115,12 +118,12 @@ public partial class SunSpecDevice :
         ChainChanged,
         Rediscovery,
 
-        // The device stopped answering a request: reconnect after a growing delay.
-        TimedOut
+        // A connection failure after a discovery: reconnect after a growing delay.
+        Unreachable
     }
 
     /// <summary>
-    /// The longest delay before reconnecting after the device stopped answering a request.
+    /// The longest delay before reconnecting after a connection failure that followed a discovery.
     /// </summary>
     internal static readonly TimeSpan MaximumTimeoutRetryDelay = TimeSpan.FromMinutes(10);
 
@@ -139,14 +142,15 @@ public partial class SunSpecDevice :
     internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the shortest first delay before reconnecting after a request timeout, the retry time of the Modbus
-    /// source (<see cref="ModbusClientConfiguration.RetryTime"/>, 10 seconds). Only tests lower it.
+    /// Gets or sets the shortest first delay before reconnecting after a connection failure that followed a discovery,
+    /// the retry time of the Modbus source (<see cref="ModbusClientConfiguration.RetryTime"/>, 10 seconds). Only tests
+    /// lower it.
     /// </summary>
     internal TimeSpan MinimumTimeoutRetryDelay { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Gets the delay of the last reconnect after a request timeout, or zero once a source completed its initial load
-    /// and a poll cycle, or the configuration changed.
+    /// Gets the delay of the last reconnect after a connection failure that followed a discovery, or zero once a source
+    /// completed its initial load and a poll cycle, or the configuration changed.
     /// </summary>
     internal TimeSpan TimeoutRetryDelay => TimeSpan.FromTicks(Volatile.Read(ref _timeoutRetryDelayTicks));
 
@@ -265,6 +269,7 @@ public partial class SunSpecDevice :
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
         RecordErrorAtFirstDiscovery(context);
+        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, true);
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
@@ -485,7 +490,11 @@ public partial class SunSpecDevice :
                 StatusMessage = "Connecting...";
             }
 
-            Volatile.Write(ref _errorAtFirstDiscovery, null);
+            // After a discovery since the last configuration change, every failure of a later source counts, also a refused
+            // connect before its own discovery, so a device that drops off after a backoff keeps escalating.
+            Volatile.Write(
+                ref _errorAtFirstDiscovery,
+                Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) ? new StrongBox<Exception?>(null) : null);
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
             restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, stoppingToken).ConfigureAwait(false);
         }
@@ -506,14 +515,13 @@ public partial class SunSpecDevice :
         }
 
         TimeSpan reconnectDelay;
-        if (restart == SourceRestart.TimedOut)
+        if (restart == SourceRestart.Unreachable)
         {
             reconnectDelay = GetNextTimeoutRetryDelay(TimeoutRetryDelay, pollingInterval, MinimumTimeoutRetryDelay);
             Volatile.Write(ref _timeoutRetryDelayTicks, reconnectDelay.Ticks);
             Status = ServiceStatus.Error;
-            var problem = HasAnsweredWrongly(source.Diagnostics.LastError) ? "The device answered with a reply that does not fit" : "The device stopped answering";
             StatusMessage = JoinMessages(
-                $"{problem}; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
+                $"{GetConnectionFailureCause(source.Diagnostics.LastError)}; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
                 Volatile.Read(ref _discoveryStatusMessage));
         }
         else
@@ -551,9 +559,9 @@ public partial class SunSpecDevice :
             }
 
             ResetTimeoutRetryDelayOncePolled(diagnostics);
-            if (HasTimedOut(diagnostics))
+            if (HasFailedAfterDiscovery(diagnostics))
             {
-                return SourceRestart.TimedOut;
+                return SourceRestart.Unreachable;
             }
 
             if (HasChainChanged(hostAddress))
@@ -578,7 +586,7 @@ public partial class SunSpecDevice :
     /// <summary>
     /// Gets how long to wait before the next connect: one polling interval after a failure or a chain change, which
     /// may come from a device still rebuilding its chain, a short moment after a planned rediscovery, and none after a
-    /// configuration change. A request timeout waits <see cref="GetNextTimeoutRetryDelay"/> instead.
+    /// configuration change. A connection failure after a discovery waits <see cref="GetNextTimeoutRetryDelay"/> instead.
     /// </summary>
     internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval) => restart switch
     {
@@ -609,9 +617,9 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets the delay before the next attempt after a request timeout: the longer of <paramref name="pollingInterval"/>
-    /// and <paramref name="minimumDelay"/> first, then twice the previous delay, at most
-    /// <see cref="MaximumTimeoutRetryDelay"/>.
+    /// Gets the delay before the next attempt after a connection failure that followed a discovery: the longer of
+    /// <paramref name="pollingInterval"/> and <paramref name="minimumDelay"/> first, then twice the previous delay, at
+    /// most <see cref="MaximumTimeoutRetryDelay"/>.
     /// </summary>
     internal static TimeSpan GetNextTimeoutRetryDelay(TimeSpan previous, TimeSpan pollingInterval, TimeSpan minimumDelay)
     {
@@ -626,6 +634,7 @@ public partial class SunSpecDevice :
         _initialRediscoveryInterval = pollingInterval > MinimumRediscoveryInterval ? pollingInterval : MinimumRediscoveryInterval;
         Volatile.Write(ref _rediscoveryIntervalTicks, _initialRediscoveryInterval.Ticks);
         Volatile.Write(ref _timeoutRetryDelayTicks, 0);
+        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, false);
         _missingUnitIds = [];
         foreach (var unit in Units.Values)
         {
@@ -750,8 +759,39 @@ public partial class SunSpecDevice :
         return parts.Length == 0 ? null : string.Join("; ", parts);
     }
 
-    private static bool HasAnsweredWrongly(Exception? exception)
-        => exception is not null && HasInChain(exception, static current => current is ModbusProtocolException);
+    /// <summary>
+    /// Gets whether <paramref name="exception"/> or one of its inner exceptions is a timeout, a reply that does not fit,
+    /// or a socket or IO error such as a refused, reset or closed connection.
+    /// </summary>
+    internal static bool IsConnectionFailure(Exception exception)
+        => HasInChain(exception, static current => current is TimeoutException or ModbusProtocolException or IOException or SocketException);
+
+    /// <summary>
+    /// Gets what the status names as the cause of a connection failure: a refused connection, a reply that does not fit,
+    /// a device that stopped answering, or otherwise a closed connection.
+    /// </summary>
+    internal static string GetConnectionFailureCause(Exception? exception)
+    {
+        if (exception is null)
+        {
+            return "The device closed the connection";
+        }
+
+        if (IsConnectionRefused(exception))
+        {
+            return ConnectionRefusedMessage;
+        }
+
+        // The connection wraps a frame it cannot delimit in an IOException.
+        if (HasInChain(exception, static current => current is ModbusProtocolException or InvalidDataException))
+        {
+            return "The device answered with a reply that does not fit";
+        }
+
+        return HasInChain(exception, static current => current is TimeoutException)
+            ? "The device stopped answering"
+            : "The device closed the connection";
+    }
 
     private static bool IsConnectionRefused(Exception exception)
         => HasInChain(exception, static current => current is SocketException { SocketErrorCode: SocketError.ConnectionRefused });
@@ -788,15 +828,15 @@ public partial class SunSpecDevice :
         }
     }
 
-    // Before the first discovery of the source, a connect timeout keeps the normal retry. Afterwards any timeout, also one
-    // of the source's own reconnects, means the device stopped answering requests, and a reply that does not fit means it
-    // answers wrongly; both back off. The source keeps its last error until
-    // it stops, so an error that was already there when the first discovery started is no new timeout.
-    private bool HasTimedOut(ModbusClientDiagnostics diagnostics)
+    // Before the device's first discovery since a configuration change, a failed connect keeps the normal retry: another
+    // client may hold a single-client device's only connection. Afterwards every connection failure backs off, also one
+    // of the source's own reconnects. The source keeps its last error until it stops, so an error that was already there
+    // when its first discovery started is no new failure.
+    private bool HasFailedAfterDiscovery(ModbusClientDiagnostics diagnostics)
         => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
            diagnostics.LastError is { } lastError &&
            !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
-           HasInChain(lastError, static current => current is TimeoutException or ModbusProtocolException);
+           IsConnectionFailure(lastError);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {
