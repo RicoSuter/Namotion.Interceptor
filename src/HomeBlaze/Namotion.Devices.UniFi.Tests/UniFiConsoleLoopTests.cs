@@ -309,7 +309,7 @@ public class UniFiConsoleLoopTests
 
         // Assert
         Assert.Contains(handler.Requests, request => request.Path.EndsWith($"/v1/sites/{SiteId}/clients", StringComparison.Ordinal));
-        Assert.Equal(SiteId.ToString(), test.Console.SiteId);
+        Assert.Equal(SiteId.ToString(), test.Console.KnownClients.SiteId);
     }
 
     [Theory]

@@ -42,7 +42,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Equal([GatewayMac, AccessPointMac, OtherAccessPointMac], console.Devices.Keys.Order());
@@ -57,7 +57,7 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(
+        console.SnapshotMerger.Apply(Snapshots.Create(
             [Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1, UniFiPortState.Up)])],
             [Snapshots.Client(ClientMac, "10.0.0.5")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
@@ -68,7 +68,7 @@ public class UniFiMergeTests
         var devices = console.Devices;
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(
+        console.SnapshotMerger.Apply(Snapshots.Create(
             [Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1, UniFiPortState.Down, speed: null)])],
             [Snapshots.Client(ClientMac, "10.0.0.6")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
@@ -90,7 +90,7 @@ public class UniFiMergeTests
         var console = CreateConsole();
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices()));
 
         // Assert
         Assert.Equal([AccessPointMac], console.Devices[GatewayMac].Devices.Keys);
@@ -110,7 +110,7 @@ public class UniFiMergeTests
             [Snapshots.Network("n40", "10.0.40.0/24", 40)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         var client = console.Clients[ClientMac];
@@ -126,13 +126,13 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
         var client = console.Clients[ClientMac];
         var clients = console.Clients;
         var publishedClients = console.Devices[AccessPointMac].Clients;
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: OtherAccessPointId)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: OtherAccessPointId)]));
 
         // Assert
         Assert.Same(clients, console.Clients);
@@ -153,14 +153,14 @@ public class UniFiMergeTests
             [Snapshots.Client(ClientMac, "10.0.40.130", uplinkDeviceId: AccessPointId)],
             [Snapshots.Network("n40", "10.0.40.0/24", 40)],
             [Snapshots.Wifi("w1", "n40")]);
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
         var deviceClients = console.Devices[AccessPointMac].Clients;
         var connectedDevices = console.Devices[GatewayMac].Devices;
         var networkClients = console.Networks["n40"].Clients;
         var networkWifiNetworks = console.Networks["n40"].WifiNetworks;
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Same(deviceClients, console.Devices[AccessPointMac].Clients);
@@ -177,7 +177,7 @@ public class UniFiMergeTests
         RadioInfo[] radios = [new("5GHz", "5GHz", 36, 80, null, null), new("5GHz 2", "5GHz", 100, 80, null, null)];
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, radios: radios)]));
+        console.SnapshotMerger.Apply(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, radios: radios)]));
 
         // Assert
         var deviceRadios = console.Devices[AccessPointMac].Radios;
@@ -194,7 +194,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac), Snapshots.Client(ClientMac)]);
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        var exception = Assert.Throws<InvalidOperationException>(() => console.SnapshotMerger.Apply(snapshot));
         Assert.Contains(ClientMac, exception.Message);
         Assert.Contains("clients", exception.Message);
         Assert.Empty(console.Devices);
@@ -208,7 +208,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create([Snapshots.Device(GatewayId, GatewayMac), Snapshots.Device(AccessPointId, GatewayMac)]);
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        var exception = Assert.Throws<InvalidOperationException>(() => console.SnapshotMerger.Apply(snapshot));
         Assert.Contains(GatewayMac, exception.Message);
         Assert.Contains("devices", exception.Message);
     }
@@ -220,7 +220,7 @@ public class UniFiMergeTests
         var console = CreateConsole();
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([
+        console.SnapshotMerger.Apply(Snapshots.Create([
             Snapshots.Device(GatewayId, GatewayMac, UniFiDeviceKind.Gateway),
             Snapshots.Device(AccessPointId, AccessPointMac, UniFiDeviceKind.Gateway)]));
 
@@ -238,7 +238,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40", presharedKeyNetworkIds: ["n40", "n40"])]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Single(console.Networks["n40"].WifiNetworks);
@@ -254,7 +254,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40")]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Same(console.WifiNetworks["w1"], console.Networks["n40"].WifiNetworks["w1"]);
@@ -270,7 +270,7 @@ public class UniFiMergeTests
             networks: [Snapshots.Network("n1", "10.0.1.0/24", 1), Snapshots.Network("n40", "10.0.40.0/24", 40)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         var client = console.Clients[ClientMac];
@@ -291,7 +291,7 @@ public class UniFiMergeTests
             networks: [Snapshots.Network("n1", "10.0.0.0/16", 1), Snapshots.Network("n40", "10.0.40.0/24", 40)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         var client = console.Clients[ClientMac];
@@ -310,7 +310,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40"), Snapshots.Wifi("w2", "n40", isEnabled: false)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Equal("Wifi w1", console.Clients[ClientMac].WifiNetworkName);
@@ -329,7 +329,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40")]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Equal("Wifi reported", console.Clients[ClientMac].WifiNetworkName);
@@ -344,7 +344,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create(clients: [Snapshots.Client(ClientMac, type: UniFiClientConnectionType.Wired, wifiNetworkName: "Wifi reported", signalStrength: -50)]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Null(console.Clients[ClientMac].WifiNetworkName);
@@ -356,11 +356,11 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac, signalStrength: -61)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac, signalStrength: -61)]));
         var signalWhilePresent = console.Clients[ClientMac].SignalStrength;
 
         // Act
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
 
         // Assert
         Assert.Equal(-61, signalWhilePresent);
@@ -378,12 +378,12 @@ public class UniFiMergeTests
             Temperature = 48m,
             AvailableFirmwareVersion = "8.9.0"
         };
-        console.ApplySnapshot(Snapshots.Create([device]));
+        console.SnapshotMerger.Apply(Snapshots.Create([device]));
         var subject = console.Devices[AccessPointMac];
         var valuesBefore = (subject.Temperature, subject.AvailableSoftwareUpdate, subject.Ports[1].PoEPower);
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1)])]));
+        console.SnapshotMerger.Apply(Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1)])]));
 
         // Assert
         Assert.Equal((48m, "8.9.0", 4.5m), valuesBefore);
@@ -403,7 +403,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40"), Snapshots.Wifi("w2", "n40")]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Null(console.Clients[ClientMac].WifiNetworkName);
@@ -420,7 +420,7 @@ public class UniFiMergeTests
             wifiNetworks: [Snapshots.Wifi("w1", "n40"), Snapshots.Wifi("w2", "n1", presharedKeyNetworkIds: ["n40"])]);
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Null(console.Clients[ClientMac].WifiNetworkName);
@@ -434,11 +434,11 @@ public class UniFiMergeTests
         // Arrange
         var console = CreateConsole();
         var networks = new[] { Snapshots.Network("n40", "10.0.40.0/24", 40) };
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, "10.0.40.130", uplinkDeviceId: AccessPointId)], networks));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, "10.0.40.130", uplinkDeviceId: AccessPointId)], networks));
         var client = console.Clients[ClientMac];
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [], networks));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices(), [], networks));
 
         // Assert
         Assert.Same(client, console.Clients[ClientMac]);
@@ -456,11 +456,11 @@ public class UniFiMergeTests
         // Arrange
         var timeProvider = new FakeTimeProvider(PollTime);
         var console = CreateConsole(timeProvider);
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
         timeProvider.Advance(TimeSpan.FromMinutes(1));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
 
         // Assert
         var client = console.Clients[ClientMac];
@@ -474,11 +474,11 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices(), [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
         var gateway = console.Devices[GatewayMac];
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(
+        console.SnapshotMerger.Apply(Snapshots.Create(
             [Snapshots.Device(GatewayId, GatewayMac, UniFiDeviceKind.Gateway), Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)],
             [Snapshots.Client(ClientMac, uplinkDeviceId: AccessPointId)]));
 
@@ -498,7 +498,7 @@ public class UniFiMergeTests
         devices.Add(Snapshots.Device("orphan-id", "AA:00:00:00:00:09", uplinkDeviceId: "unknown-id"));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(devices));
+        console.SnapshotMerger.Apply(Snapshots.Create(devices));
 
         // Assert
         Assert.Equal("Device " + GatewayId, console.Devices[AccessPointMac].UplinkDeviceName);
@@ -516,11 +516,11 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices()));
         var otherAccessPoint = console.Devices[OtherAccessPointMac];
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(
+        console.SnapshotMerger.Apply(Snapshots.Create(
             [Snapshots.Device(GatewayId, GatewayMac, UniFiDeviceKind.Gateway), Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
 
         // Assert
@@ -533,10 +533,10 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create(DefaultDevices()));
+        console.SnapshotMerger.Apply(Snapshots.Create(DefaultDevices()));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([
+        console.SnapshotMerger.Apply(Snapshots.Create([
             Snapshots.Device(GatewayId, GatewayMac, kind: null),
             Snapshots.Device(AccessPointId, AccessPointMac, uplinkDeviceId: GatewayId),
             Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
@@ -553,7 +553,7 @@ public class UniFiMergeTests
         var console = CreateConsole();
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([Snapshots.Device(GatewayId, GatewayMac, kind: null)]));
+        console.SnapshotMerger.Apply(Snapshots.Create([Snapshots.Device(GatewayId, GatewayMac, kind: null)]));
 
         // Assert
         Assert.Equal(UniFiDeviceKind.Unknown, console.Devices[GatewayMac].Kind);
@@ -572,7 +572,7 @@ public class UniFiMergeTests
         var console = CreateConsole();
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac, type: type)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac, type: type)]));
 
         // Assert
         Assert.Equal(expectedIsWireless, console.Clients[ClientMac].IsWireless);
@@ -588,7 +588,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: ports)]);
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => console.ApplySnapshot(snapshot));
+        var exception = Assert.Throws<InvalidOperationException>(() => console.SnapshotMerger.Apply(snapshot));
         Assert.Equal($"The snapshot lists the key '1' more than once in the ports of device {AccessPointMac}.", exception.Message);
     }
 
@@ -603,7 +603,7 @@ public class UniFiMergeTests
         var snapshot = Snapshots.Create(CreateUplinkCycle(cycleLength));
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.All(console.Devices.Values, device => Assert.False(IsBelowItself(device)));
@@ -626,12 +626,12 @@ public class UniFiMergeTests
             .Create()
             .WithFullPropertyTracking()
             .WithRegistry());
-        console.ApplySnapshot(Snapshots.Create(CreateUplinkCycle(cycleLength)));
+        console.SnapshotMerger.Apply(Snapshots.Create(CreateUplinkCycle(cycleLength)));
         var devices = console.Devices.Values.ToArray();
         Assert.All(devices, device => Assert.NotNull(device.TryGetRegisteredSubject()));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
 
         // Assert
         Assert.Empty(console.Devices);
@@ -648,7 +648,7 @@ public class UniFiMergeTests
             .WithFullPropertyTracking()
             .WithRegistry();
         ((IInterceptorSubject)console).Context.AddFallbackContext(context);
-        console.ApplySnapshot(Snapshots.Create([
+        console.SnapshotMerger.Apply(Snapshots.Create([
             Snapshots.Device(AccessPointId, AccessPointMac, uplinkDeviceId: OtherAccessPointId),
             Snapshots.Device(OtherAccessPointId, OtherAccessPointMac)]));
         Assert.Equal([AccessPointMac], console.Devices[OtherAccessPointMac].Devices.Keys);
@@ -659,7 +659,7 @@ public class UniFiMergeTests
             .Subscribe(_ => isCycleSeen |= console.Devices.Values.Any(IsBelowItself));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create([
+        console.SnapshotMerger.Apply(Snapshots.Create([
             Snapshots.Device(AccessPointId, AccessPointMac),
             Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
 

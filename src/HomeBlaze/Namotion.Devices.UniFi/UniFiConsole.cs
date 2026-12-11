@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Connection;
 using Namotion.Devices.UniFi.KnownClients;
+using Namotion.Devices.UniFi.Merge;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.UniFi;
@@ -57,12 +58,12 @@ public partial class UniFiConsole : BackgroundService,
     /// </summary>
     public const int MaximumIntervalSeconds = 3600;
 
-    private readonly ILogger<UniFiConsole> _logger;
     private readonly UniFiConnectionLoop _connectionLoop;
 
     public UniFiConsole(ILogger<UniFiConsole> logger)
     {
-        _logger = logger;
+        KnownClients = new UniFiKnownClientTracker(this, logger);
+        SnapshotMerger = new UniFiSnapshotMerger(this);
         _connectionLoop = new UniFiConnectionLoop(this, logger);
 
         Name = DefaultName;
@@ -242,38 +243,20 @@ public partial class UniFiConsole : BackgroundService,
     internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
     /// <summary>
-    /// Clients the console has not listed for this many days are forgotten.
-    /// </summary>
-    private const int ForgetClientsAfterDays = 30;
-
-    private static readonly TimeSpan KnownClientsRefreshInterval = TimeSpan.FromHours(24);
-
-    private string? _siteId;
-    private bool _isKnownClientsDirty;
-    private bool _isKnownClientsSaveFailureLogged;
-    private DateTimeOffset? _lastKnownClientsSave;
-
-    /// <summary>
     /// Where the clients seen before are kept. Set before the subject starts; while null, the polling loop creates the
     /// store once the subject has a data directory and a canonical path, and keeps nothing until then.
     /// </summary>
     internal IUniFiKnownClientStore? KnownClientStore { get; set; }
 
     /// <summary>
-    /// The id of the site the console resolved, saved with the known clients. Changing it saves them again.
+    /// Restores and saves the clients seen before, with the id of the resolved site.
     /// </summary>
-    internal string? SiteId
-    {
-        get => _siteId;
-        set
-        {
-            if (!string.Equals(_siteId, value, StringComparison.Ordinal))
-            {
-                _siteId = value;
-                _isKnownClientsDirty = true;
-            }
-        }
-    }
+    internal UniFiKnownClientTracker KnownClients { get; }
+
+    /// <summary>
+    /// Writes the polls onto the subject.
+    /// </summary>
+    internal UniFiSnapshotMerger SnapshotMerger { get; }
 
     /// <summary>
     /// Creates the connection for the options instead of <see cref="UniFiConnection.Create"/>. Set before the subject starts.

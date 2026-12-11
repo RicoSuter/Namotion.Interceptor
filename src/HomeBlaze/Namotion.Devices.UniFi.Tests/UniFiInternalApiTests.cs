@@ -84,7 +84,7 @@ public class UniFiInternalApiTests
         var console = new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = new FakeTimeProvider() };
 
         // Act
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         var device = console.Devices[SwitchMac];

@@ -101,7 +101,7 @@ internal sealed class UniFiConnectionLoop
         // The loop has ended, so no snapshot is applied concurrently.
         if (_isSnapshotApplied)
         {
-            _console.SaveKnownClients();
+            _console.KnownClients.Save();
         }
     }
 
@@ -176,7 +176,7 @@ internal sealed class UniFiConnectionLoop
         // replaces the file.
         if (string.Equals(_stateSiteId, fileSiteId, StringComparison.Ordinal))
         {
-            _console.RestoreKnownClients(file);
+            _console.KnownClients.Restore(file);
         }
     }
 
@@ -271,11 +271,11 @@ internal sealed class UniFiConnectionLoop
     {
         var isOtherSite = _stateSiteId is not null && !string.Equals(_stateSiteId, siteId, StringComparison.Ordinal);
         _stateSiteId = siteId;
-        _console.SiteId = siteId;
+        _console.KnownClients.SiteId = siteId;
         if (isOtherSite)
         {
             _console.ClearConsoleState();
-            _console.SaveKnownClients();
+            _console.KnownClients.Save();
         }
     }
 
@@ -308,7 +308,7 @@ internal sealed class UniFiConnectionLoop
             {
                 var snapshot = await UniFiPoller.PollAsync(connection, site, stoppingToken);
                 LoadKnownClients();
-                _console.ApplySnapshot(snapshot);
+                _console.SnapshotMerger.Apply(snapshot);
                 _isSnapshotApplied = true;
                 failures = 0;
                 _console.IsConnected = true;

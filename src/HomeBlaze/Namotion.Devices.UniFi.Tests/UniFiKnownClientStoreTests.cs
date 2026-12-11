@@ -87,7 +87,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         var lastSeen = PollTime.AddDays(-2);
 
         // Act
-        console.RestoreKnownClients(new KnownClientFile("site-1", [new KnownClient(ClientMac, "Phone", lastSeen)]));
+        console.KnownClients.Restore(new KnownClientFile("site-1", [new KnownClient(ClientMac, "Phone", lastSeen)]));
 
         // Assert
         var client = Assert.Single(console.Clients).Value;
@@ -102,11 +102,11 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         // Arrange
         var (console, _, _) = CreateConsole();
-        console.RestoreKnownClients(new KnownClientFile(null, [new KnownClient(ClientMac, "Phone", PollTime.AddDays(-2))]));
+        console.KnownClients.Restore(new KnownClientFile(null, [new KnownClient(ClientMac, "Phone", PollTime.AddDays(-2))]));
         var client = console.Clients[ClientMac];
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
 
         // Assert
         Assert.Same(client, Assert.Single(console.Clients).Value);
@@ -120,17 +120,17 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         // Arrange
         var (console, store, time) = CreateConsole();
         var snapshot = Snapshots.Create(clients: [Snapshots.Client(ClientMac)]);
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
         var saveCount = store.SaveCount;
 
         // Act
         time.Advance(TimeSpan.FromHours(23));
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
         var countAfter23Hours = store.SaveCount;
         time.Advance(TimeSpan.FromHours(2));
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
         var countAfter25Hours = store.SaveCount;
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Equal(saveCount, countAfter23Hours);
@@ -144,14 +144,14 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         // Arrange
         var (console, store, time) = CreateConsole();
-        console.RestoreKnownClients(new KnownClientFile(null, [new KnownClient(ClientMac, "Phone", PollTime), new KnownClient(OtherClientMac, "Tablet", PollTime.AddDays(10))]));
+        console.KnownClients.Restore(new KnownClientFile(null, [new KnownClient(ClientMac, "Phone", PollTime), new KnownClient(OtherClientMac, "Tablet", PollTime.AddDays(10))]));
         time.Advance(TimeSpan.FromDays(30));
 
         // Act
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
         var keptAtExactly30Days = console.Clients.ContainsKey(ClientMac);
         time.Advance(TimeSpan.FromSeconds(1));
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
 
         // Assert
         Assert.True(keptAtExactly30Days);
@@ -166,9 +166,9 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         var (console, store, _) = CreateConsole();
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
         var countAfterAppearing = store.SaveCount;
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
 
         // Assert
         Assert.Equal(1, countAfterAppearing);
@@ -182,12 +182,12 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         // Arrange
         var (console, store, time) = CreateConsole();
         var snapshot = Snapshots.Create(clients: [Snapshots.Client(ClientMac)]);
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
         var saveCount = store.SaveCount;
 
         // Act
         time.Advance(TimeSpan.FromMinutes(1));
-        console.ApplySnapshot(snapshot);
+        console.SnapshotMerger.Apply(snapshot);
 
         // Assert
         Assert.Equal(saveCount, store.SaveCount);
@@ -198,13 +198,13 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     {
         // Arrange
         var (console, store, _) = CreateConsole();
-        console.ApplySnapshot(Snapshots.Create());
+        console.SnapshotMerger.Apply(Snapshots.Create());
 
         // Act
-        console.SiteId = "site-1";
-        console.ApplySnapshot(Snapshots.Create());
+        console.KnownClients.SiteId = "site-1";
+        console.SnapshotMerger.Apply(Snapshots.Create());
         var countAfterSiteChange = store.SaveCount;
-        console.SaveKnownClients();
+        console.KnownClients.Save();
 
         // Assert
         Assert.Equal("site-1", store.LastSaved!.SiteId);
@@ -218,8 +218,8 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         var console = new UniFiConsole(NullLogger<UniFiConsole>.Instance) { TimeProvider = new FakeTimeProvider(PollTime) };
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
-        console.SaveKnownClients();
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.KnownClients.Save();
 
         // Assert
         Assert.Null(console.KnownClientStore);
@@ -236,14 +236,14 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         var console = new UniFiConsole(logger) { TimeProvider = time, KnownClientStore = store };
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
         time.Advance(TimeSpan.FromSeconds(15));
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
         store.Failure = null;
         time.Advance(TimeSpan.FromSeconds(15));
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
         store.Failure = new IOException("Disk full.");
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac), Snapshots.Client(OtherClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac), Snapshots.Client(OtherClientMac)]));
 
         // Assert
         Assert.Equal(4, store.SaveCount);
@@ -260,7 +260,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         var console = new UniFiConsole(logger) { TimeProvider = new FakeTimeProvider(PollTime), KnownClientStore = store };
 
         // Act
-        console.ApplySnapshot(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
+        console.SnapshotMerger.Apply(Snapshots.Create(clients: [Snapshots.Client(ClientMac)]));
 
         // Assert
         Assert.True(console.Clients[ClientMac].IsPresent);
