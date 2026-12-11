@@ -235,6 +235,22 @@ public class UniFiInternalApiTests
     }
 
     [Fact]
+    public async Task WhenAnInternalResponseBodyStalls_ThenTheRequestTimesOutAndOnlyItsValuesAreNull()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().StallBody(Fixtures.InternalDevicesPath);
+        using var connection = Fixtures.CreateConnection(handler, requestTimeout: TimeSpan.FromSeconds(1));
+
+        // Act
+        var snapshot = await UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
+        Assert.NotNull(GetDevice(snapshot, SwitchMac).Uptime);
+        Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
+    }
+
+    [Fact]
     public async Task WhenThePollIsCanceledDuringAnInternalRequest_ThenThePollIsCanceled()
     {
         // Arrange

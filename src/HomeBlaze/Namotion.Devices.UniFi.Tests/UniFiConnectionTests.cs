@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Tests.Testing;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.UniFi.Tests;
@@ -53,6 +54,21 @@ public class UniFiConnectionTests
         Assert.Equal(302, exception.StatusCode);
         Assert.Equal("info", exception.Endpoint);
         Assert.Equal(0, target.RequestCount);
+    }
+
+    [Fact]
+    public async Task WhenTheResponseBodyStalls_ThenTheRequestTimesOut()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().StallBody("/info");
+        using var connection = Fixtures.CreateConnection(handler, requestTimeout: TimeSpan.FromSeconds(1));
+
+        // Act
+        var request = connection.GetApplicationVersionAsync(CancellationToken.None);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<TaskCanceledException>(() => request.WaitAsync(TestTimeouts.Default));
+        Assert.IsType<TimeoutException>(exception.InnerException);
     }
 
     [Fact]

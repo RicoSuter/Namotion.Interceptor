@@ -19,17 +19,24 @@ internal sealed class UniFiConnection : IDisposable
     internal const string ApiKeyHeader = "X-API-Key";
     private const string OfficialApiPath = "/integration";
     private const string InternalApiPath = "/api";
+    private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(15);
 
     private readonly HttpClient _httpClient;
     private readonly PinnedCertificateValidator _certificateValidator;
     private readonly HttpClientRequestAdapter _adapter;
 
-    internal UniFiConnection(HttpMessageHandler innerHandler, string hostAddress, string apiKey, ILogger logger, PinnedCertificateValidator? certificateValidator = null)
+    internal UniFiConnection(
+        HttpMessageHandler innerHandler,
+        string hostAddress,
+        string apiKey,
+        ILogger logger,
+        PinnedCertificateValidator? certificateValidator = null,
+        TimeSpan? requestTimeout = null)
     {
         Logger = logger;
         var networkUrl = CreateNetworkUrl(hostAddress);
         _certificateValidator = certificateValidator ?? new PinnedCertificateValidator(null);
-        _httpClient = new HttpClient(new GetOnlyHandler(innerHandler)) { Timeout = TimeSpan.FromSeconds(15) };
+        _httpClient = new HttpClient(new GetOnlyHandler(innerHandler)) { Timeout = requestTimeout ?? DefaultRequestTimeout };
 
         var authenticationProvider = new ApiKeyAuthenticationProvider(apiKey, ApiKeyHeader, ApiKeyAuthenticationProvider.KeyLocation.Header);
         _adapter = new HttpClientRequestAdapter(authenticationProvider, httpClient: _httpClient)

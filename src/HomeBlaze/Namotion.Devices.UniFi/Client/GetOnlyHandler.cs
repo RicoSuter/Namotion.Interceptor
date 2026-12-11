@@ -4,6 +4,7 @@ namespace Namotion.Devices.UniFi.Client;
 /// Lets only GET requests through, so the read-only integration cannot change the console even when a generated
 /// builder for a modifying endpoint is called, never requests the details of a Wi-Fi network, which contain its
 /// passphrase, and fails a redirect answer, which the generated client would otherwise treat as an empty success.
+/// Reads every response body completely before returning it, within the token the caller passes.
 /// </summary>
 internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
 {
@@ -47,6 +48,18 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
             var statusCode = (int)response.StatusCode;
             response.Dispose();
             throw new UniFiResponseException(GetEndpoint(request.RequestUri!), statusCode, null);
+        }
+
+        // HttpClient bounds a body read as a stream (ResponseHeadersRead) by nothing but the caller's token; its
+        // timeout covers this call, so buffering here keeps a stalled body within the request timeout.
+        try
+        {
+            await response.Content.LoadIntoBufferAsync(cancellationToken);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
         }
 
         return response;

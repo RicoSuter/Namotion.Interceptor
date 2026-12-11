@@ -29,8 +29,8 @@ internal static class Fixtures
     /// <param name="maxPageSize">Caps the page size of list responses below the requested limit.</param>
     internal static FixtureHandler CreateHandler(int? maxPageSize = null) => new() { MaxPageSize = maxPageSize };
 
-    internal static UniFiConnection CreateConnection(HttpMessageHandler handler, ILogger? logger = null) =>
-        new(handler, "unifi.test", "test-key", logger ?? NullLogger.Instance);
+    internal static UniFiConnection CreateConnection(HttpMessageHandler handler, ILogger? logger = null, TimeSpan? requestTimeout = null) =>
+        new(handler, "unifi.test", "test-key", logger ?? NullLogger.Instance, requestTimeout: requestTimeout);
 
     /// <summary>Polls the fixture site through <paramref name="handler"/>.</summary>
     internal static async Task<UniFiSnapshot> PollAsync(FixtureHandler handler)
@@ -55,6 +55,7 @@ internal sealed class FixtureHandler : HttpMessageHandler
     private readonly ConcurrentDictionary<string, (HttpStatusCode StatusCode, string Body)> _overrides = new();
     private readonly ConcurrentDictionary<string, Exception> _failures = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _holds = new();
+    private readonly ConcurrentDictionary<string, bool> _stalledBodies = new();
 
     internal int? MaxPageSize { get; init; }
 
@@ -83,12 +84,20 @@ internal sealed class FixtureHandler : HttpMessageHandler
         return arrived.Task;
     }
 
+    /// <summary>Answers requests to <paramref name="path"/> with the headers of a success and a body that never arrives, until the request is canceled.</summary>
+    internal FixtureHandler StallBody(string path)
+    {
+        _stalledBodies[path] = true;
+        return this;
+    }
+
     /// <summary>Serves <paramref name="path"/> from the fixtures again.</summary>
     internal void Reset(string path)
     {
         _overrides.TryRemove(path, out _);
         _failures.TryRemove(path, out _);
         _holds.TryRemove(path, out _);
+        _stalledBodies.TryRemove(path, out _);
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -108,6 +117,11 @@ internal sealed class FixtureHandler : HttpMessageHandler
         {
             arrived.TrySetResult();
             return HoldAsync(cancellationToken);
+        }
+
+        if (_stalledBodies.ContainsKey(path))
+        {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StalledContent() });
         }
 
         if (_overrides.TryGetValue(path, out var overridden))
@@ -179,4 +193,23 @@ internal sealed class FixtureHandler : HttpMessageHandler
     {
         Content = new StringContent(body, Encoding.UTF8, "application/json")
     };
+}
+
+/// <summary>A body whose bytes never arrive; reading it ends only by cancellation.</summary>
+internal sealed class StalledContent : HttpContent
+{
+    protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+        SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+    protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        throw new InvalidOperationException("A stalled body ends only by cancellation.");
+    }
+
+    protected override bool TryComputeLength(out long length)
+    {
+        length = 0;
+        return false;
+    }
 }
