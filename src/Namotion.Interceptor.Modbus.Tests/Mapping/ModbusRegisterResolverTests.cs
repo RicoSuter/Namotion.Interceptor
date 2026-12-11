@@ -457,6 +457,103 @@ public partial class ModbusRegisterResolverTests
         public partial int? Value { get; set; }
     }
 
+    [InterceptorSubject]
+    public partial class UnguardedScaleFactorParent
+    {
+        [ModbusRegister(100, ModbusDataType.S16)]
+        public partial short? CurrentScaleFactor { get; set; }
+
+        public partial GuardedScaledChild? Child { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class GuardedScaledChild : IModbusGuardProvider, IModbusScaleFactorProvider
+    {
+        public GuardedScaledChild(UnguardedScaleFactorParent parent)
+        {
+            Parent = parent;
+        }
+
+        public UnguardedScaleFactorParent Parent { get; }
+
+        public ModbusGuard? Guard => ModbusGuard.NotZero(nameof(Rated));
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial decimal? Current { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Rated { get; set; }
+
+        public PropertyReference? TryGetScaleFactorProperty(string propertyName)
+            => propertyName == nameof(Current) ? new PropertyReference(Parent, nameof(UnguardedScaleFactorParent.CurrentScaleFactor)) : null;
+    }
+
+    [InterceptorSubject]
+    public partial class GuardedScaleFactorParent : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(ModelId), 1);
+
+        [ModbusRegister(100, ModbusDataType.U16)]
+        public partial int? ModelId { get; set; }
+
+        [ModbusRegister(101, ModbusDataType.S16)]
+        public partial short? CurrentScaleFactor { get; set; }
+
+        public partial InheritingScaledChild? Child { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class InheritingScaledChild : IModbusScaleFactorProvider
+    {
+        public InheritingScaledChild(GuardedScaleFactorParent parent)
+        {
+            Parent = parent;
+        }
+
+        public GuardedScaleFactorParent Parent { get; }
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial decimal? Current { get; set; }
+
+        public PropertyReference? TryGetScaleFactorProperty(string propertyName)
+            => propertyName == nameof(Current) ? new PropertyReference(Parent, nameof(GuardedScaleFactorParent.CurrentScaleFactor)) : null;
+    }
+
+    [Fact]
+    public void WhenScaleFactorIsUnderAnotherGuard_ThenResolveThrows()
+    {
+        // Arrange
+        var parent = new UnguardedScaleFactorParent(CreateContext());
+        parent.Child = new GuardedScaledChild(parent);
+
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(parent, 1, new HashSet<PropertyReference>()));
+
+        // Assert
+        Assert.Equal(
+            "Invalid Modbus mapping on Child.Current: The scale factor CurrentScaleFactor must be under the same guard as the value it scales.",
+            exception.Message);
+    }
+
+    [Fact]
+    public void WhenScaleFactorIsUnderTheSameInheritedGuard_ThenItResolves()
+    {
+        // Arrange
+        var parent = new GuardedScaleFactorParent(CreateContext());
+        var child = new InheritingScaledChild(parent);
+        parent.Child = child;
+
+        // Act
+        var bindings = ModbusRegisterResolver.Resolve(parent, 1, new HashSet<PropertyReference>());
+
+        // Assert
+        var current = Find(bindings, child, nameof(InheritingScaledChild.Current));
+        var scaleFactor = Find(bindings, parent, nameof(GuardedScaleFactorParent.CurrentScaleFactor));
+        Assert.Same(scaleFactor, current.ScaleFactor);
+        Assert.Same(Find(bindings, parent, nameof(GuardedScaleFactorParent.ModelId)), current.Guard);
+        Assert.Same(current.Guard, scaleFactor.Guard);
+    }
+
     [Theory]
     [InlineData(70000L)]
     [InlineData(-1L)]

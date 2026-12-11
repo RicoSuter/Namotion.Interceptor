@@ -216,19 +216,18 @@ internal sealed class ModbusPoller
             }
             else
             {
-                NullGuardedValues(state, apply, guard, expectedValue, bindings);
+                NullGuardedValues(state, apply, expectedValue, bindings);
             }
         }
     }
 
     private void NullGuardedValues<TState>(
-        TState state, Action<TState, PropertyReference, object?> apply,
-        ModbusRegisterBinding guard, long? expectedValue, ModbusRegisterBinding[] bindings)
+        TState state, Action<TState, PropertyReference, object?> apply, long? expectedValue, ModbusRegisterBinding[] bindings)
     {
         foreach (var binding in bindings)
         {
             // An equal guard is applied normally, so a reader sees which value failed it.
-            if (expectedValue is not null && ReferenceEquals(binding, guard))
+            if (expectedValue is not null && binding.IsGuardedBySelf)
             {
                 continue;
             }

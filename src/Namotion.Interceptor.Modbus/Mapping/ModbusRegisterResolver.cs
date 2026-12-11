@@ -258,6 +258,22 @@ internal static class ModbusRegisterResolver
 
             binding.Guard = guard;
         }
+
+        ValidateScaleFactorGuards(bindings);
+    }
+
+    // Runs once every guard is linked: a scale factor nulled by its own failing guard would hold a value under another
+    // guard indefinitely.
+    private static void ValidateScaleFactorGuards(List<ModbusRegisterBinding> bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            if (binding.ScaleFactor is { } scaleFactor && !ReferenceEquals(scaleFactor.Guard, binding.Guard))
+            {
+                throw ModbusConfigurationException.ForMapping(binding.Path,
+                    $"The scale factor {scaleFactor.Path} must be under the same guard as the value it scales.");
+            }
+        }
     }
 
     private static bool Fits(ModbusDataType dataType, long value)

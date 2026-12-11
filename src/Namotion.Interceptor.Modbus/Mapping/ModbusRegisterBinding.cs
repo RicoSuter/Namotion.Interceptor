@@ -72,6 +72,9 @@ internal sealed class ModbusRegisterBinding
     /// </summary>
     public long? GuardExpectedValue { get; set; }
 
+    /// <summary>
+    /// Gets whether this binding is the guard register of the mappings it guards.
+    /// </summary>
     public bool IsGuardedBySelf => ReferenceEquals(Guard, this);
 
     // Poll-cycle state: only the read and the apply of one cycle touch it, and the source runs one cycle at a time.
