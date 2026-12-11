@@ -44,7 +44,7 @@ public class SunSpecDiscoveryTests
         Assert.Equal(40000, device.Units[1].MarkerAddress);
         Assert.Contains(logger.Warnings, warning => warning.Contains("unit 2 has no \"SunS\" marker", StringComparison.Ordinal));
         Assert.Equal(ServiceStatus.Running, device.Status);
-        Assert.Equal("Unit 2 not found", device.StatusMessage);
+        Assert.Equal("Unit 2 not found: no \"SunS\" marker at 40000", device.StatusMessage);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 
@@ -88,7 +88,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
         var discoveryCount = device.DiscoveryCount;
@@ -121,7 +121,7 @@ public class SunSpecDiscoveryTests
         }, logger);
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 

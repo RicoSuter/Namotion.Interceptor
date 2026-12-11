@@ -20,22 +20,33 @@ internal static class SunSpecDiscovery
     private const int GatewayTargetFailedToRespond = 11;
 
     /// <summary>
-    /// Gets the status message of a connected device: which configured units were not found, or <c>null</c> when all were.
+    /// Gets the status message of a connected device: which configured units were not found and which of them have no
+    /// "SunS" marker, or <c>null</c> when all were found.
     /// </summary>
-    public static string? GetStatusMessage(IReadOnlyList<byte> unitIds, Dictionary<int, SunSpecUnit> units)
+    public static string? GetStatusMessage(IReadOnlyList<byte> unitIds, Dictionary<int, SunSpecUnit> units, IReadOnlyCollection<byte> unitIdsWithoutMarker)
     {
-        if (units.Count == 0)
-        {
-            return "No SunSpec unit found";
-        }
-
         var missingUnitIds = unitIds.Where(unitId => !units.ContainsKey(unitId)).ToArray();
-        return missingUnitIds.Length switch
+        var message = units.Count == 0 ? "No SunSpec unit found" : missingUnitIds.Length switch
         {
             0 => null,
             1 => $"Unit {missingUnitIds[0]} not found",
             _ => $"Units {string.Join(", ", missingUnitIds)} not found"
         };
+
+        if (message is null || unitIdsWithoutMarker.Count == 0)
+        {
+            return message;
+        }
+
+        const string noMarker = "no \"SunS\" marker at 40000";
+        if (unitIdsWithoutMarker.Count == missingUnitIds.Length)
+        {
+            return $"{message}: {noMarker}";
+        }
+
+        return unitIdsWithoutMarker.Count == 1
+            ? $"{message}: {noMarker} for unit {unitIdsWithoutMarker.First()}"
+            : $"{message}: {noMarker} for units {string.Join(", ", unitIdsWithoutMarker)}";
     }
 
     /// <summary>
@@ -108,11 +119,11 @@ internal static class SunSpecDiscovery
         => new PropertyReference(model, nameof(ISunSpecModel.ModelIdRegister)).SetValueFromSource(source, null, null, (ushort?)model.ModelId);
 
     /// <summary>
-    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found. A unit
-    /// without a marker, with a malformed chain or behind a gateway that cannot reach it is logged and left out; at debug
+    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found or why
+    /// not. A unit without a marker, with a malformed chain or behind a gateway that cannot reach it is logged and left out; at debug
     /// level when it was missing before, so a unit that stays missing is reported once.
     /// </summary>
-    public static async Task<bool> DiscoverUnitAsync(
+    public static async Task<SunSpecUnitDiscoveryResult> DiscoverUnitAsync(
         SunSpecUnit unit, bool wasMissing, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -127,7 +138,7 @@ internal static class SunSpecDiscovery
             {
                 logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, so it is skipped.", unit.UnitId);
 
-                return false;
+                return SunSpecUnitDiscoveryResult.NoMarker;
             }
 
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
@@ -138,12 +149,12 @@ internal static class SunSpecDiscovery
         catch (InvalidDataException exception)
         {
             logger.Log(wasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
-            return false;
+            return SunSpecUnitDiscoveryResult.Skipped;
         }
         catch (ModbusResponseException exception) when (exception.ExceptionCode is GatewayPathUnavailable or GatewayTargetFailedToRespond)
         {
             logger.Log(skipLevel, exception, "SunSpec unit {UnitId} cannot be reached through the gateway (Modbus exception {ExceptionCode}), so it is skipped.", unit.UnitId, exception.ExceptionCode);
-            return false;
+            return SunSpecUnitDiscoveryResult.Skipped;
         }
 
         if (LogChain(unit, chain, logger) && isRegisterDumpEnabled)
@@ -151,7 +162,7 @@ internal static class SunSpecDiscovery
             logger.LogInformation("SunSpec register dump of unit {UnitId}: {Dump}", unit.UnitId, SunSpecRegisterDump.Write(unit.UnitId, chain));
         }
 
-        return true;
+        return SunSpecUnitDiscoveryResult.Found;
     }
 
     // Returns whether the chain changed since it was logged last, and only then logs it.

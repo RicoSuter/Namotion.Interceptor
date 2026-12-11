@@ -75,18 +75,23 @@ public class SunSpecModelCompletionTests
     }
 
     [Theory]
-    [InlineData(new[] { 1 }, new[] { 1 }, null)]
-    [InlineData(new[] { 1 }, new int[0], "No SunSpec unit found")]
-    [InlineData(new[] { 1, 2 }, new[] { 1 }, "Unit 2 not found")]
-    [InlineData(new[] { 1, 2, 3 }, new[] { 1 }, "Units 2, 3 not found")]
-    public void WhenUnitsAreDiscovered_ThenTheStatusMessageNamesTheMissingOnes(int[] configured, int[] found, string? expected)
+    [InlineData(new[] { 1 }, new[] { 1 }, new int[0], null)]
+    [InlineData(new[] { 1 }, new int[0], new int[0], "No SunSpec unit found")]
+    [InlineData(new[] { 1 }, new int[0], new[] { 1 }, "No SunSpec unit found: no \"SunS\" marker at 40000")]
+    [InlineData(new[] { 1, 2 }, new[] { 1 }, new int[0], "Unit 2 not found")]
+    [InlineData(new[] { 1, 2 }, new[] { 1 }, new[] { 2 }, "Unit 2 not found: no \"SunS\" marker at 40000")]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 1 }, new int[0], "Units 2, 3 not found")]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 1 }, new[] { 3 }, "Units 2, 3 not found: no \"SunS\" marker at 40000 for unit 3")]
+    [InlineData(new[] { 1, 2, 3, 4 }, new[] { 1 }, new[] { 2, 4 }, "Units 2, 3, 4 not found: no \"SunS\" marker at 40000 for units 2, 4")]
+    public void WhenUnitsAreDiscovered_ThenTheStatusMessageNamesTheMissingOnes(int[] configured, int[] found, int[] withoutMarker, string? expected)
     {
         // Arrange
         var unitIds = configured.Select(unitId => (byte)unitId).ToArray();
         var units = found.ToDictionary(unitId => unitId, unitId => new SunSpecUnit((byte)unitId));
+        var unitIdsWithoutMarker = withoutMarker.Select(unitId => (byte)unitId).ToArray();
 
         // Act
-        var message = SunSpecDiscovery.GetStatusMessage(unitIds, units);
+        var message = SunSpecDiscovery.GetStatusMessage(unitIds, units, unitIdsWithoutMarker);
 
         // Assert
         Assert.Equal(expected, message);

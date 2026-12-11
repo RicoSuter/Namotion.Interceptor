@@ -298,7 +298,8 @@ public partial class SunSpecDevice :
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
-        var units = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
+        var (units, unitIdsWithoutMarker) = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
+        var unitStatusMessage = SunSpecDiscovery.GetStatusMessage(_unitIds, units, unitIdsWithoutMarker);
 
         var haveFoundUnitsChanged = !SunSpecDiscovery.HaveSameUnitIds(Units, units);
         if (!SunSpecDiscovery.HaveSameUnits(Units, units))
@@ -319,7 +320,7 @@ public partial class SunSpecDevice :
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
             // The status during the reconnect delay names the block the device did not answer.
-            Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
+            Volatile.Write(ref _discoveryStatusMessage, JoinMessages(unitStatusMessage, SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
             throw;
         }
 
@@ -339,7 +340,7 @@ public partial class SunSpecDevice :
         _isPlannedRediscovery = false;
 
         Volatile.Write(ref _rediscoveryIntervalTicks, rediscoveryInterval.Ticks);
-        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values), suggestionMessage));
+        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(unitStatusMessage, SunSpecBlockDiscovery.GetStatusMessage(units.Values), suggestionMessage));
         // A block left pending by busy answers is probed again by the rediscovery, like a missing unit is searched again.
         var hasPendingBlocks = units.Values.Any(unit => unit.Blocks.Values.Any(block => block.State == SunSpecBlockState.Pending));
         Volatile.Write(ref _hasMissingParts, _missingUnitIds.Count > 0 || hasPendingBlocks);
@@ -403,19 +404,26 @@ public partial class SunSpecDevice :
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
     }
 
-    private async Task<Dictionary<int, SunSpecUnit>> DiscoverUnitsAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
+    private async Task<(Dictionary<int, SunSpecUnit> Units, List<byte> UnitIdsWithoutMarker)> DiscoverUnitsAsync(
+        ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
         var units = new Dictionary<int, SunSpecUnit>();
+        var unitIdsWithoutMarker = new List<byte>();
         foreach (var unitId in _unitIds)
         {
             var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
-            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
+            var result = await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false);
+            if (result == SunSpecUnitDiscoveryResult.Found)
             {
                 units[unitId] = unit;
             }
+            else if (result == SunSpecUnitDiscoveryResult.NoMarker)
+            {
+                unitIdsWithoutMarker.Add(unitId);
+            }
         }
 
-        return units;
+        return (units, unitIdsWithoutMarker);
     }
 
     /// <summary>
