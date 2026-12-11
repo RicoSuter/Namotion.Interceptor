@@ -375,7 +375,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
+            device.MinimumReconnectBackOffDelay = HostedSunSpecDevice.TestPollingInterval;
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
         server.WriteChain(CreateChain(power: 2500));
@@ -405,7 +405,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
+            device.MinimumReconnectBackOffDelay = HostedSunSpecDevice.TestPollingInterval;
         });
         await AsyncTestHelpers.WaitUntilAsync(
             () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m,
@@ -477,7 +477,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = TimeSpan.FromMinutes(1);
+            device.MinimumReconnectBackOffDelay = TimeSpan.FromMinutes(1);
         });
 
         // Assert
@@ -590,7 +590,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
+            device.MinimumReconnectBackOffDelay = TimeSpan.FromMilliseconds(300);
             device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device) is { } block && GetValue(block, "StateOfEnergy") is 0.555m, WaitTimeout, message: "The block should be read.");

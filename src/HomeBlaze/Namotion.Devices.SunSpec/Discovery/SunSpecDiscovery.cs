@@ -89,12 +89,12 @@ internal static class SunSpecDiscovery
         => new PropertyReference(model, nameof(ISunSpecModel.ModelIdRegister)).SetValueFromSource(source, null, null, (ushort?)model.ModelId);
 
     /// <summary>
-    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found or why
-    /// not, with the cause for a unit without a marker. A unit without a marker, with a malformed chain or behind a
+    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found, and for a
+    /// unit without a marker why it has none. A unit without a marker, with a malformed chain or behind a
     /// gateway that cannot reach it is logged and left out; at debug level when it was missing before, so a unit that
     /// stays missing is reported once.
     /// </summary>
-    public static async Task<(SunSpecUnitDiscoveryResult Result, string? MissingMarkerCause)> DiscoverUnitAsync(
+    public static async Task<(bool IsFound, string? MissingMarkerCause)> DiscoverUnitAsync(
         SunSpecUnit unit, bool wasMissing, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -109,7 +109,7 @@ internal static class SunSpecDiscovery
             if (chain is null)
             {
                 logger.Log(skipLevel, "SunSpec unit {UnitId} has {Cause}, so it is skipped.", unit.UnitId, search.MissingCause);
-                return (SunSpecUnitDiscoveryResult.NoMarker, search.MissingCause);
+                return (false, search.MissingCause);
             }
 
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
@@ -120,12 +120,12 @@ internal static class SunSpecDiscovery
         catch (InvalidDataException exception)
         {
             logger.Log(wasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
-            return (SunSpecUnitDiscoveryResult.Skipped, null);
+            return (false, null);
         }
         catch (ModbusResponseException exception) when (exception.ExceptionCode is GatewayPathUnavailable or GatewayTargetFailedToRespond)
         {
             logger.Log(skipLevel, exception, "SunSpec unit {UnitId} cannot be reached through the gateway (Modbus exception {ExceptionCode}), so it is skipped.", unit.UnitId, exception.ExceptionCode);
-            return (SunSpecUnitDiscoveryResult.Skipped, null);
+            return (false, null);
         }
 
         if (LogChain(unit, chain, logger) && isRegisterDumpEnabled)
@@ -133,7 +133,7 @@ internal static class SunSpecDiscovery
             logger.LogInformation("SunSpec register dump of unit {UnitId}: {Dump}", unit.UnitId, SunSpecRegisterDump.Write(unit.UnitId, chain));
         }
 
-        return (SunSpecUnitDiscoveryResult.Found, null);
+        return (true, null);
     }
 
     // Returns whether the chain changed since it was logged last, and only then logs it.

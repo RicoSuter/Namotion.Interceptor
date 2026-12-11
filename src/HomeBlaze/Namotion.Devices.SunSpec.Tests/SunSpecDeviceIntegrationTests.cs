@@ -50,7 +50,7 @@ public class SunSpecDeviceIntegrationTests
         => HostedSunSpecDevice.StartAsync(port, device =>
         {
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
+            device.MinimumReconnectBackOffDelay = TimeSpan.FromMilliseconds(300);
             configure?.Invoke(device);
         });
 
@@ -59,9 +59,17 @@ public class SunSpecDeviceIntegrationTests
     // repeated wait condition provides.
     private static bool AdvanceWhileWithoutSource(SunSpecDevice device, FakeTimeProvider clock, TimeSpan step)
     {
+        var stepCount = 0;
+        return AdvanceWhileWithoutSource(device, clock, step, ref stepCount);
+    }
+
+    // Like the overload above, and counts the steps it advanced.
+    private static bool AdvanceWhileWithoutSource(SunSpecDevice device, FakeTimeProvider clock, TimeSpan step, ref int stepCount)
+    {
         if (!device.HasSource)
         {
             clock.Advance(step);
+            stepCount++;
         }
 
         return true;
@@ -76,6 +84,10 @@ public class SunSpecDeviceIntegrationTests
 
     private static SunSpecAcMeter? GetMeter(SunSpecDevice device)
         => device.Units.GetValueOrDefault(1)?.Devices.ElementAtOrDefault(1)?.Models.OfType<SunSpecAcMeter>().FirstOrDefault();
+
+    // The reads of CreatePollStallingChain longer than any discovery read: the initial load and the polls.
+    private static int CountChainReads(SunSpecTestServer server)
+        => server.Requests.Count(request => request.Quantity > LongestDiscoveryRead);
 
     [Fact]
     public async Task WhenSolarEdgeLayoutIsServed_ThenInverterAndMetersAreDiscoveredAndRead()
@@ -306,10 +318,10 @@ public class SunSpecDeviceIntegrationTests
 
         // Act: each delay holds until the clock passes it.
         server.SetSilentRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The poll should time out.");
-        var firstDelay = host.Device.TimeoutRetryDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The poll should time out.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.TimeoutRetryDelay > firstDelay,
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.ReconnectBackOffDelay > firstDelay,
             message: "The delay should grow after the next timeout.");
 
         // Assert
@@ -327,7 +339,7 @@ public class SunSpecDeviceIntegrationTests
         await using var host = await StartWithShortTimeoutsAsync(server.Port);
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
         server.SetSilentRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The poll should time out.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, WaitTimeout, message: "The poll should time out.");
 
         // Act
         server.ClearSilentRanges();
@@ -335,9 +347,52 @@ public class SunSpecDeviceIntegrationTests
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
-            () => GetInverter(host.Device)?.W == 2500m && host.Device.TimeoutRetryDelay == TimeSpan.Zero,
+            () => GetInverter(host.Device)?.W == 2500m && host.Device.ReconnectBackOffDelay == TimeSpan.Zero,
             WaitTimeout,
             message: "The delay should be reset once polls succeed again.");
+    }
+
+    [Fact]
+    public async Task WhenEveryPollFailsAfterADiscovery_ThenTheReconnectDelayIsNotReset()
+    {
+        // Arrange: the device answers the discovery, which reads each model on its own, and answers the initial load
+        // and every poll, which read the chain in one request, busy. The source after the first one that delivered no
+        // data has no values left to clear, so it stays connected.
+        var clock = new FakeTimeProvider();
+        var (chain, inverterBodyStart, inverterBodyEnd) = CreatePollStallingChain();
+        using var server = new SunSpecTestServer();
+        server.Start((1, chain));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+        server.SetBusyRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
+        var valueExpiry = SunSpecDevice.GetValueExpiry(HostedSunSpecDevice.TestPollingInterval, host.Device.MinimumValueExpiry);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                if (host.Device.HasSource)
+                {
+                    clock.Advance(valueExpiry);
+                }
+
+                return host.Device.ReconnectBackOffDelay > TimeSpan.Zero;
+            },
+            message: "The source that delivers no data should end and back off.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
+        var discoveryCount = host.Device.DiscoveryCount;
+        var chainReadCount = CountChainReads(server);
+
+        // The third chain read of the next source starts after its initial load and its first poll failed.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) &&
+                  host.Device.DiscoveryCount > discoveryCount && CountChainReads(server) >= chainReadCount + 3,
+            message: "The next source should discover the chain and fail its initial load and its polls.");
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > firstDelay, message: "The lost connection should back off longer.");
+        Assert.Equal(firstDelay * 2, host.Device.ReconnectBackOffDelay);
     }
 
     [Fact]
@@ -360,7 +415,7 @@ public class SunSpecDeviceIntegrationTests
         await AsyncTestHelpers.WaitUntilAsync(
             () => host.Device.Status == ServiceStatus.Running && GetInverter(host.Device)?.W == 1500m, TimeSpan.FromSeconds(60), message: "The device should connect and read.");
         Assert.Equal(1, host.Device.DiscoveryCount);
-        Assert.Equal(TimeSpan.Zero, host.Device.TimeoutRetryDelay);
+        Assert.Equal(TimeSpan.Zero, host.Device.ReconnectBackOffDelay);
     }
 
     [Fact]
@@ -376,9 +431,9 @@ public class SunSpecDeviceIntegrationTests
         server.Stop();
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The lost connection should back off.");
-        var firstDelay = host.Device.TimeoutRetryDelay;
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The delay should grow after the next failure.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, WaitTimeout, message: "The lost connection should back off.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > firstDelay, WaitTimeout, message: "The delay should grow after the next failure.");
     }
 
     [Fact]
@@ -394,12 +449,12 @@ public class SunSpecDeviceIntegrationTests
         // Act: the server stays stopped, so every later source is refused before its own discovery. Each delay holds
         // until the clock passes it.
         server.Stop();
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The lost connection should back off.");
-        var firstDelay = host.Device.TimeoutRetryDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The lost connection should back off.");
+        var firstDelay = host.Device.ReconnectBackOffDelay;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.TimeoutRetryDelay > firstDelay,
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.ReconnectBackOffDelay > firstDelay,
             message: "The refused reconnect should back off longer.");
-        var secondDelay = host.Device.TimeoutRetryDelay;
+        var secondDelay = host.Device.ReconnectBackOffDelay;
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(300), firstDelay);
@@ -421,7 +476,7 @@ public class SunSpecDeviceIntegrationTests
 
         // Assert: the status loop checks the source every second.
         var backoff = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, TimeSpan.FromSeconds(3)));
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, TimeSpan.FromSeconds(3)));
         Assert.IsType<TimeoutException>(backoff);
         Assert.Equal(0, host.Device.DiscoveryCount);
     }
@@ -600,16 +655,8 @@ public class SunSpecDeviceIntegrationTests
         var step = valueExpiry / 2;
         var stepsWithoutSource = 0;
         await AsyncTestHelpers.WaitUntilAsync(
-            () =>
-            {
-                if (!host.Device.HasSource)
-                {
-                    clock.Advance(step);
-                    stepsWithoutSource++;
-                }
-
-                return host.Device.DiscoveryCount > discoveryCount && host.Device.HasSource;
-            },
+            () => AdvanceWhileWithoutSource(host.Device, clock, step, ref stepsWithoutSource) &&
+                  host.Device.DiscoveryCount > discoveryCount && host.Device.HasSource,
             message: "The planned rediscovery should reconnect and discover again.");
         await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && inverter.W == 1500m, message: "The inverter should be read after the rediscovery.");
 
@@ -644,12 +691,12 @@ public class SunSpecDeviceIntegrationTests
                   host.Device.HasSource && host.Device.Status == ServiceStatus.Error,
             message: "The source after the rediscovery should be refused.");
         var backoffDuringGrace = await Record.ExceptionAsync(() =>
-            AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, TimeSpan.FromSeconds(2)));
-        clock.Advance(host.Device.MinimumTimeoutRetryDelay);
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, TimeSpan.FromSeconds(2)));
+        clock.Advance(host.Device.MinimumReconnectBackOffDelay);
 
         // Assert: the next refused retry of the source escalates.
         Assert.IsType<TimeoutException>(backoffDuringGrace);
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "A refusal after the grace should back off.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "A refusal after the grace should back off.");
     }
 
     [Fact]
@@ -667,7 +714,7 @@ public class SunSpecDeviceIntegrationTests
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
         server.Stop();
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The lost connection should back off.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.ReconnectBackOffDelay > TimeSpan.Zero, message: "The lost connection should back off.");
 
         // The device comes back answering zeros at 40000, so the next discovery finds no unit.
         server.Start();

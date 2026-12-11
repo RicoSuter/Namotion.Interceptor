@@ -232,6 +232,33 @@ public class SunSpecDeviceTests
         Assert.Equal(expected, hasDeliveredNoData);
     }
 
+    [Fact]
+    public void WhenPolledDataIsObservedWhileNoUnitExists_ThenTheValuesStayCleared()
+    {
+        // Arrange: like a poll of a previous chain observed after a discovery found no unit.
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.True(device.AreValuesCleared);
+    }
+
+    [Fact]
+    public void WhenPolledDataIsObservedWhileAUnitExists_ThenTheValuesAreNotCleared()
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+        device.Units = new Dictionary<int, SunSpecUnit> { [1] = new SunSpecUnit(1) };
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.False(device.AreValuesCleared);
+    }
+
     private static Exception CreateError(string error) => error switch
     {
         "refused" => new SocketException((int)SocketError.ConnectionRefused),
@@ -252,14 +279,14 @@ public class SunSpecDeviceTests
     [InlineData(30, 30, 60)]
     [InlineData(320, 1, 600)]
     [InlineData(600, 1, 600)]
-    public void WhenTimeoutRetryDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
+    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
         int previousSeconds, int pollingSeconds, int expectedSeconds)
     {
         // Arrange
         var minimumDelay = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetNextTimeoutRetryDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
+        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
 
         // Assert
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
