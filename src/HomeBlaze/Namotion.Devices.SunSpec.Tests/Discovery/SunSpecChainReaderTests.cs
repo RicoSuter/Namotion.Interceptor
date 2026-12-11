@@ -108,8 +108,8 @@ public class SunSpecChainReaderTests
     [InlineData(50000)]
     public async Task WhenAChainAtAnotherMarkerAddressRunsPastTheMaximumSpan_ThenTheChainIsMalformedWithoutReadingItsBody(int markerAddress)
     {
-        // Arrange: the model would end 10000 registers past the marker, so the header after it would read past the span.
-        var chain = new SunSpecTestChain(markerAddress).AddRawModel([64950, 9997]);
+        // Arrange: the model ends 9999 registers past the marker, so the header after it would end 10001 past it.
+        var chain = new SunSpecTestChain(markerAddress).AddRawModel([64950, 9995]);
         var reads = new List<(int Address, int Count)>();
 
         // Act & Assert

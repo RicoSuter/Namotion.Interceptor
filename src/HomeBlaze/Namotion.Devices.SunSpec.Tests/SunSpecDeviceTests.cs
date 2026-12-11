@@ -156,7 +156,7 @@ public class SunSpecDeviceTests
         var pollingInterval = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval);
+        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval, TimeSpan.FromSeconds(1));
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay);

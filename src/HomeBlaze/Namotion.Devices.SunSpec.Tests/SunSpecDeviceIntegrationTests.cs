@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Devices.Energy;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.SunSpec.Blocks;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Devices.SunSpec.Tests.Testing;
@@ -52,6 +53,19 @@ public class SunSpecDeviceIntegrationTests
             device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
             configure?.Invoke(device);
         });
+
+    // Advances the clock while the device waits to reconnect, so a delay that holds on the clock passes; returns true
+    // so it can lead a wait condition. A timer the device creates after an advance needs a later advance, which the
+    // repeated wait condition provides.
+    private static bool AdvanceWhileWithoutSource(SunSpecDevice device, FakeTimeProvider clock, TimeSpan step)
+    {
+        if (!device.HasSource)
+        {
+            clock.Advance(step);
+        }
+
+        return true;
+    }
 
     private static Task<HostedSunSpecDevice> StartWithShortValueExpiryAsync(int port, Action<SunSpecDevice>? configure = null)
         => StartWithShortTimeoutsAsync(port, device =>
@@ -282,18 +296,21 @@ public class SunSpecDeviceIntegrationTests
     public async Task WhenPollsTimeOutAfterEachDiscovery_ThenTheReconnectDelayGrows()
     {
         // Arrange
+        var clock = new FakeTimeProvider();
         var (chain, inverterBodyStart, inverterBodyEnd) = CreatePollStallingChain();
         using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
         server.Start((1, chain));
-        await using var host = await StartWithShortTimeoutsAsync(server.Port);
-        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
         var discoveryCount = host.Device.DiscoveryCount;
 
-        // Act
+        // Act: each delay holds until the clock passes it.
         server.SetSilentRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The poll should time out.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The poll should time out.");
         var firstDelay = host.Device.TimeoutRetryDelay;
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The delay should grow after the next timeout.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.TimeoutRetryDelay > firstDelay,
+            message: "The delay should grow after the next timeout.");
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(300), firstDelay);
@@ -368,19 +385,24 @@ public class SunSpecDeviceIntegrationTests
     public async Task WhenReconnectsAreRefusedAfterADiscovery_ThenTheReconnectDelayGrows()
     {
         // Arrange
+        var clock = new FakeTimeProvider();
         using var server = new SunSpecTestServer();
         server.Start((1, CreateSolarEdgeChain()));
-        await using var host = await StartWithShortTimeoutsAsync(server.Port);
-        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        await using var host = await StartWithShortTimeoutsAsync(server.Port, device => device.Clock = clock);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
 
-        // Act: the server stays stopped, so every later source is refused before its own discovery.
+        // Act: the server stays stopped, so every later source is refused before its own discovery. Each delay holds
+        // until the clock passes it.
         server.Stop();
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The lost connection should back off.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The lost connection should back off.");
         var firstDelay = host.Device.TimeoutRetryDelay;
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The refused reconnect should back off longer.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, firstDelay) && host.Device.TimeoutRetryDelay > firstDelay,
+            message: "The refused reconnect should back off longer.");
         var secondDelay = host.Device.TimeoutRetryDelay;
 
         // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(300), firstDelay);
         Assert.Equal(firstDelay * 2, secondDelay);
     }
 
@@ -448,6 +470,28 @@ public class SunSpecDeviceIntegrationTests
         Assert.Null(inverter.W_SF);
         Assert.Null(inverter.Hz);
         Assert.Null(GetMeter(host.Device)!.W);
+    }
+
+    [Fact]
+    public async Task WhenAConnectedDeviceAnswersEveryPollWithAnError_ThenTheConnectionIsEndedAndValuesAreCleared()
+    {
+        // Arrange: like a gateway that stays connected while the device behind it is offline.
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await StartWithShortValueExpiryAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+        var statusMessages = new ConcurrentQueue<string?>();
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => ReferenceEquals(change.Property.Subject, host.Device) && change.Property.Name == nameof(SunSpecDevice.StatusMessage))
+            .Subscribe(change => statusMessages.Enqueue(change.GetNewValue<string?>()));
+
+        // Act
+        server.SetBusyRange(0, 65536);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W is null && host.Device.AreValuesCleared, message: "The values should be cleared.");
+        Assert.Contains(statusMessages, message => message?.StartsWith("The device delivered no data for 1 seconds; next attempt in ", StringComparison.Ordinal) == true);
     }
 
     [Fact]
@@ -527,35 +571,124 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
-    public async Task WhenAPlannedRediscoveryReconnects_ThenValuesAreNotCleared()
+    public async Task WhenAPlannedRediscoveryReconnectsAfterTheValueExpiry_ThenValuesAreNotCleared()
     {
-        // Arrange
+        // Arrange: unit 2 is missing, so a rediscovery is due once the clock passes the first rediscovery interval. Its
+        // reconnect delay is longer than the value expiry, so the values would expire while no source exists.
+        var clock = new FakeTimeProvider();
         using var server = new SunSpecTestServer(1, 2);
         server.Start((1, CreateSolarEdgeChain()));
         await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
         {
             device.UnitIds = [1, 2];
-            device.MinimumRediscoveryInterval = TimeSpan.FromMilliseconds(200);
-
-            // Shorter than the reconnect delay of a planned rediscovery, so the time since the last data exceeds it when
-            // the next source starts.
-            device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
+            device.MinimumRediscoveryInterval = TimeSpan.Zero;
+            device.RediscoveryReconnectDelay = TimeSpan.FromMinutes(2);
+            device.Clock = clock;
         });
-        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
         var inverter = GetInverter(host.Device)!;
         var discoveryCount = host.Device.DiscoveryCount;
         var observedPowers = new ConcurrentQueue<decimal?>();
-        using var subscription = host.Context.GetPropertyChangeObservable()
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Where(change => ReferenceEquals(change.Property.Subject, inverter) && change.Property.Name == nameof(SunSpecInverter.W))
             .Subscribe(change => observedPowers.Enqueue(change.GetNewValue<decimal?>()));
+        var valueExpiry = SunSpecDevice.GetValueExpiry(HostedSunSpecDevice.TestPollingInterval, host.Device.MinimumValueExpiry);
 
-        // Act
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.DiscoveryCount >= discoveryCount + 2, WaitTimeout, message: "Two planned rediscoveries should run.");
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && inverter.W == 1500m, WaitTimeout, message: "The inverter should be read after the rediscoveries.");
+        // Act: the rediscovery is due, and the clock passes the value expiry and then the reconnect delay.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        // A step below the expiry, so a step that lands just after the next source started cannot expire it.
+        var step = valueExpiry / 2;
+        var stepsWithoutSource = 0;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                if (!host.Device.HasSource)
+                {
+                    clock.Advance(step);
+                    stepsWithoutSource++;
+                }
+
+                return host.Device.DiscoveryCount > discoveryCount && host.Device.HasSource;
+            },
+            message: "The planned rediscovery should reconnect and discover again.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && inverter.W == 1500m, message: "The inverter should be read after the rediscovery.");
 
         // Assert
+        Assert.True(stepsWithoutSource * step > valueExpiry, "The clock should have passed the value expiry while no source existed.");
         Assert.DoesNotContain(null, observedPowers);
         Assert.False(host.Device.AreValuesCleared);
+    }
+
+    [Fact]
+    public async Task WhenTheDeviceIsGoneAfterAPlannedRediscovery_ThenItsFailuresBackOffOnlyAfterTheGrace()
+    {
+        // Arrange: unit 2 is missing, so a rediscovery is due once the clock passes the first rediscovery interval.
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.UnitIds = [1, 2];
+            device.MinimumRediscoveryInterval = TimeSpan.Zero;
+            device.RediscoveryReconnectDelay = TimeSpan.FromSeconds(20);
+            device.Clock = clock;
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await AsyncTestHelpers.WaitUntilAsync(() => !host.Device.HasSource, message: "The planned rediscovery should release the source.");
+
+        // Act: the device is gone, so the source after the rediscovery is refused. Steps stay below the grace.
+        server.Stop();
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, TimeSpan.FromSeconds(5)) &&
+                  host.Device.HasSource && host.Device.Status == ServiceStatus.Error,
+            message: "The source after the rediscovery should be refused.");
+        var backoffDuringGrace = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, TimeSpan.FromSeconds(2)));
+        clock.Advance(host.Device.MinimumTimeoutRetryDelay);
+
+        // Assert: the next refused retry of the source escalates.
+        Assert.IsType<TimeoutException>(backoffDuringGrace);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "A refusal after the grace should back off.");
+    }
+
+    [Fact]
+    public async Task WhenADiscoveryFindsNoUnit_ThenTheSourceIsNotEndedForDeliveringNoData()
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        // The rediscovery of the missing unit is pushed past the step below, so only the no-data rule could end the source.
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.MinimumRediscoveryInterval = TimeSpan.FromHours(1);
+            device.Clock = clock;
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, message: "The inverter should be read.");
+        server.Stop();
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, message: "The lost connection should back off.");
+
+        // The device comes back answering zeros at 40000, so the next discovery finds no unit.
+        server.Start();
+        server.AllowRange(40000, 40002);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => AdvanceWhileWithoutSource(host.Device, clock, TimeSpan.FromSeconds(5)) &&
+                  host.Device.HasSource && host.Device.StatusMessage == "No SunSpec unit found: no \"SunS\" marker at 40000",
+            message: "The device should connect and find no unit.");
+        var valueExpiry = SunSpecDevice.GetValueExpiry(HostedSunSpecDevice.TestPollingInterval, host.Device.MinimumValueExpiry);
+
+        // Act
+        clock.Advance(valueExpiry + TimeSpan.FromSeconds(1));
+
+        // Assert
+        var noDataEnd = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(
+                () => host.Device.StatusMessage?.StartsWith("The device delivered no data", StringComparison.Ordinal) == true,
+                TimeSpan.FromSeconds(3)));
+        Assert.IsType<TimeoutException>(noDataEnd);
+        Assert.True(host.Device.HasSource);
+        Assert.Empty(host.Device.Units);
     }
 
     [Fact]
