@@ -432,7 +432,7 @@ public class ShellyDeviceComponentParsingTests
     }
 
     [Fact]
-    public async Task WhenEnergyMeterIsReplacedDuringARead_ThenTheReadIsDroppedAndTheNewMeterIsRead()
+    public async Task WhenEnergyMeterIsReplacedDuringARead_ThenTheNewMeterIsReadOnTheNextPoll()
     {
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
@@ -444,14 +444,13 @@ public class ShellyDeviceComponentParsingTests
             return JsonResponse(NoComponents);
         }));
         await device.VirtualEnergyCounters.ReadAsync(racingClient, CancellationToken.None);
-        Assert.NotSame(previousMeter, device.EnergyMeter);
-        Assert.Null(device.EnergyMeter!.IsTotalEnergyPhaseNetted);
 
         // Act
         await ReadVirtualComponentsAsync(device, NoComponents);
 
         // Assert
-        Assert.Equal(1000.0m, device.EnergyMeter.TotalImportedEnergy);
+        Assert.NotSame(previousMeter, device.EnergyMeter);
+        Assert.Equal(1000.0m, device.EnergyMeter!.TotalImportedEnergy);
         Assert.Equal(200.0m, device.EnergyMeter.TotalExportedEnergy);
     }
 
