@@ -205,4 +205,29 @@ public class SunSpecBlockIntegrationTests
             () => host.Device.IsConnected && host.Device.StatusMessage is { } message && message.Contains("Battery1", StringComparison.Ordinal),
             WaitTimeout, message: "The status should name the block that is not read.");
     }
+
+    [Fact]
+    public async Task WhenBlockReadLosesTheConnection_ThenItIsReadOnceAndTheChainIsStillPolled()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        server.SetDroppedRange(BlockAddress, BlockAddress + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
+        server.WriteChain(CreateChain(power: 2500));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecInverter>().FirstOrDefault()?.MeasuredPower == -2500m,
+            WaitTimeout, message: "The chain should be polled after the reconnect.");
+        Assert.Single(GetBlockRequests(server));
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.IsConnected && host.Device.StatusMessage is { } message && message.Contains("Battery1", StringComparison.Ordinal),
+            WaitTimeout, message: "The status should name the block that is not read.");
+    }
 }

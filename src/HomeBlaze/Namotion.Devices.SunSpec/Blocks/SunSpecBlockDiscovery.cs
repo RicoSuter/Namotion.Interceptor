@@ -42,11 +42,13 @@ internal static class SunSpecBlockDiscovery
     /// <summary>
     /// Reads each block that is neither switched off nor overlapping the chain once, with exactly the requests polling
     /// uses, and adds the properties of the blocks that answered. A rejected block is switched off; a block the device
-    /// does not answer is switched off and the timeout is rethrown, because the connection is unusable after it. Blocks
-    /// switched off stay so in <paramref name="terminalStates"/>, so they are not read again. A block that is not read
-    /// has no properties, or, when it was read by an earlier discovery, its properties are excluded and set to null.
+    /// does not answer, or whose read loses the connection, is switched off and the failure is rethrown, because the
+    /// connection is unusable after it. Blocks switched off stay so in <paramref name="terminalStates"/>, so they are
+    /// not read again. A block that is not read has no properties, or, when it was read by an earlier discovery, its
+    /// properties are excluded and set to null.
     /// </summary>
     /// <exception cref="TimeoutException">The device did not answer a block.</exception>
+    /// <exception cref="IOException">The connection failed otherwise while reading a block.</exception>
     public static async Task ProbeAsync(
         IEnumerable<SunSpecUnit> units, Dictionary<(byte UnitId, string Name), SunSpecBlockState> terminalStates,
         ModbusDiscoveryContext context, int maximumGap, ILogger logger, CancellationToken cancellationToken)
@@ -112,15 +114,22 @@ internal static class SunSpecBlockDiscovery
 
             SetState(block, state);
         }
-        catch (TimeoutException exception)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            // ReadOnceAsync handles every exception response, so this is a timeout, a lost connection or a malformed
+            // reply. Probing such a block again on the next connect could stall the device again.
             terminalStates[key] = SunSpecBlockState.NotAnswered;
             SetState(block, SunSpecBlockState.NotAnswered);
             ExcludeAndClear(block, context);
             logger.LogError(exception,
                 "The SunSpec device stopped answering while reading block {Name} at {Address} of unit {UnitId}. It may not answer Modbus until Modbus is switched off and on in the installer app or the device restarts. The block is not read until the configuration changes.",
                 block.Name, block.BaseAddress, block.UnitId);
-            throw new TimeoutException($"The device stopped answering while reading SunSpec block {block.Name} at {block.BaseAddress} of unit {block.UnitId}.", exception);
+
+            var message = $"The device stopped answering while reading SunSpec block {block.Name} at {block.BaseAddress} of unit {block.UnitId}.";
+            Exception wrapped = exception is TimeoutException
+                ? new TimeoutException(message, exception)
+                : new IOException(message, exception);
+            throw wrapped;
         }
     }
 

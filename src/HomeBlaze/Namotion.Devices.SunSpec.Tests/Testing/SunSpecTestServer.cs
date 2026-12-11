@@ -17,6 +17,7 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Dictionary<byte, ModbusExceptionCode> _unitExceptions = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _silentRanges = [];
+    private readonly Dictionary<byte, List<(int Start, int End)>> _droppedRanges = [];
     private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
     private TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ModbusTcpServer? _server;
@@ -189,6 +190,18 @@ internal sealed class SunSpecTestServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Closes the connection on a read overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit,
+    /// without an answer, like a device that resets the connection.
+    /// </summary>
+    public void SetDroppedRange(int start, int end, byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            GetOrAdd(_droppedRanges, unitId).Add((start, end));
+        }
+    }
+
     public void Dispose() => Stop();
 
     private static List<(int Start, int End)> GetOrAdd(Dictionary<byte, List<(int Start, int End)>> ranges, byte unitId)
@@ -201,6 +214,9 @@ internal sealed class SunSpecTestServer : IDisposable
 
         return list;
     }
+
+    private static bool Overlaps(Dictionary<byte, List<(int Start, int End)>> ranges, byte unitId, int address, int quantity)
+        => ranges.TryGetValue(unitId, out var list) && list.Exists(range => address < range.End && address + quantity > range.Start);
 
     private ModbusTcpServer GetServer() => _server ?? throw new InvalidOperationException("The test server is not started.");
 
@@ -220,8 +236,13 @@ internal sealed class SunSpecTestServer : IDisposable
                 return exceptionCode;
             }
 
-            isSilent = _silentRanges.TryGetValue(unitId, out var silent) &&
-                       silent.Exists(range => address < range.End && address + quantity > range.Start);
+            if (Overlaps(_droppedRanges, unitId, address, quantity))
+            {
+                // FluentModbus closes the connection when a request handler throws, before it writes a response.
+                throw new IOException("The test server drops the connection.");
+            }
+
+            isSilent = Overlaps(_silentRanges, unitId, address, quantity);
         }
 
         if (isSilent)
