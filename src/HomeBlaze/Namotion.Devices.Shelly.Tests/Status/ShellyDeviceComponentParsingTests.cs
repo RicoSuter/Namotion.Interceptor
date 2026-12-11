@@ -432,17 +432,40 @@ public class ShellyDeviceComponentParsingTests
     }
 
     [Fact]
+    public async Task WhenEnergyMeterIsReplacedDuringARead_ThenTheReadIsDroppedAndTheNewMeterIsRead()
+    {
+        // Arrange
+        var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
+        var previousMeter = device.EnergyMeter;
+        using var racingClient = new HttpClient(new StubHttpMessageHandler(_ =>
+        {
+            device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 7 } }"""));
+            device.StatusMapper.Apply(Json(DeviceCountersStatus(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m)));
+            return JsonResponse(NoComponents);
+        }));
+        await device.VirtualEnergyCounters.ReadAsync(racingClient, CancellationToken.None);
+        Assert.NotSame(previousMeter, device.EnergyMeter);
+        Assert.Null(device.EnergyMeter!.IsTotalEnergyPhaseNetted);
+
+        // Act
+        await ReadVirtualComponentsAsync(device, NoComponents);
+
+        // Assert
+        Assert.Equal(1000.0m, device.EnergyMeter.TotalImportedEnergy);
+        Assert.Equal(200.0m, device.EnergyMeter.TotalExportedEnergy);
+    }
+
+    [Fact]
     public async Task WhenEnergyMeterIsRemovedAndReportedAgain_ThenItsTotalsAreReadAgain()
     {
         // Arrange
         var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
-        const string noComponents = """{ "components": [], "cfg_rev": 7, "offset": 0, "total": 0 }""";
-        await ReadVirtualComponentsAsync(device, noComponents);
+        await ReadVirtualComponentsAsync(device, NoComponents);
         device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 7 } }"""));
         device.StatusMapper.Apply(Json(DeviceCountersStatus(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m)));
 
         // Act
-        await ReadVirtualComponentsAsync(device, noComponents);
+        await ReadVirtualComponentsAsync(device, NoComponents);
 
         // Assert
         Assert.Equal(1000.0m, device.EnergyMeter!.TotalImportedEnergy);

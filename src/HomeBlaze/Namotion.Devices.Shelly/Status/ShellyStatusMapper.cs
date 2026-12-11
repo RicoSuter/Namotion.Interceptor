@@ -123,9 +123,9 @@ internal sealed class ShellyStatusMapper
         if (isNetworkChanged)
             UpdateNetworkAdapter();
 
-        // A partial status (NotifyStatus) only contains the changed components, so a missing type keeps its children.
-        // A Shelly.GetStatus result contains every component and always sys, so there a missing type has none, such as
-        // after a profile change. Without sys the response is not trusted to be complete.
+        // A partial status (NotifyStatus) contains only the changed components, so a missing type keeps its children.
+        // A Shelly.GetStatus result contains every component and always sys, so a missing type there has none, such as
+        // after a profile change. A response without sys is not trusted to be complete.
         var isCompleteStatus = !isPartialUpdate && hasSystemStatus;
         if (switches != null || (isCompleteStatus && _device.Switches.Length > 0))
             UpdateSwitches(switches ?? [], isPartialUpdate);
@@ -140,8 +140,8 @@ internal sealed class ShellyStatusMapper
         else if (isCompleteStatus && _device.EnergyMeter != null)
             RemoveEnergyMeter();
 
-        // Also called without script components: a full status without the managed script means it was deleted.
-        _device.ManagedScripts.ApplyStatus(scripts, isPartialUpdate);
+        // Also called without script components: a complete status without the managed script means it was deleted.
+        _device.ManagedScripts.ApplyStatus(scripts, isPartialUpdate: !isCompleteStatus);
     }
 
     /// <summary>

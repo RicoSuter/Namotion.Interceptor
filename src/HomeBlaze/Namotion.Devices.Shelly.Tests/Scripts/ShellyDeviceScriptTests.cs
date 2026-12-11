@@ -13,7 +13,7 @@ namespace Namotion.Devices.Shelly.Tests.Scripts;
 
 public class ShellyDeviceScriptTests
 {
-    private const string EnergyDataStatus = """{ "emdata:0": { "id": 0, "total_act": 1000.0, "total_act_ret": 10.0 } }""";
+    private const string EnergyDataStatus = """{ "emdata:0": { "id": 0, "total_act": 1000.0, "total_act_ret": 10.0 }, "sys": { "uptime": 100 } }""";
     private const string BluetoothStatus = """{ "ble": {} }""";
 
     private static ShellyDevice CreateDevice(
@@ -772,7 +772,7 @@ public class ShellyDeviceScriptTests
         var phaseNettedEnergyId = device.PhaseNettedEnergyScript!.ScriptId;
 
         // Act
-        device.StatusMapper.Apply(Json($$"""{ "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true } }"""));
+        device.StatusMapper.Apply(Json($$"""{ "script:{{phaseNettedEnergyId}}": { "id": {{phaseNettedEnergyId}}, "running": true }, "sys": { "uptime": 100 } }"""));
 
         // Assert
         Assert.Equal(ShellyScriptState.Running, device.PhaseNettedEnergyScript.State);
