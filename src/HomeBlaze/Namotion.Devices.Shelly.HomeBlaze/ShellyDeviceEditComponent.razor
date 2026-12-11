@@ -4,6 +4,7 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ShellyDevice))]
 @implements ISubjectEditComponent
 @implements ISubjectDiscoveryComponent
+@inject IUserPermissions Permissions
 
 <MudForm>
     <MudTextField @bind-Value="_name"
@@ -114,7 +115,7 @@
         {
             <MudText>WiFi Signal: @DeviceSubject.SignalStrength dBm</MudText>
         }
-        @if (DeviceSubject?.PhaseNettedEnergyScript is { } script)
+        @if (DeviceSubject?.PhaseNettedEnergyScript is { } script && Permissions.IsVisible(script))
         {
             <MudText>Phase netted energy script: @script.State</MudText>
             @if (!string.IsNullOrEmpty(script.StatusMessage))
@@ -122,7 +123,7 @@
                 <MudAlert Severity="@GetSeverity(script.State)" Class="mt-2">@script.StatusMessage</MudAlert>
             }
         }
-        @if (DeviceSubject?.BluetoothRelayScript is { } relayScript)
+        @if (DeviceSubject?.BluetoothRelayScript is { } relayScript && Permissions.IsVisible(relayScript))
         {
             <MudText>Bluetooth relay script: @relayScript.State</MudText>
             @if (!string.IsNullOrEmpty(relayScript.StatusMessage))

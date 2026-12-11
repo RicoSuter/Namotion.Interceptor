@@ -56,6 +56,8 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
+When `HostAddress` changes, the edit dialog asks for the password again and removes the stored one, so that it is never sent to another host.
+
 ## Status
 
 | `Status` | When | `StatusMessage` |
@@ -128,6 +130,8 @@ WLANs are keyed by the band their radio reports: `2.4GHz`, `5GHz` or `6GHz`. Whe
 | `HasInternetAccess` | | Whether the router lets the device reach the internet, from its block and the rules of its access profile; empty when the router does not report it |
 | `IsInternetAccessBlocked` | | Whether the internet access of the device is blocked on its own (the lock button in the router's device list), regardless of its access profile; empty when the router does not report it |
 | `AccessProfile` | | Name of the access profile (Zugangsprofil) of the device; empty when the router does not report it or the FRITZ!OS version has no host filter service |
+
+The `HostName`, `IpAddress`, `MacAddress` and `IsPresent` of a client are plain values, not secrets, so every role that reads them shows them, `reader` included and so `/mcp` by default. With their history they tell when each phone, and so its owner, is at home. Hide the clients from guests and `/mcp` clients with a rule on the tab "Deny" of their role, such as `guest` or `mcp-reader`, with the types `Namotion.Devices.FritzBox.FritzBoxClient` and the actions `read` and `history`, as for [the location of vehicles](../administration/authorization.md#location-of-vehicles).
 
 ### FritzBoxAccessPoint
 

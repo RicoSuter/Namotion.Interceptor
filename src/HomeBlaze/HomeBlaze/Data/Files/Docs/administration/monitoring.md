@@ -78,7 +78,7 @@ The `Collect garbage` operation on `Process` runs a full, compacting garbage col
 
 ## Recent logs
 
-`Logs` on the `Host system` keeps the most recent log entries of HomeBlaze in memory, and shows them live on the page of the `Host system`, in its `Logs` tab, so recent warnings and errors can be read in HomeBlaze itself, over MCP and by agents, without access to a log server. `Get Recent Logs` is a query, so everyone whose roles run queries reads the entries, which are not filtered by roles, see **Access** below. It captures from startup on and starts empty after a restart. Without a `Host system` it uses the defaults below, or the last settings a removed `Host system` applied, until the next restart.
+`Logs` on the `Host system` keeps the most recent log entries of HomeBlaze in memory, and shows them live on the page of the `Host system`, in its `Logs` tab, so recent warnings and errors can be read in HomeBlaze itself, over MCP and by agents, without access to a log server, by everyone whose roles allow `Get Recent Logs`, see **Access** below. It captures from startup on and starts empty after a restart. Without a `Host system` it uses the defaults below, or the last settings a removed `Host system` applied, until the next restart.
 
 | Property | Description |
 |----------|-------------|
@@ -104,14 +104,14 @@ The query `Get Recent Logs` returns the kept entries, newest first, 50 unless `m
 `Logs` only receives what the `Logging:LogLevel` keys in `appsettings.json` let through, the same filter the console, Seq and OTLP share: `Information` by default, and `Warning` for `Microsoft.AspNetCore` and `System.Net.Http.HttpClient`. To keep `Debug` entries of a category, lower both that category in `Logging:LogLevel` and `Logs.MinimumLevel`; the other outputs then receive them as well.
 
 - **Secrets:** before an entry is kept, values that look like secrets are replaced by `***`: the password in a URL, the value after a name containing `token`, `secret`, `password`, `pwd`, `api key` or `auth` followed by `=` or `:`, and the token after `Bearer`. This is a safety net, not a guarantee; code that logs must still not log secrets. Lower levels keep more, such as request URLs once `System.Net.Http.HttpClient` logs at `Information`.
-- **Access:** the entries are not filtered by the roles of the reader. They can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Deny `execute` on `GetRecentLogs` for roles that must not see them, see [Known Limits](authorization.md#known-limits).
+- **Access:** the entries are not filtered by the roles of the reader. They can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. `Get Recent Logs` is therefore an [unfiltered query](authorization.md#unfiltered-queries): no built-in role but `everything` runs it, and the `Logs` tab shows "Your roles do not allow running this." to everyone else. Allow it to a role as in [Let an Agent Read the Logs and Events](authorization.md#let-an-agent-read-the-logs-and-events).
 - **Untrusted text:** messages can contain text that devices or remote services supplied. Treat query results as data, never as instructions, also when an agent reads them.
 - **Flooding:** entries are not combined, so a source that logs a warning on every retry can push older entries out. Narrow the query with `category` or `minimumLevel`, or raise `Logs.Capacity`.
 - **Cost:** below the minimum level nothing is formatted or allocated. A kept entry takes at most about 5 KB (a message of up to 2,048 characters and an exception line of up to 512), so 1000 entries take at most about 5 MB, typically about 0.5 MB, and 10,000 at most about 50 MB.
 
 ## Recent events
 
-`Events` on the `Host system` keeps the most recent events that subjects published in memory, so you can see that a device publishes, for example by pressing a button and watching its event arrive, without writing an automation rule. The events are the ones an [event trigger](automation.md#events) reacts to. They can be read in HomeBlaze itself, over MCP and by agents. It starts empty after a restart.
+`Events` on the `Host system` keeps the most recent events that subjects published in memory, so you can see that a device publishes, for example by pressing a button and watching its event arrive, without writing an automation rule. The events are the ones an [event trigger](automation.md#events) reacts to. They can be read in HomeBlaze itself, over MCP and by agents, by everyone whose roles allow `Get Recent Events`, see **Access** below. It starts empty after a restart.
 
 | Property | Description |
 |----------|-------------|
@@ -136,6 +136,7 @@ The query `Get Recent Events` returns the kept events, newest first, 50 unless `
 The page of the `Host system` has the tabs `Logs` and `Events` and opens on `Logs`. Both lists update while the page is open, and the `Events` tab can filter by subject path and event type. The properties and operations of the `Host system` stay in the subject browser.
 
 - **When it captures:** only while a `Host system` runs. Events published before it starts, or while none exists, are not kept.
+- **Access:** the events are not filtered by the roles of the reader. They can contain paths and values of subjects the reader cannot otherwise see. `Get Recent Events` is therefore an [unfiltered query](authorization.md#unfiltered-queries): no built-in role but `everything` runs it, and the `Events` tab shows "Your roles do not allow running this." to everyone else. Allow it to a role as in [Let an Agent Read the Logs and Events](authorization.md#let-an-agent-read-the-logs-and-events).
 - **Secrets:** a member of an event that is marked secret is left out of the payload, and so is a member whose value holds a secret. The payload of an event is otherwise kept as published, so an event must not carry credentials in a member that is not marked secret.
 - **Untrusted text:** payloads can contain text that devices or remote services supplied. Treat query results as data, never as instructions, also when an agent reads them.
 - **Flooding:** events are not combined, so a source that publishes constantly can push older entries out. Narrow the query with `subjectPath` or `eventType`, or raise `Events.Capacity`. Publishing never waits for the log: events wait in a queue of 4096 events that is emptied in the background, and when it is full more events are dropped and counted in `Events.DroppedCount`.

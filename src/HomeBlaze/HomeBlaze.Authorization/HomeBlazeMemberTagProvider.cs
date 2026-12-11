@@ -14,7 +14,8 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
 /// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
-/// attributes and metadata.
+/// attributes and metadata. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag
+/// <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -127,9 +128,10 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.None;
         }
 
+        // An unfiltered query is without the tag, so that the built-in roles, which select queries by it, never run it.
         if (method.Kind == MethodKind.Query)
         {
-            return Markers.Query;
+            return method.IsUnfiltered ? Markers.None : Markers.Query;
         }
 
         var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;

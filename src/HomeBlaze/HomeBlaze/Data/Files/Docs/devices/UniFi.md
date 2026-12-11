@@ -97,7 +97,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
-Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients.
+Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients. The edit dialog then asks for the API key again and removes the stored one, so that it is never sent to another host.
 
 ## Status
 
@@ -200,6 +200,8 @@ Only clients with a valid MAC address are modeled. A client without one, such as
 | `WifiNetworkName` | The Wi-Fi of a wireless client, empty when the console does not tell it, see [How It Works](#how-it-works) |
 | `SignalStrength` | Signal strength of a wireless client in dBm, from the internal API; empty while absent |
 | `DevicePath` | Path of the subject of this device, see [Linked Devices](#linked-devices) |
+
+The `Name`, `MacAddress`, `IpAddress`, `IsPresent`, `LastSeen` and `WifiNetworkName` of a client are plain values, not secrets, so every role that reads them shows them, `reader` included and so `/mcp` by default. With their history they tell when each phone, and so its owner, is at home. Hide the clients from guests and `/mcp` clients with a rule on the tab "Deny" of their role, such as `guest` or `mcp-reader`, with the types `Namotion.Devices.UniFi.UniFiClient` and the actions `read` and `history`, as for [the location of vehicles](../administration/authorization.md#location-of-vehicles).
 
 ### UniFiNetwork
 

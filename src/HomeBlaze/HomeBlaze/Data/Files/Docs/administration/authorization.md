@@ -24,7 +24,7 @@ On this page:
 - [Automations](#automations): the `Roles` of an automation
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, vehicle charging and climate, and the location of vehicles
+- [Role Recipes](#role-recipes): household member, guest, user manager, a wall tablet, MCP clients, an agent that reads the logs and events, vehicle charging and climate, and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -171,7 +171,7 @@ The built-in roles are defined in code, always available and cannot be changed. 
 
 | Role | Allows |
 |------|--------|
-| `reader` | `read` and `history` on every member; `execute` on `query` |
+| `reader` | `read` and `history` on every member; `execute` on `query`, which leaves out the [unfiltered queries](#unfiltered-queries) |
 | `operator` | All `reader` allows, and `write` on every member and `execute` on `operation` |
 | `agent` | All `operator` allows, and `edit` on every page |
 | `everything` | Every action on every member, including `administer`. A person with it is a full administrator unless another of their roles denies `administer`, see [Administration](#administration) |
@@ -193,7 +193,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `state` | A property marked `[State]` |
 | `configuration` | A property marked `[Configuration]` |
 | `secret` | A configuration property marked as secret, which also has `configuration` |
-| `query` | A method marked `[Query]` |
+| `query` | A method marked `[Query]`, unless it is an [unfiltered query](#unfiltered-queries) |
 | `operation` | A method marked `[Operation]` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
 | `requires-user-interface` | An operation that requires a user interface, such as a dialog, which also has `operation` |
@@ -203,6 +203,10 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `administration` | An operation that grants power or changes what the application is, such as `Create` of a storage, `Run Now` of an agent, adding or removing a plugin or any operation of `Authorization` and `User`; it also has `operation` |
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
+
+#### Unfiltered Queries
+
+A few queries return entries of every subject that they cannot filter by the roles of the caller: `Get Recent Logs` of `Logs` and `Get Recent Events` of `Events` on the host system, see [Recent logs](monitoring.md#recent-logs) and [Recent events](monitoring.md#recent-events). Such a query has no tag `query`, so no built-in role but `everything` runs it. Another role runs it only with an allow rule on its path or type and the action `execute`, see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events). Its member is still read, so `list_methods` lists it, and it is still a query: `invoke_query` calls it and it asks no confirmation.
 
 ---
 
@@ -624,8 +628,7 @@ Create a custom role that allows what a guest needs and nothing else. For exampl
 1. Do not include `reader`. A role that does not include it needs `read` on the properties that hold subjects along the way, so add an allow rule with the tag `subjects` and the action `read`.
 2. Add an allow rule with the paths `Guest/**`, a folder that holds the pages of the guest, and `Devices/LivingRoom/**` and the action `read`.
 3. Add an allow rule with the types `HomeBlaze.Abstractions.Devices.Light.ILightbulb`, the paths `**/TurnOn`, `**/TurnOff` and `**/Toggle` and the action `execute`, plus `read` so that the methods are listed.
-4. On the tab "Deny", add a rule with the types `HomeBlaze.Services.Diagnostics.HostLogs`, the path `**/GetRecentLogs` and the action `execute`, so that the recent logs stay hidden also when a later rule allows queries, see [Known Limits](#known-limits).
-5. Check the result on the tab "Preview" with a subject of each branch.
+4. Check the result on the tab "Preview" with a subject of each branch.
 
 A guest then sees only what these rules allow. Mind the [known limits](#known-limits): a read deny hides a member path, it does not stop data that flows through a derived property or the source of a page.
 
@@ -635,11 +638,17 @@ A person who adds and manages the users of a household without holding `everythi
 
 ### Wall Tablet
 
-A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. `reader` and `operator` also run `Get Recent Logs`, whose entries are not filtered by roles, so give the role of the tablet, also one that only reads, a deny rule with the types `HomeBlaze.Services.Diagnostics.HostLogs`, the path `**/GetRecentLogs` and the action `execute`, see [Known Limits](#known-limits). Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
+A tablet on the wall that shows a dashboard without anyone signing in: give `anonymous` the role `reader`, or a custom role that reads only the dashboard, and use `operator` when the tablet should also switch devices. Everyone who can reach HomeBlaze then gets these rights without signing in. With `operator` that includes operations that require confirmation, such as unlocking a door: the system rules for people and visitors do not deny `requires-confirmation`, so anyone who reaches the server can run them through their confirmation dialog. For a tablet that switches devices, create a custom role that includes `operator` and has a deny rule with the tag `requires-confirmation` and the action `execute`, or restrict the role to the paths the tablet needs. The tag leaves out the charging and climate commands of vehicles, which ask for no confirmation, so add the rule of [Deny the Climate Commands](#deny-the-climate-commands) when the tablet must not run them. Do this only on a network that only trusted devices reach, never on one that is reachable from the internet, and not behind a reverse proxy that is open to the internet. The alternative is a user for the tablet, signed in once with "Keep me signed in", which lasts 14 days and renews while it is used.
 
 ### MCP Clients
 
-`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query, including `Get Recent Logs`, whose entries are not filtered by roles, see [Known Limits](#known-limits). For clients that should not read the logs, create a custom role `mcp-reader` that includes `reader` and has a deny rule with the types `HomeBlaze.Services.Diagnostics.HostLogs`, the path `**/GetRecentLogs` and the action `execute`, and give it to `mcp` in place of `reader` with "Set Roles". Add further deny rules to this role for what the clients must not read, such as [the location of vehicles](#location-of-vehicles).
+`/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query but the [unfiltered queries](#unfiltered-queries) of the recent logs and events. For clients that should not read some data, create a custom role `mcp-reader` that includes `reader` and has deny rules for what the clients must not read, such as [the location of vehicles](#location-of-vehicles), and give it to `mcp` in place of `reader` with "Set Roles". For clients that analyze the system from its logs and events, see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events).
+
+### Let an Agent Read the Logs and Events
+
+An agent or `/mcp` client that analyzes the system needs `Get Recent Logs` and `Get Recent Events` of the host system, which no built-in role but `everything` runs, see [Unfiltered Queries](#unfiltered-queries). Create a custom role `log-reader` that includes `reader`, or the role the agent already uses, and add an allow rule with the types `HomeBlaze.Services.Diagnostics.HostLogs` and `HomeBlaze.Services.Diagnostics.HostEvents`, the paths `**/GetRecentLogs` and `**/GetRecentEvents` and the action `execute`. Give it to the agent with its `Roles`, or to `mcp` in place of `reader` with "Set Roles".
+
+Granting these queries is the decision that the role reads every entry unfiltered: the log entries and events of all subjects, including values that its other rules hide and the user names that the logging of sign-ins records. Values that look like secrets are replaced by `***` in the logs, which is best effort, and members marked secret are left out of events, see [Recent logs](monitoring.md#recent-logs).
 
 ### Vehicle Charging
 
@@ -726,7 +735,6 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 - **Addresses through hidden folders**: a subject that is held in more than one place has one address, through the first place, which navigation, links and the address bar show also to a viewer who may see the subject only through another place. The name of a hidden folder can therefore appear in such an address. For that viewer, a link to such a page leads nowhere and a history button can open no history, because both need every member on the path to be readable. Keep a page in one folder only, or name folders so that their names reveal nothing.
 - **Validation of the rule editor**: the editor checks the arguments of an action against the operation or property it targets without regard to the viewer, so its list of errors can name the argument labels or the value type of a target the viewer may not see, while the action itself shows that target as missing. The editor opens only for a person who may administer the automation, and such a person can already save rules that call operations.
 - **Operations are decided by the operation, not by what they change**: running an operation needs `execute` on it, or `administer` when it requires administration, also when it writes configuration or other members as part of its work, which the roles may not allow writing directly. Deny `execute` on such operations for roles that must not cause these changes.
-- **Recent logs are not filtered**: `Get Recent Logs` of the host system is a query, so every role that runs queries, `reader` included, runs it, for people, agents and `/mcp` clients alike. Its entries are not filtered by roles: they can contain values of subjects the reader cannot otherwise see, and the user names that the logging of sign-ins records. Values that look like secrets are replaced by `***`, which is best effort, see [Recent logs](monitoring.md#recent-logs). Deny `execute` on `GetRecentLogs` for roles that must not see them, as the recipes for a [guest](#guest), a [wall tablet](#wall-tablet) and [MCP clients](#mcp-clients) do.
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 
 ---

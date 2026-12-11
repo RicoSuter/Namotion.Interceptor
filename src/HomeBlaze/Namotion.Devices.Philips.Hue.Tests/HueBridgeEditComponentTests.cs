@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Interceptors;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
@@ -89,9 +91,70 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal("new-secret", bridge.AppKey);
     }
 
+    [Fact]
+    public async Task WhenTheHostAddressChanges_ThenSavingRemovesTheStoredAppKeyBeforeItWritesTheHost()
+    {
+        // Arrange
+        var bridge = CreateBridge("stored-secret");
+        var recorder = new AppKeyAtHostAddressWriteRecorder();
+        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var rendered = RenderForm(bridge);
+
+        // Act
+        await rendered.FindAll("input[type=text]")[1].InputAsync(new ChangeEventArgs { Value = "192.0.2.11" });
+        var isValidWithoutKey = rendered.Instance.IsValid;
+        var markupWithoutKey = rendered.Markup;
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-secret" });
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(isValidWithoutKey);
+        Assert.Contains("the host address has changed", markupWithoutKey, StringComparison.Ordinal);
+        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal("192.0.2.11", bridge.HostAddress);
+        Assert.Equal("new-secret", bridge.AppKey);
+    }
+
+    [Fact]
+    public async Task WhenTheHostAddressChangesWhileTheDialogIsOpen_ThenANewAppKeyIsSavedOnlyWithTheShownHost()
+    {
+        // Arrange
+        var bridge = CreateBridge("stored-secret");
+        var rendered = RenderForm(bridge);
+        bridge.HostAddress = "192.0.2.19";
+        var recorder = new AppKeyAtHostAddressWriteRecorder();
+        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+
+        // Act
+        var isValidWithoutKey = rendered.Instance.IsValid;
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-secret" });
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(isValidWithoutKey);
+        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal("192.0.2.10", bridge.HostAddress);
+        Assert.Equal("new-secret", bridge.AppKey);
+    }
+
     private static HueBridge CreateBridge(string? appKey) =>
-        new(NullLogger<HueBridge>.Instance) { BridgeId = "001788fffe1a2b3c", AppKey = appKey };
+        new(NullLogger<HueBridge>.Instance) { BridgeId = "001788fffe1a2b3c", HostAddress = "192.0.2.10", AppKey = appKey };
 
     private IRenderedComponent<HueBridgeEditComponent> RenderForm(HueBridge bridge) =>
         Render<HueBridgeEditComponent>(parameters => parameters.Add(component => component.Subject, bridge));
+
+    /// <summary>Records the app key the bridge holds each time its host address is written.</summary>
+    private sealed class AppKeyAtHostAddressWriteRecorder : IWriteInterceptor
+    {
+        public List<string?> AppKeys { get; } = [];
+
+        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
+        {
+            next(ref context);
+            if (context.Property is { Subject: HueBridge bridge, Name: nameof(HueBridge.HostAddress) })
+            {
+                AppKeys.Add(bridge.AppKey);
+            }
+        }
+    }
 }

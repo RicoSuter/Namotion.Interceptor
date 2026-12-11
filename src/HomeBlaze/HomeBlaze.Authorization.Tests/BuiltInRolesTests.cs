@@ -1,6 +1,8 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Services.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -26,7 +28,7 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries other than the unfiltered ones.")]
     [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
     [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
     [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
@@ -104,6 +106,72 @@ public class BuiltInRolesTests
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Plain))!));
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, false)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenABuiltInRoleIsAskedToExecuteAnUnfilteredQuery_ThenOnlyEverythingAllowsIt(string roleName, bool expected)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(roleName, subject.Subject);
+
+        // Act
+        var canExecute = policy.IsAllowed(subject.TryGetProperty("GetEntries")!, AuthorizationActions.Execute);
+        var canRead = policy.CanRead(subject.TryGetProperty("GetEntries")!);
+
+        // Assert
+        Assert.Equal(expected, canExecute);
+        Assert.True(canRead);
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenARoleIsAskedToRunTheRecentLogsAndEventsQueries_ThenTheyAreUntaggedAndOnlyEverythingRunsThem(string roleName, bool expected)
+    {
+        // Arrange
+        var hostSystem = new HostSystem(NullLogger<HostSystem>.Instance);
+        ((IInterceptorSubject)hostSystem).Context.AddFallbackContext(TestContext.Create());
+        var policy = Compile(roleName, hostSystem);
+        var queries = new[]
+        {
+            hostSystem.Logs.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostLogs.GetRecentLogs))!,
+            hostSystem.Events.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostEvents.GetRecentEvents))!
+        };
+
+        // Act & Assert
+        foreach (var query in queries)
+        {
+            Assert.Empty(new HomeBlazeMemberTagProvider().GetTags(query));
+            Assert.Equal(expected, policy.IsAllowed(query, AuthorizationActions.Execute));
+        }
+    }
+
+    [Fact]
+    public void WhenACustomRoleAllowsExecutingAnUnfilteredQueryByItsPath_ThenItExecutesItButReaderAloneDoesNot()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var logReader = new AuthorizationRole
+        {
+            Name = "log-reader",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["**/GetEntries"], Actions = [AuthorizationActions.Execute] }]
+        };
+        var compiler = new RoleCompiler([.. BuiltInRoles.All, logReader], RulePathProvider.Instance, subject.Subject);
+        var query = subject.TryGetProperty("GetEntries")!;
+
+        // Act
+        var logReaderCanExecute = compiler.Compile([logReader.Name], PrincipalKind.NonHuman).Policy.IsAllowed(query, AuthorizationActions.Execute);
+        var readerCanExecute = compiler.Compile([BuiltInRoles.ReaderName], PrincipalKind.NonHuman).Policy.IsAllowed(query, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(logReaderCanExecute);
+        Assert.False(readerCanExecute);
     }
 
     [Fact]

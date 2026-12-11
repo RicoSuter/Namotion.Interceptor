@@ -50,7 +50,6 @@
 @code {
     private string? _hostAddress;
     private string? _token;
-    private bool _hasToken;
     private NukiTokenMode _tokenMode;
     private int _pollingIntervalSeconds;
     private int _retryIntervalSeconds;
@@ -71,15 +70,21 @@
 
     private NukiBridge? BridgeSubject => Subject as NukiBridge;
 
+    private bool HasStoredToken => !string.IsNullOrEmpty(BridgeSubject?.Token);
+
+    // Compared with the live address, which can change while the dialog is open, so that a token goes only to the host shown here.
+    private bool IsLiveHostAddressDifferent =>
+        !string.Equals(_hostAddress?.Trim(), BridgeSubject?.HostAddress?.Trim(), StringComparison.Ordinal);
+
     // The stored token is kept only for the host it was stored with, so that it is never sent to another host.
-    private bool KeepsToken => _hasToken && string.Equals(_hostAddress?.Trim(), _originalHostAddress, StringComparison.Ordinal);
+    private bool KeepsToken => HasStoredToken && !IsLiveHostAddressDifferent;
 
     private string? HostAddressError => string.IsNullOrWhiteSpace(_hostAddress) ? null : NukiBridge.ValidateHostAddress(_hostAddress);
 
-    private string TokenHelperText => (KeepsToken, _hasToken) switch
+    private string TokenHelperText => (KeepsToken, HasStoredToken) switch
     {
         (true, _) => "Leave empty to keep the current token",
-        (false, true) => "Enter the token again: the host address has changed",
+        (false, true) => "Enter the token again: the host address has changed, so saving removes the current one",
         _ => "The API token from pairing or the Nuki app"
     };
 
@@ -103,7 +108,6 @@
     {
         var bridge = BridgeSubject;
         _hostAddress = bridge?.HostAddress?.Trim();
-        _hasToken = !string.IsNullOrEmpty(bridge?.Token);
         _tokenMode = bridge?.TokenMode ?? NukiTokenMode.Encrypted;
         _pollingIntervalSeconds = LoadInterval(bridge?.PollingInterval, NukiBridge.DefaultPollingInterval);
         _retryIntervalSeconds = LoadInterval(bridge?.RetryInterval, NukiBridge.DefaultRetryInterval);
@@ -128,12 +132,17 @@
         var bridge = BridgeSubject;
         if (bridge is not null && IsValid)
         {
+            if (IsLiveHostAddressDifferent)
+            {
+                // Removed before the host changes, so that the stored token is never sent to the new host.
+                bridge.Token = null;
+                bridge.HostAddress = _hostAddress?.Trim();
+            }
+
             _hostAddress = _hostAddress?.Trim();
-            bridge.HostAddress = _hostAddress;
             if (!string.IsNullOrEmpty(_token))
             {
                 bridge.Token = _token;
-                _hasToken = true;
                 _token = null;
             }
 

@@ -94,6 +94,12 @@ public class MethodMetadata
     public bool RequiresUserInterface { get; init; }
 
     /// <summary>
+    /// Whether the method returns data of other subjects that is not filtered by the roles of the caller; see
+    /// <see cref="Attributes.QueryAttribute.IsUnfiltered"/>.
+    /// </summary>
+    public bool IsUnfiltered { get; init; }
+
+    /// <summary>
     /// What the operation is for, see <see cref="OperationPurpose"/>; <see cref="OperationPurpose.None"/> for a query and
     /// instead of <see cref="OperationPurpose.Delete"/> for an operation with a parameter that requires input.
     /// </summary>
