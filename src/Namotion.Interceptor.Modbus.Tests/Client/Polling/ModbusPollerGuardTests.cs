@@ -100,6 +100,21 @@ public partial class ModbusPollerGuardTests
     }
 
     [InterceptorSubject]
+    public partial class StringGuardedSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(Id), 103);
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial ushort? Id { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.String, Length = 2)]
+        public partial string? Serial { get; set; }
+
+        [ModbusRegister(3, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class InheritingGuardChild
     {
         [ModbusRegister(3, ModbusDataType.U16)]
@@ -124,6 +139,85 @@ public partial class ModbusPollerGuardTests
         reader.SetRegister(2, 123);
         reader.SetRegister(3, unchecked((ushort)-1));
         return (ModbusPollerTests.CreatePoller(bindings, 0, metrics, NullLogger.Instance), reader, metrics);
+    }
+
+    private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateStringGuarded()
+    {
+        var subject = new StringGuardedSubject(ModbusPollerTests.CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 103);
+        SetSerial(reader, 0x4142, 0x4344);
+        reader.SetRegister(3, 5);
+        return (ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+    }
+
+    private static void SetSerial(FakeRegisterReader reader, ushort first, ushort second)
+    {
+        reader.SetRegister(1, first);
+        reader.SetRegister(2, second);
+    }
+
+    [Fact]
+    public async Task WhenGuardFailsOnAString_ThenItKeepsItsLastValueAndIsNotUpdatedFromTheFailingCycle()
+    {
+        // Arrange (a restarting device answers zeros)
+        var (poller, reader) = CreateStringGuarded();
+        var firstCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        SetSerial(reader, 0, 0);
+
+        // Act
+        var failingCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal("ABCD", firstCycle[nameof(StringGuardedSubject.Serial)]);
+        Assert.Equal((ushort)0, failingCycle[nameof(StringGuardedSubject.Id)]);
+        Assert.Null(failingCycle[nameof(StringGuardedSubject.Value)]);
+        Assert.False(failingCycle.ContainsKey(nameof(StringGuardedSubject.Serial)));
+    }
+
+    [Theory]
+    [InlineData((ushort)0x4345, "ABCE")]
+    [InlineData((ushort)0x4344, null)]
+    public async Task WhenGuardPassesAgain_ThenAStringIsAppliedOnlyWhenItChanged(ushort secondRegister, string? expectedSerial)
+    {
+        // Arrange
+        var (poller, reader) = CreateStringGuarded();
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        SetSerial(reader, 0, 0);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 103);
+        SetSerial(reader, 0x4142, secondRegister);
+
+        // Act
+        var applied = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal(5, applied[nameof(StringGuardedSubject.Value)]);
+        Assert.Equal(expectedSerial, applied.GetValueOrDefault(nameof(StringGuardedSubject.Serial)));
+        Assert.Equal(expectedSerial is not null, applied.ContainsKey(nameof(StringGuardedSubject.Serial)));
+    }
+
+    [Fact]
+    public async Task WhenAStringIsWrittenLocallyWhileTheGuardFails_ThenItIsNotNullAndTheDeviceValueIsAppliedOnceTheGuardPasses()
+    {
+        // Arrange
+        var (poller, reader) = CreateStringGuarded();
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        poller.RequestReapply(poller.Bindings.Single(binding => binding.Property.Name == nameof(StringGuardedSubject.Serial)).Property);
+
+        // Act
+        var failingCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 103);
+        var passingCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Empty(failingCycle);
+        Assert.Equal("ABCD", passingCycle[nameof(StringGuardedSubject.Serial)]);
     }
 
     [Fact]

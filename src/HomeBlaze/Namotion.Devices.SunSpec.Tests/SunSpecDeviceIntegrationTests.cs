@@ -285,6 +285,31 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenTheCommonModelAnswersZerosWhileRestarting_ThenItsTextPointsAndTheTitleStay()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateSolarEdgeChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Common?.DA == 1, WaitTimeout, message: "The common model should be read.");
+        var device = host.Device.Units[1].Devices[0];
+        var textChanges = new ConcurrentQueue<string?>();
+        using var subscription = host.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => ReferenceEquals(change.Property.Subject, device.Common) && change.Property.Name is "Mn" or "Md" or "SN")
+            .Subscribe(change => textChanges.Enqueue(change.GetNewValue<string?>()));
+
+        // Act: the ID register at 40002 and the 65 registers of the common model answer zeros.
+        server.WriteRegisters(40002, new ushort[67]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => device.Common?.DA is null, WaitTimeout, message: "The common model's numbers should be null.");
+        Assert.Equal("SolarEdge", device.Common!.Mn);
+        Assert.Equal("7E1A2B3C", device.Common.SN);
+        Assert.Equal("SolarEdge SE-NX20K", device.Title);
+        Assert.Empty(textChanges);
+    }
+
+    [Fact]
     public async Task WhenDeviceReconnects_ThenUnchangedModelsAreKept()
     {
         // Arrange

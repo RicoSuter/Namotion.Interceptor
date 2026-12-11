@@ -145,8 +145,8 @@ internal sealed class ModbusPoller
     /// <summary>
     /// Applies the bindings whose raw value changed, whose scale factor changed, or that were asked to be reapplied,
     /// then remembers the current raw values. Skips the bindings whose property the source no longer owns. A binding
-    /// whose guard or scale factor was not read this cycle is held, and one whose guard failed or whose scale factor
-    /// reads as its Not Available value is set to <c>null</c>.
+    /// whose guard or scale factor was not read this cycle is held, and one whose guard failed (except a string, which is
+    /// held) or whose scale factor reads as its Not Available value is set to <c>null</c>.
     /// </summary>
     public void ApplyChanges<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
@@ -220,7 +220,7 @@ internal sealed class ModbusPoller
     /// <summary>
     /// Holds the values of a guard that was not read this cycle, and sets the values of a failing guard to <c>null</c>
     /// once. A failing value is treated as not read this cycle and forgets its last raw value, so it applies in full on
-    /// the first cycle its guard passes again.
+    /// the first cycle its guard passes again. A failing string keeps its last value and raw value instead.
     /// </summary>
     private void ApplyGuards<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
@@ -259,6 +259,13 @@ internal sealed class ModbusPoller
             }
 
             binding.HasCurrent = false;
+
+            // Strings are identity such as a serial number, which a device that is restarting may answer as zeros.
+            if (binding.IsString)
+            {
+                continue;
+            }
+
             binding.HasLast = false;
 
             // A local write while the guard fails is reverted to null, so it never looks like a device value.

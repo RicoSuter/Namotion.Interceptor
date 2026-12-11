@@ -21,6 +21,7 @@ internal sealed class ModbusRegisterBinding
         Reader = reader;
         Count = ModbusRegisterCodec.GetRegisterCount(attribute.DataType, attribute.Length);
         IsBitSpace = attribute.AddressSpace.IsBitSpace();
+        IsString = attribute.DataType == ModbusDataType.String;
 
         var rawLength = IsBitSpace ? 1 : Count * 2;
         CurrentRaw = new byte[rawLength];
@@ -41,6 +42,12 @@ internal sealed class ModbusRegisterBinding
     public int Count { get; }
 
     public bool IsBitSpace { get; }
+
+    /// <summary>
+    /// Gets whether this binding is a <see cref="ModbusDataType.String"/>, which keeps its last value instead of being
+    /// set to <c>null</c> under a failing guard.
+    /// </summary>
+    public bool IsString { get; }
 
     public ModbusAddressSpace AddressSpace => Attribute.AddressSpace;
 

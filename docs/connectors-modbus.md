@@ -97,6 +97,7 @@ Guards are created only through these two factories. The connect fails with `Mod
 The guard is evaluated once per poll cycle, after all requests of the cycle were read, so it may sit in another batch than the values it guards.
 
 - A guard that was read and fails sets every value it guards to `null`, once and not on every cycle, and again after a local write to one of them. Properties of a non-nullable value type keep their last value, as for every other `null` the connector applies. All guarded values are applied again in full on the first cycle in which the guard passes, also those whose raw registers did not change.
+- A `String` mapping keeps its last value while its guard fails instead of becoming `null`, so identity such as a manufacturer or serial number stays while a device restarts. It is not updated from a failing cycle either (no zeros or empty strings are applied), and a local write keeps its value until the guard passes. It is applied normally again once the guard passes, that is when its registers changed or it was written locally.
 - Under `Equal`, the guard register itself is applied normally, so a consumer still sees the value that failed the guard. Under `NotZero`, the guard register is a measurement and is set to `null` with the values it guards.
 - A guard that was not read in a cycle (its request failed) decides nothing: the values it guards keep their last value for that cycle, like any other failed read.
 - A guard or a scale factor that is rejected by the device (see [Resilience](#resilience)) takes its dependents with it: they become unavailable and are set to `null`, instead of silently keeping an old value.
@@ -195,7 +196,7 @@ The initial load reads every mapping once before the source reports `Synchronize
 
 ## Local Writes
 
-Mapped properties are owned by the source, so local changes reach it but are not sent to the device. The source logs a warning once per property and connection and applies the device value again the next time the mapping is read, even when it did not change, so the model converges back to the device state. A mapping that is not read (marked unavailable, or its request or the request of its scale factor failing) keeps the local value until it is read again; one whose guard fails or whose scale factor reads as Not Available is set to `null` again. A local write, including one made in a transaction, is reported to the change queue and to transactions as written, although nothing is sent.
+Mapped properties are owned by the source, so local changes reach it but are not sent to the device. The source logs a warning once per property and connection and applies the device value again the next time the mapping is read, even when it did not change, so the model converges back to the device state. A mapping that is not read (marked unavailable, or its request or the request of its scale factor failing) keeps the local value until it is read again; one whose guard fails (except a `String` mapping, which keeps the local value) or whose scale factor reads as Not Available is set to `null` again. A local write, including one made in a transaction, is reported to the change queue and to transactions as written, although nothing is sent.
 
 ## Resilience
 
