@@ -94,7 +94,8 @@ internal sealed class ModbusValueApplier
 
     private void ApplyValue<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
     {
-        if (binding.ScaleFactor is { HasCurrent: true } scaleFactor && IsNotAvailable(scaleFactor))
+        // An unavailable mapping was set to null once and keeps a local write until the next connect, as documented.
+        if (!binding.IsUnavailable && binding.ScaleFactor is { HasCurrent: true } scaleFactor && IsNotAvailable(scaleFactor))
         {
             // Unknown like an unimplemented point. The first available value of the scale factor is a change, which
             // applies the value again in full.
