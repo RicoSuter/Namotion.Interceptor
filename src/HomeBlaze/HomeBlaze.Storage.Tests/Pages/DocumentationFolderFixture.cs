@@ -4,6 +4,7 @@ using HomeBlaze.Components;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,7 @@ public sealed class DocumentationFolderFixture : IDisposable
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
         services.AddSingleton(_ => new SubjectPathResolver(context, () => storage));
+        services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton<MarkdownContentParser>();
         var serviceProvider = services.BuildServiceProvider();

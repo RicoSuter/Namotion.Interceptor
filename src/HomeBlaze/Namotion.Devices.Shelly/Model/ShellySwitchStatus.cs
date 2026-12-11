@@ -34,15 +34,3 @@ internal class ShellySwitchStatus
     [JsonPropertyName("temperature")]
     public ShellyTemperatureData? Temperature { get; set; }
 }
-
-internal class ShellyEnergyData
-{
-    [JsonPropertyName("total")]
-    public decimal Total { get; set; }
-}
-
-internal class ShellyTemperatureData
-{
-    [JsonPropertyName("tC")]
-    public decimal? TemperatureCelsius { get; set; }
-}

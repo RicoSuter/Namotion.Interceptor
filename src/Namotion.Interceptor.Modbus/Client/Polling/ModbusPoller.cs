@@ -20,6 +20,7 @@ internal sealed class ModbusPoller
     private readonly ISubjectSource _source;
     private readonly ModbusPollingMetrics _metrics;
     private readonly ILogger _logger;
+    private bool _hasPendingNulls;
 
     // Keyed by the registers a batch spans rather than by batch instance, so a replan does not log a still failing
     // batch again. The value is the request that failed, which for a batch of several requests is one of them; the
@@ -167,6 +168,8 @@ internal sealed class ModbusPoller
             apply(state, binding.Property, value);
         }
 
+        ApplyPendingNulls(state, apply);
+
         foreach (var binding in _bindings)
         {
             if (binding.HasCurrent)
@@ -199,6 +202,30 @@ internal sealed class ModbusPoller
     // Detaching a subject releases its claims while its bindings stay in the plan until the next connect.
     private bool IsOwned(ModbusRegisterBinding binding)
         => binding.Property.TryGetSource(out var owner) && ReferenceEquals(owner, _source);
+
+    private void ApplyPendingNulls<TState>(TState state, Action<TState, PropertyReference, object?> apply)
+    {
+        if (!_hasPendingNulls)
+        {
+            return;
+        }
+
+        _hasPendingNulls = false;
+        foreach (var binding in _bindings)
+        {
+            if (!binding.IsNullPending)
+            {
+                continue;
+            }
+
+            binding.IsNullPending = false;
+            // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
+            if (IsOwned(binding) && ModbusValueConverters.IsNullable(binding.Property.Metadata.Type))
+            {
+                apply(state, binding.Property, null);
+            }
+        }
+    }
 
     private static bool TryGetScaleFactorExponent(ModbusRegisterBinding? scaleFactor, out int exponent)
     {
@@ -372,6 +399,8 @@ internal sealed class ModbusPoller
     private void MarkUnavailable(ModbusRegisterBinding binding, ModbusResponseException exception)
     {
         binding.IsUnavailable = true;
+        binding.IsNullPending = true;
+        _hasPendingNulls = true;
         _logger.LogWarning(exception,
             "Modbus mapping {Path} ({AddressSpace} {Address}, unit {UnitId}) was rejected with exception code {ExceptionCode} and is not read again until the next connect.",
             binding.Path, binding.AddressSpace, binding.Address, binding.UnitId, exception.ExceptionCode);

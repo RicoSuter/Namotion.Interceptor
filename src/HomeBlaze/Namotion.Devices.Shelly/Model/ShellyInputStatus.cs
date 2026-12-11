@@ -19,9 +19,3 @@ internal class ShellyInputStatus
     [JsonPropertyName("freq")]
     public double? Frequency { get; set; }
 }
-
-internal class ShellyInputCounts
-{
-    [JsonPropertyName("total")]
-    public long Total { get; set; }
-}

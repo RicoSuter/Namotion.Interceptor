@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Networking;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.FritzBox.Client;
@@ -140,7 +141,7 @@ public partial class FritzBox
         var ipAddress = StringValues.NullIfBlank(host.GetString("NewIPAddress"))
             ?? throw new InvalidOperationException("The FRITZ!Box lists no IP address for this device.");
         var holder = await connection.QueryAsync(Tr64Services.Hosts, "X_AVM-DE_GetSpecificHostEntryByIP", [("NewIPAddress", ipAddress)], cancellationToken);
-        if (MacAddresses.Normalize(holder.GetString("NewMACAddress")) != MacAddresses.Normalize(macAddress))
+        if (!MacAddressComparison.AreEqual(holder.GetString("NewMACAddress"), macAddress))
         {
             throw new InvalidOperationException(
                 "The FRITZ!Box lists the last IP address of this device for another device. Try again when this device is connected.");

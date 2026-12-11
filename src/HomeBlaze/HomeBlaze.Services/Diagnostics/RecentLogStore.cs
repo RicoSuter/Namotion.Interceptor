@@ -39,6 +39,7 @@ public sealed class RecentLogStore
 
     private long _warningCount;
     private long _errorCount;
+    private long _changeVersion;
 
     internal RecentLogStore(TimeProvider? timeProvider = null)
     {
@@ -89,6 +90,9 @@ public sealed class RecentLogStore
 
     /// <summary>Error and Critical entries kept since the process started, including ones that were replaced since.</summary>
     internal long ErrorCount => Interlocked.Read(ref _errorCount);
+
+    /// <summary>Increases whenever an entry is kept.</summary>
+    internal long ChangeVersion => Interlocked.Read(ref _changeVersion);
 
     internal bool IsEnabled(LogLevel level) => level != LogLevel.None && (int)level >= _threshold;
 
@@ -156,6 +160,8 @@ public sealed class RecentLogStore
         {
             Interlocked.Increment(ref _errorCount);
         }
+
+        Interlocked.Increment(ref _changeVersion);
     }
 
     /// <summary>

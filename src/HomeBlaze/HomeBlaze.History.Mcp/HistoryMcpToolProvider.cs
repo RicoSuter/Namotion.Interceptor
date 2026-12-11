@@ -517,11 +517,10 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 return new PathResult(path, null, null, null, new { error = $"History is not available: {path}. The access policy does not allow it." });
             }
 
-            // Null rather than a guess when the type is not one history records: reporting an
-            // unrecordable property as "number" invites the caller to chart something that will never
-            // have samples.
+            // Null rather than a guess when history does not record the property: reporting it as
+            // "number" invites the caller to chart something that will never have samples.
             var property = resolved.Property;
-            if (HistoryColumns.IsRecordable(property.Type))
+            if (property.HasHistory())
             {
                 valueType = HistoryToolParsing.ValueType(property.Type);
             }

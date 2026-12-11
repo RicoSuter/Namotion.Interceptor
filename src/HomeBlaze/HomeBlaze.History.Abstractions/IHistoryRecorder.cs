@@ -10,7 +10,9 @@ public interface IHistoryRecorder
 {
     /// <summary>
     /// Records one sample. Returns false when the engine refused it (for example a full pending
-    /// queue), so the caller can tell an accepted change from a dropped one.
+    /// queue), so the caller can tell an accepted change from a dropped one. With
+    /// <paramref name="propertyType"/> <c>typeof(JsonElement)</c>, <paramref name="value"/> is a
+    /// <see cref="System.Text.Json.JsonElement"/> already encoded as JSON, or null.
     /// </summary>
     bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
 

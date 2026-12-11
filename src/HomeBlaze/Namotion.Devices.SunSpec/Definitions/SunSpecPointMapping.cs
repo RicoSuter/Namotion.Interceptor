@@ -280,6 +280,11 @@ internal static class SunSpecPointMapping
         return titleSuffix is null ? label : $"{label} [{titleSuffix}]";
     }
 
+    /// <summary>
+    /// Gets the factor a number in <paramref name="units"/> is multiplied with to convert it to its property unit.
+    /// </summary>
+    public static decimal GetUnitFactor(string? units) => MapUnit(units).Factor;
+
     private static UnitMapping MapUnit(string? units)
     {
         var trimmed = units?.Trim();

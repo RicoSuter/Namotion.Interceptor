@@ -108,7 +108,7 @@ The `Label` of a [ValueTile](value-tile.md), a [Gauge](gauge.md), a [Control](co
 - **The formatted value**: A value is shown in the [formatted form of an expression](../pages.md#pipes). A map can replace the text.
 - **Shown properties**: A widget shows the same properties as an expression. For a secret, the raw source of a page or a plain property without `[State]` it shows the dash of a [missing value](#missing-values), see [Properties Shown on Pages](../../development/building-subjects.md#properties-shown-on-pages).
 - **Live**: A value changes on the page when the property changes.
-- **History**: A property whose values are recorded, a property with `[State]` of a number, a boolean, an enum or a text, opens its history in the history dialog on a click, as in the browser: the label of a `ValueList` row, of a `Gauge` and of a `ValueTile` box, and the whole of a `ValueTile` tile. The label looks like the text around it and is underlined under the mouse pointer. While the page is edited, a click selects the widget instead. Without a history store the dialog shows an empty history.
+- **History**: A property whose values are recorded (see [Recording](../../architecture/design/history.md#recording)) opens its history in the history dialog on a click, as in the browser: the label of a `ValueList` row, of a `Gauge` and of a `ValueTile` box, and the whole of a `ValueTile` tile. The label looks like the text around it and is underlined under the mouse pointer. While the page is edited, a click selects the widget instead. Without a history store the dialog shows an empty history.
 
 ## Missing Values
 
