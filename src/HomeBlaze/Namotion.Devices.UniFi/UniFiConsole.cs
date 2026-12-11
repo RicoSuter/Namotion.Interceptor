@@ -41,7 +41,7 @@ public partial class UniFiConsole : BackgroundService,
     /// <summary>
     /// The default <see cref="PollingInterval"/>, in seconds.
     /// </summary>
-    public const int DefaultPollingIntervalSeconds = 15;
+    public const int DefaultPollingIntervalSeconds = 30;
 
     /// <summary>
     /// The default <see cref="RetryInterval"/>, in seconds.

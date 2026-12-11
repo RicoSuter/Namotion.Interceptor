@@ -148,7 +148,7 @@ namespace Namotion.Devices.UniFi
     public class UniFiConsole : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkHost, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string DefaultName = "UniFi";
-        public const int DefaultPollingIntervalSeconds = 15;
+        public const int DefaultPollingIntervalSeconds = 30;
         public const int DefaultRetryIntervalSeconds = 30;
         public const int MaximumIntervalSeconds = 3600;
         public const int MinimumIntervalSeconds = 5;

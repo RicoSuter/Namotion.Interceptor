@@ -77,7 +77,7 @@ The broadcast reaches only the network the HomeBlaze host is in. A console in an
 | `ApiKey` | string | | The read-only API key, stored as a secret |
 | `Site` | string | | Internal reference (such as `default`), name or id of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does, and that before one whose id does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, else the id, so renaming the site does not break it. |
 | `PublicKeyPin` | string | | Base64 SHA-256 of the trusted certificate's public key. Empty trusts the key the console presents next and stores it. |
-| `PollingInterval` | TimeSpan | 15 seconds | How often the console is polled |
+| `PollingInterval` | TimeSpan | 30 seconds | How often the console is polled, see [Requests per Poll](#requests-per-poll) |
 | `RetryInterval` | TimeSpan | 30 seconds | Wait after a failed connection |
 
 Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped, and zero or less uses the default.
@@ -90,7 +90,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
   "apiKey": null,
   "site": null,
   "publicKeyPin": null,
-  "pollingInterval": "00:00:15",
+  "pollingInterval": "00:00:30",
   "retryInterval": "00:00:30"
 }
 ```
@@ -225,6 +225,10 @@ The console is polled every `PollingInterval`, read only. A poll reads the clien
 
 The API lists only connected clients. HomeBlaze keeps the clients it has seen, so a client that leaves reads as absent rather than disappearing. `IsPresent` changes only on a successful poll: true when listed, false when not. A failed poll keeps the last value. A client keeps its last name, IP address and time last seen while absent.
 
+### Requests per Poll
+
+A poll sends 8 + 2 × devices + networks GET requests: 6 that read the application version and the lists (one more per further page of 200 items), 2 per device (details and statistics), 1 per network (details) and the 2 requests of the internal API. At most 4 of the per-item and internal requests run at the same time, over one kept-alive connection. A site with 5 devices and 3 networks makes 21 requests per poll, about 0.7 per second at the default interval of 30 seconds; a site with 50 devices makes about 110. A shorter interval multiplies this, so keep it at the default unless presence must be noticed sooner.
+
 ### Device Kind
 
 The `gateway` and `accessPoint` features of a device decide its kind, otherwise the `switching` feature makes it a switch. Some gateways, such as the UCG Fiber, report only `switching`. When no device reports the `gateway` feature, the only online device without an uplink is taken as the gateway. With none or several such devices, no device is the gateway. When the details of a device without the `gateway` or `accessPoint` feature cannot be read in a poll, its uplink is unknown: it keeps the kind it had (`Unknown` when it is new) and is not taken as the gateway. The console's `MacAddress` is the gateway's, and is shown only when exactly one device is the gateway.
@@ -303,6 +307,7 @@ HomeBlaze connects to the console on TCP port 443, or the port in `HostAddress`.
 
 - Firewall policies and ACL rules, so reachability between networks can be answered.
 - More values from the internal API: switch port and VLAN per client, first seen, offline clients, WAN status and external IP address.
+- Fewer requests per poll on large sites, by reading device and network details less often than the statistics.
 - Widgets and a topology view.
 - Live updates.
 

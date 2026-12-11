@@ -12,7 +12,7 @@ public class UniFiIntervalTests
     [InlineData(60, 60)]
     [InlineData(UniFiConsole.MaximumIntervalSeconds, UniFiConsole.MaximumIntervalSeconds)]
     [InlineData(86400, UniFiConsole.MaximumIntervalSeconds)]
-    [InlineData(0, UniFiConsole.DefaultRetryIntervalSeconds, UniFiConsole.DefaultRetryIntervalSeconds)]
+    [InlineData(0, 45, 45)]
     public void WhenAnIntervalIsConfigured_ThenItIsClampedOrFallsBackToTheDefault(
         double configuredSeconds, int expectedSeconds, int defaultSeconds = UniFiConsole.DefaultPollingIntervalSeconds)
     {
