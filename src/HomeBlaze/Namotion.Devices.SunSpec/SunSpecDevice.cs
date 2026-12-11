@@ -288,7 +288,7 @@ public partial class SunSpecDevice :
             SuggestedBlocks = suggestions;
         }
 
-        var suggestionMessage = suggestions.Length == 0 ? null : $"{suggestions.Length} known blocks available";
+        var suggestionMessage = suggestions.Length switch { 0 => null, 1 => "1 known block available", _ => $"{suggestions.Length} known blocks available" };
 
         _missingUnitIds = _unitIds.Where(unitId => !units.ContainsKey(unitId)).ToHashSet();
         var rediscoveryInterval = GetNextRediscoveryInterval(

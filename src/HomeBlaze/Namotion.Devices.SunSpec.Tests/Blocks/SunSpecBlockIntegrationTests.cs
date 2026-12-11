@@ -155,7 +155,7 @@ public class SunSpecBlockIntegrationTests
             () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.4m,
             WaitTimeout,
             message: "The block should be probed again and read.");
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage == "1 known blocks available", WaitTimeout, message: "The status should only suggest the other block.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage == "1 known block available", WaitTimeout, message: "The status should only suggest the other block.");
     }
 
     [Theory]
