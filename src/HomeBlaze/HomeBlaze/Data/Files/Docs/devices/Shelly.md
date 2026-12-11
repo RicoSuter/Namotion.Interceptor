@@ -291,7 +291,7 @@ Of the `NotifyEvent` messages, only the `homeblaze_bthome` events of a script ar
 
 If the WebSocket disconnects or fails, polling continues unaffected. The WebSocket reconnects after a 30-second delay. If a poll fails, the device reconnects after `RetryInterval`, except after a 429 (see [Authentication](#authentication)).
 
-When the device cannot be reached at all, its child subjects (switches, covers, inputs, temperature sensors and the energy meter) stay in place and their values become null until it answers again, so widgets and automations that refer to them keep working. A full status replaces the children only when it reports other components, for example after a profile change.
+When the device cannot be reached, its child subjects (switches, covers, inputs, temperature sensors and the energy meter) stay in place and their values become null until it answers again, so widgets and automations that refer to them keep working. A full status replaces the children only when it reports other components, for example after a profile change.
 
 The polling interval decreases to 1 second while any cover is moving (detected via power consumption > 1 W).
 

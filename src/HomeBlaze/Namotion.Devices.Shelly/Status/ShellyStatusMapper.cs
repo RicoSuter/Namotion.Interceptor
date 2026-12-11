@@ -44,6 +44,7 @@ internal sealed class ShellyStatusMapper
         ShellyEmDataStatus? emDataStatus = null;
         List<(int index, ShellyScriptStatus status)>? scripts = null;
         var isNetworkChanged = false;
+        var hasSystemStatus = false;
 
         foreach (var property in root.EnumerateObject())
         {
@@ -96,6 +97,7 @@ internal sealed class ShellyStatusMapper
                     break;
 
                 case "sys":
+                    hasSystemStatus = true;
                     var sysStatus = property.Value.Deserialize<ShellySysStatus>();
                     if (sysStatus != null)
                         UpdateSysStatus(sysStatus);
@@ -122,39 +124,39 @@ internal sealed class ShellyStatusMapper
             UpdateNetworkAdapter();
 
         // A partial status (NotifyStatus) only contains the changed components, so a missing type keeps its children.
-        // A full status contains every component, so a missing type has none, such as after a profile change.
-        if (switches != null || !isPartialUpdate)
+        // A Shelly.GetStatus result contains every component and always sys, so there a missing type has none, such as
+        // after a profile change. Without sys the response is not trusted to be complete.
+        var isCompleteStatus = !isPartialUpdate && hasSystemStatus;
+        if (switches != null || (isCompleteStatus && _device.Switches.Length > 0))
             UpdateSwitches(switches ?? [], isPartialUpdate);
-        if (covers != null || !isPartialUpdate)
+        if (covers != null || (isCompleteStatus && _device.Covers.Length > 0))
             UpdateCovers(covers ?? [], isPartialUpdate);
-        if (inputs != null || !isPartialUpdate)
+        if (inputs != null || (isCompleteStatus && _device.Inputs.Length > 0))
             UpdateInputs(inputs ?? [], isPartialUpdate);
-        if (temperatures != null || !isPartialUpdate)
+        if (temperatures != null || (isCompleteStatus && _device.TemperatureSensors.Length > 0))
             UpdateTemperatureSensors(temperatures ?? [], isPartialUpdate);
         if (emStatus != null || emDataStatus != null)
             UpdateEnergyMeter(emStatus, emDataStatus);
-        else if (!isPartialUpdate)
-            _device.EnergyMeter = null;
+        else if (isCompleteStatus && _device.EnergyMeter != null)
+            RemoveEnergyMeter();
 
         // Also called without script components: a full status without the managed script means it was deleted.
         _device.ManagedScripts.ApplyStatus(scripts, isPartialUpdate);
     }
 
     /// <summary>
-    /// Removes the components and the energy meter and clears the other values, so the next status starts like the one
-    /// of a new device. The caller holds the update lock.
+    /// Removes the component subjects and the energy meter. The caller holds the update lock.
     /// </summary>
-    public void Reset()
+    public void RemoveComponents()
     {
-        foreach (var sw in _device.Switches)
-            sw.Dispose();
+        foreach (var switchSubject in _device.Switches)
+            switchSubject.Dispose();
 
         _device.Switches = [];
         _device.Covers = [];
         _device.Inputs = [];
         _device.TemperatureSensors = [];
         _device.EnergyMeter = null;
-        ClearDeviceValues();
     }
 
     /// <summary>
@@ -163,8 +165,8 @@ internal sealed class ShellyStatusMapper
     /// </summary>
     public void ClearValues()
     {
-        foreach (var sw in _device.Switches)
-            sw.ClearValues();
+        foreach (var switchSubject in _device.Switches)
+            switchSubject.ClearValues();
         foreach (var cover in _device.Covers)
             cover.ClearValues();
         foreach (var input in _device.Inputs)
@@ -172,11 +174,7 @@ internal sealed class ShellyStatusMapper
         foreach (var sensor in _device.TemperatureSensors)
             sensor.ClearValues();
         _device.EnergyMeter?.ClearValues();
-        ClearDeviceValues();
-    }
 
-    private void ClearDeviceValues()
-    {
         _device.Uptime = null;
         HasEnergyData = false;
         HasBluetooth = false;
@@ -194,7 +192,14 @@ internal sealed class ShellyStatusMapper
         _device.SignalStrength = _device.IsWireless == true ? _wifiSignalStrength : null;
     }
 
-    private static bool HasIndices<TChild, TStatus>(TChild[] children, List<(int index, TStatus status)> ordered, Func<TChild, int> getIndex)
+    private void RemoveEnergyMeter()
+    {
+        // A meter that appears again must be read like a new one, or its totals stay null until the configuration changes.
+        _device.EnergyMeter = null;
+        _device.VirtualEnergyCounters.Reset();
+    }
+
+    private static bool HasSameIndices<TChild, TStatus>(TChild[] children, List<(int index, TStatus status)> ordered, Func<TChild, int> getIndex)
     {
         if (children.Length != ordered.Count)
             return false;
@@ -233,7 +238,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = switchData.OrderBy(s => s.index).ToList();
 
-            if (!HasIndices(_device.Switches, ordered, static child => child.Index))
+            if (!HasSameIndices(_device.Switches, ordered, static child => child.Index))
             {
                 foreach (var oldSwitch in _device.Switches)
                     oldSwitch.Dispose();
@@ -292,7 +297,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = coverData.OrderBy(c => c.index).ToList();
 
-            if (!HasIndices(_device.Covers, ordered, static child => child.Index))
+            if (!HasSameIndices(_device.Covers, ordered, static child => child.Index))
             {
                 _device.Covers = ordered.Select(c => new ShellyCover(_device, c.index)).ToArray();
             }
@@ -348,7 +353,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = inputData.OrderBy(i => i.index).ToList();
 
-            if (!HasIndices(_device.Inputs, ordered, static child => child.Index))
+            if (!HasSameIndices(_device.Inputs, ordered, static child => child.Index))
             {
                 _device.Inputs = ordered.Select(i => new ShellyInput(i.index)).ToArray();
             }
@@ -386,7 +391,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = tempData.OrderBy(t => t.index).ToList();
 
-            if (!HasIndices(_device.TemperatureSensors, ordered, static child => child.Index))
+            if (!HasSameIndices(_device.TemperatureSensors, ordered, static child => child.Index))
             {
                 _device.TemperatureSensors = ordered.Select(t => new ShellyTemperatureSensor(t.index)).ToArray();
             }

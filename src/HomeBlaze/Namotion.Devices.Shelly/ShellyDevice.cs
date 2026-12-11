@@ -417,7 +417,7 @@ public partial class ShellyDevice : BackgroundService,
                 IsThrottled = false;
                 Status = ServiceStatus.Error;
                 StatusMessage = exception.Message;
-                ClearStateAfterConnectionLoss();
+                ClearReportedState();
 
                 await WaitForConfigurationChangeAsync(RetryInterval, stoppingToken);
             }
@@ -576,17 +576,15 @@ public partial class ShellyDevice : BackgroundService,
         lock (_updateLock)
         {
             DeviceInfo = null;
-            StatusMapper.Reset();
-            VirtualEnergyCounters.Reset();
-            ManagedScripts.Reset();
+            StatusMapper.RemoveComponents();
+            ClearReportedState();
         }
     }
 
     /// <summary>
-    /// Clears the values that the device reported but keeps its component subjects, so references to them stay valid
-    /// until it is reachable again. A full status that reports other components replaces them.
+    /// Clears the values that the device reported but keeps its component subjects.
     /// </summary>
-    internal void ClearStateAfterConnectionLoss()
+    internal void ClearReportedState()
     {
         lock (_updateLock)
         {

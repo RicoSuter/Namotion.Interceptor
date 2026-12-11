@@ -1,4 +1,6 @@
+using System.Reactive;
 using System.Text.Json;
+using HomeBlaze.Abstractions.Devices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
@@ -39,7 +41,7 @@ public class ShellyConnectionLossTests
         var phase = energyMeter!.Phases[0];
 
         // Act
-        device.ClearStateAfterConnectionLoss();
+        device.ClearReportedState();
 
         // Assert
         Assert.Same(switchSubject, Assert.Single(device.Switches));
@@ -58,7 +60,7 @@ public class ShellyConnectionLossTests
         device.StatusMapper.Apply(Json(FullStatus));
 
         // Act
-        device.ClearStateAfterConnectionLoss();
+        device.ClearReportedState();
 
         // Assert
         var switchSubject = device.Switches.Single();
@@ -89,7 +91,7 @@ public class ShellyConnectionLossTests
         var device = CreateDevice();
         device.StatusMapper.Apply(Json(FullStatus));
         var switchSubject = device.Switches.Single();
-        device.ClearStateAfterConnectionLoss();
+        device.ClearReportedState();
 
         // Act
         device.StatusMapper.Apply(Json(FullStatus));
@@ -101,94 +103,22 @@ public class ShellyConnectionLossTests
     }
 
     [Fact]
-    public void WhenConnectionIsLost_ThenKeptSwitchStillPublishesEvents()
+    public void WhenSwitchChangesAfterConnectionLoss_ThenKeptSwitchPublishesEvent()
     {
         // Arrange
         var device = CreateDevice();
         device.StatusMapper.Apply(Json(FullStatus));
         var switchSubject = device.Switches.Single();
-        var events = new List<HomeBlaze.Abstractions.Devices.SwitchEvent>();
-        using var subscription = switchSubject.Subscribe(System.Reactive.Observer.Create<HomeBlaze.Abstractions.Devices.SwitchEvent>(events.Add));
-        device.ClearStateAfterConnectionLoss();
+        var events = new List<SwitchEvent>();
+        using var subscription = switchSubject.Subscribe(Observer.Create<SwitchEvent>(events.Add));
+        device.ClearReportedState();
         device.StatusMapper.Apply(Json(FullStatus));
 
         // Act
-        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": false } }"""));
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": false } }"""), isPartialUpdate: true);
 
         // Assert
         var switchEvent = Assert.Single(events);
         Assert.False(switchEvent.IsOn);
-    }
-
-    [Fact]
-    public void WhenConfigurationChanges_ThenComponentSubjectsAreDiscarded()
-    {
-        // Arrange
-        var device = CreateDevice();
-        device.StatusMapper.Apply(Json(FullStatus));
-
-        // Act
-        device.ResetForConfigurationChange();
-
-        // Assert
-        Assert.Empty(device.Switches);
-        Assert.Empty(device.Covers);
-        Assert.Empty(device.Inputs);
-        Assert.Empty(device.TemperatureSensors);
-        Assert.Null(device.EnergyMeter);
-    }
-
-    [Fact]
-    public void WhenFullStatusNoLongerReportsAComponentType_ThenItsSubjectsAreRemoved()
-    {
-        // Arrange
-        var device = CreateDevice();
-        device.StatusMapper.Apply(Json(FullStatus));
-        device.ClearStateAfterConnectionLoss();
-
-        // Act
-        device.StatusMapper.Apply(Json("""{ "cover:0": { "id": 0, "state": "open", "current_pos": 100 }, "sys": { "uptime": 5 } }"""));
-
-        // Assert
-        Assert.Empty(device.Switches);
-        Assert.Single(device.Covers);
-        Assert.Empty(device.Inputs);
-        Assert.Empty(device.TemperatureSensors);
-        Assert.Null(device.EnergyMeter);
-    }
-
-    [Fact]
-    public void WhenPartialStatusOmitsAComponentType_ThenItsSubjectsAreKept()
-    {
-        // Arrange
-        var device = CreateDevice();
-        device.StatusMapper.Apply(Json(FullStatus));
-
-        // Act
-        device.StatusMapper.Apply(Json("""{ "cover:0": { "id": 0, "current_pos": 80 } }"""), isPartialUpdate: true);
-
-        // Assert
-        Assert.Single(device.Switches);
-        Assert.Single(device.Inputs);
-        Assert.Single(device.TemperatureSensors);
-        Assert.NotNull(device.EnergyMeter);
-    }
-
-    [Fact]
-    public void WhenComponentIndicesChangeWithTheSameCount_ThenSubjectsAreRecreatedWithTheNewIndices()
-    {
-        // Arrange
-        var device = CreateDevice();
-        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": true } }"""));
-        var previous = device.Switches.Single();
-
-        // Act
-        device.StatusMapper.Apply(Json("""{ "switch:1": { "id": 1, "output": false } }"""));
-
-        // Assert
-        var current = Assert.Single(device.Switches);
-        Assert.NotSame(previous, current);
-        Assert.Equal(1, current.Index);
-        Assert.False(current.IsOn);
     }
 }

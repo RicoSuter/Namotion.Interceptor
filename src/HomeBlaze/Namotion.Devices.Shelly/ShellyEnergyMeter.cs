@@ -98,7 +98,7 @@ public partial class ShellyEnergyMeter :
         ClearValues();
     }
 
-    /// <summary>Sets every reported value, also of the phases, and the energy source back to unknown, as on a new meter.</summary>
+    /// <summary>Sets every reported value, also of the phases, back to unknown and forgets whether script values were used, as on a new meter.</summary>
     internal void ClearValues()
     {
         MeasuredPower = null;

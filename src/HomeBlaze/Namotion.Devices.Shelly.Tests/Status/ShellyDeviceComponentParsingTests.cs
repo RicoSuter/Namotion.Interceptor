@@ -356,6 +356,100 @@ public class ShellyDeviceComponentParsingTests
     }
 
     [Fact]
+    public void WhenComponentIndicesChangeWithTheSameCount_ThenSubjectsAreRecreatedWithTheNewIndices()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json("""{ "switch:0": { "id": 0, "output": true } }"""));
+        var previous = device.Switches.Single();
+
+        // Act
+        device.StatusMapper.Apply(Json("""{ "switch:1": { "id": 1, "output": false } }"""));
+
+        // Assert
+        var current = Assert.Single(device.Switches);
+        Assert.NotSame(previous, current);
+        Assert.Equal(1, current.Index);
+        Assert.False(current.IsOn);
+    }
+
+    [Fact]
+    public void WhenFullStatusNoLongerReportsAComponentType_ThenItsSubjectsAreRemoved()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json($$"""
+        {
+            "switch:0": { "id": 0, "output": true },
+            "cover:0": { "id": 0, "state": "stopped", "current_pos": 50 },
+            "input:0": { "id": 0, "state": true },
+            "temperature:0": { "id": 0, "tC": 21.5 },
+            {{EnergyMeterStatus}},
+            "sys": { "uptime": 100 }
+        }
+        """));
+        var cover = device.Covers.Single();
+
+        // Act
+        device.StatusMapper.Apply(Json("""{ "cover:0": { "id": 0, "state": "open", "current_pos": 100 }, "sys": { "uptime": 105 } }"""));
+
+        // Assert
+        Assert.Empty(device.Switches);
+        Assert.Same(cover, Assert.Single(device.Covers));
+        Assert.Empty(device.Inputs);
+        Assert.Empty(device.TemperatureSensors);
+        Assert.Null(device.EnergyMeter);
+    }
+
+    [Fact]
+    public void WhenFullStatusWithoutSysOmitsAComponentType_ThenItsSubjectsAreKept()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json($$"""{ "switch:0": { "id": 0, "output": true }, {{EnergyMeterStatus}}, "sys": { "uptime": 100 } }"""));
+
+        // Act
+        device.StatusMapper.Apply(Json("{}"));
+
+        // Assert
+        Assert.Single(device.Switches);
+        Assert.NotNull(device.EnergyMeter);
+    }
+
+    [Fact]
+    public void WhenPartialStatusOmitsAComponentType_ThenItsSubjectsAreKept()
+    {
+        // Arrange
+        var device = CreateDevice();
+        device.StatusMapper.Apply(Json($$"""{ "switch:0": { "id": 0, "output": true }, "cover:0": { "id": 0, "current_pos": 50 }, {{EnergyMeterStatus}}, "sys": { "uptime": 100 } }"""));
+
+        // Act
+        device.StatusMapper.Apply(Json("""{ "cover:0": { "id": 0, "current_pos": 80 } }"""), isPartialUpdate: true);
+
+        // Assert
+        Assert.Single(device.Switches);
+        Assert.NotNull(device.EnergyMeter);
+    }
+
+    [Fact]
+    public async Task WhenEnergyMeterIsRemovedAndReportedAgain_ThenItsTotalsAreReadAgain()
+    {
+        // Arrange
+        var device = CreateDeviceWithDeviceCounters(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m);
+        const string noComponents = """{ "components": [], "cfg_rev": 7, "offset": 0, "total": 0 }""";
+        await ReadVirtualComponentsAsync(device, noComponents);
+        device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 7 } }"""));
+        device.StatusMapper.Apply(Json(DeviceCountersStatus(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m)));
+
+        // Act
+        await ReadVirtualComponentsAsync(device, noComponents);
+
+        // Assert
+        Assert.Equal(1000.0m, device.EnergyMeter!.TotalImportedEnergy);
+        Assert.Equal(200.0m, device.EnergyMeter.TotalExportedEnergy);
+    }
+
+    [Fact]
     public void WhenUnknownComponentType_ThenIgnored()
     {
         // Arrange

@@ -73,7 +73,9 @@ internal sealed class ShellyVirtualEnergyCounters
 
             lock (_updateLock)
             {
-                Apply(numbers, configurationRevision, energyMeter);
+                // A status may have removed or replaced the meter meanwhile; the new one is read like a new meter.
+                if (_device.EnergyMeter == energyMeter)
+                    Apply(numbers, configurationRevision, energyMeter);
             }
 
             _isReadFailing = false;
@@ -84,7 +86,8 @@ internal sealed class ShellyVirtualEnergyCounters
             _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", _device.HostAddress);
             lock (_updateLock)
             {
-                ApplyUnsupported(energyMeter);
+                if (_device.EnergyMeter == energyMeter)
+                    ApplyUnsupported(energyMeter);
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
