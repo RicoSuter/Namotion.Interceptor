@@ -1,12 +1,16 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
+using Namotion.Devices.Philips.Hue.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Interceptors;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Philips.Hue.Tests;
@@ -136,6 +140,83 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal("192.0.2.10", bridge.HostAddress);
         Assert.Equal("new-secret", bridge.AppKey);
     }
+
+    [Fact]
+    public async Task WhenTheHostAddressChangesAndTheBridgeIsPaired_ThenSavingStoresTheNewAppKeyWithTheNewHost()
+    {
+        // Arrange
+        await using var server = await StartBridgeServerAsync("001788FFFE1A2B3C");
+        var bridge = CreateBridge("stored-secret");
+        var recorder = new AppKeyAtHostAddressWriteRecorder();
+        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var rendered = RenderForm(bridge);
+
+        // Act
+        await rendered.FindAll("input[type=text]")[1].InputAsync(new ChangeEventArgs { Value = server.HostAddress });
+        await FindPairButton(rendered).ClickAsync(new MouseEventArgs());
+        rendered.WaitForAssertion(() => Assert.Contains("Paired with the bridge", rendered.Markup, StringComparison.Ordinal), TestTimeouts.Default);
+        var isValid = rendered.Instance.IsValid;
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.True(isValid);
+        Assert.DoesNotContain("new-app-key", rendered.Markup, StringComparison.Ordinal);
+        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal(server.HostAddress, bridge.HostAddress);
+        Assert.Equal("new-app-key", bridge.AppKey);
+    }
+
+    [Fact]
+    public async Task WhenTheBridgeAtTheHostReportsAnotherBridgeId_ThenPairingIsRefused()
+    {
+        // Arrange
+        await using var server = await StartBridgeServerAsync("001788FFFE999999");
+        var bridge = CreateBridge("stored-secret");
+        var rendered = RenderForm(bridge);
+
+        // Act
+        await rendered.FindAll("input[type=text]")[1].InputAsync(new ChangeEventArgs { Value = server.HostAddress });
+        await FindPairButton(rendered).ClickAsync(new MouseEventArgs());
+        rendered.WaitForAssertion(() => Assert.Contains("Pairing failed", rendered.Markup, StringComparison.Ordinal), TestTimeouts.Default);
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(rendered.Instance.IsValid);
+        Assert.Contains("001788FFFE999999", rendered.Markup, StringComparison.Ordinal);
+        Assert.Equal(["/api/config"], server.Requests.Select(request => request.Path));
+        Assert.Equal("192.0.2.10", bridge.HostAddress);
+        Assert.Equal("stored-secret", bridge.AppKey);
+    }
+
+    [Fact]
+    public async Task WhenTheHostAddressChangesAfterPairing_ThenThePairedAppKeyIsNotUsed()
+    {
+        // Arrange
+        await using var server = await StartBridgeServerAsync("001788FFFE1A2B3C");
+        var bridge = CreateBridge("stored-secret");
+        var rendered = RenderForm(bridge);
+        await rendered.FindAll("input[type=text]")[1].InputAsync(new ChangeEventArgs { Value = server.HostAddress });
+        await FindPairButton(rendered).ClickAsync(new MouseEventArgs());
+        rendered.WaitForAssertion(() => Assert.Contains("Paired with the bridge", rendered.Markup, StringComparison.Ordinal), TestTimeouts.Default);
+
+        // Act
+        await rendered.FindAll("input[type=text]")[1].InputAsync(new ChangeEventArgs { Value = "192.0.2.11" });
+        var isValid = rendered.Instance.IsValid;
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Equal("192.0.2.10", bridge.HostAddress);
+        Assert.Equal("stored-secret", bridge.AppKey);
+    }
+
+    private static Task<FakeHueBridgeServer> StartBridgeServerAsync(string reportedBridgeId) =>
+        FakeHueBridgeServer.StartAsync(
+            response => response.WriteAsync($$"""{"bridgeid":"{{reportedBridgeId}}"}"""),
+            response => response.WriteAsync("""[{"success":{"username":"new-app-key","clientkey":"client-key"}}]"""));
+
+    private static AngleSharp.Dom.IElement FindPairButton(IRenderedComponent<HueBridgeEditComponent> rendered) =>
+        rendered.FindAll("button").Single(button => button.TextContent.Trim() == "Pair");
 
     private static HueBridge CreateBridge(string? appKey) =>
         new(NullLogger<HueBridge>.Instance) { BridgeId = "001788fffe1a2b3c", HostAddress = "192.0.2.10", AppKey = appKey };
