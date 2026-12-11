@@ -1,23 +1,17 @@
 using Bunit;
+using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Devices.Shelly.HomeBlaze;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
-public sealed class ShellyDeviceEditComponentTests : BunitContext, IAsyncLifetime
+public sealed class ShellyDeviceEditComponentTests : WidgetAccessTestBase
 {
     public ShellyDeviceEditComponentTests()
     {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
 
     [Fact]
     public async Task WhenTheDeviceHasAPassword_ThenTheFormDoesNotShowItAndSavingKeepsIt()
@@ -57,6 +51,25 @@ public sealed class ShellyDeviceEditComponentTests : BunitContext, IAsyncLifetim
 
         // Assert
         Assert.Equal("new-secret", device.Password);
+    }
+
+    [Fact]
+    public void WhenAScriptIsHidden_ThenTheEditComponentDoesNotShowIt()
+    {
+        // Arrange
+        var device = Attach(new ShellyDevice(new TestHttpClientFactory(), NullLogger<ShellyDevice>.Instance) { HostAddress = "192.168.1.20" });
+        device.PhaseNettedEnergyScript = new ShellyScript("Phase netted energy") { StatusMessage = "phase-status" };
+        device.BluetoothRelayScript = new ShellyScript("Bluetooth relay") { StatusMessage = "relay-status" };
+        Permissions.NotVisible.Add(device.PhaseNettedEnergyScript);
+
+        // Act
+        var rendered = Render<ShellyDeviceEditComponent>(parameters => parameters.Add(component => component.Subject, device));
+
+        // Assert
+        Assert.DoesNotContain("Phase netted energy script:", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("phase-status", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("Bluetooth relay script:", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("relay-status", rendered.Markup, StringComparison.Ordinal);
     }
 
     private sealed class TestHttpClientFactory : IHttpClientFactory
