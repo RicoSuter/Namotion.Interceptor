@@ -5,7 +5,7 @@ icon: Router
 
 # UniFi
 
-Connects to a UniFi OS console over the official, documented UniFi Network API with a read-only API key, without a cloud account or Site Manager. One `UniFiConsole` reads one site of the console: its adopted devices (gateway, switches and access points) with their ports and radios, every client with presence, the networks (VLANs) and the Wi-Fi networks. Clients are linked to the devices and networks they use, so the subject browser shows what is connected where. A few values the official API lacks, such as device temperatures, come from the undocumented internal API, see [Values from the Internal API](#values-from-the-internal-api). Everything is read only: HomeBlaze sends only GET requests, and the client refuses any other request before it is sent.
+Connects to a UniFi OS console over the official, documented UniFi Network API with an API key, without a cloud account or Site Manager. A read-only key is recommended, see [Creating an API Key](#creating-an-api-key). One `UniFiConsole` reads one site of the console: its adopted devices (gateway, switches and access points) with their ports and radios, every client with presence, the networks (VLANs) and the Wi-Fi networks. Clients are linked to the devices and networks they use, so the subject browser shows what is connected where. A few values the official API lacks, such as device temperatures, come from the undocumented internal API, see [Values from the Internal API](#values-from-the-internal-api). Everything is read only: HomeBlaze sends only GET requests, and the client refuses any other request before it is sent.
 
 ## Supported Devices
 
@@ -15,14 +15,16 @@ Connects to a UniFi OS console over the official, documented UniFi Network API w
 
 ## Setup
 
-1. Create a read-only API key as described in [Creating a Read-Only API Key](#creating-a-read-only-api-key) and check it as described in [Checking the Key](#checking-the-key).
+1. Create an API key, preferably a read-only one, as described in [Creating an API Key](#creating-an-api-key), and check it as described in [Checking the Key](#checking-the-key).
 2. In HomeBlaze, create a **UniFi Console**. The setup searches the network for consoles, see [Discovery](#discovery); select the one found or enter its address by hand. The address field accepts an IPv4 address, an IPv6 address or a host name, without a scheme and with a port only when it is not 443 (`192.168.1.1:8443`, `[fd00::1]:8443`). An IPv6 zone id (`%`) is rejected.
 3. Enter the API key and select **Test Connection**. The check reads the Network version and the sites of the console. When the console has several sites, choose the one to read.
 4. The console's certificate is self-signed, so your browser normally warns about it; open `https://<console address>` once and read the certificate details from that warning page or the padlock. Compare that SHA-256 fingerprint with the one HomeBlaze shows here, and tick the confirmation box only once they match, then save.
 
 The certificate key is pinned on first connection; see [Certificate Trust](#certificate-trust) for how it is trusted and how to accept a new one.
 
-## Creating a Read-Only API Key
+## Creating an API Key
+
+Any API key of the console works. HomeBlaze only reads, so a read-only key is recommended: it limits what the key can do should it ever leak. The steps below create one.
 
 The official API has no read-only key scope: a key gets the rights of the admin who creates it. The UniFi interface does not let a View Only admin create a key, so the key is created while the admin has full rights, and the admin is set back to View Only afterwards. The key keeps only read access. This is what makes the key read only, so check it afterwards, see [Checking the Key](#checking-the-key). A key created under an admin that stays Full Admin can change the network.
 
@@ -74,7 +76,7 @@ The broadcast reaches only the network the HomeBlaze host is in. A console in an
 |---|---|---|---|
 | `Name` | string | `UniFi` | Title |
 | `HostAddress` | string | | IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6 zone id is not supported. |
-| `ApiKey` | string | | The read-only API key, stored as a secret |
+| `ApiKey` | string | | The API key, stored as a secret; a read-only key is recommended |
 | `Site` | string | | Internal reference (such as `default`), name or id of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does, and that before one whose id does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, else the id, so renaming the site does not break it. |
 | `PublicKeyPin` | string | | Base64 SHA-256 of the trusted certificate's public key. Empty trusts the key the console presents next and stores it. |
 | `PollingInterval` | TimeSpan | 30 seconds | How often the console is polled, see [Requests per Poll](#requests-per-poll) |

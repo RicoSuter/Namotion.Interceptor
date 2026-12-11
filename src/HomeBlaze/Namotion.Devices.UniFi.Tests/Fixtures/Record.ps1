@@ -3,7 +3,7 @@
 Records the read-only UniFi Network API responses used by the tests and anonymizes them.
 
 .DESCRIPTION
-Usage: pwsh Record.ps1 -KeyPath <file containing a read-only API key> [-Console 192.168.1.1]
+Usage: pwsh Record.ps1 -KeyPath <file containing an API key, preferably a read-only one> [-Console 192.168.1.1]
 
 Only GET requests are sent. The Wi-Fi detail endpoint (wifi/broadcasts/{id}) is never called because it returns passphrases.
 Before anything else every radiusConfiguration object is removed and every passphrase and presharedKeys entry is replaced with a placeholder (defense in depth).
