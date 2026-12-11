@@ -16,7 +16,7 @@ public static class MemberTags
     /// <summary>A configuration property marked as secret.</summary>
     public const string Secret = "secret";
 
-    /// <summary>A method marked with <c>[Query]</c>.</summary>
+    /// <summary>A method marked with <c>[Query]</c>, unless it is marked <c>IsUnfiltered</c>.</summary>
     public const string Query = "query";
 
     /// <summary>A method marked with <c>[Operation]</c>.</summary>
