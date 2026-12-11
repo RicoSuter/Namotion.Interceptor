@@ -276,6 +276,31 @@ public partial class ModbusPollerGuardTests
         Assert.Null(applied[nameof(GuardedSubject.Value)]);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public async Task WhenAGuardedValueIsWrittenLocallyWhileTheFailedGuardIsNotRead_ThenNullIsAppliedAgain(int? maximumUnreadCycles)
+    {
+        // Arrange (the guard is read in a request of its own)
+        var poller = ModbusPollerTests.CreatePoller(new SeparateGuardSubject(ModbusPollerTests.CreateContext()), maximumUnreadCycles);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 103);
+        reader.SetRegister(10, 5);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.Reject(0, exceptionCode: 6);
+        poller.RequestReapply(poller.Bindings.Single(binding => binding.Property.Name == nameof(SeparateGuardSubject.Value)).Property);
+
+        // Act
+        var writtenCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        var laterCycle = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(Assert.Single(writtenCycle, pair => pair.Key == nameof(SeparateGuardSubject.Value)).Value);
+        Assert.DoesNotContain(nameof(SeparateGuardSubject.Value), laterCycle.Keys);
+    }
+
     [Fact]
     public async Task WhenGuardFailsOnANonNullableProperty_ThenItKeepsItsLastValue()
     {

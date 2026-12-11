@@ -65,6 +65,16 @@ public partial class ModbusPollerTests
     }
 
     [InterceptorSubject]
+    public partial class SeparateNotAvailableScaleFactorSubject
+    {
+        [ModbusRegister(0, ModbusDataType.S16, NotAvailableValue = ModbusNotAvailableValue.SignedMinimum)]
+        public partial short? Factor { get; set; }
+
+        [ModbusRegister(10, ModbusDataType.U16, ScaleFactorProperty = nameof(Factor))]
+        public partial decimal? Scaled { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class RangeSubject
     {
         [ModbusRegister(0, ModbusDataType.U16, Scale = 0.01, Minimum = 0, Maximum = 1)]
@@ -311,6 +321,29 @@ public partial class ModbusPollerTests
         Assert.Null(firstCycle["Scaled"]);
         Assert.Null(Assert.Single(writtenCycle, pair => pair.Key == "Scaled").Value);
         Assert.Empty(laterCycle);
+    }
+
+    [Fact]
+    public async Task WhenAnUnreadDependentIsWrittenLocallyWhileItsScaleFactorIsNotAvailable_ThenNullIsAppliedAgain()
+    {
+        // Arrange (the scale factor and the value are read in requests of their own)
+        var poller = CreatePoller(new SeparateNotAvailableScaleFactorSubject(CreateContext()));
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 0x8000);
+        reader.SetRegister(10, 123);
+        var firstCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Reject(10, exceptionCode: 6);
+        poller.RequestReapply(poller.Bindings.Single(binding => binding.Property.Name == nameof(SeparateNotAvailableScaleFactorSubject.Scaled)).Property);
+
+        // Act
+        var writtenCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Accept(10);
+        var readCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(firstCycle[nameof(SeparateNotAvailableScaleFactorSubject.Scaled)]);
+        Assert.Null(Assert.Single(writtenCycle).Value);
+        Assert.Empty(readCycle);
     }
 
     [Fact]

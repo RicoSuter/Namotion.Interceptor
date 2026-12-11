@@ -96,7 +96,9 @@ internal sealed class ModbusValueApplier
     {
         if (binding.ScaleFactor is { HasCurrent: true } scaleFactor && IsNotAvailable(scaleFactor))
         {
-            NullWhileScaleFactorIsNotAvailable(state, apply, binding, scaleFactor);
+            // Unknown like an unimplemented point. The first available value of the scale factor is a change, which
+            // applies the value again in full.
+            HoldAtNull(state, apply, binding, isEntering: scaleFactor.ChangedThisCycle);
             return;
         }
 
@@ -175,14 +177,8 @@ internal sealed class ModbusValueApplier
             }
 
             binding.HasLast = false;
-
-            // A local write while the guard fails is reverted to null, so it never looks like a device value.
-            var isReapplyRequested = binding.ConsumeReapplyRequest();
-            if (!binding.IsGuardNulled || isReapplyRequested)
-            {
-                binding.IsGuardNulled = true;
-                ApplyNull(state, apply, binding);
-            }
+            HoldAtNull(state, apply, binding, isEntering: !binding.IsGuardNulled);
+            binding.IsGuardNulled = true;
         }
     }
 
@@ -194,22 +190,6 @@ internal sealed class ModbusValueApplier
             : guard.CurrentRaw.AsSpan().ContainsAnyExcept((byte)0);
     }
 
-    /// <summary>
-    /// Sets a value whose scale factor reads as Not Available to <c>null</c> on the cycle the scale factor became Not
-    /// Available, and again after a local write, like an unimplemented point. The first available value of the scale
-    /// factor is a change, which applies the value again in full.
-    /// </summary>
-    private void NullWhileScaleFactorIsNotAvailable<TState>(
-        TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding, ModbusRegisterBinding scaleFactor)
-    {
-        // A value that was not read keeps a local write until it is read, like any other value.
-        var isReapplyRequested = binding.HasCurrent && binding.ConsumeReapplyRequest();
-        if (scaleFactor.ChangedThisCycle || isReapplyRequested)
-        {
-            ApplyNull(state, apply, binding);
-        }
-    }
-
     // Call at most once per binding per cycle with a current value: it consumes the reapply request.
     private static bool ConsumeApplyRequirement(ModbusRegisterBinding binding)
     {
@@ -219,9 +199,9 @@ internal sealed class ModbusValueApplier
 
     /// <summary>
     /// Keeps the value of a binding without a current value this cycle, and sets it to <c>null</c> once it stayed
-    /// unread for the configured maximum of cycles in a row, and again after a local write while it stays unread. It
-    /// then forgets its last raw value, so it applies in full on its next cycle with a current value. A string, an
-    /// unavailable binding and one nulled by its failing guard are left as they are.
+    /// unread for the configured maximum of cycles in a row, then forgets its last raw value, so it applies in full on
+    /// its next cycle with a current value. A value nulled by its failing guard stays held at <c>null</c>. A string and
+    /// an unavailable binding are left as they are.
     /// </summary>
     private void HoldUnreadValue<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
     {
@@ -231,27 +211,48 @@ internal sealed class ModbusValueApplier
             binding.HasLast = false;
         }
 
-        if (_maximumUnreadCycles == 0 || binding.IsString || binding.IsUnavailable || binding.IsGuardNulled)
+        if (binding.IsString || binding.IsUnavailable)
         {
             return;
         }
 
-        if (binding.UnreadCycleCount == _maximumUnreadCycles)
+        if (binding.IsGuardNulled)
         {
-            // A local write while the value stays unread is reverted to null, so it never looks like a device value.
-            if (binding.ConsumeReapplyRequest())
+            HoldAtNull(state, apply, binding, isEntering: false);
+            return;
+        }
+
+        if (_maximumUnreadCycles == 0)
+        {
+            return;
+        }
+
+        var isEntering = false;
+        if (binding.UnreadCycleCount < _maximumUnreadCycles)
+        {
+            binding.UnreadCycleCount++;
+            if (binding.UnreadCycleCount < _maximumUnreadCycles)
             {
-                ApplyNull(state, apply, binding);
+                return;
             }
 
-            return;
+            binding.HasLast = false;
+            isEntering = true;
         }
 
-        binding.UnreadCycleCount++;
-        if (binding.UnreadCycleCount == _maximumUnreadCycles)
+        HoldAtNull(state, apply, binding, isEntering);
+    }
+
+    /// <summary>
+    /// Sets a value the connector holds at <c>null</c> to <c>null</c> on the cycle it starts being held, and again on a
+    /// cycle after a local write, so a local write never looks like a device value.
+    /// </summary>
+    private void HoldAtNull<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding, bool isEntering)
+    {
+        // Consumed on entry too, so a local write made before does not apply null a second time.
+        var isReapplyRequested = binding.ConsumeReapplyRequest();
+        if (isEntering || isReapplyRequested)
         {
-            binding.ConsumeReapplyRequest();
-            binding.HasLast = false;
             ApplyNull(state, apply, binding);
         }
     }
