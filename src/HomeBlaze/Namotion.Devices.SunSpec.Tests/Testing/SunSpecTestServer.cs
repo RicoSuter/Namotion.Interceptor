@@ -19,6 +19,7 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End, int MinimumQuantity)>> _silentRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _droppedRanges = [];
+    private readonly Dictionary<byte, List<(int Start, int End)>> _busyRanges = [];
     private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
     private TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ModbusTcpServer? _server;
@@ -210,6 +211,18 @@ internal sealed class SunSpecTestServer : IDisposable
     }
 
     /// <summary>
+    /// Answers reads overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit with exception 6 (server
+    /// busy), like a device that is busy with something else.
+    /// </summary>
+    public void SetBusyRange(int start, int end, byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            GetOrAdd(_busyRanges, unitId).Add((start, end));
+        }
+    }
+
+    /// <summary>
     /// Closes the connection on a read overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit,
     /// without an answer, like a device that resets the connection.
     /// </summary>
@@ -306,34 +319,18 @@ internal sealed class SunSpecTestServer : IDisposable
                 throw new IOException("The test server drops the connection.");
             }
 
+            if (Overlaps(_busyRanges, unitId, address, quantity))
+            {
+                return ModbusExceptionCode.ServerDeviceBusy;
+            }
+
             isSilent = _silentRanges.TryGetValue(unitId, out var silentRanges) &&
                        silentRanges.Exists(range => quantity >= range.MinimumQuantity && address < range.End && address + quantity > range.Start);
         }
 
         if (isSilent)
         {
-            // Simulates a stalled device; the wait is bounded and released when the server stops.
-            // FluentModbus validates under the server-wide lock, which would stall the other connections too.
-            var serverLock = server.Lock;
-            var heldCount = 0;
-            while (Monitor.IsEntered(serverLock))
-            {
-                Monitor.Exit(serverLock);
-                heldCount++;
-            }
-
-            try
-            {
-                silenceReleased.Task.Wait(SilenceDuration);
-            }
-            finally
-            {
-                for (; heldCount > 0; heldCount--)
-                {
-                    Monitor.Enter(serverLock);
-                }
-            }
-
+            WaitSilently(server, silenceReleased);
             return ModbusExceptionCode.IllegalDataAddress;
         }
 
@@ -343,6 +340,31 @@ internal sealed class SunSpecTestServer : IDisposable
             var isAllowed = _allowedRanges.TryGetValue(unitId, out var allowed) &&
                             allowed.Exists(candidate => address >= candidate.Start && address + quantity <= candidate.End);
             return isInChain || isAllowed ? ModbusExceptionCode.OK : ModbusExceptionCode.IllegalDataAddress;
+        }
+    }
+
+    // Simulates a stalled device; the wait is bounded and released when the server stops.
+    // FluentModbus validates under the server-wide lock, which would stall the other connections too.
+    private void WaitSilently(ModbusTcpServer server, TaskCompletionSource silenceReleased)
+    {
+        var serverLock = server.Lock;
+        var heldCount = 0;
+        while (Monitor.IsEntered(serverLock))
+        {
+            Monitor.Exit(serverLock);
+            heldCount++;
+        }
+
+        try
+        {
+            silenceReleased.Task.Wait(SilenceDuration);
+        }
+        finally
+        {
+            for (; heldCount > 0; heldCount--)
+            {
+                Monitor.Enter(serverLock);
+            }
         }
     }
 

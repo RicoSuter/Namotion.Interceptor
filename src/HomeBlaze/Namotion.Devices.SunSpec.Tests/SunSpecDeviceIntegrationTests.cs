@@ -209,6 +209,26 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenAPolledModelIdIsZero_ThenTheChainIsNotDiscoveredAgain()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain().AddModel(1, length: 65).AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var discoveryCount = host.Device.DiscoveryCount;
+
+        // Act: the ID register of model 103 follows model 1 (ID, length and 65 registers from 40002).
+        server.WriteRegisters(40069, [0]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.ModelIdRegister == 0, WaitTimeout, message: "The zero should be polled.");
+
+        // Assert: the status loop checks the chain every second.
+        var rediscovery = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.DiscoveryCount > discoveryCount, TimeSpan.FromSeconds(3)));
+        Assert.NotNull(rediscovery);
+    }
+
+    [Fact]
     public async Task WhenDeviceReconnects_ThenUnchangedModelsAreKept()
     {
         // Arrange

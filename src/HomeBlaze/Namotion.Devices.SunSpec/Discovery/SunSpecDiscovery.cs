@@ -121,11 +121,19 @@ internal static class SunSpecDiscovery
         try
         {
             chain = await SunSpecChainReader.ReadAsync(
-                (address, count, token) => ReadAsync(context, unit.UnitId, address, count, token), cancellationToken).ConfigureAwait(false);
+                (address, count, token) => ReadAsync(context, unit.UnitId, address, count, token), unit.MarkerAddress, cancellationToken).ConfigureAwait(false);
 
             if (chain is null)
             {
-                logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, 50000 or 0, so it is skipped.", unit.UnitId);
+                if (unit.MarkerAddress is { } markerAddress)
+                {
+                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at its known address {MarkerAddress} now, so it is skipped.", unit.UnitId, markerAddress);
+                }
+                else
+                {
+                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, 50000 or 0, so it is skipped.", unit.UnitId);
+                }
+
                 return false;
             }
 
@@ -172,8 +180,8 @@ internal static class SunSpecDiscovery
         return new string((end < 0 ? characters : characters[..end]).Trim());
     }
 
-    // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error skips the
-    // unit in DiscoverUnitAsync; anything else, such as a lost connection, fails the connect attempt.
+    // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error or a reply
+    // that does not fit skips the unit in DiscoverUnitAsync; anything else, such as a lost connection, fails the connect attempt.
     private static async Task<ushort[]?> ReadAsync(ModbusDiscoveryContext context, byte unitId, int address, int count, CancellationToken cancellationToken)
     {
         try
@@ -183,6 +191,11 @@ internal static class SunSpecDiscovery
         catch (ModbusResponseException exception) when (exception.IsPermanentRejection)
         {
             return null;
+        }
+        catch (ModbusProtocolException exception)
+        {
+            // The reply was read in full, so the connection stays usable and only this unit is skipped.
+            throw new InvalidDataException(exception.Message, exception);
         }
     }
 

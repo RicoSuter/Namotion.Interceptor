@@ -108,6 +108,48 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenBlockGetsAReplyThatDoesNotFit_ThenItIsSwitchedOffAndTheChainIsStillRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 40f, power: 900f);
+        await using var proxy = new MalformingModbusProxy(server.Port, BlockAddress, BlockAddress + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(proxy.Port, device => device.Blocks = [Battery1]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.Malformed, WaitTimeout, message: "The block should be switched off as malformed.");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Running && host.Device.Units.GetValueOrDefault(1)?.Devices.Length > 0,
+            WaitTimeout,
+            message: "The chain should be read.");
+        Assert.Contains("Battery1", host.Device.StatusMessage);
+        Assert.Single(GetBlockRequests(server));
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
+    [Fact]
+    public async Task WhenEveryProbeReadOfABlockIsAnsweredBusy_ThenTheBlockStaysPendingAndIsNotPolled()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 40f, power: 900f);
+        server.SetBusyRange(BlockAddress, BlockAddress + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Running, WaitTimeout, message: "The device should run.");
+        Assert.Equal(SunSpecBlockState.Pending, GetBlock(host.Device)!.State);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+        Assert.Equal(2, GetBlockRequests(server).Length);
+    }
+
+    [Fact]
     public async Task WhenRejectedBlockIsRediscoveredAfterAChainChange_ThenItIsNotReadAgain()
     {
         // Arrange

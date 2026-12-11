@@ -1,4 +1,3 @@
-@using System.Text.RegularExpressions
 @using Namotion.Devices.SunSpec.Blocks
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(SunSpecDevice))]
 @implements ISubjectEditComponent
@@ -163,9 +162,9 @@
     private string? NewBlockNameTrimmed => _newBlockName?.Trim();
 
     private bool IsNewBlockNameValid => string.IsNullOrEmpty(NewBlockNameTrimmed) ||
-                                        (NamePattern.IsMatch(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
+                                        (SunSpecBlockConfiguration.IsValidName(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
 
-    private string NewBlockNameError => NamePattern.IsMatch(NewBlockNameTrimmed ?? string.Empty)
+    private string NewBlockNameError => SunSpecBlockConfiguration.IsValidName(NewBlockNameTrimmed)
         ? "A block with this name exists"
         : "Start with a letter; use letters, digits or underscores";
 
@@ -174,8 +173,6 @@
     private bool CanAddBlock => !string.IsNullOrEmpty(NewBlockNameTrimmed) && IsNewBlockNameValid &&
                                 !string.IsNullOrWhiteSpace(_newBlockDefinition) &&
                                 TryParseAddress(_newBlockAddress, out _);
-
-    private static readonly Regex NamePattern = new(@"^[A-Za-z][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant);
 
     private static bool TryParseAddress(string? text, out int address)
     {
@@ -246,7 +243,7 @@
             _pollingIntervalSeconds = Device.PollingInterval.TotalSeconds;
             _modelDefinitionsPath = Device.ModelDefinitionsPath;
             _isRegisterDumpEnabled = Device.IsRegisterDumpEnabled;
-            _blocks = [.. Device.Blocks];
+            _blocks = [.. (Device.Blocks ?? []).Where(block => block is not null)];
             StoreOriginalValues();
         }
     }

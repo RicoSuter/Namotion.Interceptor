@@ -18,5 +18,8 @@ public enum SunSpecBlockState
     NotAnswered,
 
     /// <summary>Overlaps the SunSpec model chain or is too close to it to be polled separately; not read.</summary>
-    Overlapping
+    Overlapping,
+
+    /// <summary>Answered with a reply that does not fit the request, such as one with the wrong length; not read again until its configuration or definition changes or the application restarts.</summary>
+    Malformed
 }

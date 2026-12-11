@@ -34,6 +34,7 @@ namespace Namotion.Devices.SunSpec.Blocks
         public required string Name { get; init; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int? UnitId { get; init; }
+        public static bool IsValidName(string? name) { }
     }
     public enum SunSpecBlockState
     {
@@ -42,6 +43,7 @@ namespace Namotion.Devices.SunSpec.Blocks
         Rejected = 2,
         NotAnswered = 3,
         Overlapping = 4,
+        Malformed = 5,
     }
     public sealed class SunSpecBlockSuggestion : System.IEquatable<Namotion.Devices.SunSpec.Blocks.SunSpecBlockSuggestion>
     {

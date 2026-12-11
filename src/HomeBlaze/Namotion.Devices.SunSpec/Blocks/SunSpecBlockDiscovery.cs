@@ -41,7 +41,8 @@ internal static class SunSpecBlockDiscovery
 
     /// <summary>
     /// Reads each block that is neither switched off nor overlapping the chain once, with exactly the requests polling
-    /// uses, and adds the properties of the blocks that answered. A rejected block is switched off; a block the device
+    /// uses, and adds the properties of the blocks that answered. A rejected block, or one answered with a reply that
+    /// does not fit the request, is switched off; a block the device
     /// does not answer, or whose read loses the connection, is switched off and the failure is rethrown, because the
     /// connection is unusable after it. Blocks switched off stay so in <paramref name="terminalStates"/>, so they are
     /// not read again. A block that is not read has no properties, or, when it was read by an earlier discovery, its
@@ -145,13 +146,20 @@ internal static class SunSpecBlockDiscovery
                     "SunSpec block {Name} at {Address} of unit {UnitId} was rejected by the device and is not read again until its configuration or definition changes or the application restarts.",
                     block.Name, block.BaseAddress, block.UnitId);
             }
+            else if (state == SunSpecBlockState.Malformed)
+            {
+                terminalStates[key] = state;
+                logger.LogWarning(
+                    "SunSpec block {Name} at {Address} of unit {UnitId} got a reply that does not fit its request; check its definition. It is not read again until its configuration or definition changes or the application restarts.",
+                    block.Name, block.BaseAddress, block.UnitId);
+            }
 
             SetState(block, state);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            // ReadOnceAsync handles every exception response, so this is a timeout, a lost connection or a malformed
-            // reply. Probing such a block again on the next connect could stall the device again.
+            // ReadOnceAsync handles every exception response and every reply that does not fit, so this is a timeout or a
+            // lost connection. Probing such a block again on the next connect could stall the device again.
             terminalStates[key] = SunSpecBlockState.NotAnswered;
             SetState(block, SunSpecBlockState.NotAnswered);
             ExcludeAndClear(block, context);
@@ -170,23 +178,33 @@ internal static class SunSpecBlockDiscovery
     // Reads the ranges polling reads, so a device that stalls on registers it does not have sees no request polling would not send.
     private static async Task<SunSpecBlockState> ReadOnceAsync(SunSpecBlock block, ModbusDiscoveryContext context, int maximumGap, CancellationToken cancellationToken)
     {
+        var hasAnswered = false;
         foreach (var (offset, count) in SunSpecBlockRanges.GetReadRanges(block.GetDefinition(), maximumGap))
         {
             try
             {
                 await context.ReadHoldingRegistersAsync(block.BaseAddress + offset, count, block.UnitId, cancellationToken).ConfigureAwait(false);
+                hasAnswered = true;
             }
             catch (ModbusResponseException exception) when (exception.IsPermanentRejection)
             {
                 return SunSpecBlockState.Rejected;
             }
+            catch (ModbusProtocolException)
+            {
+                // The reply was read in full, so the connection is still usable for the other blocks.
+                return SunSpecBlockState.Malformed;
+            }
             catch (ModbusResponseException)
             {
-                // Busy or a gateway hiccup: polling skips failed reads per cycle, so the block stays active.
+                // Busy or a gateway hiccup: polling skips failed reads per cycle, so one such read does not switch the
+                // block off.
             }
         }
 
-        return SunSpecBlockState.Active;
+        // A block whose reads were all answered with busy or gateway errors is probed again at the next connect, so it
+        // is never polled without having answered once.
+        return hasAnswered ? SunSpecBlockState.Active : SunSpecBlockState.Pending;
     }
 
     private static void SetState(SunSpecBlock block, SunSpecBlockState state)
@@ -197,6 +215,7 @@ internal static class SunSpecBlockDiscovery
             SunSpecBlockState.Rejected => "rejected by the device, not read",
             SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read again until its configuration or definition changes or the application restarts, so remove it to avoid reading it after a restart. Switch Modbus off and on in the installer app if the device does not answer at all",
             SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain or is too close to it, not read",
+            SunSpecBlockState.Malformed => "the device answered with a reply that does not fit the request, not read",
             _ => null
         };
     }
@@ -207,7 +226,10 @@ internal static class SunSpecBlockDiscovery
         => chainEnd > chainStart &&
            SunSpecBlockRanges.IsWithinGap(block.BaseAddress, block.BaseAddress + block.GetDefinition().Length, chainStart, chainEnd, maximumGap);
 
-    private static (int Start, int End) GetChainRange(SunSpecUnit unit)
+    /// <summary>
+    /// Gets the registers from the marker to the end model of the unit's chain, or (0, 0) without a chain.
+    /// </summary>
+    internal static (int Start, int End) GetChainRange(SunSpecUnit unit)
     {
         var models = unit.Devices.SelectMany(device => device.GetModels()).ToArray();
         if (unit.MarkerAddress is not { } marker || models.Length == 0)

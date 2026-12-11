@@ -620,6 +620,9 @@ public partial class SunSpecDevice :
         foreach (var unit in Units.Values)
         {
             unit.ChainDescription = null;
+
+            // The host or port may now point to another device, whose marker is searched at every allowed address again.
+            unit.MarkerAddress = null;
         }
     }
 
@@ -720,7 +723,8 @@ public partial class SunSpecDevice :
         {
             foreach (var model in unit.Devices.SelectMany(device => device.GetModels()))
             {
-                if (model.ModelIdRegister is { } polledModelId && polledModelId != model.ModelId)
+                // A device that is starting may answer with zeros for a moment, which is no chain change.
+                if (model.ModelIdRegister is { } polledModelId && polledModelId != 0 && polledModelId != model.ModelId)
                 {
                     _logger.LogWarning(
                         "SunSpec device {HostAddress} unit {UnitId} reports model {PolledModelId} at {Address} instead of {ModelId}; discovering its model chain again.",
@@ -775,13 +779,14 @@ public partial class SunSpecDevice :
     }
 
     // Before the first discovery of the source, a connect timeout keeps the normal retry. Afterwards any timeout, also one
-    // of the source's own reconnects, means the device stopped answering requests. The source keeps its last error until
+    // of the source's own reconnects, means the device stopped answering requests, and a reply that does not fit means it
+    // answers wrongly; both back off. The source keeps its last error until
     // it stops, so an error that was already there when the first discovery started is no new timeout.
     private bool HasTimedOut(ModbusClientDiagnostics diagnostics)
         => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
            diagnostics.LastError is { } lastError &&
            !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
-           HasInChain(lastError, static current => current is TimeoutException);
+           HasInChain(lastError, static current => current is TimeoutException or ModbusProtocolException);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {

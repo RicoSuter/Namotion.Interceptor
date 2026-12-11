@@ -59,6 +59,7 @@ internal static partial class SunSpecBlockDefinitions
 
     private static void Validate(SunSpecBlockDefinition definition)
     {
+        ValidateNoNullElements(definition);
         if (!NamePattern().IsMatch(definition.Name))
         {
             throw new JsonException($"The block name '{definition.Name}' must use lowercase letters, digits and underscores only.");
@@ -82,6 +83,18 @@ internal static partial class SunSpecBlockDefinitions
         var points = ValidatePoints(definition);
         ValidateAddresses(definition);
         ValidatePointOptions(definition, points);
+    }
+
+    // RespectNullableAnnotations does not cover collection elements, so null points, symbols, groups and point options
+    // are rejected here.
+    private static void ValidateNoNullElements(SunSpecBlockDefinition definition)
+    {
+        if (definition.Group.Points.Any(point => point is null || point.Symbols.Any(symbol => symbol is null)) ||
+            definition.Group.Groups.Any(group => group is null) ||
+            definition.PointOptions.Values.Any(options => options is null))
+        {
+            throw new JsonException($"The block {definition.Name} has a null point, symbol, group or point option.");
+        }
     }
 
     private static Dictionary<string, SunSpecPointDefinition> ValidatePoints(SunSpecBlockDefinition definition)
@@ -181,8 +194,9 @@ internal static partial class SunSpecBlockDefinitions
 
         ValidateRange(definition, name, options, point, map);
 
-        var isInteger = map.RawType != typeof(float) && map.RawType != typeof(string);
-        if (options.IsCumulative && !isInteger)
+        // Only integer counters accumulate; an enum, a bitfield or a scale factor has no meaningful running total.
+        var isIntegerNumber = map.Kind is (SunSpecValueKind.Number or SunSpecValueKind.Integer) && map.RawType != typeof(float);
+        if (options.IsCumulative && !isIntegerNumber)
         {
             throw new InvalidDataException($"The point {name} of block {definition.Name} cannot be cumulative.");
         }

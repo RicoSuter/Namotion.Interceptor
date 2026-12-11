@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Discovery;
 
@@ -7,11 +6,8 @@ namespace Namotion.Devices.SunSpec.Blocks;
 /// <summary>
 /// Validates the configured blocks before a connection starts.
 /// </summary>
-internal static partial class SunSpecBlockConfigurationValidator
+internal static class SunSpecBlockConfigurationValidator
 {
-    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*\z")]
-    private static partial Regex NamePattern();
-
     public static bool TryValidate(
         SunSpecBlockConfiguration[]? configured, byte[] unitIds, IReadOnlyDictionary<string, SunSpecBlockDefinition> definitions,
         out SunSpecBlockConfiguration[] blocks, out string? error)
@@ -73,7 +69,7 @@ internal static partial class SunSpecBlockConfigurationValidator
 
     private static string? GetNameError(SunSpecBlockConfiguration block, HashSet<string> names)
     {
-        if (string.IsNullOrEmpty(block.Name) || !NamePattern().IsMatch(block.Name))
+        if (!SunSpecBlockConfiguration.IsValidName(block.Name))
         {
             return $"Block name '{block.Name}' must start with a letter and use letters, digits and underscores only";
         }
