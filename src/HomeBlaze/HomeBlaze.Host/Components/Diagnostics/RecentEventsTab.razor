@@ -110,7 +110,6 @@
 
     // The events of the last query, null while the viewer may not run it.
     private HostEvents? _events;
-    private int _queryCount;
     private bool _isDisposed;
     private IReadOnlyList<RecentEventEntry> _entries = [];
     private long _shownVersion;
@@ -166,26 +165,43 @@
 
     protected override void OnPermissionsChanged() => _ = InvokeAsync(async () =>
     {
-        if (!_isDisposed)
+        try
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            // A paused list stays while the viewer may still run the query, as it does when new events arrive.
+            if (_isPaused && _events is not null && GetQueryMember(out _) is { } member && Permissions.CanInvoke(member))
+            {
+                return;
+            }
+
             await QueryAsync();
             StateHasChanged();
         }
+        catch (Exception exception)
+        {
+            // Nothing awaits this call, so a failure goes to the circuit.
+            await DispatchExceptionAsync(exception);
+        }
     });
+
+    // The member of the query when the viewer is shown the events, else null.
+    private RegisteredSubjectProperty? GetQueryMember(out HostEvents? events)
+    {
+        events = Permissions.TryRead(HostSystem, static host => host.Events, out var shownEvents) ? shownEvents : null;
+        return events?.TryGetMethodMember(nameof(HostEvents.GetRecentEvents));
+    }
 
     // Runs the query through the permissions of the viewer, who must be shown the events and may run it.
     private async Task QueryAsync()
     {
-        var queryNumber = ++_queryCount;
-        var member = Permissions.TryRead(HostSystem, static host => host.Events, out var events)
-            ? events.TryGetMethodMember(nameof(HostEvents.GetRecentEvents))
-            : null;
-        if (events is null || member is null || !Permissions.CanInvoke(member))
+        var member = GetQueryMember(out var events);
+        if (events is null || member is null)
         {
-            _events = null;
-            _entries = [];
-            _expandedEntries.Clear();
-            _eventTypes.Clear();
+            ShowDenied();
             return;
         }
 
@@ -193,17 +209,18 @@
         var shownVersion = events.ChangeVersion;
         object?[] parameters = [string.IsNullOrWhiteSpace(_subjectPath) ? null : _subjectPath, _eventType, null, MaximumCount];
         var result = await Permissions.TryInvokeAsync(member, parameters, null, CancellationToken.None);
-        if (queryNumber != _queryCount)
-        {
-            return;
-        }
-
         if (result.Outcome == PermittedOperationOutcome.Failed)
         {
             ExceptionDispatchInfo.Throw(result.Exception!);
         }
 
-        _events = result.Outcome == PermittedOperationOutcome.Completed ? events : null;
+        if (result.Outcome != PermittedOperationOutcome.Completed)
+        {
+            ShowDenied();
+            return;
+        }
+
+        _events = events;
         _shownVersion = shownVersion;
         _hasNewEvents = false;
         _entries = result.Result as IReadOnlyList<RecentEventEntry> ?? [];
@@ -219,6 +236,14 @@
         {
             _expandedEntries.IntersectWith(_entries);
         }
+    }
+
+    private void ShowDenied()
+    {
+        _events = null;
+        _entries = [];
+        _expandedEntries.Clear();
+        _eventTypes.Clear();
     }
 
     // Returns whether a count changed since it was last shown.

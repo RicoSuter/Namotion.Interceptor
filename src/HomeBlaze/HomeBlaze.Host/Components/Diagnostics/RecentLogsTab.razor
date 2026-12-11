@@ -84,7 +84,6 @@
 
     // The logs of the last query, null while the viewer may not run it.
     private HostLogs? _logs;
-    private int _queryCount;
     private bool _isDisposed;
     private IReadOnlyList<RecentLogEntry> _entries = [];
     private long _shownVersion;
@@ -133,24 +132,30 @@
 
     protected override void OnPermissionsChanged() => _ = InvokeAsync(async () =>
     {
-        if (!_isDisposed)
+        try
         {
-            await QueryAsync();
-            StateHasChanged();
+            if (!_isDisposed)
+            {
+                await QueryAsync();
+                StateHasChanged();
+            }
+        }
+        catch (Exception exception)
+        {
+            // Nothing awaits this call, so a failure goes to the circuit.
+            await DispatchExceptionAsync(exception);
         }
     });
 
     // Runs the query through the permissions of the viewer, who must be shown the logs and may run it.
     private async Task QueryAsync()
     {
-        var queryNumber = ++_queryCount;
         var member = Permissions.TryRead(HostSystem, static host => host.Logs, out var logs)
             ? logs.TryGetMethodMember(nameof(HostLogs.GetRecentLogs))
             : null;
-        if (logs is null || member is null || !Permissions.CanInvoke(member))
+        if (logs is null || member is null)
         {
-            _logs = null;
-            _entries = [];
+            ShowDenied();
             return;
         }
 
@@ -165,20 +170,27 @@
             MaximumCount
         ];
         var result = await Permissions.TryInvokeAsync(member, parameters, null, CancellationToken.None);
-        if (queryNumber != _queryCount)
-        {
-            return;
-        }
-
         if (result.Outcome == PermittedOperationOutcome.Failed)
         {
             ExceptionDispatchInfo.Throw(result.Exception!);
         }
 
-        _logs = result.Outcome == PermittedOperationOutcome.Completed ? logs : null;
+        if (result.Outcome != PermittedOperationOutcome.Completed)
+        {
+            ShowDenied();
+            return;
+        }
+
+        _logs = logs;
         _shownVersion = shownVersion;
         _entries = result.Result as IReadOnlyList<RecentLogEntry> ?? [];
         UpdateCounts(logs);
+    }
+
+    private void ShowDenied()
+    {
+        _logs = null;
+        _entries = [];
     }
 
     // Returns whether a count changed since it was last shown.

@@ -24,6 +24,7 @@ namespace HomeBlaze.Host.Tests.Access;
 public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
 {
     private readonly HostSystem _hostSystem;
+    private readonly RecentEventStore _eventStore;
 
     public HostSystemTabsAccessTests()
     {
@@ -32,10 +33,10 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
 
         var logStore = new RecentLogStore();
         logStore.Add("Devices.Hall", LogLevel.Warning, default, "Hall light unreachable", null);
-        var eventStore = new RecentEventStore();
-        eventStore.Add(new RecentEventEntry(DateTimeOffset.UtcNow, "/Hall/Button", "Button", "ButtonEvent", JsonDocument.Parse("{}").RootElement));
+        _eventStore = new RecentEventStore();
+        _eventStore.Add(CreateEvent("/Hall/Button"));
 
-        _hostSystem = new HostSystem(null, () => { }, NullLogger.Instance, logStore, eventStore);
+        _hostSystem = new HostSystem(null, () => { }, NullLogger.Instance, logStore, _eventStore);
         ((IInterceptorSubject)_hostSystem).Context.AddFallbackContext(InterceptorSubjectContext
             .Create()
             .WithFullPropertyTracking()
@@ -152,4 +153,30 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
             Assert.Single(rendered.FindAll("[data-testid='recent-events-denied']"));
         }, TestTimeouts.Default);
     }
+
+    [Fact]
+    public void WhenThePermissionsChangeWhileTheEventsArePaused_ThenThePausedListStaysUntilTheViewerMayNoLongerRunTheQuery()
+    {
+        // Arrange
+        var rendered = Render<RecentEventsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+        rendered.Find("[data-testid='recent-events-pause']").Click();
+        _eventStore.Add(CreateEvent("/Hall/Door"));
+
+        // Act
+        Permissions.RaiseChanged();
+        var keptRows = rendered.FindAll("[data-testid='recent-event-row']").Count;
+        Permissions.CannotInvoke.Add(Member(_hostSystem.Events, nameof(HostEvents.GetRecentEvents)));
+        Permissions.RaiseChanged();
+
+        // Assert
+        Assert.Equal(1, keptRows);
+        rendered.WaitForAssertion(() =>
+        {
+            Assert.Empty(rendered.FindAll("[data-testid='recent-event-row']"));
+            Assert.Single(rendered.FindAll("[data-testid='recent-events-denied']"));
+        }, TestTimeouts.Default);
+    }
+
+    private static RecentEventEntry CreateEvent(string subjectPath) =>
+        new(DateTimeOffset.UtcNow, subjectPath, "Button", "ButtonEvent", JsonDocument.Parse("{}").RootElement);
 }
