@@ -26,9 +26,13 @@ namespace Namotion.Devices.SunSpec.Blocks
     public sealed class SunSpecBlockConfiguration : System.IEquatable<Namotion.Devices.SunSpec.Blocks.SunSpecBlockConfiguration>
     {
         public SunSpecBlockConfiguration() { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public required int Address { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public required string Definition { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public required string Name { get; init; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         public int? UnitId { get; init; }
     }
     public enum SunSpecBlockState
