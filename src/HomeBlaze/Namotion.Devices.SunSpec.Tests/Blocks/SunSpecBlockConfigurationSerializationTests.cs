@@ -43,7 +43,7 @@ public class SunSpecBlockConfigurationSerializationTests
         var restored = (SunSpecDevice?)serializer.Deserialize(json, naming);
 
         // Assert
-        Assert.True(json.Contains("Battery", StringComparison.Ordinal), json);
+        Assert.Contains("Battery", json, StringComparison.Ordinal);
         Assert.NotNull(restored);
         Assert.Equal(device.Blocks, restored.Blocks);
     }

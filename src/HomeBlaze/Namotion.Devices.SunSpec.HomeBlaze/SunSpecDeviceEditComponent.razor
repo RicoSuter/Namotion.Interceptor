@@ -1,3 +1,4 @@
+@using System.Text.RegularExpressions
 @using Namotion.Devices.SunSpec.Blocks
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(SunSpecDevice))]
 @implements ISubjectEditComponent
@@ -67,23 +68,33 @@
 
     @foreach (var suggestion in Suggestions)
     {
-        <MudCheckBox T="bool"
-                     Value="false"
-                     ValueChanged="@((bool isChecked) => { if (isChecked) { AddSuggestion(suggestion); } })"
-                     Label="@($"Read {suggestion.Name}: {suggestion.Definition} at 0x{suggestion.Address:X4} (unit {suggestion.UnitId})")" />
+        <div class="d-flex align-center gap-2">
+            <MudText Typo="Typo.body2">Suggested: @suggestion.Name, @suggestion.Definition at 0x@(suggestion.Address.ToString("X4")), unit @suggestion.UnitId</MudText>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => AddSuggestion(suggestion))">Add</MudButton>
+        </div>
     }
 
-    @if (Suggestions.Any())
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
-            Only enable blocks your device supports. If its firmware does not support a block, the device may stop answering Modbus until Modbus is switched off and on in the installer app.
-        </MudAlert>
-    }
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+        Only enable blocks your device supports. If its firmware does not support a block, the device may stop answering Modbus until Modbus is switched off and on in the installer app.
+    </MudAlert>
 
     <div class="d-flex gap-2 mt-2">
-        <MudTextField @bind-Value="_newBlockName" Label="Name" Immediate="true" />
-        <MudTextField @bind-Value="_newBlockDefinition" Label="Definition" Immediate="true" />
-        <MudNumericField @bind-Value="_newBlockAddress" Label="Address" Min="0" Max="65535" />
+        <MudTextField @bind-Value="_newBlockName"
+                      Label="Name"
+                      HelperText="A letter, then letters, digits or underscores"
+                      Error="@(!IsNewBlockNameValid)"
+                      ErrorText="@NewBlockNameError"
+                      Immediate="true" />
+        <MudTextField @bind-Value="_newBlockDefinition"
+                      Label="Definition"
+                      HelperText="Checked by the device when it connects"
+                      Immediate="true" />
+        <MudTextField @bind-Value="_newBlockAddress"
+                      Label="Address"
+                      HelperText="0 to 65535, decimal or hex such as 0xE100"
+                      Error="@(!IsNewBlockAddressValid)"
+                      ErrorText="Enter an address between 0 and 65535"
+                      Immediate="true" />
         <MudButton OnClick="AddBlock" Disabled="@(!CanAddBlock)" Variant="Variant.Outlined">Add</MudButton>
     </div>
 
@@ -136,13 +147,46 @@
     private SunSpecBlockConfiguration[] _originalBlocks = [];
     private string? _newBlockName;
     private string? _newBlockDefinition;
-    private int _newBlockAddress;
+    private string? _newBlockAddress;
 
-    private IEnumerable<SunSpecBlockSuggestion> Suggestions => (Device?.SuggestedBlocks ?? [])
-        .Where(suggestion => !_blocks.Any(block => block.Address == suggestion.Address && (block.UnitId ?? suggestion.UnitId) == suggestion.UnitId));
+    private IEnumerable<SunSpecBlockSuggestion> Suggestions
+    {
+        get
+        {
+            var firstUnitId = ParseUnitIds(_unitIds)?[0];
+            return (Device?.SuggestedBlocks ?? []).Where(suggestion =>
+                !_blocks.Any(block => block.Name == suggestion.Name ||
+                                      (block.Address == suggestion.Address && (block.UnitId ?? firstUnitId) == suggestion.UnitId)));
+        }
+    }
 
-    private bool CanAddBlock => !string.IsNullOrWhiteSpace(_newBlockName) && !string.IsNullOrWhiteSpace(_newBlockDefinition) &&
-                                _blocks.All(block => block.Name != _newBlockName);
+    private string? NewBlockNameTrimmed => _newBlockName?.Trim();
+
+    private bool IsNewBlockNameValid => string.IsNullOrEmpty(NewBlockNameTrimmed) ||
+                                        (NamePattern().IsMatch(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
+
+    private string NewBlockNameError => NamePattern().IsMatch(NewBlockNameTrimmed ?? string.Empty)
+        ? "A block with this name exists"
+        : "Start with a letter; use letters, digits or underscores";
+
+    private bool IsNewBlockAddressValid => string.IsNullOrWhiteSpace(_newBlockAddress) || TryParseAddress(_newBlockAddress, out _);
+
+    private bool CanAddBlock => !string.IsNullOrEmpty(NewBlockNameTrimmed) && IsNewBlockNameValid &&
+                                !string.IsNullOrWhiteSpace(_newBlockDefinition) &&
+                                TryParseAddress(_newBlockAddress, out _);
+
+    private static readonly Regex NamePatternRegex = new(@"^[A-Za-z][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant);
+
+    private static Regex NamePattern() => NamePatternRegex;
+
+    private static bool TryParseAddress(string? text, out int address)
+    {
+        text = text?.Trim();
+        var isParsed = text is not null && text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            ? int.TryParse(text.AsSpan(2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out address)
+            : int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out address);
+        return isParsed && address is >= 0 and <= 65535;
+    }
 
     private void AddSuggestion(SunSpecBlockSuggestion suggestion)
     {
@@ -152,10 +196,11 @@
 
     private void AddBlock()
     {
-        _blocks.Add(new SunSpecBlockConfiguration { Name = _newBlockName!.Trim(), Definition = _newBlockDefinition!.Trim(), Address = _newBlockAddress });
+        TryParseAddress(_newBlockAddress, out var address);
+        _blocks.Add(new SunSpecBlockConfiguration { Name = NewBlockNameTrimmed!, Definition = _newBlockDefinition!.Trim(), Address = address });
         _newBlockName = null;
         _newBlockDefinition = null;
-        _newBlockAddress = 0;
+        _newBlockAddress = null;
         OnFieldChanged();
     }
 
