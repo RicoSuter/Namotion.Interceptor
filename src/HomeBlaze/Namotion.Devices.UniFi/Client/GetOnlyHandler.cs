@@ -4,10 +4,14 @@ namespace Namotion.Devices.UniFi.Client;
 /// Lets only GET requests through, so the read-only integration cannot change the console even when a generated
 /// builder for a modifying endpoint is called, never requests the details of a Wi-Fi network, which contain its
 /// passphrase, and fails a redirect answer, which the generated client would otherwise treat as an empty success.
-/// Reads every response body completely before returning it, within the token the caller passes.
+/// Reads every response body completely before returning it, within the token the caller passes, and fails a body
+/// larger than <see cref="MaxBodySize"/> with a <see cref="UniFiResponseException"/>.
 /// </summary>
 internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
 {
+    /// <summary>The size in bytes of the largest response body that is read.</summary>
+    internal const int MaxBodySize = 32 * 1024 * 1024;
+
     private const string WifiBroadcastsSegment = "/wifi/broadcasts/";
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -54,7 +58,13 @@ internal sealed class GetOnlyHandler(HttpMessageHandler innerHandler) : Delegati
         // timeout covers this call, so buffering here keeps a stalled body within the request timeout.
         try
         {
-            await response.Content.LoadIntoBufferAsync(cancellationToken);
+            await response.Content.LoadIntoBufferAsync(MaxBodySize, cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            response.Dispose();
+            throw new UniFiResponseException(GetEndpoint(request.RequestUri!), null, null, exception,
+                $"The body is larger than {MaxBodySize / (1024 * 1024)} MB.");
         }
         catch
         {

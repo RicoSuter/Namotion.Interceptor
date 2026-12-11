@@ -71,6 +71,22 @@ public class UniFiConnectionTests
         Assert.IsType<TimeoutException>(exception.InnerException);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheResponseBodyIsLargerThanTheLimit_ThenTheRequestFailsWithAResponseError(bool isLengthKnown)
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().OversizeBody("/info", isLengthKnown);
+        using var connection = Fixtures.CreateConnection(handler);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => connection.GetApplicationVersionAsync(CancellationToken.None));
+        Assert.Equal("info", exception.Endpoint);
+        Assert.Null(exception.StatusCode);
+        Assert.Equal("The body is larger than 32 MB.", exception.Detail);
+    }
+
     [Fact]
     public async Task WhenClientsSpanTwoPages_ThenAllPagesAreRead()
     {

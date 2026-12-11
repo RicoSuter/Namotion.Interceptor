@@ -55,7 +55,7 @@ internal sealed class FixtureHandler : HttpMessageHandler
     private readonly ConcurrentDictionary<string, (HttpStatusCode StatusCode, string Body)> _overrides = new();
     private readonly ConcurrentDictionary<string, Exception> _failures = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _holds = new();
-    private readonly ConcurrentDictionary<string, bool> _stalledBodies = new();
+    private readonly ConcurrentDictionary<string, Func<HttpContent>> _bodies = new();
 
     internal int? MaxPageSize { get; init; }
 
@@ -87,7 +87,16 @@ internal sealed class FixtureHandler : HttpMessageHandler
     /// <summary>Answers requests to <paramref name="path"/> with the headers of a success and a body that never arrives, until the request is canceled.</summary>
     internal FixtureHandler StallBody(string path)
     {
-        _stalledBodies[path] = true;
+        _bodies[path] = static () => new StalledContent();
+        return this;
+    }
+
+    /// <summary>Answers requests to <paramref name="path"/> with a success whose body is one byte larger than <see cref="GetOnlyHandler.MaxBodySize"/>.</summary>
+    /// <param name="path">The path, as for <see cref="Override"/>.</param>
+    /// <param name="isLengthKnown">Whether the response states the length of the body.</param>
+    internal FixtureHandler OversizeBody(string path, bool isLengthKnown)
+    {
+        _bodies[path] = () => new OversizedContent(isLengthKnown);
         return this;
     }
 
@@ -97,7 +106,7 @@ internal sealed class FixtureHandler : HttpMessageHandler
         _overrides.TryRemove(path, out _);
         _failures.TryRemove(path, out _);
         _holds.TryRemove(path, out _);
-        _stalledBodies.TryRemove(path, out _);
+        _bodies.TryRemove(path, out _);
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -119,9 +128,9 @@ internal sealed class FixtureHandler : HttpMessageHandler
             return HoldAsync(cancellationToken);
         }
 
-        if (_stalledBodies.ContainsKey(path))
+        if (_bodies.TryGetValue(path, out var createBody))
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StalledContent() });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = createBody() });
         }
 
         if (_overrides.TryGetValue(path, out var overridden))
@@ -211,5 +220,29 @@ internal sealed class StalledContent : HttpContent
     {
         length = 0;
         return false;
+    }
+}
+
+/// <summary>A body of zeros one byte larger than <see cref="GetOnlyHandler.MaxBodySize"/>, written from one shared chunk.</summary>
+internal sealed class OversizedContent(bool isLengthKnown) : HttpContent
+{
+    private const long Length = GetOnlyHandler.MaxBodySize + 1L;
+    private static readonly byte[] Chunk = new byte[64 * 1024];
+
+    protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+        SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+    protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+    {
+        for (var remaining = Length; remaining > 0; remaining -= Chunk.Length)
+        {
+            await stream.WriteAsync(Chunk.AsMemory(0, (int)Math.Min(remaining, Chunk.Length)), cancellationToken);
+        }
+    }
+
+    protected override bool TryComputeLength(out long length)
+    {
+        length = isLengthKnown ? Length : 0;
+        return isLengthKnown;
     }
 }

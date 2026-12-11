@@ -279,6 +279,22 @@ public class UniFiInternalApiTests
     }
 
     [Fact]
+    public async Task WhenAnInternalResponseBodyIsLargerThanTheLimit_ThenTheReadReturnsAResponseError()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().OversizeBody(Fixtures.InternalDevicesPath, isLengthKnown: false);
+        using var connection = Fixtures.CreateConnection(handler);
+
+        // Act
+        var read = await connection.Internal.ReadDevicesAsync(Fixtures.Site.InternalReference, CancellationToken.None);
+
+        // Assert
+        Assert.Null(read.Items);
+        var failure = Assert.IsType<UniFiResponseException>(read.Failure);
+        Assert.Equal("The body is larger than 32 MB.", failure.Detail);
+    }
+
+    [Fact]
     public async Task WhenTheHandshakeOfAnInternalRequestIsRejected_ThenThePollFailsWithTheRejectedCertificate()
     {
         // Arrange
