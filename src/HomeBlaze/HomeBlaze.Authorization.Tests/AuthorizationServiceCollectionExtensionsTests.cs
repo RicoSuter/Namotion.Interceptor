@@ -37,7 +37,8 @@ public class AuthorizationServiceCollectionExtensionsTests
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, new ServiceCollection().BuildServiceProvider()),
             context,
-            pathResolver);
+            pathResolver,
+            new HomeBlaze.Services.Messaging.EventBus());
         return rootManager;
     }
 }
