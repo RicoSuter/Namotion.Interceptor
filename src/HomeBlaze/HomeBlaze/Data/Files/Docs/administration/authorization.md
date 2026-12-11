@@ -192,7 +192,7 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `configuration` | A property marked `[Configuration]` |
 | `secret` | A configuration property marked as secret, which also has `configuration` |
 | `query` | A method marked `[Query]`, unless it is an [unfiltered query](#unfiltered-queries) |
-| `operation` | A method marked `[Operation]`, unless it implements or overrides an [unfiltered query](#unfiltered-queries) |
+| `operation` | A method marked `[Operation]` |
 | `requires-confirmation` | An operation that requires confirmation, which also has `operation` |
 | `requires-user-interface` | An operation that requires a user interface, such as a dialog, which also has `operation` |
 | `subjects` | A property that can hold subjects, such as the children of a folder |
@@ -204,7 +204,7 @@ A member can have several tags, such as a property that is both `[State]` and `[
 
 #### Unfiltered Queries
 
-A few queries return entries of every subject that they cannot filter by the roles of the caller: `Get Recent Logs` of `Logs` and `Get Recent Events` of `Events` on the host system, see [Recent logs](monitoring.md#recent-logs) and [Recent events](monitoring.md#recent-events). Such a query has neither the tag `query` nor `operation`, so no built-in role but `everything` runs it. Another role runs it only with an allow rule on its path or type and the action `execute`, see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events). Its member is still read, so `list_methods` lists it, and it is still a query: `invoke_query` calls it and it asks no confirmation.
+A few queries return entries of every subject that they cannot filter by the roles of the caller: `Get Recent Logs` of `Logs` and `Get Recent Events` of `Events` on the host system, see [Recent logs](monitoring.md#recent-logs) and [Recent events](monitoring.md#recent-events). Such a query has no tag `query`, so no built-in role but `everything` runs it. Another role runs it only with an allow rule on its path or type and the action `execute`, see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events). Its member is still read, so `list_methods` lists it, and it is still a query: `invoke_query` calls it and it asks no confirmation.
 
 ---
 

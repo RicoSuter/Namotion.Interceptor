@@ -19,7 +19,7 @@ public static class MemberTags
     /// <summary>A method marked with <c>[Query]</c>, unless it is marked <c>IsUnfiltered</c>.</summary>
     public const string Query = "query";
 
-    /// <summary>A method marked with <c>[Operation]</c>, unless it implements or overrides a query marked <c>IsUnfiltered</c>.</summary>
+    /// <summary>A method marked with <c>[Operation]</c>.</summary>
     public const string Operation = "operation";
 
     /// <summary>An operation that requires the confirmation of a person.</summary>

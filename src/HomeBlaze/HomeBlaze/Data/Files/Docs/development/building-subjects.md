@@ -547,7 +547,7 @@ public partial class Motor
 
 | Option | Description | Example |
 |--------|-------------|---------|
-| `IsUnfiltered` | The query returns data of other subjects that it cannot filter by the roles of its caller, such as `Get Recent Logs` and `Get Recent Events` of the host system. It is not tagged `query`, so no built-in role but `everything` runs it, and another role only with a rule on its path or type, see [Unfiltered Queries](../administration/authorization.md#unfiltered-queries). Inherited like confirmation | `true` |
+| `IsUnfiltered` | The query returns data of other subjects that it cannot filter by the roles of its caller, such as `Get Recent Logs` and `Get Recent Events` of the host system. It is not tagged `query`, so no built-in role but `everything` runs it, and another role only with a rule on its path or type, see [Unfiltered Queries](../administration/authorization.md#unfiltered-queries). Inherited like confirmation. Such a method must be a query: one marked `[Operation]`, or one that becomes an operation because it implements or overrides an operation that requires confirmation, administration or a user interface, throws an `InvalidOperationException` when its subject attaches | `true` |
 
 - Prefer a query that filters: one that returns values of other members takes `[FromServices] IUserPermissions` and leaves out what its caller may not read, see [Permissions](#permissions). Set `IsUnfiltered` only when its result cannot be filtered that way, such as log lines whose text may hold any value
 - Apart from the tag, an unfiltered query stays a query: MCP lists it with `list_methods` and calls it with `invoke_query`, and it asks no confirmation

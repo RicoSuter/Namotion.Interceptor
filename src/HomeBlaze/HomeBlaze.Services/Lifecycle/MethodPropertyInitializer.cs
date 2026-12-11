@@ -113,11 +113,24 @@ public class MethodPropertyInitializer : ILifecycleHandler
         var resultType = GetUnwrappedResultType(method.ReturnType);
         var traits = typeMethods.GetTraits(method);
 
+        // A query that implements or overrides an operation requiring confirmation, administration or a user interface
+        // runs as that operation, so it cannot be invoked as a query either.
+        if (traits.RequiresConfirmation || traits.RequiresAdministration || traits.RequiresUserInterface)
+        {
+            kind = MethodKind.Operation;
+        }
+
+        if (kind == MethodKind.Operation && traits.IsUnfiltered)
+        {
+            throw new InvalidOperationException(
+                $"The method '{method.DeclaringType?.FullName}.{method.Name}' of '{subject.GetType().FullName}' runs as an operation but " +
+                "is, implements or overrides a query marked IsUnfiltered. An unfiltered method must be a query: mark it [Query] and " +
+                "do not combine it with an operation that requires confirmation, administration or a user interface.");
+        }
+
         var metadata = new MethodMetadata(subject, method)
         {
-            // A query that implements or overrides an operation requiring confirmation, administration or a user interface
-            // runs as that operation, so it cannot be invoked as a query either.
-            Kind = traits.RequiresConfirmation || traits.RequiresAdministration || traits.RequiresUserInterface ? MethodKind.Operation : kind,
+            Kind = kind,
             PropertyName = propertyName,
             Title = attribute.Title ?? propertyName,
             Description = attribute.Description,

@@ -18,7 +18,6 @@ public class HomeBlazeMemberTagProviderTests
     [InlineData(nameof(TagTestSubject.Password), MemberTags.Configuration, MemberTags.Secret)]
     [InlineData("GetCount", MemberTags.Query)]
     [InlineData("GetEntries")]
-    [InlineData("Export", MemberTags.RequiresConfirmation)]
     [InlineData("Start", MemberTags.Operation)]
     [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
     [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]

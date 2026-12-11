@@ -1,6 +1,8 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Services.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -26,7 +28,7 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries other than the unfiltered ones.")]
     [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
     [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
     [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
@@ -124,6 +126,29 @@ public class BuiltInRolesTests
         // Assert
         Assert.Equal(expected, canExecute);
         Assert.True(canRead);
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenARoleIsAskedToRunTheRecentLogsAndEventsQueries_ThenTheyAreUntaggedAndOnlyEverythingRunsThem(string roleName, bool expected)
+    {
+        // Arrange
+        var hostSystem = new HostSystem(NullLogger<HostSystem>.Instance);
+        ((IInterceptorSubject)hostSystem).Context.AddFallbackContext(TestContext.Create());
+        var policy = Compile(roleName, hostSystem);
+        var queries = new[]
+        {
+            hostSystem.Logs.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostLogs.GetRecentLogs))!,
+            hostSystem.Events.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostEvents.GetRecentEvents))!
+        };
+
+        // Act & Assert
+        foreach (var query in queries)
+        {
+            Assert.Empty(new HomeBlazeMemberTagProvider().GetTags(query));
+            Assert.Equal(expected, policy.IsAllowed(query, AuthorizationActions.Execute));
+        }
     }
 
     [Fact]

@@ -761,6 +761,30 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
+    public void WhenAnOperationImplementsAnUnfilteredInterfaceQuery_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryAsOperationSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAnOperationOverridesAnUnfilteredBaseQuery_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryOperationOverrideSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAnUnfilteredQueryImplementsAnInterfaceOperationThatRequiresConfirmation_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryConfirmedOperationSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenASubjectHasNoMethods_ThenNoMethodPropertiesAreRegistered()
     {
         // Arrange
@@ -1532,6 +1556,33 @@ public partial class UnfilteredQueryOverrideSubject : UnfilteredQueryBaseSubject
 {
     [Query(Title = "Entries now")]
     public override int GetEntries() => 2;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryAsOperationSubject : IUnfilteredQueryTestInterface
+{
+    [Operation]
+    public int GetEntries() => 1;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryOperationOverrideSubject : UnfilteredQueryBaseSubject
+{
+    [Operation]
+    public override int GetEntries() => 2;
+}
+
+public interface IConfirmedExportTestInterface
+{
+    [Operation(RequiresConfirmation = true)]
+    int Export();
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryConfirmedOperationSubject : IConfirmedExportTestInterface
+{
+    [Query(IsUnfiltered = true)]
+    public int Export() => 1;
 }
 
 [InterceptorSubject]

@@ -75,7 +75,7 @@ public static class BuiltInRoles
     /// <summary>Gets what the built-in role named <paramref name="name"/> allows, for people to read, or null for another name.</summary>
     public static string? GetDescription(string name) => name switch
     {
-        ReaderName => "Reads every member and its history and executes queries.",
+        ReaderName => "Reads every member and its history and executes queries other than the unfiltered ones.",
         OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
         AgentName => $"Includes {OperatorName} and edits pages: their text and their layout blocks.",
         EverythingName => "Allows every action on every member.",
