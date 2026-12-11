@@ -81,6 +81,48 @@ public partial class ModbusPollerTests
         public partial int? After { get; set; }
     }
 
+    [InterceptorSubject]
+    public partial class GuardedSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(Id), 103);
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial ushort? Id { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.U16, ScaleFactorProperty = nameof(Factor))]
+        public partial decimal? Scaled { get; set; }
+
+        [ModbusRegister(3, ModbusDataType.S16)]
+        public partial short? Factor { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class NotZeroGuardedSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.NotZero(nameof(Rated));
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial int? Rated { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class SeparateGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(Id), 103);
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial ushort? Id { get; set; }
+
+        [ModbusRegister(10, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
     private const int LongStringLength = 150;
 
     private static readonly (byte, ModbusAddressSpace, int, int) FirstChunk = (1, ModbusAddressSpace.HoldingRegister, 0, 125);
@@ -114,6 +156,35 @@ public partial class ModbusPollerTests
         }
 
         return new ModbusPoller(bindings, maximumRegisterGap, source, metrics, logger);
+    }
+
+    private static (ModbusPoller Poller, FakeRegisterReader Reader, ModbusPollingMetrics Metrics) CreateGuarded()
+    {
+        var subject = new GuardedSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var metrics = new ModbusPollingMetrics();
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 103);
+        reader.SetRegister(1, 5);
+        reader.SetRegister(2, 123);
+        reader.SetRegister(3, unchecked((ushort)-1));
+        return (CreatePoller(bindings, 0, metrics, NullLogger.Instance), reader, metrics);
+    }
+
+    private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateSeparateScaleFactor()
+    {
+        var subject = new SeparateScaleFactorSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, unchecked((ushort)-1));
+        reader.SetRegister(10, 123);
+        return (CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+    }
+
+    private static async Task<Dictionary<string, object?>> ReadAndApplyAsync(ModbusPoller poller, FakeRegisterReader reader)
+    {
+        await poller.ReadAsync(reader, CancellationToken.None);
+        return Apply(poller);
     }
 
     private static Dictionary<string, object?> Apply(ModbusPoller poller)
@@ -1030,5 +1101,194 @@ public partial class ModbusPollerTests
         Assert.True(settledCycle.ContainsKey(nameof(LongStringSubject.Text)));
         Assert.Equal(2, logger.Warnings.Count);
         Assert.All(logger.Warnings, warning => Assert.Contains("Text (HoldingRegister 0 to 149, unit 1)", warning));
+    }
+
+    [Fact]
+    public async Task WhenEqualGuardFails_ThenGuardedValuesAreNullAndTheGuardIsApplied()
+    {
+        // Arrange
+        var (poller, reader, _) = CreateGuarded();
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+
+        // Act
+        var applied = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal((ushort)0, applied[nameof(GuardedSubject.Id)]);
+        Assert.Null(applied[nameof(GuardedSubject.Value)]);
+        Assert.Null(applied[nameof(GuardedSubject.Scaled)]);
+        Assert.Null(applied[nameof(GuardedSubject.Factor)]);
+        Assert.Equal(4, applied.Count);
+    }
+
+    [Fact]
+    public async Task WhenGuardKeepsFailing_ThenNullIsAppliedOnlyOnce()
+    {
+        // Arrange
+        var (poller, reader, _) = CreateGuarded();
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        await ReadAndApplyAsync(poller, reader);
+
+        // Act
+        var applied = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Empty(applied);
+    }
+
+    [Fact]
+    public async Task WhenGuardPassesAgain_ThenUnchangedValuesAreAppliedAgain()
+    {
+        // Arrange
+        var (poller, reader, _) = CreateGuarded();
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        await ReadAndApplyAsync(poller, reader);
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 103);
+
+        // Act
+        var applied = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal((ushort)103, applied[nameof(GuardedSubject.Id)]);
+        Assert.Equal(5, applied[nameof(GuardedSubject.Value)]);
+        Assert.Equal(12.3m, applied[nameof(GuardedSubject.Scaled)]);
+        Assert.Equal((short)-1, applied[nameof(GuardedSubject.Factor)]);
+        Assert.Equal(4, applied.Count);
+    }
+
+    [Fact]
+    public async Task WhenNotZeroGuardFails_ThenTheGuardItselfIsNullToo()
+    {
+        // Arrange
+        var subject = new NotZeroGuardedSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 15000);
+        reader.SetRegister(1, 5);
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+
+        // Act
+        var applied = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(applied[nameof(NotZeroGuardedSubject.Rated)]);
+        Assert.Null(applied[nameof(NotZeroGuardedSubject.Value)]);
+        Assert.Equal(2, applied.Count);
+    }
+
+    [Fact]
+    public async Task WhenGuardReadFailsTransiently_ThenGuardedValuesKeepTheirLastValue()
+    {
+        // Arrange (the guard is read in a request of its own)
+        var subject = new SeparateGuardSubject(CreateContext());
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 103);
+        reader.SetRegister(10, 5);
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(10, 6);
+        reader.Reject(0, exceptionCode: 6);
+
+        // Act
+        var failedCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Accept(0);
+        var recoveredCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal(2, poller.Batches.Count);
+        Assert.Empty(failedCycle);
+        Assert.Equal(6, Assert.Single(recoveredCycle, pair => pair.Key == nameof(SeparateGuardSubject.Value)).Value);
+    }
+
+    [Fact]
+    public async Task WhenGuardIsRejected_ThenGuardedValuesBecomeUnavailableAndNull()
+    {
+        // Arrange
+        var (poller, reader, metrics) = CreateGuarded();
+        await ReadAndApplyAsync(poller, reader);
+        var requestCountBefore = poller.RequestCount;
+        reader.Reject(0);
+
+        // Act
+        var rejectedCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Requests.Clear();
+        var nextCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(rejectedCycle[nameof(GuardedSubject.Id)]);
+        Assert.Null(rejectedCycle[nameof(GuardedSubject.Value)]);
+        Assert.Null(rejectedCycle[nameof(GuardedSubject.Scaled)]);
+        Assert.Null(rejectedCycle[nameof(GuardedSubject.Factor)]);
+        Assert.Equal(4, rejectedCycle.Count);
+        Assert.Empty(nextCycle);
+        Assert.Empty(reader.Requests);
+        Assert.Equal(1, requestCountBefore);
+        Assert.Equal(0, poller.RequestCount);
+        Assert.Equal(4, metrics.UnavailablePropertyCount);
+    }
+
+    [Fact]
+    public async Task WhenScaleFactorIsRejected_ThenItsDependentBecomesUnavailableAndNull()
+    {
+        // Arrange
+        var (poller, reader) = CreateSeparateScaleFactor();
+        await ReadAndApplyAsync(poller, reader);
+        reader.Reject(0);
+
+        // Act
+        var rejectedCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Requests.Clear();
+        var nextCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(rejectedCycle[nameof(SeparateScaleFactorSubject.Factor)]);
+        Assert.Null(rejectedCycle[nameof(SeparateScaleFactorSubject.Scaled)]);
+        Assert.Equal(2, rejectedCycle.Count);
+        Assert.Empty(nextCycle);
+        Assert.Empty(reader.Requests);
+    }
+
+    [Fact]
+    public async Task WhenScaleFactorReadFailsTransiently_ThenTheChangedValueIsNotScaledWithTheOldFactor()
+    {
+        // Arrange (the device changes the scale factor while its read fails)
+        var (poller, reader) = CreateSeparateScaleFactor();
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, unchecked((ushort)-2));
+        reader.SetRegister(10, 124);
+        reader.Reject(0, exceptionCode: 6);
+
+        // Act
+        var failedCycle = await ReadAndApplyAsync(poller, reader);
+        reader.Accept(0);
+        var recoveredCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.False(failedCycle.ContainsKey(nameof(SeparateScaleFactorSubject.Scaled)));
+        Assert.Equal(1.24m, recoveredCycle[nameof(SeparateScaleFactorSubject.Scaled)]);
+        Assert.Equal((short)-2, recoveredCycle[nameof(SeparateScaleFactorSubject.Factor)]);
+    }
+
+    [Fact]
+    public async Task WhenScaleFactorIsInAnotherBatchOfTheSameCycle_ThenTheValueIsApplied()
+    {
+        // Arrange
+        var (poller, reader) = CreateSeparateScaleFactor();
+        await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(10, 124);
+
+        // Act
+        var applied = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Equal(2, poller.Batches.Count);
+        Assert.Equal(12.4m, Assert.Single(applied).Value);
     }
 }

@@ -94,6 +94,11 @@ internal sealed class ModbusRegisterBinding
     public bool IsNullPending { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the property was set to <c>null</c> because its guard failed, cleared once the guard passes.
+    /// </summary>
+    public bool IsGuardNulled { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of cycles in a row in which the two reads of a binding larger than one request disagreed.
     /// </summary>
     public int ConsecutiveMismatchCount { get; set; }

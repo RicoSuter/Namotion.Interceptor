@@ -15,6 +15,7 @@ internal sealed class ModbusPoller
     private const int MismatchWarningThreshold = 3;
 
     private readonly ModbusRegisterBinding[] _bindings;
+    private readonly (ModbusRegisterBinding Guard, long? ExpectedValue, ModbusRegisterBinding[] Bindings)[] _guards;
     private readonly Dictionary<PropertyReference, ModbusRegisterBinding> _bindingsByProperty;
     private readonly int _maximumRegisterGap;
     private readonly ISubjectSource _source;
@@ -37,6 +38,11 @@ internal sealed class ModbusPoller
     {
         _bindings = bindings.ToArray();
         _bindingsByProperty = _bindings.ToDictionary(binding => binding.Property, PropertyReference.Comparer);
+        _guards = _bindings
+            .Where(binding => binding.Guard is not null)
+            .GroupBy(binding => (Guard: binding.Guard!, binding.GuardExpectedValue))
+            .Select(group => (group.Key.Guard, group.Key.GuardExpectedValue, group.ToArray()))
+            .ToArray();
         _maximumRegisterGap = maximumRegisterGap;
         _source = source;
         _metrics = metrics;
@@ -126,6 +132,7 @@ internal sealed class ModbusPoller
 
         if (isReplanRequired)
         {
+            MarkDependentsUnavailable();
             var availableBindings = _bindings.Where(binding => !binding.IsUnavailable).ToArray();
             _batches = ModbusReadPlanner.Plan(availableBindings, _maximumRegisterGap);
             RequestCount = CountRequests(_batches);
@@ -137,10 +144,14 @@ internal sealed class ModbusPoller
 
     /// <summary>
     /// Applies the bindings whose raw value changed, whose scale factor changed, or that were asked to be reapplied,
-    /// then remembers the current raw values. Skips the bindings whose property the source no longer owns.
+    /// then remembers the current raw values. Skips the bindings whose property the source no longer owns. A binding
+    /// whose guard or scale factor was not read this cycle is held, and one whose guard failed is set to <c>null</c>.
     /// </summary>
     public void ApplyChanges<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
+        ApplyGuards(state, apply);
+        HoldValuesWithoutCurrentScaleFactor();
+
         foreach (var binding in _bindings)
         {
             binding.ChangedThisCycle = binding.HasCurrent &&
@@ -178,6 +189,89 @@ internal sealed class ModbusPoller
                 binding.HasLast = true;
             }
         }
+    }
+
+    /// <summary>
+    /// Holds the values of a guard that was not read this cycle, and sets the values of a failing guard to <c>null</c>
+    /// once. A failing value is treated as not read this cycle and forgets its last raw value, so it applies in full on
+    /// the first cycle its guard passes again.
+    /// </summary>
+    private void ApplyGuards<TState>(TState state, Action<TState, PropertyReference, object?> apply)
+    {
+        foreach (var (guard, expectedValue, bindings) in _guards)
+        {
+            if (!guard.HasCurrent)
+            {
+                foreach (var binding in bindings)
+                {
+                    binding.HasCurrent = false;
+                }
+            }
+            else if (IsGuardPassing(guard, expectedValue))
+            {
+                foreach (var binding in bindings)
+                {
+                    binding.IsGuardNulled = false;
+                }
+            }
+            else
+            {
+                NullGuardedValues(state, apply, guard, expectedValue, bindings);
+            }
+        }
+    }
+
+    private void NullGuardedValues<TState>(
+        TState state, Action<TState, PropertyReference, object?> apply,
+        ModbusRegisterBinding guard, long? expectedValue, ModbusRegisterBinding[] bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            // An equal guard is applied normally, so a reader sees which value failed it.
+            if (expectedValue is not null && ReferenceEquals(binding, guard))
+            {
+                continue;
+            }
+
+            binding.HasCurrent = false;
+            binding.HasLast = false;
+            if (!binding.IsGuardNulled)
+            {
+                binding.IsGuardNulled = true;
+                ApplyNull(state, apply, binding);
+            }
+        }
+    }
+
+    private static bool IsGuardPassing(ModbusRegisterBinding guard, long? expectedValue)
+    {
+        var attribute = guard.Attribute;
+        return expectedValue is { } expected
+            ? ModbusRegisterCodec.ReadInteger(guard.CurrentRaw, attribute.DataType, attribute.WordOrder) == expected
+            : guard.CurrentRaw.AsSpan().ContainsAnyExcept((byte)0);
+    }
+
+    /// <summary>
+    /// Holds the values whose scale factor was not read this cycle, so none is scaled with an old scale factor.
+    /// </summary>
+    private void HoldValuesWithoutCurrentScaleFactor()
+    {
+        // Repeated until stable, so a scale factor that has a held scale factor of its own holds its dependents
+        // independent of the binding order.
+        bool isChanged;
+        do
+        {
+            isChanged = false;
+            foreach (var binding in _bindings)
+            {
+                if (binding.HasCurrent && binding.ScaleFactor is { HasCurrent: false })
+                {
+                    binding.HasCurrent = false;
+                    isChanged = true;
+                }
+            }
+        }
+        while (isChanged);
     }
 
     // Call exactly once per binding per cycle: it consumes the reapply request and may clear HasLast.
@@ -219,11 +313,16 @@ internal sealed class ModbusPoller
             }
 
             binding.IsNullPending = false;
-            // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
-            if (IsOwned(binding) && ModbusValueConverters.IsNullable(binding.Property.Metadata.Type))
-            {
-                apply(state, binding.Property, null);
-            }
+            ApplyNull(state, apply, binding);
+        }
+    }
+
+    private void ApplyNull<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
+    {
+        // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
+        if (IsOwned(binding) && ModbusValueConverters.IsNullable(binding.Property.Metadata.Type))
+        {
+            apply(state, binding.Property, null);
         }
     }
 
@@ -235,20 +334,13 @@ internal sealed class ModbusPoller
             return true;
         }
 
-        ReadOnlySpan<byte> scaleFactorRaw;
-        if (scaleFactor.HasCurrent)
+        if (!scaleFactor.HasCurrent)
         {
-            scaleFactorRaw = scaleFactor.CurrentRaw;
-        }
-        else if (scaleFactor.HasLast)
-        {
-            scaleFactorRaw = scaleFactor.LastRaw;
-        }
-        else
-        {
-            // Not known yet; the scale factor's first successful read marks it changed and reapplies this.
+            // Unreachable while HoldValuesWithoutCurrentScaleFactor holds every dependent of an unread scale factor.
             return false;
         }
+
+        ReadOnlySpan<byte> scaleFactorRaw = scaleFactor.CurrentRaw;
 
         var attribute = scaleFactor.Attribute;
         if (ModbusRegisterCodec.IsNotAvailable(scaleFactorRaw, attribute.DataType, attribute.WordOrder, attribute.NotAvailableValue))
@@ -394,6 +486,41 @@ internal sealed class ModbusPoller
         }
 
         return hasReadData;
+    }
+
+    /// <summary>
+    /// Marks every binding whose scale factor or guard is unavailable unavailable too, so none keeps a value that is
+    /// never updated again.
+    /// </summary>
+    private void MarkDependentsUnavailable()
+    {
+        bool isChanged;
+        do
+        {
+            isChanged = false;
+            foreach (var binding in _bindings)
+            {
+                if (!binding.IsUnavailable && (binding.ScaleFactor is { IsUnavailable: true } || binding.Guard is { IsUnavailable: true }))
+                {
+                    MarkDependentUnavailable(binding);
+                    isChanged = true;
+                }
+            }
+        }
+        while (isChanged);
+    }
+
+    private void MarkDependentUnavailable(ModbusRegisterBinding binding)
+    {
+        binding.IsUnavailable = true;
+        binding.IsNullPending = true;
+        _hasPendingNulls = true;
+        if (_logger.IsEnabled(LogLevel.Debug))
+        {
+            _logger.LogDebug(
+                "Modbus mapping {Path} is not read again until the next connect, because its scale factor or guard was rejected.",
+                binding.Path);
+        }
     }
 
     private void MarkUnavailable(ModbusRegisterBinding binding, ModbusResponseException exception)
