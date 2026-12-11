@@ -77,6 +77,10 @@ public partial class SunSpecDevice :
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
+    // The blocks switched off until the configuration changes. Written and read by the discovery on the source's
+    // thread; replaced on a configuration change before the next source starts.
+    private Dictionary<(byte UnitId, string Name), SunSpecBlockState> _blockStates = [];
+
     // Written by the discovery, read by the status loop: false while a discovery replaces model subjects, whose
     // polled model IDs would otherwise look like a chain change.
     private bool _isChainGuardArmed;
@@ -106,6 +110,11 @@ public partial class SunSpecDevice :
     /// interval applies when it is longer. Only tests lower it.
     /// </summary>
     internal TimeSpan MinimumRediscoveryInterval { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Gets or sets how long a request may take before it counts as not answered. Only tests lower it.
+    /// </summary>
+    internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Gets the validated blocks of the current source, each with its effective unit ID. Set before a source starts.
@@ -210,8 +219,8 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Walks the model chain of every configured unit ID, creates or keeps the model subjects, and excludes registers
-    /// beyond a model's reported length.
+    /// Walks the model chain of every configured unit ID, creates or keeps the model subjects, excludes registers
+    /// beyond a model's reported length, and probes the configured blocks, of which only those that answered are polled.
     /// </summary>
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
@@ -234,6 +243,14 @@ public partial class SunSpecDevice :
             Units = units;
         }
 
+        SunSpecDiscovery.CompleteModels(units.Values, context);
+        foreach (var unit in units.Values)
+        {
+            SunSpecBlockDiscovery.UpdateBlocks(unit, BlockConfigurations, BlockDefinitions);
+        }
+
+        await SunSpecBlockDiscovery.ProbeAsync(units.Values, _blockStates, context, MaximumRegisterGap, _logger, cancellationToken).ConfigureAwait(false);
+
         _missingUnitIds = _unitIds.Where(unitId => !units.ContainsKey(unitId)).ToHashSet();
         var rediscoveryInterval = GetNextRediscoveryInterval(
             TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)), _initialRediscoveryInterval, _isPlannedRediscovery, haveFoundUnitsChanged);
@@ -242,10 +259,9 @@ public partial class SunSpecDevice :
         _isPlannedRediscovery = false;
 
         Volatile.Write(ref _rediscoveryIntervalTicks, rediscoveryInterval.Ticks);
-        Volatile.Write(ref _discoveryStatusMessage, SunSpecDiscovery.GetStatusMessage(_unitIds, units));
+        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
         Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
         Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
-        SunSpecDiscovery.CompleteModels(units.Values, context);
         Volatile.Write(ref _isChainGuardArmed, true);
     }
 
@@ -509,6 +525,7 @@ public partial class SunSpecDevice :
         _initialRediscoveryInterval = pollingInterval > MinimumRediscoveryInterval ? pollingInterval : MinimumRediscoveryInterval;
         Volatile.Write(ref _rediscoveryIntervalTicks, _initialRediscoveryInterval.Ticks);
         _missingUnitIds = [];
+        _blockStates = [];
         foreach (var unit in Units.Values)
         {
             unit.ChainDescription = null;
@@ -562,6 +579,7 @@ public partial class SunSpecDevice :
                         Port = Port,
                         UnitId = unitIds[0],
                         PollingInterval = pollingInterval,
+                        RequestTimeout = RequestTimeout,
                         MaximumRegisterGap = MaximumRegisterGap
                     },
                     _logger);
@@ -605,6 +623,12 @@ public partial class SunSpecDevice :
         }
 
         return false;
+    }
+
+    private static string? JoinMessages(params string?[] messages)
+    {
+        var parts = messages.Where(message => !string.IsNullOrEmpty(message)).ToArray();
+        return parts.Length == 0 ? null : string.Join("; ", parts);
     }
 
     private static bool IsConnectionRefused(Exception exception)

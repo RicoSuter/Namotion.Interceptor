@@ -1,0 +1,187 @@
+using Microsoft.Extensions.Logging;
+using Namotion.Devices.SunSpec.Blocks.Definitions;
+using Namotion.Interceptor.Modbus.Attributes;
+using Namotion.Interceptor.Modbus.Client;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking.Change;
+
+namespace Namotion.Devices.SunSpec.Blocks;
+
+/// <summary>
+/// Creates the configured blocks of each unit during discovery, probes them once per discovery and excludes those
+/// that are not read.
+/// </summary>
+internal static class SunSpecBlockDiscovery
+{
+    /// <summary>
+    /// Sets the blocks of <paramref name="unit"/> to its configured blocks, keeping block subjects whose definition and
+    /// address did not change.
+    /// </summary>
+    public static void UpdateBlocks(
+        SunSpecUnit unit, IReadOnlyList<SunSpecBlockConfiguration> configurations, IReadOnlyDictionary<string, SunSpecBlockDefinition> definitions)
+    {
+        var next = new Dictionary<string, SunSpecBlock>(StringComparer.Ordinal);
+        foreach (var configuration in configurations.Where(configuration => configuration.UnitId == unit.UnitId))
+        {
+            var definition = definitions[configuration.Definition];
+            next[configuration.Name] = unit.Blocks.TryGetValue(configuration.Name, out var existing) &&
+                                       ReferenceEquals(existing.GetDefinition(), definition) &&
+                                       existing.BaseAddress == configuration.Address
+                ? existing
+                : new SunSpecBlock(configuration.Name, definition, configuration.Address, unit.UnitId);
+        }
+
+        var isSame = next.Count == unit.Blocks.Count && next.All(pair => unit.Blocks.TryGetValue(pair.Key, out var block) && ReferenceEquals(block, pair.Value));
+        if (!isSame)
+        {
+            // Collections are replaced, never mutated.
+            unit.Blocks = next;
+        }
+    }
+
+    /// <summary>
+    /// Reads each block that is neither switched off nor overlapping the chain once, with exactly the requests polling
+    /// uses, and adds the properties of the blocks that answered. A rejected block is switched off; a block the device
+    /// does not answer is switched off and the timeout is rethrown, because the connection is unusable after it. Blocks
+    /// switched off stay so in <paramref name="terminalStates"/>, so they are not read again. A block that is not read
+    /// has no properties, or, when it was read by an earlier discovery, its properties are excluded and set to null.
+    /// </summary>
+    /// <exception cref="TimeoutException">The device did not answer a block.</exception>
+    public static async Task ProbeAsync(
+        IEnumerable<SunSpecUnit> units, Dictionary<(byte UnitId, string Name), SunSpecBlockState> terminalStates,
+        ModbusDiscoveryContext context, int maximumGap, ILogger logger, CancellationToken cancellationToken)
+    {
+        foreach (var unit in units)
+        {
+            var (chainStart, chainEnd) = GetChainRange(unit);
+            foreach (var block in unit.Blocks.Values)
+            {
+                var key = (unit.UnitId, block.Name);
+                if (terminalStates.TryGetValue(key, out var terminalState))
+                {
+                    SetState(block, terminalState);
+                }
+                else if (block.BaseAddress < chainEnd && block.BaseAddress + block.GetDefinition().Length > chainStart)
+                {
+                    SetState(block, SunSpecBlockState.Overlapping);
+                    logger.LogWarning("SunSpec block {Name} at {Address} overlaps the model chain of unit {UnitId} and is not read.", block.Name, block.BaseAddress, unit.UnitId);
+                }
+                else
+                {
+                    await ProbeBlockAsync(block, key, terminalStates, context, maximumGap, logger, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (block.State == SunSpecBlockState.Active)
+                {
+                    block.EnsureProperties();
+                }
+                else
+                {
+                    ExcludeAndClear(block, context);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a message naming the blocks that are not read, or <c>null</c> when all are read.
+    /// </summary>
+    public static string? GetStatusMessage(IEnumerable<SunSpecUnit> units)
+    {
+        var messages = units.SelectMany(unit => unit.Blocks.Values)
+            .Where(block => block.State is not (SunSpecBlockState.Active or SunSpecBlockState.Pending))
+            .Select(block => $"{block.Name} (0x{block.BaseAddress:X4}): {block.StateMessage}")
+            .ToArray();
+        return messages.Length == 0 ? null : string.Join("; ", messages);
+    }
+
+    private static async Task ProbeBlockAsync(
+        SunSpecBlock block, (byte UnitId, string Name) key, Dictionary<(byte UnitId, string Name), SunSpecBlockState> terminalStates,
+        ModbusDiscoveryContext context, int maximumGap, ILogger logger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var state = await ReadOnceAsync(block, context, maximumGap, cancellationToken).ConfigureAwait(false);
+            if (state == SunSpecBlockState.Rejected)
+            {
+                terminalStates[key] = state;
+                logger.LogWarning(
+                    "SunSpec block {Name} at {Address} of unit {UnitId} was rejected by the device and is not read until the configuration changes.",
+                    block.Name, block.BaseAddress, block.UnitId);
+            }
+
+            SetState(block, state);
+        }
+        catch (TimeoutException exception)
+        {
+            terminalStates[key] = SunSpecBlockState.NotAnswered;
+            SetState(block, SunSpecBlockState.NotAnswered);
+            ExcludeAndClear(block, context);
+            logger.LogError(exception,
+                "The SunSpec device stopped answering while reading block {Name} at {Address} of unit {UnitId}. It may not answer Modbus until Modbus is switched off and on in the installer app or the device restarts. The block is not read until the configuration changes.",
+                block.Name, block.BaseAddress, block.UnitId);
+            throw new TimeoutException($"The device stopped answering while reading SunSpec block {block.Name} at {block.BaseAddress} of unit {block.UnitId}.", exception);
+        }
+    }
+
+    // Reads the ranges polling reads, so a device that stalls on registers it does not have sees no request polling would not send.
+    private static async Task<SunSpecBlockState> ReadOnceAsync(SunSpecBlock block, ModbusDiscoveryContext context, int maximumGap, CancellationToken cancellationToken)
+    {
+        foreach (var (offset, count) in SunSpecBlockRanges.GetReadRanges(block.GetDefinition(), maximumGap))
+        {
+            try
+            {
+                await context.ReadHoldingRegistersAsync(block.BaseAddress + offset, count, block.UnitId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ModbusResponseException exception) when (exception.IsPermanentRejection)
+            {
+                return SunSpecBlockState.Rejected;
+            }
+            catch (ModbusResponseException)
+            {
+                // Busy or a gateway hiccup: polling skips failed reads per cycle, so the block stays active.
+            }
+        }
+
+        return SunSpecBlockState.Active;
+    }
+
+    private static void SetState(SunSpecBlock block, SunSpecBlockState state)
+    {
+        block.State = state;
+        block.StateMessage = state switch
+        {
+            SunSpecBlockState.Rejected => "rejected by the device, not read",
+            SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read until the configuration changes. Switch Modbus off and on in the installer app if the device does not answer at all",
+            SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain, not read",
+            _ => null
+        };
+    }
+
+    private static (int Start, int End) GetChainRange(SunSpecUnit unit)
+    {
+        var models = unit.Devices.SelectMany(device => device.GetModels()).ToArray();
+        if (unit.MarkerAddress is not { } marker || models.Length == 0)
+        {
+            return (0, 0);
+        }
+
+        // Points count from the ID register, so a model ends at BaseAddress + Length + 2; the end marker follows.
+        return (marker, models.Max(model => model.BaseAddress + model.Length + 2) + 2);
+    }
+
+    // A block gets properties only once it answered, so only a block read by an earlier discovery has any to exclude.
+    private static void ExcludeAndClear(SunSpecBlock block, ModbusDiscoveryContext context)
+    {
+        if (block.TryGetRegisteredSubject() is not { } registered)
+        {
+            return;
+        }
+
+        foreach (var property in registered.Properties.Where(property => property.ReflectionAttributes.OfType<ModbusRegisterAttribute>().Any()))
+        {
+            context.ExcludeProperty(property.Reference);
+            property.Reference.SetValueFromSource(context.Source, null, null, null);
+        }
+    }
+}

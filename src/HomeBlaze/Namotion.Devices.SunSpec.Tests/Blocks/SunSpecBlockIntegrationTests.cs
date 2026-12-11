@@ -1,0 +1,208 @@
+using HomeBlaze.Abstractions;
+using Namotion.Devices.SunSpec.Blocks;
+using Namotion.Devices.SunSpec.Blocks.Definitions;
+using Namotion.Devices.SunSpec.Models;
+using Namotion.Devices.SunSpec.Tests.Testing;
+using Namotion.Interceptor.Modbus.Attributes;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
+
+namespace Namotion.Devices.SunSpec.Tests.Blocks;
+
+[Trait("Category", "Integration")]
+[Collection(SunSpecIntegrationCollection.Name)]
+public class SunSpecBlockIntegrationTests
+{
+    private const int BlockAddress = 57600;
+    private const int BlockLength = 0x8A;
+    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+
+    private static SunSpecTestChain CreateChain(int power = 1500) => new SunSpecTestChain()
+        .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "SolarEdge", ["Md"] = "NX20K", ["DA"] = 1 }, length: 65)
+        .AddModel(103, new Dictionary<string, object?> { ["W"] = power, ["W_SF"] = 0 });
+
+    private static ushort[] LowWordFirst(float value)
+    {
+        var bits = BitConverter.SingleToUInt32Bits(value);
+        return [(ushort)bits, (ushort)(bits >> 16)];
+    }
+
+    private static void ServeBattery(SunSpecTestServer server, float stateOfEnergy, float power)
+    {
+        server.AllowRange(BlockAddress, BlockAddress + BlockLength);
+        server.WriteRegisters(BlockAddress, new ushort[BlockLength]);
+        server.WriteRegisters(BlockAddress + 0x84, LowWordFirst(stateOfEnergy));
+        server.WriteRegisters(BlockAddress + 0x74, LowWordFirst(power));
+    }
+
+    private static readonly SunSpecBlockConfiguration Battery1 = new() { Name = "Battery1", Definition = "solaredge_battery", Address = BlockAddress };
+
+    private static SunSpecBlock? GetBlock(SunSpecDevice device) => device.Units.GetValueOrDefault(1)?.Blocks.GetValueOrDefault("Battery1");
+
+    private static object? GetValue(SunSpecBlock block, string name) => block.TryGetRegisteredSubject()?.TryGetProperty(name)?.GetValue();
+
+    private static bool HasRegisterProperties(SunSpecBlock block)
+        => block.TryGetRegisteredSubject()!.Properties.Any(property => property.ReflectionAttributes.OfType<ModbusRegisterAttribute>().Any());
+
+    private static (byte UnitId, int Address, int Quantity)[] GetBlockRequests(SunSpecTestServer server)
+        => server.Requests.Where(request => request.Address < BlockAddress + BlockLength && request.Address + request.Quantity > BlockAddress).ToArray();
+
+    [Fact]
+    public async Task WhenBlockAnswers_ThenItsValuesArePolled()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device) is { } block && GetValue(block, "StateOfEnergy") is 0.555m, WaitTimeout, message: "The block should be read.");
+        var block = GetBlock(host.Device)!;
+        Assert.Equal(SunSpecBlockState.Active, block.State);
+        Assert.Equal(1200m, GetValue(block, "Power"));
+        Assert.DoesNotContain(server.Requests, request => request.Address < BlockAddress + 0x6C && request.Address + request.Quantity > BlockAddress + 0x4C);
+    }
+
+    [Fact]
+    public async Task WhenBlockAnswers_ThenTheProbeReadsExactlyWhatIsPolled()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        var expected = SunSpecBlockRanges.GetReadRanges(SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"], maximumGap: 2)
+            .Select(range => ((byte)1, BlockAddress + range.Offset, range.Count))
+            .ToArray();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlockRequests(server).Length >= expected.Length * 3, WaitTimeout, message: "The block should be probed and polled.");
+
+        // Assert
+        var requests = GetBlockRequests(server);
+        Assert.Equal(expected, requests.Take(expected.Length));
+        var polls = requests.Skip(expected.Length).ToArray();
+        Assert.All(polls, request => Assert.Contains(request, expected));
+        Assert.Equal(expected.Order(), polls.Distinct().Order());
+    }
+
+    [Fact]
+    public async Task WhenBlockIsRejected_ThenItIsSwitchedOffAndTheChainIsStillRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.Rejected, WaitTimeout, message: "The block should be rejected.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Running, WaitTimeout, message: "The device should run.");
+        Assert.Contains("Battery1", host.Device.StatusMessage);
+        Assert.Null(GetValue(GetBlock(host.Device)!, "StateOfEnergy"));
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
+    [Fact]
+    public async Task WhenRejectedBlockIsRediscoveredAfterAChainChange_ThenItIsNotReadAgain()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device)?.State == SunSpecBlockState.Rejected && host.Device.IsConnected, WaitTimeout, message: "The block should be rejected.");
+        var discoveryCount = host.Device.DiscoveryCount;
+        var probeRequests = GetBlockRequests(server);
+
+        // Act
+        server.WriteChain(new SunSpecTestChain()
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "SolarEdge" }, length: 65)
+            .AddModel(203, new Dictionary<string, object?> { ["W"] = 300, ["W_SF"] = 0 }));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.DiscoveryCount > discoveryCount &&
+                  host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecAcMeter>().FirstOrDefault()?.MeasuredPower == 300m,
+            WaitTimeout,
+            message: "The changed chain should be discovered and read.");
+        Assert.Single(probeRequests);
+        Assert.Equal(probeRequests, GetBlockRequests(server));
+        Assert.Equal(SunSpecBlockState.Rejected, GetBlock(host.Device)!.State);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
+    [Fact]
+    public async Task WhenConfigurationChangesAfterARejection_ThenTheBlockIsProbedAgain()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.Rejected, WaitTimeout, message: "The block should be rejected.");
+        ServeBattery(server, stateOfEnergy: 40f, power: 900f);
+
+        // Act
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.4m,
+            WaitTimeout,
+            message: "The block should be probed again and read.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage is null, WaitTimeout, message: "The status should clear.");
+    }
+
+    [Fact]
+    public async Task WhenBlockOverlapsTheChain_ThenItIsNotRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        var overlapping = Battery1 with { Address = 40010 };
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [overlapping]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device)?.State == SunSpecBlockState.Overlapping && host.Device.Status == ServiceStatus.Running,
+            WaitTimeout,
+            message: "The block should be switched off.");
+        Assert.Contains("Battery1", host.Device.StatusMessage);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
+    [Fact]
+    public async Task WhenBlockIsNotAnswered_ThenItIsReadOnceAndTheDeviceRecovers()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        server.SetSilentRange(BlockAddress, BlockAddress + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
+        server.WriteChain(CreateChain(power: 2500));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecInverter>().FirstOrDefault()?.MeasuredPower == -2500m,
+            WaitTimeout, message: "The chain should be read again after the timeout.");
+        Assert.Equal(1, server.Requests.Count(request => request.Address < BlockAddress + BlockLength && request.Address + request.Quantity > BlockAddress));
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.IsConnected && host.Device.StatusMessage is { } message && message.Contains("Battery1", StringComparison.Ordinal),
+            WaitTimeout, message: "The status should name the block that is not read.");
+    }
+}
