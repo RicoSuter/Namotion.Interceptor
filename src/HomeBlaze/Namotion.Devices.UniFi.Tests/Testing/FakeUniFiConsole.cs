@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -10,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
 
 namespace Namotion.Devices.UniFi.Tests.Testing;
@@ -30,7 +30,7 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
         _application = application;
     }
 
-    internal X509Certificate2 Certificate { get; set; } = CreateCertificate();
+    internal X509Certificate2 Certificate { get; set; } = TestCertificates.Create();
 
     /// <summary>The pin of <see cref="Certificate"/>.</summary>
     internal string PublicKeyPin => CertificateInfo.Create(Certificate).Pin;
@@ -63,14 +63,6 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
         var addresses = application.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
         fake.Port = new Uri(addresses.First()).Port;
         return fake;
-    }
-
-    internal static X509Certificate2 CreateCertificate()
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=unifi.local", key, HashAlgorithmName.SHA256);
-        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), null);
     }
 
     public async ValueTask DisposeAsync()

@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
@@ -14,9 +15,13 @@ public sealed class UniFiDeviceMatcherTests : IDisposable
     [Fact]
     public void WhenUniFiClientIsInspected_ThenItIsANetworkClientAndNotANetworkAdapter()
     {
-        // Act & Assert
-        Assert.True(typeof(INetworkClient).IsAssignableFrom(typeof(UniFiClient)));
-        Assert.False(typeof(INetworkAdapter).IsAssignableFrom(typeof(UniFiClient)));
+        // Act
+        var isNetworkClient = typeof(INetworkClient).IsAssignableFrom(typeof(UniFiClient));
+        var isNetworkAdapter = typeof(INetworkAdapter).IsAssignableFrom(typeof(UniFiClient));
+
+        // Assert
+        Assert.True(isNetworkClient);
+        Assert.False(isNetworkAdapter);
     }
 
     [Fact]

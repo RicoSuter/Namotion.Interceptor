@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
@@ -29,7 +30,7 @@ public class UniFiConnectionCertificateTests
     {
         // Arrange
         await using var console = await FakeUniFiConsole.StartAsync();
-        using var other = FakeUniFiConsole.CreateCertificate();
+        using var other = TestCertificates.Create();
         var otherPin = CertificateInfo.Create(other).Pin;
         using var connection = UniFiConnection.Create(new UniFiConnectionOptions(console.HostAddress, FakeUniFiConsole.ApiKey, otherPin), NullLogger.Instance);
 
