@@ -74,4 +74,75 @@ public class SunSpecBlockConfigurationValidatorTests
         Assert.False(isValid);
         Assert.Contains("overlap", error);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WhenBlocksOfOneUnitAreWithinTheRegisterGap_ThenValidationFails(int gap)
+    {
+        // Arrange
+        var end = 57600 + Definitions["solaredge_battery"].Length;
+
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600), Block("Battery2", end + gap)], [1], Definitions, out _, out var error);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Equal("Blocks Battery1 and Battery2 must be more than 2 registers apart", error);
+    }
+
+    [Fact]
+    public void WhenBlockIsWithinTheRegisterGapBeforeAnother_ThenValidationFails()
+    {
+        // Arrange
+        var length = Definitions["solaredge_battery"].Length;
+
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600), Block("Battery2", 57600 - length - 2)], [1], Definitions, out _, out var error);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Contains("more than 2 registers apart", error);
+    }
+
+    [Fact]
+    public void WhenBlocksOfOneUnitAreBeyondTheRegisterGap_ThenTheConfigurationIsValid()
+    {
+        // Arrange
+        var end = 57600 + Definitions["solaredge_battery"].Length;
+
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600), Block("Battery2", end + 3)], [1], Definitions, out _, out var error);
+
+        // Assert
+        Assert.True(isValid, error);
+    }
+
+    [Fact]
+    public void WhenBlocksOfDifferentUnitsShareAnAddress_ThenTheConfigurationIsValid()
+    {
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600, unitId: 1), Block("Battery2", 57600, unitId: 2)], [1, 2], Definitions, out _, out var error);
+
+        // Assert
+        Assert.True(isValid, error);
+    }
+
+    [Fact]
+    public void WhenBlocksOfDifferentUnitsAreAdjacent_ThenTheConfigurationIsValid()
+    {
+        // Arrange
+        var end = 57600 + Definitions["solaredge_battery"].Length;
+
+        // Act
+        var isValid = SunSpecBlockConfigurationValidator.TryValidate(
+            [Block("Battery1", 57600, unitId: 1), Block("Battery2", end, unitId: 2)], [1, 2], Definitions, out _, out var error);
+
+        // Assert
+        Assert.True(isValid, error);
+    }
 }

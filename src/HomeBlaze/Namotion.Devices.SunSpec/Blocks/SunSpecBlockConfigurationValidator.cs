@@ -94,9 +94,19 @@ internal static partial class SunSpecBlockConfigurationValidator
             ? $"Block {block.Name} uses unit ID {unitId}, which is not configured"
             : null;
 
+    // The poller merges reads of one unit across gaps of up to MaximumRegisterGap registers, so blocks closer than
+    // that would be polled with registers that neither probe read.
     private static string? GetOverlapError(
         SunSpecBlockConfiguration block, int unitId, int end, List<(byte UnitId, int Start, int End, string Name)> ranges)
-        => ranges.Find(range => range.UnitId == unitId && block.Address < range.End && end > range.Start) is { Name: not null } overlap
-            ? $"Blocks {overlap.Name} and {block.Name} overlap"
-            : null;
+    {
+        const int gap = SunSpecDevice.MaximumRegisterGap;
+        if (ranges.Find(range => range.UnitId == unitId && block.Address <= range.End + gap && range.Start <= end + gap) is not { Name: not null } other)
+        {
+            return null;
+        }
+
+        return block.Address < other.End && other.Start < end
+            ? $"Blocks {other.Name} and {block.Name} overlap"
+            : $"Blocks {other.Name} and {block.Name} must be more than {gap} registers apart";
+    }
 }

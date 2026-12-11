@@ -17,6 +17,6 @@ public enum SunSpecBlockState
     /// <summary>The device did not answer while reading it; not read until the configuration changes.</summary>
     NotAnswered,
 
-    /// <summary>Overlaps the SunSpec model chain; not read.</summary>
+    /// <summary>Overlaps the SunSpec model chain or is too close to it to be polled separately; not read.</summary>
     Overlapping
 }

@@ -63,10 +63,10 @@ internal static class SunSpecBlockDiscovery
                 {
                     SetState(block, terminalState);
                 }
-                else if (block.BaseAddress < chainEnd && block.BaseAddress + block.GetDefinition().Length > chainStart)
+                else if (IsNearChain(block, chainStart, chainEnd, maximumGap))
                 {
                     SetState(block, SunSpecBlockState.Overlapping);
-                    logger.LogWarning("SunSpec block {Name} at {Address} overlaps the model chain of unit {UnitId} and is not read.", block.Name, block.BaseAddress, unit.UnitId);
+                    logger.LogWarning("SunSpec block {Name} at {Address} overlaps the model chain of unit {UnitId} or is within {MaximumGap} registers of it and is not read.", block.Name, block.BaseAddress, unit.UnitId, maximumGap);
                 }
                 else
                 {
@@ -162,10 +162,17 @@ internal static class SunSpecBlockDiscovery
         {
             SunSpecBlockState.Rejected => "rejected by the device, not read",
             SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read until the configuration changes. Switch Modbus off and on in the installer app if the device does not answer at all",
-            SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain, not read",
+            SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain or is too close to it, not read",
             _ => null
         };
     }
+
+    // The poller merges reads of one unit across gaps of up to maximumGap registers, so a block that close to the chain
+    // would be polled together with registers its probe did not read.
+    private static bool IsNearChain(SunSpecBlock block, int chainStart, int chainEnd, int maximumGap)
+        => chainEnd > chainStart &&
+           block.BaseAddress <= chainEnd + maximumGap &&
+           chainStart <= block.BaseAddress + block.GetDefinition().Length + maximumGap;
 
     private static (int Start, int End) GetChainRange(SunSpecUnit unit)
     {

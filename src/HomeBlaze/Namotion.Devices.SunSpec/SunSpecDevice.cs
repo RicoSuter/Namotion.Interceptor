@@ -51,7 +51,7 @@ public partial class SunSpecDevice :
     public const int MaximumPollingIntervalSeconds = 3600;
 
     // Bridges the ID and length registers between models and pad registers; a SunSpec map is contiguous.
-    private const int MaximumRegisterGap = 2;
+    internal const int MaximumRegisterGap = 2;
 
     private const string ConnectionRefusedMessage = "Connection refused: the device may accept only one Modbus TCP client";
 

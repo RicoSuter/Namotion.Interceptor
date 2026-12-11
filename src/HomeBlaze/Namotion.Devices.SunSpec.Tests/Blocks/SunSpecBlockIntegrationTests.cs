@@ -177,6 +177,51 @@ public class SunSpecBlockIntegrationTests
         Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task WhenBlockIsWithinTheRegisterGapOfTheChain_ThenItIsNotRead(int gap)
+    {
+        // Arrange
+        var chain = CreateChain();
+        var address = chain.MarkerAddress + chain.Build().Length + gap;
+        using var server = new SunSpecTestServer();
+        server.Start((1, chain));
+        server.AllowRange(address, address + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1 with { Address = address }]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device)?.State == SunSpecBlockState.Overlapping && host.Device.Status == ServiceStatus.Running,
+            WaitTimeout,
+            message: "The block should be switched off.");
+        Assert.DoesNotContain(server.Requests, request => request.Address + request.Quantity > address);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
+    [Fact]
+    public async Task WhenBlockIsBeyondTheRegisterGapOfTheChain_ThenItIsRead()
+    {
+        // Arrange
+        var chain = CreateChain();
+        var address = chain.MarkerAddress + chain.Build().Length + 3;
+        using var server = new SunSpecTestServer();
+        server.Start((1, chain));
+        server.AllowRange(address, address + BlockLength);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1 with { Address = address }]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device)?.State == SunSpecBlockState.Active && host.Device.Status == ServiceStatus.Running,
+            WaitTimeout,
+            message: "The block should be read.");
+        Assert.True(HasRegisterProperties(GetBlock(host.Device)!));
+    }
+
     [Fact]
     public async Task WhenBlockIsNotAnswered_ThenItIsReadOnceAndTheDeviceRecovers()
     {
