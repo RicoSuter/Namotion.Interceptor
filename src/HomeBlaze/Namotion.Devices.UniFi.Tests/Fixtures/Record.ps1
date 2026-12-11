@@ -9,7 +9,7 @@ Only GET requests are sent. The Wi-Fi detail endpoint (wifi/broadcasts/{id}) is 
 Before anything else every radiusConfiguration object is removed and every passphrase and presharedKeys entry is replaced with a placeholder (defense in depth).
 Anonymization is consistent across files:
 - MAC addresses become 00:00:5E:00:53:xx (02:00:5E:00:53:xx when the original is locally administered)
-- IPv4 addresses move into 10.0.0.0/8, one /16 per original /16, keeping the last two octets
+- private IPv4 addresses move into 10.0.0.0/8, one /16 per original /16, keeping the last two octets; any other IPv4 address, such as the public WAN address, becomes 203.0.113.x
 - names become Client 01, Switch 01, Access Point 01, Gateway 01, Network 01, Wifi 01, Zone 01
 - ids (and the site id) are replaced with new GUIDs
 IPv6 addresses are not anonymized, so a response that contains one fails the recording before any file is written.
@@ -100,9 +100,16 @@ function Get-Ip([string] $value) {
     if ($value -in '0.0.0.0', '255.255.255.255') { return $value }
     if (-not $ipMap.ContainsKey($value)) {
         $octets = $value.Split('.')
-        $prefix = "$($octets[0]).$($octets[1])"
-        if (-not $prefixMap.ContainsKey($prefix)) { $prefixMap[$prefix] = $prefixMap.Count }
-        $ipMap[$value] = "10.$($prefixMap[$prefix]).$($octets[2]).$($octets[3])"
+        $isPrivate = $octets[0] -eq '10' -or ($octets[0] -eq '192' -and $octets[1] -eq '168') -or ($octets[0] -eq '172' -and [int]$octets[1] -ge 16 -and [int]$octets[1] -le 31)
+        if ($isPrivate) {
+            $prefix = "$($octets[0]).$($octets[1])"
+            if (-not $prefixMap.ContainsKey($prefix)) { $prefixMap[$prefix] = $prefixMap.Count }
+            $ipMap[$value] = "10.$($prefixMap[$prefix]).$($octets[2]).$($octets[3])"
+        }
+        else {
+            $publicCount = @($ipMap.Values | Where-Object { $_ -like '203.0.113.*' }).Count
+            $ipMap[$value] = "203.0.113.$($publicCount + 1)"
+        }
     }
     $ipMap[$value]
 }

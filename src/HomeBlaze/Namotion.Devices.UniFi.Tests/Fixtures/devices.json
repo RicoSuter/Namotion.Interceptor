@@ -75,7 +75,7 @@
     {
       "id": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
       "macAddress": "00:00:5E:00:53:36",
-      "ipAddress": "10.1.3.163",
+      "ipAddress": "203.0.113.1",
       "name": "Gateway 01",
       "model": "UCG Fiber",
       "state": "ONLINE",
