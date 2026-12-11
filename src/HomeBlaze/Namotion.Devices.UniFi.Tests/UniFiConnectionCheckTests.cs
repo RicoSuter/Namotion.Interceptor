@@ -23,7 +23,7 @@ public class UniFiConnectionCheckTests
         Assert.Equal(fake.HostAddress, result.HostAddress);
         Assert.Null(result.ErrorMessage);
         Assert.False(string.IsNullOrEmpty(result.ApplicationVersion));
-        Assert.Equal(["Site 01"], result.SiteNames);
+        Assert.Equal([new UniFiSiteOption("Site 01", "default")], result.Sites);
         Assert.Equal(expected.Pin, result.PublicKeyPin);
         Assert.Equal(expected.Fingerprint, result.CertificateFingerprint);
     }
@@ -40,7 +40,7 @@ public class UniFiConnectionCheckTests
         // Assert
         Assert.False(result.IsSuccess);
         Assert.Equal("API key rejected. Check the key and that its admin still exists.", result.ErrorMessage);
-        Assert.Empty(result.SiteNames);
+        Assert.Empty(result.Sites);
     }
 
     [Fact]

@@ -89,8 +89,9 @@ public partial class UniFiConsole : BackgroundService,
     public partial string? ApiKey { get; set; }
 
     /// <summary>
-    /// The name or internal reference (such as <c>default</c>) of the site to read, ignoring case. Empty reads the only
-    /// site; a console with several sites needs it.
+    /// The internal reference (such as <c>default</c>) or the name of the site to read, ignoring case; a site whose
+    /// internal reference matches is chosen before one whose name does. Empty reads the only site; a console with
+    /// several sites needs it.
     /// </summary>
     [Configuration]
     public partial string? Site { get; set; }

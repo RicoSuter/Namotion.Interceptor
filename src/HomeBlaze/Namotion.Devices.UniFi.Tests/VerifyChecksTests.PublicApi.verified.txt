@@ -99,14 +99,14 @@ namespace Namotion.Devices.UniFi
     }
     public sealed class UniFiConnectionCheckResult : System.IEquatable<Namotion.Devices.UniFi.UniFiConnectionCheckResult>
     {
-        public UniFiConnectionCheckResult(bool IsSuccess, string? HostAddress, string? ErrorMessage, string? ApplicationVersion, System.Collections.Generic.IReadOnlyList<string> SiteNames, string? PublicKeyPin, string? CertificateFingerprint) { }
+        public UniFiConnectionCheckResult(bool IsSuccess, string? HostAddress, string? ErrorMessage, string? ApplicationVersion, System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.UniFiSiteOption> Sites, string? PublicKeyPin, string? CertificateFingerprint) { }
         public string? ApplicationVersion { get; init; }
         public string? CertificateFingerprint { get; init; }
         public string? ErrorMessage { get; init; }
         public string? HostAddress { get; init; }
         public bool IsSuccess { get; init; }
         public string? PublicKeyPin { get; init; }
-        public System.Collections.Generic.IReadOnlyList<string> SiteNames { get; init; }
+        public System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.UniFiSiteOption> Sites { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Router")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
@@ -425,6 +425,12 @@ namespace Namotion.Devices.UniFi
     public static class UniFiServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
+    }
+    public sealed class UniFiSiteOption : System.IEquatable<Namotion.Devices.UniFi.UniFiSiteOption>
+    {
+        public UniFiSiteOption(string Name, string Value) { }
+        public string Name { get; init; }
+        public string Value { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged

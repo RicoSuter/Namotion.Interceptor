@@ -75,7 +75,7 @@ The broadcast reaches only the network the HomeBlaze host is in. A console in an
 | `Name` | string | `UniFi` | Title |
 | `HostAddress` | string | | IP address or host name of the console, with a port when it is not 443. Empty stops the subject. An IPv6 zone id is not supported. |
 | `ApiKey` | string | | The read-only API key, stored as a secret |
-| `Site` | string | | Name or internal reference (such as `default`) of the site to read, ignoring case. Empty reads the only site; a console with several sites needs it. |
+| `Site` | string | | Internal reference (such as `default`) or name of the site to read, ignoring case; a site whose internal reference matches is chosen before one whose name does. Empty reads the only site; a console with several sites needs it. The setup dialog stores the internal reference, so renaming the site does not break it. |
 | `PublicKeyPin` | string | | Base64 SHA-256 of the trusted certificate's public key. Empty trusts the key the console presents next and stores it. |
 | `PollingInterval` | TimeSpan | 15 seconds | How often the console is polled |
 | `RetryInterval` | TimeSpan | 30 seconds | Wait after a failed connection |

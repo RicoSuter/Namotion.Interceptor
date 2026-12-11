@@ -5,6 +5,16 @@ using Namotion.Devices.UniFi.Client;
 namespace Namotion.Devices.UniFi;
 
 /// <summary>
+/// A site a setup dialog offers.
+/// </summary>
+/// <param name="Name">The name to show: the site's name, else its internal reference.</param>
+/// <param name="Value">
+/// The value to store in <see cref="UniFiConsole.Site"/>: the site's internal reference, which a rename does not change,
+/// else its name.
+/// </param>
+public sealed record UniFiSiteOption(string Name, string Value);
+
+/// <summary>
 /// The result of a connection check.
 /// </summary>
 /// <param name="IsSuccess">Whether the console accepted the API key and listed its sites.</param>
@@ -14,7 +24,7 @@ namespace Namotion.Devices.UniFi;
 /// </param>
 /// <param name="ErrorMessage">Why the check failed, or null on success.</param>
 /// <param name="ApplicationVersion">The version of the Network application, or null on failure.</param>
-/// <param name="SiteNames">The names of the console's sites, empty on failure.</param>
+/// <param name="Sites">The sites of the console that can be configured, empty on failure.</param>
 /// <param name="PublicKeyPin">The key the console presented, to store in <see cref="UniFiConsole.PublicKeyPin"/>.</param>
 /// <param name="CertificateFingerprint">The SHA-256 fingerprint of the console's certificate, the form browsers show, for the user to compare.</param>
 public sealed record UniFiConnectionCheckResult(
@@ -22,7 +32,7 @@ public sealed record UniFiConnectionCheckResult(
     string? HostAddress,
     string? ErrorMessage,
     string? ApplicationVersion,
-    IReadOnlyList<string> SiteNames,
+    IReadOnlyList<UniFiSiteOption> Sites,
     string? PublicKeyPin,
     string? CertificateFingerprint);
 
@@ -79,14 +89,17 @@ public static class UniFiConnectionCheck
         {
             var version = await connection.GetApplicationVersionAsync(cancellationToken);
             var sites = await connection.GetSitesAsync(cancellationToken);
-            var siteNames = new List<string>(sites.Count);
+            var siteOptions = new List<UniFiSiteOption>(sites.Count);
             foreach (var site in sites)
             {
-                siteNames.Add(UniFiSiteResolver.GetName(site));
+                if (UniFiSiteResolver.CreateOption(site) is { } option)
+                {
+                    siteOptions.Add(option);
+                }
             }
 
             return new UniFiConnectionCheckResult(
-                true, host, null, version, siteNames, connection.TrustedPublicKeyPin, connection.PresentedCertificate?.Fingerprint);
+                true, host, null, version, siteOptions, connection.TrustedPublicKeyPin, connection.PresentedCertificate?.Fingerprint);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && IsHandledFailure(exception))
         {

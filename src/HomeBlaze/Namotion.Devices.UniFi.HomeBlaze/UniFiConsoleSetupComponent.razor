@@ -50,16 +50,16 @@
     else if (_result is { IsSuccess: true })
     {
         <MudAlert Severity="Severity.Success">Connected to the UniFi Network application @_result.ApplicationVersion.</MudAlert>
-        @if (_result.SiteNames.Count > 1)
+        @if (_result.Sites.Count > 1)
         {
             <MudSelect T="string"
                        Value="_site"
                        ValueChanged="OnSiteChanged"
                        Label="Site"
                        HelperText="The console has several sites. Choose the one to read.">
-                @foreach (var siteName in _result.SiteNames)
+                @foreach (var site in _result.Sites)
                 {
-                    <MudSelectItem T="string" Value="siteName">@siteName</MudSelectItem>
+                    <MudSelectItem T="string" Value="site.Value">@site.Name</MudSelectItem>
                 }
             </MudSelect>
         }
@@ -164,7 +164,7 @@
             }
 
             _result = result;
-            _site = result.SiteNames.Count > 1 ? result.SiteNames[0] : null;
+            _site = result.Sites.Count > 1 ? result.Sites[0].Value : null;
         }
         catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested)
         {
