@@ -67,4 +67,44 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
         // Assert
         Assert.Equal(SunSpecBlockDefinitions.GetBuiltIn().Keys.Order(), definitions.Keys.Order());
     }
+
+    [Fact]
+    public void WhenFileIsUnchangedOnReload_ThenTheSameInstanceIsReturned()
+    {
+        // Arrange
+        File.WriteAllText(Path.Combine(_directory, "custom.json"), """
+            { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
+            """);
+        var directory = new SunSpecBlockDefinitionDirectory();
+        var first = directory.Load(_directory, NullLogger.Instance);
+
+        // Act
+        var second = directory.Load(_directory, NullLogger.Instance);
+
+        // Assert
+        Assert.Same(first["custom"], second["custom"]);
+        Assert.Same(first["solaredge_battery"], second["solaredge_battery"]);
+    }
+
+    [Fact]
+    public void WhenFileChangesBeforeReload_ThenANewInstanceIsReturned()
+    {
+        // Arrange
+        var file = Path.Combine(_directory, "custom.json");
+        File.WriteAllText(file, """
+            { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
+            """);
+        var directory = new SunSpecBlockDefinitionDirectory();
+        var first = directory.Load(_directory, NullLogger.Instance);
+        File.WriteAllText(file, """
+            { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 }, { "name": "B", "type": "uint16", "size": 1 } ] } }
+            """);
+
+        // Act
+        var second = directory.Load(_directory, NullLogger.Instance);
+
+        // Assert
+        Assert.NotSame(first["custom"], second["custom"]);
+        Assert.Equal(2, second["custom"].Length);
+    }
 }

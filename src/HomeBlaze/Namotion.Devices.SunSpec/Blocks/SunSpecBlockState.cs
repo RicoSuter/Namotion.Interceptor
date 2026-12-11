@@ -11,10 +11,10 @@ public enum SunSpecBlockState
     /// <summary>Answered at discovery and polled.</summary>
     Active,
 
-    /// <summary>Rejected by the device with a Modbus exception; not read until the configuration changes.</summary>
+    /// <summary>Rejected by the device with a Modbus exception; not read until its configuration or definition changes.</summary>
     Rejected,
 
-    /// <summary>The device did not answer while reading it; not read until the configuration changes.</summary>
+    /// <summary>The device did not answer while reading it; not read until its configuration or definition changes.</summary>
     NotAnswered,
 
     /// <summary>Overlaps the SunSpec model chain or is too close to it to be polled separately; not read.</summary>

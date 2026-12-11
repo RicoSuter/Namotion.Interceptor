@@ -137,16 +137,17 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
-    public async Task WhenConfigurationChangesAfterARejection_ThenTheBlockIsProbedAgain()
+    public async Task WhenBlockConfigurationChangesAfterARejection_ThenTheBlockIsProbedAgain()
     {
         // Arrange
         using var server = new SunSpecTestServer();
         server.Start((1, CreateChain()));
-        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1 with { Address = BlockAddress + 0x100 }]);
         await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.Rejected, WaitTimeout, message: "The block should be rejected.");
         ServeBattery(server, stateOfEnergy: 40f, power: 900f);
 
         // Act
+        host.Device.Blocks = [Battery1];
         await host.Device.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
@@ -155,6 +156,38 @@ public class SunSpecBlockIntegrationTests
             WaitTimeout,
             message: "The block should be probed again and read.");
         await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage is null, WaitTimeout, message: "The status should clear.");
+    }
+
+    [Theory]
+    [InlineData(SunSpecBlockState.Rejected)]
+    [InlineData(SunSpecBlockState.NotAnswered)]
+    public async Task WhenOnlyOtherSettingsChangeAfterTheBlockIsSwitchedOff_ThenItIsNotProbedAgain(SunSpecBlockState state)
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        if (state == SunSpecBlockState.NotAnswered)
+        {
+            server.SetDroppedRange(BlockAddress, BlockAddress + BlockLength);
+        }
+
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == state, WaitTimeout, message: "The block should be switched off.");
+        var discoveryCount = host.Device.DiscoveryCount;
+
+        // Act
+        host.Device.PollingInterval = HostedSunSpecDevice.TestPollingInterval * 2;
+        host.Device.Blocks = [Battery1 with { }];
+        await host.Device.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.DiscoveryCount > discoveryCount && host.Device.IsConnected,
+            WaitTimeout,
+            message: "The device should connect again.");
+        Assert.Single(GetBlockRequests(server));
+        Assert.Equal(state, GetBlock(host.Device)!.State);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
     }
 
     [Fact]
