@@ -73,6 +73,10 @@ public partial class UniFiDevice : IDeviceInfo, ISoftwareState, INetworkAdapter,
     /// The firmware version an update installs, from the internal API; null when no update is available or the
     /// internal API does not tell it.
     /// </summary>
+    /// <remarks>
+    /// Null also while the internal request fails, so null does not mean up to date then; <see cref="IsFirmwareUpdatable"/>
+    /// comes from the official API.
+    /// </remarks>
     public partial string? AvailableSoftwareUpdate { get; internal set; }
 
     [State(Position = 403)]
