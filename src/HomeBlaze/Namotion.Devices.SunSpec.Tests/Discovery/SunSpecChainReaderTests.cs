@@ -88,6 +88,68 @@ public class SunSpecChainReaderTests
     }
 
     [Fact]
+    public async Task WhenAMarkerAddressAnswersOtherData_ThenTheChainIsFoundAtTheNextOne()
+    {
+        // Arrange: 40000 holds another register map, as on a device whose SunSpec chain starts at 50000.
+        var reads = new List<(int Address, int Count)>();
+        var inner = InMemoryRegisters.CreateReader(new SunSpecTestChain(50000).AddModel(1), reads);
+        SunSpecRegisterReader reader = (address, count, cancellationToken)
+            => address == 40000 ? Task.FromResult<ushort[]?>([0x1234, 0]) : inner(address, count, cancellationToken);
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(50000, result.Chain?.MarkerAddress);
+        Assert.Equal(new[] { 1 }, result.Chain!.Models.Select(model => model.ModelId));
+        Assert.Equal((50000, 2), reads[0]);
+    }
+
+    [Theory]
+    [InlineData(new[] { 40000, 50000, 0 })]
+    [InlineData(new[] { 50000 })]
+    public async Task WhenNoMarkerAddressHoldsTheMarkerOrZeros_ThenTheCauseNamesAllAddressesWithoutRejection(int[] addressesWithData)
+    {
+        // Arrange: the other addresses are rejected.
+        var reads = new List<(int Address, int Count)>();
+        SunSpecRegisterReader reader = (address, count, _) =>
+        {
+            reads.Add((address, count));
+            return Task.FromResult<ushort[]?>(addressesWithData.Contains(address) ? [0x4142, 0x4344] : null);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Null(result.Chain);
+        Assert.Null(result.AddressWithoutMarker);
+        Assert.Equal("no \"SunS\" marker at 40000, 50000 or 0", result.MissingCause);
+        Assert.Equal([(40000, 2), (50000, 2), (0, 2)], reads);
+    }
+
+    [Fact]
+    public async Task WhenOtherDataPrecedesZeros_ThenTheCauseNamesTheAddressWithZeros()
+    {
+        // Arrange
+        var reads = new List<(int Address, int Count)>();
+        SunSpecRegisterReader reader = (address, count, _) =>
+        {
+            reads.Add((address, count));
+            return Task.FromResult<ushort[]?>(address == 40000 ? [0x4142, 0x4344] : [0, 0]);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Null(result.Chain);
+        Assert.Equal(50000, result.AddressWithoutMarker);
+        Assert.Equal("no \"SunS\" marker at 50000", result.MissingCause);
+        Assert.Equal([(40000, 2), (50000, 2)], reads);
+    }
+
+    [Fact]
     public async Task WhenAMarkerReadFails_ThenTheErrorIsThrownAndNoOtherAddressIsRead()
     {
         // Arrange: a timeout, a busy device or a lost connection throws from the reader.

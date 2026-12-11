@@ -44,7 +44,8 @@ internal static class SunSpecChainReader
 
     /// <summary>
     /// The addresses the SunSpec specification allows for the marker, in the order they are read. The next one is read
-    /// only when the device rejects the current one (Modbus exception codes 1 to 3).
+    /// only when the device rejects the current one (Modbus exception codes 1 to 3) or answers it with registers that
+    /// are neither the marker nor all zero.
     /// </summary>
     internal static readonly ImmutableArray<int> MarkerAddresses = [40000, 50000, 0];
 
@@ -56,9 +57,10 @@ internal static class SunSpecChainReader
 
     /// <summary>
     /// Reads the marker at each of <see cref="MarkerAddresses"/> until one holds it, and reads the chain behind it. The
-    /// search moves on only when the device rejects a marker read: an address that answers without the marker ends it,
-    /// because a device that is restarting may answer zeros at its real address, and a device that does not support a
-    /// read may stop answering for a long time.
+    /// search moves on when the device rejects a marker read or answers it with other data, such as another register
+    /// map at 40000. It ends without a chain at an address that answers all-zero registers, because a device that is
+    /// restarting may answer zeros at its real address, or the wrong number of registers. A read that throws ends it
+    /// too, because a device that does not support a read may stop answering for a long time.
     /// </summary>
     /// <exception cref="InvalidDataException">
     /// The chain is malformed: a model ends so far past the marker that the header read after it would end more than
@@ -69,6 +71,7 @@ internal static class SunSpecChainReader
     /// </exception>
     public static async Task<SunSpecMarkerSearchResult> ReadAsync(SunSpecRegisterReader read, CancellationToken cancellationToken)
     {
+        var isEveryReadRejected = true;
         foreach (var markerAddress in MarkerAddresses)
         {
             var marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
@@ -77,16 +80,21 @@ internal static class SunSpecChainReader
                 continue;
             }
 
-            if (marker is not [0x5375, 0x6E53])
+            if (marker is [0x5375, 0x6E53])
             {
-                return new SunSpecMarkerSearchResult(null, markerAddress);
+                var models = await ReadModelsAsync(read, markerAddress, cancellationToken).ConfigureAwait(false);
+                return new SunSpecMarkerSearchResult(new SunSpecChain(markerAddress, models), null, false);
             }
 
-            var models = await ReadModelsAsync(read, markerAddress, cancellationToken).ConfigureAwait(false);
-            return new SunSpecMarkerSearchResult(new SunSpecChain(markerAddress, models), null);
+            if (marker.Length != 2 || marker is [0, 0])
+            {
+                return new SunSpecMarkerSearchResult(null, markerAddress, false);
+            }
+
+            isEveryReadRejected = false;
         }
 
-        return new SunSpecMarkerSearchResult(null, null);
+        return new SunSpecMarkerSearchResult(null, null, isEveryReadRejected);
     }
 
     // Every model advances the address by at least its two header registers and the next header read must end within

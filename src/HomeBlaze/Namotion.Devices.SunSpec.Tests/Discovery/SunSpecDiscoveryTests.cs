@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using FluentModbus;
 using HomeBlaze.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Devices.SunSpec.Tests.Models;
 using Namotion.Devices.SunSpec.Tests.Testing;
@@ -22,6 +23,9 @@ public class SunSpecDiscoveryTests
     private static SunSpecTestChain CreateChain() => new SunSpecTestChain()
         .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
         .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 });
+
+    private static int CountMarkerReads(SunSpecTestServer server, byte unitId)
+        => server.Requests.Count(request => request.UnitId == unitId && request.Address == 40000 && request.Quantity == 2);
 
     [Fact]
     public async Task WhenAConfiguredUnitHasNoMarker_ThenOnlyTheOtherUnitsAreDiscovered()
@@ -90,6 +94,65 @@ public class SunSpecDiscoveryTests
         Assert.Empty(device.Units);
         Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
         Assert.Contains(logger.Warnings, warning => warning.Contains("unit 1 has no \"SunS\" marker at 40000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersOtherData_ThenTheChainAtTheNextAddressIsRead()
+    {
+        // Arrange: 40000 holds another register map, and the SunSpec chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000)
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })));
+        server.AllowRange(40000, 40002);
+        server.WriteRegisters(40000, [0x1234, 0x5678]);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.Units.GetValueOrDefault(1)?.Devices[0].Common?.Mn == "Vendor",
+            WaitTimeout,
+            message: "The chain should be found behind the address with other data.");
+        Assert.Equal(50000, device.Units[1].MarkerAddress);
+        Assert.Null(device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenAUnitIsMissingBecauseOfZeros_ThenItIsSearchedAgainOnlyAfterTheRediscoveryInterval()
+    {
+        // Arrange: unit 2 answers zeros at 40000, like a restarting device.
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start((1, CreateChain()));
+        server.AllowRange(40000, 40002, unitId: 2);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.UnitIds = [1, 2];
+            device.MinimumRediscoveryInterval = TimeSpan.FromSeconds(60);
+            device.RediscoveryReconnectDelay = TimeSpan.Zero;
+            device.Clock = clock;
+        });
+        var device = host.Device;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
+            message: "Unit 1 should be discovered without unit 2.");
+        var discoveryCount = device.DiscoveryCount;
+
+        // Act
+        clock.Advance(TimeSpan.FromSeconds(59));
+        var earlyRediscovery = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => device.DiscoveryCount > discoveryCount, TimeSpan.FromSeconds(3)));
+        var markerReadsBeforeInterval = CountMarkerReads(server, unitId: 2);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        // Assert
+        Assert.IsType<TimeoutException>(earlyRediscovery);
+        Assert.Equal(1, markerReadsBeforeInterval);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.DiscoveryCount > discoveryCount && CountMarkerReads(server, unitId: 2) == 2,
+            message: "Unit 2 should be searched again once the rediscovery interval passed.");
     }
 
     [Fact]
