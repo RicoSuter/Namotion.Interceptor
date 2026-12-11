@@ -63,6 +63,56 @@ public partial class ModbusPollerGuardTests
         public partial int? Value { get; set; }
     }
 
+    // The guard Rated is scaled by RatedFactor, which Rated guards like every other mapping of the subject and its child.
+    [InterceptorSubject]
+    public partial class ScaledGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.NotZero(nameof(Rated));
+
+        [ModbusRegister(0, ModbusDataType.U16, ScaleFactorProperty = nameof(RatedFactor))]
+        public partial decimal? Rated { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.S16)]
+        public partial short? RatedFactor { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+
+        public partial InheritingGuardChild? Child { get; set; }
+    }
+
+    // The guard Factor is also the scale factor of Scaled.
+    [InterceptorSubject]
+    public partial class ScaleFactorGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.NotZero(nameof(Factor));
+
+        [ModbusRegister(0, ModbusDataType.S16)]
+        public partial short? Factor { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16, ScaleFactorProperty = nameof(Factor))]
+        public partial decimal? Scaled { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+
+        public partial InheritingGuardChild? Child { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class InheritingGuardChild
+    {
+        [ModbusRegister(3, ModbusDataType.U16)]
+        public partial int? ChildValue { get; set; }
+    }
+
+    private static List<(string Name, object? Value)> ApplyEach(ModbusPoller poller)
+    {
+        var applied = new List<(string Name, object? Value)>();
+        poller.ApplyChanges(applied, static (state, property, value) => state.Add((property.Name, value)));
+        return applied;
+    }
+
     private static (ModbusPoller Poller, FakeRegisterReader Reader, ModbusPollingMetrics Metrics) CreateGuarded()
     {
         var subject = new GuardedSubject(ModbusPollerTests.CreateContext());
@@ -254,6 +304,76 @@ public partial class ModbusPollerGuardTests
         Assert.Empty(reader.Requests);
         Assert.Equal(1, requestCountBefore);
         Assert.Equal(0, poller.RequestCount);
+        Assert.Equal(4, metrics.UnavailablePropertyCount);
+    }
+
+    [Fact]
+    public async Task WhenTheScaleFactorOfAGuardIsRejected_ThenEveryTransitiveDependentIsUnavailableAndNullOnce()
+    {
+        // Arrange
+        var subject = new ScaledGuardSubject(ModbusPollerTests.CreateContext());
+        subject.Child = new InheritingGuardChild();
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var metrics = new ModbusPollingMetrics();
+        var poller = ModbusPollerTests.CreatePoller(bindings, 0, metrics, NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, 150);
+        reader.SetRegister(1, 2);
+        reader.SetRegister(2, 5);
+        reader.SetRegister(3, 7);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.Reject(1);
+
+        // Act
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var rejectedCycle = ApplyEach(poller);
+        reader.Requests.Clear();
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var nextCycle = ApplyEach(poller);
+
+        // Assert
+        Assert.Equal(
+            [nameof(InheritingGuardChild.ChildValue), nameof(ScaledGuardSubject.Rated), nameof(ScaledGuardSubject.RatedFactor), nameof(ScaledGuardSubject.Value)],
+            rejectedCycle.Select(pair => pair.Name).Order());
+        Assert.All(rejectedCycle, pair => Assert.Null(pair.Value));
+        Assert.All(bindings, binding => Assert.True(binding.IsUnavailable));
+        Assert.Empty(nextCycle);
+        Assert.Empty(reader.Requests);
+        Assert.Equal(4, metrics.UnavailablePropertyCount);
+    }
+
+    [Fact]
+    public async Task WhenAGuardThatIsAlsoAScaleFactorIsRejected_ThenEveryDependentIsUnavailableAndNullOnce()
+    {
+        // Arrange
+        var subject = new ScaleFactorGuardSubject(ModbusPollerTests.CreateContext());
+        subject.Child = new InheritingGuardChild();
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        var metrics = new ModbusPollingMetrics();
+        var poller = ModbusPollerTests.CreatePoller(bindings, 0, metrics, NullLogger.Instance);
+        var reader = new FakeRegisterReader();
+        reader.SetRegister(0, unchecked((ushort)-1));
+        reader.SetRegister(1, 123);
+        reader.SetRegister(2, 5);
+        reader.SetRegister(3, 7);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.Reject(0);
+
+        // Act
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var rejectedCycle = ApplyEach(poller);
+        reader.Requests.Clear();
+        await poller.ReadAsync(reader, CancellationToken.None);
+        var nextCycle = ApplyEach(poller);
+
+        // Assert
+        Assert.Equal(
+            [nameof(InheritingGuardChild.ChildValue), nameof(ScaleFactorGuardSubject.Factor), nameof(ScaleFactorGuardSubject.Scaled), nameof(ScaleFactorGuardSubject.Value)],
+            rejectedCycle.Select(pair => pair.Name).Order());
+        Assert.All(rejectedCycle, pair => Assert.Null(pair.Value));
+        Assert.All(bindings, binding => Assert.True(binding.IsUnavailable));
+        Assert.Empty(nextCycle);
+        Assert.Empty(reader.Requests);
         Assert.Equal(4, metrics.UnavailablePropertyCount);
     }
 }
