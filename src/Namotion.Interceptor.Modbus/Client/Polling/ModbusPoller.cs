@@ -132,7 +132,7 @@ internal sealed class ModbusPoller
 
         if (isReplanRequired)
         {
-            MarkDependentsUnavailable();
+            MarkDependentsOfUnavailableBindings();
             var availableBindings = _bindings.Where(binding => !binding.IsUnavailable).ToArray();
             _batches = ModbusReadPlanner.Plan(availableBindings, _maximumRegisterGap);
             RequestCount = CountRequests(_batches);
@@ -256,22 +256,14 @@ internal sealed class ModbusPoller
     /// </summary>
     private void HoldValuesWithoutCurrentScaleFactor()
     {
-        // Repeated until stable, so a scale factor that has a held scale factor of its own holds its dependents
-        // independent of the binding order.
-        bool isChanged;
-        do
+        // One pass suffices: the resolver rejects a scale factor that has a scale factor of its own.
+        foreach (var binding in _bindings)
         {
-            isChanged = false;
-            foreach (var binding in _bindings)
+            if (binding.ScaleFactor is { HasCurrent: false })
             {
-                if (binding.HasCurrent && binding.ScaleFactor is { HasCurrent: false })
-                {
-                    binding.HasCurrent = false;
-                    isChanged = true;
-                }
+                binding.HasCurrent = false;
             }
         }
-        while (isChanged);
     }
 
     // Call exactly once per binding per cycle: it consumes the reapply request and may clear HasLast.
@@ -488,38 +480,39 @@ internal sealed class ModbusPoller
         return hasReadData;
     }
 
-    /// <summary>
-    /// Marks every binding whose scale factor or guard is unavailable unavailable too, so none keeps a value that is
-    /// never updated again.
-    /// </summary>
-    private void MarkDependentsUnavailable()
+    private void MarkDependentsOfUnavailableBindings()
     {
-        bool isChanged;
-        do
+        foreach (var binding in _bindings)
         {
-            isChanged = false;
-            foreach (var binding in _bindings)
+            if (binding.IsUnavailable)
             {
-                if (!binding.IsUnavailable && (binding.ScaleFactor is { IsUnavailable: true } || binding.Guard is { IsUnavailable: true }))
-                {
-                    MarkDependentUnavailable(binding);
-                    isChanged = true;
-                }
+                MarkDependentsUnavailable(binding, binding);
             }
         }
-        while (isChanged);
     }
 
-    private void MarkDependentUnavailable(ModbusRegisterBinding binding)
+    /// <summary>
+    /// Marks every binding scaled or guarded by <paramref name="dependency"/>, directly or through another binding,
+    /// unavailable too, so none keeps a value that is never updated again.
+    /// </summary>
+    private void MarkDependentsUnavailable(ModbusRegisterBinding dependency, ModbusRegisterBinding rejected)
     {
-        binding.IsUnavailable = true;
-        binding.IsNullPending = true;
-        _hasPendingNulls = true;
-        if (_logger.IsEnabled(LogLevel.Debug))
+        foreach (var binding in _bindings)
         {
-            _logger.LogDebug(
-                "Modbus mapping {Path} is not read again until the next connect, because its scale factor or guard was rejected.",
-                binding.Path);
+            if (!binding.IsUnavailable && (ReferenceEquals(binding.ScaleFactor, dependency) || ReferenceEquals(binding.Guard, dependency)))
+            {
+                binding.IsUnavailable = true;
+                binding.IsNullPending = true;
+                _hasPendingNulls = true;
+                if (_logger.IsEnabled(LogLevel.Debug))
+                {
+                    _logger.LogDebug(
+                        "Modbus mapping {Path} is not read again until the next connect, because it depends on the rejected mapping {RejectedPath}.",
+                        binding.Path, rejected.Path);
+                }
+
+                MarkDependentsUnavailable(binding, rejected);
+            }
         }
     }
 

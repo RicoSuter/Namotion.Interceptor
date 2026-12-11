@@ -220,6 +220,11 @@ internal static class ModbusRegisterResolver
                 throw ModbusConfigurationException.ForMapping(scaleFactor.Path, "A scale factor property cannot have Minimum or Maximum.");
             }
 
+            if (scaleFactor.ScaleFactorReference is not null)
+            {
+                throw ModbusConfigurationException.ForMapping(scaleFactor.Path, "A scale factor property cannot have a scale factor of its own.");
+            }
+
             binding.ScaleFactor = scaleFactor;
         }
     }

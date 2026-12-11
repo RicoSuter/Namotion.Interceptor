@@ -220,6 +220,19 @@ public partial class ModbusRegisterResolverTests
     }
 
     [InterceptorSubject]
+    public partial class ChainedScaleFactorSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, ScaleFactorProperty = nameof(Factor))]
+        public partial decimal? Power { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.S16, ScaleFactorProperty = nameof(FactorOfFactor))]
+        public partial decimal? Factor { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.S16)]
+        public partial short? FactorOfFactor { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class FloatScaleFactorSubject
     {
         [ModbusRegister(0, ModbusDataType.S16, ScaleFactorProperty = nameof(Factor))]
@@ -831,6 +844,18 @@ public partial class ModbusRegisterResolverTests
 
         // Assert
         Assert.Empty(bindings);
+    }
+
+    [Fact]
+    public void WhenScaleFactorHasAScaleFactor_ThenResolveThrows()
+    {
+        // Arrange
+        var subject = new ChainedScaleFactorSubject(CreateContext());
+
+        // Act & Assert
+        var exception = Assert.Throws<ModbusConfigurationException>(
+            () => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+        Assert.Equal("Invalid Modbus mapping on Factor: A scale factor property cannot have a scale factor of its own.", exception.Message);
     }
 
     public static TheoryData<Func<IInterceptorSubjectContext, IInterceptorSubject>> InvalidSubjects => new()
