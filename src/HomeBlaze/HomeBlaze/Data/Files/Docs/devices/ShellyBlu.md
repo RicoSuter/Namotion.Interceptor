@@ -43,7 +43,7 @@ When the button encrypts its broadcasts, also enter the encryption key from the 
 
 ## Encryption
 
-A BLU button can encrypt its broadcasts (AES-CCM). Encryption is turned on in the Shelly app, which shows the key. Enter the key in HomeBlaze; the edit dialog never shows a stored key, and an empty field keeps it. With a key set, an unencrypted broadcast is dropped, so remove the key when you turn encryption off.
+A BLU button can encrypt its broadcasts (AES-CCM). Encryption is turned on in the Shelly app, which shows the key. Enter the key in HomeBlaze; the edit dialog never shows a stored key, and an empty field keeps it while the MAC address is unchanged. Saving another MAC address removes the stored key unless a new one is entered, so that the key of one button is never used for another. With a key set, an unencrypted broadcast is dropped, so remove the key when you turn encryption off.
 
 HomeBlaze keeps a window over the last 33 counters, like IPsec. A counter above the last accepted one is accepted, and so is a counter up to 32 below it that was not accepted before, which covers the copies a slower gateway delivers late. A counter that was accepted before is dropped however long ago, so a recorded broadcast cannot be replayed. The counters are not stored: after a HomeBlaze restart or a configuration change the first broadcast is accepted, so one recorded broadcast can be replayed once after each restart.
 
