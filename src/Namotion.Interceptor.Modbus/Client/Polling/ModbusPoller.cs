@@ -20,6 +20,7 @@ internal sealed class ModbusPoller
     private readonly ISubjectSource _source;
     private readonly ModbusPollingMetrics _metrics;
     private readonly ILogger _logger;
+    private bool _hasPendingNulls;
 
     // Keyed by the registers a batch spans rather than by batch instance, so a replan does not log a still failing
     // batch again. The value is the request that failed, which for a batch of several requests is one of them; the
@@ -204,6 +205,12 @@ internal sealed class ModbusPoller
 
     private void ApplyPendingNulls<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
+        if (!_hasPendingNulls)
+        {
+            return;
+        }
+
+        _hasPendingNulls = false;
         foreach (var binding in _bindings)
         {
             if (!binding.IsNullPending)
@@ -212,18 +219,12 @@ internal sealed class ModbusPoller
             }
 
             binding.IsNullPending = false;
-            if (IsOwned(binding) && IsNullable(binding.Property))
+            // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
+            if (IsOwned(binding) && ModbusValueConverters.IsNullable(binding.Property.Metadata.Type))
             {
                 apply(state, binding.Property, null);
             }
         }
-    }
-
-    // A non-nullable property keeps its last value; the mapping documentation asks for nullable properties.
-    private static bool IsNullable(PropertyReference property)
-    {
-        var type = property.Metadata.Type;
-        return !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
     }
 
     private static bool TryGetScaleFactorExponent(ModbusRegisterBinding? scaleFactor, out int exponent)
@@ -399,6 +400,7 @@ internal sealed class ModbusPoller
     {
         binding.IsUnavailable = true;
         binding.IsNullPending = true;
+        _hasPendingNulls = true;
         _logger.LogWarning(exception,
             "Modbus mapping {Path} ({AddressSpace} {Address}, unit {UnitId}) was rejected with exception code {ExceptionCode} and is not read again until the next connect.",
             binding.Path, binding.AddressSpace, binding.Address, binding.UnitId, exception.ExceptionCode);

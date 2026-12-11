@@ -1,16 +1,23 @@
 using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Definitions;
+using Namotion.Devices.SunSpec.Discovery;
 
 namespace Namotion.Devices.SunSpec.Blocks;
 
 /// <summary>
 /// Computes the registers a block is read in: the registers of its points, gaps of at most a few registers bridged,
-/// at most <see cref="MaximumRegistersPerRead"/> per request. Pads larger than the gap are never read.
+/// at most <see cref="SunSpecChainReader.MaximumRegistersPerRead"/> per request. Pads larger than the gap are never read.
 /// </summary>
 internal static class SunSpecBlockRanges
 {
-    /// <summary>The Modbus limit of registers per read request.</summary>
-    public const int MaximumRegistersPerRead = 125;
+    private const int MaximumRegistersPerRead = SunSpecChainReader.MaximumRegistersPerRead;
+
+    /// <summary>
+    /// Gets whether the registers [start, end) and [otherStart, otherEnd) overlap or are at most <paramref name="gap"/>
+    /// registers apart, so the poller would read them in one request.
+    /// </summary>
+    public static bool IsWithinGap(int start, int end, int otherStart, int otherEnd, int gap)
+        => start <= otherEnd + gap && otherStart <= end + gap;
 
     public static IReadOnlyList<(int Offset, int Count)> GetReadRanges(SunSpecBlockDefinition definition, int maximumGap)
     {

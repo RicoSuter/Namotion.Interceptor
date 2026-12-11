@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Namotion.Devices.SunSpec.Definitions;
+using Namotion.Devices.SunSpec.Discovery;
 
 namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 
@@ -9,13 +10,16 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 /// </summary>
 internal static partial class SunSpecBlockDefinitions
 {
-    /// <summary>
-    /// Gets the member names of <see cref="SunSpecBlock"/>, which a point must not use.
-    /// </summary>
-    public static IReadOnlySet<string> ReservedPropertyNames { get; } = new HashSet<string>(StringComparer.Ordinal)
+    private const string ResourcePrefix = "SunSpecBlocks/";
+    private const int MaximumLength = 0xFFFF;
+
+    // The member names of SunSpecBlock, which a point must not use.
+    private static readonly HashSet<string> ReservedPropertyNames = new(StringComparer.Ordinal)
     {
         "Name", "DefinitionName", "BaseAddress", "UnitId", "Title", "State", "StateMessage"
     };
+
+    private static readonly Lazy<IReadOnlyDictionary<string, SunSpecBlockDefinition>> BuiltIn = new(LoadBuiltIn);
 
     /// <summary>
     /// Parses and validates a block definition.
@@ -30,10 +34,6 @@ internal static partial class SunSpecBlockDefinitions
         Validate(definition);
         return definition;
     }
-
-    private const string ResourcePrefix = "SunSpecBlocks/";
-
-    private static readonly Lazy<IReadOnlyDictionary<string, SunSpecBlockDefinition>> BuiltIn = new(LoadBuiltIn);
 
     /// <summary>
     /// Gets the embedded block definitions by name, parsed once.
@@ -53,8 +53,6 @@ internal static partial class SunSpecBlockDefinitions
 
         return definitions;
     }
-
-    private const int MaximumLength = 0xFFFF;
 
     [GeneratedRegex(@"^[a-z0-9_]+\z")]
     private static partial Regex NamePattern();
@@ -149,7 +147,7 @@ internal static partial class SunSpecBlockDefinitions
         var seen = new HashSet<int>();
         foreach (var address in definition.Addresses)
         {
-            if (address < 0 || (long)address + length > 65536)
+            if (address < 0 || (long)address + length > SunSpecChainReader.AddressCount)
             {
                 throw new JsonException($"The address {address} of block {definition.Name} is outside the register range 0 to 65535 for a block of {length} registers.");
             }

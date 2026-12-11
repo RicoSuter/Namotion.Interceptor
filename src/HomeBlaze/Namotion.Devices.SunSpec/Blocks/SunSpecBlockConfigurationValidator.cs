@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Namotion.Devices.SunSpec.Blocks.Definitions;
+using Namotion.Devices.SunSpec.Discovery;
 
 namespace Namotion.Devices.SunSpec.Blocks;
 
@@ -24,7 +25,7 @@ internal static partial class SunSpecBlockConfigurationValidator
 
         var result = new List<SunSpecBlockConfiguration>(configured.Length);
         var names = new HashSet<string>(StringComparer.Ordinal);
-        var ranges = new List<(byte UnitId, int Start, int End, string Name)>();
+        var ranges = new List<ConfiguredRange>();
         for (var index = 0; index < configured.Length; index++)
         {
             if (configured[index] is not { } block)
@@ -47,7 +48,7 @@ internal static partial class SunSpecBlockConfigurationValidator
 
     private static bool TryValidateBlock(
         SunSpecBlockConfiguration block, byte[] unitIds, IReadOnlyDictionary<string, SunSpecBlockDefinition> definitions,
-        HashSet<string> names, List<(byte UnitId, int Start, int End, string Name)> ranges,
+        HashSet<string> names, List<ConfiguredRange> ranges,
         out SunSpecBlockConfiguration effective, out string? error)
     {
         effective = block;
@@ -65,7 +66,7 @@ internal static partial class SunSpecBlockConfigurationValidator
             return false;
         }
 
-        ranges.Add(((byte)unitId, block.Address, end, block.Name));
+        ranges.Add(new ConfiguredRange(unitId, block.Address, end, block.Name));
         effective = block with { UnitId = unitId };
         return true;
     }
@@ -90,7 +91,7 @@ internal static partial class SunSpecBlockConfigurationValidator
         }
 
         end = block.Address + definition.Length;
-        return block.Address is < 0 or > 0xFFFF || end > 0x10000
+        return block.Address is < 0 or > 0xFFFF || end > SunSpecChainReader.AddressCount
             ? $"Block {block.Name} does not fit into the addresses 0 to 65535"
             : null;
     }
@@ -103,16 +104,21 @@ internal static partial class SunSpecBlockConfigurationValidator
     // The poller merges reads of one unit across gaps of up to MaximumRegisterGap registers, so blocks closer than
     // that would be polled with registers that neither probe read.
     private static string? GetOverlapError(
-        SunSpecBlockConfiguration block, int unitId, int end, List<(byte UnitId, int Start, int End, string Name)> ranges)
+        SunSpecBlockConfiguration block, int unitId, int end, List<ConfiguredRange> ranges)
     {
         const int gap = SunSpecDevice.MaximumRegisterGap;
-        if (ranges.Find(range => range.UnitId == unitId && block.Address <= range.End + gap && range.Start <= end + gap) is not { Name: not null } other)
+        foreach (var other in ranges)
         {
-            return null;
+            if (other.UnitId == unitId && SunSpecBlockRanges.IsWithinGap(block.Address, end, other.Start, other.End, gap))
+            {
+                return block.Address < other.End && other.Start < end
+                    ? $"Blocks {other.Name} and {block.Name} overlap"
+                    : $"Blocks {other.Name} and {block.Name} must be more than {gap} registers apart";
+            }
         }
 
-        return block.Address < other.End && other.Start < end
-            ? $"Blocks {other.Name} and {block.Name} overlap"
-            : $"Blocks {other.Name} and {block.Name} must be more than {gap} registers apart";
+        return null;
     }
+
+    private readonly record struct ConfiguredRange(int UnitId, int Start, int End, string Name);
 }

@@ -602,14 +602,9 @@ public partial class SunSpecDevice :
     /// </summary>
     internal static TimeSpan GetNextTimeoutRetryDelay(TimeSpan previous, TimeSpan pollingInterval, TimeSpan minimumDelay)
     {
-        if (previous <= TimeSpan.Zero)
-        {
-            var first = pollingInterval > minimumDelay ? pollingInterval : minimumDelay;
-            return first < MaximumTimeoutRetryDelay ? first : MaximumTimeoutRetryDelay;
-        }
-
-        var doubled = previous * 2;
-        return doubled < MaximumTimeoutRetryDelay ? doubled : MaximumTimeoutRetryDelay;
+        var first = pollingInterval > minimumDelay ? pollingInterval : minimumDelay;
+        var next = previous > TimeSpan.Zero ? previous * 2 : first;
+        return next < MaximumTimeoutRetryDelay ? next : MaximumTimeoutRetryDelay;
     }
 
     // A configuration change starts the rediscovery back-off over and reports missing units and chains again.
@@ -736,10 +731,13 @@ public partial class SunSpecDevice :
     }
 
     private static bool IsConnectionRefused(Exception exception)
+        => HasInChain(exception, static current => current is SocketException { SocketErrorCode: SocketError.ConnectionRefused });
+
+    private static bool HasInChain(Exception exception, Func<Exception, bool> predicate)
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
+            if (predicate(current))
             {
                 return true;
             }
@@ -774,20 +772,7 @@ public partial class SunSpecDevice :
         => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
            diagnostics.LastError is { } lastError &&
            !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
-           IsRequestTimeout(lastError);
-
-    private static bool IsRequestTimeout(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (current is TimeoutException)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+           HasInChain(lastError, static current => current is TimeoutException);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {

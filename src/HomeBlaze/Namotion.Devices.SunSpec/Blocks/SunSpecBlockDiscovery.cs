@@ -205,8 +205,7 @@ internal static class SunSpecBlockDiscovery
     // would be polled together with registers its probe did not read.
     private static bool IsNearChain(SunSpecBlock block, int chainStart, int chainEnd, int maximumGap)
         => chainEnd > chainStart &&
-           block.BaseAddress <= chainEnd + maximumGap &&
-           chainStart <= block.BaseAddress + block.GetDefinition().Length + maximumGap;
+           SunSpecBlockRanges.IsWithinGap(block.BaseAddress, block.BaseAddress + block.GetDefinition().Length, chainStart, chainEnd, maximumGap);
 
     private static (int Start, int End) GetChainRange(SunSpecUnit unit)
     {

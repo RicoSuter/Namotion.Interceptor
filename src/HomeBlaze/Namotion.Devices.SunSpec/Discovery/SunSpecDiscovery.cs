@@ -161,16 +161,15 @@ internal static class SunSpecDiscovery
 
     private static string ReadString(ushort[] registers, int offset, int count)
     {
-        var characters = new List<char>(count * 2);
-        for (var index = offset; index < offset + count; index++)
+        Span<char> characters = stackalloc char[count * 2];
+        for (var index = 0; index < count; index++)
         {
-            characters.Add((char)(registers[index] >> 8));
-            characters.Add((char)(registers[index] & 0xFF));
+            characters[index * 2] = (char)(registers[offset + index] >> 8);
+            characters[index * 2 + 1] = (char)(registers[offset + index] & 0xFF);
         }
 
-        var text = new string([.. characters]);
-        var end = text.IndexOf('\0');
-        return (end < 0 ? text : text[..end]).Trim();
+        var end = characters.IndexOf('\0');
+        return new string((end < 0 ? characters : characters[..end]).Trim());
     }
 
     // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error skips the

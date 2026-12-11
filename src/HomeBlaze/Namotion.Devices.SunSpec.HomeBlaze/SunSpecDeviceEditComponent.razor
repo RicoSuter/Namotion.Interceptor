@@ -163,9 +163,9 @@
     private string? NewBlockNameTrimmed => _newBlockName?.Trim();
 
     private bool IsNewBlockNameValid => string.IsNullOrEmpty(NewBlockNameTrimmed) ||
-                                        (NamePattern().IsMatch(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
+                                        (NamePattern.IsMatch(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
 
-    private string NewBlockNameError => NamePattern().IsMatch(NewBlockNameTrimmed ?? string.Empty)
+    private string NewBlockNameError => NamePattern.IsMatch(NewBlockNameTrimmed ?? string.Empty)
         ? "A block with this name exists"
         : "Start with a letter; use letters, digits or underscores";
 
@@ -175,9 +175,7 @@
                                 !string.IsNullOrWhiteSpace(_newBlockDefinition) &&
                                 TryParseAddress(_newBlockAddress, out _);
 
-    private static readonly Regex NamePatternRegex = new(@"^[A-Za-z][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant);
-
-    private static Regex NamePattern() => NamePatternRegex;
+    private static readonly Regex NamePattern = new(@"^[A-Za-z][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant);
 
     private static bool TryParseAddress(string? text, out int address)
     {

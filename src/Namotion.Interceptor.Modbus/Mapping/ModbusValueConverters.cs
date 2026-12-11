@@ -26,9 +26,8 @@ internal static class ModbusValueConverters
 
     public static ModbusValueReader Create(ModbusRegisterAttribute attribute, Type propertyType, string propertyPath, bool hasDynamicScale)
     {
-        var underlyingType = Nullable.GetUnderlyingType(propertyType);
-        var targetType = underlyingType ?? propertyType;
-        var isNullable = underlyingType is not null || !propertyType.IsValueType;
+        var targetType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        var isNullable = IsNullable(propertyType);
 
         var dataType = attribute.DataType;
         var isScaled = hasDynamicScale || attribute.Scale is not 1.0;
@@ -57,6 +56,10 @@ internal static class ModbusValueConverters
                     : CreateUnscaledIntegerReader(attribute, targetType, propertyPath, isScaled);
         }
     }
+
+    /// <summary>Gets whether a property of <paramref name="propertyType"/> can hold <c>null</c>.</summary>
+    public static bool IsNullable(Type propertyType)
+        => !propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) is not null;
 
     private static void ValidateNotAvailableValue(ModbusRegisterAttribute attribute, bool isNullable, string propertyPath)
     {

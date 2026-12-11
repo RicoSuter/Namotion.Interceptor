@@ -1,16 +1,17 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Definitions;
+using Namotion.Devices.SunSpec.Tests.Testing;
 
 namespace Namotion.Devices.SunSpec.Tests.Blocks;
 
 public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "sunspec-blocks-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDefinitionsFolder _folder = new();
 
-    public SunSpecBlockDefinitionDirectoryTests() => Directory.CreateDirectory(_directory);
+    private string BlocksDirectory => _folder.BlocksDirectory;
 
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
     [Fact]
     public void WhenBuiltInBatteryIsLoaded_ThenItsPointsSitAtTheDocumentedOffsets()
@@ -34,12 +35,12 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenUserFileHasTheSameName_ThenItReplacesTheBuiltInDefinition()
     {
         // Arrange
-        File.WriteAllText(Path.Combine(_directory, "override.json"), """
+        File.WriteAllText(Path.Combine(BlocksDirectory, "override.json"), """
             { "name": "solaredge_battery", "label": "Fixed", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(BlocksDirectory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.Equal("Fixed", definitions["solaredge_battery"].Label);
@@ -50,10 +51,10 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenUserFileIsInvalid_ThenItIsIgnoredAndNamedInTheError()
     {
         // Arrange
-        File.WriteAllText(Path.Combine(_directory, "broken.json"), "{ not json");
+        File.WriteAllText(Path.Combine(BlocksDirectory, "broken.json"), "{ not json");
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(BlocksDirectory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.True(definitions.ContainsKey("solaredge_battery"));
@@ -65,12 +66,12 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenUserFileHasAnUnknownMember_ThenItIsIgnoredAndTheMemberIsNamedInTheError()
     {
         // Arrange
-        File.WriteAllText(Path.Combine(_directory, "typo.json"), """
+        File.WriteAllText(Path.Combine(BlocksDirectory, "typo.json"), """
             { "name": "solaredge_battery", "adresses": [ 57600 ], "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(BlocksDirectory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.Same(SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"], definitions["solaredge_battery"]);
@@ -83,15 +84,15 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenTwoFilesDefineTheSameBlock_ThenTheSecondIsIgnoredAndNamedInTheError()
     {
         // Arrange
-        File.WriteAllText(Path.Combine(_directory, "a.json"), """
+        File.WriteAllText(Path.Combine(BlocksDirectory, "a.json"), """
             { "name": "custom", "label": "First", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
-        File.WriteAllText(Path.Combine(_directory, "b.json"), """
+        File.WriteAllText(Path.Combine(BlocksDirectory, "b.json"), """
             { "name": "custom", "label": "Second", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(BlocksDirectory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.Equal("First", definitions["custom"].Label);
@@ -102,7 +103,7 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenFolderIsMissing_ThenOnlyBuiltInsAreLoaded()
     {
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(Path.Combine(_directory, "missing"), NullLogger.Instance, out var error);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(Path.Combine(BlocksDirectory, "missing"), NullLogger.Instance, out var error);
 
         // Assert
         Assert.Equal(SunSpecBlockDefinitions.GetBuiltIn().Keys.Order(), definitions.Keys.Order());
@@ -113,14 +114,14 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenFileIsUnchangedOnReload_ThenTheSameInstanceIsReturned()
     {
         // Arrange
-        File.WriteAllText(Path.Combine(_directory, "custom.json"), """
+        File.WriteAllText(Path.Combine(BlocksDirectory, "custom.json"), """
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
         var directory = new SunSpecBlockDefinitionDirectory();
-        var first = directory.Load(_directory, NullLogger.Instance, out _);
+        var first = directory.Load(BlocksDirectory, NullLogger.Instance, out _);
 
         // Act
-        var second = directory.Load(_directory, NullLogger.Instance, out _);
+        var second = directory.Load(BlocksDirectory, NullLogger.Instance, out _);
 
         // Assert
         Assert.Same(first["custom"], second["custom"]);
@@ -131,18 +132,18 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     public void WhenFileChangesBeforeReload_ThenANewInstanceIsReturned()
     {
         // Arrange
-        var file = Path.Combine(_directory, "custom.json");
+        var file = Path.Combine(BlocksDirectory, "custom.json");
         File.WriteAllText(file, """
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
         var directory = new SunSpecBlockDefinitionDirectory();
-        var first = directory.Load(_directory, NullLogger.Instance, out _);
+        var first = directory.Load(BlocksDirectory, NullLogger.Instance, out _);
         File.WriteAllText(file, """
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 }, { "name": "B", "type": "uint16", "size": 1 } ] } }
             """);
 
         // Act
-        var second = directory.Load(_directory, NullLogger.Instance, out _);
+        var second = directory.Load(BlocksDirectory, NullLogger.Instance, out _);
 
         // Assert
         Assert.NotSame(first["custom"], second["custom"]);

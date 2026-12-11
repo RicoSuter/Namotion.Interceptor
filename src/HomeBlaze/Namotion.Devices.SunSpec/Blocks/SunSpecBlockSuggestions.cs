@@ -70,7 +70,6 @@ internal static class SunSpecBlockSuggestions
         return [.. suggestions];
     }
 
-    // The same rule as the configuration validator: blocks of one unit within the register gap would be polled together.
     private static bool IsInConflict(
         int address, int length, int unitId, IReadOnlyList<SunSpecBlockConfiguration> configured, IReadOnlyDictionary<string, SunSpecBlockDefinition> definitions)
     {
@@ -84,7 +83,7 @@ internal static class SunSpecBlockSuggestions
             }
 
             var otherEnd = block.Address + (definitions.TryGetValue(block.Definition, out var other) ? other.Length : 0);
-            if (address <= otherEnd + gap && block.Address <= end + gap)
+            if (SunSpecBlockRanges.IsWithinGap(address, end, block.Address, otherEnd, gap))
             {
                 return true;
             }

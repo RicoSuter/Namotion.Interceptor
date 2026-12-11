@@ -26,9 +26,13 @@ internal static class SunSpecChainReader
     /// </summary>
     public const int MaximumModelCount = 500;
 
-    private const int MaximumRegistersPerRead = 125;
+    /// <summary>The Modbus limit of registers per read request.</summary>
+    public const int MaximumRegistersPerRead = 125;
+
+    /// <summary>The number of addressable registers, 0 to 65535.</summary>
+    public const int AddressCount = 65536;
+
     private const ushort EndModelId = 0xFFFF;
-    private const int AddressCount = 65536;
 
     // The base addresses the SunSpec specification allows for the marker, in the order they are tried.
     private static readonly int[] MarkerAddresses = [40000, 50000, 0];
