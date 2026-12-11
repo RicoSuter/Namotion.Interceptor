@@ -47,7 +47,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         _subjectServices = subjectServices.BuildServiceProvider();
 
         _serializer = new ConfigurableSubjectSerializer(typeProvider, _subjectServices);
-        RootManager = rootManager = new RootManager(new SubjectTypeRegistry(typeProvider), _serializer, Context, PathResolver);
+        RootManager = rootManager = new RootManager(new SubjectTypeRegistry(typeProvider), _serializer, Context, PathResolver, new HomeBlaze.Services.Messaging.EventBus());
         Device = new AccessTestDevice(Context)
         {
             Text = text,

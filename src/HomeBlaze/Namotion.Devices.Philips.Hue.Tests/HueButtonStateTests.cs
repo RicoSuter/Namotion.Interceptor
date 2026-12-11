@@ -240,7 +240,7 @@ public class HueButtonStateTests
     {
         // Arrange
         var button = CreateButton();
-        var events = new List<HomeBlaze.Abstractions.Inputs.ButtonEvent>();
+        var events = new List<global::HomeBlaze.Abstractions.Inputs.ButtonEvent>();
         int? pressCountDuringLongRelease = null;
         using var subscription = button.Subscribe(buttonEvent =>
         {
