@@ -40,8 +40,8 @@ Tracks the implementation status of building blocks described in [Architecture O
 
 | Building Block | Status | Notes |
 |---|---|---|
-| Message bus (`IMessageBus`) | Planned | Abstractions defined, implementation and DI wiring not yet done |
-| Domain events (`IEvent`) | Planned | Abstractions defined (`DeviceEvent`, `SwitchEvent`), no subjects publishing yet |
+| Event bus (`IEventBus`) | Implemented | Relays the events of all subjects as `SubjectEvent`, see [Messages](design/messages.md) |
+| Domain events (`IEvent`) | Implemented | Subjects publish them by implementing `IObservable<T>`; the Host system keeps the recent ones, see [Monitoring](../administration/monitoring.md#recent-events) |
 | Commands (`ICommand`) | Planned | Abstraction defined |
 | Health check interface | Planned | Uniform health reporting for any subject — see [Observability](design/observability.md) |
 | Cross-instance event propagation | Planned | Events currently in-process only — see [Messages](design/messages.md) |

@@ -8,6 +8,7 @@ using HomeBlaze.History.Blazor;
 using HomeBlaze.Services;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -303,6 +304,37 @@ public class HistoryChartSeriesResolverTests
 
         // Assert
         Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenSeriesPropertyIsHistorizableObject_ThenItIsNotChartable()
+    {
+        // Arrange
+        var (resolver, root) = CreateGraph(new HistoryChartSeries { Path = "/Location" });
+
+        // Act
+        var series = Resolve(resolver, root.Chart!);
+
+        // Assert
+        var entry = Assert.Single(series);
+        Assert.Equal(HistoryChartSeriesKind.NotChartable, entry.Kind);
+        Assert.True(entry.HasHistory);
+        Assert.Equal("not chartable", entry.Note);
+    }
+
+    [Fact]
+    public void WhenHistorizableObjectIsNotHistorized_ThenNoHistoryRecorded()
+    {
+        // Arrange
+        var (resolver, root) = CreateGraph(new HistoryChartSeries { Path = "/ParkedLocation" });
+
+        // Act
+        var series = Resolve(resolver, root.Chart!);
+
+        // Assert
+        var entry = Assert.Single(series);
+        Assert.False(entry.HasHistory);
+        Assert.Equal("no history recorded", entry.Note);
     }
 
     [Fact]
@@ -715,7 +747,7 @@ public class HistoryChartSeriesResolverTests
             root.Child.TryGetRegisteredSubject()!.TryGetProperty(nameof(ChartTargetSubject.Temperature))!
         ];
         var engine = new PathRecordingEngine();
-        var recorder = new HistoryChangeRecorder(engine, resolver);
+        var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
         var changes = properties
             .Select(property => SubjectPropertyChange.Create(
                 property.Reference, ChangeOrigin.Local, DateTimeOffset.UnixEpoch, null, 0.0, 1.0))

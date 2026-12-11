@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Security;
+using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.FritzBox.Client;
 

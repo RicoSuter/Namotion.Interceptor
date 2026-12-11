@@ -138,6 +138,7 @@
     private HistoryChartData? _chartData;
     private List<(DateTimeOffset Time, string Value)>? _tableRows;
     private bool _truncated;
+    private bool _isJsonColumn;
 
     private string? _truncationHint;
 
@@ -153,11 +154,12 @@
     {
         TimeZone.Changed += OnTimeZoneChanged;
         var column = HistoryColumns.GetValueColumnFor(PropertyType);
+        _isJsonColumn = column == ValueColumn.Json;
         var supportedAggregations = HistoryChartQuery.GetSupportedAggregations(HistoryChartQuery.GetStores(Registry));
         var isDiscrete = PropertyHistoryChartModel.IsDiscrete(PropertyType, IsDiscreteState);
         _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, supportedAggregations, isDiscrete);
 
-        var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete);
+        var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete || _isJsonColumn);
         _rangeIndex = selection.RangeIndex;
         _periodIndex = selection.PeriodIndex;
         _aggregation = selection.Aggregation;
@@ -234,8 +236,13 @@
 
             var stores = HistoryChartQuery.GetStores(Registry);
             var period = PropertyHistoryChartModel.Periods[_periodIndex];
+            // A raw table shows only the samples inside the window, so a value that did not change in it needs the
+            // value held at its start.
             HistoryChartSeriesRequest[] requests =
-                [new(PropertyPath, DisplayName, PropertyType, UseStateTimeline, _aggregation, Unit: Unit)];
+            [
+                new(PropertyPath, DisplayName, PropertyType, UseStateTimeline, _aggregation, Unit: Unit,
+                    IncludeValueAtStart: period.IsRaw && _isJsonColumn)
+            ];
             var bucket = PropertyHistoryChartModel.ResolveBucket(
                 period, to - from, TimeZone.Zone ?? TimeZoneInfo.Utc, HistoryChartQuery.GetAvailableCoverage(stores, to),
                 HistoryChartQuery.IsBars(requests));
@@ -288,10 +295,10 @@
             else
             {
                 _chartData = null;
-                _tableRows = series.Points
-                    .Where(point => point.Json is not null)
-                    .Select(point => (point.Timestamp, point.Json!.Value.ToString()))
-                    .ToList();
+                // A truncated window lacks its oldest samples, so the value held at its start would skip them.
+                var heldAtStart = result.IsTruncated ? null : result.ValuesAtStart[0];
+                _tableRows = PropertyHistoryChartModel.BuildTableRows(
+                    heldAtStart, from, series.Points, isRaw, keepsRecordedNulls: isRaw && _isJsonColumn);
             }
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)

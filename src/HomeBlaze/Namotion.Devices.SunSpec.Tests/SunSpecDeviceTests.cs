@@ -162,6 +162,27 @@ public class SunSpecDeviceTests
     }
 
     [Theory]
+    [InlineData(0, 1, 10)]
+    [InlineData(0, 30, 30)]
+    [InlineData(0, 3600, 600)]
+    [InlineData(10, 1, 20)]
+    [InlineData(30, 30, 60)]
+    [InlineData(320, 1, 600)]
+    [InlineData(600, 1, 600)]
+    public void WhenTimeoutRetryDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
+        int previousSeconds, int pollingSeconds, int expectedSeconds)
+    {
+        // Arrange
+        var minimumDelay = TimeSpan.FromSeconds(10);
+
+        // Act
+        var delay = SunSpecDevice.GetNextTimeoutRetryDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
+    }
+
+    [Theory]
     [InlineData(240, true, true, 60)]
     [InlineData(240, false, true, 60)]
     [InlineData(240, false, false, 240)]

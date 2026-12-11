@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Messaging;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
@@ -12,8 +14,8 @@ using DiagnosticsProcess = System.Diagnostics.Process;
 namespace HomeBlaze.Services.Diagnostics;
 
 /// <summary>
-/// The machine HomeBlaze runs on, with the HomeBlaze process as <see cref="Process"/> and its recent log entries as
-/// <see cref="Logs"/>.
+/// The machine HomeBlaze runs on, with the HomeBlaze process as <see cref="Process"/>, its recent log entries as
+/// <see cref="Logs"/> and the recent events of all subjects as <see cref="Events"/>.
 /// </summary>
 [Category("System")]
 [Description("Reports CPU, memory and uptime of the machine and the process HomeBlaze runs in")]
@@ -34,8 +36,14 @@ public partial class HostSystem : BackgroundService,
     // SemaphoreSlim.WaitAsync(TimeSpan) throws above int.MaxValue milliseconds (about 24.8 days).
     private static readonly TimeSpan MaximumPollingDelay = TimeSpan.FromMilliseconds(int.MaxValue);
 
+    // The most events converted before they are added, so kept events show up while a burst is still arriving.
+    private const int MaximumEventBatchSize = 256;
+
     private readonly ISystemMetricsReader? _reader;
     private readonly ILogger _logger;
+    private readonly RecentEventStore _recentEventStore;
+    private readonly IEventBus? _eventBus;
+    private readonly ISubjectPathResolver? _pathResolver;
     private readonly SemaphoreSlim _pollSignal = new(0, 1);
 
     private RateWindow _cpuWindow;
@@ -119,6 +127,13 @@ public partial class HostSystem : BackgroundService,
     [State(Position = 431)]
     public partial HostLogs Logs { get; internal set; }
 
+    /// <summary>
+    /// The recent events of all subjects, kept while this host system runs; its configuration is saved with this subject.
+    /// </summary>
+    [Configuration]
+    [State(Position = 432)]
+    public partial HostEvents Events { get; internal set; }
+
     [State(IsDiscrete = true)]
     public partial ServiceStatus Status { get; internal set; }
 
@@ -140,15 +155,35 @@ public partial class HostSystem : BackgroundService,
     /// <param name="logger">The logger.</param>
     /// <param name="recentLogStore">The store of recent log entries that <see cref="Logs"/> reports, registered by
     /// <see cref="ServiceCollectionExtensions.AddHomeBlazeServices"/>; without it <see cref="Logs"/> stays empty.</param>
-    public HostSystem(ILogger<HostSystem> logger, RecentLogStore? recentLogStore = null)
-        : this(SystemMetricsReaderFactory.CreateForCurrentPlatform(), HostProcess.CollectAllGarbage, logger, recentLogStore)
+    /// <param name="recentEventStore">The store of recent events that <see cref="Events"/> reports, registered by
+    /// <see cref="ServiceCollectionExtensions.AddHomeBlazeServices"/>.</param>
+    /// <param name="eventBus">The events of all subjects; without it <see cref="Events"/> stays empty.</param>
+    /// <param name="pathResolver">Resolves the paths of the subjects that publish events; without it events have no path.</param>
+    public HostSystem(
+        ILogger<HostSystem> logger,
+        RecentLogStore? recentLogStore = null,
+        RecentEventStore? recentEventStore = null,
+        IEventBus? eventBus = null,
+        SubjectPathResolver? pathResolver = null)
+        : this(SystemMetricsReaderFactory.CreateForCurrentPlatform(), HostProcess.CollectAllGarbage, logger,
+            recentLogStore, recentEventStore, eventBus, pathResolver)
     {
     }
 
-    internal HostSystem(ISystemMetricsReader? reader, Action collectGarbage, ILogger logger, RecentLogStore? recentLogStore = null)
+    internal HostSystem(
+        ISystemMetricsReader? reader,
+        Action collectGarbage,
+        ILogger logger,
+        RecentLogStore? recentLogStore = null,
+        RecentEventStore? recentEventStore = null,
+        IEventBus? eventBus = null,
+        ISubjectPathResolver? pathResolver = null)
     {
         _reader = reader;
         _logger = logger;
+        _recentEventStore = recentEventStore ?? new RecentEventStore();
+        _eventBus = eventBus;
+        _pathResolver = pathResolver;
 
         Name = string.Empty;
         PollingInterval = TimeSpan.FromSeconds(15);
@@ -168,6 +203,7 @@ public partial class HostSystem : BackgroundService,
 
         Process = new HostProcess(collectGarbage, RequestPoll);
         Logs = new HostLogs(recentLogStore ?? new RecentLogStore(), logger);
+        Events = new HostEvents(_recentEventStore);
 
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
@@ -189,10 +225,26 @@ public partial class HostSystem : BackgroundService,
         }
     }
 
+    // A configuration with "events": null keeps the current Events, and a replaced one stops configuring the store.
+    partial void OnEventsChanging(ref HostEvents newValue, ref bool cancel)
+    {
+        if (newValue is null)
+        {
+            cancel = true;
+            return;
+        }
+
+        if (_Events is { } current && !ReferenceEquals(current, newValue))
+        {
+            current.MarkReplaced();
+        }
+    }
+
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        // A reload replaces the nested Logs and applies only this subject.
+        // A reload replaces the nested Logs and Events and applies only this subject.
         Logs.ApplyConfiguration();
+        Events.ApplyConfiguration();
         RequestPoll();
         return Task.CompletedTask;
     }
@@ -204,26 +256,111 @@ public partial class HostSystem : BackgroundService,
 
         // Loading the configuration from its file does not apply it.
         Logs.ApplyConfiguration();
+        Events.ApplyConfiguration();
 
         _cpuWindow.Reset();
         Process.ResetBaseline();
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var delay = Poll(currentProcess) ? GetPollingDelay() : GetRateWindowDelay();
+        var eventCapture = TryStartEventCapture();
+        var drainTask = eventCapture is null
+            ? Task.CompletedTask
+            : DrainEventsAsync(eventCapture.Reader, stoppingToken);
 
-            try
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
             {
-                await _pollSignal.WaitAsync(delay, stoppingToken);
+                var delay = Poll(currentProcess) ? GetPollingDelay() : GetRateWindowDelay();
+
+                try
+                {
+                    await _pollSignal.WaitAsync(delay, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        }
+        finally
+        {
+            if (eventCapture is not null)
             {
-                break;
+                // Completes the reader, so the drain loop also ends when the polling loop failed. The store is released
+                // only once the drain loop added its last batch, so a Host system started meanwhile cannot interleave.
+                eventCapture.Stop();
+                try
+                {
+                    await drainTask;
+                }
+                finally
+                {
+                    eventCapture.Dispose();
+                }
             }
         }
 
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
+    }
+
+    private RecentEventCapture? TryStartEventCapture()
+    {
+        if (_eventBus is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var capture = _recentEventStore.TryStartCapture(_eventBus);
+            if (capture is null)
+            {
+                _logger.LogWarning("Another Host system keeps the recent events; this one does not for this run");
+            }
+
+            return capture;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Starting to keep recent events failed; they are not kept for this run");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Converts the captured events and adds them to the store until the capture ends or the run is stopped.
+    /// </summary>
+    private async Task DrainEventsAsync(ChannelReader<SubjectEvent> reader, CancellationToken stoppingToken)
+    {
+        var batch = new List<RecentEventEntry>();
+        try
+        {
+            while (await reader.WaitToReadAsync(stoppingToken))
+            {
+                try
+                {
+                    while (batch.Count < MaximumEventBatchSize && reader.TryRead(out var item))
+                    {
+                        batch.Add(RecentEventConverter.Convert(item, _pathResolver, _logger));
+                    }
+
+                    _recentEventStore.AddRange(batch);
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogWarning(exception, "Keeping recent events failed; the events of this batch are lost");
+                }
+                finally
+                {
+                    batch.Clear();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The run is stopping; events still queued are dropped with the capture.
+        }
     }
 
     /// <summary>
@@ -262,6 +399,7 @@ public partial class HostSystem : BackgroundService,
         }
 
         Logs.Update();
+        Events.Update();
 
         if (hasUpdated)
         {

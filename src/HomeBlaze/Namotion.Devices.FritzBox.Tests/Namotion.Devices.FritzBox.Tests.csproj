@@ -37,6 +37,8 @@
     <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
     <Compile Include="..\HomeBlaze.Components.Tests\Access\OperationWidgetAccessTestBase.cs" Link="Access\OperationWidgetAccessTestBase.cs" />
     <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
+    <Compile Include="..\Namotion.Devices.Networking.Tests\Testing\TestCertificates.cs" Link="Shared\TestCertificates.cs" />
+    <Compile Include="..\Namotion.Devices.Networking.Tests\Testing\TestNetworkDevice.cs" Link="Shared\TestNetworkDevice.cs" />
   </ItemGroup>
 
   <ItemGroup>

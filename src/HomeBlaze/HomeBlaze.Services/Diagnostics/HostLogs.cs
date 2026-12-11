@@ -88,6 +88,17 @@ public partial class HostLogs : IConfigurable, ITitleProvider, IIconProvider
     }
 
     /// <summary>
+    /// Increases whenever an entry is kept; read it to find out whether to query again.
+    /// </summary>
+    public long ChangeVersion => _store.ChangeVersion;
+
+    /// <summary>
+    /// The entries kept right now. Unlike <see cref="EntryCount"/>, which the polling loop of the host system refreshes,
+    /// it is read from the store on each call.
+    /// </summary>
+    public int CurrentEntryCount => _store.Count;
+
+    /// <summary>
     /// Returns the kept log entries, newest first, that match all given filters.
     /// </summary>
     /// <param name="minimumLevel">The lowest level returned, or null for all kept levels.</param>

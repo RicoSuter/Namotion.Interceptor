@@ -1,5 +1,7 @@
 using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -51,6 +53,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         ConfigurableSubjectSerializer serializer,
         IInterceptorSubjectContext context,
         SubjectPathResolver pathResolver,
+        EventBus eventBus,
         IConfiguration? configuration = null,
         ILogger<RootManager>? logger = null,
         ILoggerFactory? loggerFactory = null)
@@ -71,6 +74,10 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         // recorded change), so the resolver has to be in the context before the graph exists. Taking
         // it as a dependency is what guarantees that ordering.
         context.AddService<ISubjectPathResolver>(pathResolver);
+
+        // The bus subscribes to a subject when it attaches, so it has to be in the context before the graph is built
+        // for the subjects loaded at startup to be subscribed.
+        context.AddService<IEventBus>(eventBus);
 
         // Make host logging available to context services and lifecycle handlers, which are
         // constructed by the context factory before any provider exists and so cannot inject it

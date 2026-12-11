@@ -12,6 +12,7 @@ using HomeBlaze.History.InMemory.Blazor;
 using HomeBlaze.History.Mcp;
 using HomeBlaze.History.Sqlite.Blazor;
 using HomeBlaze.Host;
+using HomeBlaze.Host.Components.Diagnostics;
 using HomeBlaze.Samples;
 using HomeBlaze.OpcUa;
 using HomeBlaze.OpcUa.Blazor;
@@ -35,6 +36,8 @@ using Namotion.Devices.Sonos;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.FritzBox;
 using Namotion.Devices.FritzBox.HomeBlaze;
+using Namotion.Devices.UniFi;
+using Namotion.Devices.UniFi.HomeBlaze;
 using Namotion.Devices.SunSpec;
 using Namotion.Devices.SunSpec.HomeBlaze;
 using Namotion.Devices.Wallbox;
@@ -145,6 +148,7 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
 var typeProvider = app.Services.GetRequiredService<TypeProvider>();
 typeProvider
     .AddAssembly(typeof(HostSystem).Assembly)                  // HomeBlaze.Services
+    .AddAssembly(typeof(HostSystemPage).Assembly)              // HomeBlaze.Host
     .AddAssembly(typeof(FluentStorageContainer).Assembly)      // HomeBlaze.Storage
     .AddAssembly(typeof(MarkdownFilePageComponent).Assembly)   // HomeBlaze.Storage.Blazor
     .AddAssembly(typeof(Widget).Assembly)                      // HomeBlaze.Components
@@ -186,6 +190,8 @@ typeProvider
     .AddAssembly(typeof(SonosSystemWidget).Assembly)                                        // Namotion.Devices.Sonos.HomeBlaze
     .AddAssembly(typeof(FritzBox).Assembly)                                                 // Namotion.Devices.FritzBox
     .AddAssembly(typeof(FritzBoxWidget).Assembly)                                           // Namotion.Devices.FritzBox.HomeBlaze
+    .AddAssembly(typeof(UniFiConsole).Assembly)                                             // Namotion.Devices.UniFi
+    .AddAssembly(typeof(UniFiConsoleSetupComponent).Assembly)                               // Namotion.Devices.UniFi.HomeBlaze
     .AddAssembly(typeof(ZWaveHub).Assembly)                                                 // Namotion.Devices.ZWave
     .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
