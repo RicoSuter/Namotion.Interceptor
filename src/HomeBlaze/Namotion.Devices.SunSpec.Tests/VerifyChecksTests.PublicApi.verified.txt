@@ -39,6 +39,14 @@ namespace Namotion.Devices.SunSpec.Blocks
         NotAnswered = 3,
         Overlapping = 4,
     }
+    public sealed class SunSpecBlockSuggestion : System.IEquatable<Namotion.Devices.SunSpec.Blocks.SunSpecBlockSuggestion>
+    {
+        public SunSpecBlockSuggestion(string Name, string Definition, int Address, int UnitId) { }
+        public int Address { get; init; }
+        public string Definition { get; init; }
+        public string Name { get; init; }
+        public int UnitId { get; init; }
+    }
 }
 namespace Namotion.Devices.SunSpec
 {
@@ -83,6 +91,7 @@ namespace Namotion.Devices.SunSpec
         public HomeBlaze.Abstractions.ServiceStatus Status { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
+        public Namotion.Devices.SunSpec.Blocks.SunSpecBlockSuggestion[] SuggestedBlocks { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string Title { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]

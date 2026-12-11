@@ -198,6 +198,11 @@ public partial class SunSpecDevice :
     [Configuration]
     public partial SunSpecBlockConfiguration[] Blocks { get; set; }
 
+    /// <summary>
+    /// Gets the known blocks that fit the discovered devices and are not configured. Nothing is read for them.
+    /// </summary>
+    public partial SunSpecBlockSuggestion[] SuggestedBlocks { get; internal set; }
+
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
 
@@ -235,6 +240,7 @@ public partial class SunSpecDevice :
         ModelDefinitionsPath = null;
         IsRegisterDumpEnabled = false;
         Blocks = [];
+        SuggestedBlocks = [];
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -276,6 +282,14 @@ public partial class SunSpecDevice :
 
         await SunSpecBlockDiscovery.ProbeAsync(units.Values, _blockStates, context, MaximumRegisterGap, _logger, cancellationToken).ConfigureAwait(false);
 
+        var suggestions = SunSpecBlockSuggestions.Get(units.Values, BlockConfigurations, BlockDefinitions);
+        if (!suggestions.SequenceEqual(SuggestedBlocks))
+        {
+            SuggestedBlocks = suggestions;
+        }
+
+        var suggestionMessage = suggestions.Length == 0 ? null : $"{suggestions.Length} known blocks available";
+
         _missingUnitIds = _unitIds.Where(unitId => !units.ContainsKey(unitId)).ToHashSet();
         var rediscoveryInterval = GetNextRediscoveryInterval(
             TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)), _initialRediscoveryInterval, _isPlannedRediscovery, haveFoundUnitsChanged);
@@ -284,7 +298,7 @@ public partial class SunSpecDevice :
         _isPlannedRediscovery = false;
 
         Volatile.Write(ref _rediscoveryIntervalTicks, rediscoveryInterval.Ticks);
-        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
+        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values), suggestionMessage));
         Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
         Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
         Volatile.Write(ref _isChainGuardArmed, true);

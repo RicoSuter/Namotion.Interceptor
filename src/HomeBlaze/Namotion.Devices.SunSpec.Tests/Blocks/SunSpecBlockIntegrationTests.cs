@@ -155,7 +155,7 @@ public class SunSpecBlockIntegrationTests
             () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.4m,
             WaitTimeout,
             message: "The block should be probed again and read.");
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage is null, WaitTimeout, message: "The status should clear.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected && host.Device.StatusMessage == "1 known blocks available", WaitTimeout, message: "The status should only suggest the other block.");
     }
 
     [Theory]
@@ -308,5 +308,21 @@ public class SunSpecBlockIntegrationTests
         await AsyncTestHelpers.WaitUntilAsync(
             () => host.Device.IsConnected && host.Device.StatusMessage is { } message && message.Contains("Battery1", StringComparison.Ordinal),
             WaitTimeout, message: "The status should name the block that is not read.");
+    }
+
+    [Fact]
+    public async Task WhenManufacturerIsSolarEdge_ThenBatteryBlocksAreSuggestedWithoutReadingThem()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.SuggestedBlocks.Length == 2, WaitTimeout, message: "The battery blocks should be suggested.");
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.StatusMessage?.Contains("known blocks", StringComparison.Ordinal) == true, WaitTimeout, message: "The status should mention the suggestions.");
+        Assert.DoesNotContain(server.Requests, request => request.Address >= 57344);
     }
 }

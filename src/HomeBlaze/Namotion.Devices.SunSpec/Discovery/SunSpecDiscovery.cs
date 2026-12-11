@@ -132,6 +132,7 @@ internal static class SunSpecDiscovery
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
             unit.MarkerAddress = chain.MarkerAddress;
             unit.Devices = devices;
+            (unit.Manufacturer, unit.Model) = ReadCommonIdentity(chain);
         }
         catch (InvalidDataException exception)
         {
@@ -150,6 +151,26 @@ internal static class SunSpecDiscovery
         }
 
         return true;
+    }
+
+    // The Common model holds the manufacturer in registers 2 to 17 and the model in registers 18 to 33 (counting from the ID register).
+    private static (string? Manufacturer, string? Model) ReadCommonIdentity(SunSpecChain chain)
+        => chain.Models is [{ ModelId: 1, Registers.Length: >= 34 } common, ..]
+            ? (ReadString(common.Registers, 2, 16), ReadString(common.Registers, 18, 16))
+            : (null, null);
+
+    private static string ReadString(ushort[] registers, int offset, int count)
+    {
+        var characters = new List<char>(count * 2);
+        for (var index = offset; index < offset + count; index++)
+        {
+            characters.Add((char)(registers[index] >> 8));
+            characters.Add((char)(registers[index] & 0xFF));
+        }
+
+        var text = new string([.. characters]);
+        var end = text.IndexOf('\0');
+        return (end < 0 ? text : text[..end]).Trim();
     }
 
     // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error skips the
