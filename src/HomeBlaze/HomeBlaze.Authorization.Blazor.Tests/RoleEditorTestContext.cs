@@ -38,7 +38,8 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
             new SubjectTypeRegistry(pickerTypes),
             new ConfigurableSubjectSerializer(pickerTypes, _serializerServices),
             InterceptorSubjectContext.Create(),
-            Graph.PathResolver);
+            Graph.PathResolver,
+            new HomeBlaze.Services.Messaging.EventBus());
         Services.AddSingleton(_rootManager);
 
         var typeProvider = new TypeProvider();

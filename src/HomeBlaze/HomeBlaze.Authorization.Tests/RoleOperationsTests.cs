@@ -37,7 +37,8 @@ public sealed class RoleOperationsTests : IDisposable
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
             _context,
-            new SubjectPathResolver(_context, () => null));
+            new SubjectPathResolver(_context, () => null),
+            new HomeBlaze.Services.Messaging.EventBus());
         _service = new AuthorizationService(_context, () => _writer);
         _authorization = new Authorization
         {
