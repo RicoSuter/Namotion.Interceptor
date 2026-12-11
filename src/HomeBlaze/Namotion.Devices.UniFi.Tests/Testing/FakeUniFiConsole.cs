@@ -25,9 +25,12 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
     private readonly HttpMessageInvoker _fixtures = new(Fixtures.CreateHandler());
     private int _requestCount;
 
-    private FakeUniFiConsole(WebApplication application)
+    private readonly bool _closesConnections;
+
+    private FakeUniFiConsole(WebApplication application, bool closesConnections)
     {
         _application = application;
+        _closesConnections = closesConnections;
     }
 
     internal X509Certificate2 Certificate { get; set; } = TestCertificates.Create();
@@ -44,7 +47,11 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
 
     internal int RequestCount => Volatile.Read(ref _requestCount);
 
-    internal static async Task<FakeUniFiConsole> StartAsync()
+    /// <param name="closesConnections">
+    /// Closes the connection after each response and resumes no TLS session, so that every request makes a full handshake
+    /// with the current <see cref="Certificate"/>.
+    /// </param>
+    internal static async Task<FakeUniFiConsole> StartAsync(bool closesConnections = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseKestrelHttpsConfiguration();
@@ -53,10 +60,16 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
         FakeUniFiConsole? fake = null;
         builder.WebHost.ConfigureKestrel(options =>
             options.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(https =>
-                https.ServerCertificateSelector = (_, _) => fake!.Certificate)));
+            {
+                https.ServerCertificateSelector = (_, _) => fake!.Certificate;
+                if (closesConnections)
+                {
+                    https.OnAuthenticate = (_, authentication) => authentication.AllowTlsResume = false;
+                }
+            })));
 
         var application = builder.Build();
-        fake = new FakeUniFiConsole(application);
+        fake = new FakeUniFiConsole(application, closesConnections);
         application.Run(fake.HandleAsync);
         await application.StartAsync();
 
@@ -76,6 +89,10 @@ internal sealed class FakeUniFiConsole : IAsyncDisposable
     private async Task HandleAsync(HttpContext context)
     {
         Interlocked.Increment(ref _requestCount);
+        if (_closesConnections)
+        {
+            context.Response.Headers.Connection = "close";
+        }
 
         if (Redirects.TryGetValue(context.Request.Path.Value!, out var location))
         {

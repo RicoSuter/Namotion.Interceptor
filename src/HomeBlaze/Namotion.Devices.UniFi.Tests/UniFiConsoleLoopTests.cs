@@ -246,6 +246,33 @@ public class UniFiConsoleLoopTests
     }
 
     [Fact]
+    public async Task WhenTheCertificateChangesWhilePolling_ThenStatusIsErrorAndThePresentedKeyIsShown()
+    {
+        // Arrange
+        await using var fake = await FakeUniFiConsole.StartAsync(closesConnections: true);
+        var trustedPin = fake.PublicKeyPin;
+        await using var test = TestConsole.ForFake(fake, trustedPin);
+        await test.StartAsync();
+        await test.WaitForPollAsync();
+        await test.WaitForTimerAsync(1);
+        using var original = fake.Certificate;
+        fake.Certificate = TestCertificates.Create();
+
+        // Act
+        test.Time.Advance(PollingInterval);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => test.Console.PresentedPublicKeyPin is not null && test.Console.Status == ServiceStatus.Error,
+            message: "The console should refuse the new key.");
+        Assert.Equal(fake.PublicKeyPin, test.Console.PresentedPublicKeyPin);
+        Assert.NotEqual(trustedPin, test.Console.PresentedPublicKeyPin);
+        Assert.Equal(trustedPin, test.Console.PublicKeyPin);
+        Assert.False(test.Console.IsConnected);
+        Assert.StartsWith("The UniFi console presented a certificate other than the trusted one.", test.Console.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhenANewCertificateIsAcceptedWhileInError_ThenTheConsoleReconnectsAtOnce()
     {
         // Arrange
@@ -332,6 +359,35 @@ public class UniFiConsoleLoopTests
 
         // Assert
         await test.WaitForErrorAsync("The console has several sites. Set Site to one of: Site 01, Site 02");
+    }
+
+    [Fact]
+    public async Task WhenTheApiKeyStaysRejected_ThenTheRetryDelayDoublesUpToTwoHours()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler().Override("/info", HttpStatusCode.Unauthorized, UnauthorizedBody);
+        await using var test = new TestConsole(_ => handler);
+        await test.StartAsync();
+        await test.WaitForTimerAsync(1);
+        TimeSpan[] expectedDelays =
+        [
+            TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2), TimeSpan.FromHours(2)
+        ];
+        var connectionCounts = new List<(int BeforeDelay, int AfterDelay)>();
+
+        // Act
+        for (var index = 0; index < expectedDelays.Length; index++)
+        {
+            test.Time.Advance(expectedDelays[index] - TimeSpan.FromSeconds(1));
+            var beforeDelay = test.ConnectionCount;
+            test.Time.Advance(TimeSpan.FromSeconds(1));
+            await test.WaitForTimerAsync(index + 2);
+            connectionCounts.Add((beforeDelay, test.ConnectionCount));
+        }
+
+        // Assert
+        Assert.Equal([(1, 2), (2, 3), (3, 4), (4, 5), (5, 6)], connectionCounts);
+        Assert.Equal(ServiceStatus.Error, test.Console.Status);
     }
 
     [Fact]
@@ -448,7 +504,7 @@ public class UniFiConsoleLoopTests
     {
         // Arrange
         var store = new TestKnownClientStore(new KnownClientFile(null, []));
-        var test = new TestConsole(_ => Fixtures.CreateHandler(), store);
+        await using var test = new TestConsole(_ => Fixtures.CreateHandler(), store);
         await test.StartAsync();
         await test.WaitForPollAsync();
         var savesBeforeStop = store.Saved.Count;
