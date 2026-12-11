@@ -9,8 +9,8 @@ namespace Namotion.Devices.UniFi;
 /// </summary>
 /// <param name="Name">The name to show: the site's name, else its internal reference, else its id.</param>
 /// <param name="Value">
-/// The value to store in <see cref="UniFiConsole.Site"/>: the site's internal reference, which a rename does not change,
-/// else its name, else its id.
+/// The value to store in <see cref="UniFiConsole.Site"/>: the site's internal reference, else its id; neither changes
+/// when the site is renamed.
 /// </param>
 public sealed record UniFiSiteOption(string Name, string Value);
 

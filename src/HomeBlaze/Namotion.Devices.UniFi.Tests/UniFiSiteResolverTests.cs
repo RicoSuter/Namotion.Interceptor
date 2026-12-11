@@ -69,7 +69,7 @@ public class UniFiSiteResolverTests
             [
                 new UniFiSiteOption("Home", "default"),
                 new UniFiSiteOption("second", "second"),
-                new UniFiSiteOption("Unreferenced", "Unreferenced"),
+                new UniFiSiteOption("Unreferenced", unreferencedSiteId.ToString()),
                 new UniFiSiteOption("00000000-0000-0000-0000-000000000004", "00000000-0000-0000-0000-000000000004")
             ],
             options);
@@ -81,8 +81,8 @@ public class UniFiSiteResolverTests
         // Arrange
         SiteOverview[] sites =
         [
-            new() { Id = FirstSiteId, Name = "Site 01" },
-            new() { Id = SecondSiteId }
+            new() { Id = FirstSiteId, InternalReference = "office" },
+            new() { Id = SecondSiteId, Name = "office" }
         ];
         var options = sites.Select(UniFiSiteResolver.CreateOption).OfType<UniFiSiteOption>().ToArray();
 

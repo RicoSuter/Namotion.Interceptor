@@ -86,8 +86,8 @@ internal static class UniFiSiteResolver
             return new UniFiSiteOption(string.IsNullOrEmpty(site.Name) ? site.InternalReference : site.Name, site.InternalReference);
         }
 
-        var value = string.IsNullOrEmpty(site.Name) ? id.ToString() : site.Name;
-        return new UniFiSiteOption(value, value);
+        var value = id.ToString();
+        return new UniFiSiteOption(string.IsNullOrEmpty(site.Name) ? value : site.Name, value);
     }
 
     private static string CreateError(List<SiteOverview> candidates, string? configured, int matchCount)
