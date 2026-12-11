@@ -1,3 +1,5 @@
+using System.Reactive.Concurrency;
+using System.Reactive.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.UniFi.Model;
@@ -626,6 +628,7 @@ public class UniFiMergeTests
             .WithRegistry());
         console.ApplySnapshot(Snapshots.Create(CreateUplinkCycle(cycleLength)));
         var devices = console.Devices.Values.ToArray();
+        Assert.All(devices, device => Assert.NotNull(device.TryGetRegisteredSubject()));
 
         // Act
         console.ApplySnapshot(Snapshots.Create());
@@ -633,6 +636,37 @@ public class UniFiMergeTests
         // Assert
         Assert.Empty(console.Devices);
         Assert.All(devices, device => Assert.Null(device.TryGetRegisteredSubject()));
+    }
+
+    [Fact]
+    public void WhenTwoDevicesSwapTheirUplink_ThenNoWriteListsADeviceBelowItself()
+    {
+        // Arrange
+        var console = CreateConsole();
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry();
+        ((IInterceptorSubject)console).Context.AddFallbackContext(context);
+        console.ApplySnapshot(Snapshots.Create([
+            Snapshots.Device(AccessPointId, AccessPointMac, uplinkDeviceId: OtherAccessPointId),
+            Snapshots.Device(OtherAccessPointId, OtherAccessPointMac)]));
+        Assert.Equal([AccessPointMac], console.Devices[OtherAccessPointMac].Devices.Keys);
+
+        var isCycleSeen = false;
+        using var subscription = context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => change.Property.Subject is UniFiDevice && change.Property.Name == nameof(UniFiDevice.Devices))
+            .Subscribe(_ => isCycleSeen |= console.Devices.Values.Any(IsBelowItself));
+
+        // Act
+        console.ApplySnapshot(Snapshots.Create([
+            Snapshots.Device(AccessPointId, AccessPointMac),
+            Snapshots.Device(OtherAccessPointId, OtherAccessPointMac, uplinkDeviceId: AccessPointId)]));
+
+        // Assert
+        Assert.False(isCycleSeen);
+        Assert.Equal([OtherAccessPointMac], console.Devices[AccessPointMac].Devices.Keys);
+        Assert.Empty(console.Devices[OtherAccessPointMac].Devices);
     }
 
     private static string CycleMac(int index) => $"CC:00:00:00:00:{index:X2}";

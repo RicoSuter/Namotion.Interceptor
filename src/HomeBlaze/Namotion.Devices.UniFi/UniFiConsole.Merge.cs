@@ -255,21 +255,18 @@ public partial class UniFiConsole
             }
         }
 
-        // A device is not added below its own uplink chain, so Devices never forms a cycle, whatever the uplinks report.
-        var devicesByUplink = new Dictionary<string, List<UniFiDevice>>(StringComparer.Ordinal);
+        var devicesByUplink = GroupDevicesByUplink(devicesByApiId);
+
+        // The connected devices that leave are removed from every device before any are added: each intermediate state
+        // is then part of the old or of the new tree, so a reader on another thread never sees two devices below each other.
         foreach (var device in Devices.Values)
         {
-            if (device.UplinkApiId is { } uplinkId &&
-                devicesByApiId.TryGetValue(uplinkId, out var uplink) &&
-                !IsOnUplinkChain(device, uplink, devicesByApiId))
-            {
-                AddTo(devicesByUplink, uplinkId, device);
-            }
+            ApplyDeviceSharedCollections(device, devicesByApiId, clientsByDevice, devicesByUplink);
         }
 
         foreach (var device in Devices.Values)
         {
-            ApplyDeviceSharedCollections(device, devicesByApiId, clientsByDevice, devicesByUplink);
+            AddConnectedDevices(device, devicesByUplink);
         }
 
         foreach (var (networkId, network) in Networks)
@@ -282,6 +279,36 @@ public partial class UniFiConsole
         }
 
         ApplyNetworkWifiNetworks(servingWifiNetworks);
+    }
+
+    /// <summary>
+    /// Groups the devices by the device they use as their uplink, leaving out a device that is on its uplink's own
+    /// uplink chain, so <see cref="UniFiDevice.Devices"/> never forms a cycle, whatever the uplinks report.
+    /// </summary>
+    private Dictionary<string, List<UniFiDevice>> GroupDevicesByUplink(Dictionary<string, UniFiDevice> devicesByApiId)
+    {
+        var devicesByUplink = new Dictionary<string, List<UniFiDevice>>(StringComparer.Ordinal);
+        foreach (var device in Devices.Values)
+        {
+            if (device.UplinkApiId is { } uplinkId &&
+                devicesByApiId.TryGetValue(uplinkId, out var uplink) &&
+                !IsOnUplinkChain(device, uplink, devicesByApiId))
+            {
+                AddTo(devicesByUplink, uplinkId, device);
+            }
+        }
+
+        return devicesByUplink;
+    }
+
+    private static void AddConnectedDevices(UniFiDevice device, Dictionary<string, List<UniFiDevice>> devicesByUplink)
+    {
+        var connectedDevices = device.ApiId is { } apiId ? devicesByUplink.GetValueOrDefault(apiId) : null;
+        var sharedDevices = Share(device.Devices, connectedDevices, static child => child.MacAddress);
+        if (!ReferenceEquals(device.Devices, sharedDevices))
+        {
+            device.Devices = sharedDevices;
+        }
     }
 
     private static void ApplyDeviceSharedCollections(
@@ -301,16 +328,63 @@ public partial class UniFiConsole
             device.Clients = sharedClients;
         }
 
-        var sharedDevices = Share(device.Devices, connectedDevices, static child => child.MacAddress);
-        if (!ReferenceEquals(device.Devices, sharedDevices))
+        var retainedDevices = Retain(device.Devices, connectedDevices);
+        if (!ReferenceEquals(device.Devices, retainedDevices))
         {
-            device.Devices = sharedDevices;
+            device.Devices = retainedDevices;
         }
     }
 
-    /// <summary>
-    /// Adds the value to the group of the key when the key is not null and an owner still holds a subject for it.
-    /// </summary>
+    /// <returns>
+    /// <paramref name="current"/> when <paramref name="members"/> contains all its subjects, otherwise a new dictionary
+    /// of the subjects of <paramref name="current"/> that <paramref name="members"/> contains.
+    /// </returns>
+    private static Dictionary<string, TSubject> Retain<TSubject>(Dictionary<string, TSubject> current, List<TSubject>? members)
+        where TSubject : class
+    {
+        var isRemoved = false;
+        foreach (var subject in current.Values)
+        {
+            if (members is null || !ContainsReference(members, subject))
+            {
+                isRemoved = true;
+                break;
+            }
+        }
+
+        if (!isRemoved)
+        {
+            return current;
+        }
+
+        var retained = new Dictionary<string, TSubject>(StringComparer.Ordinal);
+        if (members is not null)
+        {
+            foreach (var (key, subject) in current)
+            {
+                if (ContainsReference(members, subject))
+                {
+                    retained.Add(key, subject);
+                }
+            }
+        }
+
+        return retained;
+    }
+
+    private static bool ContainsReference<T>(List<T> items, T item) where T : class
+    {
+        foreach (var candidate in items)
+        {
+            if (ReferenceEquals(candidate, item))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <returns>Whether <paramref name="device"/> is <paramref name="start"/> or a device on its uplink chain.</returns>
     private static bool IsOnUplinkChain(UniFiDevice device, UniFiDevice start, Dictionary<string, UniFiDevice> devicesByApiId)
     {
@@ -334,6 +408,9 @@ public partial class UniFiConsole
         return false;
     }
 
+    /// <summary>
+    /// Adds the value to the group of the key when the key is not null and an owner still holds a subject for it.
+    /// </summary>
     private static void GroupIfKnown<TOwned, TValue>(Dictionary<string, List<TValue>> groups, string? key, Dictionary<string, TOwned> owners, TValue value)
     {
         if (key is not null && owners.ContainsKey(key))
