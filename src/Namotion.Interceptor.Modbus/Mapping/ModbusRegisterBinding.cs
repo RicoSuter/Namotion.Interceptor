@@ -44,8 +44,7 @@ internal sealed class ModbusRegisterBinding
     public bool IsBitSpace { get; }
 
     /// <summary>
-    /// Gets whether this binding is a <see cref="ModbusDataType.String"/>, which keeps its last value instead of being
-    /// set to <c>null</c> under a failing guard.
+    /// Gets whether the data type is <see cref="ModbusDataType.String"/>.
     /// </summary>
     public bool IsString { get; }
 

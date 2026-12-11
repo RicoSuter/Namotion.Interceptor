@@ -116,14 +116,19 @@ public partial class ModbusPollerTests
         return new ModbusPoller(bindings, maximumRegisterGap, maximumUnreadCycles, source, metrics, logger);
     }
 
+    internal static ModbusPoller CreatePoller(IInterceptorSubject subject, int? maximumUnreadCycles = null)
+    {
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+        return CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance, maximumUnreadCycles);
+    }
+
     private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateSeparateScaleFactor()
     {
         var subject = new SeparateScaleFactorSubject(CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, unchecked((ushort)-1));
         reader.SetRegister(10, 123);
-        return (CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+        return (CreatePoller(subject), reader);
     }
 
     internal static async Task<Dictionary<string, object?>> ReadAndApplyAsync(ModbusPoller poller, FakeRegisterReader reader)
@@ -235,8 +240,7 @@ public partial class ModbusPollerTests
     {
         // Arrange
         var subject = new SeparateScaleFactorSubject(CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, unchecked((ushort)-1));
         reader.SetRegister(10, 123);
@@ -261,11 +265,10 @@ public partial class ModbusPollerTests
     private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateNotAvailableScaleFactor(ushort factor)
     {
         var subject = new NotAvailableScaleFactorSubject(CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, factor);
         reader.SetRegister(1, 123);
-        return (CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+        return (CreatePoller(subject), reader);
     }
 
     [Fact]
@@ -315,8 +318,7 @@ public partial class ModbusPollerTests
     {
         // Arrange
         var subject = new RangeSubject(CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 120);
 

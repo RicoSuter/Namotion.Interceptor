@@ -144,12 +144,11 @@ public partial class ModbusPollerGuardTests
     private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateStringGuarded()
     {
         var subject = new StringGuardedSubject(ModbusPollerTests.CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 103);
         SetSerial(reader, 0x4142, 0x4344);
         reader.SetRegister(3, 5);
-        return (ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+        return (ModbusPollerTests.CreatePoller(subject), reader);
     }
 
     private static void SetSerial(FakeRegisterReader reader, ushort first, ushort second)
@@ -282,8 +281,7 @@ public partial class ModbusPollerGuardTests
     {
         // Arrange
         var subject = new NonNullableGuardedSubject(ModbusPollerTests.CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = ModbusPollerTests.CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 103);
         reader.SetRegister(1, 5);
@@ -326,8 +324,7 @@ public partial class ModbusPollerGuardTests
     {
         // Arrange
         var subject = new NotZeroGuardedSubject(ModbusPollerTests.CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = ModbusPollerTests.CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 15000);
         reader.SetRegister(1, 5);
@@ -348,8 +345,7 @@ public partial class ModbusPollerGuardTests
     {
         // Arrange
         var subject = new NotZeroGuardedSubject(ModbusPollerTests.CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = ModbusPollerTests.CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 15000);
         reader.SetRegister(1, 5);
@@ -372,8 +368,7 @@ public partial class ModbusPollerGuardTests
     {
         // Arrange (the guard is read in a request of its own)
         var subject = new SeparateGuardSubject(ModbusPollerTests.CreateContext());
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
+        var poller = ModbusPollerTests.CreatePoller(subject);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 103);
         reader.SetRegister(10, 5);

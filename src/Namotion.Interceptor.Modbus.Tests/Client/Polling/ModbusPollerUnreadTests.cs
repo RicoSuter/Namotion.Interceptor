@@ -1,8 +1,6 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Modbus.Attributes;
 using Namotion.Interceptor.Modbus.Client.Polling;
-using Namotion.Interceptor.Modbus.Mapping;
 using Namotion.Interceptor.Modbus.Tests.Testing;
 
 namespace Namotion.Interceptor.Modbus.Tests.Client.Polling;
@@ -38,13 +36,7 @@ public partial class ModbusPollerUnreadTests
         reader.SetRegister(20, 0x4142);
         reader.SetRegister(21, 0x4344);
         reader.SetRegister(30, 7);
-        return (CreatePoller(subject, maximumUnreadCycles), reader);
-    }
-
-    private static ModbusPoller CreatePoller(IInterceptorSubject subject, int? maximumUnreadCycles)
-    {
-        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        return ModbusPollerTests.CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance, maximumUnreadCycles);
+        return (ModbusPollerTests.CreatePoller(subject, maximumUnreadCycles), reader);
     }
 
     private static async Task<List<Dictionary<string, object?>>> ReadAndApplyAsync(ModbusPoller poller, FakeRegisterReader reader, int cycleCount)
@@ -215,7 +207,7 @@ public partial class ModbusPollerUnreadTests
     public async Task WhenAScaleFactorStaysUnread_ThenTheScaleFactorAndItsValueAreNull()
     {
         // Arrange (the scale factor and the value are read in requests of their own)
-        var poller = CreatePoller(new ModbusPollerTests.SeparateScaleFactorSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
+        var poller = ModbusPollerTests.CreatePoller(new ModbusPollerTests.SeparateScaleFactorSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, unchecked((ushort)-1));
         reader.SetRegister(10, 123);
@@ -239,7 +231,7 @@ public partial class ModbusPollerUnreadTests
     public async Task WhenAGuardStaysUnread_ThenTheGuardAndItsValuesAreNull()
     {
         // Arrange (the guard and the value are read in requests of their own)
-        var poller = CreatePoller(new ModbusPollerGuardTests.SeparateGuardSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
+        var poller = ModbusPollerTests.CreatePoller(new ModbusPollerGuardTests.SeparateGuardSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 103);
         reader.SetRegister(10, 5);
@@ -259,7 +251,7 @@ public partial class ModbusPollerUnreadTests
     public async Task WhenTheGuardOfANulledValueStaysUnread_ThenTheValueIsNotSetToNullAgain()
     {
         // Arrange
-        var poller = CreatePoller(new ModbusPollerGuardTests.SeparateGuardSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
+        var poller = ModbusPollerTests.CreatePoller(new ModbusPollerGuardTests.SeparateGuardSubject(ModbusPollerTests.CreateContext()), MaximumUnreadCycles);
         var reader = new FakeRegisterReader();
         reader.SetRegister(0, 103);
         reader.SetRegister(10, 5);
