@@ -47,7 +47,7 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
 
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
         var serializer = new ConfigurableSubjectSerializer(typeProvider, _subjectServices);
-        _rootManager = rootManager = new RootManager(typeRegistry, serializer, context, pathResolver);
+        _rootManager = rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus());
         _store = new AdministeredStore(context)
         {
             Device = new AdministeredDevice { Host = "old", Label = "Pump" },

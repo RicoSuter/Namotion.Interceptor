@@ -129,7 +129,8 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, services),
             context,
-            new SubjectPathResolver(context, () => root));
+            new SubjectPathResolver(context, () => root),
+            new HomeBlaze.Services.Messaging.EventBus());
         var gate = new AuthorizationChangeGate();
         UserStore? userStore = null;
         var roleStore = new RoleStore(
