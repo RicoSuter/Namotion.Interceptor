@@ -1,3 +1,5 @@
+using Namotion.Devices.Networking;
+
 namespace Namotion.Devices.FritzBox.Client;
 
 /// <summary>

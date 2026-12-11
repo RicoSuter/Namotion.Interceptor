@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\Namotion.Interceptor.Hosting\Namotion.Interceptor.Hosting.csproj" />
     <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
     <ProjectReference Include="..\HomeBlaze.Storage.Abstractions\HomeBlaze.Storage.Abstractions.csproj" />
+    <ProjectReference Include="..\Namotion.Devices.Networking\Namotion.Devices.Networking.csproj" />
     <ProjectReference Include="..\Namotion.Devices.Upnp\Namotion.Devices.Upnp.csproj" />
   </ItemGroup>
 

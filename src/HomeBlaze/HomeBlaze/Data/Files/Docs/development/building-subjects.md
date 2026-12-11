@@ -943,7 +943,7 @@ Core platform interfaces and attributes:
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
-| Networking | `IConnectionState` |
+| Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
 | Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 

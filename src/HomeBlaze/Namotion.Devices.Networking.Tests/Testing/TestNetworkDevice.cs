@@ -1,7 +1,7 @@
 using HomeBlaze.Abstractions.Networking;
 using Namotion.Interceptor.Attributes;
 
-namespace Namotion.Devices.FritzBox.Tests.Testing;
+namespace Namotion.Devices.Networking.Tests.Testing;
 
 /// <summary>
 /// A device subject of another library, which reports its MAC and IP address, is configured with a host address and
