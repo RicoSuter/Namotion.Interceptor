@@ -8,7 +8,7 @@ namespace Namotion.Devices.SunSpec.Blocks;
 /// </summary>
 internal static partial class SunSpecBlockConfigurationValidator
 {
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*\z")]
     private static partial Regex NamePattern();
 
     public static bool TryValidate(
