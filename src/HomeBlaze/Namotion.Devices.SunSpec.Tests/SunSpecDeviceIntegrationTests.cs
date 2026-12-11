@@ -229,6 +229,24 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenAPolledModelIdIsZero_ThenItsValuesAreNullUntilTheIdIsBack()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain().AddModel(1, length: 65).AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+
+        // Act
+        server.WriteRegisters(40069, [0]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W is null, WaitTimeout, message: "The values should be null while the ID is zero.");
+        server.WriteRegisters(40069, [103]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The values should be back with the ID.");
+    }
+
+    [Fact]
     public async Task WhenDeviceReconnects_ThenUnchangedModelsAreKept()
     {
         // Arrange
