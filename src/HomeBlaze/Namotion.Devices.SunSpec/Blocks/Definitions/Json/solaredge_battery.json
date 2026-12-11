@@ -1,0 +1,48 @@
+{
+  "name": "solaredge_battery",
+  "label": "Battery",
+  "wordOrder": "LowWordFirst",
+  "match": { "manufacturer": "SolarEdge" },
+  "addresses": [ 57600, 57856 ],
+  "pointOptions": {
+    "StateOfEnergy": { "minimum": 0, "maximum": 100 },
+    "StateOfHealth": { "minimum": 0, "maximum": 100 },
+    "LifetimeDischargedEnergy": { "cumulative": true },
+    "LifetimeChargedEnergy": { "cumulative": true }
+  },
+  "group": {
+    "name": "solaredge_battery",
+    "label": "SolarEdge battery",
+    "desc": "SolarEdge battery block per battery stack. Not an official SolarEdge document; layout from solaredge-modbus-multi and evcc.",
+    "points": [
+      { "name": "Manufacturer", "type": "string", "size": 16, "label": "Manufacturer" },
+      { "name": "Model", "type": "string", "size": 16, "label": "Model" },
+      { "name": "FirmwareVersion", "type": "string", "size": 16, "label": "Firmware Version" },
+      { "name": "SerialNumber", "type": "string", "size": 16, "label": "Serial Number" },
+      { "name": "DeviceAddress", "type": "uint16", "size": 1, "label": "Device Address" },
+      { "name": "Reserved1", "type": "pad", "size": 1 },
+      { "name": "RatedEnergy", "type": "float32", "size": 2, "units": "Wh", "label": "Rated Energy" },
+      { "name": "MaximumChargePower", "type": "float32", "size": 2, "units": "W", "label": "Maximum Charge Power" },
+      { "name": "MaximumDischargePower", "type": "float32", "size": 2, "units": "W", "label": "Maximum Discharge Power" },
+      { "name": "MaximumChargePeakPower", "type": "float32", "size": 2, "units": "W", "label": "Maximum Charge Peak Power" },
+      { "name": "MaximumDischargePeakPower", "type": "float32", "size": 2, "units": "W", "label": "Maximum Discharge Peak Power" },
+      { "name": "Reserved2", "type": "pad", "size": 32 },
+      { "name": "AverageTemperature", "type": "float32", "size": 2, "units": "C", "label": "Average Temperature" },
+      { "name": "MaximumTemperature", "type": "float32", "size": 2, "units": "C", "label": "Maximum Temperature" },
+      { "name": "Voltage", "type": "float32", "size": 2, "units": "V", "label": "Voltage" },
+      { "name": "Current", "type": "float32", "size": 2, "units": "A", "label": "Current" },
+      { "name": "Power", "type": "float32", "size": 2, "units": "W", "label": "Power" },
+      { "name": "LifetimeDischargedEnergy", "type": "uint64", "size": 4, "units": "Wh", "label": "Lifetime Discharged Energy" },
+      { "name": "LifetimeChargedEnergy", "type": "uint64", "size": 4, "units": "Wh", "label": "Lifetime Charged Energy" },
+      { "name": "MaximumEnergy", "type": "float32", "size": 2, "units": "Wh", "label": "Maximum Energy" },
+      { "name": "AvailableEnergy", "type": "float32", "size": 2, "units": "Wh", "label": "Available Energy" },
+      { "name": "StateOfHealth", "type": "float32", "size": 2, "units": "%", "label": "State of Health" },
+      { "name": "StateOfEnergy", "type": "float32", "size": 2, "units": "%", "label": "State of Energy" },
+      { "name": "Status", "type": "enum32", "size": 2, "label": "Status", "symbols": [
+        { "name": "OFF", "value": 0 }, { "name": "STANDBY", "value": 1 }, { "name": "INIT", "value": 2 },
+        { "name": "CHARGE", "value": 3 }, { "name": "DISCHARGE", "value": 4 }, { "name": "FAULT", "value": 5 },
+        { "name": "PRESERVE_CHARGE", "value": 6 }, { "name": "IDLE", "value": 7 }, { "name": "POWER_SAVING", "value": 10 } ] },
+      { "name": "VendorStatus", "type": "uint32", "size": 2, "label": "Vendor Status" }
+    ]
+  }
+}

@@ -35,6 +35,8 @@ The Discover page of the create dialog finds Shelly devices of the second genera
 | `Password` | string | null | Optional password of the device, stored as a secret. See [Authentication](#authentication) |
 | `PollingInterval` | TimeSpan | 15 seconds | Normal polling rate |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay before reconnecting after a connection or poll error |
+| `IsPhaseNettedEnergyScriptEnabled` | bool | false | Lets HomeBlaze create, update and run the phase netted energy script on the device, see [Phase Netted Energy Counters](#phase-netted-energy-counters-optional) |
+| `IsBluetoothRelayEnabled` | bool | false | Lets HomeBlaze create, update and run the Bluetooth relay script on the device, which forwards the broadcasts of Shelly BLU devices, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional) |
 
 ## Authentication
 
@@ -75,6 +77,8 @@ To change the password, change it on the device first and then in HomeBlaze. It 
 | `SignalStrength` | WiFi RSSI in dBm (`null` on Ethernet) |
 | `Uptime` | Device uptime |
 | `Switches` / `Covers` / `Inputs` / `TemperatureSensors` / `EnergyMeter` | Child subjects of the discovered components (`EnergyMeter` is null without `em:0`) |
+| `PhaseNettedEnergyScript` | The managed phase netted energy script while `IsPhaseNettedEnergyScriptEnabled` is on, otherwise null: `State` (`Pending` until synchronized on the current connection, also after a poll error, `Running`, `Stopped`, `Failed`, `Unsupported`), `StatusMessage` and the device's `ScriptId` |
+| `BluetoothRelayScript` | The managed Bluetooth relay script while `IsBluetoothRelayEnabled` is on, otherwise null, with the same properties as `PhaseNettedEnergyScript` |
 
 ## Component Types
 
@@ -144,7 +148,7 @@ The energy meter has no temperature of its own. On the Pro 3EM, the temperature 
 
 | Subject | Interfaces |
 |---------|------------|
-| Device | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `ISoftwareState`, `IDeviceInfo`, `IUptimeState` |
+| Device | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `ISoftwareState`, `IDeviceInfo`, `IUptimeState`, `IObservable<ShellyBluetoothAdvertisement>` (the relayed Bluetooth broadcasts, not an automation event) |
 | Switch | `IPowerRelay`, `IPowerMeter`, `IElectricalVoltageSensor`, `IElectricalCurrentSensor`, `ITemperatureSensor`, `IObservable<SwitchEvent>` |
 | Cover | `IRollerShutter`, `IPowerMeter`, `IElectricalVoltageSensor`, `IElectricalCurrentSensor`, `IElectricalFrequencySensor`, `ITemperatureSensor` |
 | Energy meter | `IPowerMeter` |
@@ -159,7 +163,9 @@ The energy meter has no temperature of its own. On the Pro 3EM, the temperature 
   "name": "Living Room Shelly",
   "hostAddress": "192.168.1.x",
   "pollingInterval": "00:00:15",
-  "retryInterval": "00:00:30"
+  "retryInterval": "00:00:30",
+  "isPhaseNettedEnergyScriptEnabled": false,
+  "isBluetoothRelayEnabled": false
 }
 ```
 
@@ -177,7 +183,15 @@ A Pro 3EM in the triphase profile, with a firmware that supports scripts and vir
 
 ### Installation
 
-The script is [phase-netted-energy.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/phase-netted-energy.js).
+Turn on `IsPhaseNettedEnergyScriptEnabled` (in the edit dialog: "Manage the phase netted energy script on this device (Pro 3EM)"). After you save, HomeBlaze reconnects at once and synchronizes after the first poll: it creates the script `HomeBlaze: Phase netted energy` on the device, uploads the code shipped with HomeBlaze ([phase-netted-energy.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/Resources/phase-netted-energy.js)), enables "Run on startup" and starts it. The two components appear within seconds, HomeBlaze picks them up after its next poll, and `IsTotalEnergyPhaseNetted` becomes `true`. `PhaseNettedEnergyScript` shows whether the script runs and any error the device reports.
+
+With a password, the script requests use the password of the device like every other request. If the device rejects the password, `PhaseNettedEnergyScript` shows `Failed` with that message and HomeBlaze sends no further script request until it retries after `RetryInterval`; the password itself is tried again only as described in [Authentication](#authentication).
+
+HomeBlaze owns a script only when it is named `HomeBlaze: Phase netted energy` and its first line is the comment `// Managed by HomeBlaze (phase netted energy). ...` that HomeBlaze writes, or its code is empty (an interrupted create). It never changes any other script, with one exception while the setting is on: a single copy is taken over, either a script installed by hand from `phase-netted-energy.js` (recognized by a first line starting with `// Phase netted energy counters for the Shelly Pro 3EM`) or a HomeBlaze script renamed on the device. HomeBlaze renames the copy, uploads the current code and starts it; the counters continue from their published values. If a copy exists next to the HomeBlaze script, or more than one copy exists, HomeBlaze changes nothing and reports `Failed`. A hand copy whose first comment line was removed is not recognized, so delete it before turning the setting on.
+
+The device runs at most three scripts at a time. If three other scripts already run, starting fails and `PhaseNettedEnergyScript` shows `Failed` with the device's message. HomeBlaze starts the script before it enables "Run on startup", so a newly created script is then left uploaded and stopped, but not enabled, and does not compete at the next reboot. An existing script keeps its "Run on startup" setting. HomeBlaze retries after `RetryInterval`.
+
+To install the script by hand instead, leave the setting off:
 
 1. Open the device web interface and create a script under Scripts.
 2. Paste the script, save it, and enable "Run on startup".
@@ -187,9 +201,13 @@ The script finds the components by name and creates missing ones on a free ID. T
 
 ### Updating and Removing
 
-To update the script, replace its code and restart it. It continues from the published values.
+With the setting on, HomeBlaze compares the code on the device with the shipped code at every connect and uploads it again when it differs, so HomeBlaze updates bring script updates and edits made on the device are overwritten. A script stopped on the device, by hand or by itself, is started again at the next connect, which also happens after a transient connection error. A script deleted on the device is created again after `RetryInterval`.
 
-To remove it, stop and delete the script, delete both components, and delete its stored state (`http://<host>/rpc/KVS.Delete?key="phase_netted_energy"`). Without the state deletion, a later install continues from the old counters and books the whole time in between as one net correction. As long as the components exist, HomeBlaze keeps reading their last values. After they are deleted, HomeBlaze shows both counters as null until it clears the device state (for example a HomeBlaze restart), then the per-phase sums.
+Turning the setting off stops and deletes the script HomeBlaze owns (named `HomeBlaze: Phase netted energy` with its managed first line) at once after you save; a hand-installed or renamed copy stays on the device and keeps running. The components and the stored state stay on the device: `IsTotalEnergyPhaseNetted` stays `true` and the counters stop changing. Turning it on again continues from the counters and books the time in between as one net correction.
+
+For a hand-installed script, replace its code and restart it to update it; it continues from the published values.
+
+For a full removal, also delete both components and the stored state (`http://<host>/rpc/KVS.Delete?key="phase_netted_energy"`). Without the state deletion, a later install continues from the old counters and books the whole time in between as one net correction. As long as the components exist, HomeBlaze keeps reading their last values. After they are deleted, HomeBlaze shows both counters as null until it clears the device state (for example a HomeBlaze restart), then the per-phase sums.
 
 ### How the Script Counts
 
@@ -207,7 +225,7 @@ To remove it, stop and delete the script, delete both components, and delete its
 - If the components disappear after HomeBlaze showed their values, both counters and `IsTotalEnergyPhaseNetted` become null until the components return, so the cumulative series does not jump back to the per-phase sums. Only after HomeBlaze clears the device state (HomeBlaze restart, host address change, or a reconnect where the device did not answer) does a device without the components use the per-phase sums again.
 - If the components cannot be read (timeouts, server errors), the current values are kept and the read is retried on every poll. Before the first successful read, both counters and `IsTotalEnergyPhaseNetted` stay null, also when the error persists (the first failure is logged as a warning).
 - Right after a device reboot both components report 0 until the script publishes again. HomeBlaze ignores two zeros, a single 0 for a counter that already showed more, and a missing value. An ignored value keeps the script value HomeBlaze shows, or is null when HomeBlaze showed no script value yet (after it cleared the device state, or while switching from the per-phase sums).
-- HomeBlaze cannot tell whether the script runs. While it is stopped, the counters stay at their last values and `IsTotalEnergyPhaseNetted` stays `true`; check the script status on the device.
+- For a hand-installed script (setting off), HomeBlaze cannot tell whether it runs. While it is stopped, the counters stay at their last values and `IsTotalEnergyPhaseNetted` stays `true`; check the script status on the device. With the setting on, `PhaseNettedEnergyScript` shows it.
 
 ### Limitations
 
@@ -217,6 +235,16 @@ To remove it, stop and delete the script, delete both components, and delete its
 - If the script does not run after a device reboot (for example "Run on startup" is off), the counters keep their last values until it runs, or stay null if HomeBlaze cleared the device state in between.
 - Editing the configuration of a component (for example its unit or display settings) resets its value to 0 on the device. The script republishes the correct value within 15 seconds, and HomeBlaze ignores the 0 in between. Do not rename the components: HomeBlaze and the script find them only by their exact names.
 
+## Bluetooth Relay for BLU Devices (Optional)
+
+Shelly BLU devices, such as the BLU Button Tough 1, broadcast over Bluetooth LE in the BTHome format. Gen2 Plus devices cannot pair them locally, so HomeBlaze runs a small relay script on any Shelly that hears them and receives the broadcasts over the WebSocket it already holds. The buttons themselves are [Shelly BLU button](ShellyBlu.md) subjects.
+
+Turn on `IsBluetoothRelayEnabled` (in the edit dialog: "Manage the Bluetooth relay script on this device (BLU devices)"). HomeBlaze then creates, updates and runs the script `HomeBlaze: Bluetooth relay` ([bluetooth-relay.js](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/Namotion.Devices.Shelly/Scripts/Resources/bluetooth-relay.js)) with the same ownership, update and removal rules as the [phase netted energy script](#installation) (a hand-installed copy is recognized by a first line starting with `// HomeBlaze Bluetooth relay`), and `BluetoothRelayScript` shows its state. Each managed script is synchronized on its own, so a failing relay does not hold back the phase netted energy script, and the other way round.
+
+The relay needs a `ble` component (a device with Bluetooth), firmware 1.5.0 or newer, and Bluetooth turned on in the device settings. Otherwise `BluetoothRelayScript` shows `Unsupported` with the reason: "The device has no Bluetooth", "Requires firmware 1.5.0 or newer" or "The firmware version is unknown". With a password, the script requests use it like every other request, see [Installation](#installation).
+
+The script scans passively and forwards every broadcast with BTHome service data unchanged as the event `homeblaze_bthome`; HomeBlaze decrypts, parses and removes the duplicates. When the scan stops, the script starts it again after one second. When the scan cannot start because Bluetooth is off, the script prints the reason to its console and stops itself, so `BluetoothRelayScript` shows `Stopped`. HomeBlaze accepts the event from any script, so a relay installed by hand is expected to work as well.
+
 ## Troubleshooting
 
 - **"Only Gen2+ Shelly devices are supported"**: The device is Gen1, which uses a different REST API and is not compatible with this integration.
@@ -224,7 +252,11 @@ To remove it, stop and delete the script, delete both components, and delete its
 - **The status mentions the password**: See [Authentication](#authentication).
 - **`IsTotalEnergyPhaseNetted` stays `false`**: The components do not exist (the script was never started, so it has not created them), are named differently, only one exists, or the firmware does not support `Shelly.GetComponents`. Check the script console on the device.
 - **`IsTotalEnergyPhaseNetted` is `null`**: The components were removed after HomeBlaze showed their values, or `Shelly.GetComponents` has not been read successfully yet (see the HomeBlaze log).
-- **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off. Check the script status on the device.
+- **`IsTotalEnergyPhaseNetted` is `true` but the counters are null or do not change**: The script does not run, for example after a device reboot with "Run on startup" off, or the setting was turned off. With the setting on, check `PhaseNettedEnergyScript`; otherwise check the script status on the device.
+- **`PhaseNettedEnergyScript` or `BluetoothRelayScript` is `Failed`**: `StatusMessage` has the reason, such as more than one copy on the device, a script with the managed name (`HomeBlaze: Phase netted energy` or `HomeBlaze: Bluetooth relay`) that HomeBlaze did not upload, three other scripts already running, no free script slot or memory, or the authentication of the device (see [Authentication](#authentication)). HomeBlaze retries after `RetryInterval`.
+- **`PhaseNettedEnergyScript` is `Unsupported`**: The device has no `emdata:0` component (not a Pro 3EM in the triphase profile), or its firmware does not support scripts.
+- **`BluetoothRelayScript` is `Stopped`**: Bluetooth is off in the device settings, so the scan could not start; the script console says so. Turn Bluetooth on; HomeBlaze starts the script again at the next connect.
+- **`BluetoothRelayScript` is `Unsupported`**: The device has no Bluetooth, or its firmware is older than 1.5.0 or unknown, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional).
 
 ## Implementation Details
 
@@ -237,16 +269,17 @@ This integration only uses the Shelly Gen2 RPC API. A device whose `/shelly` res
 | `GET /shelly` | Device info (name, model, MAC, generation, firmware) |
 | `GET /rpc/Shelly.GetStatus` | Full status of all built-in components (including the energy meter's lifetime counters). Virtual components are not part of it |
 | `GET /rpc/Shelly.GetComponents?dynamic_only=true&include=["config","status"]&offset=N` | Names and values of virtual number components (phase netted energy counters), paged. See [How HomeBlaze reads the counters](#how-homeblaze-reads-the-counters) |
+| `POST /rpc` with `Script.List`, `Script.GetCode`, `Script.Create`, `Script.PutCode`, `Script.SetConfig`, `Script.Start`, `Script.Stop`, `Script.Delete` | Managed script synchronization at connect, see [Installation](#installation). `Script.List` and `Script.GetCode` are polls, the others are commands |
 | `GET /rpc/Switch.Set?id={N}&on=true\|false` | Switch control |
 | `GET /rpc/Cover.Open\|Close\|Stop?id={N}` | Cover control |
 | `GET /rpc/Cover.GoToPosition?id={N}&pos={0-100}` | Cover position control |
-| `ws://{host}/rpc` | WebSocket for real-time push notifications |
+| `ws://{host}/rpc` | WebSocket for real-time push notifications (`NotifyStatus`, and `NotifyEvent` for the `homeblaze_bthome` events of the Bluetooth relay) |
 
 ### Sending Commands
 
 Concurrent requests use separate nonces, so a command does not wait for a poll. When it needs a new challenge, it waits while two others answer one. A stop only waits for another stop, for at most a second.
 
-A command is sent a second time only when the device answered 401, which means that it did not execute it. With a password, a command fails instead of being sent, also the first time, if a newer command for the same cover or switch was started before its connection was ready, so that a delayed Open does not start a cover that was already stopped. This does not apply to Stop. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection. Polls only read, so a poll whose connection closes without a response is repeated once.
+A command is sent a second time only when the device answered 401, which means that it did not execute it. With a password, a command fails instead of being sent, also the first time, if a newer command for the same cover or switch was started before its connection was ready, so that a delayed Open does not start a cover that was already stopped. This does not apply to Stop. A command with an unknown outcome, such as after a timeout or a lost connection, is never repeated. Every command uses a new connection. Polls only read, so a poll whose connection closes without a response is repeated once, except a script request with `POST /rpc`, which fails the script synchronization instead.
 
 ### Polling and WebSocket
 
@@ -254,7 +287,11 @@ HTTP polling is the **primary update mechanism**. A single `Shelly.GetStatus` ca
 
 On WebSocket connect, a full `Shelly.GetStatus` request is sent. Afterwards the device sends `NotifyStatus` messages containing only the changed properties of the affected components.
 
+Of the `NotifyEvent` messages, only the `homeblaze_bthome` events of a script are read, see [Bluetooth Relay for BLU Devices](#bluetooth-relay-for-blu-devices-optional); all other events are ignored. A malformed event is logged at debug level and dropped.
+
 If the WebSocket disconnects or fails, polling continues unaffected. The WebSocket reconnects after a 30-second delay. If a poll fails, the device reconnects after `RetryInterval`, except after a 429 (see [Authentication](#authentication)).
+
+When the device cannot be reached, its child subjects (switches, covers, inputs, temperature sensors and the energy meter) stay in place and their values become null until it answers again, so widgets and automations that refer to them keep working. A full status replaces the children only when it reports other components, for example after a profile change.
 
 The polling interval decreases to 1 second while any cover is moving (detected via power consumption > 1 W).
 

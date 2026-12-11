@@ -9,6 +9,8 @@ public class MacAddressComparisonTests
     [InlineData("02:AB:CD:00:00:01", "02:AB:CD:00:00:01")]
     [InlineData("02:ab:cd:00:00:01", "02ABCD000001")]
     [InlineData("02-AB-CD-00-00-01", "02abcd000001")]
+    [InlineData("02ab.cd00.0001", "02:AB:CD:00:00:01")]
+    [InlineData(" 02:AB:CD:00:00:01 ", "02:AB:CD:00:00:01")]
     public void WhenTheAddressesDifferOnlyInCaseAndSeparators_ThenTheyAreEqual(string macAddress, string otherMacAddress)
     {
         // Act
@@ -26,7 +28,10 @@ public class MacAddressComparisonTests
     [InlineData(" ", "02ABCD000001")]
     [InlineData(":", "-")]
     [InlineData("::", "--")]
-    public void WhenTheAddressesDifferOrOneIsMissing_ThenTheyAreNotEqual(string? macAddress, string? otherMacAddress)
+    [InlineData("02:AB:CD:00", "02:AB:CD:00")]
+    [InlineData("02:AB-CD:00-00:01", "02:AB:CD:00:00:01")]
+    [InlineData("not a mac", "not a mac")]
+    public void WhenTheAddressesDifferOrOneIsNotAMacAddress_ThenTheyAreNotEqual(string? macAddress, string? otherMacAddress)
     {
         // Act
         var areEqual = MacAddressComparison.AreEqual(macAddress, otherMacAddress);

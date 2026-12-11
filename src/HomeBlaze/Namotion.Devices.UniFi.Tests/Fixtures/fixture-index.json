@@ -1,0 +1,9 @@
+{
+  "siteId": "60caffc5-2542-4812-b702-48ee654c6ed2",
+  "gateway": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+  "switch": "a983fbad-9459-4f0d-9426-7f5f280c7b61",
+  "accessPoint": "87819b28-a155-4be1-8572-620a094400f8",
+  "defaultNetwork": "095ba240-f48b-4c4f-a0a8-e390856aec9d",
+  "iotNetwork": "7c4fd60e-b9ed-4488-97e4-649543c671c4",
+  "guestNetwork": "ddd0069d-8ff9-4159-a6ce-7fc615dc4f5a"
+}

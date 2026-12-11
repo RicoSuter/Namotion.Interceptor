@@ -18,12 +18,21 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 {
     public const string Realm = "shellytest-001122334455";
 
+    // Encodes as "+/+/".
+    private static readonly byte[] Base64SymbolBytes = [0xFB, 0xFF, 0xBF];
+
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _cancellation = new();
     private readonly ConcurrentQueue<FakeShellyRequest> _requests = new();
     private readonly ConcurrentQueue<JsonElement> _webSocketFrames = new();
     private readonly ConcurrentQueue<string> _executed = new();
-    private readonly ConcurrentDictionary<WebSocket, bool> _webSockets = new();
+
+    // The value is the client name of the connection once it has sent an authorized request.
+    private readonly ConcurrentDictionary<WebSocket, string?> _webSockets = new();
+
+    // As the firmware does: notifications go to the latest connection of each client name, and only once that name has
+    // sent an authorized request.
+    private readonly ConcurrentDictionary<string, WebSocket> _webSocketsBySource = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastCounts = new();
     private readonly HashSet<string> _issuedNonces = [];
     private readonly Lock _lock = new();
@@ -82,9 +91,15 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     /// <summary>Gets or sets a value indicating whether every WebSocket frame gets a new challenge for the first request.</summary>
     public bool IsWebSocketAlwaysChallenging { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether nonces of 2.x contain '+' and '/', as many base64 nonces of real firmware do.</summary>
+    public bool IsNonceWithBase64Symbols { get; set; }
+
     public bool IsCommandDroppedAfterExecution { get; set; }
 
     public TaskCompletionSource? CommandGate { get; set; }
+
+    /// <summary>Gets or sets the handler that answers an authorized <c>POST /rpc</c> with the body of its response.</summary>
+    public Func<string, byte[]>? RpcHandler { get; set; }
 
     // Firmware before 1.0.2 leaves the query out of its digest.
     private bool IsQueryHashed => !Version.StartsWith('0') && Version is not ("1.0.0" or "1.0.1");
@@ -131,9 +146,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Sends a notification, routed as described on <see cref="_webSocketsBySource"/>.</summary>
     public async Task PushAsync(string json)
     {
-        foreach (var webSocket in _webSockets.Keys)
+        foreach (var webSocket in _webSocketsBySource.Values)
         {
             await webSocket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, _cancellation.Token);
         }
@@ -173,7 +189,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                 _requests.Enqueue(request);
                 if (request.IsWebSocketUpgrade && IsWebSocketRefused)
                 {
-                    await stream.WriteAsync(Encoding.UTF8.GetBytes(Response("503 Service Unavailable", "")), _cancellation.Token);
+                    await stream.WriteAsync(Response("503 Service Unavailable", ""), _cancellation.Token);
                     return;
                 }
 
@@ -188,7 +204,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
                     return;
                 }
 
-                await stream.WriteAsync(Encoding.UTF8.GetBytes(response), _cancellation.Token);
+                await stream.WriteAsync(response, _cancellation.Token);
             }
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException or WebSocketException or ObjectDisposedException)
@@ -216,11 +232,14 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         var headers = lines.Skip(1)
             .Select(line => line.Split(':', 2))
             .ToDictionary(parts => parts[0], parts => parts[1].Trim(), StringComparer.OrdinalIgnoreCase);
-        return new FakeShellyRequest(requestLine[0], requestLine[1], headers);
+
+        var body = new byte[headers.TryGetValue("Content-Length", out var length) ? int.Parse(length, CultureInfo.InvariantCulture) : 0];
+        await stream.ReadExactlyAsync(body, _cancellation.Token);
+        return new FakeShellyRequest(requestLine[0], requestLine[1], headers, Encoding.UTF8.GetString(body));
     }
 
     /// <returns>The response, or <c>null</c> to close the connection without one.</returns>
-    private async Task<string?> CreateResponseAsync(FakeShellyRequest request)
+    private async Task<byte[]?> CreateResponseAsync(FakeShellyRequest request)
     {
         if (request.Target == "/shelly" && !IsDeviceInfoRedirected)
         {
@@ -256,6 +275,11 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
         _executed.Enqueue(request.Target);
 
+        if (request.IsRpc)
+        {
+            return Response("200 OK", RpcHandler?.Invoke(request.Body) ?? Encoding.UTF8.GetBytes("""{ "id": 1, "result": {} }"""));
+        }
+
         if (!request.IsCommand && request.Authorization is not null && Interlocked.Decrement(ref _droppedPolls) >= 0)
         {
             return null;
@@ -280,8 +304,11 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         { "switch:0": { "id": 0, "output": false }, "cover:0": { "id": 0, "state": "{{CoverState}}", "current_pos": 50 }, "em:0": { "id": 0, "total_act_power": 250.0 }, "sys": { "cfg_rev": 7 } }
         """;
 
-    private static string Response(string status, string body, string headers = "") =>
-        $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n{headers}\r\n{body}";
+    private static byte[] Response(string status, string body, string headers = "") =>
+        Response(status, Encoding.UTF8.GetBytes(body), headers);
+
+    private static byte[] Response(string status, byte[] body, string headers = "") =>
+        [.. Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\n{headers}\r\n"), .. body];
 
     private bool TryThrottle()
     {
@@ -336,7 +363,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
     {
         var number = Interlocked.Increment(ref _nonceNumber);
         var nonce = !IsLegacy
-            ? Convert.ToBase64String(Encoding.ASCII.GetBytes($"nonce-{number:D4}"))
+            ? Convert.ToBase64String([.. (IsNonceWithBase64Symbols ? Base64SymbolBytes : []), .. Encoding.ASCII.GetBytes($"nonce-{number:D4}")])
             : (1_625_053_638 + number).ToString(isHexadecimal ? "x" : "d", CultureInfo.InvariantCulture);
         lock (_lock)
         {
@@ -377,7 +404,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             $"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"), _cancellation.Token);
 
         using var webSocket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true });
-        _webSockets[webSocket] = true;
+        _webSockets[webSocket] = null;
         try
         {
             var buffer = new byte[16 * 1024];
@@ -391,17 +418,21 @@ internal sealed class FakeShellyServer : IAsyncDisposable
 
                 var frame = JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, result.Count));
                 _webSocketFrames.Enqueue(frame);
+                var frameText = Encoding.UTF8.GetString(buffer, 0, result.Count);
                 await webSocket.SendAsync(
-                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(frame)), WebSocketMessageType.Text, true, _cancellation.Token);
+                    Encoding.UTF8.GetBytes(CreateWebSocketResponse(webSocket, frame, frameText)), WebSocketMessageType.Text, true, _cancellation.Token);
             }
         }
         finally
         {
-            _webSockets.TryRemove(webSocket, out _);
+            if (_webSockets.TryRemove(webSocket, out var source) && source is not null)
+            {
+                _webSocketsBySource.TryRemove(KeyValuePair.Create(source, webSocket));
+            }
         }
     }
 
-    private string CreateWebSocketResponse(JsonElement frame)
+    private string CreateWebSocketResponse(WebSocket webSocket, JsonElement frame, string frameText)
     {
         var id = frame.GetProperty("id").GetInt32();
         if (TryThrottle())
@@ -415,7 +446,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
 
         var isStale = false;
-        if ((WebSocketPassword ?? Password) is { } password && (!AuthorizeFrame(frame, password, out isStale) || IsWebSocketAlwaysChallenging))
+        if ((WebSocketPassword ?? Password) is { } password && (!AuthorizeFrame(frame, frameText, password, out isStale) || IsWebSocketAlwaysChallenging))
         {
             var nonce = IssueNonce(isHexadecimal: false);
             var message = IsLegacy
@@ -425,10 +456,14 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         }
 
         _executed.Enqueue(frame.GetProperty("method").GetString()!);
+        var source = frame.GetProperty("src").GetString()!;
+        _webSockets[webSocket] = source;
+        _webSocketsBySource[source] = webSocket;
+
         return $$"""{ "id": {{id}}, "src": "{{Realm}}", "result": {{StatusJson}} }""";
     }
 
-    private bool AuthorizeFrame(JsonElement frame, string password, out bool isStale)
+    private bool AuthorizeFrame(JsonElement frame, string frameText, string password, out bool isStale)
     {
         isStale = false;
         if (!frame.TryGetProperty("auth", out var auth))
@@ -442,7 +477,10 @@ internal sealed class FakeShellyServer : IAsyncDisposable
         var expected = Hash(
             Hash($"admin:{Realm}:{password}") + $":{nonce}:{count}:{auth.GetProperty("cnonce").GetInt64()}:auth:" +
             Hash("dummy_method:dummy_uri"));
+
+        // Firmware 2.x takes the nonce from the frame as written: an escape such as \u002B does not match its nonce.
         if (auth.GetProperty("response").GetString() == expected &&
+            (IsLegacy || frameText.Contains($"\"{nonce}\"", StringComparison.Ordinal)) &&
             auth.GetProperty("username").GetString() == "admin" &&
             auth.GetProperty("realm").GetString() == Realm &&
             auth.GetProperty("algorithm").GetString() == "SHA-256" &&
