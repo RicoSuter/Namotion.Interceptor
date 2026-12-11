@@ -1,6 +1,6 @@
+using HomeBlaze.Abstractions.Networking;
 using Namotion.Devices.FritzBox.Model;
 using Namotion.Devices.FritzBox.Parsing;
-using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.FritzBox;
 

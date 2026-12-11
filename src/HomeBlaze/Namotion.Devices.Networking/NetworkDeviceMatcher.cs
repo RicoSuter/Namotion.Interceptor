@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Networking;
 using HomeBlaze.Abstractions.Sensors;
@@ -84,7 +83,7 @@ public sealed class NetworkDeviceMatcher<TClient>(
         Dictionary<TClient, IInterceptorSubject?> byHost)
     {
         var adapter = subject as INetworkAdapter;
-        if (MacAddresses.TryParse(adapter?.MacAddress, out var macAddress) &&
+        if (MacAddresses.Normalize(adapter?.MacAddress) is { } macAddress &&
             clientIndex.FindByMacAddress(macAddress) is { } client)
         {
             Claim(byMacAddress, client, subject);
@@ -128,7 +127,7 @@ public sealed class NetworkDeviceMatcher<TClient>(
 
     private sealed class ClientIndex
     {
-        private readonly Dictionary<PhysicalAddress, TClient> _byMacAddress = new();
+        private readonly Dictionary<string, TClient> _byMacAddress = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<TClient>> _byIpAddress = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<TClient>> _byHostName = new(StringComparer.Ordinal);
 
@@ -139,7 +138,7 @@ public sealed class NetworkDeviceMatcher<TClient>(
         {
             foreach (var client in clients)
             {
-                if (MacAddresses.TryParse(client.MacAddress, out var macAddress))
+                if (MacAddresses.Normalize(client.MacAddress) is { } macAddress)
                 {
                     _byMacAddress[macAddress] = client;
                 }
@@ -149,7 +148,7 @@ public sealed class NetworkDeviceMatcher<TClient>(
             }
         }
 
-        public TClient? FindByMacAddress(PhysicalAddress macAddress) => _byMacAddress.GetValueOrDefault(macAddress);
+        public TClient? FindByMacAddress(string macAddress) => _byMacAddress.GetValueOrDefault(macAddress);
 
         /// <returns>The single client that the IP address or the host address leads to, a present one first.</returns>
         public TClient? FindByHost(string? ipAddress, string? hostAddress)

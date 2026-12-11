@@ -10,11 +10,6 @@ namespace Namotion.Devices.Networking
         public string Pin { get; init; }
         public static Namotion.Devices.Networking.CertificateInfo Create(System.Security.Cryptography.X509Certificates.X509Certificate certificate) { }
     }
-    public static class MacAddresses
-    {
-        public static bool IsLocallyAdministered(string? macAddress) { }
-        public static string? Normalize(string? macAddress) { }
-    }
     public sealed class NetworkDeviceMatcher<TClient>
         where TClient :  class, HomeBlaze.Abstractions.Networking.INetworkClient, HomeBlaze.Abstractions.Sensors.IPresenceSensor
     {

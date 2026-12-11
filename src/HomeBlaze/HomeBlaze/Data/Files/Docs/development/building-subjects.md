@@ -943,7 +943,7 @@ Core platform interfaces and attributes:
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
-| Networking | `IConnectionState` |
+| Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
 | Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
@@ -1186,7 +1186,7 @@ Event source rule: the bus calls `Subscribe` while the object graph is being cha
 
 A router integration lists each device it sees on the network as a client entry (`INetworkClient`) and links it to the subject of the same device through a `DevicePath` state. `NetworkDeviceMatcher<TClient>` in `Namotion.Devices.Networking` finds that subject after each poll:
 
-- A subject that reports the MAC address of a client (`INetworkAdapter`), in any notation, matches that client.
+- A subject that reports the MAC address of a client (`INetworkAdapter`) matches that client. Both addresses are read as `MacAddresses` in `HomeBlaze.Abstractions.Networking` reads them: colon groups (`AA:BB:CC:DD:EE:FF`), dash groups (`aa-bb-cc-dd-ee-ff`), dot groups (`aabb.ccdd.eeff`) or no separators (`aabbccddeeff`), in any case. Any other notation, such as mixed separators, is not a MAC address and never matches.
 - Any other subject matches by its IP address or its `INetworkHost.HostAddress`, as an IP address or by the first label of a host name, but only while it is connected (`IConnectionState`), because a router keeps the last address of an absent device. The address must lead to a single client, a present one before absent ones.
 - A client that several subjects match is not linked, whatever the order of the subjects, and a match by MAC address wins over one by address.
 - Client entries (`INetworkClient`) of any router integration are never matched, and neither are the subjects of the integration itself, such as the router, so several router integrations can run side by side.

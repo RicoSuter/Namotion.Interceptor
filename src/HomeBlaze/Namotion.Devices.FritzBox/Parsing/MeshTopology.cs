@@ -1,5 +1,5 @@
 using System.Globalization;
-using Namotion.Devices.Networking;
+using HomeBlaze.Abstractions.Networking;
 
 namespace Namotion.Devices.FritzBox.Parsing;
 

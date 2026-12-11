@@ -1092,6 +1092,11 @@ namespace HomeBlaze.Abstractions.Networking
     {
         public static bool AreEqual(string? macAddress, string? otherMacAddress) { }
     }
+    public static class MacAddresses
+    {
+        public static bool IsLocallyAdministered(string? macAddress) { }
+        public static string? Normalize(string? macAddress) { }
+    }
 }
 namespace HomeBlaze.Abstractions.Security
 {
