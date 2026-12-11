@@ -11,7 +11,7 @@ Dependencies: none beyond Namotion.Interceptor; the Modbus TCP framing is built 
 - Static scaling and dynamic scale factors, also combined (value = raw * scale * 10^exponent)
 - Conversion to integer and floating point types, `decimal`, `bool`, `string`, enums, flags enums and their nullable forms
 - "Not available" raw patterns mapped to `null`
-- Per-subject base addresses, unit IDs and scale factor providers for reusable model classes
+- Per-subject base addresses, unit IDs, scale factor providers and guard registers for reusable model classes
 - Contiguous read batching with a configurable gap, split until the next connect when the device rejects a request
 - Discovery hook for firmware gating and runtime discovery
 - Automatic reconnection and diagnostics
@@ -74,7 +74,7 @@ Values convert as follows:
 - String reads two ASCII characters per register up to the first NUL and trims trailing spaces.
 - `NotAvailableValue` requires a nullable property and an integer data type, and is checked before scaling.
 - `Minimum` and `Maximum` compare the converted value, after `Scale` and the scale factor, in the precision of the property type, so `Scale = 0.01` with `Maximum = 1` accepts a raw 100. Like `NotAvailableValue`, they require a nullable property and apply when the value is read, so the property and its change subscribers see `null`; `NotAvailableValue` is checked first. They require an integer, `float`, `double` or `decimal` property, so not `bool`, enum, `TimeSpan` or `string`, must be finite with `Minimum` not greater than `Maximum`, and are not allowed on a scale factor property. A NaN F32 is outside every set range. Use a `decimal` property when the range edges must be exact, because `double` scaling such as `0.1 * 3` can land above `0.3`.
-- With a dynamic scale factor, a mapped value is not applied until its scale factor was read once, and is applied again whenever the scale factor changes. A scale factor reading as its own `NotAvailableValue` is unknown, so its dependents are not updated until it is available again.
+- With a dynamic scale factor, a value is scaled only with the scale factor of the current poll cycle. A value whose scale factor was not read in any batch of the cycle (its request failed) keeps its previous value and is applied on the next cycle that reads both, even when its raw registers did not change. The scale factor may sit in another batch of the same cycle. A value is also applied again whenever its scale factor changes. A scale factor reading as its own `NotAvailableValue` is unknown, so its dependents are not updated until it is available again. A scale factor cannot have a scale factor of its own: the connect fails with `ModbusConfigurationException`.
 - `Scale` combined with a scale factor multiplies both, so a percentage reported as 0 to 100 with an exponent can be converted to a fraction with `Scale = 0.01`.
 
 A subject implementing `IModbusBaseAddressProvider` makes its addresses relative to `BaseAddress`, so one class can describe a repeated block. Base addresses are not inherited by child subjects. `IModbusUnitIdProvider` sets the unit ID for a subject and its children, the nearest one taking precedence; otherwise `ModbusClientConfiguration.UnitId` applies. Base addresses and unit IDs are read on every connect, when the connector builds its read plan.
@@ -84,6 +84,22 @@ A subject whose scale factors live on another subject, such as a repeated block 
 Device libraries can derive from `ModbusRegisterAttribute` to preset values such as `AddressSpace` and `NotAvailableValue`. A property carries at most one register attribute, derived ones included. Mappings may overlap, so one register can back several properties, for example a status word read both as an enum and as a flag.
 
 Invalid mappings (for example `Scale` on an `int` property, or `Length` on a non-string) throw `ModbusConfigurationException` naming the property path when the source connects. The connect attempt fails and is retried after `RetryTime`.
+
+### Guard Registers
+
+A device that is restarting, or a block that is absent, may answer reads with zeros that look like valid values. A subject implementing `IModbusGuardProvider` names a guard: a register property of that subject and a condition on its raw registers. The guard applies to the mappings of the subject and of its children, the nearest one taking precedence, like the unit ID. It is read on every connect, when the connector builds its read plan.
+
+- `ModbusGuard.Equal(propertyName, expectedValue)` passes while the registers equal an integer, for example the model ID of a model. The property must have an integer data type (U16, S16, U32, S32, U64 or S64) that can hold the value.
+- `ModbusGuard.NotZero(propertyName)` passes while the registers are not all zero, for example the rated capacity of a battery.
+
+Guards are created only through these two factories. The connect fails with `ModbusConfigurationException` when the guard names an empty property name, a property that is not mapped or is excluded, or an expected value outside the data type. A guard is only resolved when its subject or a child has mapped properties. A mapping whose guard is not claimed by this source (for example because another source owns it) is dropped from this source, together with the values it guards.
+
+The guard is evaluated once per poll cycle, after all requests of the cycle were read, so it may sit in another batch than the values it guards. The registers are checked without allocating.
+
+- A guard that was read and fails sets every value it guards to `null`, once and not on every cycle. Properties of a non-nullable value type keep their last value, as for every other `null` the connector applies. All guarded values are applied again in full on the first cycle in which the guard passes, also those whose raw registers did not change. A failing guard therefore never leaves an old value looking current, also when a device answers zeros for hours while connected.
+- Under `Equal`, the guard register itself is applied normally, so a consumer still sees the value that failed the guard. Under `NotZero`, the guard register is a measurement and is set to `null` with the values it guards.
+- A guard that was not read in a cycle (its request failed) decides nothing: the values it guards keep their last value for that cycle, like any other failed read.
+- A guard or a scale factor that is rejected by the device (see [Resilience](#resilience)) takes its dependents with it: they become unavailable and are set to `null`, instead of silently keeping an old value.
 
 ## Discovery
 
@@ -184,6 +200,7 @@ Mapped properties are owned by the source, so local changes reach it but are not
 ## Resilience
 
 - A request the device rejects as unsupported (exception code 1 illegal function, 2 illegal data address or 3 illegal data value) is re-read one mapping at a time in the same cycle when it spans several mappings. Its mappings keep being read one at a time until the next connect, so a rejected gap register or a device that rejects reads across block boundaries costs one failed request per connect, not one per cycle. A mapping that fails alone with one of these codes, in such a re-read or in a request of its own, is logged once, reported in `Diagnostics.Polling.UnavailablePropertyCount` and skipped until the next connect. Its property is set to null once, so its last value does not look current; properties of a non-nullable value type keep their last value. A mapping that fails alone with any other code stays isolated but is not marked unavailable.
+- A guard or scale factor that is marked unavailable makes the mappings that depend on it unavailable too, and sets their properties to null once (see [Guard Registers](#guard-registers)).
 - A request answered with any other exception code (for example 4 server failure, 6 server busy or 10 and 11 gateway errors) is transient: it is skipped for that cycle, its mappings keep their last value and the read plan stays unchanged. It is logged once, counted in `Diagnostics.Polling.TotalFailedRequests` and logged again when it succeeds.
 - A value that fails to convert (for example a scale factor exponent outside the `decimal` range) is logged and the property keeps its value.
 - Each reply is matched to its request by transaction ID. A reply with another transaction ID, such as a late reply to an earlier request that a device sends after recovering from a hang, is skipped, and the read waits for the matching reply until `RequestTimeout`. Each connection starts at a random transaction ID, so a late reply meant for an earlier connection is unlikely to match.
