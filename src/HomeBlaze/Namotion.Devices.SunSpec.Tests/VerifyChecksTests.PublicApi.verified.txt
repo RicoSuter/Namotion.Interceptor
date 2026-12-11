@@ -23,6 +23,14 @@ namespace Namotion.Devices.SunSpec.Blocks
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
+    public sealed class SunSpecBlockConfiguration : System.IEquatable<Namotion.Devices.SunSpec.Blocks.SunSpecBlockConfiguration>
+    {
+        public SunSpecBlockConfiguration() { }
+        public required int Address { get; init; }
+        public required string Definition { get; init; }
+        public required string Name { get; init; }
+        public int? UnitId { get; init; }
+    }
     public enum SunSpecBlockState
     {
         Pending = 0,
@@ -50,6 +58,8 @@ namespace Namotion.Devices.SunSpec
         public const int MaximumPollingIntervalSeconds = 3600;
         public const int MinimumPollingIntervalSeconds = 1;
         public SunSpecDevice(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.SunSpec.SunSpecDevice> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public Namotion.Devices.SunSpec.Blocks.SunSpecBlockConfiguration[] Blocks { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]

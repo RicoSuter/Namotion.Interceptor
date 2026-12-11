@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Devices.Energy;
+using Namotion.Devices.SunSpec.Blocks;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Devices.SunSpec.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -258,5 +259,22 @@ public class SunSpecDeviceIntegrationTests
         var dump = logger.Entries.First(entry => entry.Message.Contains("\"markerAddress\"", StringComparison.Ordinal)).Message;
         var json = dump[dump.IndexOf('{', StringComparison.Ordinal)..];
         Assert.Equal(CreateSolarEdgeChain().Build(), SunSpecTestChain.FromDump(json).Build());
+    }
+
+    [Fact]
+    public async Task WhenBlockConfigurationIsInvalid_ThenTheDeviceReportsAnErrorWithoutConnecting()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain().AddModel(1, new Dictionary<string, object?> { ["Mn"] = "SolarEdge" })));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+            device.Blocks = [new SunSpecBlockConfiguration { Name = "Battery1", Definition = "unknown_block", Address = 57600 }]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Error, message: "The device should report the invalid block.");
+        Assert.Contains("unknown_block", host.Device.StatusMessage);
+        Assert.Empty(server.Requests);
     }
 }

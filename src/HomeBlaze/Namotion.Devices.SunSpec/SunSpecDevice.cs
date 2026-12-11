@@ -8,6 +8,8 @@ using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.SunSpec.Blocks;
+using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Discovery;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Interceptor;
@@ -64,6 +66,7 @@ public partial class SunSpecDevice :
     private readonly ILogger<SunSpecDevice> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
     private readonly SunSpecDefinitionDirectory _definitionDirectory = new();
+    private readonly SunSpecBlockDefinitionDirectory _blockDefinitionDirectory = new();
 
     // Set before a source starts; read by its discovery on the source's thread.
     private byte[] _unitIds = [];
@@ -105,6 +108,16 @@ public partial class SunSpecDevice :
     internal TimeSpan MinimumRediscoveryInterval { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// Gets the validated blocks of the current source, each with its effective unit ID. Set before a source starts.
+    /// </summary>
+    internal SunSpecBlockConfiguration[] BlockConfigurations { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the block definitions of the current source: the built-in ones overridden by the definitions folder. Set before a source starts.
+    /// </summary>
+    internal IReadOnlyDictionary<string, SunSpecBlockDefinition> BlockDefinitions { get; private set; } = SunSpecBlockDefinitions.GetBuiltIn();
+
+    /// <summary>
     /// Gets how often <see cref="DiscoverAsync"/> ran.
     /// </summary>
     internal int DiscoveryCount { get; private set; }
@@ -144,6 +157,13 @@ public partial class SunSpecDevice :
     [Configuration]
     public partial bool IsRegisterDumpEnabled { get; set; }
 
+    /// <summary>
+    /// Gets or sets the vendor blocks to read next to the SunSpec chain. Empty means none; nothing outside the chain is
+    /// read unless it is configured here.
+    /// </summary>
+    [Configuration]
+    public partial SunSpecBlockConfiguration[] Blocks { get; set; }
+
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
 
@@ -180,6 +200,7 @@ public partial class SunSpecDevice :
         PollingInterval = TimeSpan.FromSeconds(10);
         ModelDefinitionsPath = null;
         IsRegisterDumpEnabled = false;
+        Blocks = [];
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -282,6 +303,17 @@ public partial class SunSpecDevice :
         }
 
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
+    }
+
+    /// <summary>
+    /// Gets the folder of user block definitions: the sibling folder "Blocks" of the model definitions folder, or
+    /// <c>null</c> without a model definitions folder.
+    /// </summary>
+    internal string? GetBlockDefinitionsDirectory()
+    {
+        var modelDirectory = GetModelDefinitionsDirectory();
+        var parent = modelDirectory is null ? null : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(modelDirectory));
+        return parent is null ? null : Path.Combine(parent, "Blocks");
     }
 
     /// <summary>
@@ -510,6 +542,15 @@ public partial class SunSpecDevice :
             {
                 _unitIds = unitIds;
                 _catalog = new SunSpecModelCatalog(_definitionDirectory.Load(GetModelDefinitionsDirectory(), SunSpecModelFactory.IsGenerated, _logger));
+
+                var blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger);
+                if (!SunSpecBlockConfigurationValidator.TryValidate(Blocks, unitIds, blockDefinitions, out var blocks, out var blockError))
+                {
+                    throw new InvalidDataException(blockError);
+                }
+
+                BlockDefinitions = blockDefinitions;
+                BlockConfigurations = blocks;
 
                 // The models still hold the previous source's polls, so they are only compared again after this source's discovery.
                 Volatile.Write(ref _isChainGuardArmed, false);
