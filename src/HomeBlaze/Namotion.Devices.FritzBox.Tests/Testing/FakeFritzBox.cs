@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 
 namespace Namotion.Devices.FritzBox.Tests.Testing;
 
@@ -51,7 +52,7 @@ internal sealed partial class FakeFritzBox : IAsyncDisposable
 
     internal string Password { get; set; } = "secret";
 
-    internal X509Certificate2 Certificate { get; set; } = CreateCertificate();
+    internal X509Certificate2 Certificate { get; set; } = TestCertificates.Create();
 
     /// <summary>
     /// The pin of <see cref="Certificate"/>.
@@ -174,14 +175,6 @@ internal sealed partial class FakeFritzBox : IAsyncDisposable
         }
 
         return fake;
-    }
-
-    internal static X509Certificate2 CreateCertificate()
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=fritz.box", key, HashAlgorithmName.SHA256);
-        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), null);
     }
 
     /// <summary>

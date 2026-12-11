@@ -9,6 +9,7 @@ using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Parsing;
 using Namotion.Devices.FritzBox.Tests.Testing;
 using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -319,7 +320,7 @@ public class FritzBoxLoopTests
     {
         // Arrange
         await using var fake = await FakeFritzBox.StartAsync();
-        using var other = FakeFritzBox.CreateCertificate();
+        using var other = TestCertificates.Create();
         var otherPin = CertificateInfo.Create(other).Pin;
         var router = CreateRouter(fake, pin: otherPin);
 

@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.FritzBox.Parsing;
 using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.FritzBox.Tests;
@@ -15,9 +16,13 @@ public sealed class FritzBoxDeviceMatcherTests : IDisposable
     [Fact]
     public void WhenFritzBoxClientIsInspected_ThenItIsANetworkClientAndNotANetworkAdapter()
     {
-        // Act & Assert
-        Assert.True(typeof(INetworkClient).IsAssignableFrom(typeof(FritzBoxClient)));
-        Assert.False(typeof(INetworkAdapter).IsAssignableFrom(typeof(FritzBoxClient)));
+        // Act
+        var isNetworkClient = typeof(INetworkClient).IsAssignableFrom(typeof(FritzBoxClient));
+        var isNetworkAdapter = typeof(INetworkAdapter).IsAssignableFrom(typeof(FritzBoxClient));
+
+        // Assert
+        Assert.True(isNetworkClient);
+        Assert.False(isNetworkAdapter);
     }
 
     [Fact]
