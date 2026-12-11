@@ -166,6 +166,24 @@ public partial class ModbusPollerGuardTests
     }
 
     [Fact]
+    public async Task WhenAGuardedValueIsWrittenLocallyWhileTheGuardFails_ThenNullIsAppliedAgain()
+    {
+        // Arrange
+        var (poller, reader, _) = CreateGuarded();
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(0, 0);
+        await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+        poller.RequestReapply(poller.Bindings.Single(binding => binding.Property.Name == nameof(GuardedSubject.Value)).Property);
+
+        // Act
+        var applied = await ModbusPollerTests.ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Single(applied);
+        Assert.Null(applied[nameof(GuardedSubject.Value)]);
+    }
+
+    [Fact]
     public async Task WhenGuardFailsOnANonNullableProperty_ThenItKeepsItsLastValue()
     {
         // Arrange

@@ -234,7 +234,10 @@ internal sealed class ModbusPoller
 
             binding.HasCurrent = false;
             binding.HasLast = false;
-            if (!binding.IsGuardNulled)
+
+            // A local write while the guard fails is reverted to null, so it never looks like a device value.
+            var isReapplyRequested = binding.ConsumeReapplyRequest();
+            if (!binding.IsGuardNulled || isReapplyRequested)
             {
                 binding.IsGuardNulled = true;
                 ApplyNull(state, apply, binding);
