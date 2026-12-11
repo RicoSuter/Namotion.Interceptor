@@ -90,6 +90,7 @@ public sealed class PageTestGraph
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
         services.AddSingleton(_ => new SubjectPathResolver(context, () => storage));
+        services.AddSingleton<HomeBlaze.Services.Messaging.EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton<MarkdownContentParser>();
         var serviceProvider = services.BuildServiceProvider();
