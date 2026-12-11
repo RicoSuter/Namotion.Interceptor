@@ -82,6 +82,7 @@ Enable "Log register dump" to log the raw registers of every model in the chain.
 ## Known Limitations
 
 - Some timestamps, which SunSpec stores as seconds since 2000, are shown as durations.
+- Enum and bitfield points of models from own definitions and of vendor blocks show their number, not their symbol name, because their properties are created at runtime as plain integers. The built-in models show names. For example, the SolarEdge battery block shows Status 6 for PRESERVE_CHARGE; the symbols are listed in the block definition.
 - The nine harmonics text points of model 64411 (150 registers each) cost two requests each per poll, plus a second read of both requests in the same poll when they change, and a text that changes faster than one pair of reads is not applied.
 
 ## Network
