@@ -132,7 +132,7 @@ public enum StateUnit
     MillimeterPerHour,      // 5 mm/h
     Kilobyte,               // 1024 KB
     KilobytePerSecond,      // 100 KB/s
-    MegabitPerSecond,       // 100 Mbps
+    MegabitPerSecond,       // 100 Mbit/s
     LiterPerHour,           // 50 L/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
@@ -156,7 +156,8 @@ public enum StateUnit
     KilometerPerHour,       // 87 km/h (vehicle speed)
     Bar,                    // 2.9 bar (tire pressure)
     PartsPerMillion,        // 612 ppm (carbon dioxide)
-    MicrogramPerCubicMeter  // 12.5 µg/m³ (particulate matter)
+    MicrogramPerCubicMeter, // 12.5 µg/m³ (particulate matter)
+    Megahertz               // 80 MHz (Wi-Fi channel width)
 }
 ```
 
