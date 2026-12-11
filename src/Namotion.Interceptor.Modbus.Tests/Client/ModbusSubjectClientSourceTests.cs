@@ -97,6 +97,18 @@ public partial class ModbusSubjectClientSourceTests
     }
 
     [InterceptorSubject]
+    public partial class GuardedDevice : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(ModelId), 103);
+
+        [ModbusRegister(50, ModbusDataType.U16)]
+        public partial int? ModelId { get; set; }
+
+        [ModbusRegister(51, ModbusDataType.U16)]
+        public partial int? Guarded { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class ScaledBlock
     {
         [ModbusRegister(0, ModbusDataType.S16)]
@@ -961,6 +973,42 @@ public partial class ModbusSubjectClientSourceTests
             Assert.DoesNotContain(server.Requests, request =>
                 request.FunctionCode == ModbusFunctionCode.ReadHoldingRegisters &&
                 request.Address <= 40 && request.Address + request.Quantity > 40);
+        }
+        finally
+        {
+            await source.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task WhenGuardPropertyIsOwnedByAnotherSource_ThenTheGuardedPropertiesAreNotRead()
+    {
+        // Arrange
+        using var server = new ModbusTestServer();
+        server.Start();
+        server.SetHoldingRegister<ushort>(50, 103);
+        server.SetHoldingRegister<ushort>(51, 7);
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var device = new GuardedDevice(context);
+        var modelId = new PropertyReference(device, nameof(GuardedDevice.ModelId));
+        var guarded = new PropertyReference(device, nameof(GuardedDevice.Guarded));
+        var otherSource = Mock.Of<ISubjectSource>();
+        Assert.True(modelId.SetSource(otherSource));
+        var logger = new RecordingLogger();
+        var source = CreateSource(device, server, logger);
+        using var recorder = SourceStateRecorder.SubscribeTo(source);
+        try
+        {
+            // Act
+            await source.StartAsync(CancellationToken.None);
+            await recorder.WaitForStatesAsync(TimeSpan.FromSeconds(30), "The source should synchronize.", SourceState.Synchronized);
+
+            // Assert
+            Assert.Null(device.Guarded);
+            Assert.False(guarded.TryGetSource(out _));
+            Assert.Equal(0, source.Diagnostics.ClaimedPropertyCount);
+            Assert.Single(logger.Errors, error =>
+                error.Contains(nameof(GuardedDevice.Guarded)) && error.Contains(nameof(GuardedDevice.ModelId)));
         }
         finally
         {

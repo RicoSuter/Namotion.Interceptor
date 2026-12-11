@@ -56,6 +56,24 @@ internal sealed class ModbusRegisterBinding
     /// </summary>
     public PropertyReference? ScaleFactorReference { get; init; }
 
+    /// <summary>
+    /// Gets the property of the guard register of this mapping, from an <see cref="IModbusGuardProvider"/>, or
+    /// <c>null</c> when the mapping has no guard.
+    /// </summary>
+    public PropertyReference? GuardReference { get; init; }
+
+    /// <summary>
+    /// Gets or sets the binding of the guard register, which is this binding for the guard register itself.
+    /// </summary>
+    public ModbusRegisterBinding? Guard { get; set; }
+
+    /// <summary>
+    /// Gets or sets the integer the guard registers must equal, or <c>null</c> when they must not be all zero.
+    /// </summary>
+    public long? GuardExpectedValue { get; set; }
+
+    public bool IsGuardedBySelf => ReferenceEquals(Guard, this);
+
     // Poll-cycle state: only the read and the apply of one cycle touch it, and the source runs one cycle at a time.
     public byte[] CurrentRaw { get; }
 

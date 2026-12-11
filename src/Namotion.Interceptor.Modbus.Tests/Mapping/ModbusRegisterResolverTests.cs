@@ -359,6 +359,68 @@ public partial class ModbusRegisterResolverTests
             => propertyName == nameof(Duration) ? new PropertyReference(this, nameof(DurationScaleFactor)) : null;
     }
 
+    [InterceptorSubject]
+    public partial class GuardedParent : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(ModelId), 103);
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial int? ModelId { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+
+        public partial GuardedChild? Child { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class GuardedChild
+    {
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class UnmappedGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal("Missing", 1);
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class FloatEqualGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(Marker), 1);
+
+        [ModbusRegister(0, ModbusDataType.F32)]
+        public partial float? Marker { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class FloatNotZeroGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.NotZero(nameof(Marker));
+
+        [ModbusRegister(0, ModbusDataType.F32)]
+        public partial float? Marker { get; set; }
+
+        [ModbusRegister(2, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class UnmappedSubjectWithGuard : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => ModbusGuard.Equal("Missing", 1);
+
+        public partial string? Name { get; set; }
+    }
+
     private static IInterceptorSubjectContext CreateContext()
         => InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
 
@@ -608,6 +670,102 @@ public partial class ModbusRegisterResolverTests
 
         // Assert
         Assert.StartsWith("Invalid Modbus mapping on Power:", exception.Message);
+    }
+
+    [Fact]
+    public void WhenSubjectProvidesAGuard_ThenItsBindingsReferenceTheGuardBinding()
+    {
+        // Arrange
+        var parent = new GuardedParent(CreateContext());
+
+        // Act
+        var bindings = ModbusRegisterResolver.Resolve(parent, 1, new HashSet<PropertyReference>());
+
+        // Assert
+        var guard = Find(bindings, parent, nameof(GuardedParent.ModelId));
+        Assert.Same(guard, guard.Guard);
+        Assert.True(guard.IsGuardedBySelf);
+        var value = Find(bindings, parent, nameof(GuardedParent.Value));
+        Assert.Same(guard, value.Guard);
+        Assert.False(value.IsGuardedBySelf);
+        Assert.Equal(103, guard.GuardExpectedValue);
+        Assert.Equal(103, value.GuardExpectedValue);
+    }
+
+    [Fact]
+    public void WhenChildHasNoGuard_ThenItInheritsTheNearestAncestorsGuard()
+    {
+        // Arrange
+        var parent = new GuardedParent(CreateContext());
+        var child = new GuardedChild();
+        parent.Child = child;
+
+        // Act
+        var bindings = ModbusRegisterResolver.Resolve(parent, 1, new HashSet<PropertyReference>());
+
+        // Assert
+        var childValue = Find(bindings, child, nameof(GuardedChild.Value));
+        Assert.Same(Find(bindings, parent, nameof(GuardedParent.ModelId)), childValue.Guard);
+        Assert.Equal(103, childValue.GuardExpectedValue);
+    }
+
+    [Fact]
+    public void WhenGuardPropertyIsNotMapped_ThenResolveThrows()
+    {
+        // Arrange
+        var subject = new UnmappedGuardSubject(CreateContext());
+
+        // Act & Assert
+        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+    }
+
+    [Fact]
+    public void WhenGuardPropertyIsExcluded_ThenResolveThrows()
+    {
+        // Arrange
+        var parent = new GuardedParent(CreateContext());
+        var excluded = new HashSet<PropertyReference> { new(parent, nameof(GuardedParent.ModelId)) };
+
+        // Act & Assert
+        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(parent, 1, excluded));
+    }
+
+    [Fact]
+    public void WhenEqualGuardIsNotAnInteger_ThenResolveThrows()
+    {
+        // Arrange
+        var subject = new FloatEqualGuardSubject(CreateContext());
+
+        // Act & Assert
+        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+    }
+
+    [Fact]
+    public void WhenNotZeroGuardIsAFloat_ThenItResolves()
+    {
+        // Arrange
+        var subject = new FloatNotZeroGuardSubject(CreateContext());
+
+        // Act
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+
+        // Assert
+        var value = Find(bindings, subject, nameof(FloatNotZeroGuardSubject.Value));
+        Assert.Same(Find(bindings, subject, nameof(FloatNotZeroGuardSubject.Marker)), value.Guard);
+        Assert.Null(value.GuardExpectedValue);
+    }
+
+    [Fact]
+    public void WhenGuardedSubjectHasNoBindings_ThenResolveSucceeds()
+    {
+        // Arrange
+        var subject = new UnmappedSubjectWithGuard(CreateContext());
+
+        // Act
+        var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
+
+        // Assert
+        Assert.Empty(bindings);
     }
 
     public static TheoryData<Func<IInterceptorSubjectContext, IInterceptorSubject>> InvalidSubjects => new()
