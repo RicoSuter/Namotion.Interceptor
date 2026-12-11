@@ -145,38 +145,17 @@ internal sealed class ModbusPoller
     /// <summary>
     /// Applies the bindings whose raw value changed, whose scale factor changed, or that were asked to be reapplied,
     /// then remembers the current raw values. Skips the bindings whose property the source no longer owns. A binding
-    /// whose guard or scale factor was not read this cycle is held, and one whose guard failed is set to <c>null</c>.
+    /// whose guard or scale factor was not read this cycle is held, and one whose guard failed or whose scale factor
+    /// reads as its Not Available value is set to <c>null</c>.
     /// </summary>
     public void ApplyChanges<TState>(TState state, Action<TState, PropertyReference, object?> apply)
     {
         ApplyGuards(state, apply);
-        HoldValuesWithoutCurrentScaleFactor();
+        DetectChanges();
 
         foreach (var binding in _bindings)
         {
-            binding.ChangedThisCycle = binding.HasCurrent &&
-                (!binding.HasLast || !binding.CurrentRaw.AsSpan().SequenceEqual(binding.LastRaw));
-        }
-
-        foreach (var binding in _bindings)
-        {
-            if (!ConsumeApplyRequirement(binding) || !IsOwned(binding) || !TryGetScaleFactorExponent(binding.ScaleFactor, out var exponent))
-            {
-                continue;
-            }
-
-            object? value;
-            try
-            {
-                value = binding.Reader(binding.CurrentRaw, exponent);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Failed to convert Modbus mapping {Path}.", binding.Path);
-                continue;
-            }
-
-            apply(state, binding.Property, value);
+            ApplyValue(state, apply, binding);
         }
 
         ApplyPendingNulls(state, apply);
@@ -189,6 +168,53 @@ internal sealed class ModbusPoller
                 binding.HasLast = true;
             }
         }
+    }
+
+    /// <summary>
+    /// Holds the values whose scale factor was not read this cycle, so none is scaled with an old scale factor, and
+    /// sets <see cref="ModbusRegisterBinding.ChangedThisCycle"/>.
+    /// </summary>
+    private void DetectChanges()
+    {
+        // One pass suffices: the resolver rejects a scale factor that has a scale factor of its own, so the HasCurrent
+        // of every scale factor is final before this loop.
+        foreach (var binding in _bindings)
+        {
+            if (binding.ScaleFactor is { HasCurrent: false })
+            {
+                binding.HasCurrent = false;
+            }
+
+            binding.ChangedThisCycle = binding.HasCurrent &&
+                (!binding.HasLast || !binding.CurrentRaw.AsSpan().SequenceEqual(binding.LastRaw));
+        }
+    }
+
+    private void ApplyValue<TState>(TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding)
+    {
+        if (binding.ScaleFactor is { HasCurrent: true } scaleFactor && IsNotAvailable(scaleFactor))
+        {
+            NullWhileScaleFactorIsNotAvailable(state, apply, binding, scaleFactor);
+            return;
+        }
+
+        if (!ConsumeApplyRequirement(binding) || !IsOwned(binding))
+        {
+            return;
+        }
+
+        object? value;
+        try
+        {
+            value = binding.Reader(binding.CurrentRaw, GetScaleFactorExponent(binding.ScaleFactor));
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Failed to convert Modbus mapping {Path}.", binding.Path);
+            return;
+        }
+
+        apply(state, binding.Property, value);
     }
 
     /// <summary>
@@ -254,21 +280,22 @@ internal sealed class ModbusPoller
     }
 
     /// <summary>
-    /// Holds the values whose scale factor was not read this cycle, so none is scaled with an old scale factor.
+    /// Sets a value whose scale factor reads as Not Available to <c>null</c> on the cycle the scale factor became Not
+    /// Available, and again after a local write, like an unimplemented point. The first available value of the scale
+    /// factor is a change, which applies the value again in full.
     /// </summary>
-    private void HoldValuesWithoutCurrentScaleFactor()
+    private void NullWhileScaleFactorIsNotAvailable<TState>(
+        TState state, Action<TState, PropertyReference, object?> apply, ModbusRegisterBinding binding, ModbusRegisterBinding scaleFactor)
     {
-        // One pass suffices: the resolver rejects a scale factor that has a scale factor of its own.
-        foreach (var binding in _bindings)
+        // A value that was not read keeps a local write until it is read, like any other value.
+        var isReapplyRequested = binding.HasCurrent && binding.ConsumeReapplyRequest();
+        if (scaleFactor.ChangedThisCycle || isReapplyRequested)
         {
-            if (binding.ScaleFactor is { HasCurrent: false })
-            {
-                binding.HasCurrent = false;
-            }
+            ApplyNull(state, apply, binding);
         }
     }
 
-    // Call exactly once per binding per cycle: it consumes the reapply request and may clear HasLast.
+    // Call at most once per binding per cycle: it consumes the reapply request and may clear HasLast.
     private static bool ConsumeApplyRequirement(ModbusRegisterBinding binding)
     {
         var isScaleFactorChanged = binding.ScaleFactor is { ChangedThisCycle: true };
@@ -320,31 +347,22 @@ internal sealed class ModbusPoller
         }
     }
 
-    private static bool TryGetScaleFactorExponent(ModbusRegisterBinding? scaleFactor, out int exponent)
+    private static bool IsNotAvailable(ModbusRegisterBinding binding)
     {
-        exponent = 0;
+        var attribute = binding.Attribute;
+        return ModbusRegisterCodec.IsNotAvailable(binding.CurrentRaw, attribute.DataType, attribute.WordOrder, attribute.NotAvailableValue);
+    }
+
+    private static int GetScaleFactorExponent(ModbusRegisterBinding? scaleFactor)
+    {
         if (scaleFactor is null)
         {
-            return true;
+            return 0;
         }
 
-        if (!scaleFactor.HasCurrent)
-        {
-            // Unreachable while HoldValuesWithoutCurrentScaleFactor holds every dependent of an unread scale factor.
-            return false;
-        }
-
-        ReadOnlySpan<byte> scaleFactorRaw = scaleFactor.CurrentRaw;
-
+        Debug.Assert(scaleFactor.HasCurrent, "A value whose scale factor was not read this cycle is held.");
         var attribute = scaleFactor.Attribute;
-        if (ModbusRegisterCodec.IsNotAvailable(scaleFactorRaw, attribute.DataType, attribute.WordOrder, attribute.NotAvailableValue))
-        {
-            // Unknown like an unread one; its next available value is a change that reapplies this.
-            return false;
-        }
-
-        exponent = (int)ModbusRegisterCodec.ReadInteger(scaleFactorRaw, attribute.DataType, attribute.WordOrder);
-        return true;
+        return (int)ModbusRegisterCodec.ReadInteger(scaleFactor.CurrentRaw, attribute.DataType, attribute.WordOrder);
     }
 
     /// <summary>

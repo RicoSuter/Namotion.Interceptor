@@ -258,33 +258,56 @@ public partial class ModbusPollerTests
         Assert.Equal(1.23m, Assert.Single(applied).Value);
     }
 
-    [Fact]
-    public async Task WhenScaleFactorIsNotAvailable_ThenDependentIsNotUpdatedUntilItIsAvailableAgain()
+    private static (ModbusPoller Poller, FakeRegisterReader Reader) CreateNotAvailableScaleFactor(ushort factor)
     {
-        // Arrange
         var subject = new NotAvailableScaleFactorSubject(CreateContext());
         var bindings = ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>());
-        var poller = CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance);
         var reader = new FakeRegisterReader();
-        reader.SetRegister(0, unchecked((ushort)-1));
+        reader.SetRegister(0, factor);
         reader.SetRegister(1, 123);
-        await poller.ReadAsync(reader, CancellationToken.None);
-        var availableCycle = Apply(poller);
+        return (CreatePoller(bindings, 0, new ModbusPollingMetrics(), NullLogger.Instance), reader);
+    }
+
+    [Fact]
+    public async Task WhenScaleFactorBecomesNotAvailable_ThenDependentIsNullOnceUntilItIsAvailableAgain()
+    {
+        // Arrange
+        var (poller, reader) = CreateNotAvailableScaleFactor(unchecked((ushort)-1));
+        var availableCycle = await ReadAndApplyAsync(poller, reader);
         reader.SetRegister(0, 0x8000);
         reader.SetRegister(1, 124);
 
         // Act
-        await poller.ReadAsync(reader, CancellationToken.None);
-        var notAvailableCycle = Apply(poller);
+        var notAvailableCycle = await ReadAndApplyAsync(poller, reader);
+        reader.SetRegister(1, 125);
+        var stillNotAvailableCycle = await ReadAndApplyAsync(poller, reader);
         reader.SetRegister(0, unchecked((ushort)-1));
-        await poller.ReadAsync(reader, CancellationToken.None);
-        var availableAgainCycle = Apply(poller);
+        var availableAgainCycle = await ReadAndApplyAsync(poller, reader);
 
         // Assert
         Assert.Equal(12.3m, availableCycle["Scaled"]);
-        Assert.Null(Assert.Single(notAvailableCycle, pair => pair.Key == "Factor").Value);
-        Assert.False(notAvailableCycle.ContainsKey("Scaled"));
-        Assert.Equal(12.4m, availableAgainCycle["Scaled"]);
+        Assert.Null(notAvailableCycle["Factor"]);
+        Assert.Null(notAvailableCycle["Scaled"]);
+        Assert.Empty(stillNotAvailableCycle);
+        Assert.Equal(12.5m, availableAgainCycle["Scaled"]);
+    }
+
+    [Fact]
+    public async Task WhenDependentIsWrittenLocallyWhileItsScaleFactorIsNotAvailable_ThenNullIsAppliedAgain()
+    {
+        // Arrange
+        var (poller, reader) = CreateNotAvailableScaleFactor(0x8000);
+        var firstCycle = await ReadAndApplyAsync(poller, reader);
+        poller.RequestReapply(poller.Bindings.Single(binding => binding.Property.Name == "Scaled").Property);
+
+        // Act
+        var writtenCycle = await ReadAndApplyAsync(poller, reader);
+        var laterCycle = await ReadAndApplyAsync(poller, reader);
+
+        // Assert
+        Assert.Null(firstCycle["Scaled"]);
+        Assert.Null(Assert.Single(writtenCycle, pair => pair.Key == "Scaled").Value);
+        Assert.Empty(laterCycle);
     }
 
     [Fact]
