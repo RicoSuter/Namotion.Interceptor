@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;

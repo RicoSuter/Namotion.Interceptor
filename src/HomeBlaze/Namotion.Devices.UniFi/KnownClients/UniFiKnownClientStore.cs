@@ -1,32 +1,8 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using Namotion.Interceptor;
 
-namespace Namotion.Devices.UniFi;
-
-/// <summary>
-/// A client the console listed once. Only what is needed to show it again after a restart is kept.
-/// </summary>
-internal sealed record KnownClient(string MacAddress, string? Name, DateTimeOffset LastSeen);
-
-/// <summary>
-/// The content of the known client file: the site the clients were seen on and the clients.
-/// </summary>
-internal sealed record KnownClientFile(string? SiteId, IReadOnlyList<KnownClient> Clients);
-
-internal interface IUniFiKnownClientStore
-{
-    /// <param name="isCorrupt">Whether the file exists but could not be read; the result is then empty, as for a missing file.</param>
-    /// <returns>The content of the file, an empty file object when it is missing or unreadable. Never throws for that.</returns>
-    KnownClientFile Load(out bool isCorrupt);
-
-    /// <summary>
-    /// Replaces the file with the content, atomically.
-    /// </summary>
-    /// <exception cref="IOException">The file could not be written.</exception>
-    void Save(KnownClientFile file);
-}
+namespace Namotion.Devices.UniFi.KnownClients;
 
 /// <summary>
 /// Keeps the known clients in a JSON file.
@@ -117,7 +93,3 @@ internal sealed class UniFiKnownClientStore(string filePath) : IUniFiKnownClient
         }
     }
 }
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(KnownClientFile))]
-internal sealed partial class UniFiKnownClientJsonContext : JsonSerializerContext;

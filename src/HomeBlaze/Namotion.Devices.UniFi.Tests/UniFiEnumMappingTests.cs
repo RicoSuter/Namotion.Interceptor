@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Generated.Models;
+using Namotion.Devices.UniFi.Client.Mapping;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;

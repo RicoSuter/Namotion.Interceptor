@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Kiota.Abstractions;
 using Namotion.Devices.Networking;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 
 namespace Namotion.Devices.UniFi.Client;

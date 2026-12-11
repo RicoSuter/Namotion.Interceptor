@@ -1,6 +1,6 @@
-using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Setup;
 
 /// <summary>
 /// The status messages of a console and a connection check. None contains the API key.

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Namotion.Devices.UniFi.KnownClients;
 
 namespace Namotion.Devices.UniFi.Tests.Testing;
 

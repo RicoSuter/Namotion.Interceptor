@@ -6,6 +6,7 @@ using HomeBlaze.Abstractions.Devices;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.UniFi.KnownClients;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.UniFi;

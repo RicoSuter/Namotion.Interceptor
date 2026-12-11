@@ -1,7 +1,7 @@
 using HomeBlaze.Abstractions.Discovery;
 using HomeBlaze.Abstractions.Networking;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Discovery;
 
 /// <summary>
 /// A UniFi console that answered the discovery request sent to UDP port 10001.

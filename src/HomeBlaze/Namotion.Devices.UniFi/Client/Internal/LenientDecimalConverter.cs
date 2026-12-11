@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Namotion.Devices.UniFi.Client;
+namespace Namotion.Devices.UniFi.Client.Internal;
 
 /// <summary>
 /// Reads a number written as a JSON number or as text, and reads any other value as null instead of failing.

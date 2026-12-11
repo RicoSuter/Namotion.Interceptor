@@ -1,7 +1,7 @@
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Setup;
 
 /// <summary>
 /// Finds the site a console reads.

@@ -1,9 +1,10 @@
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Kiota.Abstractions.Serialization;
 using Namotion.Devices.UniFi.Client.Generated.Models;
+using Namotion.Devices.UniFi.Client.Internal;
 using Namotion.Devices.UniFi.Model;
 
-namespace Namotion.Devices.UniFi.Client;
+namespace Namotion.Devices.UniFi.Client.Mapping;
 
 internal static class UniFiClientMapper
 {

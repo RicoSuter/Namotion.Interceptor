@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
@@ -180,7 +181,7 @@ public class UniFiPollerTests
         var handler = Fixtures.CreateHandler().Override($"/sites/{SiteId}/devices", HttpStatusCode.OK, overviews.ToJsonString());
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<Client.UniFiResponseException>(() => Fixtures.PollAsync(handler));
+        var exception = await Assert.ThrowsAsync<UniFiResponseException>(() => Fixtures.PollAsync(handler));
         Assert.Equal("devices", exception.Endpoint);
         Assert.Contains("no valid MAC address", exception.Message);
     }

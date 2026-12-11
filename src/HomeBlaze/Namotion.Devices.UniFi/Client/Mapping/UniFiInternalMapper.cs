@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.UniFi.Client.Internal;
 
-namespace Namotion.Devices.UniFi.Client;
+namespace Namotion.Devices.UniFi.Client.Mapping;
 
 /// <summary>
 /// Maps the values of the internal API that the snapshot carries.

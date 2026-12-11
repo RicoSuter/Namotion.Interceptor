@@ -1,6 +1,7 @@
 using System.Net;
 using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.UniFi.KnownClients;
 using Namotion.Devices.UniFi.Model;
 
 namespace Namotion.Devices.UniFi;

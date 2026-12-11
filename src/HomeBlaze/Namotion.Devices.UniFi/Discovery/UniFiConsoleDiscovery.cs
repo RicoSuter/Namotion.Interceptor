@@ -2,7 +2,7 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Discovery;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Discovery;
 
 /// <summary>
 /// Finds UniFi consoles with the discovery request of UniFi devices, sent to UDP port 10001 of the local network.

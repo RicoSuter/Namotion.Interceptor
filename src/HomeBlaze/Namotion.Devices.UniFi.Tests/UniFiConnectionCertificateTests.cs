@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking;
 using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 

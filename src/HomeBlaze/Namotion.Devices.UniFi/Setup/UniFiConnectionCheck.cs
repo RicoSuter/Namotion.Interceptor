@@ -1,40 +1,9 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 
-namespace Namotion.Devices.UniFi;
-
-/// <summary>
-/// A site a setup dialog offers.
-/// </summary>
-/// <param name="Name">The name to show: the site's name, else its internal reference, else its id.</param>
-/// <param name="Value">
-/// The value to store in <see cref="UniFiConsole.Site"/>: the site's internal reference, else its id; neither changes
-/// when the site is renamed.
-/// </param>
-public sealed record UniFiSiteOption(string Name, string Value);
-
-/// <summary>
-/// The result of a connection check.
-/// </summary>
-/// <param name="IsSuccess">Whether the console accepted the API key and listed its sites.</param>
-/// <param name="HostAddress">
-/// The host address exactly as checked, normalized (trimmed, brackets stripped for IPv6 without a port), for a setup
-/// dialog to save alongside the other settings. Null when the input was invalid, since no address was ever checked.
-/// </param>
-/// <param name="ErrorMessage">Why the check failed, or null on success.</param>
-/// <param name="ApplicationVersion">The version of the Network application, or null on failure.</param>
-/// <param name="Sites">The sites of the console that can be configured, empty on failure.</param>
-/// <param name="PublicKeyPin">The key the console presented, to store in <see cref="UniFiConsole.PublicKeyPin"/>.</param>
-/// <param name="CertificateFingerprint">The SHA-256 fingerprint of the console's certificate, the form browsers show, for the user to compare.</param>
-public sealed record UniFiConnectionCheckResult(
-    bool IsSuccess,
-    string? HostAddress,
-    string? ErrorMessage,
-    string? ApplicationVersion,
-    IReadOnlyList<UniFiSiteOption> Sites,
-    string? PublicKeyPin,
-    string? CertificateFingerprint);
+namespace Namotion.Devices.UniFi.Setup;
 
 /// <summary>
 /// Reads a console once, for a setup dialog or a standalone host to confirm the address, the API key and the

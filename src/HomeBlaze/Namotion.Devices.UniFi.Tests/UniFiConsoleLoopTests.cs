@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking;
 using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.KnownClients;
+using Namotion.Devices.UniFi.Setup;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;

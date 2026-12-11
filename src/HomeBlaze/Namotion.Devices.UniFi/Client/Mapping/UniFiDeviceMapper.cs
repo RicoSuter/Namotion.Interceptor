@@ -1,9 +1,11 @@
 using System.Globalization;
 using HomeBlaze.Abstractions.Networking;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated.Models;
+using Namotion.Devices.UniFi.Client.Internal;
 using Namotion.Devices.UniFi.Model;
 
-namespace Namotion.Devices.UniFi.Client;
+namespace Namotion.Devices.UniFi.Client.Mapping;
 
 internal static class UniFiDeviceMapper
 {

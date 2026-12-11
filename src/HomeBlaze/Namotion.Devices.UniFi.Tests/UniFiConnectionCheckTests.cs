@@ -1,5 +1,5 @@
 using Namotion.Devices.Networking;
-using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Setup;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Client.Generated.V1.Sites.Item;
+using Namotion.Devices.UniFi.Client.Internal;
+using Namotion.Devices.UniFi.Client.Mapping;
 using Namotion.Devices.UniFi.Model;
 
 namespace Namotion.Devices.UniFi.Client;

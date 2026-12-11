@@ -8,6 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Networking;
 using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;

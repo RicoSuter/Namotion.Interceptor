@@ -2,6 +2,9 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.UniFi.Client;
+using Namotion.Devices.UniFi.Client.Errors;
+using Namotion.Devices.UniFi.KnownClients;
+using Namotion.Devices.UniFi.Setup;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking.Parent;
 

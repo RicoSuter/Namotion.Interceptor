@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 
-namespace Namotion.Devices.UniFi;
+namespace Namotion.Devices.UniFi.Discovery;
 
 /// <summary>
 /// A reply of a UniFi device to the discovery request sent to UDP port 10001.

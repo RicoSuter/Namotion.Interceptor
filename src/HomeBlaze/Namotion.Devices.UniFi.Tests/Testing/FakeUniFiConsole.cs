@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Networking;
 using Namotion.Devices.Networking.Tests.Testing;
-using Namotion.Devices.UniFi.Client;
 
 namespace Namotion.Devices.UniFi.Tests.Testing;
 

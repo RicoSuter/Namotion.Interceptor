@@ -3,8 +3,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Namotion.Devices.Networking;
+using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Client.Generated;
 using Namotion.Devices.UniFi.Client.Generated.Models;
+using Namotion.Devices.UniFi.Client.Internal;
 
 namespace Namotion.Devices.UniFi.Client;
 

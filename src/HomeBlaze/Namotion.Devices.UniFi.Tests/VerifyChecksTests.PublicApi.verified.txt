@@ -1,25 +1,74 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.UniFi.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
-namespace Namotion.Devices.UniFi.Client
+namespace Namotion.Devices.UniFi.Client.Errors
 {
-    public sealed class UniFiAuthenticationException : Namotion.Devices.UniFi.Client.UniFiException { }
-    public sealed class UniFiCertificateException : Namotion.Devices.UniFi.Client.UniFiException
+    public sealed class UniFiAuthenticationException : Namotion.Devices.UniFi.Client.Errors.UniFiException { }
+    public sealed class UniFiCertificateException : Namotion.Devices.UniFi.Client.Errors.UniFiException
     {
         public string Fingerprint { get; }
         public string PresentedPublicKeyPin { get; }
     }
     public abstract class UniFiException : System.Exception { }
-    public sealed class UniFiPermissionException : Namotion.Devices.UniFi.Client.UniFiException
+    public sealed class UniFiPermissionException : Namotion.Devices.UniFi.Client.Errors.UniFiException
     {
         public string Endpoint { get; }
     }
-    public sealed class UniFiResponseException : Namotion.Devices.UniFi.Client.UniFiException
+    public sealed class UniFiResponseException : Namotion.Devices.UniFi.Client.Errors.UniFiException
     {
         public string? Code { get; }
         public string? Detail { get; }
         public string Endpoint { get; }
         public int? StatusCode { get; }
+    }
+}
+namespace Namotion.Devices.UniFi.Discovery
+{
+    public sealed class UniFiConsoleDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.UniFi.UniFiConsole, Namotion.Devices.UniFi.Discovery.UniFiDiscoveredConsole>
+    {
+        public UniFiConsoleDiscovery(HomeBlaze.Abstractions.Discovery.IUdpDiscovery udpDiscovery) { }
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.UniFi.Discovery.UniFiConsoleDiscovery.<DiscoverAsync>d__5))]
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.UniFi.Discovery.UniFiDiscoveredConsole> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class UniFiDiscoveredConsole : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.UniFi.UniFiConsole>, System.IEquatable<Namotion.Devices.UniFi.Discovery.UniFiDiscoveredConsole>
+    {
+        public UniFiDiscoveredConsole(string MacAddress, string HostAddress, string? Name, string? Model, string NetworkVersion) { }
+        public string? Detail { get; }
+        public string DisplayName { get; }
+        public string HostAddress { get; init; }
+        public string Key { get; }
+        public string MacAddress { get; init; }
+        public string? Model { get; init; }
+        public string? Name { get; init; }
+        public string NetworkVersion { get; init; }
+        public bool Matches(Namotion.Devices.UniFi.UniFiConsole subject) { }
+    }
+}
+namespace Namotion.Devices.UniFi.Setup
+{
+    public static class UniFiConnectionCheck
+    {
+        public const string InvalidHostAddressMessage = "Enter the console\'s IP address or host name without https://, with a port only wh" +
+            "en it is not 443.";
+        public static System.Threading.Tasks.Task<Namotion.Devices.UniFi.Setup.UniFiConnectionCheckResult> CheckAsync(string hostAddress, string apiKey, System.Threading.CancellationToken cancellationToken) { }
+        public static bool TryNormalizeHostAddress(string? input, out string normalized) { }
+    }
+    public sealed class UniFiConnectionCheckResult : System.IEquatable<Namotion.Devices.UniFi.Setup.UniFiConnectionCheckResult>
+    {
+        public UniFiConnectionCheckResult(bool IsSuccess, string? HostAddress, string? ErrorMessage, string? ApplicationVersion, System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.Setup.UniFiSiteOption> Sites, string? PublicKeyPin, string? CertificateFingerprint) { }
+        public string? ApplicationVersion { get; init; }
+        public string? CertificateFingerprint { get; init; }
+        public string? ErrorMessage { get; init; }
+        public string? HostAddress { get; init; }
+        public bool IsSuccess { get; init; }
+        public string? PublicKeyPin { get; init; }
+        public System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.Setup.UniFiSiteOption> Sites { get; init; }
+    }
+    public sealed class UniFiSiteOption : System.IEquatable<Namotion.Devices.UniFi.Setup.UniFiSiteOption>
+    {
+        public UniFiSiteOption(string Name, string Value) { }
+        public string Name { get; init; }
+        public string Value { get; init; }
     }
 }
 namespace Namotion.Devices.UniFi
@@ -89,24 +138,6 @@ namespace Namotion.Devices.UniFi
         Wireless = 1,
         Vpn = 2,
         Teleport = 3,
-    }
-    public static class UniFiConnectionCheck
-    {
-        public const string InvalidHostAddressMessage = "Enter the console\'s IP address or host name without https://, with a port only wh" +
-            "en it is not 443.";
-        public static System.Threading.Tasks.Task<Namotion.Devices.UniFi.UniFiConnectionCheckResult> CheckAsync(string hostAddress, string apiKey, System.Threading.CancellationToken cancellationToken) { }
-        public static bool TryNormalizeHostAddress(string? input, out string normalized) { }
-    }
-    public sealed class UniFiConnectionCheckResult : System.IEquatable<Namotion.Devices.UniFi.UniFiConnectionCheckResult>
-    {
-        public UniFiConnectionCheckResult(bool IsSuccess, string? HostAddress, string? ErrorMessage, string? ApplicationVersion, System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.UniFiSiteOption> Sites, string? PublicKeyPin, string? CertificateFingerprint) { }
-        public string? ApplicationVersion { get; init; }
-        public string? CertificateFingerprint { get; init; }
-        public string? ErrorMessage { get; init; }
-        public string? HostAddress { get; init; }
-        public bool IsSuccess { get; init; }
-        public string? PublicKeyPin { get; init; }
-        public System.Collections.Generic.IReadOnlyList<Namotion.Devices.UniFi.UniFiSiteOption> Sites { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Router")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
@@ -192,12 +223,6 @@ namespace Namotion.Devices.UniFi
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
-    }
-    public sealed class UniFiConsoleDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.UniFi.UniFiConsole, Namotion.Devices.UniFi.UniFiDiscoveredConsole>
-    {
-        public UniFiConsoleDiscovery(HomeBlaze.Abstractions.Discovery.IUdpDiscovery udpDiscovery) { }
-        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.UniFi.UniFiConsoleDiscovery.<DiscoverAsync>d__5))]
-        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.UniFi.UniFiDiscoveredConsole> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiDevice : HomeBlaze.Abstractions.Common.ISoftwareState, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
@@ -287,19 +312,6 @@ namespace Namotion.Devices.UniFi
         ConnectionInterrupted = 7,
         Isolated = 8,
         IncorrectTopology = 9,
-    }
-    public sealed class UniFiDiscoveredConsole : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.UniFi.UniFiConsole>, System.IEquatable<Namotion.Devices.UniFi.UniFiDiscoveredConsole>
-    {
-        public UniFiDiscoveredConsole(string MacAddress, string HostAddress, string? Name, string? Model, string NetworkVersion) { }
-        public string? Detail { get; }
-        public string DisplayName { get; }
-        public string HostAddress { get; init; }
-        public string Key { get; }
-        public string MacAddress { get; init; }
-        public string? Model { get; init; }
-        public string? Name { get; init; }
-        public string NetworkVersion { get; init; }
-        public bool Matches(Namotion.Devices.UniFi.UniFiConsole subject) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiNetwork : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
@@ -425,12 +437,6 @@ namespace Namotion.Devices.UniFi
     public static class UniFiServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddUniFiConsole(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.UniFi.UniFiConsole>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
-    }
-    public sealed class UniFiSiteOption : System.IEquatable<Namotion.Devices.UniFi.UniFiSiteOption>
-    {
-        public UniFiSiteOption(string Name, string Value) { }
-        public string Name { get; init; }
-        public string Value { get; init; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class UniFiWifiNetwork : HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged

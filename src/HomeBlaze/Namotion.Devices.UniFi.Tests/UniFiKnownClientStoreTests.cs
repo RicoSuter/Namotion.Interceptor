@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.UniFi.KnownClients;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;

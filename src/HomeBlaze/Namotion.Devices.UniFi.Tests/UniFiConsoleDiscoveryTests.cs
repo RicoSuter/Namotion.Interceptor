@@ -1,3 +1,4 @@
+using Namotion.Devices.UniFi.Discovery;
 using Xunit;
 
 namespace Namotion.Devices.UniFi.Tests;

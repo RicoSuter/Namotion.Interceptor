@@ -2,14 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Networking;
+using Namotion.Devices.UniFi.Client.Errors;
 
-namespace Namotion.Devices.UniFi.Client;
-
-/// <summary>
-/// The result of one internal API request in a poll: the items, or why the request failed.
-/// </summary>
-internal readonly record struct UniFiInternalRead<T>(T?[]? Items, Exception? Failure)
-    where T : class;
+namespace Namotion.Devices.UniFi.Client.Internal;
 
 /// <summary>
 /// Reads the lists of the internal API, <c>/proxy/network/api/s/{site}/...</c>, that add values the official API
