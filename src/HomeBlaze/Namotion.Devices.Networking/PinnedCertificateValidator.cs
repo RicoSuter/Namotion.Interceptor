@@ -7,10 +7,12 @@ namespace Namotion.Devices.Networking;
 /// Accepts a device's certificate by its public key pin instead of its chain, and records each certificate the
 /// device presents. Thread-safe.
 /// </summary>
-/// <param name="pin">The pinned key, or null to trust the key of the first handshake and only that key after it.</param>
+/// <param name="pin">
+/// The pinned key, or null or blank to trust the key of the first handshake and only that key after it.
+/// </param>
 public sealed class PinnedCertificateValidator(string? pin)
 {
-    private string? _pin = pin;
+    private string? _pin = string.IsNullOrWhiteSpace(pin) ? null : pin;
     private CertificateInfo? _presented;
     private CertificateInfo? _rejected;
 
@@ -31,8 +33,8 @@ public sealed class PinnedCertificateValidator(string? pin)
     public CertificateInfo? Rejected => Volatile.Read(ref _rejected);
 
     /// <summary>
-    /// The <see cref="RemoteCertificateValidationCallback"/>: the device's certificate is self-signed and not issued
-    /// for its address, so the policy errors are ignored and the pinned key alone decides.
+    /// The <see cref="RemoteCertificateValidationCallback"/>: ignores the chain and name policy errors and accepts only
+    /// the pinned key.
     /// </summary>
     public bool Validate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {

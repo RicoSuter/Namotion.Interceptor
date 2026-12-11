@@ -26,6 +26,24 @@ public class PinnedCertificateValidatorTests
         Assert.Equal(CertificateInfo.Create(first).Pin, validator.TrustedPin);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void WhenCreatedWithABlankPin_ThenTheFirstKeyIsTrusted(string pin)
+    {
+        // Arrange
+        using var first = TestCertificates.Create();
+        var validator = new PinnedCertificateValidator(pin);
+
+        // Act
+        var isAccepted = validator.Validate(this, first, null, SslPolicyErrors.None);
+
+        // Assert
+        Assert.True(isAccepted);
+        Assert.Null(validator.Rejected);
+        Assert.Equal(CertificateInfo.Create(first).Pin, validator.TrustedPin);
+    }
+
     [Fact]
     public void WhenCreatedWithoutAPinAndALaterHandshakePresentsAnotherKey_ThenItIsRejected()
     {
