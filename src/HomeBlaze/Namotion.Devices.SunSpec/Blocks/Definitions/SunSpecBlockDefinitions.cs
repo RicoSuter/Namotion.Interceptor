@@ -116,6 +116,7 @@ internal static partial class SunSpecBlockDefinitions
         }
 
         var points = new Dictionary<string, SunSpecPointDefinition>(StringComparer.Ordinal);
+        var hasReadablePoint = false;
         foreach (var point in definition.Group.Points)
         {
             if (point.Type == "pad")
@@ -134,7 +135,13 @@ internal static partial class SunSpecBlockDefinitions
             }
 
             // Throws InvalidDataException for unknown types and wrong sizes.
-            SunSpecPointMapping.TryMap(point);
+            hasReadablePoint |= SunSpecPointMapping.TryMap(point) is not null;
+        }
+
+        // A block without a readable point has no read ranges, so its probe could never succeed.
+        if (!hasReadablePoint)
+        {
+            throw new JsonException($"The block {definition.Name} has no readable point.");
         }
 
         ValidateScaleFactors(definition, points);

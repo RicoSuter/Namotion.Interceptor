@@ -132,8 +132,8 @@ public partial class SunSpecDevice :
     internal TimeSpan MinimumPollingInterval { get; init; } = TimeSpan.FromSeconds(MinimumPollingIntervalSeconds);
 
     /// <summary>
-    /// Gets or sets the first interval between discoveries while a configured unit is missing; the effective polling
-    /// interval applies when it is longer. Only tests lower it.
+    /// Gets or sets the first interval between discoveries while a configured unit is missing or a block is pending; the
+    /// effective polling interval applies when it is longer. Only tests lower it.
     /// </summary>
     internal TimeSpan MinimumRediscoveryInterval { get; set; } = TimeSpan.FromSeconds(60);
 

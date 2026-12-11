@@ -39,10 +39,10 @@ Only configure unit IDs that exist. A unit ID the device does not answer at all 
 |---|---|---|
 | Stopped | No host address configured | "No host address configured" |
 | Starting | Connecting, no error yet | "Connecting..." |
-| Running | Connected and polling | Empty, or the missing units, such as "Unit 2 not found" or "No SunSpec unit found" |
+| Running | Connected and polling | Empty, or the missing units, such as "Unit 2 not found" or "No SunSpec unit found", and the blocks that are not read |
 | Error | The connection failed (stays set while reconnecting), or the configuration is invalid | The last error, or the configuration error |
 
-While a configured unit is missing, the device discovers its units again: first after one minute (or one polling interval, when longer), then twice as long after each attempt that still misses a unit, up to once an hour. The interval starts over when a unit is found or lost, or the configuration changes. Each attempt briefly reconnects; the status stays Running meanwhile. A unit that a gateway cannot reach (Modbus exceptions 10 and 11) is skipped; the other units are still read. When a polled model ID no longer matches the discovered chain, for example after a firmware update, the device disconnects, waits one polling interval and discovers the chain again.
+While a configured unit is missing or a vendor block is still pending, the device discovers its units again: first after one minute (or one polling interval, when longer), then twice as long after each attempt that finds the same units, up to once an hour. The interval starts over when a unit is found or lost, or the configuration changes. Each attempt briefly reconnects; the status stays Running meanwhile. A unit that a gateway cannot reach (Modbus exceptions 10 and 11) is skipped; the other units are still read. When a polled model ID no longer matches the discovered chain, for example after a firmware update, the device disconnects, waits one polling interval and discovers the chain again.
 
 ## Power Directions
 

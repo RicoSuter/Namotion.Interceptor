@@ -72,6 +72,7 @@ public class SunSpecBlockDefinitionsTests
         { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"E\": { \"cumulative\": true } },", """{ "name": "E", "type": "enum16", "size": 1, "symbols": [ { "name": "OFF", "value": 0 } ] }"""), "cannot be cumulative" },
         { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"S\": { \"cumulative\": true } },", """{ "name": "S", "type": "sunssf", "size": 1 }"""), "cannot be cumulative" },
         { Block("\"addresses\": [ 1 ],", "null"), "null point" },
+        { Block("\"addresses\": [ 1 ],", """{ "name": "P", "type": "pad", "size": 4 }"""), "no readable point" },
         { Block("\"addresses\": [ 1 ], \"pointOptions\": { \"A\": null },"), "null point" },
         { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "int16", "size": 1, "sf": "Missing" }"""), "point A of block x names the scale factor Missing" },
         { Block("\"addresses\": [ 1 ],", """{ "name": "A", "type": "int16", "size": 1, "sf": "P" }, { "name": "P", "type": "pad", "size": 1 }"""), "scale factor P" },
