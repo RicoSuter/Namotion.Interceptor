@@ -55,9 +55,10 @@ internal sealed class UniFiInternalApi(HttpClient httpClient, string baseUrl, st
         CancellationToken cancellationToken)
         where T : class
     {
-        if (string.IsNullOrEmpty(siteReference))
+        // The reference is escaped as one path segment, but a dot segment would still address another path.
+        if (siteReference is null or "" or "." or "..")
         {
-            return new UniFiInternalRead<T>(null, new InvalidOperationException("The site has no internal reference, which the internal API needs."));
+            return new UniFiInternalRead<T>(null, new InvalidOperationException("The site has no usable internal reference, which the internal API needs."));
         }
 
         try

@@ -376,21 +376,39 @@ public class UniFiInternalApiTests
         Assert.Contains(internalRequests, request => request.Path == Fixtures.InternalClientsPath);
     }
 
-    [Fact]
-    public async Task WhenTheSiteHasNoInternalReference_ThenNoInternalRequestIsSentAndItsValuesAreNull()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(".")]
+    [InlineData("..")]
+    public async Task WhenTheSiteHasNoUsableInternalReference_ThenNoInternalRequestIsSentAndItsValuesAreNull(string? internalReference)
     {
         // Arrange
         var handler = Fixtures.CreateHandler();
         using var connection = Fixtures.CreateConnection(handler);
 
         // Act
-        var snapshot = await UniFiPoller.PollAsync(connection, new UniFiSite(Fixtures.Site.Id, null), CancellationToken.None);
+        var snapshot = await UniFiPoller.PollAsync(connection, new UniFiSite(Fixtures.Site.Id, internalReference), CancellationToken.None);
 
         // Assert
         Assert.DoesNotContain(handler.Requests, request => request.Path.StartsWith("/proxy/network/api/", StringComparison.Ordinal));
         Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
         Assert.Null(GetClient(snapshot, WifiClientMac).SignalStrength);
         Assert.NotNull(GetDevice(snapshot, SwitchMac).Uptime);
+    }
+
+    [Fact]
+    public async Task WhenTheSiteReferenceHasReservedCharacters_ThenItIsSentAsOnePathSegment()
+    {
+        // Arrange
+        var handler = Fixtures.CreateHandler();
+        using var connection = Fixtures.CreateConnection(handler);
+
+        // Act
+        await UniFiPoller.PollAsync(connection, new UniFiSite(Fixtures.Site.Id, "a/../b?c"), CancellationToken.None);
+
+        // Assert
+        Assert.Contains(handler.Requests, request => request.Path == "/proxy/network/api/s/a%2F..%2Fb%3Fc/stat/device" && request.Query.Length == 0);
     }
 
     [Fact]
