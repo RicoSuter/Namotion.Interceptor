@@ -9,7 +9,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Merge;
 
 public class UniFiMergeTests
 {

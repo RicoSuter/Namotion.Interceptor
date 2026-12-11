@@ -2,7 +2,7 @@ using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Setup;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Setup;
 
 public class UniFiSiteResolverTests
 {

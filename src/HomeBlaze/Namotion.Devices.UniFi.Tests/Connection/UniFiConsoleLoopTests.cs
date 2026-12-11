@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Networking;
@@ -11,13 +10,12 @@ using Namotion.Devices.UniFi.KnownClients;
 using Namotion.Devices.UniFi.Setup;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Connection;
 
 public class UniFiConsoleLoopTests
 {
@@ -777,21 +775,5 @@ public class UniFiConsoleLoopTests
     private sealed class TestDataDirectory(string dataDirectory) : IDataDirectoryProvider
     {
         public string DataDirectory { get; } = dataDirectory;
-    }
-}
-
-[InterceptorSubject]
-public partial class TestConfigurationWriter : IConfigurationWriter
-{
-    private int _writeCount;
-
-    public int WriteCount => Volatile.Read(ref _writeCount);
-
-    public partial UniFiConsole? Console { get; set; }
-
-    public Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
-    {
-        Interlocked.Increment(ref _writeCount);
-        return Task.FromResult(true);
     }
 }

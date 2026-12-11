@@ -6,7 +6,7 @@ using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Client.Mapping;
 
 public class UniFiEnumMappingTests
 {

@@ -7,7 +7,7 @@ using Namotion.Devices.UniFi.Client.Generated.Models;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Client;
 
 public class GeneratedClientTests
 {

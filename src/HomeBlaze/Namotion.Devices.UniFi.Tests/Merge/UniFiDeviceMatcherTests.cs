@@ -5,7 +5,7 @@ using Namotion.Devices.UniFi.Merge;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Merge;
 
 public sealed class UniFiDeviceMatcherTests : IDisposable
 {

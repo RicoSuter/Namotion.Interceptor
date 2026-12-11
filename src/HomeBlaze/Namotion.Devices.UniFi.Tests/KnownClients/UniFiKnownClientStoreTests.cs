@@ -5,7 +5,7 @@ using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.KnownClients;
 
 public sealed class UniFiKnownClientStoreTests : IDisposable
 {

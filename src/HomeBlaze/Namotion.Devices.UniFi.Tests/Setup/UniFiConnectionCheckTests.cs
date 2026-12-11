@@ -4,7 +4,7 @@ using Namotion.Devices.UniFi.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Setup;
 
 public class UniFiConnectionCheckTests
 {

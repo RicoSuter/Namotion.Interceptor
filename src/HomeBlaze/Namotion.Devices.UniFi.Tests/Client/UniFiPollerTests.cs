@@ -5,7 +5,7 @@ using Namotion.Devices.UniFi.Client.Errors;
 using Namotion.Devices.UniFi.Tests.Testing;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Client;
 
 public class UniFiPollerTests
 {

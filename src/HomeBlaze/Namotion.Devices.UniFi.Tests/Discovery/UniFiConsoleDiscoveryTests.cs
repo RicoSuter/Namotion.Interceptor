@@ -1,7 +1,7 @@
 using Namotion.Devices.UniFi.Discovery;
 using Xunit;
 
-namespace Namotion.Devices.UniFi.Tests;
+namespace Namotion.Devices.UniFi.Tests.Discovery;
 
 public class UniFiConsoleDiscoveryTests
 {
