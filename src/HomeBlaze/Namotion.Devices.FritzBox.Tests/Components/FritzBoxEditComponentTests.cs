@@ -44,6 +44,28 @@ public sealed class FritzBoxEditComponentTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public async Task WhenTheHostAddressChangesWhileTheDialogIsOpen_ThenANewPasswordIsSavedOnlyWithTheShownHost()
+    {
+        // Arrange
+        var router = Attach(CreateRouter("stored-secret"));
+        var rendered = RenderForm(router);
+        router.HostAddress = "192.0.2.9";
+        var recorder = new PasswordAtHostAddressWriteRecorder();
+        ((IInterceptorSubject)router).Context.AddService<IWriteInterceptor>(recorder);
+
+        // Act
+        var isValidWithoutPassword = rendered.Instance.IsValid;
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-secret" });
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(isValidWithoutPassword);
+        Assert.Equal([null], recorder.Passwords);
+        Assert.Equal("192.0.2.1", router.HostAddress);
+        Assert.Equal("new-secret", router.Password);
+    }
+
+    [Fact]
     public async Task WhenTheHostIsUnchanged_ThenSavingKeepsThePassword()
     {
         // Arrange

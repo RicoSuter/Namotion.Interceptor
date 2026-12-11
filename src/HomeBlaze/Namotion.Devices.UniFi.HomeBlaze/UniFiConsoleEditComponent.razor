@@ -112,7 +112,6 @@
     private string _name = string.Empty;
     private string? _hostAddress;
     private string? _apiKey;
-    private bool _hasApiKey;
     private string? _site;
     private string? _publicKeyPin;
     private int _pollingIntervalSeconds = UniFiConsole.DefaultPollingIntervalSeconds;
@@ -148,11 +147,17 @@
     // The stored key is never loaded here, so any typed text is a new key.
     private bool IsApiKeyChanged => !string.IsNullOrEmpty(_apiKey);
 
+    private bool HasStoredApiKey => !string.IsNullOrEmpty(ConsoleSubject?.ApiKey);
+
+    // Compared with the live address, which can change while the dialog is open, so that a key goes only to the host shown here.
+    private bool IsLiveHostAddressDifferent =>
+        NormalizeHostAddress(_hostAddress) != NormalizeHostAddress(ConsoleSubject?.HostAddress);
+
     // The stored key is kept only for the host it was stored with, so that it is never sent to another host.
-    private bool IsApiKeyKept => _hasApiKey && !IsHostAddressChanged;
+    private bool IsApiKeyKept => HasStoredApiKey && !IsLiveHostAddressDifferent;
 
     private string? ApiKeyHelperText =>
-        _hasApiKey && !IsApiKeyKept ? "Enter the API key again: the host address has changed, so saving removes the current one" : null;
+        HasStoredApiKey && !IsApiKeyKept ? "Enter the API key again: the host address has changed, so saving removes the current one" : null;
 
     // A device or client the roles hide is not counted.
     private int CountShown(IEnumerable<IInterceptorSubject> subjects) =>
@@ -191,7 +196,6 @@
         {
             _name = ConsoleSubject.Name;
             _hostAddress = ConsoleSubject.HostAddress;
-            _hasApiKey = !string.IsNullOrEmpty(ConsoleSubject.ApiKey);
             _site = ConsoleSubject.Site;
             _publicKeyPin = ConsoleSubject.PublicKeyPin;
 
@@ -257,18 +261,16 @@
                 ConsoleSubject.Name = _name;
             }
 
-            if (IsHostAddressChanged)
+            if (IsLiveHostAddressDifferent)
             {
                 // Removed before the host changes, so that the stored key is never sent to the new host.
                 ConsoleSubject.ApiKey = null;
                 ConsoleSubject.HostAddress = NormalizeHostAddress(_hostAddress);
-                _hasApiKey = false;
             }
 
             if (IsApiKeyChanged)
             {
                 ConsoleSubject.ApiKey = _apiKey;
-                _hasApiKey = true;
             }
 
             if (IsSiteChanged)

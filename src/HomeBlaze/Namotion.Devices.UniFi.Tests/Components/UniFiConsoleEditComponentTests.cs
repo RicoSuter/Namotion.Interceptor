@@ -44,6 +44,28 @@ public sealed class UniFiConsoleEditComponentTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public async Task WhenTheHostAddressChangesWhileTheDialogIsOpen_ThenANewApiKeyIsSavedOnlyWithTheShownHost()
+    {
+        // Arrange
+        var console = Attach(CreateConsole("stored-key"));
+        var rendered = RenderForm(console);
+        console.HostAddress = "192.0.2.9";
+        var recorder = new ApiKeyAtHostAddressWriteRecorder();
+        ((IInterceptorSubject)console).Context.AddService<IWriteInterceptor>(recorder);
+
+        // Act
+        var isValidWithoutKey = rendered.Instance.IsValid;
+        await rendered.Find("input[type=password]").InputAsync(new ChangeEventArgs { Value = "new-key" });
+        await rendered.InvokeAsync(() => rendered.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.False(isValidWithoutKey);
+        Assert.Equal([null], recorder.ApiKeys);
+        Assert.Equal("192.0.2.1", console.HostAddress);
+        Assert.Equal("new-key", console.ApiKey);
+    }
+
+    [Fact]
     public async Task WhenTheHostIsUnchanged_ThenSavingKeepsTheApiKey()
     {
         // Arrange
