@@ -56,6 +56,8 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
+When `HostAddress` changes, the edit dialog asks for the password again and removes the stored one, so that it is never sent to another host.
+
 ## Status
 
 | `Status` | When | `StatusMessage` |

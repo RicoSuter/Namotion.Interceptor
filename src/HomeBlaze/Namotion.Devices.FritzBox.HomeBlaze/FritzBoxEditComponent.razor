@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(FritzBox))]
 @implements ISubjectEditComponent
+@inject IUserPermissions Permissions
 
 <MudForm>
     <MudTextField @bind-Value="_name"
@@ -26,7 +27,10 @@
 
     <MudTextField @bind-Value="_password"
                   @bind-Value:after="OnFieldChanged"
-                  Label="Password (leave empty to keep the current one)"
+                  Label="@(IsPasswordKept ? "Password (leave empty to keep the current one)" : "Password")"
+                  Required="@(!IsPasswordKept)"
+                  RequiredError="Password is required"
+                  HelperText="@PasswordHelperText"
                   InputType="InputType.Password"
                   UserAttributes="_passwordAttributes"
                   Immediate="true"
@@ -97,7 +101,7 @@
         }
         @if (RouterSubject != null)
         {
-            <MudText>Clients: @RouterSubject.PresentClientCount present of @RouterSubject.ClientCount</MudText>
+            <MudText>Clients: @CountPresentClients(RouterSubject) present of @RouterSubject.Clients.Values.Count(client => Permissions.IsVisible(client))</MudText>
         }
     }
 </MudForm>
@@ -115,6 +119,7 @@
     private string? _hostAddress;
     private string? _username;
     private string? _password;
+    private bool _hasPassword;
     private string? _publicKeyPin;
     private int _pollingIntervalSeconds = FritzBox.DefaultPollingIntervalSeconds;
     private int _retryIntervalSeconds = FritzBox.DefaultRetryIntervalSeconds;
@@ -130,6 +135,7 @@
     private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => FritzBoxConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _) &&
+                           (IsPasswordKept || IsPasswordChanged) &&
                            _pollingIntervalSeconds is >= FritzBox.MinimumIntervalSeconds and <= FritzBox.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= FritzBox.MinimumIntervalSeconds and <= FritzBox.MaximumIntervalSeconds;
 
@@ -148,6 +154,17 @@
     private bool IsUsernameChanged => Normalize(_username) != Normalize(_originalUsername);
 
     private bool IsPasswordChanged => !string.IsNullOrEmpty(_password);
+
+    // The stored password is kept only for the host it was stored with, so that it is never sent to another host.
+    private bool IsPasswordKept => _hasPassword && !IsHostAddressChanged;
+
+    private string? PasswordHelperText =>
+        _hasPassword && !IsPasswordKept ? "Enter the password again: the host address has changed, so saving removes the current one" : null;
+
+    // A client the roles hide is not counted, and neither is one whose presence the viewer may not read.
+    private int CountPresentClients(FritzBox router) =>
+        router.Clients.Values.Count(client =>
+            Permissions.TryRead(client, static client => client.IsPresent, out var isPresent) && isPresent == true);
 
     private bool IsPublicKeyPinChanged => _publicKeyPin != _originalPublicKeyPin;
 
@@ -172,6 +189,7 @@
             _name = RouterSubject.Name;
             _hostAddress = RouterSubject.HostAddress;
             _username = RouterSubject.Username;
+            _hasPassword = !string.IsNullOrEmpty(RouterSubject.Password);
             _publicKeyPin = RouterSubject.PublicKeyPin;
 
             _pollingIntervalSeconds = LoadInterval(RouterSubject.PollingInterval, FritzBox.DefaultPollingIntervalSeconds);
@@ -244,7 +262,10 @@
 
             if (IsHostAddressChanged)
             {
+                // Removed before the host changes, so that the stored password is never sent to the new host.
+                RouterSubject.Password = null;
                 RouterSubject.HostAddress = NormalizeHostAddress(_hostAddress);
+                _hasPassword = false;
             }
 
             if (IsUsernameChanged)
@@ -255,6 +276,7 @@
             if (IsPasswordChanged)
             {
                 RouterSubject.Password = _password;
+                _hasPassword = true;
             }
 
             if (IsPublicKeyPinChanged)
