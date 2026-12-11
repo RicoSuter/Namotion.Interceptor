@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -53,10 +52,6 @@ public partial class SunSpecDevice :
 
     // Bridges the ID and length registers between models and pad registers; a SunSpec map is contiguous.
     internal const int MaximumRegisterGap = 2;
-
-    private const string ConnectionRefusedMessage = "Connection refused: the device may accept only one Modbus TCP client";
-
-    private const string CannotBeReachedMessage = "The device cannot be reached";
 
     // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
     private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
@@ -497,7 +492,7 @@ public partial class SunSpecDevice :
         else if (diagnostics.LastError is { } lastError)
         {
             Status = ServiceStatus.Error;
-            StatusMessage = IsConnectionRefused(lastError) ? ConnectionRefusedMessage : lastError.Message;
+            StatusMessage = SunSpecConnectionFailure.IsConnectionRefused(lastError) ? SunSpecConnectionFailure.ConnectionRefusedMessage : lastError.Message;
         }
         else
         {
@@ -587,7 +582,7 @@ public partial class SunSpecDevice :
         ObservePolledData(source.Diagnostics.Polling.LastPollTime);
 
         var reconnectDelay = restart is SourceRestart.Unreachable or SourceRestart.NoData
-            ? BackOff(GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry), pollingInterval)
+            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry), pollingInterval)
             : GetReconnectDelay(restart, pollingInterval, RediscoveryReconnectDelay);
 
         // A planned rediscovery reconnects within a moment and keeps the values, so it never clears them.
@@ -705,15 +700,6 @@ public partial class SunSpecDevice :
     /// </summary>
     internal static bool HasDeliveredNoData(TimeSpan sinceLastData, TimeSpan sinceSourceStart, TimeSpan valueExpiry)
         => (sinceLastData < sinceSourceStart ? sinceLastData : sinceSourceStart) >= valueExpiry;
-
-    /// <summary>
-    /// Gets what the status names as the cause of a growing reconnect delay: no data for <paramref name="valueExpiry"/>
-    /// after <see cref="SourceRestart.NoData"/>, otherwise <see cref="GetConnectionFailureCause"/>.
-    /// </summary>
-    internal static string GetBackOffCause(SourceRestart restart, Exception? lastError, TimeSpan valueExpiry)
-        => restart == SourceRestart.NoData
-            ? $"The device delivered no data for {valueExpiry.TotalSeconds:0} seconds"
-            : GetConnectionFailureCause(lastError);
 
     /// <summary>
     /// Gets how long the device may deliver no data before its values are cleared: three polling intervals, at least
@@ -869,70 +855,6 @@ public partial class SunSpecDevice :
         return parts.Length == 0 ? null : string.Join("; ", parts);
     }
 
-    /// <summary>
-    /// Gets whether <paramref name="exception"/> or one of its inner exceptions is a timeout, a reply that does not fit,
-    /// or a socket or IO error such as a refused, reset or closed connection.
-    /// </summary>
-    internal static bool IsConnectionFailure(Exception exception)
-        => HasInChain(exception, static current => current is TimeoutException or ModbusProtocolException or IOException or SocketException);
-
-    /// <summary>
-    /// Gets what the status names as the cause of a connection failure: a refused connection, a reply that does not fit,
-    /// a device that stopped answering, a device that cannot be reached (no error, or a socket error other than a
-    /// refused or closed connection, such as an unreachable host or an unresolved name), or otherwise a closed connection.
-    /// </summary>
-    internal static string GetConnectionFailureCause(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return CannotBeReachedMessage;
-        }
-
-        if (IsConnectionRefused(exception))
-        {
-            return ConnectionRefusedMessage;
-        }
-
-        // The connection wraps a frame it cannot delimit in an IOException.
-        if (HasInChain(exception, static current => current is ModbusProtocolException or InvalidDataException))
-        {
-            return "The device answered with a reply that does not fit";
-        }
-
-        if (HasInChain(exception, static current => current is TimeoutException))
-        {
-            return "The device stopped answering";
-        }
-
-        return HasInChain(exception, static current => current is SocketException socketException && !IsClosedConnection(socketException.SocketErrorCode))
-            ? CannotBeReachedMessage
-            : "The device closed the connection";
-    }
-
-    private static bool IsClosedConnection(SocketError error)
-        => error switch
-        {
-            SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.Shutdown => true,
-            SocketError.Disconnecting or SocketError.NotConnected => true,
-            _ => false
-        };
-
-    private static bool IsConnectionRefused(Exception exception)
-        => HasInChain(exception, static current => current is SocketException { SocketErrorCode: SocketError.ConnectionRefused });
-
-    private static bool HasInChain(Exception exception, Func<Exception, bool> predicate)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (predicate(current))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // A completed discovery or initial load alone does not reset the delay, because a device may answer them and fail
     // every poll. TotalPolls counts the initial load once it completed and is read before the poll time, which the
     // poller writes before counting the cycle, so a poll time that differs from the one read then is data of a later poll.
@@ -984,7 +906,7 @@ public partial class SunSpecDevice :
         => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
            diagnostics.LastError is { } lastError &&
            !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
-           IsConnectionFailure(lastError);
+           SunSpecConnectionFailure.IsConnectionFailure(lastError);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {
