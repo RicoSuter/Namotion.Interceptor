@@ -361,4 +361,21 @@ public class InMemoryHistoryStoreCoreRawTests
         Assert.Equal(new double?[] { 2 }, series.Points.Select(point => point.Number).ToArray());
         Assert.Equal(1, core.EvictedCount);
     }
+
+    [Fact]
+    public void WhenRecordedElementDocumentIsDisposed_ThenQueryStillReturnsIt()
+    {
+        // Arrange
+        var core = NewCore(Base.AddSeconds(10));
+        using (var document = JsonDocument.Parse("""{"latitude":47.5}"""))
+        {
+            core.Record("/a/Location", Base.AddSeconds(1), document.RootElement, typeof(JsonElement));
+        }
+
+        // Act
+        var series = core.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10)));
+
+        // Assert
+        Assert.Equal("""{"latitude":47.5}""", series.Points.Single().Json!.Value.GetRawText());
+    }
 }

@@ -1,0 +1,93 @@
+{
+  "offset": 0,
+  "limit": 200,
+  "count": 5,
+  "totalCount": 5,
+  "data": [
+    {
+      "id": "d7795102-765c-4e68-be2e-78b5653019de",
+      "macAddress": "00:00:5E:00:53:32",
+      "ipAddress": "10.0.10.224",
+      "name": "Switch 01",
+      "model": "USW Flex 2.5G 5",
+      "state": "ONLINE",
+      "supported": true,
+      "firmwareVersion": "2.1.8",
+      "firmwareUpdatable": false,
+      "features": [
+        "switching"
+      ],
+      "interfaces": [
+        "ports"
+      ]
+    },
+    {
+      "id": "a983fbad-9459-4f0d-9426-7f5f280c7b61",
+      "macAddress": "00:00:5E:00:53:33",
+      "ipAddress": "10.0.10.50",
+      "name": "Switch 02",
+      "model": "USW Pro XG 8 PoE",
+      "state": "ONLINE",
+      "supported": true,
+      "firmwareVersion": "7.6.11",
+      "firmwareUpdatable": false,
+      "features": [
+        "switching"
+      ],
+      "interfaces": [
+        "ports"
+      ]
+    },
+    {
+      "id": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "macAddress": "00:00:5E:00:53:34",
+      "ipAddress": "10.0.10.240",
+      "name": "Switch 03",
+      "model": "USW Flex 2.5G 5",
+      "state": "ONLINE",
+      "supported": true,
+      "firmwareVersion": "2.1.8",
+      "firmwareUpdatable": false,
+      "features": [
+        "switching"
+      ],
+      "interfaces": [
+        "ports"
+      ]
+    },
+    {
+      "id": "87819b28-a155-4be1-8572-620a094400f8",
+      "macAddress": "00:00:5E:00:53:35",
+      "ipAddress": "10.0.10.125",
+      "name": "Access Point 01",
+      "model": "U7 Pro XG",
+      "state": "ONLINE",
+      "supported": true,
+      "firmwareVersion": "8.8.16",
+      "firmwareUpdatable": false,
+      "features": [
+        "accessPoint"
+      ],
+      "interfaces": [
+        "radios"
+      ]
+    },
+    {
+      "id": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+      "macAddress": "00:00:5E:00:53:36",
+      "ipAddress": "203.0.113.1",
+      "name": "Gateway 01",
+      "model": "UCG Fiber",
+      "state": "ONLINE",
+      "supported": true,
+      "firmwareVersion": "6.0.19",
+      "firmwareUpdatable": false,
+      "features": [
+        "switching"
+      ],
+      "interfaces": [
+        "ports"
+      ]
+    }
+  ]
+}

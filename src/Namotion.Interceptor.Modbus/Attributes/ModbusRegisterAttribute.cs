@@ -73,4 +73,18 @@ public class ModbusRegisterAttribute : Attribute
     /// Gets the raw pattern that maps to <c>null</c>. Requires a nullable property and an integer data type.
     /// </summary>
     public ModbusNotAvailableValue NotAvailableValue { get; init; } = ModbusNotAvailableValue.None;
+
+    /// <summary>
+    /// Gets the smallest valid value, inclusive, or <see cref="double.NaN"/> (default) for no lower bound. It is compared
+    /// with the property value after <see cref="Scale"/> and the dynamic scale factor are applied; a smaller value maps to
+    /// <c>null</c>. Requires a nullable property of an integer, floating point or decimal type, must be finite and not greater
+    /// than <see cref="Maximum"/>, and is not allowed on a scale factor property.
+    /// </summary>
+    public double Minimum { get; init; } = double.NaN;
+
+    /// <summary>
+    /// Gets the largest valid value, inclusive, or <see cref="double.NaN"/> (default) for no upper bound. Compared and
+    /// restricted like <see cref="Minimum"/>; a larger value maps to <c>null</c>.
+    /// </summary>
+    public double Maximum { get; init; } = double.NaN;
 }

@@ -110,32 +110,42 @@ internal static class SunSpecDiscovery
     /// <summary>
     /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found. A unit
     /// without a marker, with a malformed chain or behind a gateway that cannot reach it is logged and left out; at debug
-    /// level when <paramref name="wasMissing"/>, so a unit that stays missing is reported once.
+    /// level when it was missing before, so a unit that stays missing is reported once. With a known marker address only
+    /// that address is searched for the marker.
     /// </summary>
     public static async Task<bool> DiscoverUnitAsync(
-        SunSpecUnit unit, bool wasMissing, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
+        SunSpecUnit unit, SunSpecUnitSearch search, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
         CancellationToken cancellationToken)
     {
-        var skipLevel = wasMissing ? LogLevel.Debug : LogLevel.Warning;
+        var skipLevel = search.WasMissing ? LogLevel.Debug : LogLevel.Warning;
         SunSpecChain? chain;
         try
         {
             chain = await SunSpecChainReader.ReadAsync(
-                (address, count, token) => ReadAsync(context, unit.UnitId, address, count, token), cancellationToken).ConfigureAwait(false);
+                SunSpecUnitReader.Create(context, unit.UnitId), search.KnownMarkerAddress, cancellationToken).ConfigureAwait(false);
 
             if (chain is null)
             {
-                logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, 50000 or 0, so it is skipped.", unit.UnitId);
+                if (search.KnownMarkerAddress is { } markerAddress)
+                {
+                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at its known address {MarkerAddress} now, so it is skipped.", unit.UnitId, markerAddress);
+                }
+                else
+                {
+                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, 50000 or 0, so it is skipped.", unit.UnitId);
+                }
+
                 return false;
             }
 
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
             unit.MarkerAddress = chain.MarkerAddress;
             unit.Devices = devices;
+            (unit.Manufacturer, unit.Model) = chain.GetCommonIdentity();
         }
         catch (InvalidDataException exception)
         {
-            logger.Log(wasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
+            logger.Log(search.WasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
             return false;
         }
         catch (ModbusResponseException exception) when (exception.ExceptionCode is GatewayPathUnavailable or GatewayTargetFailedToRespond)
@@ -150,20 +160,6 @@ internal static class SunSpecDiscovery
         }
 
         return true;
-    }
-
-    // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error skips the
-    // unit in DiscoverUnitAsync; anything else, such as a lost connection, fails the connect attempt.
-    private static async Task<ushort[]?> ReadAsync(ModbusDiscoveryContext context, byte unitId, int address, int count, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await context.ReadHoldingRegistersAsync(address, count, unitId, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ModbusResponseException exception) when (exception.IsPermanentRejection)
-        {
-            return null;
-        }
     }
 
     // Returns whether the chain changed since it was logged last, and only then logs it.

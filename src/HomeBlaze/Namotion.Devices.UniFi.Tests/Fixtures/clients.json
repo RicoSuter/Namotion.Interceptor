@@ -1,0 +1,596 @@
+{
+  "offset": 0,
+  "limit": 200,
+  "count": 49,
+  "totalCount": 49,
+  "data": [
+    {
+      "type": "WIRELESS",
+      "id": "1b061647-1675-45f5-9683-64dc6a6314c5",
+      "name": "Client 01",
+      "connectedAt": "2026-12-09T17:53:41Z",
+      "ipAddress": "10.0.1.130",
+      "macAddress": "00:00:5E:00:53:01",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "167a68bf-cb3c-4b60-ad31-74240e4fcd00",
+      "name": "Client 02",
+      "connectedAt": "2026-12-09T17:53:41Z",
+      "ipAddress": "10.0.1.150",
+      "macAddress": "00:00:5E:00:53:02",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "c9adb0a1-e244-48a1-b1db-8d9d368ab3b2",
+      "name": "Client 03",
+      "connectedAt": "2026-12-09T17:53:41Z",
+      "ipAddress": "10.0.1.234",
+      "macAddress": "00:00:5E:00:53:03",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "214bd507-8c9e-40c2-a51f-4e1fb0b4b0b8",
+      "name": "Client 04",
+      "connectedAt": "2026-12-09T17:53:50Z",
+      "ipAddress": "10.0.1.106",
+      "macAddress": "00:00:5E:00:53:04",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "ca6128f9-c089-493d-9107-3a1b5e96dfb9",
+      "name": "Client 05",
+      "connectedAt": "2026-12-09T17:53:51Z",
+      "ipAddress": "10.0.1.129",
+      "macAddress": "00:00:5E:00:53:05",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "617bd254-ed4f-4b70-b63c-674014eb9b20",
+      "name": "Client 06",
+      "connectedAt": "2026-12-09T17:53:56Z",
+      "ipAddress": "10.0.1.213",
+      "macAddress": "00:00:5E:00:53:06",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "b8352c0d-848b-4e4f-b1b2-51a6bae71966",
+      "name": "Client 07",
+      "connectedAt": "2026-12-09T17:54:29Z",
+      "ipAddress": "10.0.1.111",
+      "macAddress": "00:00:5E:00:53:07",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "f9e22264-66a0-431b-a1bf-70e45d633844",
+      "name": "Client 08",
+      "connectedAt": "2026-12-09T17:57:39Z",
+      "ipAddress": "10.0.1.200",
+      "macAddress": "00:00:5E:00:53:08",
+      "uplinkDeviceId": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "ec0e54d4-afb1-468c-9a8f-ad9bd11e0fc2",
+      "name": "Client 09",
+      "connectedAt": "2026-12-09T17:57:48Z",
+      "ipAddress": "10.0.1.52",
+      "macAddress": "00:00:5E:00:53:09",
+      "uplinkDeviceId": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "d15a2c8a-084f-4bee-a0b3-174c515f31aa",
+      "name": "Client 10",
+      "connectedAt": "2026-12-09T18:02:02Z",
+      "ipAddress": "10.0.1.163",
+      "macAddress": "00:00:5E:00:53:0A",
+      "uplinkDeviceId": "a983fbad-9459-4f0d-9426-7f5f280c7b61",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "edbd2fd3-2a35-40e4-ae24-1dd04139d665",
+      "name": "Client 11",
+      "connectedAt": "2026-12-09T18:12:56Z",
+      "ipAddress": "10.0.1.57",
+      "macAddress": "00:00:5E:00:53:0B",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "f3d92680-ede5-4ace-8b30-3188013b3f8a",
+      "name": "Client 12",
+      "connectedAt": "2026-12-09T18:13:23Z",
+      "ipAddress": "10.0.1.60",
+      "macAddress": "00:00:5E:00:53:0C",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "8795a794-87d2-4889-9d1c-88a7c5c40b21",
+      "name": "Client 13",
+      "connectedAt": "2026-12-09T18:16:09Z",
+      "ipAddress": "10.0.1.125",
+      "macAddress": "00:00:5E:00:53:0D",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "8c15bcfb-7840-4c1e-8054-95e20dfbecd6",
+      "name": "Client 14",
+      "connectedAt": "2026-12-09T18:16:31Z",
+      "ipAddress": "10.0.1.126",
+      "macAddress": "00:00:5E:00:53:0E",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "b17c789a-9630-4819-a32b-53b672f1765b",
+      "name": "Client 15",
+      "connectedAt": "2026-12-09T18:17:12Z",
+      "ipAddress": "10.0.1.127",
+      "macAddress": "00:00:5E:00:53:0F",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "1df9953f-bb1e-45e5-888b-c519b964e5fc",
+      "name": "Client 16",
+      "connectedAt": "2026-12-09T18:17:54Z",
+      "ipAddress": "10.0.1.128",
+      "macAddress": "00:00:5E:00:53:10",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "4b400fe4-83b2-4bcf-89fb-b39fd4c72faa",
+      "name": "Client 17",
+      "connectedAt": "2026-12-09T18:18:15Z",
+      "ipAddress": "10.0.1.133",
+      "macAddress": "00:00:5E:00:53:11",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "de3326ac-17b0-472e-aa79-11f14cad0c11",
+      "name": "Client 18",
+      "connectedAt": "2026-12-09T18:20:12Z",
+      "ipAddress": "10.0.1.54",
+      "macAddress": "00:00:5E:00:53:12",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "41006099-07e7-42b3-8d62-9a4ebd31e253",
+      "name": "Client 19",
+      "connectedAt": "2026-12-09T18:20:28Z",
+      "ipAddress": "10.0.1.55",
+      "macAddress": "00:00:5E:00:53:13",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "6a617d2f-8f9e-43d5-94ed-2d863fb2d5c9",
+      "name": "Client 20",
+      "connectedAt": "2026-12-09T18:20:45Z",
+      "ipAddress": "10.0.1.59",
+      "macAddress": "00:00:5E:00:53:14",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "a093aeaf-e47a-47e2-bd1a-f987e2fd0669",
+      "name": "Client 21",
+      "connectedAt": "2026-12-09T18:21:02Z",
+      "ipAddress": "10.0.1.61",
+      "macAddress": "00:00:5E:00:53:15",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "db3b3894-1123-47b2-b6c1-8c3d4a9414ac",
+      "name": "Client 22",
+      "connectedAt": "2026-12-09T18:21:16Z",
+      "ipAddress": "10.0.1.62",
+      "macAddress": "00:00:5E:00:53:16",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "cfee1c7b-6136-4076-b40f-05ec0bd4e8bc",
+      "name": "Client 23",
+      "connectedAt": "2026-12-09T18:21:17Z",
+      "ipAddress": "10.0.1.116",
+      "macAddress": "00:00:5E:00:53:17",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "0ed8b56a-4912-4b76-93b9-c52ca91193d5",
+      "name": "Client 24",
+      "connectedAt": "2026-12-09T18:21:29Z",
+      "ipAddress": "10.0.1.63",
+      "macAddress": "00:00:5E:00:53:18",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "ccb3da52-6888-4a5e-b4b5-8b11f5bb5529",
+      "name": "Client 25",
+      "connectedAt": "2026-12-09T18:21:45Z",
+      "ipAddress": "10.0.1.80",
+      "macAddress": "00:00:5E:00:53:19",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "29b5927a-ca34-46e2-9852-c89eed70b7af",
+      "name": "Client 26",
+      "connectedAt": "2026-12-09T18:22:06Z",
+      "ipAddress": "10.0.1.56",
+      "macAddress": "00:00:5E:00:53:1A",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "1a5db15a-ee40-4bd5-89cd-2eca3749e388",
+      "name": "Client 27",
+      "connectedAt": "2026-12-09T18:25:05Z",
+      "ipAddress": "10.0.1.66",
+      "macAddress": "00:00:5E:00:53:1B",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "354b7dd1-089b-4f74-ad95-9efcf691e30c",
+      "name": "Client 28",
+      "connectedAt": "2026-12-09T18:27:28Z",
+      "ipAddress": "10.0.1.109",
+      "macAddress": "00:00:5E:00:53:1C",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "8abbb80a-1c94-4bba-82c3-bf72c490d71f",
+      "name": "Client 29",
+      "connectedAt": "2026-12-09T18:27:56Z",
+      "ipAddress": "10.0.1.51",
+      "macAddress": "02:00:5E:00:53:1D",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "77dfe5cb-acf0-408f-93ff-a5c444cc2cd1",
+      "name": "Client 30",
+      "connectedAt": "2026-12-09T18:31:42Z",
+      "ipAddress": "10.0.1.216",
+      "macAddress": "00:00:5E:00:53:1E",
+      "uplinkDeviceId": "d7795102-765c-4e68-be2e-78b5653019de",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "0243a6ae-2d39-4c2e-b604-87368601c541",
+      "name": "Client 31",
+      "connectedAt": "2026-12-09T18:31:53Z",
+      "ipAddress": "10.0.1.215",
+      "macAddress": "00:00:5E:00:53:1F",
+      "uplinkDeviceId": "d7795102-765c-4e68-be2e-78b5653019de",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "b5b44e79-efd0-4b59-a875-f28a6969dd87",
+      "name": "Client 32",
+      "connectedAt": "2026-12-09T18:31:57Z",
+      "ipAddress": "10.0.1.169",
+      "macAddress": "00:00:5E:00:53:20",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "82882369-0c1a-40e1-9144-5def31587052",
+      "name": "Client 33",
+      "connectedAt": "2026-12-09T18:31:57Z",
+      "ipAddress": "10.0.1.228",
+      "macAddress": "00:00:5E:00:53:21",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "6ab11e61-1a11-48f7-a790-06cc41dd8e10",
+      "name": "Client 34",
+      "connectedAt": "2026-12-09T18:31:58Z",
+      "ipAddress": "10.0.1.235",
+      "macAddress": "00:00:5E:00:53:22",
+      "uplinkDeviceId": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "0e094fa8-6a78-449c-9746-c6200d1d200f",
+      "name": "Client 35",
+      "connectedAt": "2026-12-09T18:32:08Z",
+      "ipAddress": "10.0.1.112",
+      "macAddress": "00:00:5E:00:53:23",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "b7d0bc06-10a8-425d-833e-cc05457f98b6",
+      "name": "Client 36",
+      "connectedAt": "2026-12-09T18:32:08Z",
+      "ipAddress": "10.0.1.124",
+      "macAddress": "00:00:5E:00:53:24",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "f34b32b7-2585-491f-978e-c8639e0a2572",
+      "name": "Client 37",
+      "connectedAt": "2026-12-09T18:32:08Z",
+      "ipAddress": "10.0.1.110",
+      "macAddress": "00:00:5E:00:53:25",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "782f6ab7-804a-48d5-85a2-60e605cc1ac3",
+      "name": "Client 38",
+      "connectedAt": "2026-12-09T19:19:27Z",
+      "ipAddress": "10.0.1.58",
+      "macAddress": "00:00:5E:00:53:26",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "3c25eab4-b7a4-474c-a344-261fef3a7ef0",
+      "name": "Client 39",
+      "connectedAt": "2026-12-09T21:53:12Z",
+      "ipAddress": "10.0.1.187",
+      "macAddress": "00:00:5E:00:53:27",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "14459e9d-e6f8-4f31-85eb-bb4190c4b734",
+      "name": "Client 40",
+      "connectedAt": "2026-12-09T22:11:05Z",
+      "ipAddress": "10.0.1.201",
+      "macAddress": "00:00:5E:00:53:28",
+      "uplinkDeviceId": "a983fbad-9459-4f0d-9426-7f5f280c7b61",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "ab6d5007-d24c-4efd-82b4-4143640ca4d2",
+      "name": "Client 41",
+      "connectedAt": "2026-12-09T22:17:10Z",
+      "ipAddress": "10.0.1.132",
+      "macAddress": "00:00:5E:00:53:29",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "ab9709b7-270c-4755-8443-0fbd1401e9cb",
+      "name": "Client 42",
+      "connectedAt": "2026-12-09T22:47:34Z",
+      "ipAddress": "10.0.1.131",
+      "macAddress": "02:00:5E:00:53:2A",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "8e95ce24-c0e7-4025-a0b6-078a2eed5f25",
+      "name": "Client 43",
+      "connectedAt": "2026-12-09T23:38:37Z",
+      "ipAddress": "10.0.1.107",
+      "macAddress": "00:00:5E:00:53:2B",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "4a54d03b-7072-4b5c-a9ee-4f65a8b47db3",
+      "name": "Client 44",
+      "connectedAt": "2026-12-10T00:14:49Z",
+      "ipAddress": "10.0.1.135",
+      "macAddress": "00:00:5E:00:53:2C",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "6a430604-0225-414e-9b76-db1387a6fb61",
+      "name": "Client 45",
+      "connectedAt": "2026-12-10T00:18:24Z",
+      "ipAddress": "10.0.1.168",
+      "macAddress": "02:00:5E:00:53:2D",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "7ae6ba68-d22f-4af8-98ea-3a52cbfd56b1",
+      "name": "Client 46",
+      "connectedAt": "2026-12-10T01:53:37Z",
+      "ipAddress": "10.0.1.137",
+      "macAddress": "00:00:5E:00:53:2E",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "e87296c9-a6c4-4689-a12b-41b346e2121c",
+      "name": "Client 47",
+      "connectedAt": "2026-12-10T01:53:37Z",
+      "ipAddress": "10.0.1.121",
+      "macAddress": "00:00:5E:00:53:2F",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRED",
+      "id": "fcb68143-b839-463f-9634-0a5e4d1bb8c0",
+      "name": "Client 48",
+      "connectedAt": "2026-12-10T01:53:38Z",
+      "ipAddress": "10.0.1.241",
+      "macAddress": "00:00:5E:00:53:30",
+      "uplinkDeviceId": "075a2dc8-5676-493a-996a-dd64fef118a6",
+      "access": {
+        "type": "DEFAULT"
+      }
+    },
+    {
+      "type": "WIRELESS",
+      "id": "da465751-d0a7-4f9d-b90e-c35d46f01532",
+      "name": "Client 49",
+      "connectedAt": "2026-12-10T01:57:28Z",
+      "ipAddress": "10.0.189.120",
+      "macAddress": "02:00:5E:00:53:31",
+      "uplinkDeviceId": "87819b28-a155-4be1-8572-620a094400f8",
+      "access": {
+        "type": "DEFAULT"
+      }
+    }
+  ]
+}

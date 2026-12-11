@@ -58,7 +58,7 @@ A subject implementing the health check interface exposes:
 | Health status | `Healthy`, `Degraded`, or `Unhealthy` |
 | Health message | Human-readable description of current state (e.g., "OPC UA: 3 monitored items failing") |
 
-When health status transitions (e.g., Healthy→Degraded), the subject publishes a health changed event via the message bus (see [Messages](messages.md)). This enables live updates without polling.
+When health status transitions (e.g., Healthy→Degraded), the subject publishes a health changed event, which `IEventBus` relays (see [Messages](messages.md)). This enables live updates without polling.
 
 ### Existing Building Blocks
 
@@ -79,7 +79,7 @@ Built-in connectors publish `IsOperational == true` only after their protocol-sp
 
 The Blazor UI provides a health page that:
 1. Queries the registry for all subjects implementing the health check interface
-2. Subscribes to health changed events on the message bus for live updates
+2. Subscribes to health changed events on `IEventBus` for live updates
 3. Displays aggregated health status across the entire knowledge graph
 
 No special aggregator subject is needed; the page queries and subscribes directly. AI agents can do the same via MCP tools (query by interface type, subscribe to events).

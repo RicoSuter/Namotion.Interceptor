@@ -175,4 +175,26 @@ public sealed class SqliteHistoryStoreCoreRawTests : IDisposable
         Assert.Equal(Base.AddSeconds(120).AddTicks(1), coverage.To);
         Assert.Equal(1d, series.Points.Single().Number);
     }
+
+    [Fact]
+    public async Task WhenStoreReopens_ThenRecordedJsonObjectIsReadBack()
+    {
+        // Arrange
+        var now = Base.AddSeconds(80);
+        var coordinate = JsonSerializer.SerializeToElement(new { latitude = 47.5, longitude = 8.25 });
+        using (var writer = NewCore(() => now))
+        {
+            writer.Record("/a/Location", Base.AddSeconds(90), coordinate, typeof(JsonElement));
+            now = Base.AddSeconds(120);
+            await writer.FlushAsync(CancellationToken.None);
+        }
+
+        // Act
+        using var reader = NewCore(Base.AddSeconds(180));
+        var coverage = Assert.Single(reader.CoverageRanges);
+        var series = reader.Query(new HistoryQuery("/a/Location", coverage.From, coverage.To));
+
+        // Assert
+        Assert.Equal("""{"latitude":47.5,"longitude":8.25}""", series.Points.Single().Json!.Value.GetRawText());
+    }
 }

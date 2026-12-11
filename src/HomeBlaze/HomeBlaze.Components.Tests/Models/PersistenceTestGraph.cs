@@ -20,7 +20,8 @@ public sealed class PersistenceTestGraph : IDisposable
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, _serviceProvider),
             Context,
-            new SubjectPathResolver(Context, () => null));
+            new SubjectPathResolver(Context, () => null),
+            new HomeBlaze.Services.Messaging.EventBus());
 
         Device = new PersistedDevice(Context);
         Store = new RecordingConfigurationStore(Context) { Device = Device };
