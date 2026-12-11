@@ -2,7 +2,7 @@
 
 The `Namotion.Interceptor.Modbus` package polls Modbus TCP devices into C# objects. Properties are mapped to registers with attributes, and the connector reads them on a fixed interval. This version is a read-only client: local changes are not sent to the device and are replaced by the device value on the next poll.
 
-Dependencies: [FluentModbus](https://github.com/Apollo3zehn/FluentModbus) (MIT)
+Dependencies: none beyond Namotion.Interceptor; the Modbus TCP framing is built in.
 
 ## Key Features
 
@@ -89,7 +89,7 @@ Invalid mappings (for example `Scale` on an `int` property, or `Length` on a non
 
 A root subject implementing `IModbusDiscovery` has `DiscoverAsync` called on every connect and reconnect, before the register bindings are resolved. The `ModbusDiscoveryContext` offers raw reads of all four spaces (`ReadHoldingRegistersAsync(address, count, unitId, cancellationToken)` and its siblings, from the configured unit ID unless one is given), `Source` for applying values with `SetValueFromSource`, and `ExcludeProperty` to leave a mapped property unread and unclaimed for this connection. Exclusions are reset on every connect. Exclude registers a device does not support instead of relying on its exception responses: devices differ, and a request that times out counts as a lost connection. Excluding a property does not clear its value, so a property excluded after it was read keeps its last reading unless discovery sets it to `null` with `SetValueFromSource`. Excluding a property that another mapping uses as its scale factor, through `ScaleFactorProperty` or `IModbusScaleFactorProvider`, makes every connect fail with `ModbusConfigurationException`. Discovery may also create, replace or clear child subjects: the bindings are resolved from the subject tree after `DiscoverAsync` returns, so the registers of a new child are read and the properties of a removed child are released.
 
-Await every context call before the next one and before `DiscoverAsync` returns: the context is not thread-safe (a read started while another is in flight throws `InvalidOperationException`), and once `DiscoverAsync` returns it throws `ObjectDisposedException` because polling then uses the connection. A rejected read throws `ModbusResponseException` with the Modbus exception code, and the connection stays usable. Its `IsPermanentRejection` is true for codes 1 to 3 (illegal function, data address or data value), meaning the device does not support the request; other codes, such as 6 (server busy), may pass on a later try. Throwing from `DiscoverAsync` fails the connect attempt, which is retried after `RetryTime`.
+Await every context call before the next one and before `DiscoverAsync` returns: the context is not thread-safe (a read started while another is in flight throws `InvalidOperationException`), and once `DiscoverAsync` returns it throws `ObjectDisposedException` because polling then uses the connection. A rejected read throws `ModbusResponseException` with the Modbus exception code, and the connection stays usable. Its `IsPermanentRejection` is true for codes 1 to 3 (illegal function, data address or data value), meaning the device does not support the request; other codes, such as 6 (server busy), may pass on a later try. A reply that does not fit the request throws `ModbusProtocolException`, and the connection stays usable too. Throwing from `DiscoverAsync` fails the connect attempt, which is retried after `RetryTime`.
 
 ## Building a Device Library
 
@@ -100,7 +100,7 @@ A device library is a set of subject classes for one device family, with the con
 3. Give a subject that repeats at several addresses an `IModbusBaseAddressProvider`, and use absolute addresses everywhere else.
 4. Implement `IModbusDiscovery` on the root to read version and capability registers on every connect, exclude what the device does not provide rather than probing it (clearing values that an earlier connection read), and create or clear the child subjects of optional parts.
 5. Own the source in the device: create it with `CreateModbusClientSource`, restart it when the configuration or a capability read during polling changes, and map `Diagnostics` to the device status.
-6. Test against an in-process FluentModbus `ModbusTcpServer` whose `RequestValidator` rejects unmapped addresses like the real device.
+6. Test against an in-process Modbus TCP server, such as FluentModbus `ModbusTcpServer` with a `RequestValidator` that rejects unmapped addresses like the real device.
 
 ```csharp
 [InterceptorSubject]
@@ -183,10 +183,12 @@ Mapped properties are owned by the source, so local changes reach it but are not
 
 ## Resilience
 
-- A request the device rejects as unsupported (exception code 1 illegal function, 2 illegal data address or 3 illegal data value) is re-read one mapping at a time in the same cycle when it spans several mappings. Its mappings keep being read one at a time until the next connect, so a rejected gap register or a device that rejects reads across block boundaries costs one failed request per connect, not one per cycle. A mapping that fails alone with one of these codes, in such a re-read or in a request of its own, is logged once, reported in `Diagnostics.Polling.UnavailablePropertyCount` and skipped until the next connect. A mapping that fails alone with any other code stays isolated but is not marked unavailable. Its property is set to null once, so its last value does not look current; properties of a non-nullable value type keep their last value.
+- A request the device rejects as unsupported (exception code 1 illegal function, 2 illegal data address or 3 illegal data value) is re-read one mapping at a time in the same cycle when it spans several mappings. Its mappings keep being read one at a time until the next connect, so a rejected gap register or a device that rejects reads across block boundaries costs one failed request per connect, not one per cycle. A mapping that fails alone with one of these codes, in such a re-read or in a request of its own, is logged once, reported in `Diagnostics.Polling.UnavailablePropertyCount` and skipped until the next connect. Its property is set to null once, so its last value does not look current; properties of a non-nullable value type keep their last value. A mapping that fails alone with any other code stays isolated but is not marked unavailable.
 - A request answered with any other exception code (for example 4 server failure, 6 server busy or 10 and 11 gateway errors) is transient: it is skipped for that cycle, its mappings keep their last value and the read plan stays unchanged. It is logged once, counted in `Diagnostics.Polling.TotalFailedRequests` and logged again when it succeeds.
 - A value that fails to convert (for example a scale factor exponent outside the `decimal` range) is logged and the property keeps its value.
-- An I/O error, a timeout or a malformed response closes the connection. The source reports `Synchronizing`, reconnects every `RetryTime`, runs discovery again, reloads all values and reports `Synchronized`.
+- Each reply is matched to its request by transaction ID. A reply with another transaction ID, such as a late reply to an earlier request that a device sends after recovering from a hang, is skipped, and the read waits for the matching reply until `RequestTimeout`. Each connection starts at a random transaction ID, so a late reply meant for an earlier connection is unlikely to match.
+- A reply that matches but does not fit the request (wrong number of data bytes, wrong function code or wrong unit) throws `ModbusProtocolException`. The connection is still in step, but the source treats it like a lost connection; discovery code that reads through `ModbusDiscoveryContext` can catch it and carry on.
+- An I/O error, a timeout or a frame that cannot be delimited (protocol identifier other than 0 or an impossible length) closes the connection. The source reports `Synchronizing`, reconnects every `RetryTime`, runs discovery again, reloads all values and reports `Synchronized`.
 - Some devices do not answer reads of unmapped registers at all. The request then times out and the connection is treated as lost, so keep such reads out of the plan (gap 0, `ExcludeProperty`).
 
 ## Diagnostics
@@ -222,4 +224,4 @@ Properties of subjects attached after the source connected are picked up on the 
 
 - [Modbus Application Protocol Specification V1.1b3](https://www.modbus.org/file/secure/modbusprotocolspecification.pdf)
 - [Modbus Messaging on TCP/IP Implementation Guide V1.0b](https://www.modbus.org/file/secure/messagingimplementationguide.pdf)
-- [FluentModbus](https://github.com/Apollo3zehn/FluentModbus)
+- [FluentModbus](https://github.com/Apollo3zehn/FluentModbus), the Modbus TCP server the tests run against

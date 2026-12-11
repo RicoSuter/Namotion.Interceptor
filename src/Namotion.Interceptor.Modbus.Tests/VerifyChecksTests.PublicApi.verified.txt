@@ -72,6 +72,7 @@ namespace Namotion.Interceptor.Modbus.Client
         public long TotalPolls { get; }
         public int UnavailablePropertyCount { get; }
     }
+    public sealed class ModbusProtocolException : System.IO.IOException { }
     public sealed class ModbusResponseException : System.Exception
     {
         public int ExceptionCode { get; }
