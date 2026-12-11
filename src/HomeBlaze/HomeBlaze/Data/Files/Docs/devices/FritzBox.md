@@ -164,7 +164,7 @@ A client the router stops listing stays for one more poll as absent, with its la
 
 ### Linked Devices
 
-After each poll, a client's `DevicePath` points to the subject of the same device, found by MAC address, IP address or `HostName` as described in [Linking Router Clients to Devices](../development/building-subjects.md#linking-router-clients-to-devices). No FRITZ!Box router or access point subject is ever matched, including those of another FRITZ!Box subject, such as a second FRITZ!Box in repeater mode behind this one. Client entries of other router integrations (`INetworkClient`) are never matched either, so a FRITZ!Box and another router integration can run side by side.
+After each poll, a client's `DevicePath` points to the subject of the same device: a subject that reports the client's MAC address (`INetworkAdapter`), else a connected subject (`INetworkHost` with `IConnectionState`) whose IP address, or the first label of whose host name, matches the client's IP address or `HostName`. A client that several subjects match is not linked. No FRITZ!Box router or access point subject is ever matched, including those of another FRITZ!Box subject, such as a second FRITZ!Box in repeater mode behind this one. Client entries of other router integrations (`INetworkClient`) are never matched either, so a FRITZ!Box and another router integration can run side by side.
 
 ### Certificate Trust
 
