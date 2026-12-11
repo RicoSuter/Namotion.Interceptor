@@ -107,6 +107,28 @@ public class HistoryChartQueryTests
     }
 
     [Fact]
+    public async Task WhenALineAsksForTheValueAtStart_ThenTheResultCarriesItOnlyForThatLine()
+    {
+        // Arrange
+        var store = CreateStore()
+            .Add("/pump/CurrentSpeed", At(-10), 100)
+            .Add("/fan/CurrentSpeed", At(-10), 50);
+        HistoryChartSeriesRequest[] requests =
+        [
+            new("/pump/CurrentSpeed", "Pump", typeof(int), IsBand: false, HistoryAggregations.Last, IncludeValueAtStart: true),
+            new("/fan/CurrentSpeed", "Fan", typeof(int), IsBand: false, HistoryAggregations.Last)
+        ];
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync([store], requests, At(0), At(60), bucket: null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, result.ValuesAtStart.Count);
+        Assert.Equal(100, result.ValuesAtStart[0]?.Number);
+        Assert.Null(result.ValuesAtStart[1]);
+    }
+
+    [Fact]
     public async Task WhenLinesHaveNumbers_ThenEachGetsItsRunsAndItsColor()
     {
         // Arrange

@@ -196,6 +196,30 @@ public partial class ModbusRegisterResolverTests
     }
 
     [InterceptorSubject]
+    public partial class MinimumAboveMaximumSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, Minimum = 10, Maximum = 5)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class InfiniteMaximumSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, Maximum = double.PositiveInfinity)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class RangeOnScaleFactorSubject
+    {
+        [ModbusRegister(0, ModbusDataType.U16, ScaleFactorProperty = nameof(Value))]
+        public partial decimal? Power { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.S16, Minimum = -3, Maximum = 3)]
+        public partial short? Value { get; set; }
+    }
+
+    [InterceptorSubject]
     public partial class FloatScaleFactorSubject
     {
         [ModbusRegister(0, ModbusDataType.S16, ScaleFactorProperty = nameof(Factor))]
@@ -608,6 +632,9 @@ public partial class ModbusRegisterResolverTests
         context => new UndefinedNotAvailableValueSubject(context),
         context => new ConflictingProviderSubject(context),
         context => new MissingProvidedScaleFactorSubject(context),
+        context => new MinimumAboveMaximumSubject(context),
+        context => new InfiniteMaximumSubject(context),
+        context => new RangeOnScaleFactorSubject(context),
     };
 
     [Theory]

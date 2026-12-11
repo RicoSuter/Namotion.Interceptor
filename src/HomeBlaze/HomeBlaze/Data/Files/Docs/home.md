@@ -66,9 +66,11 @@ Per-device documentation and setup guides.
 - [Pushover](devices/Pushover.md): Push notifications to phones and desktops, one target per user or group key
 - [Philips Hue](devices/PhilipsHue.md): Hue Bridge: lights, rooms, motion and button sensors
 - [Shelly](devices/Shelly.md): Shelly Gen2+ devices via the RPC API
+- [Shelly BLU](devices/ShellyBlu.md): Shelly BLU buttons over Bluetooth LE, relayed by Shelly devices
 - [Sonos](devices/Sonos.md): Sonos households over the local UPnP API: rooms with their satellites, groups, playback, favorites and live events
 - [SunSpec](devices/SunSpec.md): SunSpec inverters, meters and batteries (SolarEdge and others) via Modbus TCP, read only
 - [Tesla](devices/Tesla.md): Tesla vehicles through the Owner API, read only and without waking the vehicle
+- [UniFi](devices/UniFi.md): UniFi OS consoles through the official Network API with an API key: devices, clients with presence, networks and Wi-Fi networks
 - [Wallbox](devices/Wallbox.md): Wallbox EV chargers via the cloud API
 - [Z-Wave](devices/ZWave.md): Z-Wave networks on a USB stick or a network bridge: switches, dimmers, shutters, meters, sensors, alarms and buttons
 

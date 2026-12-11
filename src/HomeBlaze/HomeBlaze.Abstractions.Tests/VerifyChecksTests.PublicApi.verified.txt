@@ -23,6 +23,11 @@ namespace HomeBlaze.Abstractions.Attributes
     {
         public FromServicesAttribute() { }
     }
+    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Struct, Inherited=false)]
+    public sealed class HistorizableAttribute : System.Attribute
+    {
+        public HistorizableAttribute() { }
+    }
     [System.AttributeUsage(System.AttributeTargets.Property)]
     public sealed class LinkAddressAttribute : System.Attribute
     {
@@ -90,6 +95,8 @@ namespace HomeBlaze.Abstractions.Attributes
         public bool IsDiscreteSet { get; }
         public bool IsEstimated { get; set; }
         public bool IsEstimatedSet { get; }
+        public bool IsHistorized { get; set; }
+        public bool IsHistorizedSet { get; }
         public bool IsPositionSet { get; }
         public bool IsUnitSet { get; }
         public int Position { get; set; }
@@ -140,6 +147,7 @@ namespace HomeBlaze.Abstractions.Attributes
         Bar = 39,
         PartsPerMillion = 40,
         MicrogramPerCubicMeter = 41,
+        Megahertz = 42,
     }
     [System.AttributeUsage(System.AttributeTargets.Interface)]
     public class SubjectAbstractionAttribute : System.Attribute
@@ -185,6 +193,7 @@ namespace HomeBlaze.Abstractions.Attributes
 }
 namespace HomeBlaze.Abstractions.Common
 {
+    [HomeBlaze.Abstractions.Attributes.Historizable]
     public readonly struct GeoCoordinate : System.IEquatable<HomeBlaze.Abstractions.Common.GeoCoordinate>
     {
         public GeoCoordinate(double Latitude, double Longitude, double? Altitude = default) { }
@@ -937,16 +946,8 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         System.DateTimeOffset Timestamp { get; }
     }
+    public interface IEventBus : System.IObservable<HomeBlaze.Abstractions.Messaging.SubjectEvent> { }
     public interface IMessage { }
-    public interface IMessageBus : System.IObservable<HomeBlaze.Abstractions.Messaging.IMessage>
-    {
-        void Publish(HomeBlaze.Abstractions.Messaging.IMessage message);
-    }
-    public interface IMessagePublisher<in TMessage>
-        where in TMessage : HomeBlaze.Abstractions.Messaging.IMessage
-    {
-        void Publish(TMessage message);
-    }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Sends notification messages.")]
     public interface INotificationPublisher
@@ -981,6 +982,12 @@ namespace HomeBlaze.Abstractions.Messaging
     {
         public NotificationResult() { }
         public string? Id { get; init; }
+    }
+    public readonly struct SubjectEvent : System.IEquatable<HomeBlaze.Abstractions.Messaging.SubjectEvent>
+    {
+        public SubjectEvent(Namotion.Interceptor.IInterceptorSubject Source, HomeBlaze.Abstractions.Messaging.IEvent Event) { }
+        public HomeBlaze.Abstractions.Messaging.IEvent Event { get; init; }
+        public Namotion.Interceptor.IInterceptorSubject Source { get; init; }
     }
 }
 namespace HomeBlaze.Abstractions.Metadata
@@ -1040,6 +1047,7 @@ namespace HomeBlaze.Abstractions.Metadata
         public bool IsCumulative { get; init; }
         public bool IsDiscrete { get; init; }
         public bool IsEstimated { get; init; }
+        public bool IsHistorized { get; init; }
         public int Position { get; init; }
         public string? Title { get; init; }
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; init; }
@@ -1078,6 +1086,21 @@ namespace HomeBlaze.Abstractions.Networking
         string? SubnetMask { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Entry a router or controller lists for a device it sees on the network, with its " +
+        "IP and MAC address.")]
+    public interface INetworkClient
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=860)]
+        [System.ComponentModel.Category("Network")]
+        string? IpAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=864)]
+        [System.ComponentModel.Category("Network")]
+        bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=861)]
+        [System.ComponentModel.Category("Network")]
+        string? MacAddress { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Device reached at a configured host name or IP address.")]
     public interface INetworkHost
     {
@@ -1086,6 +1109,11 @@ namespace HomeBlaze.Abstractions.Networking
     public static class MacAddressComparison
     {
         public static bool AreEqual(string? macAddress, string? otherMacAddress) { }
+    }
+    public static class MacAddresses
+    {
+        public static bool IsLocallyAdministered(string? macAddress) { }
+        public static string? Normalize(string? macAddress) { }
     }
 }
 namespace HomeBlaze.Abstractions.Security

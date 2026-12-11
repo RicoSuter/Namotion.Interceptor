@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Networking;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Parsing;
+using Namotion.Devices.Networking;
 using Namotion.Devices.Upnp;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -18,7 +19,7 @@ namespace Namotion.Devices.FritzBox;
 /// by agents or over MCP.
 /// </summary>
 [InterceptorSubject]
-public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitleProvider, IIconProvider
+public partial class FritzBoxClient : IPresenceSensor, INetworkClient, ITitleProvider, IIconProvider
 {
     // A field, not a property: a subject reference in a property would attach the router under its own client.
     private readonly FritzBox _router;
@@ -58,13 +59,7 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
 
     public partial string MacAddress { get; internal set; }
 
-    public string? SubnetMask => null;
-
-    public string? Gateway => null;
-
     public partial bool? IsWireless { get; internal set; }
-
-    public int? SignalStrength => null;
 
     [State(Position = 401)]
     [Category("Network")]
@@ -108,7 +103,7 @@ public partial class FritzBoxClient : IPresenceSensor, INetworkAdapter, ITitlePr
 
     /// <summary>
     /// The canonical path of the subject of this device, null when no subject matches it unambiguously, see
-    /// <see cref="FritzBoxDeviceMatcher"/>.
+    /// <see cref="NetworkDeviceMatcher{TClient}.Match"/>.
     /// </summary>
     [State("Device", Position = 408)]
     [Category("Network")]

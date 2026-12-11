@@ -24,7 +24,7 @@ Common lessons: shared listeners instead of one socket per integration, a stable
 
 Discovery is an on-demand Discover page in the create dialog. The contract leaves room, without a change, for a background inbox with a notification badge, an Ignore that remembers `IDiscoveryResult.Key`, and updating the address of a known device that moved through `DiscoveredSubject.ExistingSubject`. None of these exist yet, and neither do Bluetooth, USB or DHCP discovery.
 
-The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery) and [myStrom](../../devices/MyStrom.md#discovery).
+The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery), [myStrom](../../devices/MyStrom.md#discovery) and [UniFi](../../devices/UniFi.md#discovery).
 
 ## Contract
 
@@ -58,6 +58,7 @@ One scan runs at a time across the app, because every open dialog, of every pers
 
 - SSDP uses Rssdp and searches every IPv4 adapter.
 - mDNS is a minimal implementation of our own, without a package or reflection. It sends legacy unicast queries from an ephemeral port, so devices answer straight back and HomeBlaze does not bind port 5353, which Avahi holds on most Linux hosts.
+- There is no Bluetooth listener on the host. Shelly BLU buttons are found through the Shelly devices that relay their broadcasts (see [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery)), so that discovery reads what those devices recently heard and completes at once.
 - UDP is our own as well. A broadcast goes to the subnet broadcast address of each adapter, because a limited broadcast to `255.255.255.255` leaves only on the default route on Linux. A listener binds its port with address reuse. Sharing the port depends on the platform: Linux shares it only with other listeners that use address reuse, while on Windows address reuse binds over a listener that does not demand exclusive use.
 
 Any host on the network can answer, so what one query can make HomeBlaze hold or do is capped:

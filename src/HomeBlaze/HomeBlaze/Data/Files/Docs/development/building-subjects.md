@@ -107,6 +107,9 @@ public partial class Motor
 | `IsCumulative` | Counter that only grows, see [Naming Cumulative Properties](#naming-cumulative-properties) | `true` for energy meters, rain totals |
 | `IsDiscrete` | Discrete variable (binary on/off, every transition matters) vs analog (sensor readings) | `true` for commands, flags |
 | `IsEstimated` | Calculated/estimated value | `true` for predictions |
+| `IsHistorized` | Whether history records the property, `true` by default, see [History](../architecture/design/history.md#recording) | `false` for a noisy diagnostic value |
+
+A `[State]` property of a type other than a number, `bool`, `string` or enum is recorded only when its type is marked `[Historizable]`, see [Recording](../architecture/design/history.md#recording) for the stored shape and its rules.
 
 **Available units:**
 
@@ -130,7 +133,7 @@ public enum StateUnit
     MillimeterPerHour,      // 5 mm/h
     Kilobyte,               // 1024 KB
     KilobytePerSecond,      // 100 KB/s
-    MegabitPerSecond,       // 100 Mbps
+    MegabitPerSecond,       // 100 Mbit/s
     LiterPerHour,           // 50 L/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
@@ -154,7 +157,8 @@ public enum StateUnit
     KilometerPerHour,       // 87 km/h (vehicle speed)
     Bar,                    // 2.9 bar (tire pressure)
     PartsPerMillion,        // 612 ppm (carbon dioxide)
-    MicrogramPerCubicMeter  // 12.5 µg/m³ (particulate matter)
+    MicrogramPerCubicMeter, // 12.5 µg/m³ (particulate matter)
+    Megahertz               // 80 MHz (Wi-Fi channel width)
 }
 ```
 
@@ -948,9 +952,9 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
-| Messaging | `IEvent`, `ICommand`, `IMessageBus`, `INotificationPublisher` |
+| Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
-| Networking | `IConnectionState` |
+| Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
 | Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
@@ -1017,6 +1021,7 @@ public partial class Widget : IConfigurable
 | `IHttpClientFactory` | HTTP client management |
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
+| `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](#publishing-events) |
 
 ### Referencing Other Subjects
 
@@ -1167,6 +1172,29 @@ Every other configuration value of any subject is shown by design, also to an AI
 [ExcludeFromExpressions]
 public partial string? Content { get; private set; }
 ```
+
+### Publishing Events
+
+A subject publishes events by implementing `IObservable<TEvent>` for each event type `TEvent` that implements `IEvent`. Events are discrete occurrences, such as a doorbell press, as opposed to state, which is a property. `IEventBus` relays the events of all subjects in the object graph, each with its source subject, and the Host system keeps the recent ones (see [Recent events](../administration/monitoring.md#recent-events)).
+
+```csharp
+public record DoorbellEvent : IEvent
+{
+    public required DateTimeOffset Timestamp { get; init; }
+}
+
+[InterceptorSubject]
+public partial class Doorbell : IObservable<DoorbellEvent>
+{
+    private readonly Subject<DoorbellEvent> _events = new();
+
+    public IDisposable Subscribe(IObserver<DoorbellEvent> observer) => _events.Subscribe(observer);
+
+    private void OnPressed() => _events.OnNext(new DoorbellEvent { Timestamp = DateTimeOffset.UtcNow });
+}
+```
+
+Event source rule: the bus calls `Subscribe` while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. An Rx `Subject<T>` meets this. See [Messages](../architecture/design/messages.md) for the bus and its contract.
 
 ---
 

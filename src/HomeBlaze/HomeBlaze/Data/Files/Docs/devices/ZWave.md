@@ -268,9 +268,9 @@ An idle notification of the state, or of the whole notification type, clears mot
 | Key Pressed 1x to 5x | `Release`, then `None` | 1 to 5 |
 | First Key Held Down | `Down` | |
 | Second Key Held Down | `Repeat` | |
-| Key Released | `LongRelease` | |
+| Key Released | `LongRelease`, then `None` | 1 |
 
-A held key without a further Key Held Down within 400 ms (60 seconds when the device uses Slow Refresh) ends with `LongRelease`, so a lost release does not leave the button held. A press while a hold is open first ends the hold. A notification with the same sequence number as the last one is a retransmission and is dropped. `ButtonEvent.DeviceId` is `zwave/{nodeId}/buttons/{scene}`.
+A held key without a further Key Held Down within 400 ms (60 seconds when the device uses Slow Refresh) ends with `LongRelease` and `PressCount` 1, so a lost release does not leave the button held. A press while a hold is open first ends the hold. A notification with the same sequence number as the last one is a retransmission and is dropped. `ButtonEvent.DeviceId` is `zwave/{nodeId}/buttons/{scene}`.
 
 ### Generic Notifications and Values
 

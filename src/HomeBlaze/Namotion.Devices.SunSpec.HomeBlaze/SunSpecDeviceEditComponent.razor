@@ -1,3 +1,4 @@
+@using Namotion.Devices.SunSpec.Blocks
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(SunSpecDevice))]
 @implements ISubjectEditComponent
 @inject IUserPermissions Permissions
@@ -56,6 +57,47 @@
                Color="Color.Primary"
                Class="mt-4" />
 
+    <MudText Typo="Typo.subtitle2" Class="mt-6 mb-2">Vendor Blocks</MudText>
+    @foreach (var block in _blocks)
+    {
+        <div class="d-flex align-center gap-2">
+            <MudText Typo="Typo.body2">@block.Name: @block.Definition at @block.Address (0x@(block.Address.ToString("X4")))@(block.UnitId is { } unitId ? $", unit {unitId}" : string.Empty)</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => RemoveBlock(block))" aria-label="@($"Remove {block.Name}")" />
+        </div>
+    }
+
+    @foreach (var suggestion in Suggestions)
+    {
+        <div class="d-flex align-center gap-2">
+            <MudText Typo="Typo.body2">Suggested: @suggestion.Name, @suggestion.Definition at 0x@(suggestion.Address.ToString("X4")), unit @suggestion.UnitId</MudText>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => AddSuggestion(suggestion))">Add</MudButton>
+        </div>
+    }
+
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+        Only enable blocks your device supports. If its firmware does not support a block, the device may stop answering Modbus until Modbus is switched off and on in the installer app.
+    </MudAlert>
+
+    <div class="d-flex gap-2 mt-2">
+        <MudTextField @bind-Value="_newBlockName"
+                      Label="Name"
+                      HelperText="A letter, then letters, digits or underscores"
+                      Error="@(!IsNewBlockNameValid)"
+                      ErrorText="@NewBlockNameError"
+                      Immediate="true" />
+        <MudTextField @bind-Value="_newBlockDefinition"
+                      Label="Definition"
+                      HelperText="Checked by the device when it connects"
+                      Immediate="true" />
+        <MudTextField @bind-Value="_newBlockAddress"
+                      Label="Address"
+                      HelperText="0 to 65535, decimal or hex such as 0xE100"
+                      Error="@(!IsNewBlockAddressValid)"
+                      ErrorText="Enter an address between 0 and 65535"
+                      Immediate="true" />
+        <MudButton OnClick="AddBlock" Disabled="@(!CanAddBlock)" Variant="Variant.Outlined">Add</MudButton>
+    </div>
+
     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
         Read only. Enable Modbus TCP on the device and keep its port inside your network.
     </MudAlert>
@@ -101,6 +143,69 @@
     private string? _originalModelDefinitionsPath;
     private bool _originalIsRegisterDumpEnabled;
 
+    private List<SunSpecBlockConfiguration> _blocks = [];
+    private SunSpecBlockConfiguration[] _originalBlocks = [];
+    private string? _newBlockName;
+    private string? _newBlockDefinition;
+    private string? _newBlockAddress;
+
+    private IEnumerable<SunSpecBlockSuggestion> Suggestions
+    {
+        get
+        {
+            var firstUnitId = ParseUnitIds(_unitIds)?[0];
+            return (Device?.SuggestedBlocks ?? []).Where(suggestion =>
+                !_blocks.Any(block => block.Name == suggestion.Name ||
+                                      (block.Address == suggestion.Address && (block.UnitId ?? firstUnitId) == suggestion.UnitId)));
+        }
+    }
+
+    private string? NewBlockNameTrimmed => _newBlockName?.Trim();
+
+    private bool IsNewBlockNameValid => string.IsNullOrEmpty(NewBlockNameTrimmed) ||
+                                        (SunSpecBlockConfiguration.IsValidName(NewBlockNameTrimmed) && _blocks.All(block => block.Name != NewBlockNameTrimmed));
+
+    private string NewBlockNameError => SunSpecBlockConfiguration.IsValidName(NewBlockNameTrimmed)
+        ? "A block with this name exists"
+        : "Start with a letter; use letters, digits or underscores";
+
+    private bool IsNewBlockAddressValid => string.IsNullOrWhiteSpace(_newBlockAddress) || TryParseAddress(_newBlockAddress, out _);
+
+    private bool CanAddBlock => !string.IsNullOrEmpty(NewBlockNameTrimmed) && IsNewBlockNameValid &&
+                                !string.IsNullOrWhiteSpace(_newBlockDefinition) &&
+                                TryParseAddress(_newBlockAddress, out _);
+
+    private static bool TryParseAddress(string? text, out int address)
+    {
+        text = text?.Trim();
+        var isParsed = text is not null && text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            ? int.TryParse(text.AsSpan(2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out address)
+            : int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out address);
+        return isParsed && address is >= 0 and <= 65535;
+    }
+
+    private void AddSuggestion(SunSpecBlockSuggestion suggestion)
+    {
+        _blocks.Add(new SunSpecBlockConfiguration { Name = suggestion.Name, Definition = suggestion.Definition, Address = suggestion.Address, UnitId = suggestion.UnitId });
+        OnFieldChanged();
+    }
+
+    private void AddBlock()
+    {
+        TryParseAddress(_newBlockAddress, out var address);
+        _blocks.Add(new SunSpecBlockConfiguration { Name = NewBlockNameTrimmed!, Definition = _newBlockDefinition!.Trim(), Address = address });
+        _newBlockName = null;
+        _newBlockDefinition = null;
+        _newBlockAddress = null;
+        OnFieldChanged();
+    }
+
+    private void RemoveBlock(SunSpecBlockConfiguration block)
+    {
+        _blocks.Remove(block);
+        OnFieldChanged();
+    }
+
     private bool IsPollingIntervalValid => _pollingIntervalSeconds is >= SunSpecDevice.MinimumPollingIntervalSeconds and <= SunSpecDevice.MaximumPollingIntervalSeconds;
 
     private bool IsUnitIdsValid => ParseUnitIds(_unitIds) is not null;
@@ -121,7 +226,8 @@
                            HasUnitIdsChanged ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _modelDefinitionsPath != _originalModelDefinitionsPath ||
-                           _isRegisterDumpEnabled != _originalIsRegisterDumpEnabled;
+                           _isRegisterDumpEnabled != _originalIsRegisterDumpEnabled ||
+                           !_blocks.SequenceEqual(_originalBlocks);
 
     public event Action<bool>? IsValidChanged;
 
@@ -138,6 +244,7 @@
             _pollingIntervalSeconds = Device.PollingInterval.TotalSeconds;
             _modelDefinitionsPath = Device.ModelDefinitionsPath;
             _isRegisterDumpEnabled = Device.IsRegisterDumpEnabled;
+            _blocks = [.. (Device.Blocks ?? []).Where(block => block is not null)];
             StoreOriginalValues();
         }
     }
@@ -174,6 +281,7 @@
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         _originalModelDefinitionsPath = _modelDefinitionsPath;
         _originalIsRegisterDumpEnabled = _isRegisterDumpEnabled;
+        _originalBlocks = [.. _blocks];
     }
 
     private void OnFieldChanged()
@@ -193,6 +301,7 @@
             Device.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             Device.ModelDefinitionsPath = string.IsNullOrWhiteSpace(_modelDefinitionsPath) ? null : _modelDefinitionsPath;
             Device.IsRegisterDumpEnabled = _isRegisterDumpEnabled;
+            Device.Blocks = [.. _blocks];
             StoreOriginalValues();
             IsDirtyChanged?.Invoke(false);
         }
