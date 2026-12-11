@@ -14,9 +14,9 @@ internal static class SunSpecUnitReader
     public static SunSpecRegisterReader Create(ModbusDiscoveryContext context, byte unitId)
         => (address, count, cancellationToken) => ReadAsync(context, unitId, address, count, cancellationToken);
 
-    // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error or a reply
-    // that does not fit skips the unit in SunSpecDiscovery.DiscoverUnitAsync; anything else, such as a lost connection,
-    // fails the connect attempt.
+    // A permanent rejection means the registers do not exist and a reply that does not fit ends the marker search or
+    // makes the chain malformed, which the chain reader handles; a gateway error skips the unit in
+    // SunSpecDiscovery.DiscoverUnitAsync; anything else, such as a lost connection, fails the connect attempt.
     private static async Task<ushort[]?> ReadAsync(ModbusDiscoveryContext context, byte unitId, int address, int count, CancellationToken cancellationToken)
     {
         try

@@ -4,7 +4,8 @@ namespace Namotion.Devices.SunSpec.Discovery;
 
 /// <summary>
 /// Reads <paramref name="count"/> holding registers at <paramref name="address"/>, or returns <c>null</c> when the
-/// device permanently rejects the request (Modbus exception codes 1 to 3).
+/// device permanently rejects the request (Modbus exception codes 1 to 3). Throws <see cref="InvalidDataException"/>
+/// for a reply that does not fit the request.
 /// </summary>
 internal delegate Task<ushort[]?> SunSpecRegisterReader(int address, int count, CancellationToken cancellationToken);
 
@@ -43,9 +44,7 @@ internal static class SunSpecChainReader
     private const ushort EndModelId = 0xFFFF;
 
     /// <summary>
-    /// The addresses the SunSpec specification allows for the marker, in the order they are read. The next one is read
-    /// only when the device rejects the current one (Modbus exception codes 1 to 3) or answers it with registers that
-    /// are neither the marker nor all zero.
+    /// The addresses the SunSpec specification allows for the marker, in the order they are read.
     /// </summary>
     internal static readonly ImmutableArray<int> MarkerAddresses = [40000, 50000, 0];
 
@@ -57,10 +56,9 @@ internal static class SunSpecChainReader
 
     /// <summary>
     /// Reads the marker at each of <see cref="MarkerAddresses"/> until one holds it, and reads the chain behind it. The
-    /// search moves on when the device rejects a marker read or answers it with other data, such as another register
-    /// map at 40000. It ends without a chain at an address that answers all-zero registers, because a device that is
-    /// restarting may answer zeros at its real address, or the wrong number of registers. A read that throws ends it
-    /// too, because a device that does not support a read may stop answering for a long time.
+    /// search moves on only when the device rejects a marker read or answers it with registers that are neither the
+    /// marker nor all 0 or all 0xFFFF. It ends without a chain at an address that answers all 0 or all 0xFFFF, or a
+    /// reply that does not fit. Any other exception of a marker read propagates.
     /// </summary>
     /// <exception cref="InvalidDataException">
     /// The chain is malformed: a model ends so far past the marker that the header read after it would end more than
@@ -74,10 +72,22 @@ internal static class SunSpecChainReader
         var isEveryReadRejected = true;
         foreach (var markerAddress in MarkerAddresses)
         {
-            var marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
-            if (marker is null)
+            ushort[]? marker;
+            try
             {
-                continue;
+                marker = await read(markerAddress, 2, cancellationToken).ConfigureAwait(false);
+                if (marker is null)
+                {
+                    // Unsupported registers, so the marker may sit at the next address.
+                    continue;
+                }
+
+                EnsureCount(marker, markerAddress, 2);
+            }
+            catch (InvalidDataException exception)
+            {
+                // The device answered, so reading other addresses could hit registers it does not support.
+                return new SunSpecMarkerSearchResult(null, markerAddress, false, exception);
             }
 
             if (marker is [0x5375, 0x6E53])
@@ -86,11 +96,14 @@ internal static class SunSpecChainReader
                 return new SunSpecMarkerSearchResult(new SunSpecChain(markerAddress, models), null, false);
             }
 
-            if (marker.Length != 2 || marker is [0, 0])
+            // Devices answer registers that are unmapped or not ready with all 0 or all 0xFFFF, also a restarting device
+            // at its real marker address, so reading on could hit addresses it does not support.
+            if (marker is [0, 0] or [0xFFFF, 0xFFFF])
             {
                 return new SunSpecMarkerSearchResult(null, markerAddress, false);
             }
 
+            // Other data, such as another register map at 40000.
             isEveryReadRejected = false;
         }
 

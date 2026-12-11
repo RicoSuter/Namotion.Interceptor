@@ -65,16 +65,18 @@ public class SunSpecChainReaderTests
     }
 
     [Theory]
-    [InlineData(40000, new[] { 40000 })]
-    [InlineData(50000, new[] { 40000, 50000 })]
-    public async Task WhenAMarkerAddressAnswersZeros_ThenNoLaterAddressIsRead(int zeroAddress, int[] expectedReads)
+    [InlineData((ushort)0, 40000, new[] { 40000 })]
+    [InlineData((ushort)0, 50000, new[] { 40000, 50000 })]
+    [InlineData((ushort)0xFFFF, 40000, new[] { 40000 })]
+    [InlineData((ushort)0xFFFF, 50000, new[] { 40000, 50000 })]
+    public async Task WhenAMarkerAddressAnswersAllZerosOrAllOnes_ThenNoLaterAddressIsRead(ushort register, int emptyAddress, int[] expectedReads)
     {
-        // Arrange: the addresses before the one answering zeros are rejected.
+        // Arrange: the addresses before the one answering empty registers are rejected.
         var reads = new List<(int Address, int Count)>();
         SunSpecRegisterReader reader = (address, count, _) =>
         {
             reads.Add((address, count));
-            return Task.FromResult<ushort[]?>(address == zeroAddress ? [0, 0] : null);
+            return Task.FromResult<ushort[]?>(address == emptyAddress ? [register, register] : null);
         };
 
         // Act
@@ -82,9 +84,32 @@ public class SunSpecChainReaderTests
 
         // Assert
         Assert.Null(result.Chain);
-        Assert.Equal(zeroAddress, result.AddressWithoutMarker);
-        Assert.Equal($"no \"SunS\" marker at {zeroAddress}", result.MissingCause);
+        Assert.Equal(emptyAddress, result.AddressWithoutMarker);
+        Assert.Equal($"no \"SunS\" marker at {emptyAddress}", result.MissingCause);
         Assert.Equal(expectedReads.Select(address => (address, 2)), reads);
+    }
+
+    [Theory]
+    [InlineData((ushort)0, (ushort)0xFFFF)]
+    [InlineData((ushort)0xFFFF, (ushort)0)]
+    [InlineData((ushort)0x5375, (ushort)0xFFFF)]
+    public async Task WhenAMarkerAddressAnswersMixedEmptyRegisters_ThenTheNextAddressIsRead(ushort first, ushort second)
+    {
+        // Arrange
+        var reads = new List<(int Address, int Count)>();
+        SunSpecRegisterReader reader = (address, count, _) =>
+        {
+            reads.Add((address, count));
+            return Task.FromResult<ushort[]?>(address == 40000 ? [first, second] : null);
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Null(result.Chain);
+        Assert.Null(result.AddressWithoutMarker);
+        Assert.Equal([(40000, 2), (50000, 2), (0, 2)], reads);
     }
 
     [Fact]
@@ -270,6 +295,28 @@ public class SunSpecChainReaderTests
     }
 
     [Fact]
+    public async Task WhenAMarkerReplyDoesNotFit_ThenTheCauseNamesTheAddressAndNoOtherAddressIsRead()
+    {
+        // Arrange: the unit reader turns a reply with the wrong byte count, function code or unit into this exception.
+        var reads = new List<(int Address, int Count)>();
+        SunSpecRegisterReader reader = (address, count, _) =>
+        {
+            reads.Add((address, count));
+            throw new InvalidDataException("The Modbus reply came from unit 3 instead of unit 1.");
+        };
+
+        // Act
+        var result = await SunSpecChainReader.ReadAsync(reader, CancellationToken.None);
+
+        // Assert
+        Assert.Null(result.Chain);
+        Assert.Equal(40000, result.AddressWithoutMarker);
+        Assert.Equal("a reply that does not fit at 40000", result.MissingCause);
+        Assert.Contains("unit 3", result.ReplyError?.Message);
+        Assert.Equal([(40000, 2)], reads);
+    }
+
+    [Fact]
     public async Task WhenAMarkerProbeReturnsTheWrongRegisterCount_ThenNoChainIsReturnedAndNoOtherAddressIsRead()
     {
         // Arrange
@@ -284,6 +331,7 @@ public class SunSpecChainReaderTests
         // Assert
         Assert.Null(result.Chain);
         Assert.Equal(40000, result.AddressWithoutMarker);
+        Assert.Equal("a reply that does not fit at 40000", result.MissingCause);
         Assert.Empty(reads);
     }
 

@@ -97,6 +97,31 @@ public class SunSpecDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersAReplyThatDoesNotFit_ThenTheStatusNamesTheAddress()
+    {
+        // Arrange: the reply to the marker read at 40000 loses its last register, and a valid chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.AllowRange(40000, 40002);
+        server.WriteRegisters(40000, [0x5375, 0x6E53]);
+        await using var proxy = new MalformingModbusProxy(server.Port, 40000, 40002);
+        var logger = new RecordingLogger<SunSpecDevice>();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(proxy.Port, logger: logger);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "No SunSpec unit found: a reply that does not fit at 40000",
+            WaitTimeout,
+            message: "The unit should be missing because 40000 answered a reply that does not fit.");
+        Assert.Empty(device.Units);
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Contains(logger.Warnings, warning => warning.Contains("unit 1 has a reply that does not fit at 40000", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task WhenTheFirstMarkerAddressAnswersOtherData_ThenTheChainAtTheNextAddressIsRead()
     {
         // Arrange: 40000 holds another register map, and the SunSpec chain sits at 50000.

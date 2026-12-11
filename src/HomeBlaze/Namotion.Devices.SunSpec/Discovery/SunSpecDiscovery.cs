@@ -108,7 +108,7 @@ internal static class SunSpecDiscovery
             chain = search.Chain;
             if (chain is null)
             {
-                logger.Log(skipLevel, "SunSpec unit {UnitId} has {Cause}, so it is skipped.", unit.UnitId, search.MissingCause);
+                logger.Log(skipLevel, search.ReplyError, "SunSpec unit {UnitId} has {Cause}, so it is skipped.", unit.UnitId, search.MissingCause);
                 return (false, search.MissingCause);
             }
 
