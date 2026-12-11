@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Networking;
 
 namespace Namotion.Devices.UniFi.Client;
 
@@ -17,8 +18,14 @@ internal readonly record struct UniFiInternalRead<T>(T?[]? Items, Exception? Fai
 /// <param name="httpClient">The client of the connection, with its pinning, GET-only handler.</param>
 /// <param name="baseUrl">The URL of the internal API, without a trailing slash.</param>
 /// <param name="apiKey">The API key, sent with every request.</param>
+/// <param name="certificateValidator">The certificate validator of the connection.</param>
 /// <param name="logger">The logger of the connection.</param>
-internal sealed class UniFiInternalApi(HttpClient httpClient, string baseUrl, string apiKey, ILogger logger)
+internal sealed class UniFiInternalApi(
+    HttpClient httpClient,
+    string baseUrl,
+    string apiKey,
+    PinnedCertificateValidator certificateValidator,
+    ILogger logger)
 {
     internal const string DevicesEndpoint = "stat/device";
     internal const string ClientsEndpoint = "stat/sta";
@@ -45,8 +52,8 @@ internal sealed class UniFiInternalApi(HttpClient httpClient, string baseUrl, st
 
     /// <summary>
     /// Any failure, such as a failure status (including a rejected API key), a timeout, a body that cannot be parsed or
-    /// one without success, is returned instead of thrown. Only the cancellation of <paramref name="cancellationToken"/>
-    /// propagates.
+    /// one without success, is returned instead of thrown. Only a rejected certificate, as a
+    /// <see cref="UniFiCertificateException"/>, and the cancellation of <paramref name="cancellationToken"/> propagate.
     /// </summary>
     private async ValueTask<UniFiInternalRead<T>> ReadAsync<T>(
         string? siteReference,
@@ -68,6 +75,12 @@ internal sealed class UniFiInternalApi(HttpClient httpClient, string baseUrl, st
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception exception) when (
+            UniFiFailureTranslator.Translate(exception, endpoint, certificateValidator.Rejected) is UniFiCertificateException certificateException)
+        {
+            // The key concerns the whole connection, so it ends the connection as a rejection of any other request does.
+            throw certificateException;
         }
         catch (Exception exception)
         {

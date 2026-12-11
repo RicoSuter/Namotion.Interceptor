@@ -45,7 +45,7 @@ internal sealed class UniFiConnection : IDisposable
             BaseUrl = networkUrl + OfficialApiPath
         };
         Api = new UniFiApiClient(_adapter);
-        Internal = new UniFiInternalApi(_httpClient, networkUrl + InternalApiPath, apiKey, logger);
+        Internal = new UniFiInternalApi(_httpClient, networkUrl + InternalApiPath, apiKey, _certificateValidator, logger);
     }
 
     internal UniFiApiClient Api { get; }

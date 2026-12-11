@@ -1,9 +1,12 @@
 using System.Net;
+using System.Net.Security;
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Common;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Devices.UniFi.Client;
 using Namotion.Devices.UniFi.Model;
 using Namotion.Devices.UniFi.Tests.Testing;
@@ -238,6 +241,7 @@ public class UniFiInternalApiTests
     public static TheoryData<Exception> TransportFailures => new()
     {
         new HttpRequestException("The connection was reset."),
+        new HttpRequestException(HttpRequestError.SecureConnectionError, "The TLS handshake failed."),
         new TaskCanceledException("The request timed out.", new TimeoutException())
     };
 
@@ -273,6 +277,23 @@ public class UniFiInternalApiTests
         Assert.Null(GetDevice(snapshot, SwitchMac).Temperature);
         Assert.NotNull(GetDevice(snapshot, SwitchMac).Uptime);
         Assert.Equal(-47, GetClient(snapshot, WifiClientMac).SignalStrength);
+    }
+
+    [Fact]
+    public async Task WhenTheHandshakeOfAnInternalRequestIsRejected_ThenThePollFailsWithTheRejectedCertificate()
+    {
+        // Arrange
+        using var trusted = TestCertificates.Create();
+        using var other = TestCertificates.Create();
+        var validator = new PinnedCertificateValidator(CertificateInfo.Create(trusted).Pin);
+        var handler = Fixtures.CreateHandler()
+            .Fail(Fixtures.InternalDevicesPath, new HttpRequestException(HttpRequestError.SecureConnectionError, "The certificate was rejected."));
+        using var connection = new UniFiConnection(handler, "unifi.test", "test-key", NullLogger.Instance, validator);
+        validator.Validate(this, other, null, SslPolicyErrors.None);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<UniFiCertificateException>(() => UniFiPoller.PollAsync(connection, Fixtures.Site, CancellationToken.None));
+        Assert.Equal(CertificateInfo.Create(other).Pin, exception.PresentedPublicKeyPin);
     }
 
     [Fact]
