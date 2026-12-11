@@ -59,7 +59,7 @@ Inverters report their AC output as a measured circuit: production is export, so
 
 ## Additional Models
 
-Models that are newer than the built-in catalog, or vendor models published in the SunSpec JSON format, can be added as files in the model definitions folder. They are read when the device connects. A file for a built-in model, a second file for the same model, and an invalid file (for example with null values, or reserved or duplicate point names) are logged and skipped. A model without any definition is shown as an unknown model with its ID, address and length.
+Models that are newer than the built-in catalog, or vendor models published in the SunSpec JSON format, can be added as files in the model definitions folder. They are read when the device connects. A file for a built-in model, a second file for the same model, and an invalid file (for example with null values, reserved or duplicate point names, or an `sf` that does not name a `sunssf` point of the point's group or an enclosing group) are logged and skipped. A model without any definition is shown as an unknown model with its ID, address and length.
 
 ## Vendor Blocks
 
