@@ -1,4 +1,5 @@
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ public class VirtualFolderTests
         services.AddSingleton<IInterceptorSubjectContext>(context);
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();

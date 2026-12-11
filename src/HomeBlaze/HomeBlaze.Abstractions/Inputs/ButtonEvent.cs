@@ -18,8 +18,9 @@ public record ButtonEvent : DeviceEvent
     public required ButtonState ButtonState { get; init; }
 
     /// <summary>
-    /// The number of presses of the sequence that a <see cref="Inputs.ButtonState.Release"/> event ends, as
-    /// <see cref="IMultiPressButtonDevice.PressCount"/> reports it; 1 for every other event and for a button that reports no count.
+    /// The number of presses of the gesture that a <see cref="Inputs.ButtonState.Release"/> or
+    /// <see cref="Inputs.ButtonState.LongRelease"/> event ends, as <see cref="IMultiPressButtonDevice.PressCount"/> reports
+    /// it; 1 for every other event and for a button that reports no count.
     /// </summary>
     public int PressCount { get; init; } = 1;
 }
