@@ -121,27 +121,28 @@ internal sealed class ShellyStatusMapper
         if (isNetworkChanged)
             UpdateNetworkAdapter();
 
-        // Only update component types that were actually present in the response.
-        // WebSocket NotifyStatus messages contain only changed components —
-        // calling UpdateX with an empty list would wipe existing children.
-        if (switches != null)
-            UpdateSwitches(switches, isPartialUpdate);
-        if (covers != null)
-            UpdateCovers(covers, isPartialUpdate);
-        if (inputs != null)
-            UpdateInputs(inputs, isPartialUpdate);
-        if (temperatures != null)
-            UpdateTemperatureSensors(temperatures, isPartialUpdate);
+        // A partial status (NotifyStatus) only contains the changed components, so a missing type keeps its children.
+        // A full status contains every component, so a missing type has none, such as after a profile change.
+        if (switches != null || !isPartialUpdate)
+            UpdateSwitches(switches ?? [], isPartialUpdate);
+        if (covers != null || !isPartialUpdate)
+            UpdateCovers(covers ?? [], isPartialUpdate);
+        if (inputs != null || !isPartialUpdate)
+            UpdateInputs(inputs ?? [], isPartialUpdate);
+        if (temperatures != null || !isPartialUpdate)
+            UpdateTemperatureSensors(temperatures ?? [], isPartialUpdate);
         if (emStatus != null || emDataStatus != null)
             UpdateEnergyMeter(emStatus, emDataStatus);
+        else if (!isPartialUpdate)
+            _device.EnergyMeter = null;
 
         // Also called without script components: a full status without the managed script means it was deleted.
         _device.ManagedScripts.ApplyStatus(scripts, isPartialUpdate);
     }
 
     /// <summary>
-    /// Clears the components, the energy meter, the uptime, the network values and the capability flags,
-    /// so the next status starts like the one of a new device. The caller holds the update lock.
+    /// Removes the components and the energy meter and clears the other values, so the next status starts like the one
+    /// of a new device. The caller holds the update lock.
     /// </summary>
     public void Reset()
     {
@@ -153,6 +154,29 @@ internal sealed class ShellyStatusMapper
         _device.Inputs = [];
         _device.TemperatureSensors = [];
         _device.EnergyMeter = null;
+        ClearDeviceValues();
+    }
+
+    /// <summary>
+    /// Clears the values of the components, the energy meter and the device but keeps the component subjects, so that
+    /// references to them stay valid while the device is unreachable. The caller holds the update lock.
+    /// </summary>
+    public void ClearValues()
+    {
+        foreach (var sw in _device.Switches)
+            sw.ClearValues();
+        foreach (var cover in _device.Covers)
+            cover.ClearValues();
+        foreach (var input in _device.Inputs)
+            input.ClearValues();
+        foreach (var sensor in _device.TemperatureSensors)
+            sensor.ClearValues();
+        _device.EnergyMeter?.ClearValues();
+        ClearDeviceValues();
+    }
+
+    private void ClearDeviceValues()
+    {
         _device.Uptime = null;
         HasEnergyData = false;
         HasBluetooth = false;
@@ -168,6 +192,20 @@ internal sealed class ShellyStatusMapper
         _device.IpAddress = _ethernetIpAddress ?? _wifiIpAddress;
         _device.IsWireless = _ethernetIpAddress != null ? false : _wifiIpAddress != null ? true : null;
         _device.SignalStrength = _device.IsWireless == true ? _wifiSignalStrength : null;
+    }
+
+    private static bool HasIndices<TChild, TStatus>(TChild[] children, List<(int index, TStatus status)> ordered, Func<TChild, int> getIndex)
+    {
+        if (children.Length != ordered.Count)
+            return false;
+
+        for (var position = 0; position < children.Length; position++)
+        {
+            if (getIndex(children[position]) != ordered[position].index)
+                return false;
+        }
+
+        return true;
     }
 
     private static string? GetStringOrNull(JsonElement element) =>
@@ -195,7 +233,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = switchData.OrderBy(s => s.index).ToList();
 
-            if (_device.Switches.Length != ordered.Count)
+            if (!HasIndices(_device.Switches, ordered, static child => child.Index))
             {
                 foreach (var oldSwitch in _device.Switches)
                     oldSwitch.Dispose();
@@ -254,7 +292,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = coverData.OrderBy(c => c.index).ToList();
 
-            if (_device.Covers.Length != ordered.Count)
+            if (!HasIndices(_device.Covers, ordered, static child => child.Index))
             {
                 _device.Covers = ordered.Select(c => new ShellyCover(_device, c.index)).ToArray();
             }
@@ -310,7 +348,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = inputData.OrderBy(i => i.index).ToList();
 
-            if (_device.Inputs.Length != ordered.Count)
+            if (!HasIndices(_device.Inputs, ordered, static child => child.Index))
             {
                 _device.Inputs = ordered.Select(i => new ShellyInput(i.index)).ToArray();
             }
@@ -348,7 +386,7 @@ internal sealed class ShellyStatusMapper
         {
             var ordered = tempData.OrderBy(t => t.index).ToList();
 
-            if (_device.TemperatureSensors.Length != ordered.Count)
+            if (!HasIndices(_device.TemperatureSensors, ordered, static child => child.Index))
             {
                 _device.TemperatureSensors = ordered.Select(t => new ShellyTemperatureSensor(t.index)).ToArray();
             }
