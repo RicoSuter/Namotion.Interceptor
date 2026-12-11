@@ -46,13 +46,13 @@ internal static class SunSpecChainReader
     /// The addresses the SunSpec specification allows for the marker, in the order they are read. The next one is read
     /// only when the device rejects the current one (Modbus exception codes 1 to 3).
     /// </summary>
-    public static readonly ImmutableArray<int> MarkerAddresses = [40000, 50000, 0];
+    internal static readonly ImmutableArray<int> MarkerAddresses = [40000, 50000, 0];
 
     /// <summary>
     /// The maximum number of registers from the marker to the end of the header read after the last model of a chain, so
     /// a chain at 0 or 40000 is never read at the next marker address, and a chain at 50000 stays inside the address space.
     /// </summary>
-    public const int MaximumChainSpan = 10000;
+    private const int MaximumChainSpan = 10000;
 
     /// <summary>
     /// Reads the marker at each of <see cref="MarkerAddresses"/> until one holds it, and reads the chain behind it. The

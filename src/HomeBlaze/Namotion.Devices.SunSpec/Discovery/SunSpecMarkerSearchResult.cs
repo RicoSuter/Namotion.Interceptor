@@ -10,10 +10,11 @@ namespace Namotion.Devices.SunSpec.Discovery;
 /// </param>
 internal readonly record struct SunSpecMarkerSearchResult(SunSpecChain? Chain, int? AddressWithoutMarker)
 {
+    private static readonly string AllRejectedCause =
+        $"no \"SunS\" marker at {string.Join(", ", SunSpecChainReader.MarkerAddresses[..^1])} or {SunSpecChainReader.MarkerAddresses[^1]} (all reads rejected)";
+
     /// <summary>
     /// Gets why no chain was read, for the log and the status, such as <c>no "SunS" marker at 40000</c>.
     /// </summary>
-    public string MissingCause => AddressWithoutMarker is { } address
-        ? $"no \"SunS\" marker at {address}"
-        : "no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)";
+    public string MissingCause => AddressWithoutMarker is { } address ? $"no \"SunS\" marker at {address}" : AllRejectedCause;
 }

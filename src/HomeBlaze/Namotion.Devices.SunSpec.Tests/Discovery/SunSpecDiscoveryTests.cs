@@ -47,14 +47,12 @@ public class SunSpecDiscoveryTests
         Assert.Equal("Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)", device.StatusMessage);
     }
 
-    [Theory]
-    [InlineData(50000)]
-    [InlineData(0)]
-    public async Task WhenTheMarkerAddressesBeforeTheChainAreRejected_ThenTheChainIsFoundAtTheNextOne(int markerAddress)
+    [Fact]
+    public async Task WhenTheMarkerAddressBeforeTheChainIsRejected_ThenTheChainIsFoundAtTheNextOne()
     {
-        // Arrange
+        // Arrange: the chain reader tests cover every marker address; this one covers the device end to end.
         using var server = new SunSpecTestServer();
-        server.Start((1, new SunSpecTestChain(markerAddress)
+        server.Start((1, new SunSpecTestChain(50000)
             .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
             .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
 
@@ -66,8 +64,8 @@ public class SunSpecDiscoveryTests
         await AsyncTestHelpers.WaitUntilAsync(
             () => device.IsConnected && device.Units.GetValueOrDefault(1)?.Devices[0].Common?.Mn == "Vendor",
             WaitTimeout,
-            message: "The chain should be found behind the rejected marker addresses.");
-        Assert.Equal(markerAddress, device.Units[1].MarkerAddress);
+            message: "The chain should be found behind the rejected marker address.");
+        Assert.Equal(50000, device.Units[1].MarkerAddress);
         Assert.Null(device.StatusMessage);
     }
 

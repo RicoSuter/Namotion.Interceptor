@@ -68,9 +68,9 @@ internal sealed class ModbusRegisterBinding
     public ModbusRegisterBinding? Guard { get; set; }
 
     /// <summary>
-    /// Gets or sets the integer the guard registers must equal, or <c>null</c> when they must not be all zero.
+    /// Gets the integer the guard registers must equal, or <c>null</c> when they must not be all zero.
     /// </summary>
-    public long? GuardExpectedValue { get; set; }
+    public long? GuardExpectedValue { get; init; }
 
     /// <summary>
     /// Gets whether this binding is the guard register of the mappings it guards.

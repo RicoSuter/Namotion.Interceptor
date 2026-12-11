@@ -244,16 +244,9 @@ internal static class ModbusRegisterResolver
                     $"Guard property '{reference.Name}' of {reference.Subject.GetType().Name} must be a register property that is mapped and not excluded.");
             }
 
-            if (binding.GuardExpectedValue is not null && !IsInteger(guard.Attribute.DataType))
+            if (binding.GuardExpectedValue is { } expected)
             {
-                throw ModbusConfigurationException.ForMapping(guard.Path,
-                    $"A guard that equals a value requires an integer data type (U16, S16, U32, S32, U64 or S64), not {guard.Attribute.DataType}.");
-            }
-
-            if (binding.GuardExpectedValue is { } expected && !Fits(guard.Attribute.DataType, expected))
-            {
-                throw ModbusConfigurationException.ForMapping(guard.Path,
-                    $"The guard value {expected} does not fit the {guard.Attribute.DataType} register.");
+                ValidateGuardExpectedValue(guard, expected);
             }
 
             binding.Guard = guard;
@@ -276,28 +269,20 @@ internal static class ModbusRegisterResolver
         }
     }
 
-    private static bool Fits(ModbusDataType dataType, long value)
+    private static void ValidateGuardExpectedValue(ModbusRegisterBinding guard, long expected)
     {
-        var (minimum, maximum) = dataType switch
+        var dataType = guard.Attribute.DataType;
+        if (ModbusValueConverters.GetDataTypeRange(dataType) is not { } range)
         {
-            ModbusDataType.U16 => (0L, (long)ushort.MaxValue),
-            ModbusDataType.S16 => (0L + short.MinValue, (long)short.MaxValue),
-            ModbusDataType.U32 => (0L, (long)uint.MaxValue),
-            ModbusDataType.S32 => (0L + int.MinValue, (long)int.MaxValue),
-            ModbusDataType.U64 => (0L, long.MaxValue),
-            _ => (long.MinValue, long.MaxValue)
-        };
+            throw ModbusConfigurationException.ForMapping(guard.Path,
+                $"A guard that equals a value requires an integer data type (U16, S16, U32, S32, U64 or S64), not {dataType}.");
+        }
 
-        return value >= minimum && value <= maximum;
+        if (expected < range.Minimum || expected > range.Maximum)
+        {
+            throw ModbusConfigurationException.ForMapping(guard.Path, $"The guard value {expected} does not fit the {dataType} register.");
+        }
     }
-
-    private static bool IsInteger(ModbusDataType dataType)
-        => dataType switch
-        {
-            ModbusDataType.U16 or ModbusDataType.S16 or ModbusDataType.U32 or ModbusDataType.S32 => true,
-            ModbusDataType.U64 or ModbusDataType.S64 => true,
-            _ => false
-        };
 
     private readonly record struct GuardScope(IInterceptorSubject Subject, ModbusGuard Guard);
 
