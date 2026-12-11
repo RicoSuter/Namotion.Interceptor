@@ -97,7 +97,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
-Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients.
+Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients. The edit dialog then asks for the API key again and removes the stored one, so that it is never sent to another host.
 
 ## Status
 

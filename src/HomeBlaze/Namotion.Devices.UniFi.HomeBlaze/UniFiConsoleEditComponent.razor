@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(UniFiConsole))]
 @implements ISubjectEditComponent
+@inject IUserPermissions Permissions
 
 <MudForm>
     <MudTextField @bind-Value="_name"
@@ -20,7 +21,10 @@
 
     <MudTextField @bind-Value="_apiKey"
                   @bind-Value:after="OnFieldChanged"
-                  Label="API Key (leave empty to keep the current one)"
+                  Label="@(IsApiKeyKept ? "API Key (leave empty to keep the current one)" : "API Key")"
+                  Required="@(!IsApiKeyKept)"
+                  RequiredError="API key is required"
+                  HelperText="@ApiKeyHelperText"
                   InputType="InputType.Password"
                   UserAttributes="_apiKeyAttributes"
                   Immediate="true"
@@ -90,8 +94,8 @@
         }
         @if (ConsoleSubject != null)
         {
-            <MudText>Devices: @ConsoleSubject.ConnectedDeviceCount connected of @ConsoleSubject.DeviceCount</MudText>
-            <MudText>Clients: @ConsoleSubject.PresentClientCount present of @ConsoleSubject.ClientCount</MudText>
+            <MudText>Devices: @CountConnectedDevices(ConsoleSubject) connected of @CountShown(ConsoleSubject.Devices.Values)</MudText>
+            <MudText>Clients: @CountPresentClients(ConsoleSubject) present of @CountShown(ConsoleSubject.Clients.Values)</MudText>
         }
     }
 </MudForm>
@@ -108,6 +112,7 @@
     private string _name = string.Empty;
     private string? _hostAddress;
     private string? _apiKey;
+    private bool _hasApiKey;
     private string? _site;
     private string? _publicKeyPin;
     private int _pollingIntervalSeconds = UniFiConsole.DefaultPollingIntervalSeconds;
@@ -124,6 +129,7 @@
     private readonly Dictionary<string, object?> _apiKeyAttributes = new() { ["autocomplete"] = "new-password" };
 
     public bool IsValid => UniFiConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _) &&
+                           (IsApiKeyKept || IsApiKeyChanged) &&
                            _pollingIntervalSeconds is >= UniFiConsole.MinimumIntervalSeconds and <= UniFiConsole.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= UniFiConsole.MinimumIntervalSeconds and <= UniFiConsole.MaximumIntervalSeconds;
 
@@ -141,6 +147,25 @@
 
     // The stored key is never loaded here, so any typed text is a new key.
     private bool IsApiKeyChanged => !string.IsNullOrEmpty(_apiKey);
+
+    // The stored key is kept only for the host it was stored with, so that it is never sent to another host.
+    private bool IsApiKeyKept => _hasApiKey && !IsHostAddressChanged;
+
+    private string? ApiKeyHelperText =>
+        _hasApiKey && !IsApiKeyKept ? "Enter the API key again: the host address has changed, so saving removes the current one" : null;
+
+    // A device or client the roles hide is not counted.
+    private int CountShown(IEnumerable<IInterceptorSubject> subjects) =>
+        subjects.Count(subject => Permissions.IsVisible(subject));
+
+    // Counted only when the viewer may read whether it is connected or present, which they may not for a hidden one.
+    private int CountConnectedDevices(UniFiConsole console) =>
+        console.Devices.Values.Count(device =>
+            Permissions.TryRead(device, static device => device.IsConnected, out var isConnected) && isConnected);
+
+    private int CountPresentClients(UniFiConsole console) =>
+        console.Clients.Values.Count(client =>
+            Permissions.TryRead(client, static client => client.IsPresent, out var isPresent) && isPresent == true);
 
     private bool IsSiteChanged => Normalize(_site) != Normalize(_originalSite);
 
@@ -166,6 +191,7 @@
         {
             _name = ConsoleSubject.Name;
             _hostAddress = ConsoleSubject.HostAddress;
+            _hasApiKey = !string.IsNullOrEmpty(ConsoleSubject.ApiKey);
             _site = ConsoleSubject.Site;
             _publicKeyPin = ConsoleSubject.PublicKeyPin;
 
@@ -233,12 +259,16 @@
 
             if (IsHostAddressChanged)
             {
+                // Removed before the host changes, so that the stored key is never sent to the new host.
+                ConsoleSubject.ApiKey = null;
                 ConsoleSubject.HostAddress = NormalizeHostAddress(_hostAddress);
+                _hasApiKey = false;
             }
 
             if (IsApiKeyChanged)
             {
                 ConsoleSubject.ApiKey = _apiKey;
+                _hasApiKey = true;
             }
 
             if (IsSiteChanged)
