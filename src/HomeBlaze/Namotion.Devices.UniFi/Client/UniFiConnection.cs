@@ -162,18 +162,24 @@ internal sealed class UniFiConnection : IDisposable
         _httpClient.Dispose();
     }
 
-    /// <returns>The base URL of the official API.</returns>
-    /// <inheritdoc cref="CreateNetworkUrl"/>
-    internal static string CreateBaseUrl(string hostAddress) => CreateNetworkUrl(hostAddress) + OfficialApiPath;
-
-    /// <param name="hostAddress">A host name, IPv4 or IPv6 address (bracketed or not), optionally with a port. A zone id (%) is not supported.</param>
+    /// <param name="hostAddress">
+    /// A host name, IPv4 or IPv6 address (bracketed or not), optionally with a port. A zone id (%), user info, a path,
+    /// a query and a fragment are not supported.
+    /// </param>
     /// <returns>The URL of the Network application, below which the official and the internal API are.</returns>
-    /// <exception cref="ArgumentException">The host address contains a zone id or is not a valid host.</exception>
-    private static string CreateNetworkUrl(string hostAddress)
+    /// <exception cref="ArgumentException">
+    /// The host address contains a zone id, user info, a path, a query or a fragment, or is not a valid host.
+    /// </exception>
+    internal static string CreateNetworkUrl(string hostAddress)
     {
         if (hostAddress.Contains('%', StringComparison.Ordinal))
         {
             throw new ArgumentException("The host address must not contain an IPv6 zone id.", nameof(hostAddress));
+        }
+
+        if (hostAddress.AsSpan().IndexOfAny("@/\\?#") >= 0)
+        {
+            throw new ArgumentException("The host address must not contain user info, a path, a query or a fragment.", nameof(hostAddress));
         }
 
         var isBareIpv6 = !hostAddress.StartsWith('[')

@@ -253,13 +253,13 @@ public class UniFiConnectionTests
     [InlineData("::1", "https://[::1]")]
     [InlineData("[::1]", "https://[::1]")]
     [InlineData("[::1]:8443", "https://[::1]:8443")]
-    public void WhenTheBaseUrlIsCreated_ThenHostFormsAreNormalized(string host, string expectedOrigin)
+    public void WhenTheNetworkUrlIsCreated_ThenHostFormsAreNormalized(string host, string expectedOrigin)
     {
         // Act
-        var baseUrl = UniFiConnection.CreateBaseUrl(host);
+        var networkUrl = UniFiConnection.CreateNetworkUrl(host);
 
         // Assert
-        Assert.Equal($"{expectedOrigin}/proxy/network/integration", baseUrl);
+        Assert.Equal($"{expectedOrigin}/proxy/network", networkUrl);
     }
 
     [Fact]
@@ -290,17 +290,31 @@ public class UniFiConnectionTests
     [Theory]
     [InlineData("fe80::1%2")]
     [InlineData("[fe80::1%2]:8443")]
-    public void WhenTheHostHasAZoneId_ThenCreatingTheBaseUrlThrows(string host)
+    public void WhenTheHostHasAZoneId_ThenCreatingTheNetworkUrlThrows(string host)
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => UniFiConnection.CreateBaseUrl(host));
+        Assert.Throws<ArgumentException>(() => UniFiConnection.CreateNetworkUrl(host));
+    }
+
+    [Theory]
+    [InlineData("key@evil.example")]
+    [InlineData("console/x")]
+    [InlineData("console/..")]
+    [InlineData("console\\x")]
+    [InlineData("console?x")]
+    [InlineData("console#")]
+    public void WhenTheHostHasUserInfoAPathAQueryOrAFragment_ThenCreatingTheNetworkUrlThrows(string host)
+    {
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => UniFiConnection.CreateNetworkUrl(host));
+        Assert.Contains("user info, a path, a query or a fragment", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WhenTheHostIsInvalid_ThenCreatingTheBaseUrlThrowsWithTheParseFailureInside()
+    public void WhenTheHostIsInvalid_ThenCreatingTheNetworkUrlThrowsWithTheParseFailureInside()
     {
         // Act & Assert
-        var exception = Assert.Throws<ArgumentException>(() => UniFiConnection.CreateBaseUrl("bad host name"));
+        var exception = Assert.Throws<ArgumentException>(() => UniFiConnection.CreateNetworkUrl("bad host name"));
         Assert.IsType<UriFormatException>(exception.InnerException);
     }
 }
