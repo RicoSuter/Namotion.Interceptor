@@ -1009,6 +1009,9 @@ public partial class ModbusSubjectClientSourceTests
             Assert.Equal(0, source.Diagnostics.ClaimedPropertyCount);
             Assert.Single(logger.Errors, error =>
                 error.Contains(nameof(GuardedDevice.Guarded)) && error.Contains(nameof(GuardedDevice.ModelId)));
+            Assert.DoesNotContain(server.Requests, request =>
+                request.FunctionCode == ModbusFunctionCode.ReadHoldingRegisters &&
+                request.Address <= 51 && request.Address + request.Quantity > 50);
         }
         finally
         {

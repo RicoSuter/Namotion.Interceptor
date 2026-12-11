@@ -421,6 +421,59 @@ public partial class ModbusRegisterResolverTests
         public partial string? Name { get; set; }
     }
 
+    [InterceptorSubject]
+    public partial class NarrowGuardSubject : IModbusGuardProvider
+    {
+        public static long ExpectedValue { get; set; }
+
+        public ModbusGuard? Guard => ModbusGuard.Equal(nameof(Marker), ExpectedValue);
+
+        [ModbusRegister(0, ModbusDataType.U16)]
+        public partial int? Marker { get; set; }
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [InterceptorSubject]
+    public partial class NamelessGuardSubject : IModbusGuardProvider
+    {
+        public ModbusGuard? Guard => default(ModbusGuard);
+
+        [ModbusRegister(1, ModbusDataType.U16)]
+        public partial int? Value { get; set; }
+    }
+
+    [Theory]
+    [InlineData(70000L)]
+    [InlineData(-1L)]
+    public void WhenEqualGuardValueDoesNotFitTheRegister_ThenResolveThrows(long expectedValue)
+    {
+        // Arrange
+        NarrowGuardSubject.ExpectedValue = expectedValue;
+        var subject = new NarrowGuardSubject(CreateContext());
+
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+
+        // Assert
+        Assert.StartsWith("Invalid Modbus mapping on ", exception.Message);
+        Assert.Contains(nameof(NarrowGuardSubject.Marker), exception.Message);
+    }
+
+    [Fact]
+    public void WhenGuardHasNoPropertyName_ThenResolveThrows()
+    {
+        // Arrange
+        var subject = new NamelessGuardSubject(CreateContext());
+
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+
+        // Assert
+        Assert.StartsWith("Invalid Modbus mapping on ", exception.Message);
+    }
+
     private static IInterceptorSubjectContext CreateContext()
         => InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
 
@@ -715,8 +768,12 @@ public partial class ModbusRegisterResolverTests
         // Arrange
         var subject = new UnmappedGuardSubject(CreateContext());
 
-        // Act & Assert
-        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+
+        // Assert
+        Assert.StartsWith("Invalid Modbus mapping on ", exception.Message);
+        Assert.Contains("Missing", exception.Message);
     }
 
     [Fact]
@@ -726,8 +783,12 @@ public partial class ModbusRegisterResolverTests
         var parent = new GuardedParent(CreateContext());
         var excluded = new HashSet<PropertyReference> { new(parent, nameof(GuardedParent.ModelId)) };
 
-        // Act & Assert
-        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(parent, 1, excluded));
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(parent, 1, excluded));
+
+        // Assert
+        Assert.StartsWith("Invalid Modbus mapping on ", exception.Message);
+        Assert.Contains(nameof(GuardedParent.ModelId), exception.Message);
     }
 
     [Fact]
@@ -736,8 +797,12 @@ public partial class ModbusRegisterResolverTests
         // Arrange
         var subject = new FloatEqualGuardSubject(CreateContext());
 
-        // Act & Assert
-        Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+        // Act
+        var exception = Assert.Throws<ModbusConfigurationException>(() => ModbusRegisterResolver.Resolve(subject, 1, new HashSet<PropertyReference>()));
+
+        // Assert
+        Assert.StartsWith("Invalid Modbus mapping on ", exception.Message);
+        Assert.Contains("Marker", exception.Message);
     }
 
     [Fact]

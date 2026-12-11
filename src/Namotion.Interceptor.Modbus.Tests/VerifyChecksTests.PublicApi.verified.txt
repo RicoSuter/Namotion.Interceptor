@@ -138,9 +138,8 @@ namespace Namotion.Interceptor.Modbus
     }
     public readonly struct ModbusGuard : System.IEquatable<Namotion.Interceptor.Modbus.ModbusGuard>
     {
-        public ModbusGuard(string PropertyName, long? ExpectedValue) { }
-        public long? ExpectedValue { get; init; }
-        public string PropertyName { get; init; }
+        public long? ExpectedValue { get; }
+        public string PropertyName { get; }
         public static Namotion.Interceptor.Modbus.ModbusGuard Equal(string propertyName, long expectedValue) { }
         public static Namotion.Interceptor.Modbus.ModbusGuard NotZero(string propertyName) { }
     }

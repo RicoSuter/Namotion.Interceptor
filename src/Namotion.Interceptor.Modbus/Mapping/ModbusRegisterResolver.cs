@@ -15,8 +15,9 @@ internal static class ModbusRegisterResolver
 
         var bindings = new List<ModbusRegisterBinding>();
         Walk(root, registeredRoot, defaultUnitId, excludedProperties, bindings, [], null);
-        LinkScaleFactors(bindings);
-        LinkGuards(bindings);
+        var bindingsByProperty = bindings.ToDictionary(candidate => candidate.Property);
+        LinkScaleFactors(bindings, bindingsByProperty);
+        LinkGuards(bindings, bindingsByProperty);
         return bindings;
     }
 
@@ -92,6 +93,11 @@ internal static class ModbusRegisterResolver
         if (attribute.Address < 0 || address < 0 || address > ModbusAddressSpaceExtensions.AddressCount - count)
         {
             throw ModbusConfigurationException.ForMapping(path, $"Address {address} with {count} register(s) is outside 0 to {ModbusAddressSpaceExtensions.AddressCount - 1}.");
+        }
+
+        if (guard is { Guard.PropertyName: null or "" })
+        {
+            throw ModbusConfigurationException.ForMapping(path, "The guard has no property name.");
         }
 
         var scaleFactorReference = GetScaleFactorReference(property, attribute, path);
@@ -192,17 +198,14 @@ internal static class ModbusRegisterResolver
         }
     }
 
-    private static void LinkScaleFactors(List<ModbusRegisterBinding> bindings)
+    private static void LinkScaleFactors(List<ModbusRegisterBinding> bindings, Dictionary<PropertyReference, ModbusRegisterBinding> bindingsByProperty)
     {
-        Dictionary<PropertyReference, ModbusRegisterBinding>? bindingsByProperty = null;
         foreach (var binding in bindings)
         {
             if (binding.ScaleFactorReference is not { } reference)
             {
                 continue;
             }
-
-            bindingsByProperty ??= bindings.ToDictionary(candidate => candidate.Property);
 
             // S16 only: a scale factor is a signed exponent, which a U16 register cannot hold.
             if (!bindingsByProperty.TryGetValue(reference, out var scaleFactor) || scaleFactor.Attribute.DataType is not ModbusDataType.S16)
@@ -221,9 +224,8 @@ internal static class ModbusRegisterResolver
         }
     }
 
-    private static void LinkGuards(List<ModbusRegisterBinding> bindings)
+    private static void LinkGuards(List<ModbusRegisterBinding> bindings, Dictionary<PropertyReference, ModbusRegisterBinding> bindingsByProperty)
     {
-        Dictionary<PropertyReference, ModbusRegisterBinding>? bindingsByProperty = null;
         foreach (var binding in bindings)
         {
             if (binding.GuardReference is not { } reference)
@@ -231,7 +233,6 @@ internal static class ModbusRegisterResolver
                 continue;
             }
 
-            bindingsByProperty ??= bindings.ToDictionary(candidate => candidate.Property);
             if (!bindingsByProperty.TryGetValue(reference, out var guard))
             {
                 throw ModbusConfigurationException.ForMapping(binding.Path,
@@ -244,8 +245,29 @@ internal static class ModbusRegisterResolver
                     $"A guard that equals a value requires an integer data type (U16, S16, U32, S32, U64 or S64), not {guard.Attribute.DataType}.");
             }
 
+            if (binding.GuardExpectedValue is { } expected && !Fits(guard.Attribute.DataType, expected))
+            {
+                throw ModbusConfigurationException.ForMapping(guard.Path,
+                    $"The guard value {expected} does not fit the {guard.Attribute.DataType} register.");
+            }
+
             binding.Guard = guard;
         }
+    }
+
+    private static bool Fits(ModbusDataType dataType, long value)
+    {
+        var (minimum, maximum) = dataType switch
+        {
+            ModbusDataType.U16 => (0L, (long)ushort.MaxValue),
+            ModbusDataType.S16 => (0L + short.MinValue, (long)short.MaxValue),
+            ModbusDataType.U32 => (0L, (long)uint.MaxValue),
+            ModbusDataType.S32 => (0L + int.MinValue, (long)int.MaxValue),
+            ModbusDataType.U64 => (0L, long.MaxValue),
+            _ => (long.MinValue, long.MaxValue)
+        };
+
+        return value >= minimum && value <= maximum;
     }
 
     private static bool IsInteger(ModbusDataType dataType)
