@@ -269,6 +269,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
         server.WriteChain(CreateChain(power: 2500));

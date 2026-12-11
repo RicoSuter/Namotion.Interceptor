@@ -91,7 +91,7 @@ public partial class SunSpecDevice :
     private long _lastDiscoveryTimestamp;
     private long _rediscoveryIntervalTicks;
 
-    // Written by the discovery and the run loop, read by the run loop.
+    // Written and read by the run loop; tests read it through TimeoutRetryDelay.
     private long _timeoutRetryDelayTicks;
 
     private int _discoveryCount;
@@ -128,6 +128,18 @@ public partial class SunSpecDevice :
     /// Gets or sets how long a request may take before it counts as not answered. Only tests lower it.
     /// </summary>
     internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Gets or sets the shortest first delay before reconnecting after a request timeout, the retry time of the Modbus
+    /// source (<see cref="ModbusClientConfiguration.RetryTime"/>, 10 seconds). Only tests lower it.
+    /// </summary>
+    internal TimeSpan MinimumTimeoutRetryDelay { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Gets the delay of the last reconnect after a request timeout, or zero once a source completed its initial load
+    /// and a poll cycle, or the configuration changed.
+    /// </summary>
+    internal TimeSpan TimeoutRetryDelay => TimeSpan.FromTicks(Volatile.Read(ref _timeoutRetryDelayTicks));
 
     /// <summary>
     /// Gets the validated blocks of the current source, each with its effective unit ID. Set before a source starts.
@@ -275,9 +287,6 @@ public partial class SunSpecDevice :
         Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
         Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
         Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
-
-        // A discovery that completes means the device answers again.
-        Volatile.Write(ref _timeoutRetryDelayTicks, 0);
         Volatile.Write(ref _isChainGuardArmed, true);
     }
 
@@ -457,7 +466,7 @@ public partial class SunSpecDevice :
         TimeSpan reconnectDelay;
         if (restart == SourceRestart.TimedOut)
         {
-            reconnectDelay = GetNextTimeoutRetryDelay(TimeSpan.FromTicks(Volatile.Read(ref _timeoutRetryDelayTicks)), pollingInterval);
+            reconnectDelay = GetNextTimeoutRetryDelay(TimeoutRetryDelay, pollingInterval, MinimumTimeoutRetryDelay);
             Volatile.Write(ref _timeoutRetryDelayTicks, reconnectDelay.Ticks);
             Status = ServiceStatus.Error;
             StatusMessage = JoinMessages(
@@ -498,9 +507,8 @@ public partial class SunSpecDevice :
                 UpdateStatus(diagnostics);
             }
 
-            // A timeout after the connection was open (discovery started) means the device stopped answering requests.
-            // A connect timeout keeps the normal retry.
-            if (diagnostics.LastError is { } lastError && IsRequestTimeout(lastError) && DiscoveryCount > discoveryCountAtStart)
+            ResetTimeoutRetryDelayOncePolled(diagnostics);
+            if (HasTimedOut(diagnostics, discoveryCountAtStart))
             {
                 return SourceRestart.TimedOut;
             }
@@ -558,14 +566,16 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets the delay before the next attempt after a request timeout: the polling interval first, then twice the
-    /// previous delay, at most <see cref="MaximumTimeoutRetryDelay"/>.
+    /// Gets the delay before the next attempt after a request timeout: the longer of <paramref name="pollingInterval"/>
+    /// and <paramref name="minimumDelay"/> first, then twice the previous delay, at most
+    /// <see cref="MaximumTimeoutRetryDelay"/>.
     /// </summary>
-    internal static TimeSpan GetNextTimeoutRetryDelay(TimeSpan previous, TimeSpan pollingInterval)
+    internal static TimeSpan GetNextTimeoutRetryDelay(TimeSpan previous, TimeSpan pollingInterval, TimeSpan minimumDelay)
     {
         if (previous <= TimeSpan.Zero)
         {
-            return pollingInterval < MaximumTimeoutRetryDelay ? pollingInterval : MaximumTimeoutRetryDelay;
+            var first = pollingInterval > minimumDelay ? pollingInterval : minimumDelay;
+            return first < MaximumTimeoutRetryDelay ? first : MaximumTimeoutRetryDelay;
         }
 
         var doubled = previous * 2;
@@ -699,6 +709,21 @@ public partial class SunSpecDevice :
 
         return false;
     }
+
+    // A completed discovery alone does not reset the delay, because a device may answer it and stall on every poll.
+    // TotalPolls counts the completed cycles of this source, the initial load included.
+    private void ResetTimeoutRetryDelayOncePolled(ModbusClientDiagnostics diagnostics)
+    {
+        if (diagnostics.Polling.TotalPolls >= 2)
+        {
+            Volatile.Write(ref _timeoutRetryDelayTicks, 0);
+        }
+    }
+
+    // Before the first discovery of the source, a connect timeout keeps the normal retry. Afterwards any timeout, also one
+    // of the source's own reconnects, means the device stopped answering requests.
+    private bool HasTimedOut(ModbusClientDiagnostics diagnostics, int discoveryCountAtStart)
+        => diagnostics.LastError is { } lastError && IsRequestTimeout(lastError) && DiscoveryCount > discoveryCountAtStart;
 
     private static bool IsRequestTimeout(Exception exception)
     {

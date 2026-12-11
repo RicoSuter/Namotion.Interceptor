@@ -16,7 +16,7 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Dictionary<byte, (int Start, int End)> _ranges = [];
     private readonly Dictionary<byte, ModbusExceptionCode> _unitExceptions = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
-    private readonly Dictionary<byte, List<(int Start, int End)>> _silentRanges = [];
+    private readonly Dictionary<byte, List<(int Start, int End, int MinimumQuantity)>> _silentRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _droppedRanges = [];
     private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
     private TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,14 +179,32 @@ internal sealed class SunSpecTestServer : IDisposable
     }
 
     /// <summary>
-    /// Leaves reads overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit unanswered, like a device
-    /// whose Modbus service stalls.
+    /// Leaves reads of at least <paramref name="minimumQuantity"/> registers overlapping [<paramref name="start"/>,
+    /// <paramref name="end"/>) of a unit unanswered, like a device whose Modbus service stalls, or one that stalls only
+    /// on long requests.
     /// </summary>
-    public void SetSilentRange(int start, int end, byte unitId = 1)
+    public void SetSilentRange(int start, int end, byte unitId = 1, int minimumQuantity = 1)
     {
         lock (_stateLock)
         {
-            GetOrAdd(_silentRanges, unitId).Add((start, end));
+            if (!_silentRanges.TryGetValue(unitId, out var list))
+            {
+                list = [];
+                _silentRanges[unitId] = list;
+            }
+
+            list.Add((start, end, minimumQuantity));
+        }
+    }
+
+    /// <summary>
+    /// Answers the silent ranges of a unit again. A read that is already waiting stays unanswered.
+    /// </summary>
+    public void ClearSilentRanges(byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            _silentRanges.Remove(unitId);
         }
     }
 
@@ -242,7 +260,8 @@ internal sealed class SunSpecTestServer : IDisposable
                 throw new IOException("The test server drops the connection.");
             }
 
-            isSilent = Overlaps(_silentRanges, unitId, address, quantity);
+            isSilent = _silentRanges.TryGetValue(unitId, out var silentRanges) &&
+                       silentRanges.Exists(range => quantity >= range.MinimumQuantity && address < range.End && address + quantity > range.Start);
         }
 
         if (isSilent)
