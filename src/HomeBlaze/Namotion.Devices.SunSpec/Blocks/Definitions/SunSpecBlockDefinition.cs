@@ -7,6 +7,7 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 /// <summary>
 /// A vendor block: SunSpec JSON points at a fixed address, without the model ID and length registers.
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class SunSpecBlockDefinition
 {
     [JsonPropertyName("name")]

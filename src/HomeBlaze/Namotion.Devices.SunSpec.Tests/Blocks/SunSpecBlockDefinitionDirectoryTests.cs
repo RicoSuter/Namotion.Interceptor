@@ -62,6 +62,24 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
     }
 
     [Fact]
+    public void WhenUserFileHasAnUnknownMember_ThenItIsIgnoredAndTheMemberIsNamedInTheError()
+    {
+        // Arrange
+        File.WriteAllText(Path.Combine(_directory, "typo.json"), """
+            { "name": "solaredge_battery", "adresses": [ 57600 ], "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
+            """);
+
+        // Act
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+
+        // Assert
+        Assert.Same(SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"], definitions["solaredge_battery"]);
+        Assert.NotNull(error);
+        Assert.StartsWith("Block definition file typo.json is invalid: ", error);
+        Assert.Contains("'adresses'", error);
+    }
+
+    [Fact]
     public void WhenTwoFilesDefineTheSameBlock_ThenTheSecondIsIgnoredAndNamedInTheError()
     {
         // Arrange

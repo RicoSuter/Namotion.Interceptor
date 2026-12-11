@@ -5,6 +5,7 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 /// <summary>
 /// The devices a block definition is suggested for, compared with the Common model (model 1).
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class SunSpecBlockMatch
 {
     [JsonPropertyName("manufacturer")]

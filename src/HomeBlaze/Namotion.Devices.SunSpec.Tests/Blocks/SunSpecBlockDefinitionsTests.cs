@@ -97,6 +97,30 @@ public class SunSpecBlockDefinitionsTests
         Assert.Contains(messageFragment, exception!.Message);
     }
 
+    [Theory]
+    [InlineData("\"adresses\": [ 1 ],", "adresses")]
+    [InlineData("\"match\": { \"manufacturer\": \"SolarEdge\", \"models\": \"Nexis\" },", "models")]
+    [InlineData("\"pointOptions\": { \"A\": { \"minimum\": 0, \"maximun\": 10 } },", "maximun")]
+    public void WhenDefinitionHasAnUnknownMember_ThenParsingFails(string members, string unknownMember)
+    {
+        // Act
+        var exception = Record.Exception(() => Parse(Block(members)));
+
+        // Assert
+        Assert.IsType<JsonException>(exception);
+        Assert.Contains($"'{unknownMember}'", exception.Message);
+    }
+
+    [Fact]
+    public void WhenBuiltInDefinitionsAreParsed_ThenEveryMemberIsKnown()
+    {
+        // Act
+        var definitions = SunSpecBlockDefinitions.GetBuiltIn();
+
+        // Assert
+        Assert.Contains("solaredge_battery", definitions.Keys);
+    }
+
     [Fact]
     public void WhenAddressesAreMissing_ThenParsingSucceedsWithoutSuggestedAddresses()
     {

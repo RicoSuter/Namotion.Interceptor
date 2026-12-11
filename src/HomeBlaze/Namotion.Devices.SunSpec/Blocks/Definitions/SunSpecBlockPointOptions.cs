@@ -5,6 +5,7 @@ namespace Namotion.Devices.SunSpec.Blocks.Definitions;
 /// <summary>
 /// Options of one point of a block definition.
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class SunSpecBlockPointOptions
 {
     /// <summary>Gets the smallest valid value, inclusive, in the point's unit after its fixed scale factor (0 to 100 for a "%" point); smaller values become null.</summary>
