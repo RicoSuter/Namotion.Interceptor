@@ -91,6 +91,11 @@ public partial class SunSpecDevice :
     private long _lastDiscoveryTimestamp;
     private long _rediscoveryIntervalTicks;
 
+    // Written by the discovery and the run loop, read by the run loop.
+    private long _timeoutRetryDelayTicks;
+
+    private int _discoveryCount;
+
     /// <summary>
     /// Why a source stopped, which decides how the next one starts.
     /// </summary>
@@ -99,8 +104,16 @@ public partial class SunSpecDevice :
         ConfigurationChanged,
         Failed,
         ChainChanged,
-        Rediscovery
+        Rediscovery,
+
+        // The device stopped answering a request: reconnect after a growing delay.
+        TimedOut
     }
+
+    /// <summary>
+    /// The longest delay before reconnecting after the device stopped answering a request.
+    /// </summary>
+    internal static readonly TimeSpan MaximumTimeoutRetryDelay = TimeSpan.FromMinutes(10);
 
     // Protects a device from a hand-edited configuration that would poll it continuously; only tests lower it.
     internal TimeSpan MinimumPollingInterval { get; init; } = TimeSpan.FromSeconds(MinimumPollingIntervalSeconds);
@@ -127,9 +140,9 @@ public partial class SunSpecDevice :
     internal IReadOnlyDictionary<string, SunSpecBlockDefinition> BlockDefinitions { get; private set; } = SunSpecBlockDefinitions.GetBuiltIn();
 
     /// <summary>
-    /// Gets how often <see cref="DiscoverAsync"/> ran.
+    /// Gets how often <see cref="DiscoverAsync"/> started.
     /// </summary>
-    internal int DiscoveryCount { get; private set; }
+    internal int DiscoveryCount => Volatile.Read(ref _discoveryCount);
 
     [Configuration]
     public partial string Name { get; set; }
@@ -224,7 +237,7 @@ public partial class SunSpecDevice :
     /// </summary>
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
-        DiscoveryCount++;
+        Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
         var units = new Dictionary<int, SunSpecUnit>();
@@ -262,6 +275,9 @@ public partial class SunSpecDevice :
         Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
         Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
         Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
+
+        // A discovery that completes means the device answers again.
+        Volatile.Write(ref _timeoutRetryDelayTicks, 0);
         Volatile.Write(ref _isChainGuardArmed, true);
     }
 
@@ -418,8 +434,9 @@ public partial class SunSpecDevice :
                 StatusMessage = "Connecting...";
             }
 
+            var discoveryCountAtStart = DiscoveryCount;
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
-            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, stoppingToken).ConfigureAwait(false);
+            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, discoveryCountAtStart, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -437,7 +454,21 @@ public partial class SunSpecDevice :
             await ReleaseSourceAsync(source, hostAddress, isConnectionStateKept: restart == SourceRestart.Rediscovery, stoppingToken).ConfigureAwait(false);
         }
 
-        var reconnectDelay = GetReconnectDelay(restart, pollingInterval);
+        TimeSpan reconnectDelay;
+        if (restart == SourceRestart.TimedOut)
+        {
+            reconnectDelay = GetNextTimeoutRetryDelay(TimeSpan.FromTicks(Volatile.Read(ref _timeoutRetryDelayTicks)), pollingInterval);
+            Volatile.Write(ref _timeoutRetryDelayTicks, reconnectDelay.Ticks);
+            Status = ServiceStatus.Error;
+            StatusMessage = JoinMessages(
+                $"The device stopped answering; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
+                Volatile.Read(ref _discoveryStatusMessage));
+        }
+        else
+        {
+            reconnectDelay = GetReconnectDelay(restart, pollingInterval);
+        }
+
         if (reconnectDelay > TimeSpan.Zero &&
             await WaitForConfigurationChangeAsync(reconnectDelay, stoppingToken).ConfigureAwait(false))
         {
@@ -452,7 +483,7 @@ public partial class SunSpecDevice :
     /// restart or the configuration changes.
     /// </summary>
     private async Task<SourceRestart> MonitorSourceAsync(
-        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, CancellationToken stoppingToken)
+        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, int discoveryCountAtStart, CancellationToken stoppingToken)
     {
         // A planned rediscovery keeps the previous connection's state until this one is up or fails, so the device does
         // not appear to restart.
@@ -465,6 +496,13 @@ public partial class SunSpecDevice :
             if (!isKeepingStatus)
             {
                 UpdateStatus(diagnostics);
+            }
+
+            // A timeout after the connection was open (discovery started) means the device stopped answering requests.
+            // A connect timeout keeps the normal retry.
+            if (diagnostics.LastError is { } lastError && IsRequestTimeout(lastError) && DiscoveryCount > discoveryCountAtStart)
+            {
+                return SourceRestart.TimedOut;
             }
 
             if (HasChainChanged(hostAddress))
@@ -493,7 +531,7 @@ public partial class SunSpecDevice :
     /// </summary>
     internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval) => restart switch
     {
-        SourceRestart.Failed or SourceRestart.ChainChanged => pollingInterval,
+        SourceRestart.Failed or SourceRestart.ChainChanged or SourceRestart.TimedOut => pollingInterval,
         SourceRestart.Rediscovery => RediscoveryReconnectDelay,
         _ => TimeSpan.Zero
     };
@@ -519,11 +557,27 @@ public partial class SunSpecDevice :
         return doubled < MaximumRediscoveryInterval ? doubled : MaximumRediscoveryInterval;
     }
 
+    /// <summary>
+    /// Gets the delay before the next attempt after a request timeout: the polling interval first, then twice the
+    /// previous delay, at most <see cref="MaximumTimeoutRetryDelay"/>.
+    /// </summary>
+    internal static TimeSpan GetNextTimeoutRetryDelay(TimeSpan previous, TimeSpan pollingInterval)
+    {
+        if (previous <= TimeSpan.Zero)
+        {
+            return pollingInterval < MaximumTimeoutRetryDelay ? pollingInterval : MaximumTimeoutRetryDelay;
+        }
+
+        var doubled = previous * 2;
+        return doubled < MaximumTimeoutRetryDelay ? doubled : MaximumTimeoutRetryDelay;
+    }
+
     // A configuration change starts the rediscovery back-off over and reports missing units and chains again.
     private void ResetDiscoveryState(TimeSpan pollingInterval)
     {
         _initialRediscoveryInterval = pollingInterval > MinimumRediscoveryInterval ? pollingInterval : MinimumRediscoveryInterval;
         Volatile.Write(ref _rediscoveryIntervalTicks, _initialRediscoveryInterval.Ticks);
+        Volatile.Write(ref _timeoutRetryDelayTicks, 0);
         _missingUnitIds = [];
         foreach (var unit in Units.Values)
         {
@@ -638,6 +692,19 @@ public partial class SunSpecDevice :
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (current is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsRequestTimeout(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is TimeoutException)
             {
                 return true;
             }

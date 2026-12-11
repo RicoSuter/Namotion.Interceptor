@@ -149,6 +149,7 @@ public class SunSpecDeviceTests
     [InlineData("Failed", 10_000)]
     [InlineData("ChainChanged", 10_000)]
     [InlineData("Rediscovery", 1_000)]
+    [InlineData("TimedOut", 10_000)]
     public void WhenTheSourceStops_ThenTheReconnectDelayDependsOnWhy(string restart, int expectedMilliseconds)
     {
         // Arrange
@@ -159,6 +160,20 @@ public class SunSpecDeviceTests
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay);
+    }
+
+    [Theory]
+    [InlineData(0, 10, 10)]
+    [InlineData(10, 10, 20)]
+    [InlineData(320, 10, 600)]
+    [InlineData(600, 10, 600)]
+    public void WhenTimeoutRetryDelayIsComputed_ThenItDoublesUpToTenMinutes(int previousSeconds, int pollingSeconds, int expectedSeconds)
+    {
+        // Act
+        var delay = SunSpecDevice.GetNextTimeoutRetryDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds));
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
     }
 
     [Theory]
