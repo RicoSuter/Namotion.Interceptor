@@ -87,19 +87,38 @@ public class SunSpecChainReaderTests
     }
 
     [Fact]
-    public async Task WhenAModelEndsExactlyAtTheMaximumSpan_ThenTheChainIsRead()
+    public async Task WhenTheHeaderAfterAModelEndsExactlyAtTheMaximumSpan_ThenTheChainIsReadBelow50000()
     {
-        // Arrange: the model starts at 40002 and ends at 50000, exactly 10000 registers past the marker.
-        var registers = new ushort[9998];
+        // Arrange: the model starts at 40002 and ends at 49998, so the end model header at 49998 and 49999 ends exactly
+        // 10000 registers past the marker.
+        var registers = new ushort[9996];
         registers[0] = 64950;
-        registers[1] = 9996;
+        registers[1] = 9994;
         var chain = new SunSpecTestChain().AddRawModel(registers);
+        var reads = new List<(int Address, int Count)>();
 
         // Act
-        var result = await InMemoryRegisters.ReadAsync(chain);
+        var result = await SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None);
 
         // Assert
-        Assert.Equal(9998, Assert.Single(result!.Models).Registers.Length);
+        Assert.Equal(9996, Assert.Single(result!.Models).Registers.Length);
+        Assert.Equal(50000, reads.Max(read => read.Address + read.Count));
+    }
+
+    [Fact]
+    public async Task WhenTheHeaderAfterAModelWouldReach50000_ThenTheChainIsMalformedWithoutReadingItsBody()
+    {
+        // Arrange: the model ends at 49999, so the header after it would read 50000.
+        var registers = new ushort[9997];
+        registers[0] = 64950;
+        registers[1] = 9995;
+        var chain = new SunSpecTestChain().AddRawModel(registers);
+        var reads = new List<(int Address, int Count)>();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidDataException>(() => SunSpecChainReader.ReadAsync(InMemoryRegisters.CreateReader(chain, reads), CancellationToken.None));
+        Assert.Contains("more than 10000 registers past the marker", exception.Message);
+        Assert.Equal([(40000, 2), (40002, 2)], reads);
     }
 
     [Fact]

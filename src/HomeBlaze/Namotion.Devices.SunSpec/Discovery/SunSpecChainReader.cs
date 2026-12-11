@@ -43,7 +43,10 @@ internal static class SunSpecChainReader
     /// <summary>The only address the "SunS" marker is read at.</summary>
     public const int MarkerAddress = 40000;
 
-    /// <summary>The maximum number of registers from the marker to the end of the last model of a chain.</summary>
+    /// <summary>
+    /// The maximum number of registers from the marker to the end of the header read after the last model of a chain, so
+    /// a chain at 40000 is never read at 50000 or beyond.
+    /// </summary>
     public const int MaximumChainSpan = 10000;
 
     /// <summary>
@@ -52,7 +55,8 @@ internal static class SunSpecChainReader
     /// read may stop answering for a long time.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// The chain is malformed: a model ends more than <see cref="MaximumChainSpan"/> registers past the marker, it has
+    /// The chain is malformed: a model ends so far past the marker that the header read after it would end more than
+    /// <see cref="MaximumChainSpan"/> registers past the marker, it has
     /// more than <see cref="MaximumModelCount"/> models, has a model with ID 0, or a read inside it is rejected or
     /// returns the wrong number of registers. A rejected read of a model's ID and length registers is accepted when the
     /// ID register alone holds the end model ID.
@@ -69,8 +73,8 @@ internal static class SunSpecChainReader
         return new SunSpecChain(MarkerAddress, models);
     }
 
-    // Every model advances the address by at least its two header registers and must end within the maximum span, so
-    // the walk terminates and the total allocation is bounded by the span.
+    // Every model advances the address by at least its two header registers and the next header read must end within
+    // the maximum span, so the walk terminates and the total allocation is bounded by the span.
     private static async Task<IReadOnlyList<SunSpecChainEntry>> ReadModelsAsync(SunSpecRegisterReader read, int markerAddress, CancellationToken cancellationToken)
     {
         var models = new List<SunSpecChainEntry>();
@@ -97,7 +101,9 @@ internal static class SunSpecChainReader
 
             var length = header[1];
             var end = address + 2 + length;
-            if (end - markerAddress > MaximumChainSpan)
+
+            // Counts the ID and length registers read at the end of this model.
+            if (end + 2 - markerAddress > MaximumChainSpan)
             {
                 throw new InvalidDataException($"Model {header[0]} at {address} with length {length} ends more than {MaximumChainSpan} registers past the marker.");
             }

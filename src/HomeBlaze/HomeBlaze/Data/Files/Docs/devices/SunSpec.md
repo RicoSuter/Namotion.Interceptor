@@ -121,7 +121,7 @@ Scaling stays in the Modbus connector, so a value and its scale factor always co
 
 `SunSpecDevice` owns the Modbus source and implements `IModbusDiscovery`, so discovery runs on every connect before the registers are bound:
 
-1. For each unit ID the chain reader reads the "SunS" marker at 40000 only and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. A chain longer than 500 models, with a model that ends more than 10000 registers past the marker (checked before the model is read) or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
+1. For each unit ID the chain reader reads the "SunS" marker at 40000 only and walks the model headers (ID and length) until the end marker 0xFFFF, in reads of at most 125 registers. A chain longer than 500 models, with a model that ends so far past the marker that the header read after it would end more than 10000 registers past the marker (checked before the model is read, so nothing at 50000 or beyond is read) or with a model ID 0 (a device that is still starting may answer with zeros) is rejected for that unit, and so is a reply that does not fit its request.
 2. Each Common model starts a logical device. Each model becomes a generated class, a dynamic model (user definition) or an unknown model; an existing subject is kept when its address, ID and length are unchanged, so the UI and history keep their references across reconnects.
 3. Repeating groups are resolved from the counts the device reports and created as child subjects.
 4. Registers beyond the length a device reports for a model, and the values scaled by them, are excluded from polling.
