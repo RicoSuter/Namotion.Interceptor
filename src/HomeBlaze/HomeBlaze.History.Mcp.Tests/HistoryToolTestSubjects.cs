@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.History.Abstractions;
 using Namotion.Interceptor.Attributes;
 
@@ -14,6 +15,9 @@ public partial class HistoryToolTestSubject
 
     [State]
     public partial HistoryToolTestSubject? Child { get; set; }
+
+    [State]
+    public partial GeoCoordinate? Location { get; set; }
 
     [State(Unit = StateUnit.WattHour, IsCumulative = true)]
     public partial double Energy { get; set; }

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reactive.Linq;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Devices.Energy;
+using Namotion.Devices.SunSpec.Blocks;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Devices.SunSpec.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -13,6 +14,9 @@ namespace Namotion.Devices.SunSpec.Tests;
 [Collection(SunSpecIntegrationCollection.Name)]
 public class SunSpecDeviceIntegrationTests
 {
+    // The longest read the discovery of CreatePollStallingChain sends: the common model with 65 registers.
+    private const int LongestDiscoveryRead = 65;
+
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
     private static SunSpecTestChain CreateSolarEdgeChain() => new SunSpecTestChain()
@@ -28,6 +32,24 @@ public class SunSpecDeviceIntegrationTests
 
     private static SunSpecInverter? GetInverter(SunSpecDevice device)
         => device.Units.GetValueOrDefault(1)?.Devices.FirstOrDefault()?.Models.OfType<SunSpecInverter>().FirstOrDefault();
+
+    // Discovery reads each model of this chain on its own, at most 65 registers, while polling reads the whole chain in
+    // one request; a silent range for longer reads therefore stalls only the initial load and the polls.
+    private static (SunSpecTestChain Chain, int InverterBodyStart, int InverterBodyEnd) CreatePollStallingChain(int power = 1500)
+    {
+        var chain = new SunSpecTestChain()
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "SolarEdge", ["Md"] = "SE-NX20K", ["DA"] = 1 }, length: 65);
+        var inverterAddress = chain.NextAddress;
+        chain.AddModel(103, new Dictionary<string, object?> { ["W"] = power, ["W_SF"] = 0 });
+        return (chain, inverterAddress + 2, chain.NextAddress);
+    }
+
+    private static Task<HostedSunSpecDevice> StartWithShortTimeoutsAsync(int port)
+        => HostedSunSpecDevice.StartAsync(port, device =>
+        {
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumTimeoutRetryDelay = TimeSpan.FromMilliseconds(300);
+        });
 
     [Fact]
     public async Task WhenSolarEdgeLayoutIsServed_ThenInverterAndMetersAreDiscoveredAndRead()
@@ -187,6 +209,26 @@ public class SunSpecDeviceIntegrationTests
     }
 
     [Fact]
+    public async Task WhenAPolledModelIdIsZero_ThenTheChainIsNotDiscoveredAgain()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain().AddModel(1, length: 65).AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var discoveryCount = host.Device.DiscoveryCount;
+
+        // Act: the ID register of model 103 follows model 1 (ID, length and 65 registers from 40002).
+        server.WriteRegisters(40069, [0]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.ModelIdRegister == 0, WaitTimeout, message: "The zero should be polled.");
+
+        // Assert: the status loop checks the chain every second.
+        var rediscovery = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => host.Device.DiscoveryCount > discoveryCount, TimeSpan.FromSeconds(3)));
+        Assert.NotNull(rediscovery);
+    }
+
+    [Fact]
     public async Task WhenDeviceReconnects_ThenUnchangedModelsAreKept()
     {
         // Arrange
@@ -204,6 +246,74 @@ public class SunSpecDeviceIntegrationTests
         // Assert: the connector retries every RetryTime (10 s by default).
         await AsyncTestHelpers.WaitUntilAsync(() => host.Device.IsConnected, TimeSpan.FromSeconds(60), message: "The device should reconnect.");
         Assert.Same(inverter, GetInverter(host.Device));
+    }
+
+    [Fact]
+    public async Task WhenPollsTimeOutAfterEachDiscovery_ThenTheReconnectDelayGrows()
+    {
+        // Arrange
+        var (chain, inverterBodyStart, inverterBodyEnd) = CreatePollStallingChain();
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, chain));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        var discoveryCount = host.Device.DiscoveryCount;
+
+        // Act
+        server.SetSilentRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The poll should time out.");
+        var firstDelay = host.Device.TimeoutRetryDelay;
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > firstDelay, WaitTimeout, message: "The delay should grow after the next timeout.");
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMilliseconds(300), firstDelay);
+        Assert.True(host.Device.DiscoveryCount > discoveryCount, "The device should have discovered the chain again between the timeouts.");
+    }
+
+    [Fact]
+    public async Task WhenPollsSucceedAgainAfterTimeouts_ThenTheReconnectDelayIsReset()
+    {
+        // Arrange
+        var (chain, inverterBodyStart, inverterBodyEnd) = CreatePollStallingChain();
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, chain));
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetInverter(host.Device)?.W == 1500m, WaitTimeout, message: "The inverter should be read.");
+        server.SetSilentRange(inverterBodyStart, inverterBodyEnd, minimumQuantity: LongestDiscoveryRead + 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.TimeoutRetryDelay > TimeSpan.Zero, WaitTimeout, message: "The poll should time out.");
+
+        // Act
+        server.ClearSilentRanges();
+        server.WriteChain(CreatePollStallingChain(power: 2500).Chain);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetInverter(host.Device)?.W == 2500m && host.Device.TimeoutRetryDelay == TimeSpan.Zero,
+            WaitTimeout,
+            message: "The delay should be reset once polls succeed again.");
+    }
+
+    [Fact]
+    public async Task WhenTheFirstConnectTimesOutAndTheNextSucceeds_ThenTheDiscoveryIsNotCountedAsATimeout()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        var stall = await server.StallConnectsAsync();
+        await using var host = await StartWithShortTimeoutsAsync(server.Port);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && host.Device.StatusMessage?.StartsWith("Connecting to ", StringComparison.Ordinal) == true,
+            WaitTimeout,
+            message: "The first connect should time out.");
+
+        // Act
+        stall.Dispose();
+        server.Start((1, CreateSolarEdgeChain()));
+
+        // Assert: the source connects again after its retry time (10 s by default).
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Running && GetInverter(host.Device)?.W == 1500m, TimeSpan.FromSeconds(60), message: "The device should connect and read.");
+        Assert.Equal(1, host.Device.DiscoveryCount);
+        Assert.Equal(TimeSpan.Zero, host.Device.TimeoutRetryDelay);
     }
 
     [Fact]
@@ -258,5 +368,22 @@ public class SunSpecDeviceIntegrationTests
         var dump = logger.Entries.First(entry => entry.Message.Contains("\"markerAddress\"", StringComparison.Ordinal)).Message;
         var json = dump[dump.IndexOf('{', StringComparison.Ordinal)..];
         Assert.Equal(CreateSolarEdgeChain().Build(), SunSpecTestChain.FromDump(json).Build());
+    }
+
+    [Fact]
+    public async Task WhenBlockConfigurationIsInvalid_ThenTheDeviceReportsAnErrorWithoutConnecting()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain().AddModel(1, new Dictionary<string, object?> { ["Mn"] = "SolarEdge" })));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+            device.Blocks = [new SunSpecBlockConfiguration { Name = "Battery1", Definition = "unknown_block", Address = 57600 }]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Error, message: "The device should report the invalid block.");
+        Assert.Contains("unknown_block", host.Device.StatusMessage);
+        Assert.Empty(server.Requests);
     }
 }

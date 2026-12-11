@@ -19,6 +19,8 @@
         <ProjectReference Include="..\Namotion.Devices.Sonos.HomeBlaze\Namotion.Devices.Sonos.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.FritzBox\Namotion.Devices.FritzBox.csproj" />
         <ProjectReference Include="..\Namotion.Devices.FritzBox.HomeBlaze\Namotion.Devices.FritzBox.HomeBlaze.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.UniFi\Namotion.Devices.UniFi.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.UniFi.HomeBlaze\Namotion.Devices.UniFi.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.SunSpec\Namotion.Devices.SunSpec.csproj" />
         <ProjectReference Include="..\Namotion.Devices.SunSpec.HomeBlaze\Namotion.Devices.SunSpec.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Wallbox\Namotion.Devices.Wallbox.csproj" />

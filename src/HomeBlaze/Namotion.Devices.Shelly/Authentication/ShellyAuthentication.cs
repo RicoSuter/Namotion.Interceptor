@@ -64,7 +64,7 @@ internal sealed class ShellyAuthentication
     /// Sends a GET request to an endpoint that needs no authentication. Without a password it uses the given client.
     /// </summary>
     public Task<HttpResponseMessage> SendOpenAsync(HttpClient openClient, string pathAndQuery, CancellationToken cancellationToken) =>
-        SendOnceAsync(HasPassword ? Client : openClient, CreateUri(pathAndQuery), ShellyRequestKind.Poll, null, null, cancellationToken);
+        SendOnceAsync(HasPassword ? Client : openClient, CreateUri(pathAndQuery), ShellyRequestKind.Poll, null, null, null, cancellationToken);
 
     /// <summary>
     /// Sends a GET request that only reads. Without a password it uses the given client.
@@ -73,18 +73,18 @@ internal sealed class ShellyAuthentication
     public async Task<HttpResponseMessage> SendPollAsync(HttpClient openClient, string pathAndQuery, CancellationToken cancellationToken)
     {
         if (!HasPassword)
-            return await SendAsync(openClient, pathAndQuery, ShellyRequestKind.Poll, null, cancellationToken);
+            return await SendAsync(openClient, pathAndQuery, ShellyRequestKind.Poll, null, null, cancellationToken);
 
         try
         {
-            return await SendAsync(Client, pathAndQuery, ShellyRequestKind.Poll, null, cancellationToken);
+            return await SendAsync(Client, pathAndQuery, ShellyRequestKind.Poll, null, null, cancellationToken);
         }
         catch (HttpRequestException exception) when (
             exception is { StatusCode: null, HttpRequestError: not HttpRequestError.ConnectionError } && HttpPause.Rejection is null)
         {
             // The connection closed without a response. Without a password, .NET sends such a poll again by itself. It
             // cannot do so here, where the count must be a new one.
-            return await SendAsync(Client, pathAndQuery, ShellyRequestKind.Poll, null, cancellationToken);
+            return await SendAsync(Client, pathAndQuery, ShellyRequestKind.Poll, null, null, cancellationToken);
         }
     }
 
@@ -96,7 +96,21 @@ internal sealed class ShellyAuthentication
     /// <exception cref="ShellyAuthenticationException">The device did not execute the command.</exception>
     public Task<HttpResponseMessage> SendCommandAsync(
         string pathAndQuery, ShellyRequestKind kind, Func<bool>? isSuperseded, CancellationToken cancellationToken) =>
-        SendAsync(Client, pathAndQuery, kind, isSuperseded, cancellationToken);
+        SendAsync(Client, pathAndQuery, kind, isSuperseded, null, cancellationToken);
+
+    /// <summary>
+    /// Sends a JSON-RPC request with <c>POST /rpc</c>. Like a command, it is sent a second time only when the device answers
+    /// 401 and so did not execute it, and it is never repeated when its outcome is unknown. A poll without a password uses
+    /// the given client.
+    /// </summary>
+    /// <param name="openClient">The client for a poll without a password.</param>
+    /// <param name="body">The UTF-8 JSON-RPC request, which must not change until the returned task completes.</param>
+    /// <param name="kind">The kind of the RPC method: <see cref="ShellyRequestKind.Poll"/> when it only reads.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="ShellyAuthenticationException">The device did not execute the request.</exception>
+    public Task<HttpResponseMessage> SendRpcAsync(
+        HttpClient openClient, ReadOnlyMemory<byte> body, ShellyRequestKind kind, CancellationToken cancellationToken) =>
+        SendAsync(HasPassword || kind != ShellyRequestKind.Poll ? Client : openClient, "/rpc", kind, null, body, cancellationToken);
 
     /// <summary>
     /// Creates the <c>auth</c> object that answers a WebSocket challenge.
@@ -111,13 +125,15 @@ internal sealed class ShellyAuthentication
         return ShellyDigest.CreateFrame(_password!, challenge, RandomNumberGenerator.GetInt32(1, int.MaxValue));
     }
 
+    // A body makes it a POST request, otherwise it is a GET request.
     private async Task<HttpResponseMessage> SendAsync(
-        HttpClient client, string pathAndQuery, ShellyRequestKind kind, Func<bool>? isSuperseded, CancellationToken cancellationToken)
+        HttpClient client, string pathAndQuery, ShellyRequestKind kind, Func<bool>? isSuperseded, ReadOnlyMemory<byte>? body,
+        CancellationToken cancellationToken)
     {
         var uri = CreateUri(pathAndQuery);
         if (!HasPassword)
         {
-            var openResponse = await SendOnceAsync(client, uri, kind, null, null, cancellationToken);
+            var openResponse = await SendOnceAsync(client, uri, kind, null, null, body, cancellationToken);
             if (openResponse.StatusCode != HttpStatusCode.Unauthorized)
                 return openResponse;
 
@@ -133,7 +149,7 @@ internal sealed class ShellyAuthentication
         // back the stop of a cover. A nonce whose request failed is dropped, since that request can still arrive.
         // The probe asks for a new one, since it could fail twice otherwise: with an idle nonce and with the new one.
         var nonce = isProbe ? null : _nonces.Rent();
-        var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, cancellationToken);
+        var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, body, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             var challenge = ReadChallenge(response)
@@ -141,7 +157,7 @@ internal sealed class ShellyAuthentication
 
             ThrowIfFirmwareIsUnsupported();
             nonce = _nonces.Create(challenge);
-            response = await AnswerChallengeAsync(client, uri, kind, nonce, isProbe, isSuperseded, cancellationToken);
+            response = await AnswerChallengeAsync(client, uri, kind, nonce, isProbe, isSuperseded, body, cancellationToken);
         }
 
         // Also after a 429, which is an answer.
@@ -163,7 +179,7 @@ internal sealed class ShellyAuthentication
 
     private async Task<HttpResponseMessage> AnswerChallengeAsync(
         HttpClient client, Uri uri, ShellyRequestKind kind, ShellyNonce nonce, bool isProbe, Func<bool>? isSuperseded,
-        CancellationToken cancellationToken)
+        ReadOnlyMemory<byte>? body, CancellationToken cancellationToken)
     {
         var isStop = kind == ShellyRequestKind.Stop;
         var answers = isStop ? _stopChallengeAnswers : _challengeAnswers;
@@ -178,7 +194,7 @@ internal sealed class ShellyAuthentication
                 throw rejection;
             }
 
-            var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, cancellationToken);
+            var response = await SendOnceAsync(client, uri, kind, nonce, isSuperseded, body, cancellationToken);
             if (response.StatusCode != HttpStatusCode.Unauthorized)
                 return response;
 
@@ -195,11 +211,11 @@ internal sealed class ShellyAuthentication
 
     private async Task<HttpResponseMessage> SendOnceAsync(
         HttpClient client, Uri uri, ShellyRequestKind kind, ShellyNonce? nonce, Func<bool>? isSuperseded,
-        CancellationToken cancellationToken)
+        ReadOnlyMemory<byte>? body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        if (kind != ShellyRequestKind.Poll || nonce is not null)
-            request.Content = new ShellyRequestContent(() => GetRefusal(kind, isSuperseded));
+        using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, uri);
+        if (body is not null || kind != ShellyRequestKind.Poll || nonce is not null)
+            request.Content = new ShellyRequestContent(() => GetRefusal(kind, isSuperseded), body.GetValueOrDefault());
 
         if (nonce is not null)
         {

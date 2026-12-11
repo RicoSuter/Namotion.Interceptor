@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.History.Abstractions;
 using Xunit;
 
@@ -79,6 +80,7 @@ public class HistoryToolParsingTests
     [InlineData(typeof(bool), "boolean")]
     [InlineData(typeof(string), "string")]
     [InlineData(typeof(DayOfWeek), "enum")]
+    [InlineData(typeof(GeoCoordinate?), "object")]
     public void WhenDerivingValueType_ThenMapsByType(Type type, string expected)
     {
         // Act
