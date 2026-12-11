@@ -150,26 +150,22 @@ internal static class UniFiNetworkMapper
 
     private static List<string> GetBands(WifiBroadcastOverview overview)
     {
-        var bands = new List<string>();
-        if (overview is IntegrationStandardWifiBroadcastOverviewDto { BroadcastingFrequenciesGHz: { } frequencies })
+        if (overview is not IntegrationStandardWifiBroadcastOverviewDto { BroadcastingFrequenciesGHz: { } frequencies })
         {
-            var values = new List<double>(frequencies.Count);
-            foreach (var frequency in frequencies)
-            {
-                if (frequency is { } value)
-                {
-                    values.Add(value);
-                }
-            }
+            return [];
+        }
 
-            values.Sort();
-            foreach (var value in values)
+        var values = new List<double>(frequencies.Count);
+        foreach (var frequency in frequencies)
+        {
+            if (frequency is { } value)
             {
-                bands.Add(UniFiDeviceMapper.GetBand(value));
+                values.Add(value);
             }
         }
 
-        return bands;
+        values.Sort();
+        return values.ConvertAll(UniFiDeviceMapper.GetBand);
     }
 
     private static string? ResolveNetworkId(WifiNetworkReference? reference, string? defaultNetworkId) => reference switch

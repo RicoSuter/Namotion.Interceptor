@@ -18,18 +18,12 @@ public partial class UniFiConsole
         static subject => subject is UniFiConsole or UniFiDevice,
         static (client, devicePath) => client.DevicePath = devicePath);
 
-    /// <summary>
-    /// Sets <see cref="UniFiClient.DevicePath"/> of every client, see
-    /// <see cref="NetworkDeviceMatcher{TClient}.ApplyDevicePaths"/>. Called by the polling loop only.
-    /// </summary>
-    private void ApplyDevicePaths() => DeviceMatcher.ApplyDevicePaths(((IInterceptorSubject)this).Context, Clients.Values);
-
     private void TryApplyDevicePaths()
     {
         // Linking reads other subjects, so a failure there says nothing about the console and does not fail the poll.
         try
         {
-            ApplyDevicePaths();
+            DeviceMatcher.ApplyDevicePaths(((IInterceptorSubject)this).Context, Clients.Values);
             _isDeviceLinkFailureLogged = false;
         }
         catch (Exception exception)

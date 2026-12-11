@@ -56,7 +56,7 @@ public class UniFiMergeTests
         // Arrange
         var console = CreateConsole();
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Up, null, 1000, 2500, null, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1, UniFiPortState.Up)])],
             [Snapshots.Client(ClientMac, "10.0.0.5")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
         var device = console.Devices[AccessPointMac];
@@ -67,7 +67,7 @@ public class UniFiMergeTests
 
         // Act
         console.ApplySnapshot(Snapshots.Create(
-            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [new PortInfo(1, UniFiPortState.Down, null, null, 2500, null, null, null)])],
+            [Snapshots.Device(AccessPointId, AccessPointMac, ports: [Snapshots.Port(1, UniFiPortState.Down, speed: null)])],
             [Snapshots.Client(ClientMac, "10.0.0.6")],
             [Snapshots.Network("n1", "10.0.0.0/24")]));
 
@@ -582,7 +582,7 @@ public class UniFiMergeTests
     {
         // Arrange
         var console = CreateConsole();
-        PortInfo[] ports = [new(1, UniFiPortState.Up, null, null, null, null, null, null), new(1, UniFiPortState.Down, null, null, null, null, null, null)];
+        PortInfo[] ports = [Snapshots.Port(1, UniFiPortState.Up), Snapshots.Port(1, UniFiPortState.Down)];
         var snapshot = Snapshots.Create([Snapshots.Device(AccessPointId, AccessPointMac, ports: ports)]);
 
         // Act & Assert
