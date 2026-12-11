@@ -637,7 +637,15 @@ public partial class SunSpecDevice :
                 _unitIds = unitIds;
                 _catalog = new SunSpecModelCatalog(_definitionDirectory.Load(GetModelDefinitionsDirectory(), SunSpecModelFactory.IsGenerated, _logger));
 
-                var blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger);
+                var blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger, out var definitionError);
+
+                // A skipped file may be meant to replace a built-in layout that stalls the device, so no block is read
+                // with the built-in in its place.
+                if (definitionError is not null && Blocks is { Length: > 0 })
+                {
+                    throw new InvalidDataException(definitionError);
+                }
+
                 if (!SunSpecBlockConfigurationValidator.TryValidate(Blocks, unitIds, blockDefinitions, out var blocks, out var blockError))
                 {
                     throw new InvalidDataException(blockError);

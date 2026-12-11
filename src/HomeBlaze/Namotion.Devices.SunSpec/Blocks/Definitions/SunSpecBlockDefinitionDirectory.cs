@@ -14,16 +14,21 @@ internal sealed class SunSpecBlockDefinitionDirectory
 
     /// <summary>
     /// Loads every <c>*.json</c> file of <paramref name="directory"/> in file name order. Invalid files and second
-    /// files with a name already loaded from the folder are logged and ignored; a missing folder yields the built-ins.
+    /// files with a name already loaded from the folder are logged and ignored, and named in <paramref name="error"/>,
+    /// as is a folder that cannot be listed; a missing folder yields the built-ins.
     /// </summary>
-    public IReadOnlyDictionary<string, SunSpecBlockDefinition> Load(string? directory, ILogger logger)
+    /// <param name="directory">The folder of user definitions, or <c>null</c> for none.</param>
+    /// <param name="logger">Logs the ignored files.</param>
+    /// <param name="error">The ignored files and why, or <c>null</c> when every file loaded.</param>
+    public IReadOnlyDictionary<string, SunSpecBlockDefinition> Load(string? directory, ILogger logger, out string? error)
     {
         var definitions = new Dictionary<string, SunSpecBlockDefinition>(SunSpecBlockDefinitions.GetBuiltIn(), StringComparer.Ordinal);
         var userNames = new HashSet<string>(StringComparer.Ordinal);
         var definitionsByContent = new Dictionary<string, SunSpecBlockDefinition>(StringComparer.Ordinal);
-        foreach (var file in GetFiles(directory, logger))
+        var errors = new List<string>();
+        foreach (var file in GetFiles(directory, errors, logger))
         {
-            if (TryLoad(file, definitionsByContent, logger) is not { } definition)
+            if (TryLoad(file, definitionsByContent, errors, logger) is not { } definition)
             {
                 continue;
             }
@@ -31,6 +36,7 @@ internal sealed class SunSpecBlockDefinitionDirectory
             if (!userNames.Add(definition.Name))
             {
                 logger.LogWarning("Ignoring the SunSpec block definition {File}: block {Name} is already defined by another file.", file, definition.Name);
+                errors.Add($"Block definition file {Path.GetFileName(file)} defines block {definition.Name}, which another file already defines");
                 continue;
             }
 
@@ -43,10 +49,11 @@ internal sealed class SunSpecBlockDefinitionDirectory
         }
 
         _definitionsByContent = definitionsByContent;
+        error = errors.Count == 0 ? null : string.Join("; ", errors);
         return definitions;
     }
 
-    private static string[] GetFiles(string? directory, ILogger logger)
+    private static string[] GetFiles(string? directory, List<string> errors, ILogger logger)
     {
         if (directory is null || !Directory.Exists(directory))
         {
@@ -62,11 +69,12 @@ internal sealed class SunSpecBlockDefinitionDirectory
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "Cannot list the SunSpec block definitions in {Directory}.", directory);
+            errors.Add($"Block definitions folder {directory} cannot be listed: {exception.Message}");
             return [];
         }
     }
 
-    private SunSpecBlockDefinition? TryLoad(string file, Dictionary<string, SunSpecBlockDefinition> definitionsByContent, ILogger logger)
+    private SunSpecBlockDefinition? TryLoad(string file, Dictionary<string, SunSpecBlockDefinition> definitionsByContent, List<string> errors, ILogger logger)
     {
         try
         {
@@ -84,6 +92,7 @@ internal sealed class SunSpecBlockDefinitionDirectory
         catch (Exception exception) when (exception is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "Ignoring the invalid SunSpec block definition {File}.", file);
+            errors.Add($"Block definition file {Path.GetFileName(file)} is invalid: {exception.Message}");
             return null;
         }
     }

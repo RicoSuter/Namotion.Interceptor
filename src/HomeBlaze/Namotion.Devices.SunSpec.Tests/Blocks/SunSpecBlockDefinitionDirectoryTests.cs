@@ -39,33 +39,56 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
             """);
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.Equal("Fixed", definitions["solaredge_battery"].Label);
+        Assert.Null(error);
     }
 
     [Fact]
-    public void WhenUserFileIsInvalid_ThenItIsIgnoredAndBuiltInsStay()
+    public void WhenUserFileIsInvalid_ThenItIsIgnoredAndNamedInTheError()
     {
         // Arrange
         File.WriteAllText(Path.Combine(_directory, "broken.json"), "{ not json");
 
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
 
         // Assert
         Assert.True(definitions.ContainsKey("solaredge_battery"));
+        Assert.NotNull(error);
+        Assert.StartsWith("Block definition file broken.json is invalid: ", error);
+    }
+
+    [Fact]
+    public void WhenTwoFilesDefineTheSameBlock_ThenTheSecondIsIgnoredAndNamedInTheError()
+    {
+        // Arrange
+        File.WriteAllText(Path.Combine(_directory, "a.json"), """
+            { "name": "custom", "label": "First", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
+            """);
+        File.WriteAllText(Path.Combine(_directory, "b.json"), """
+            { "name": "custom", "label": "Second", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
+            """);
+
+        // Act
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(_directory, NullLogger.Instance, out var error);
+
+        // Assert
+        Assert.Equal("First", definitions["custom"].Label);
+        Assert.Equal("Block definition file b.json defines block custom, which another file already defines", error);
     }
 
     [Fact]
     public void WhenFolderIsMissing_ThenOnlyBuiltInsAreLoaded()
     {
         // Act
-        var definitions = new SunSpecBlockDefinitionDirectory().Load(Path.Combine(_directory, "missing"), NullLogger.Instance);
+        var definitions = new SunSpecBlockDefinitionDirectory().Load(Path.Combine(_directory, "missing"), NullLogger.Instance, out var error);
 
         // Assert
         Assert.Equal(SunSpecBlockDefinitions.GetBuiltIn().Keys.Order(), definitions.Keys.Order());
+        Assert.Null(error);
     }
 
     [Fact]
@@ -76,10 +99,10 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
         var directory = new SunSpecBlockDefinitionDirectory();
-        var first = directory.Load(_directory, NullLogger.Instance);
+        var first = directory.Load(_directory, NullLogger.Instance, out _);
 
         // Act
-        var second = directory.Load(_directory, NullLogger.Instance);
+        var second = directory.Load(_directory, NullLogger.Instance, out _);
 
         // Assert
         Assert.Same(first["custom"], second["custom"]);
@@ -95,13 +118,13 @@ public sealed class SunSpecBlockDefinitionDirectoryTests : IDisposable
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 } ] } }
             """);
         var directory = new SunSpecBlockDefinitionDirectory();
-        var first = directory.Load(_directory, NullLogger.Instance);
+        var first = directory.Load(_directory, NullLogger.Instance, out _);
         File.WriteAllText(file, """
             { "name": "custom", "group": { "name": "x", "points": [ { "name": "A", "type": "uint16", "size": 1 }, { "name": "B", "type": "uint16", "size": 1 } ] } }
             """);
 
         // Act
-        var second = directory.Load(_directory, NullLogger.Instance);
+        var second = directory.Load(_directory, NullLogger.Instance, out _);
 
         // Assert
         Assert.NotSame(first["custom"], second["custom"]);

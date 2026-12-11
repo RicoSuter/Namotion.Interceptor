@@ -311,6 +311,50 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenABlockIsConfiguredAndADefinitionFileIsInvalid_ThenTheDeviceReportsTheFileWithoutConnecting()
+    {
+        // Arrange
+        using var definitions = new TemporaryDefinitionsFolder();
+        definitions.WriteBlockFile("solaredge_battery.json", "{ \"name\": \"solaredge_battery\", ");
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.ModelDefinitionsPath = definitions.ModelsDirectory;
+            device.Blocks = [Battery1];
+        });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Error, WaitTimeout, message: "The device should report the invalid file.");
+        Assert.StartsWith("Block definition file solaredge_battery.json is invalid: ", host.Device.StatusMessage);
+        Assert.False(host.Device.IsConnected);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task WhenNoBlockIsConfiguredAndADefinitionFileIsInvalid_ThenItIsOnlyLogged()
+    {
+        // Arrange
+        using var definitions = new TemporaryDefinitionsFolder();
+        definitions.WriteBlockFile("broken.json", "{ not json");
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        var logger = new RecordingLogger<SunSpecDevice>();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.ModelDefinitionsPath = definitions.ModelsDirectory, logger);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Running && host.Device.Units.ContainsKey(1), WaitTimeout, message: "The device should connect.");
+        Assert.Contains(logger.Warnings, message => message.Contains("broken.json", StringComparison.Ordinal));
+        Assert.DoesNotContain("broken.json", host.Device.StatusMessage ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhenManufacturerIsSolarEdge_ThenBatteryBlocksAreSuggestedWithoutReadingThem()
     {
         // Arrange
