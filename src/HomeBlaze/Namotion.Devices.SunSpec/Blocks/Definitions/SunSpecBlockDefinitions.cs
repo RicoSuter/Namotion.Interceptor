@@ -194,8 +194,8 @@ internal static partial class SunSpecBlockDefinitions
 
         ValidateRange(definition, name, options, point, map);
 
-        // Only integer counters accumulate; an enum, a bitfield or a scale factor has no meaningful running total.
-        var isIntegerNumber = map.Kind is (SunSpecValueKind.Number or SunSpecValueKind.Integer) && map.RawType != typeof(float);
+        // Only integer counters accumulate, also of durations; an enum, a bitfield or a scale factor has no meaningful running total.
+        var isIntegerNumber = map.Kind is (SunSpecValueKind.Number or SunSpecValueKind.Integer or SunSpecValueKind.Duration) && map.RawType != typeof(float);
         if (options.IsCumulative && !isIntegerNumber)
         {
             throw new InvalidDataException($"The point {name} of block {definition.Name} cannot be cumulative.");

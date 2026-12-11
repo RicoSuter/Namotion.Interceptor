@@ -223,6 +223,17 @@ internal sealed class SunSpecTestServer : IDisposable
     }
 
     /// <summary>
+    /// Answers the busy ranges of a unit normally again.
+    /// </summary>
+    public void ClearBusyRanges(byte unitId = 1)
+    {
+        lock (_stateLock)
+        {
+            _busyRanges.Remove(unitId);
+        }
+    }
+
+    /// <summary>
     /// Closes the connection on a read overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit,
     /// without an answer, like a device that resets the connection.
     /// </summary>

@@ -48,6 +48,23 @@ public class SunSpecBlockSuggestionsTests
     }
 
     [Fact]
+    public void WhenTwoKnownBlocksWouldSitWithinTheRegisterGap_ThenOnlyTheFirstIsSuggested()
+    {
+        // Arrange: "nearby" sorts before "solaredge_battery" and ends one register before battery 1.
+        var nearby = SunSpecBlockDefinitionsTests.Parse("""
+            { "name": "nearby", "label": "Nearby", "match": { "manufacturer": "SolarEdge" }, "addresses": [ 57590 ],
+              "group": { "name": "nearby", "points": [ { "name": "A", "type": "string", "size": 9 } ] } }
+            """);
+        var definitions = new Dictionary<string, SunSpecBlockDefinition>(SunSpecBlockDefinitions.GetBuiltIn()) { [nearby.Name] = nearby };
+
+        // Act
+        var suggestions = SunSpecBlockSuggestions.Create(1, "SolarEdge", null, [], definitions);
+
+        // Assert
+        Assert.Equal(["Nearby1", "Battery2"], suggestions.Select(suggestion => suggestion.Name));
+    }
+
+    [Fact]
     public void WhenManufacturerDiffers_ThenNothingIsSuggested()
     {
         // Act

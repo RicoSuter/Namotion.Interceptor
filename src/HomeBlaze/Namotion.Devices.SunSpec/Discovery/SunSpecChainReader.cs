@@ -14,7 +14,13 @@ internal sealed record SunSpecChainEntry(int ModelId, int Address, int Length, u
 /// <summary>
 /// The model chain of one unit.
 /// </summary>
-internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChainEntry> Models);
+internal sealed record SunSpecChain(int MarkerAddress, IReadOnlyList<SunSpecChainEntry> Models)
+{
+    /// <summary>
+    /// Gets the manufacturer and model from the Common model the chain starts with, or <c>null</c> without one.
+    /// </summary>
+    public (string? Manufacturer, string? Model) GetCommonIdentity() => SunSpecCommonIdentity.Read(this);
+}
 
 /// <summary>
 /// Finds the "SunS" marker and walks the model chain behind it.

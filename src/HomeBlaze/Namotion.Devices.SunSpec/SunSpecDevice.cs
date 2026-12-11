@@ -78,6 +78,10 @@ public partial class SunSpecDevice :
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
+    // The marker address each unit was found at, so later discoveries read only that address. Written and read by the
+    // discovery on the source's thread; cleared on a configuration change, while no source runs.
+    private readonly Dictionary<byte, int> _knownMarkerAddresses = [];
+
     // The blocks switched off until their configuration or definition changes; in memory only, so a restart of the
     // application probes them again. Written and read by the discovery on the source's thread; replaced before the next
     // source starts.
@@ -92,7 +96,7 @@ public partial class SunSpecDevice :
 
     // Written by the discovery, read by the status loop.
     private string? _discoveryStatusMessage;
-    private bool _hasMissingUnits;
+    private bool _hasMissingParts;
     private long _lastDiscoveryTimestamp;
     private long _rediscoveryIntervalTicks;
 
@@ -268,15 +272,7 @@ public partial class SunSpecDevice :
         Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
-        var units = new Dictionary<int, SunSpecUnit>();
-        foreach (var unitId in _unitIds)
-        {
-            var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
-            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
-            {
-                units[unitId] = unit;
-            }
-        }
+        var units = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
 
         var haveFoundUnitsChanged = !SunSpecDiscovery.HaveSameUnitIds(Units, units);
         if (!SunSpecDiscovery.HaveSameUnits(Units, units))
@@ -318,7 +314,9 @@ public partial class SunSpecDevice :
 
         Volatile.Write(ref _rediscoveryIntervalTicks, rediscoveryInterval.Ticks);
         Volatile.Write(ref _discoveryStatusMessage, JoinMessages(SunSpecDiscovery.GetStatusMessage(_unitIds, units), SunSpecBlockDiscovery.GetStatusMessage(units.Values), suggestionMessage));
-        Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
+        // A block left pending by busy answers is probed again by the rediscovery, like a missing unit is searched again.
+        var hasPendingBlocks = units.Values.Any(unit => unit.Blocks.Values.Any(block => block.State == SunSpecBlockState.Pending));
+        Volatile.Write(ref _hasMissingParts, _missingUnitIds.Count > 0 || hasPendingBlocks);
         Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
         Volatile.Write(ref _isChainGuardArmed, true);
     }
@@ -377,6 +375,24 @@ public partial class SunSpecDevice :
         }
 
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
+    }
+
+    private async Task<Dictionary<int, SunSpecUnit>> DiscoverUnitsAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
+    {
+        var units = new Dictionary<int, SunSpecUnit>();
+        foreach (var unitId in _unitIds)
+        {
+            var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
+            var search = new SunSpecUnitSearch(
+                _knownMarkerAddresses.TryGetValue(unitId, out var markerAddress) ? markerAddress : null, _missingUnitIds.Contains(unitId));
+            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, search, context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
+            {
+                units[unitId] = unit;
+                _knownMarkerAddresses[unitId] = unit.MarkerAddress!.Value;
+            }
+        }
+
+        return units;
     }
 
     /// <summary>
@@ -502,8 +518,9 @@ public partial class SunSpecDevice :
             reconnectDelay = GetNextTimeoutRetryDelay(TimeoutRetryDelay, pollingInterval, MinimumTimeoutRetryDelay);
             Volatile.Write(ref _timeoutRetryDelayTicks, reconnectDelay.Ticks);
             Status = ServiceStatus.Error;
+            var problem = HasAnsweredWrongly(source.Diagnostics.LastError) ? "The device answered with a reply that does not fit" : "The device stopped answering";
             StatusMessage = JoinMessages(
-                $"The device stopped answering; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
+                $"{problem}; next attempt in {reconnectDelay.TotalSeconds:0} seconds",
                 Volatile.Read(ref _discoveryStatusMessage));
         }
         else
@@ -620,25 +637,25 @@ public partial class SunSpecDevice :
         foreach (var unit in Units.Values)
         {
             unit.ChainDescription = null;
-
-            // The host or port may now point to another device, whose marker is searched at every allowed address again.
-            unit.MarkerAddress = null;
         }
+
+        // The host or port may now point to another device, whose marker is searched at every allowed address again.
+        _knownMarkerAddresses.Clear();
     }
 
     /// <summary>
-    /// Gets whether a configured unit is missing while connected and the rediscovery interval passed since the last
-    /// discovery.
+    /// Gets whether a configured unit is missing or a block is still pending while connected, and the rediscovery interval
+    /// passed since the last discovery.
     /// </summary>
     private bool IsRediscoveryDue(string hostAddress, bool isOperational)
     {
-        if (!isOperational || !Volatile.Read(ref _hasMissingUnits) ||
+        if (!isOperational || !Volatile.Read(ref _hasMissingParts) ||
             Stopwatch.GetElapsedTime(Volatile.Read(ref _lastDiscoveryTimestamp)) < TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)))
         {
             return false;
         }
 
-        _logger.LogDebug("SunSpec device {HostAddress} misses configured units; discovering its units again.", hostAddress);
+        _logger.LogDebug("SunSpec device {HostAddress} misses configured units or has blocks still to probe; discovering again.", hostAddress);
         return true;
     }
 
@@ -742,6 +759,9 @@ public partial class SunSpecDevice :
         var parts = messages.Where(message => !string.IsNullOrEmpty(message)).ToArray();
         return parts.Length == 0 ? null : string.Join("; ", parts);
     }
+
+    private static bool HasAnsweredWrongly(Exception? exception)
+        => exception is not null && HasInChain(exception, static current => current is ModbusProtocolException);
 
     private static bool IsConnectionRefused(Exception exception)
         => HasInChain(exception, static current => current is SocketException { SocketErrorCode: SocketError.ConnectionRefused });

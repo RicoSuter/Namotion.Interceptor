@@ -110,22 +110,23 @@ internal static class SunSpecDiscovery
     /// <summary>
     /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found. A unit
     /// without a marker, with a malformed chain or behind a gateway that cannot reach it is logged and left out; at debug
-    /// level when <paramref name="wasMissing"/>, so a unit that stays missing is reported once.
+    /// level when it was missing before, so a unit that stays missing is reported once. With a known marker address only
+    /// that address is searched for the marker.
     /// </summary>
     public static async Task<bool> DiscoverUnitAsync(
-        SunSpecUnit unit, bool wasMissing, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
+        SunSpecUnit unit, SunSpecUnitSearch search, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
         CancellationToken cancellationToken)
     {
-        var skipLevel = wasMissing ? LogLevel.Debug : LogLevel.Warning;
+        var skipLevel = search.WasMissing ? LogLevel.Debug : LogLevel.Warning;
         SunSpecChain? chain;
         try
         {
             chain = await SunSpecChainReader.ReadAsync(
-                (address, count, token) => ReadAsync(context, unit.UnitId, address, count, token), unit.MarkerAddress, cancellationToken).ConfigureAwait(false);
+                SunSpecUnitReader.Create(context, unit.UnitId), search.KnownMarkerAddress, cancellationToken).ConfigureAwait(false);
 
             if (chain is null)
             {
-                if (unit.MarkerAddress is { } markerAddress)
+                if (search.KnownMarkerAddress is { } markerAddress)
                 {
                     logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at its known address {MarkerAddress} now, so it is skipped.", unit.UnitId, markerAddress);
                 }
@@ -140,11 +141,11 @@ internal static class SunSpecDiscovery
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
             unit.MarkerAddress = chain.MarkerAddress;
             unit.Devices = devices;
-            (unit.Manufacturer, unit.Model) = ReadCommonIdentity(chain);
+            (unit.Manufacturer, unit.Model) = chain.GetCommonIdentity();
         }
         catch (InvalidDataException exception)
         {
-            logger.Log(wasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
+            logger.Log(search.WasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
             return false;
         }
         catch (ModbusResponseException exception) when (exception.ExceptionCode is GatewayPathUnavailable or GatewayTargetFailedToRespond)
@@ -159,44 +160,6 @@ internal static class SunSpecDiscovery
         }
 
         return true;
-    }
-
-    // The Common model holds the manufacturer in registers 2 to 17 and the model in registers 18 to 33 (counting from the ID register).
-    private static (string? Manufacturer, string? Model) ReadCommonIdentity(SunSpecChain chain)
-        => chain.Models is [{ ModelId: 1, Registers.Length: >= 34 } common, ..]
-            ? (ReadString(common.Registers, 2, 16), ReadString(common.Registers, 18, 16))
-            : (null, null);
-
-    private static string ReadString(ushort[] registers, int offset, int count)
-    {
-        Span<char> characters = stackalloc char[count * 2];
-        for (var index = 0; index < count; index++)
-        {
-            characters[index * 2] = (char)(registers[offset + index] >> 8);
-            characters[index * 2 + 1] = (char)(registers[offset + index] & 0xFF);
-        }
-
-        var end = characters.IndexOf('\0');
-        return new string((end < 0 ? characters : characters[..end]).Trim());
-    }
-
-    // A permanent rejection means the registers do not exist, which the chain reader handles; a gateway error or a reply
-    // that does not fit skips the unit in DiscoverUnitAsync; anything else, such as a lost connection, fails the connect attempt.
-    private static async Task<ushort[]?> ReadAsync(ModbusDiscoveryContext context, byte unitId, int address, int count, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await context.ReadHoldingRegistersAsync(address, count, unitId, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ModbusResponseException exception) when (exception.IsPermanentRejection)
-        {
-            return null;
-        }
-        catch (ModbusProtocolException exception)
-        {
-            // The reply was read in full, so the connection stays usable and only this unit is skipped.
-            throw new InvalidDataException(exception.Message, exception);
-        }
     }
 
     // Returns whether the chain changed since it was logged last, and only then logs it.

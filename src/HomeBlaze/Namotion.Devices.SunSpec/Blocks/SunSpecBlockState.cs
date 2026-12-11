@@ -5,7 +5,7 @@ namespace Namotion.Devices.SunSpec.Blocks;
 /// </summary>
 public enum SunSpecBlockState
 {
-    /// <summary>Not probed yet.</summary>
+    /// <summary>Not probed yet, or every probe read was answered with a busy or gateway error; probed again at the next discovery.</summary>
     Pending,
 
     /// <summary>Answered at discovery and polled.</summary>

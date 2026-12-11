@@ -131,22 +131,33 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
-    public async Task WhenEveryProbeReadOfABlockIsAnsweredBusy_ThenTheBlockStaysPendingAndIsNotPolled()
+    public async Task WhenEveryProbeReadOfABlockIsAnsweredBusy_ThenTheBlockIsNamedPendingAndProbedAgainByTheRediscovery()
     {
         // Arrange
         using var server = new SunSpecTestServer();
         server.Start((1, CreateChain()));
         ServeBattery(server, stateOfEnergy: 40f, power: 900f);
         server.SetBusyRange(BlockAddress, BlockAddress + BlockLength);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.MinimumRediscoveryInterval = TimeSpan.FromMilliseconds(500);
+        });
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Running && GetBlock(host.Device)?.State == SunSpecBlockState.Pending,
+            WaitTimeout,
+            message: "The block should stay pending.");
+        Assert.Contains("Battery1", host.Device.StatusMessage);
+        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
 
         // Act
-        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        server.ClearBusyRanges();
 
         // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.Status == ServiceStatus.Running, WaitTimeout, message: "The device should run.");
-        Assert.Equal(SunSpecBlockState.Pending, GetBlock(host.Device)!.State);
-        Assert.False(HasRegisterProperties(GetBlock(host.Device)!));
-        Assert.Equal(2, GetBlockRequests(server).Length);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.4m,
+            WaitTimeout,
+            message: "The rediscovery should probe the block again and read it.");
     }
 
     [Fact]
@@ -471,6 +482,27 @@ public class SunSpecBlockIntegrationTests
         await AsyncTestHelpers.WaitUntilAsync(
             () => host.Device.IsConnected && host.Device.StatusMessage is { } message && message.Contains("Battery1", StringComparison.Ordinal),
             WaitTimeout, message: "The status should name the block that is not read.");
+    }
+
+    [Fact]
+    public async Task WhenAKnownBlockSitsAtTheChain_ThenItIsNotSuggested()
+    {
+        // Arrange: a block of 10 registers at 40002 overlaps model 1; its second address is far from everything.
+        using var definitions = new TemporaryDefinitionsFolder();
+        definitions.WriteBlockFile("at_chain.json", """
+            { "name": "at_chain", "label": "AtChain", "match": { "manufacturer": "SolarEdge" }, "addresses": [ 40002, 60000 ],
+              "group": { "name": "at_chain", "points": [ { "name": "A", "type": "string", "size": 10 } ] } }
+            """);
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.ModelDefinitionsPath = definitions.ModelsDirectory);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.SuggestedBlocks.Length == 3, WaitTimeout, message: "The battery blocks and the far address should be suggested.");
+        var suggestion = Assert.Single(host.Device.SuggestedBlocks, suggestion => suggestion.Definition == "at_chain");
+        Assert.Equal(60000, suggestion.Address);
     }
 
     [Fact]

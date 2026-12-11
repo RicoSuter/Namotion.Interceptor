@@ -113,7 +113,7 @@ internal static class SunSpecBlockDiscovery
     public static string? GetStatusMessage(IEnumerable<SunSpecUnit> units)
     {
         var messages = units.SelectMany(unit => unit.Blocks.Values)
-            .Where(block => block.State is not (SunSpecBlockState.Active or SunSpecBlockState.Pending))
+            .Where(block => block.State != SunSpecBlockState.Active && block.StateMessage is not null)
             .Select(block => $"{block.Name} (0x{block.BaseAddress:X4}): {block.StateMessage}")
             .ToArray();
         return messages.Length == 0 ? null : string.Join("; ", messages);
@@ -216,6 +216,7 @@ internal static class SunSpecBlockDiscovery
             SunSpecBlockState.NotAnswered => "the device stopped answering while reading it; not read again until its configuration or definition changes or the application restarts, so remove it to avoid reading it after a restart. Switch Modbus off and on in the installer app if the device does not answer at all",
             SunSpecBlockState.Overlapping => "overlaps the SunSpec model chain or is too close to it, not read",
             SunSpecBlockState.Malformed => "the device answered with a reply that does not fit the request, not read",
+            SunSpecBlockState.Pending => "the device was busy, probed again at the next discovery",
             _ => null
         };
     }
