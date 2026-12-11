@@ -286,6 +286,79 @@ public class SunSpecBlockIntegrationTests
     }
 
     [Fact]
+    public async Task WhenBlockStopsAnsweringWhilePolled_ThenItIsProbedOnceMoreAndThenNotReadAgain()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        var expectedProbe = SunSpecBlockRanges.GetReadRanges(SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"], maximumGap: 2)
+            .Select(range => ((byte)1, BlockAddress + range.Offset, range.Count))
+            .ToArray();
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
+        });
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m,
+            WaitTimeout, message: "The block should be probed and polled.");
+        var requestCountBeforeSilence = GetBlockRequests(server).Length;
+
+        // Act
+        server.SetSilentRange(BlockAddress, BlockAddress + BlockLength);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
+        server.WriteChain(CreateChain(power: 2500));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecInverter>().FirstOrDefault()?.MeasuredPower == -2500m,
+            WaitTimeout, message: "The chain should be polled after the reconnect.");
+        var requestCountAfterSwitchOff = GetBlockRequests(server).Length;
+        server.WriteChain(CreateChain(power: 3000));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Units.GetValueOrDefault(1)?.Devices[0].Models.OfType<SunSpecInverter>().FirstOrDefault()?.MeasuredPower == -3000m,
+            WaitTimeout, message: "The chain should still be polled.");
+
+        // Assert
+        var requests = GetBlockRequests(server);
+        Assert.Equal(expectedProbe, requests.Take(expectedProbe.Length));
+
+        // Every read of the block starts with its first range: the poll that timed out and the probe at the next connect,
+        // plus at most one poll that started just before the range went silent.
+        var readsAfterSilence = requests.Skip(requestCountBeforeSilence).Count(request => request.Address == BlockAddress);
+        Assert.InRange(readsAfterSilence, 2, 3);
+        Assert.Equal(requestCountAfterSwitchOff, requests.Length);
+
+        // The properties from the earlier discovery stay, excluded from polling and cleared.
+        var block = GetBlock(host.Device)!;
+        Assert.Equal(SunSpecBlockState.NotAnswered, block.State);
+        Assert.Null(GetValue(block, "StateOfEnergy"));
+        Assert.Null(GetValue(block, "Power"));
+    }
+
+    [Theory]
+    [InlineData(0x43160000u)] // 150.0f
+    [InlineData(0x7FC00000u)] // NaN, the SunSpec float32 "not implemented" value
+    public async Task WhenStateOfEnergyIsAboveItsMaximumOrNotImplemented_ThenItReadsAsNull(uint rawValue)
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device) is { } block && GetValue(block, "StateOfEnergy") is 0.555m, WaitTimeout, message: "The block should be read.");
+        var block = GetBlock(host.Device)!;
+
+        // Act: both points are read in one request, so the poll that reads the new power also reads the new level.
+        server.WriteRegisters(BlockAddress + 0x84, [(ushort)rawValue, (ushort)(rawValue >> 16)]);
+        server.WriteRegisters(BlockAddress + 0x74, LowWordFirst(1300f));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => GetValue(block, "Power") is 1300m, WaitTimeout, message: "The new power should be read.");
+        Assert.Null(GetValue(block, "StateOfEnergy"));
+    }
+
+    [Fact]
     public async Task WhenBlockIsNotAnswered_ThenTheStatusNamesItDuringTheReconnectDelay()
     {
         // Arrange
