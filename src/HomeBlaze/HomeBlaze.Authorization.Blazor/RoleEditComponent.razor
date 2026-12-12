@@ -175,9 +175,10 @@
     public IInterceptorSubject? SavedSubject => _authorization;
 
     /// <summary>
-    /// Gets whether every rule can be saved and no selector field holds invalid text, which would otherwise be dropped.
+    /// Gets whether every included role can be used, every rule can be saved and no selector field holds invalid text,
+    /// which would otherwise be dropped.
     /// </summary>
-    public bool IsValid => _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
+    public bool IsValid => !HasUnusableInclude() && _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
 
     private Role? Role => Subject as Role;
 
@@ -242,7 +243,7 @@
         // The host saves only while the role is valid, so this is a defect to report rather than a save to skip.
         if (!IsValid)
         {
-            throw new InvalidOperationException("The role has invalid rules and cannot be saved.");
+            throw new InvalidOperationException("The role is invalid and cannot be saved.");
         }
 
         if (_authorization is null)
@@ -267,6 +268,7 @@
             if (!_isDisposed && !ReferenceEquals(AuthorizationService.GetRoleNames(), _checkedRoleNames))
             {
                 _checkedRole = null;
+                ReportValidity();
                 StateHasChanged();
             }
         });

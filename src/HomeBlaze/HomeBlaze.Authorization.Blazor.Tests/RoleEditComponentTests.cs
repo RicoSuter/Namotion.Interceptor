@@ -87,7 +87,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
-    public void WhenAnIncludedRoleCannotBeUsed_ThenOnlyTheRolesTabShowsTheErrorMarker()
+    public void WhenAnIncludedRoleCannotBeUsed_ThenOnlyTheRolesTabShowsTheErrorMarkerAndTheRoleIsInvalid()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -101,6 +101,25 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         Assert.Equal("Includes a role that cannot be used", marker.GetAttribute("aria-label"));
         Assert.Empty(component.FindAll("[data-testid='role-edit-tab-allow-error']"));
         Assert.Empty(component.FindAll("[data-testid='role-edit-tab-deny-error']"));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenAMissingIncludedRoleIsAddedWhileTheDialogIsOpen_ThenTheRoleBecomesValid()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Includes = ["pantry"];
+        var component = RenderEditor(role);
+        var validity = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        component.Instance.IsValidChanged += isValid => validity.TrySetResult(isValid);
+
+        // Act
+        Graph.Authorization.Roles = new Dictionary<string, Role>(Graph.Authorization.Roles) { ["pantry"] = new Role() };
+
+        // Assert
+        Assert.True(await validity.Task.WaitAsync(TestTimeouts.Default));
+        Assert.True(component.Instance.IsValid);
     }
 
     [Fact]
