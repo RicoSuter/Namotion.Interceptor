@@ -87,7 +87,7 @@ internal static class HomeBlazeMcpConfigurationFactory
         configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker, isReadOnly));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));
 
-        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, isReadOnly, configuration);
+        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, configuration);
         foreach (var registration in serviceProvider.GetServices<McpToolProviderRegistration>())
         {
             configuration.ToolProviders.Add(registration.Create(context));
