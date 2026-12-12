@@ -59,7 +59,7 @@ else
         {
             _areSessionScriptsLoaded = true;
             await SessionScripts.LoadAsync(JsRuntime, SessionScripts.SignOutModulePath);
-            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.KeepAliveModulePath);
+            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.KeepAliveModulePath, AccountEndpoints.KeepAlivePath.TrimStart('/'));
         }
     }
 

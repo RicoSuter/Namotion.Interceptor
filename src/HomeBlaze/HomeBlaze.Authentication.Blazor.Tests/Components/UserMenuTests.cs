@@ -104,18 +104,18 @@ public sealed class UserMenuTests : AccountComponentsTestContext
     }
 
     [Fact]
-    public async Task WhenAPersonIsSignedIn_ThenTheMenuLoadsTheSignOutAndKeepAliveScripts()
+    public async Task WhenAPersonIsSignedIn_ThenTheMenuLoadsTheSignOutScriptAndStartsTheKeepAliveWithItsPath()
     {
         // Arrange
         await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
+        var keepAlive = JSInterop.SetupModule(SessionScripts.KeepAliveModulePath);
 
         // Act
         var menu = RenderMenu();
 
         // Assert
-        await menu.WaitForAssertionAsync(() => Assert.Equal(
-            [SessionScripts.SignOutModulePath, SessionScripts.KeepAliveModulePath],
-            GetImportedModules()));
+        await menu.WaitForAssertionAsync(() => Assert.Equal("account/keep-alive", Assert.Single(keepAlive.Invocations["start"]).Arguments[0]));
+        Assert.Equal([SessionScripts.SignOutModulePath, SessionScripts.KeepAliveModulePath], GetImportedModules());
     }
 
     [Fact]

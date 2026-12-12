@@ -14,14 +14,22 @@ internal static class SessionScripts
     /// <summary>The script of <see cref="UserMenu"/>, which requests <see cref="AccountEndpoints.KeepAlivePath"/> while the page is open.</summary>
     internal const string KeepAliveModulePath = "./_content/HomeBlaze.Authentication.Blazor/Components/UserMenu.razor.js";
 
-    /// <summary>Loads the script at <paramref name="modulePath"/>; loading it again does nothing.</summary>
-    public static async Task LoadAsync(IJSRuntime jsRuntime, string modulePath)
+    /// <summary>
+    /// Loads the script at <paramref name="modulePath"/> and, with <paramref name="startArgument"/>, calls its
+    /// <c>start</c> function with it; loading or starting it again does nothing.
+    /// </summary>
+    public static async Task LoadAsync(IJSRuntime jsRuntime, string modulePath, string? startArgument = null)
     {
         try
         {
             // The module only registers its listeners or its timer, which stay when the reference is released.
             if (await jsRuntime.InvokeAsync<IJSObjectReference?>("import", modulePath) is { } module)
             {
+                if (startArgument is not null)
+                {
+                    await module.InvokeVoidAsync("start", startArgument);
+                }
+
                 await module.DisposeAsync();
             }
         }
