@@ -222,17 +222,17 @@ Select the `Authorization` subject in the subject browser. Its pane lists the ro
 
 To add a role:
 
-1. Click "Add Role" in the pane of the `Authorization` subject. The dialog says what adding a role does to the names in use: "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
+1. Click "Add Role" in the pane of the `Authorization` subject. Its dialog describes what adding a role does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
 2. Type the name into the field "Name".
 3. Click "Execute". The role is saved at once. It has no rules yet, so it allows nothing; open it to add rules, see [Editing a Role](#editing-a-role).
 
 To rename a role:
 
-1. Click "Rename" in its pane. The dialog first says what a rename does: "Gives the role another name and keeps its rules. The roles, users and agents that name it are given the new name as well.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
+1. Click "Rename" in its pane. Its dialog first describes what a rename does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use).
 2. Type the new name into the field "Name".
 3. Click "Execute" to rename the role, or "Cancel" to keep it. The role keeps its rules and is saved at once.
 
-To delete a role, click the Delete button in its pane. The confirmation asks "Delete 'light-operator'?" with the name of the role and warns "Deletes the role. Refused while users or agents hold it, or while other roles that are in use include it.", see [Roles That People and Agents Use](#roles-that-people-and-agents-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
+To delete a role, click the Delete button in its pane. The confirmation names the role and describes what a deletion does to the names in use, see [Roles That People and Agents Use](#roles-that-people-and-agents-use); click "Delete" to delete the role, or "Cancel" to keep it. The role is deleted at once and the pane of the role closes.
 
 The name is checked when "Execute" is clicked. An invalid name changes nothing and shows "Add Role failed with an error." or "Rename failed with an error." with the reason:
 
@@ -243,7 +243,9 @@ The name is checked when "Execute" is clicked. An invalid name changes nothing a
 
 A change is saved in the authentication database before the roles below the `Authorization` subject show it, so a refused change leaves everything as it was.
 
-"Rename" and the Delete button of a role that was changed, renamed or deleted after its pane was opened change nothing and fail with "The role is not part of an Authorization subject. It may have been deleted.", as every change of the roles shows them anew. "Add Role" of an `Authorization` subject that was deleted after its pane was opened fails with "The Authorization subject is not part of the graph. It may have been deleted.". Open the subject again in the subject browser.
+"Rename", and "Save" in the [edit dialog](#editing-a-role), refuse a role whose name is not valid or that does not compile with the roles it includes, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles. A status that does not come from the role itself, such as several `Authorization` subjects or a graph that is not loaded, shows above the tabs of the dialog but does not block them.
+
+"Rename", the Delete button and "Save" in the edit dialog do not overwrite a change of the role by someone else since its pane or dialog was opened. "Rename" and the Delete button then change nothing and fail with "The role is not part of an Authorization subject. It may have been deleted.", as every change of the roles shows them anew. The edit dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect them. "Add Role" of an `Authorization` subject that was deleted after its pane was opened fails with "The Authorization subject is not part of the graph. It may have been deleted."; open the subject again in the subject browser.
 
 ### Roles That People and Agents Use
 
@@ -263,15 +265,11 @@ The property panel of a role shows these values:
 
 Role names compare exactly, see [Names](#names). A saved change applies to the next tool call of each agent, also within a running turn, and to the open pages of people at once, as a whole: nobody gets a part of the changes of one save.
 
-When a role was changed by someone else since you opened its dialog, "Save" does not overwrite their change. The dialog shows "The role 'light-operator' changed since you opened it." and no longer accepts changes; close the dialog, open it again and repeat the change. A change of another role meanwhile does not affect the open dialog.
-
-"Save" and "Rename" also refuse a role whose name is not valid or that does not compile with the roles it includes, such as an include of a role that does not exist or that includes this one, and change nothing, also when nobody holds the role. A status that does not come from the role itself, such as several `Authorization` subjects or a graph that is not loaded, shows above the tabs but does not block saving. Only the role and the roles it includes are checked, so a role that does not compile does not block changes of other roles.
-
 ---
 
 ## Editing a Role
 
-Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents", which counts every agent in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number of agents is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names something that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist. The dialog keeps its height, and only the content of the active tab scrolls.
+Select the role below the `Authorization` subject in the subject browser, such as `light-operator`, and click "Edit", the pencil next to its title, which only a full administrator sees. The dialog is titled after the role, such as "Edit light-operator". Above its tabs it shows the `Status` the role would have once saved as an error when it could not be used, its `Warning` as a warning, both with its unsaved changes, and "Used by N agents", which counts every agent in the graph that names the role, running or not. The status and warning follow the changes in the dialog and the roles saved meanwhile, such as an included role saved by another user; the number of agents is counted again whenever the dialog shows such a change. The tabs are "Roles", "Allow (n)", "Deny (n)" and "Preview". The numbers count the allow and deny rules, and a red mark after a number says that one of those rules is invalid; a red mark after "Roles" says that "Includes" names something that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, and keeps "Save" disabled until it is removed.
 
 This builds the role `light-operator`, which switches and dims the lights, except in the bedroom, and otherwise only reads:
 
@@ -312,7 +310,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 - **Every member**: a card whose three selectors are all empty, or whose only selector is a path such as `**` that matches every member, shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, as `everything` does.
 - **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `Devices/Kitchen/Lights`, shows the warning "Path pattern 'Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use 'Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
 
-"Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action or a field holds invalid text.
+"Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action or a field holds invalid text; it also stays disabled while "Includes" names a role that cannot be used.
 
 ### Previewing a Role
 
@@ -327,8 +325,6 @@ The tab "Preview" shows what the role allows on one subject. It uses the role as
 
 The preview also follows the roles saved meanwhile, such as an included role saved by another user. A subject added or removed while the dialog is open shows once a rule or a role changes, or the subject is chosen again.
 
-In a window higher than 800 pixels, the field "Subject" and the line below it stay in place, and the table scrolls below its header row. In a lower window, the whole tab scrolls, so that the table can take its height, and the header row of the table stays at the top.
-
 The line below the field reads:
 
 - "Readable: the subject has a readable member and a chain of readable links from the root."
@@ -338,7 +334,7 @@ The line below the field reads:
 
 A path that names no subject shows "No subject has this path.". A role that does not compile shows no table, as the dialog shows its error above the tabs, such as "Role 'light-operator' includes 'readers', which is not defined.".
 
-The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, in a smaller monospace font, such as `Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute", "history", "administer" and "edit". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read", "execute" and "administer", a property or attribute "read", "write", "history", "administer" and "edit". Only the `Content` of a page is asked for "edit", so the column shows what the rules say on every other property but changes nothing there. Outside user management, `administer` takes effect only for a full administrator, so a tick in that column on a role that does not make its holder a full administrator changes nothing.
+The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, such as `Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute", "history", "administer" and "edit". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read", "execute" and "administer", a property or attribute "read", "write", "history", "administer" and "edit". Only the `Content` of a page is asked for "edit", so the column shows what the rules say on every other property but changes nothing there. Outside user management, `administer` takes effect only for a full administrator, so a tick in that column on a role that does not make its holder a full administrator changes nothing.
 
 Hovering over a cell shows its explanation, and clicking it shows the explanation below the table, starting with the member and the action. An explanation names the role and the rule that decided:
 

@@ -33,7 +33,7 @@ public sealed class AuthorizationService : IDisposable
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
     private readonly GraphObserver _graphObserver;
-    private readonly PathPatterns _pathPatterns;
+    private readonly PathPatternChecks _pathPatternChecks;
     private readonly Lock _rebuildLock = new();
 
     // Incremented on every change of an Authorization or a Role; a snapshot of another version is rebuilt.
@@ -74,7 +74,7 @@ public sealed class AuthorizationService : IDisposable
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatterns = new PathPatterns(_registry, rootProvider, _pathProvider);
+        _pathPatternChecks = new PathPatternChecks(_registry, rootProvider, _pathProvider);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -151,7 +151,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(pattern);
 
-        return _pathPatterns.Validate(pattern);
+        return _pathPatternChecks.Validate(pattern);
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(typeName);
 
-        return _pathPatterns.ValidateTypeName(typeName);
+        return _pathPatternChecks.ValidateTypeName(typeName);
     }
 
     /// <summary>
@@ -173,7 +173,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(pattern);
 
-        return _pathPatterns.GetWarning(pattern);
+        return _pathPatternChecks.GetWarning(pattern);
     }
 
     /// <summary>
@@ -182,11 +182,11 @@ public sealed class AuthorizationService : IDisposable
     /// of the subjects below it keep their access when reached by their own paths. It reads the current graph, so the
     /// answer changes when the graph does.
     /// </summary>
-    public string? GetDenyPatternWarning(string pattern)
+    public string? GetDenyPathPatternWarning(string pattern)
     {
         ArgumentNullException.ThrowIfNull(pattern);
 
-        return _pathPatterns.GetDenyWarning(pattern);
+        return _pathPatternChecks.GetDenyWarning(pattern);
     }
 
     /// <summary>
@@ -197,7 +197,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(role);
 
-        return _pathPatterns.GetWarnings(role);
+        return _pathPatternChecks.GetWarnings(role);
     }
 
     /// <summary>
@@ -210,7 +210,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(rule);
 
-        return _pathPatterns.DenyRuleMatchesAnyMember(rule);
+        return _pathPatternChecks.DenyRuleMatchesAnyMember(rule);
     }
 
     /// <summary>
@@ -244,8 +244,7 @@ public sealed class AuthorizationService : IDisposable
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
     /// <summary>Gets the principals in the graph, see <see cref="IPrincipal"/>.</summary>
-    public IReadOnlyList<IPrincipal> GetPrincipals() =>
-        [.. _registry.KnownSubjects.Keys.OfType<IPrincipal>()];
+    public IReadOnlyList<IPrincipal> GetPrincipals() => PrincipalLookup.GetAll(_registry);
 
     /// <summary>
     /// Gets the principals in the graph whose <see cref="IPrincipal.Roles"/> name <paramref name="roleName"/>, compared
@@ -255,10 +254,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(roleName);
 
-        return _registry.KnownSubjects.Keys
-            .OfType<IPrincipal>()
-            .Where(principal => principal.Roles.Contains(roleName, StringComparer.Ordinal))
-            .ToArray();
+        return PrincipalLookup.GetNaming(_registry, roleName);
     }
 
     /// <summary>

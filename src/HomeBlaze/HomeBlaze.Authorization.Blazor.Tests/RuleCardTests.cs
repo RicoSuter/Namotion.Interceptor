@@ -392,7 +392,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
 
         // Assert
         var hint = component.Find("[data-testid='role-edit-deny-rule-0'] [data-testid='rule-single-member-hint']");
-        Assert.Equal(Graph.Service.GetDenyPatternWarning("Devices/Child"), hint.TextContent.Trim());
+        Assert.Equal(Graph.Service.GetDenyPathPatternWarning("Devices/Child"), hint.TextContent.Trim());
         Assert.Contains("'Devices/Child/**'", hint.TextContent);
         Assert.Contains("mud-alert-text-warning", hint.ClassName);
     }

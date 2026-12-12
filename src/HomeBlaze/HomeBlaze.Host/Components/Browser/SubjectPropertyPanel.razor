@@ -1100,16 +1100,10 @@
 
     public record PropertyClickEventArgs(string PropertyName, object? Index, IInterceptorSubject Subject);
 
-    private bool CanEdit()
-    {
-        if (Subject == null) return false;
-
-        var hasEditComponent = ComponentRegistry.HasComponent(
-            Subject.GetType(),
-            SubjectComponentType.Edit);
-
-        return (hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject)) && Permissions.CanOpenEditor(Subject, hasEditComponent);
-    }
+    private bool CanEdit() =>
+        Subject != null &&
+        ComponentRegistry.HasEditDialog(Subject) &&
+        Permissions.CanOpenEditor(Subject, ComponentRegistry.HasComponent(Subject.GetType(), SubjectComponentType.Edit));
 
     private async Task OpenEditDialog()
     {

@@ -3,6 +3,7 @@ using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
@@ -40,29 +41,31 @@ public sealed class ConfigurationPropertiesEditorTests : BunitContext, IAsyncLif
     }
 
     [Fact]
-    public void WhenTheOnlyConfigurationPropertyHoldsSubjects_ThenTheSubjectHasNoEditableProperties()
+    public void WhenTheOnlyConfigurationPropertyHoldsSubjectsAndNoEditComponentIsRegistered_ThenTheSubjectHasNoEditDialog()
     {
         // Arrange
         var subject = new SubjectsOnlyHoldingSubject(SubjectContextFactory.Create(new ServiceCollection()));
+        var registry = new SubjectComponentRegistry(new TypeProvider());
 
         // Act
-        var hasEditableProperties = ConfigurationPropertiesEditor.HasEditableProperties(subject);
+        var hasEditDialog = registry.HasEditDialog(subject);
 
         // Assert
-        Assert.False(hasEditableProperties);
+        Assert.False(hasEditDialog);
     }
 
     [Fact]
-    public void WhenAConfigurationPropertyHoldsAValue_ThenTheSubjectHasEditableProperties()
+    public void WhenAConfigurationPropertyHoldsAValue_ThenTheSubjectHasAnEditDialogWithoutAnEditComponent()
     {
         // Arrange
         var subject = new SubjectHoldingSubject(SubjectContextFactory.Create(new ServiceCollection()));
+        var registry = new SubjectComponentRegistry(new TypeProvider());
 
         // Act
-        var hasEditableProperties = ConfigurationPropertiesEditor.HasEditableProperties(subject);
+        var hasEditDialog = registry.HasEditDialog(subject);
 
         // Assert
-        Assert.True(hasEditableProperties);
+        Assert.True(hasEditDialog);
     }
 
     [Fact]

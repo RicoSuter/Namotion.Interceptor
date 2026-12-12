@@ -3,6 +3,7 @@ using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
@@ -42,7 +43,7 @@ public class PathPatternChecksTests
         using var graph = CreateGraph();
 
         // Act
-        var warning = graph.Service.GetDenyPatternWarning("Devices/Child");
+        var warning = graph.Service.GetDenyPathPatternWarning("Devices/Child");
 
         // Assert
         Assert.Equal(
@@ -57,7 +58,7 @@ public class PathPatternChecksTests
         using var graph = CreateGraph();
 
         // Act
-        var warning = graph.Service.GetDenyPatternWarning("Devices/Child/Child");
+        var warning = graph.Service.GetDenyPathPatternWarning("Devices/Child/Child");
 
         // Assert
         Assert.Contains("'Devices/Child/Child/**'", warning);
@@ -78,7 +79,7 @@ public class PathPatternChecksTests
         using var graph = CreateGraph();
 
         // Act
-        var warning = graph.Service.GetDenyPatternWarning(pattern);
+        var warning = graph.Service.GetDenyPathPatternWarning(pattern);
 
         // Assert
         Assert.Null(warning);
@@ -95,7 +96,7 @@ public class PathPatternChecksTests
         };
 
         // Act
-        var warning = PathPatternChecks.GetDenyWarning("Kitchen/Broken/Plain", root.TryGetRegisteredSubject()!, new DefaultPathProvider('/'));
+        var warning = new PathPatternChecks(context.GetService<ISubjectRegistry>(), () => root, new DefaultPathProvider('/')).GetDenyWarning("Kitchen/Broken/Plain");
 
         // Assert
         Assert.Null(warning);
