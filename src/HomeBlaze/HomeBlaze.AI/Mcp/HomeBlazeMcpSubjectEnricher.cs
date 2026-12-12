@@ -22,8 +22,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
 
     /// <param name="typeProviders">The providers of the types named in <c>$type</c> and <c>$interfaces</c>.</param>
     /// <param name="configuration">The configuration whose access policy decides which methods <c>$methods</c> lists and
-    /// whether <c>$title</c> and <c>$icon</c> are given, when they are registered members: only those it allows to read;
-    /// all without one.</param>
+    /// whether <c>$title</c> and <c>$icon</c> are given, when they are registered members: only those it allows to read.</param>
     /// <param name="isReadOnly">Whether <c>$methods</c> leaves out operations.</param>
     /// <param name="getPageUrl">Gets the address of the page of a subject, such as <c>/pages/House/Haus.md</c>, or null
     /// for a subject without a page of its own; null for no addresses.</param>
@@ -63,9 +62,8 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     }
 
     // The address names every property on the canonical path, which may differ from the path the tools build for the
-    // subject, such as for a subject with several parents. With an access policy, a subject therefore gets an address
-    // only when the canonical path resolves back to it as the tools resolve a path, so the address names nothing hidden
-    // from the tools.
+    // subject, such as for a subject with several parents. A subject therefore gets an address only when the canonical
+    // path resolves back to it as the tools resolve a path, so the address names nothing hidden from the tools.
     internal static Func<IInterceptorSubject, string?> CreatePageUrlGetter(
         Func<IInterceptorSubject, bool> hasPage,
         ISubjectPathResolver pathResolver,
@@ -82,16 +80,11 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     /// <summary>
     /// Whether <paramref name="path"/>, an absolute path from <paramref name="root"/>, resolves to
     /// <paramref name="subject"/> as the tools resolve a path, so that it names nothing the access policy of
-    /// <paramref name="configuration"/> hides; always true without a policy.
+    /// <paramref name="configuration"/> hides.
     /// </summary>
     internal static bool IsReadableAtPath(
         McpServerConfiguration configuration, IInterceptorSubject root, string path, IInterceptorSubject subject)
     {
-        if (configuration.AccessPolicy is null)
-        {
-            return true;
-        }
-
         if (path.AsSpan().Trim('/').IsEmpty)
         {
             return ReferenceEquals(root, subject);
@@ -156,8 +149,7 @@ internal class HomeBlazeMcpSubjectEnricher : IMcpSubjectEnricher
     }
 
     private bool IsReadable(RegisteredSubject subject, MethodMetadata method)
-        => _configuration.AccessPolicy is not { } accessPolicy ||
-            subject.TryGetProperty(method.PropertyName) is { } property && accessPolicy.IsAllowed(property, McpAccessActions.Read);
+        => subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read);
 
     /// <summary>
     /// Gets whether the tools may show the value of a member of <paramref name="subject"/>, such as its title: always when

@@ -33,8 +33,8 @@ internal sealed class MarkdownSearchSourceFinder
     /// <summary>
     /// Gets the Markdown files and the notes of metadata in or under <paramref name="pathPrefix"/>, all when it is null,
     /// in order of path, then property and then a page before notes, so that results and truncation are stable; without those of a subject of an
-    /// excluded type or below one, which browse and search do not list. With an access policy, a page is found only when
-    /// it is readable for the tools at its path and the policy allows to read and execute its ReadRawContent, and notes only when
+    /// excluded type or below one, which browse and search do not list. A page is found only when it is readable for the
+    /// tools at its path and the policy allows to read and execute its ReadRawContent, and notes only when
     /// get_property can read them at the path of their metadata; a title is given only when the policy allows to read it.
     /// </summary>
     public List<MarkdownSearchSource> Find(ISubjectRegistry registry, IInterceptorSubject rootSubject, string? pathPrefix)
@@ -44,8 +44,6 @@ internal sealed class MarkdownSearchSourceFinder
         {
             return sources;
         }
-
-        var accessRoot = _configuration.AccessPolicy is null ? null : root;
 
         foreach (var (_, registered) in registry.KnownSubjects)
         {
@@ -60,19 +58,18 @@ internal sealed class MarkdownSearchSourceFinder
                 continue;
             }
 
-            AddReadableSources(sources, accessRoot, registered, path, file, notes);
+            AddReadableSources(sources, root, registered, path, file, notes);
         }
 
         sources.Sort(CompareSources);
         return sources;
     }
 
-    // The access root is null without an access policy, which lets every page and note through.
     private void AddReadableSources(
-        List<MarkdownSearchSource> sources, RegisteredSubject? accessRoot, RegisteredSubject subject, string path,
+        List<MarkdownSearchSource> sources, RegisteredSubject root, RegisteredSubject subject, string path,
         MarkdownFile? file, List<(string? PropertyName, string? Title, string Notes)>? notes)
     {
-        if (file is not null && (accessRoot is null || IsPageReadable(accessRoot, subject, path)))
+        if (file is not null && IsPageReadable(root, subject, path))
         {
             sources.Add(new MarkdownSearchSource(path, null, TryGetTitle(subject), file, null));
         }
@@ -84,11 +81,42 @@ internal sealed class MarkdownSearchSourceFinder
 
         foreach (var (propertyName, title, text) in notes)
         {
-            if (accessRoot is null || AgentMetadataAccess.IsMetadataReadable(_configuration, accessRoot, subject, path, propertyName))
+            if (IsMetadataReadable(root, subject, path, propertyName))
             {
                 sources.Add(new MarkdownSearchSource(path, propertyName, title, null, text));
             }
         }
+    }
+
+    // The metadata path resolves from the root, as get_property does, to a readable member of the subject itself, and not
+    // to a member of another subject or a dictionary entry, as it can when the policy hides the member.
+    private bool IsMetadataReadable(RegisteredSubject root, RegisteredSubject subject, string path, string? propertyName)
+        => _configuration.TryGetReadableProperty(root, HomeBlazeMarkdownSearchToolProvider.GetMetadataPath(path, propertyName)) is
+            { Index: null } resolved &&
+            ReferenceEquals(resolved.Property.Parent.Subject, subject.Subject);
+
+    // Whether the subject or one of the subjects that hold it below the top, through the first parent of each, is of one
+    // of the excluded types, which browse and search do not list.
+    private static bool IsOfExcludedType(RegisteredSubject subject, IInterceptorSubject top, Type[] excludeTypes)
+    {
+        foreach (var current in new FirstParentChain(subject))
+        {
+            if (ReferenceEquals(current.Subject, top))
+            {
+                return false;
+            }
+
+            var type = current.Subject.GetType();
+            foreach (var excludedType in excludeTypes)
+            {
+                if (excludedType.IsAssignableFrom(type))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // As invoke_query would call ReadRawContent: the page is readable at its path, and its method readable and executable.
@@ -149,7 +177,7 @@ internal sealed class MarkdownSearchSourceFinder
             return _configuration.PathPrefix;
         }
 
-        return subject.Parents.Length == 0 || AgentMetadataAccess.IsOfExcludedType(subject, root.Subject, _configuration.ExcludeTypes)
+        return subject.Parents.Length == 0 || IsOfExcludedType(subject, root.Subject, _configuration.ExcludeTypes)
             ? null
             : _configuration.TryGetSubjectPath(root, subject);
     }

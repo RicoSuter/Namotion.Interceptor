@@ -56,7 +56,7 @@ Docs (folder)                        HomeBlaze:Metadata             = { title, o
 
 ## Agent Access [Implemented]
 
-Agents read metadata with `browse`, `search` and `get_property`, find it with the method `SearchMetadata` of storages, and change it with the methods `SetMetadata`, `GetOrder` and `SetOrder` of storages and folders, without tools of their own. [Agents](../../administration/metadata.md#agents) describes the methods, and [MCP Tool Layering](ai.md#mcp-tool-layering-implemented) and [Write Limits](ai.md#write-limits-implemented) how the tools serve and limit them.
+Agents read metadata with `browse`, `search` and `get_property`, without tools of their own. The methods `SetMetadata` and `SearchMetadata` of storages and `GetOrder` and `SetOrder` of storages and folders are refused through MCP, as they read or write beyond their own member, see [Agents](../../administration/metadata.md#agents) and [Write Limits](ai.md#write-limits-implemented).
 
 ## Key Decisions
 
@@ -68,7 +68,7 @@ Agents read metadata with `browse`, `search` and `get_property`, find it with th
 - **One write path.** The browser and agents both write through `IMetadataStore`, so they get the same merge, validation and refusals, and the file and the values in memory agree.
 - **The whole file applied again.** After a load or a write the whole file is applied to its tree instead of updating single entries. This is simple, applies a hand edit and a write the same way, and costs little because metadata changes rarely.
 - **Nested storages keep their own metadata.** A storage stored inside another storage keeps all its metadata in its own root, so each file has one owner and a storage keeps its metadata wherever it is mounted.
-- **Metadata under the access policy.** `SetMetadata` changes only what the tools list and needs `write` on the metadata member of its target, and `SearchMetadata` and `search_markdown` return only metadata the policy allows to read. The [system rule](security.md#system-rules) that denies every action on agents therefore keeps agents and MCP clients from the metadata of agents, as from their settings and operations, without a rule of its own.
+- **Metadata under the access policy.** Agents and MCP clients change no metadata, and `search_markdown` returns only notes the policy allows to read. The [system rule](security.md#system-rules) that denies every action on agents therefore keeps agents and MCP clients from the metadata of agents, as from their settings and operations, without a rule of its own.
 - **Null attributes left out by MCP.** Because the registry cannot remove an attribute, removed metadata stays as a null value, and the MCP tools leave out read-only attributes without a value, so that it reads as no metadata.
 - **Notes under the rules of pages.** Notes are shown inside the page of the application, so they follow the [page write rules](ai.md#page-write-rules) and cannot run or load anything.
 - **Tags as plain strings.** A tag needs no definition before it is used. Tags are unique without regard to case, so `Floor-2` and `floor-2` are one tag.

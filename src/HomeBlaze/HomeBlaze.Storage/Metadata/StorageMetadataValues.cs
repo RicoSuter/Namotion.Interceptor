@@ -6,14 +6,13 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.Services.Metadata;
+namespace HomeBlaze.Storage.Metadata;
 
 /// <summary>
 /// Sets the metadata of a subject, in its dynamic property <see cref="KnownAttributes.Metadata"/>, and of a property,
-/// in its attribute of that name. Neither has a setter, so the values change only here. A metadata store sets the
-/// values it loads; a value set here is not persisted.
+/// in its attribute of that name. Neither has a setter, so the values change only here.
 /// </summary>
-public static class MetadataValues
+internal static class StorageMetadataValues
 {
     // The key in the data of a subject, by the name of the metadata property, of the value that this class added. On
     // the subject, as the registry builds new properties when a subject attaches again after a detach.
@@ -38,7 +37,7 @@ public static class MetadataValues
     /// </remarks>
     public static void Set(RegisteredSubject subject, string? propertyName, ImmutableDictionary<string, JsonElement>? values)
     {
-        var name = GetMemberName(propertyName);
+        var name = propertyName is null ? KnownAttributes.Metadata : $"{propertyName}@{KnownAttributes.Metadata}";
         lock (GetLock(subject.Subject))
         {
             // The registration of the caller is stale when the subject was detached and attached again since it was read,
@@ -65,28 +64,24 @@ public static class MetadataValues
         }
     }
 
-    /// <summary>
-    /// Gets whether the subject, or its property <paramref name="propertyName"/>, can have metadata, whether or not it has
-    /// any, without adding anything. False when <paramref name="propertyName"/> names no property of the subject other
-    /// than an attribute or the metadata of the subject, and when the registration is no longer the current one of the
-    /// subject.
-    /// </summary>
-    public static bool CanHaveMetadata(RegisteredSubject subject, string? propertyName)
-        => propertyName != KnownAttributes.Metadata &&
-            ReferenceEquals(subject.Subject.TryGetRegisteredSubject(), subject) &&
-            (propertyName is null || subject.TryGetProperty(propertyName) is { IsAttribute: false });
-
-    /// <summary>
-    /// Gets the name of the member that <see cref="Set"/> sets the metadata of a subject, or of its property
-    /// <paramref name="propertyName"/>, in: <see cref="KnownAttributes.Metadata"/>, or that attribute of the property,
-    /// <c>Property@HomeBlaze:Metadata</c>. Only the latter allocates.
-    /// </summary>
-    public static string GetMemberName(string? propertyName)
-        => propertyName is null ? KnownAttributes.Metadata : $"{propertyName}@{KnownAttributes.Metadata}";
-
     /// <summary>Gets the lock that <see cref="Set"/> holds for the subject, the same instance on each call.</summary>
     public static object GetLock(IInterceptorSubject subject)
         => Locks.GetValue(subject, static _ => new object());
+
+    /// <summary>
+    /// Sets the own metadata of a folder or of the root of a storage from its <c>.metadata.json</c>, or none without one,
+    /// and gets the order of its children from it; null when it equals <paramref name="childOrder"/>, the order it has.
+    /// </summary>
+    public static ImmutableArray<string>? SetOwnMetadata(IInterceptorSubject container, ImmutableArray<string> childOrder, StorageMetadataFile? file)
+    {
+        if (container.TryGetRegisteredSubject() is { } registered)
+        {
+            Set(registered, null, file?.Own);
+        }
+
+        var order = file?.Order ?? [];
+        return order.SequenceEqual(childOrder) ? null : order;
+    }
 
     // The same keys with values that are equal as JSON; a file that is read again gives new instances of the entries
     // that did not change.

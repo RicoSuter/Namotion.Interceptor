@@ -127,7 +127,7 @@ internal static partial class MarkdownWriteRules
             }
 
             EnsureLayoutBuilds(oldContent, newContent, newPage, layout, parameterName);
-            EnsureReferencesResolve(oldPage, oldContent.Layout!, newPage, newContent.Layout!, layout, parameterName);
+            EnsureNoNewReferences(oldPage, oldContent.Layout!, newPage, newContent.Layout!, parameterName);
             return;
         }
 
@@ -226,15 +226,13 @@ internal static partial class MarkdownWriteRules
     }
 
     /// <summary>
-    /// Ensures that the reference paths of each layout block of the new page that configures a subject, a widget block or
-    /// a slot block that is not open, and that the old page does not have with the same text lead to subjects, so that a
-    /// dangling reference the page already has does not block every layout edit. A reference that starts with a name a
-    /// layout block of the new page declares, such as a ValueMap added in the same edit, leads to the subject that block
-    /// creates once the page is written.
+    /// Ensures that each layout block of the new page that configures a subject, a widget block or a slot block that is not
+    /// open, and that the old page does not have with the same text, refers to no subject other than by a name that a layout
+    /// block of the new page declares, such as a ValueMap added in the same edit. A reference the page already has stays.
     /// </summary>
-    /// <exception cref="ArgumentException">A layout block or a subject in it refers to a path that leads to no subject.</exception>
-    private static void EnsureReferencesResolve(
-        MarkdownPage oldPage, LayoutAnalysis oldLayout, MarkdownPage newPage, LayoutAnalysis newLayout, PageLayoutRules layout, string parameterName)
+    /// <exception cref="ArgumentException">A new or changed layout block refers to a subject by a path.</exception>
+    private static void EnsureNoNewReferences(
+        MarkdownPage oldPage, LayoutAnalysis oldLayout, MarkdownPage newPage, LayoutAnalysis newLayout, string parameterName)
     {
         Dictionary<string, int>? oldBlockTexts = null;
         List<int>? newLineEnds = null;
@@ -259,10 +257,13 @@ internal static partial class MarkdownWriteRules
 
             foreach (var path in MarkdownPageLayout.GetReferencePaths(block, type))
             {
-                if (!layout.ResolvesToSubject(path) && !StartsWithDeclaredName(path, newLayout))
+                // Whether the caller may read the subject is not decided here, so no path is followed.
+                if (!StartsWithDeclaredName(path, newLayout))
                 {
                     throw new ArgumentException(
-                        $"The {block.Head!.Name} block at line {block.Line} refers to '{path}', which leads to no existing subject.",
+                        $"The {block.Head!.Name} block at line {block.Line} refers to '{path}'. A new or changed layout block " +
+                        "can refer to a subject only by a name that a layout block of the page declares, such as a ValueMap; add " +
+                        "other references in the page editor.",
                         parameterName);
                 }
             }
@@ -290,8 +291,8 @@ internal static partial class MarkdownWriteRules
     /// and gave <paramref name="newContent"/>. Each block that is no layout block (<see cref="MarkdownPageLayout"/>) and
     /// each old subject(name) code block must be exactly as in the view, in the same order, inside the same blocks and at
     /// the same position, and gets its text from the source back, so a hidden value is kept and a guessed one is not
-    /// accepted. Layout blocks may be added, changed, removed and moved, and each reference path of a layout block that
-    /// is new or changed must lead to a subject.
+    /// accepted. Layout blocks may be added, changed, removed and moved, and a layout block that is new or changed refers
+    /// to a subject only by a name that a layout block of the page declares.
     /// </summary>
     /// <exception cref="ArgumentException">The new content changes such a unit of the view, adds active content
     /// (<see cref="MarkdownFile.ActiveContent"/>) the page does not already contain, or would show a layout block as an
@@ -667,10 +668,8 @@ internal static partial class MarkdownWriteRules
 /// What the write rules need to let layout blocks change.
 /// </summary>
 /// <param name="FindType">Gets the type that a widget block names with its full name, or null when there is none.</param>
-/// <param name="ResolvesToSubject">Gets whether a reference path of a layout block leads to an existing subject.</param>
 /// <param name="FindLayoutError">Runs the checks of a parse that need no instance on the layout blocks of a page, see
 /// <see cref="MarkdownContentParser.FindLayoutError"/>.</param>
 internal sealed record PageLayoutRules(
     Func<string, Type?> FindType,
-    Func<string, bool> ResolvesToSubject,
     Func<MarkdownPage, IReadOnlyList<KeyedBlock>, IReadOnlySet<MarkdownBlock>, string?> FindLayoutError);

@@ -1033,8 +1033,6 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.TabLayout\n::: Tab Title=One\nFirst\n:::\n::: Tab Title=Two\nSecond\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.FlowLayout MinWidth=200\n::: Item\nCell\n:::\n::")]
     [InlineData("Some text.", ":: {.note}\nSome text.\n::")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=motor\n::")]
-    [InlineData("Card text.", "Card text.\n\n::: HomeBlaze.Components.Widget\n```json\n{ \"Path\": \"motor\" }\n```\n:::")]
     [InlineData("# Plant", "# Plant at {{ motor/CurrentSpeed | raw }}")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/CurrentSpeed Label=Speed\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Indicator Path=motor/IsAtTargetSpeed\n::")]
@@ -1043,11 +1041,9 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ExpansionPanels\n::: Panel Title=More\nDetails\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Alert\nCareful.\n::")]
     [InlineData("Title=Info", "Title=Info Href=\"https://example.com/plant\"")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout Rows=1 Columns=2\n::: Cell Row=0 Column=1\n:::: HomeBlaze.Components.Widget Path=motor\n::::\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.CanvasLayout MinHeight=300\n::: Node X=20 Y=20\n:::: HomeBlaze.Components.Card Title=Note\n::::\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Gauge Path=motor/CurrentSpeed Maximum=3000\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Responsive From=Md\nWide windows only.\n::")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart Range=6h\n::: Series Path=motor/CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::")]
@@ -1096,8 +1092,8 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=missing\n::", "leads to no existing subject")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/CurrentSpeed Map=missing\n::", "leads to no existing subject")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=missing\n::", "A new or changed layout block can refer to a subject only by a name")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/CurrentSpeed Map=missing\n::", "A new or changed layout block can refer to a subject only by a name")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Samples.Motor#other Name=Other\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Storage.FluentStorageContainer#store StorageType=inmemory\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Card\n```json\n{ \"Title\": { \"$type\": \"HomeBlaze.Samples.Motor\" } }\n```\n::", "Only layout blocks can be added")]
@@ -1111,12 +1107,16 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Title=Info", "Title=Info Href=\"javascript:alert(1)\"", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Samples.Motor#other Name=Other\n::::\n:::\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n```json\n{ \"Child\": { \"$type\": \"HomeBlaze.Components.Widget\", \"Path\": \"motor\" } }\n```\n:::\n::", "Only layout blocks can be added")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Components.Widget Path=missing\n::::\n:::\n::", "leads to no existing subject")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout\n::: Cell\n:::: HomeBlaze.Components.Widget Path=missing\n::::\n:::\n::", "A new or changed layout block can refer to a subject only by a name")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.CanvasLayout\n::: Node\n:::: HomeBlaze.Components.Card Title=Pixel Image=\"https://tracker.example.com/pixel.png\"\n::::\n:::\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Switch Path=motor/IsAtTargetSpeed\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Slider Path=motor/TargetSpeed\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.OperationButton Path=motor/EmergencyStop\n::", "Only layout blocks can be added")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Map=missing\n:::\n::", "leads to no existing subject")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Map=missing\n:::\n::", "A new or changed layout block can refer to a subject only by a name")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Widget Path=motor\n::", "A new or changed layout block can refer to a subject only by a name")]
+    [InlineData("Card text.", "Card text.\n\n::: HomeBlaze.Components.Widget\n```json\n{ \"Path\": \"motor\" }\n```\n:::", "A new or changed layout block can refer to a subject only by a name")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.GridLayout Rows=1 Columns=2\n::: Cell Row=0 Column=1\n:::: HomeBlaze.Components.Widget Path=motor\n::::\n:::\n::", "A new or changed layout block can refer to a subject only by a name")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Label=Speed\n:::\n::", "A new or changed layout block can refer to a subject only by a name")]
     public async Task WhenAPageEditChangesAnythingElse_ThenItIsRejected(string oldText, string newText, string expectedMessage)
     {
         // Arrange
@@ -1363,7 +1363,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("# Plant\n", "# Plant\n\n:: HomeBlaze.Components.Widget Path=gone\n::\n")]
     [InlineData("Map=lostmap\n", "Map=missing\n")]
     [InlineData("::: Value Label=Speed Map=lostmap\n:::\n", "::: Value Label=Speed Map=lostmap\n:::\n::: Value Label=New Map=missing\n:::\n")]
-    public async Task WhenALayoutEditAddsOrChangesADanglingReference_ThenItIsRejected(string oldText, string newText)
+    public async Task WhenALayoutEditAddsOrChangesAReference_ThenItIsRejected(string oldText, string newText)
     {
         // Arrange
         WriteFile("Plant.md", PageWithDanglingReferences);
@@ -1372,7 +1372,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceTextAsync(oldText, newText, CancellationToken.None));
-        Assert.Contains("leads to no existing subject", exception.Message);
+        Assert.Contains("A new or changed layout block can refer to a subject only by a name", exception.Message);
         Assert.Equal(PageWithDanglingReferences, ReadFile("Plant.md"));
     }
 

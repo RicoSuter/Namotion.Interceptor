@@ -22,7 +22,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 | Custom roles | The `Roles` dictionary of the single `Authorization` subject, a `[Configuration, InlinePaths]` dictionary of `Role` subjects with `Includes`, `Allow` and `Deny`, stored in a JSON file such as `Files/Authorization.json` |
 | System rules | `SystemRules`, compiled into every policy as the library's system deny rules |
 | Policies | `AuthorizationService.GetPolicy(roleNames)` |
-| Enforcement | `AuthorizationMcpAccessPolicy`, the `IMcpAccessPolicy` of the MCP tools, and `PropertyReadAccess` for page expressions |
+| Enforcement | `AuthorizationMcpAccessPolicy`, the `IMcpAccessPolicy` of the MCP tools, and the methods `McpMethodInvoker` refuses |
 
 ### System Rules
 
@@ -59,21 +59,14 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 | `browse`, `search`, `get_property`, `set_property` | The rules of `Namotion.Interceptor.Mcp`: hidden reads as missing, writable needs `write` |
 | `invoke_query`, `invoke_operation`, Markdown tools | `McpMethodInvoker` resolves the subject with `TryGetReadableSubject` and checks the method |
 | `get_property_history` | The path is resolved with `TryGetReadableProperty`, and the store is queried with the recorded path of the resolved property (`GetHistoryPath`), whichever spelling the client used |
-| `SetMetadata`, `SetOrder` | `IMcpMetadataAccessPolicy` decides about the metadata member of the target or, while there is none, about a description of the one the first write adds (`MetadataAuthorization`), so a refused call adds nothing. An access policy that does not implement it refuses every write of metadata |
-| `GetOrder`, `SetOrder`, `SearchMetadata` | A value transformation of the configuration (`IMcpValueTransformation`) reduces the `order` of a folder and its property `ChildOrder` where the built-in tools `get_property`, `browse`, `search` and `set_property` return or compare them, `McpMethodInvoker` hands the same transformations to page expressions of a query through `PropertyReadAccess`, and `SearchMetadata` compares the transformed metadata, so a hidden name cannot be confirmed by searching for it. Other results of `invoke_query`, such as the text of `ReadRawContent`, are method results and are not filtered |
+| `SetMetadata`, `SetOrder`, `SearchMetadata`, `GetOrder`, `ReadEvaluatedContent` | Refused by name in `McpMethodInvoker`, see [Refused Methods](../../administration/authorization.md#refused-methods) |
 
-**Page expressions.** `ReadEvaluatedContent` is a query of the shared page subject, called with the MCP arguments, so the caller cannot be passed in, and agents and people read the same page concurrently. `McpMethodInvoker`, which every method and Markdown tool calls through, therefore sets an ambient read check (`PropertyReadAccess`, an `AsyncLocal`) from the configuration's access policy for the duration of each query, and `MarkdownExpressionContext` resolves a property the check refuses as missing, which renders empty like a secret. Agents and `/mcp` clients get the same rule in one place, and a scope is entered for every method, without a check for an operation and without a policy, so a check of the calling flow never carries over.
-
-- **The check** (`McpPageReadAccess`) builds the property's path from the root and requires `TryGetReadableProperty` to resolve that path back to the same property, so a property below a hidden branch renders empty although the policy allows to read it. The path names every member, the tools' segments and otherwise the member's name, so an expression may read a member the tools do not list, such as a derived title. A property without a path fails closed. The answers are cached per property for one query.
-- **Values**: an expression shows the value of a readable property after the value transformations of the configuration (`PropertyReadAccess.GetValue`), as `get_property` returns it, so a folder's `order` and `ChildOrder` name only the children the tools list.
-- **Value maps**: the `map` pipe applies a map only when one of its members passes the check, so a map below a hidden branch, or one whose members the policy all hides, reads as a missing one.
-- **Queries only**: an operation changes state, and the change handlers, renders and background work it starts would otherwise inherit the caller's check.
-- Without a scope, as in the browser, nothing changes. The derived `Value` of a page expression is computed without the check, as it is shared by every caller.
+**Refused methods.** The policy decides about members, but these methods read or write beyond their own member: the metadata of other subjects, the names of children the policy may hide, and the values the expressions of a page read. A method cannot ask who calls it yet, and the shared page subject cannot receive the caller, so `McpMethodInvoker` refuses them to every client by name, whatever the policy allows, and the value transformation `OrderRemovingTransformation` removes the `order` from the metadata of a folder where the built-in tools return or compare it. For the same reason, the page write rules refuse a layout block that a page edit adds or changes and that refers to a subject other than by a name a layout block of the page declares, so a reference neither reaches nor confirms a subject the policy hides. They are opened up once the methods check the permissions of their caller themselves.
 
 **Known limits.**
 
 - A rule on a derived property applies to that property, even when it is computed from properties the policy does not allow to read.
-- The raw source of a page (`ReadRawContent`, and `ReadEvaluatedContent` outside its expressions) includes the non-secret configuration values of its blocks, whatever the roles allow on their subjects.
+- The raw source of a page (`ReadRawContent`) includes the non-secret configuration values of its blocks, whatever the roles allow on their subjects.
 - With a policy, the history of a path that does not resolve is not available.
 - A subject whose only members other than attributes are secrets is empty for every policy and hidden from every agent and `/mcp` client.
 - A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. Starting it is an `execute` of **Start**, which requires confirmation, so agents and `/mcp` clients cannot start it.
@@ -97,7 +90,7 @@ Planned. Today every `/mcp` client shares the `everything` policy. With a client
 | System rules | Fixed deny rules for every non-human client | Secrets, configuration, confirmation, agents and the roles themselves must never depend on a role being written correctly |
 | Two gates for agents | `AllowedTools` decides the tools, roles what they reach | Tools stay a coarse, visible switch; roles add the fine-grained scope |
 | Several `Authorization` subjects | None is used | Merging two role sets silently could grant more than either intends |
-| Page expressions | Ambient `AsyncLocal` read check | The shared page subject cannot receive the caller, and a per-caller service does not reach it |
+| Methods that read or write beyond their member | Refused to agents and `/mcp` clients | A method cannot ask who calls it yet, so refusing fails closed until it can |
 | Inter-node auth | Deferred | Focus on graph authorization first |
 
 ## Open Questions
