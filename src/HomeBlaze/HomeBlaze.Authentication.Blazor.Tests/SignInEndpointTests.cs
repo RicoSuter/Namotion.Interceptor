@@ -353,7 +353,7 @@ public class SignInEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        for (var attempt = 0; attempt < 10; attempt++)
+        for (var attempt = 0; attempt < LoginRateLimit.PermitLimit; attempt++)
         {
             Assert.NotEqual(StatusCodes.Status429TooManyRequests, (await PostSignInFromAsync(host, IPAddress.Parse($"2001:db8::{attempt + 1}"))).Response.StatusCode);
         }
@@ -374,7 +374,7 @@ public class SignInEndpointTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        for (var attempt = 0; attempt < 10; attempt++)
+        for (var attempt = 0; attempt < LoginRateLimit.PermitLimit; attempt++)
         {
             Assert.NotEqual(StatusCodes.Status429TooManyRequests, (await PostSignInFromAsync(host, IPAddress.Parse("::ffff:192.0.2.1"))).Response.StatusCode);
         }
@@ -389,12 +389,11 @@ public class SignInEndpointTests
     }
 
     [Fact]
-    public async Task WhenAttemptsHaveNoClientAddress_ThenAStricterSharedLimitAppliesWithOneWarning()
+    public async Task WhenAttemptsHaveNoClientAddress_ThenTheyShareOneLimit()
     {
         // Arrange
-        var logger = new RecordingLogger();
-        await using var host = await AuthenticationTestHost.StartAsync(logger: logger);
-        for (var attempt = 0; attempt < 3; attempt++)
+        await using var host = await AuthenticationTestHost.StartAsync();
+        for (var attempt = 0; attempt < LoginRateLimit.PermitLimit; attempt++)
         {
             Assert.NotEqual(StatusCodes.Status429TooManyRequests, (await PostSignInFromAsync(host, null)).Response.StatusCode);
         }
@@ -404,7 +403,6 @@ public class SignInEndpointTests
 
         // Assert
         Assert.Equal(StatusCodes.Status429TooManyRequests, limited.Response.StatusCode);
-        Assert.Single(logger.Warnings, message => message.Contains("without a client address", StringComparison.Ordinal));
     }
 
     private static Task<HttpContext> PostSignInFromAsync(AuthenticationTestHost host, IPAddress? address) =>

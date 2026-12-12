@@ -15,8 +15,6 @@ internal static class UiStartRateLimit
     /// <summary>The requests that are not signed in that one address may send per minute.</summary>
     public const int PermitLimit = 60;
 
-    private const string NoAddressKey = "no address";
-
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static RateLimitPartition<string> GetPartition(HttpContext context)
@@ -26,7 +24,6 @@ internal static class UiStartRateLimit
             return RateLimitPartition.GetNoLimiter(string.Empty);
         }
 
-        var key = context.Connection.RemoteIpAddress is { } address ? LoginRateLimit.GetKey(address) : NoAddressKey;
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = PermitLimit, Window = Window });
+        return RateLimitPartition.GetFixedWindowLimiter(LoginRateLimit.GetKey(context.Connection.RemoteIpAddress), _ => new FixedWindowRateLimiterOptions { PermitLimit = PermitLimit, Window = Window });
     }
 }
