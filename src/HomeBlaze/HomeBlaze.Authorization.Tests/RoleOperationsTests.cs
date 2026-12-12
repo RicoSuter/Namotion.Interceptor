@@ -367,6 +367,23 @@ public sealed class RoleOperationsTests : IDisposable
     }
 
     [Fact]
+    public void WhenAnotherAuthorizationHoldsTheRole_ThenEditingItThroughThisOneIsRefusedAndChangesNothing()
+    {
+        // Arrange
+        var kitchen = _authorization.Roles["kitchen"];
+        var otherRoles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["kitchen"] = kitchen };
+        var other = new Authorization { Roles = otherRoles };
+        _writer.Children = new Dictionary<string, IInterceptorSubject>(_writer.Children) { ["Authorization"] = other };
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => _authorization.EditRole(kitchen, [BuiltInRoles.ReaderName], [], [], _service));
+        Assert.Equal(ChangedMessage, exception.Message);
+        Assert.Same(otherRoles, other.Roles);
+        Assert.Empty(kitchen.Includes);
+    }
+
+    [Fact]
     public async Task WhenTheSameRoleIsEditedConcurrently_ThenExactlyOneEditIsKeptAndTheOthersAreRefused()
     {
         // Arrange
