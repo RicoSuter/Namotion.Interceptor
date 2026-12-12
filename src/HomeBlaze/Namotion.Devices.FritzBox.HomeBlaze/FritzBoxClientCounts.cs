@@ -8,18 +8,27 @@ namespace Namotion.Devices.FritzBox.HomeBlaze;
 /// </summary>
 internal static class FritzBoxClientCounts
 {
-    /// <summary>Counts the clients whose presence the user may read and that are present.</summary>
-    public static int CountPresent(IUserPermissions permissions, IEnumerable<FritzBoxClient> clients)
+    /// <summary>
+    /// Counts the clients the user is shown, and of them the ones whose presence the user may read and that are present.
+    /// </summary>
+    public static (int Shown, int Present) Count(IUserPermissions permissions, IEnumerable<FritzBoxClient> clients)
     {
-        var count = 0;
+        var shown = 0;
+        var present = 0;
         foreach (var client in clients)
         {
+            if (!permissions.IsVisible(client))
+            {
+                continue;
+            }
+
+            shown++;
             if (permissions.TryRead(client, static client => client.IsPresent, out var isPresent) && isPresent == true)
             {
-                count++;
+                present++;
             }
         }
 
-        return count;
+        return (shown, present);
     }
 }
