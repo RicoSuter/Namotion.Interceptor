@@ -276,9 +276,11 @@ public sealed class AuthorizationServiceTests : IDisposable
         var custom = _service.GetPolicy(["Custom"]);
         var including = _service.GetPolicy(["including"]);
         var builtIn = _service.GetPolicy(["Reader"]);
+        var both = _service.GetPolicy(["custom", "Custom"]);
 
         // Assert
         Assert.Equal("Role 'Custom' is not defined.", custom.Error);
+        Assert.Equal("Role 'Custom' is not defined.", both.Error);
         Assert.Equal("Role 'including' includes 'Custom', which is not defined.", including.Error);
         Assert.Equal("Role 'Reader' is not defined.", builtIn.Error);
     }
@@ -656,7 +658,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var context = TestContext.Create();
-        var custom = new Role { Allow = [ReadPlain()] };
+        var custom = WithUnsetStatuses(new Role { Allow = [ReadPlain()] });
         var reserved = new Role();
         var holder = new TestRoot(context)
         {
@@ -680,7 +682,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Same(AuthorizationPolicy.DenyAll, customResult.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, customResult.Error);
         await StatusAssert.EqualAsync($"The name '{BuiltInRoles.ReaderName}' is reserved for a built-in role.", () => reserved.Status);
-        Assert.Null(custom.Status);
+        await StatusAssert.EqualAsync(null, () => custom.Status);
         Assert.Empty(service.GetUnavailableRoles());
         GC.KeepAlive(holder);
     }

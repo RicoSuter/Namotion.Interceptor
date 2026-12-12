@@ -7,11 +7,8 @@ namespace Namotion.Interceptor.Authorization;
 /// visible, and otherwise why.
 /// </summary>
 /// <remarks>
-/// The answer holds for one instant of the graph. When the registry changed during every attempt, also in a part of
-/// the graph the evaluation did not read, the answer fails closed:
-/// <see cref="IsVisible"/> and <see cref="HasReadableMember"/> are false and <see cref="DeniedProperty"/> is null,
-/// whatever the rules say. An instance that the registry of its context does not hold, such as a detached one, answers
-/// the same way.
+/// The answer holds for one instant of the graph. While the registry keeps changing, and for an instance that the
+/// registry of its context does not hold, it fails closed: hidden, with no readable member and no denied property.
 /// </remarks>
 public readonly record struct VisibilityDecision
 {

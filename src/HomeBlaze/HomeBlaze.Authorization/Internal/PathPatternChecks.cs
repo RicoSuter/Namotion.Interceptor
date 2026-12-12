@@ -12,8 +12,8 @@ internal static class PathPatternChecks
 {
     // A pattern without a wildcard that resolves to an entry of a dictionary or collection, such as a device in a folder,
     // names a subject that has no member of its own and matches nothing, which the policy cannot tell without the graph.
-    // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
-    // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
+    // The graph can change while it is read, and resolving a pattern calls the getters on its path, which can throw. The
+    // warning is advisory, so it is then left out rather than failing the policy.
     public static string? GetWarning(AuthorizationRole role, RegisteredSubject root, PathProviderBase pathProvider)
     {
         // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create.
