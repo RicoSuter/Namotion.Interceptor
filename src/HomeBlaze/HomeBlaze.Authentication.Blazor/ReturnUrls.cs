@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace HomeBlaze.Authentication.Blazor;
 
 /// <summary>Checks the page a person returns to after signing in, so that a link cannot send them to another site.</summary>
-public static class ReturnUrls
+internal static class ReturnUrls
 {
     /// <summary>Gets <paramref name="returnUrl"/> when it is a local path; otherwise the root of the application.</summary>
     public static string GetSafe(string? returnUrl) => IsLocal(returnUrl) ? returnUrl : "/";

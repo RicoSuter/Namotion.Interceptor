@@ -9,7 +9,7 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <see cref="NameRules.AnonymousUserName"/> holds roles that compile into a policy. The fallback policy of every
 /// endpoint that allows no anonymous access.
 /// </summary>
-public sealed class HomeBlazeAccessRequirement : IAuthorizationRequirement
+internal sealed class HomeBlazeAccessRequirement : IAuthorizationRequirement
 {
     /// <summary>The name of the policy made of this requirement.</summary>
     public const string PolicyName = "HomeBlazeAccess";

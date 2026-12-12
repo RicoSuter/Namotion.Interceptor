@@ -18,13 +18,13 @@ namespace HomeBlaze.Authentication.Blazor;
 public static class AuthenticationWebExtensions
 {
     /// <summary>The rate limiter policy of the sign-in, password and display name endpoints; <see cref="LoginRateLimit"/> describes its limits.</summary>
-    public const string LoginRateLimitPolicy = "homeblaze-login";
+    internal const string LoginRateLimitPolicy = "homeblaze-login";
 
     /// <summary>
     /// The rate limiter policy of the pages of the app and its live connection for requests that are not signed in;
     /// <see cref="UiStartRateLimit"/> describes its limits.
     /// </summary>
-    public const string UiStartRateLimitPolicy = "homeblaze-ui-start";
+    internal const string UiStartRateLimitPolicy = "homeblaze-ui-start";
 
     // Where a challenge or a refusal leads: the app, whose gate shows the dialog that signs in.
     private const string AppRootPath = "/";
