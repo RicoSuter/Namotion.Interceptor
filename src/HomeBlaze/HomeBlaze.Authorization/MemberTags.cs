@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace HomeBlaze.Authorization;
 
 /// <summary>
@@ -34,4 +36,8 @@ public static class MemberTags
 
     /// <summary>An operation that only a person at a user interface can complete.</summary>
     public const string RequiresUserInterface = "requires-user-interface";
+
+    /// <summary>Every tag, in the order above.</summary>
+    public static readonly ImmutableArray<string> All =
+        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface];
 }

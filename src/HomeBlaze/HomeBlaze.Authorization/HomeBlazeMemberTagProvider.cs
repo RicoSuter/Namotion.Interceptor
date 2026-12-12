@@ -22,24 +22,9 @@ namespace HomeBlaze.Authorization;
 /// </remarks>
 public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 {
-    /// <summary>Gets the tags members can carry, in the order of their bits.</summary>
-    // In the order of the bits of Markers; declared before TagsByMarkers, which is sized from it.
-    internal static ImmutableArray<string> KnownTags { get; } =
-    [
-        MemberTags.State,
-        MemberTags.Configuration,
-        MemberTags.Secret,
-        MemberTags.Query,
-        MemberTags.Operation,
-        MemberTags.RequiresConfirmation,
-        MemberTags.Subjects,
-        MemberTags.Attribute,
-        MemberTags.Metadata,
-        MemberTags.RequiresUserInterface
-    ];
+    private static readonly string[]?[] TagsByMarkers = new string[]?[1 << MemberTags.All.Length];
 
-    private static readonly string[]?[] TagsByMarkers = new string[]?[1 << KnownTags.Length];
-
+    // In the order of MemberTags.All, whose tag of each bit is given.
     [Flags]
     private enum Markers
     {
@@ -140,12 +125,12 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
 
     private static string[] CreateTags(int index)
     {
-        var tags = new List<string>(KnownTags.Length);
-        for (var bit = 0; bit < KnownTags.Length; bit++)
+        var tags = new List<string>(MemberTags.All.Length);
+        for (var bit = 0; bit < MemberTags.All.Length; bit++)
         {
             if ((index & (1 << bit)) != 0)
             {
-                tags.Add(KnownTags[bit]);
+                tags.Add(MemberTags.All[bit]);
             }
         }
 
