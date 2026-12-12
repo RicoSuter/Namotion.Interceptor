@@ -656,7 +656,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     {
         // Arrange
         var context = TestContext.Create();
-        var custom = new Role { Allow = [ReadPlain()] };
+        var custom = WithUnsetStatuses(new Role { Allow = [ReadPlain()] });
         var reserved = new Role();
         var holder = new TestRoot(context)
         {
@@ -680,7 +680,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Same(AuthorizationPolicy.DenyAll, customResult.Policy);
         Assert.Equal(AuthorizationService.GraphNotLoadedError, customResult.Error);
         await StatusAssert.EqualAsync($"The name '{BuiltInRoles.ReaderName}' is reserved for a built-in role.", () => reserved.Status);
-        Assert.Null(custom.Status);
+        await StatusAssert.EqualAsync(null, () => custom.Status);
         Assert.Empty(service.GetUnavailableRoles());
         GC.KeepAlive(holder);
     }
