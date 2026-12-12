@@ -217,10 +217,16 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(roleName);
 
-        return _registry.KnownSubjects.Keys
-            .OfType<IPrincipal>()
-            .Where(principal => principal.Roles.Contains(roleName, StringComparer.Ordinal))
-            .ToArray();
+        List<IPrincipal>? principals = null;
+        foreach (var subject in _registry.KnownSubjects.Keys)
+        {
+            if (subject is IPrincipal principal && principal.Roles.Contains(roleName, StringComparer.Ordinal))
+            {
+                (principals ??= []).Add(principal);
+            }
+        }
+
+        return principals ?? [];
     }
 
     /// <summary>
