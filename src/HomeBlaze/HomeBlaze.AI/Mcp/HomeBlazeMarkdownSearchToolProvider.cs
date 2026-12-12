@@ -42,7 +42,7 @@ public class HomeBlazeMarkdownSearchToolProvider : IMcpToolProvider
         "the path that get_property reads them with. " +
         $"truncated is true when more match than max_pages or the search stopped at its limit of {MaxSearchedPages} " +
         $"pages and notes or {SearchTimeout.TotalSeconds:0} seconds; narrow it with path. Read a found page with " +
-        $"{HomeBlazeMcpToolProvider.InvokeQueryToolName} method ReadEvaluatedContent or ReadRawContent.";
+        $"{HomeBlazeMcpToolProvider.InvokeQueryToolName} method ReadRawContent.";
 
     private static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new
     {

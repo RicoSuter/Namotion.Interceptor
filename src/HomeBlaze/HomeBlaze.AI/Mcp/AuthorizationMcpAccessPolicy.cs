@@ -10,7 +10,7 @@ namespace HomeBlaze.AI.Mcp;
 /// An <see cref="AuthorizationPolicy"/> as the access policy of the MCP tools. The actions of
 /// <see cref="AuthorizationActions.All"/> are matched ignoring case; any other action is denied.
 /// </summary>
-public sealed class AuthorizationMcpAccessPolicy : IMcpMetadataAccessPolicy
+public sealed class AuthorizationMcpAccessPolicy : IMcpAccessPolicy
 {
     private static readonly FrozenDictionary<string, PermissionAction> Actions =
         AuthorizationActions.All.ToFrozenDictionary(action => action.Name, StringComparer.OrdinalIgnoreCase);
@@ -49,9 +49,6 @@ public sealed class AuthorizationMcpAccessPolicy : IMcpMetadataAccessPolicy
     /// <inheritdoc />
     public bool IsAllowed(RegisteredSubjectProperty member, string action) =>
         Actions.TryGetValue(action, out var permissionAction) && Policy.IsAllowed(member, permissionAction);
-
-    /// <inheritdoc />
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => Policy.CanWriteMetadata(subject, propertyName);
 
     private sealed class CallScope(AsyncLocal<AuthorizationPolicy?> callPolicy, AuthorizationPolicy? previous) : IDisposable
     {

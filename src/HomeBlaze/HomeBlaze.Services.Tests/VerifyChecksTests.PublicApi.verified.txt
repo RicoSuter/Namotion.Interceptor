@@ -111,13 +111,6 @@ namespace HomeBlaze.Services
         public static bool TryCreateObject(System.Type type, System.Collections.Generic.IReadOnlyDictionary<string, string?> inputs, out object? value, out string? error) { }
         public static bool TryParseJson(string? input, System.Type type, bool isNullable, out object? value, out string? error) { }
     }
-    public static class PropertyReadAccess
-    {
-        public static bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool CanReadSubject(string? path, Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static System.IDisposable Enter(System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool>? canRead, System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, object?, object?>? transformValue = null, System.Func<string, Namotion.Interceptor.IInterceptorSubject, bool>? canReadSubject = null) { }
-        public static object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-    }
     public static class RegisteredSubjectMethodExtensions
     {
         public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Abstractions.Metadata.MethodMetadata> GetAllMethods(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, bool browsableOnly, bool excludeMethodsWithPurpose = false) { }
@@ -199,7 +192,6 @@ namespace HomeBlaze.Services
     }
     public static class SubjectPathResolverScopeExtensions
     {
-        public static string? GetScopedAbsolutePath(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedDisplayableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
         public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
@@ -732,7 +724,6 @@ namespace HomeBlaze.Services.Metadata
                 "Metadata"})]
         public static System.Collections.Generic.IEnumerable<System.ValueTuple<string?, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>>> GetEntries(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public static System.Collections.Generic.IReadOnlyList<string> GetTags(Namotion.Interceptor.IInterceptorSubject root, System.Func<Namotion.Interceptor.IInterceptorSubject, bool>? isExcluded = null, System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool>? isPropertyIncluded = null) { }
-        public static bool IsMatch(System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement> metadata, string? tag, string? key, string? value) { }
         public static Namotion.Interceptor.IInterceptorSubject? ResolvePath(Namotion.Interceptor.IInterceptorSubject root, string path) { }
         public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Services.Metadata.MetadataSearchMatch> Search(Namotion.Interceptor.IInterceptorSubject root, string? tag = null, string? key = null, string? value = null, Namotion.Interceptor.IInterceptorSubject? start = null, System.Func<Namotion.Interceptor.IInterceptorSubject, bool>? isExcluded = null) { }
     }
@@ -750,13 +741,6 @@ namespace HomeBlaze.Services.Metadata
         public const int MaxItemCount = 20;
         public const int MaxTagLength = 64;
         public static bool HasControlOrFormatCharacter(string text) { }
-    }
-    public static class MetadataValues
-    {
-        public static bool CanHaveMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public static object GetLock(Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static string GetMemberName(string? propertyName) { }
-        public static void Set(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName, System.Collections.Immutable.ImmutableDictionary<string, System.Text.Json.JsonElement>? values) { }
     }
     public sealed class ResolvedMetadataLink : System.IEquatable<HomeBlaze.Services.Metadata.ResolvedMetadataLink>
     {

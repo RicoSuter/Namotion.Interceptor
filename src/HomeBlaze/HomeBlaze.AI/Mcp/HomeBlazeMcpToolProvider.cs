@@ -38,8 +38,8 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
         "but cannot be called on this server.";
 
     private const string InvokeQueryDescription =
-        "Call a query method of a subject: it reads and has no side effects, for example ReadEvaluatedContent on a " +
-        "Markdown page or document (*.md) to read it, with includeSourcePaths=true to see where each value comes from. " +
+        "Call a query method of a subject: it reads and has no side effects, for example ReadRawContent on a " +
+        "Markdown page or document (*.md) to read its source, with {{ path }} expressions unevaluated. " +
         $"Find methods and their kind with {ListMethodsToolName}.";
 
     private const string InvokeOperationDescription =

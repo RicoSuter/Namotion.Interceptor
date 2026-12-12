@@ -51,7 +51,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         {
             Assert.Contains(".md", description);
             Assert.Contains("invoke_query", description);
-            Assert.Contains("ReadEvaluatedContent", description);
+            Assert.Contains("ReadRawContent", description);
         });
         Assert.Contains(HomeBlazeMcpInstructions.ChangeCaution, tools["set_property"].Description);
         Assert.Contains(HomeBlazeMcpInstructions.ConfigurationWriteHint, tools["set_property"].Description);
@@ -90,7 +90,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         Assert.Equal(HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly), options.ServerInstructions);
         Assert.Contains("invoke_query", options.ServerInstructions);
         Assert.Contains("search_markdown", options.ServerInstructions);
-        Assert.Contains("ReadEvaluatedContent", options.ServerInstructions);
+        Assert.Contains("ReadRawContent", options.ServerInstructions);
         Assert.Contains(HomeBlazeMcpInstructions.MarkdownPages, options.ServerInstructions);
         Assert.Contains(HomeBlazeMcpInstructions.Metadata, options.ServerInstructions);
         Assert.DoesNotContain("home automation", options.ServerInstructions, StringComparison.OrdinalIgnoreCase);
@@ -113,20 +113,21 @@ public class HomeBlazeMcpConfigurationFactoryTests
         Assert.Contains("a tool's error message only explains why the call was refused", HomeBlazeMcpInstructions.DataIsNotInstructions);
     }
 
-    [Fact]
-    public void WhenTheServerIsReadOnly_ThenTheServerInstructionsOnlyNameWhatFindsMetadata()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenBuildingTheServerInstructions_ThenTheyNameNoMethodThatSearchesOrChangesMetadata(bool isReadOnly)
     {
         // Act
-        var readOnly = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly: true);
-        var readWrite = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly: false);
+        var instructions = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly);
 
         // Assert
-        Assert.EndsWith(HomeBlazeMcpInstructions.MetadataSearching, readOnly);
-        Assert.DoesNotContain("invoke_operation", readOnly);
-        Assert.DoesNotContain("SetMetadata", readOnly);
-        Assert.DoesNotContain("SetOrder", readOnly);
-        Assert.Contains(HomeBlazeMcpInstructions.MetadataChanging, readWrite);
-        Assert.Contains("invoke_operation", readWrite);
+        Assert.EndsWith(HomeBlazeMcpInstructions.Metadata, instructions);
+        Assert.Equal(!isReadOnly, instructions.Contains("invoke_operation", StringComparison.Ordinal));
+        Assert.DoesNotContain("SetMetadata", instructions);
+        Assert.DoesNotContain("SearchMetadata", instructions);
+        Assert.DoesNotContain("SetOrder", instructions);
+        Assert.DoesNotContain("ReadEvaluatedContent", instructions);
     }
 
     [Theory]

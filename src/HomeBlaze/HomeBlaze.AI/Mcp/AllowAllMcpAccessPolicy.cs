@@ -1,3 +1,4 @@
+using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.AI.Mcp;
@@ -6,7 +7,7 @@ namespace HomeBlaze.AI.Mcp;
 /// An access policy that allows every action on every member, also those the system rules deny, for tools whose
 /// results no client sees, such as the listing of tool names.
 /// </summary>
-public sealed class AllowAllMcpAccessPolicy : IMcpMetadataAccessPolicy
+public sealed class AllowAllMcpAccessPolicy : IMcpAccessPolicy
 {
     private AllowAllMcpAccessPolicy()
     {
@@ -17,7 +18,4 @@ public sealed class AllowAllMcpAccessPolicy : IMcpMetadataAccessPolicy
 
     /// <inheritdoc />
     public bool IsAllowed(RegisteredSubjectProperty member, string action) => true;
-
-    /// <inheritdoc />
-    public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) => true;
 }

@@ -289,30 +289,6 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenAnOperationFilterRefusesTheOperation_ThenTheToolsRefuseItToo()
-    {
-        // Arrange
-        var (root, _, services) = await CreateGraphAsync();
-        var invoker = new McpMethodInvoker(
-            () => root, new McpServerConfiguration { PathProvider = new StateAttributePathProvider() }, services, NullLogger.Instance,
-            isReadOnly: false, operationFilter: (_, method, _) => $"{method.PropertyName} is refused.");
-        var provider = new HomeBlazeMarkdownToolProvider(invoker, isReadOnly: false);
-        var tools = provider.GetTools().ToDictionary(tool => tool.Name);
-
-        // Act
-        var edit = await CallAsync(tools["edit_markdown"], new { path = NotesPath, old_text = "cold", new_text = "warm" });
-        var write = await CallAsync(tools["write_markdown"], new { path = NotesPath, content = "# Rewritten" });
-        var create = await CallAsync(tools["create_markdown"], new { folder_path = DocsPath, name = "New.md", content = "# New" });
-
-        // Assert
-        Assert.Equal("ReplaceText is refused.", edit.GetProperty("error").GetString());
-        Assert.Equal("ReplaceContent is refused.", write.GetProperty("error").GetString());
-        Assert.Equal("CreateMarkdownFile is refused.", create.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", ReadFile("Notes.md"));
-        Assert.False(File.Exists(Path.Combine(_directory.FullName, "Docs", "New.md")));
-    }
-
-    [Fact]
     public async Task WhenTheConfigurationIsReadOnly_ThenTheMarkdownToolsAreNotOffered()
     {
         // Arrange

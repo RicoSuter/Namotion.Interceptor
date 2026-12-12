@@ -285,8 +285,7 @@ public sealed partial class MarkdownContentParser
     /// <see cref="MarkdownSegmentBuilder.FindExpressions"/> finds with its resolved value as the page shows it: also
     /// one in the front matter or in an invalid block, which the page itself does not evaluate; an expression in the
     /// arguments of a block is left as written, because the widget evaluates it. An expression with an error, and one inside markdown code, is kept as written, and everything
-    /// else stays as written. Only a displayable property is shown (<see cref="SubjectRegistryExtensions.IsDisplayable"/>),
-    /// and only one that <see cref="PropertyReadAccess"/> allows on the current flow, with its source path.
+    /// else stays as written. Only a displayable property is shown (<see cref="SubjectRegistryExtensions.IsDisplayable"/>).
     /// Uses the same resolution semantics as <see cref="RenderExpression"/> (in the scope of the markdown file).
     /// </summary>
     /// <param name="content">The markdown content.</param>
@@ -337,7 +336,6 @@ public sealed partial class MarkdownContentParser
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
             _pathResolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, parent) is not { } property ||
-            !PropertyReadAccess.CanRead(property) ||
             GetAbsolutePath(property) is not { } sourcePath)
         {
             return valueText;
@@ -627,24 +625,6 @@ public sealed partial class MarkdownContentParser
 
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
     internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
-
-    /// <summary>
-    /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it, and to one
-    /// that <see cref="PropertyReadAccess.CanReadSubject"/> allows on the current flow at the absolute path the path
-    /// spells, see <see cref="SubjectPathResolverScopeExtensions.GetScopedAbsolutePath"/>.
-    /// </summary>
-    internal bool ResolvesToSubject(string path, IInterceptorSubject from)
-    {
-        try
-        {
-            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is { } subject &&
-                PropertyReadAccess.CanReadSubject(_pathResolver.GetScopedAbsolutePath(path, PathStyle.Canonical, from), subject);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return false;
-        }
-    }
 
     private static string FormatUsedTwice(string name) => $"The name '{name}' is used twice on this page.";
 

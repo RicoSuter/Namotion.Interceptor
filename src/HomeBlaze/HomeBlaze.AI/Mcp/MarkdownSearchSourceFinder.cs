@@ -81,11 +81,42 @@ internal sealed class MarkdownSearchSourceFinder
 
         foreach (var (propertyName, title, text) in notes)
         {
-            if (AgentMetadataAccess.IsMetadataReadable(_configuration, root, subject, path, propertyName))
+            if (IsMetadataReadable(root, subject, path, propertyName))
             {
                 sources.Add(new MarkdownSearchSource(path, propertyName, title, null, text));
             }
         }
+    }
+
+    // The metadata path resolves from the root, as get_property does, to a readable member of the subject itself, and not
+    // to a member of another subject or a dictionary entry, as it can when the policy hides the member.
+    private bool IsMetadataReadable(RegisteredSubject root, RegisteredSubject subject, string path, string? propertyName)
+        => _configuration.TryGetReadableProperty(root, HomeBlazeMarkdownSearchToolProvider.GetMetadataPath(path, propertyName)) is
+            { Index: null } resolved &&
+            ReferenceEquals(resolved.Property.Parent.Subject, subject.Subject);
+
+    // Whether the subject or one of the subjects that hold it below the top, through the first parent of each, is of one
+    // of the excluded types, which browse and search do not list.
+    private static bool IsOfExcludedType(RegisteredSubject subject, IInterceptorSubject top, Type[] excludeTypes)
+    {
+        foreach (var current in new FirstParentChain(subject))
+        {
+            if (ReferenceEquals(current.Subject, top))
+            {
+                return false;
+            }
+
+            var type = current.Subject.GetType();
+            foreach (var excludedType in excludeTypes)
+            {
+                if (excludedType.IsAssignableFrom(type))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // As invoke_query would call ReadRawContent: the page is readable at its path, and its method readable and executable.
@@ -146,7 +177,7 @@ internal sealed class MarkdownSearchSourceFinder
             return _configuration.PathPrefix;
         }
 
-        return subject.Parents.Length == 0 || AgentMetadataAccess.IsOfExcludedType(subject, root.Subject, _configuration.ExcludeTypes)
+        return subject.Parents.Length == 0 || IsOfExcludedType(subject, root.Subject, _configuration.ExcludeTypes)
             ? null
             : _configuration.TryGetSubjectPath(root, subject);
     }

@@ -16,9 +16,9 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Resolves the subject of an MCP tool and calls a query or operation method of it: checks the method kind, the
-/// confirmation or user interface it requires, the access policy and the operation filter, converts the arguments, invokes the
-/// method and turns the outcome into the tool result. invoke_query, invoke_operation and the Markdown tools share it, so it
-/// is where the read check of page expressions is set for the queries of every client, agents and external clients alike.
+/// confirmation or user interface it requires, the access policy and the methods that no client may call, converts the
+/// arguments, invokes the method and turns the outcome into the tool result. invoke_query, invoke_operation and the
+/// Markdown tools share it, so its refusals apply to every client, agents and external clients alike.
 /// </summary>
 internal sealed class McpMethodInvoker
 {
@@ -27,9 +27,6 @@ internal sealed class McpMethodInvoker
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger _logger;
     private readonly bool _isReadOnly;
-    private readonly Func<RegisteredSubject, MethodMetadata, object?[], string?>? _operationFilter;
-    private readonly Func<RegisteredSubject, MethodMetadata, object?[], object?, object?>? _resultFilter;
-    private readonly McpPageReadAccess _pageReadAccess;
 
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
     /// <param name="configuration">
@@ -39,26 +36,18 @@ internal sealed class McpMethodInvoker
     /// <param name="serviceProvider">Resolves the services that the methods take.</param>
     /// <param name="logger">Logs failed calls.</param>
     /// <param name="isReadOnly">Whether operations are blocked.</param>
-    /// <param name="operationFilter">Gets why a call of an operation with the given arguments is refused, or null when it is not.</param>
-    /// <param name="resultFilter">Gets the result that the caller is given in place of the result of a method called with
-    /// the given input arguments; null passes every result on.</param>
     public McpMethodInvoker(
         Func<IInterceptorSubject> rootSubjectProvider,
         McpServerConfiguration configuration,
         IServiceProvider serviceProvider,
         ILogger logger,
-        bool isReadOnly,
-        Func<RegisteredSubject, MethodMetadata, object?[], string?>? operationFilter,
-        Func<RegisteredSubject, MethodMetadata, object?[], object?, object?>? resultFilter = null)
+        bool isReadOnly)
     {
         _rootSubjectProvider = rootSubjectProvider;
         _configuration = configuration;
         _serviceProvider = serviceProvider;
         _logger = logger;
         _isReadOnly = isReadOnly;
-        _operationFilter = operationFilter;
-        _resultFilter = resultFilter;
-        _pageReadAccess = McpPageReadAccess.Create(configuration);
     }
 
     /// <summary>
@@ -96,41 +85,11 @@ internal sealed class McpMethodInvoker
         return subject;
     }
 
-    // Only a query evaluates pages for the caller. An operation changes state, and the change handlers, renders and
-    // background work it starts must not inherit the caller's check. Entered without one as well, so that a check of the
-    // flow the tool is called on never carries over. A page rewrite gets only the subject check, for the references of
-    // its layout blocks, and clears it before its write.
-    private async Task<object?> InvokeWithReadAccessAsync(
-        RegisteredSubject subject, RegisteredSubjectProperty methodProperty, MethodMetadata method, object?[]? arguments, CancellationToken cancellationToken)
-    {
-        var isQuery = method.Kind == MethodKind.Query;
-        var readCheck = isQuery ? _pageReadAccess.CreateCheck(_rootSubjectProvider()) : null;
-        var subjectCheck = IsPageRewrite(subject, methodProperty) ? CreateSubjectCheck() : null;
-        using (PropertyReadAccess.Enter(
-            readCheck, isQuery && _configuration.ValueTransformations.Count > 0 ? _configuration.ApplyValueTransformations : null, subjectCheck))
-        {
-            return await method.InvokeAsync(arguments, _serviceProvider, cancellationToken);
-        }
-    }
-
-    // The check answers as the tools resolve a path, so that a layout reference cannot tell whether a hidden subject
-    // exists.
-    private Func<string, IInterceptorSubject, bool> CreateSubjectCheck()
-    {
-        var root = _rootSubjectProvider();
-        return (path, subject) => HomeBlazeMcpSubjectEnricher.IsReadableAtPath(_configuration, root, path, subject);
-    }
-
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused. A query runs with the policy's read check and the value transformations of the
-    /// configuration as <see cref="PropertyReadAccess"/>, so a page expression over a property that does not resolve
-    /// through the readable resolution of the tools, because it or a property on its path is not readable or a subject on
-    /// its path is hidden, renders empty, and one over a readable property renders the value the tools return. An
-    /// operation runs without either; a Markdown page rewrite runs with the policy's subject check as
-    /// <see cref="PropertyReadAccess"/>, so a layout reference to a subject the tools do not resolve is refused as if
-    /// no subject were there.
+    /// allow to execute is refused. The methods whose result or change the policy cannot decide are refused to every client,
+    /// whatever the policy allows: SetMetadata, SetOrder, SearchMetadata, GetOrder and ReadEvaluatedContent.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -151,11 +110,10 @@ internal sealed class McpMethodInvoker
             return new { error = DescribeWrongKind(methodName, method.Kind) };
         }
 
-        // Read before the refusals are checked, as an operation can be refused for what it is called on, such as an
-        // agent that a path names, and reported only after them.
+        // A refusal of the call is reported before an argument that does not fit.
         var inputParameters = method.Parameters.Where(parameter => parameter.RequiresInput).ToArray();
         var (arguments, argumentError) = ReadArguments(argumentsElement, inputParameters);
-        var callError = GetCallError(subject, methodProperty, methodName, method, arguments ?? []) ?? argumentError;
+        var callError = GetCallError(subject, methodProperty, methodName, method) ?? argumentError;
         if (callError is not null)
         {
             return new { error = callError };
@@ -163,8 +121,7 @@ internal sealed class McpMethodInvoker
 
         try
         {
-            var result = await InvokeWithReadAccessAsync(subject, methodProperty, method, arguments, cancellationToken);
-            result = MethodResultLimit.Apply(_resultFilter is null ? result : _resultFilter(subject, method, arguments ?? [], result));
+            var result = MethodResultLimit.Apply(await method.InvokeAsync(arguments, _serviceProvider, cancellationToken));
             return result is not null ? new { success = true, result } : new { success = true };
         }
         catch (ArgumentException exception)
@@ -197,9 +154,7 @@ internal sealed class McpMethodInvoker
     // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
     // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
     // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
-    // The arguments are empty when they could not be read.
-    private string? GetCallError(
-        RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method, object?[] arguments)
+    private string? GetCallError(RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)
         {
@@ -216,14 +171,14 @@ internal sealed class McpMethodInvoker
             return GetNotPermittedMessage(methodName, method.Kind);
         }
 
+        if (GetUnavailableMessage(methodProperty.Name) is { } unavailable)
+        {
+            return unavailable;
+        }
+
         if (IsPageRewriteRefused(subject, methodProperty))
         {
             return "This page is not editable. The access policy does not allow it.";
-        }
-
-        if (method.Kind == MethodKind.Operation && _operationFilter?.Invoke(subject, method, arguments) is { } filterError)
-        {
-            return filterError;
         }
 
         return null;
@@ -238,6 +193,19 @@ internal sealed class McpMethodInvoker
     private static bool IsPageRewrite(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
         subject.Subject is MarkdownFile &&
         methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName;
+
+    // Refused by name on every subject, as the policy decides about members and not about what these methods read or
+    // write: the metadata of other subjects, the names of hidden children and the values that a page expression reads.
+    private static string? GetUnavailableMessage(string methodName) => methodName switch
+    {
+        "SetMetadata" or "SetOrder" =>
+            $"'{methodName}' cannot be called through MCP: metadata and the order of children are changed in the HomeBlaze UI.",
+        "SearchMetadata" or "GetOrder" =>
+            $"'{methodName}' cannot be called through MCP; read the metadata of a subject with get_property.",
+        "ReadEvaluatedContent" =>
+            $"'{methodName}' cannot be called through MCP; read the page with ReadRawContent and its values with get_property.",
+        _ => null
+    };
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
     private static string GetNotPermittedMessage(string methodName, MethodKind kind) =>

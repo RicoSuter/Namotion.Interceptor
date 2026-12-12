@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
@@ -67,21 +66,6 @@ internal sealed class StorageMetadataApplier
     }
 
     /// <summary>
-    /// Sets the own metadata of a folder or of the root of a storage from its <c>.metadata.json</c>, or none without one,
-    /// and gets the order of its children from it; null when it equals <paramref name="childOrder"/>, the order it has.
-    /// </summary>
-    public static ImmutableArray<string>? ApplyOwn(IInterceptorSubject container, ImmutableArray<string> childOrder, StorageMetadataFile? file)
-    {
-        if (container.TryGetRegisteredSubject() is { } registered)
-        {
-            MetadataValues.Set(registered, null, file?.Own);
-        }
-
-        var order = file?.Order ?? [];
-        return order.SequenceEqual(childOrder) ? null : order;
-    }
-
-    /// <summary>
     /// Applies a file to the stored subject beside it and to everything inside that subject: sets every subject and
     /// property that has an entry, and null where one has metadata without an entry. Called on the worker.
     /// </summary>
@@ -101,7 +85,7 @@ internal sealed class StorageMetadataApplier
 
         if (!hasEntries)
         {
-            MetadataValues.Set(stored, null, file.Own);
+            StorageMetadataValues.Set(stored, null, file.Own);
             return;
         }
 
@@ -162,7 +146,7 @@ internal sealed class StorageMetadataApplier
             return;
         }
 
-        lock (MetadataValues.GetLock(attachedSubject))
+        lock (StorageMetadataValues.GetLock(attachedSubject))
         {
             // Read again under the lock, see Apply.
             if (!_files.TryGetValue(stored.Subject, out file))
@@ -176,7 +160,7 @@ internal sealed class StorageMetadataApplier
             }
             else if (file.HasProperties && MetadataPathKey.GetKey(subject, stored) is { } key)
             {
-                MetadataValues.Set(subject, propertyName, file.FindProperty(MetadataPathKey.GetPropertyKey(key, propertyName)));
+                StorageMetadataValues.Set(subject, propertyName, file.FindProperty(MetadataPathKey.GetPropertyKey(key, propertyName)));
             }
         }
     }
@@ -194,7 +178,7 @@ internal sealed class StorageMetadataApplier
         var values = ReferenceEquals(subject, stored) ? file.Own : key is null ? null : file.FindSubject(key);
         if (values is not null || subject.TryGetProperty(KnownAttributes.Metadata) is not null)
         {
-            MetadataValues.Set(subject, null, values);
+            StorageMetadataValues.Set(subject, null, values);
         }
 
         var properties = subject.Properties;
@@ -205,7 +189,7 @@ internal sealed class StorageMetadataApplier
             {
                 if (property.IsAttribute && property.AttributeMetadata.AttributeName == KnownAttributes.Metadata)
                 {
-                    MetadataValues.Set(subject, property.AttributeMetadata.PropertyName, null);
+                    StorageMetadataValues.Set(subject, property.AttributeMetadata.PropertyName, null);
                 }
             }
 
@@ -232,7 +216,7 @@ internal sealed class StorageMetadataApplier
             values = file.FindProperty(MetadataPathKey.GetPropertyKey(key, property.Name));
             if (values is not null || withMetadata?.Contains(property.Name) == true)
             {
-                MetadataValues.Set(subject, property.Name, values);
+                StorageMetadataValues.Set(subject, property.Name, values);
             }
         }
     }
