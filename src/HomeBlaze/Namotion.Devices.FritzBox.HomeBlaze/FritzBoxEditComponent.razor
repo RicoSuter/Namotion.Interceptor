@@ -101,7 +101,7 @@
         }
         @if (RouterSubject != null)
         {
-            <MudText>Clients: @CountPresentClients(RouterSubject) present of @CountShown(RouterSubject.Clients.Values)</MudText>
+            <MudText>Clients: @FritzBoxClientCounts.CountPresent(Permissions, RouterSubject.Clients.Values) present of @CountShown(RouterSubject.Clients.Values)</MudText>
         }
     }
 </MudForm>
@@ -170,10 +170,6 @@
     private int CountShown(IEnumerable<IInterceptorSubject> subjects) =>
         subjects.Count(subject => Permissions.IsVisible(subject));
 
-    // Counted only when the viewer may read whether it is present, which they may not for a hidden one.
-    private int CountPresentClients(FritzBox router) =>
-        router.Clients.Values.Count(client =>
-            Permissions.TryRead(client, static client => client.IsPresent, out var isPresent) && isPresent == true);
 
     private bool IsPublicKeyPinChanged => _publicKeyPin != _originalPublicKeyPin;
 

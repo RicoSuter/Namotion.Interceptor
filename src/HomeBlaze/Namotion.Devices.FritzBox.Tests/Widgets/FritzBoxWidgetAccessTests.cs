@@ -30,7 +30,7 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
         var shown = Render<FritzBoxWidget>(parameters => parameters.Add(widget => widget.Subject, _router));
         var shownMarkup = shown.Markup;
         Permissions.CannotRead.Add(Member(_router, nameof(FritzBox.IsConnected)));
-        Permissions.CannotRead.Add(Member(_router, nameof(FritzBox.ClientCount)));
+        Permissions.CannotRead.Add(Member(_router, nameof(FritzBox.Clients)));
         Permissions.CannotRead.Add(Member(_router, nameof(FritzBox.ExternalIpAddress)));
         Permissions.CannotRead.Add(Member(_router, nameof(FritzBox.HostAddress)));
 
@@ -41,7 +41,7 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
         Assert.All(
             ["0 / 0", "Disconnected", "198.51.100.7", "https://192.0.2.1"],
             text => Assert.Contains(text, shownMarkup, StringComparison.Ordinal));
-        Assert.Contains("0 / —", rendered.Markup, StringComparison.Ordinal);
+        Assert.Contains("— / —", rendered.Markup, StringComparison.Ordinal);
         Assert.All(
             ["onnected", "198.51.100.7", "192.0.2.1"],
             text => Assert.DoesNotContain(text, rendered.Markup, StringComparison.Ordinal));
@@ -54,7 +54,7 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
         var accessPoint = Attach(new FritzBoxAccessPoint("AA:BB:CC:DD:EE:01"));
         var shownMarkup = Render<FritzBoxAccessPointWidget>(parameters => parameters.Add(widget => widget.Subject, accessPoint)).Markup;
         Permissions.CannotRead.Add(Member(accessPoint, nameof(FritzBoxAccessPoint.IsConnected)));
-        Permissions.CannotRead.Add(Member(accessPoint, nameof(FritzBoxAccessPoint.ClientCount)));
+        Permissions.CannotRead.Add(Member(accessPoint, nameof(FritzBoxAccessPoint.Clients)));
 
         // Act
         var rendered = Render<FritzBoxAccessPointWidget>(parameters => parameters.Add(widget => widget.Subject, accessPoint));
@@ -62,6 +62,37 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
         // Assert
         Assert.All(["Not in mesh", "Connected clients: 0"], text => Assert.Contains(text, shownMarkup, StringComparison.Ordinal));
         Assert.All(["mesh", "Connected clients"], text => Assert.DoesNotContain(text, rendered.Markup, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenClientsAreHidden_ThenTheRouterAndAccessPointWidgetsDoNotCountThem()
+    {
+        // Arrange
+        Attach(_router);
+        var accessPoint = new FritzBoxAccessPoint("AA:BB:CC:DD:EE:01");
+        _router.Clients = new Dictionary<string, FritzBoxClient>(StringComparer.Ordinal)
+        {
+            ["present"] = new(_router, "02:00:00:00:01:01") { IsPresent = true },
+            ["absent"] = new(_router, "02:00:00:00:01:02") { IsPresent = false },
+            ["unreadable"] = new(_router, "02:00:00:00:01:03") { IsPresent = true },
+            ["hidden"] = new(_router, "02:00:00:00:01:04") { IsPresent = true }
+        };
+        _router.AccessPoints = new Dictionary<string, FritzBoxAccessPoint>(StringComparer.Ordinal) { ["ap"] = accessPoint };
+        accessPoint.Clients = new Dictionary<string, FritzBoxClient>(StringComparer.Ordinal)
+        {
+            ["present"] = _router.Clients["present"],
+            ["hidden"] = _router.Clients["hidden"]
+        };
+        Permissions.NotVisible.Add(_router.Clients["hidden"]);
+        Permissions.CannotRead.Add(Member(_router.Clients["unreadable"], nameof(FritzBoxClient.IsPresent)));
+
+        // Act
+        var router = Render<FritzBoxWidget>(parameters => parameters.Add(widget => widget.Subject, _router));
+        var accessPointWidget = Render<FritzBoxAccessPointWidget>(parameters => parameters.Add(widget => widget.Subject, accessPoint));
+
+        // Assert
+        Assert.Contains("1 / 3", router.Markup, StringComparison.Ordinal);
+        Assert.Contains("Connected clients: 1", accessPointWidget.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -4,7 +4,7 @@
 
 @if (Subject is FritzBoxAccessPoint accessPoint)
 {
-    // A value the roles hide is left out.
+    // A value the roles hide is left out, and a client they hide is not counted.
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
@@ -32,9 +32,9 @@
             {
                 <MudText Typo="Typo.body2">Uplink: @uplinkType @(Permissions.Read(accessPoint, static accessPoint => accessPoint.UplinkSpeed, null) is { } uplinkSpeed ? $"{uplinkSpeed:F0} Mbit/s" : null)</MudText>
             }
-            @if (Permissions.TryRead(accessPoint, static accessPoint => accessPoint.ClientCount, out var clientCount))
+            @if (Permissions.TryReadSubjects(accessPoint, static accessPoint => accessPoint.Clients, out var clients))
             {
-                <MudText Typo="Typo.body2">Connected clients: @clientCount</MudText>
+                <MudText Typo="Typo.body2">Connected clients: @clients.Count()</MudText>
             }
         </MudStack>
     </MudPaper>
