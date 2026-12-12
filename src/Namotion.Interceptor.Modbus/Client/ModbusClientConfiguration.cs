@@ -57,6 +57,15 @@ public sealed class ModbusClientConfiguration
     public int MaximumRegisterGap { get; init; }
 
     /// <summary>
+    /// Gets the number of poll cycles in a row after which a mapping that ended each of them without a current value
+    /// (its request failed transiently, or its scale factor or guard was not read) is set to <c>null</c>, at least 1.
+    /// It is set to <c>null</c> once, again after a local write while it stays unread, and applied in full on its next
+    /// cycle with a current value. <c>String</c> mappings and properties of a non-nullable value type keep their last
+    /// value. Default is <c>null</c>, which keeps the last value of such a mapping until it is read.
+    /// </summary>
+    public int? MaximumUnreadCycles { get; init; }
+
+    /// <summary>
     /// Throws <see cref="ArgumentException"/> when a value is out of range.
     /// </summary>
     public void Validate()
@@ -79,6 +88,11 @@ public sealed class ModbusClientConfiguration
         if (MaximumRegisterGap is < 0 or > MaximumRegisterGapLimit)
         {
             throw new ArgumentException($"MaximumRegisterGap must be between 0 and {MaximumRegisterGapLimit}, got: {MaximumRegisterGap}");
+        }
+
+        if (MaximumUnreadCycles < 1)
+        {
+            throw new ArgumentException($"MaximumUnreadCycles must be at least 1 or null, got: {MaximumUnreadCycles}");
         }
     }
 

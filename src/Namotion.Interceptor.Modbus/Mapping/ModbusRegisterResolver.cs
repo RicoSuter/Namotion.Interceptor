@@ -14,15 +14,17 @@ internal static class ModbusRegisterResolver
             ?? throw new InvalidOperationException("The root subject is not registered. Add WithRegistry() to the subject context.");
 
         var bindings = new List<ModbusRegisterBinding>();
-        Walk(root, registeredRoot, defaultUnitId, excludedProperties, bindings, []);
-        LinkScaleFactors(bindings);
+        Walk(root, registeredRoot, defaultUnitId, excludedProperties, bindings, [], null);
+        var bindingsByProperty = bindings.ToDictionary(candidate => candidate.Property);
+        LinkScaleFactors(bindings, bindingsByProperty);
+        LinkGuards(bindings, bindingsByProperty);
         return bindings;
     }
 
     private static void Walk(
         IInterceptorSubject root, RegisteredSubject subject, byte inheritedUnitId,
         IReadOnlySet<PropertyReference> excludedProperties,
-        List<ModbusRegisterBinding> bindings, HashSet<RegisteredSubject> visited)
+        List<ModbusRegisterBinding> bindings, HashSet<RegisteredSubject> visited, GuardScope? inheritedGuard)
     {
         if (!visited.Add(subject))
         {
@@ -30,6 +32,9 @@ internal static class ModbusRegisterResolver
         }
 
         var unitId = GetUnitId(subject.Subject) ?? inheritedUnitId;
+        var guard = subject.Subject is IModbusGuardProvider { Guard: { } provided }
+            ? new GuardScope(subject.Subject, provided)
+            : inheritedGuard;
         var baseAddress = subject.Subject is IModbusBaseAddressProvider provider ? provider.BaseAddress : 0;
 
         foreach (var property in subject.Properties)
@@ -37,14 +42,14 @@ internal static class ModbusRegisterResolver
             var attribute = GetRegisterAttribute(property, root);
             if (attribute is not null && !excludedProperties.Contains(property.Reference))
             {
-                bindings.Add(CreateBinding(property, root, attribute, unitId, baseAddress));
+                bindings.Add(CreateBinding(property, root, attribute, unitId, baseAddress, guard));
             }
 
             foreach (var child in property.Children)
             {
                 if (child.Subject.TryGetRegisteredSubject() is { } registeredChild)
                 {
-                    Walk(root, registeredChild, unitId, excludedProperties, bindings, visited);
+                    Walk(root, registeredChild, unitId, excludedProperties, bindings, visited, guard);
                 }
             }
         }
@@ -74,7 +79,7 @@ internal static class ModbusRegisterResolver
     }
 
     private static ModbusRegisterBinding CreateBinding(
-        RegisteredSubjectProperty property, IInterceptorSubject root, ModbusRegisterAttribute attribute, byte unitId, int baseAddress)
+        RegisteredSubjectProperty property, IInterceptorSubject root, ModbusRegisterAttribute attribute, byte unitId, int baseAddress, GuardScope? guard)
     {
         var path = GetPath(property, root);
         ValidateEnums(path, attribute);
@@ -90,11 +95,18 @@ internal static class ModbusRegisterResolver
             throw ModbusConfigurationException.ForMapping(path, $"Address {address} with {count} register(s) is outside 0 to {ModbusAddressSpaceExtensions.AddressCount - 1}.");
         }
 
+        if (guard is { Guard.PropertyName: null or "" })
+        {
+            throw ModbusConfigurationException.ForMapping(path, "The guard has no property name.");
+        }
+
         var scaleFactorReference = GetScaleFactorReference(property, attribute, path);
         var reader = ModbusValueConverters.Create(attribute, property.Type, path, hasDynamicScale: scaleFactorReference is not null);
         return new ModbusRegisterBinding(property.Reference, path, unitId, (int)address, attribute, reader)
         {
-            ScaleFactorReference = scaleFactorReference
+            ScaleFactorReference = scaleFactorReference,
+            GuardReference = guard is { } scope ? new PropertyReference(scope.Subject, scope.Guard.PropertyName) : null,
+            GuardExpectedValue = guard?.Guard.ExpectedValue
         };
     }
 
@@ -186,17 +198,14 @@ internal static class ModbusRegisterResolver
         }
     }
 
-    private static void LinkScaleFactors(List<ModbusRegisterBinding> bindings)
+    private static void LinkScaleFactors(List<ModbusRegisterBinding> bindings, Dictionary<PropertyReference, ModbusRegisterBinding> bindingsByProperty)
     {
-        Dictionary<PropertyReference, ModbusRegisterBinding>? bindingsByProperty = null;
         foreach (var binding in bindings)
         {
             if (binding.ScaleFactorReference is not { } reference)
             {
                 continue;
             }
-
-            bindingsByProperty ??= bindings.ToDictionary(candidate => candidate.Property);
 
             // S16 only: a scale factor is a signed exponent, which a U16 register cannot hold.
             if (!bindingsByProperty.TryGetValue(reference, out var scaleFactor) || scaleFactor.Attribute.DataType is not ModbusDataType.S16)
@@ -211,9 +220,71 @@ internal static class ModbusRegisterResolver
                 throw ModbusConfigurationException.ForMapping(scaleFactor.Path, "A scale factor property cannot have Minimum or Maximum.");
             }
 
+            if (scaleFactor.ScaleFactorReference is not null)
+            {
+                throw ModbusConfigurationException.ForMapping(scaleFactor.Path, "A scale factor property cannot have a scale factor of its own.");
+            }
+
             binding.ScaleFactor = scaleFactor;
         }
     }
+
+    private static void LinkGuards(List<ModbusRegisterBinding> bindings, Dictionary<PropertyReference, ModbusRegisterBinding> bindingsByProperty)
+    {
+        foreach (var binding in bindings)
+        {
+            if (binding.GuardReference is not { } reference)
+            {
+                continue;
+            }
+
+            if (!bindingsByProperty.TryGetValue(reference, out var guard))
+            {
+                throw ModbusConfigurationException.ForMapping(binding.Path,
+                    $"Guard property '{reference.Name}' of {reference.Subject.GetType().Name} must be a register property that is mapped and not excluded.");
+            }
+
+            if (binding.GuardExpectedValue is { } expected)
+            {
+                ValidateGuardExpectedValue(guard, expected);
+            }
+
+            binding.Guard = guard;
+        }
+
+        ValidateScaleFactorGuards(bindings);
+    }
+
+    // Runs once every guard is linked: a scale factor nulled by its own failing guard would hold a value under another
+    // guard indefinitely.
+    private static void ValidateScaleFactorGuards(List<ModbusRegisterBinding> bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            if (binding.ScaleFactor is { } scaleFactor && !ReferenceEquals(scaleFactor.Guard, binding.Guard))
+            {
+                throw ModbusConfigurationException.ForMapping(binding.Path,
+                    $"The scale factor {scaleFactor.Path} must be under the same guard as the value it scales.");
+            }
+        }
+    }
+
+    private static void ValidateGuardExpectedValue(ModbusRegisterBinding guard, long expected)
+    {
+        var dataType = guard.Attribute.DataType;
+        if (ModbusValueConverters.GetDataTypeRange(dataType) is not { } range)
+        {
+            throw ModbusConfigurationException.ForMapping(guard.Path,
+                $"A guard that equals a value requires an integer data type (U16, S16, U32, S32, U64 or S64), not {dataType}.");
+        }
+
+        if (expected < range.Minimum || expected > range.Maximum)
+        {
+            throw ModbusConfigurationException.ForMapping(guard.Path, $"The guard value {expected} does not fit the {dataType} register.");
+        }
+    }
+
+    private readonly record struct GuardScope(IInterceptorSubject Subject, ModbusGuard Guard);
 
     private static string GetPath(RegisteredSubjectProperty property, IInterceptorSubject root)
         => property.TryGetPath(root) ?? $"{property.Subject.GetType().Name}.{property.Name}";

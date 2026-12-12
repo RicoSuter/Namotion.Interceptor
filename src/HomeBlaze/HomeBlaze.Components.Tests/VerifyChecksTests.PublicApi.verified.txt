@@ -113,6 +113,8 @@ namespace HomeBlaze.Components
         public Card(Namotion.Interceptor.IInterceptorSubjectContext context) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? AspectRatio { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Color { get; set; }
         [HomeBlaze.Abstractions.Attributes.Slot(IsDefault=true)]
         public Namotion.Interceptor.IInterceptorSubject? Content { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -138,6 +140,8 @@ namespace HomeBlaze.Components
         [HomeBlaze.Abstractions.Attributes.Configuration]
         [HomeBlaze.Abstractions.Attributes.TextTemplate]
         public string? Subtitle { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? TextColor { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         [HomeBlaze.Abstractions.Attributes.TextTemplate]
         public string? Title { get; set; }

@@ -31,7 +31,7 @@ internal static class TileStyle
         {
             // Built once per text color and fill and kept with them.
             var textOnFill = ValueColor.GetTextOnFill(color, textColor);
-            var textStyles = textOnFill.TileStyles ??= BuildStyles(GetFill(color), textOnFill.TextCss, textOnFill.TextCss);
+            var textStyles = textOnFill.TileStyles ??= BuildStyles(ValueColor.GetFill(color), textOnFill.TextCss, textOnFill.TextCss);
             return textStyles[(int)variant];
         }
 
@@ -85,8 +85,4 @@ internal static class TileStyle
         Variant.Text => $"background: var(--mud-palette-surface); color: {surfaceText}",
         _ => $"background: {fill}; color: {fillText}"
     };
-
-    // The CSS value that fills a tile of the color, or null for one that draws it on the surface.
-    private static string? GetFill(ValueColor color) =>
-        color.Css ?? (ValueColor.GetPaletteName(color.Theme) is { } name ? $"var(--mud-palette-{name})" : null);
 }

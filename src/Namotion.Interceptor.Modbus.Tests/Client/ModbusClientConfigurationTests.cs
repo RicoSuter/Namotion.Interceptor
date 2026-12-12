@@ -18,6 +18,7 @@ public class ModbusClientConfigurationTests
         Assert.Equal(1, configuration.UnitId);
         Assert.Equal(TimeSpan.FromSeconds(2), configuration.PollingInterval);
         Assert.Equal(0, configuration.MaximumRegisterGap);
+        Assert.Null(configuration.MaximumUnreadCycles);
     }
 
     public static TheoryData<ModbusClientConfiguration> InvalidConfigurations => new()
@@ -35,7 +36,22 @@ public class ModbusClientConfigurationTests
         new ModbusClientConfiguration { Host = "host", BufferTime = TimeSpan.FromHours(1) + TimeSpan.FromTicks(1) },
         new ModbusClientConfiguration { Host = "host", MaximumRegisterGap = -1 },
         new ModbusClientConfiguration { Host = "host", MaximumRegisterGap = 125 },
+        new ModbusClientConfiguration { Host = "host", MaximumUnreadCycles = 0 },
+        new ModbusClientConfiguration { Host = "host", MaximumUnreadCycles = -1 },
     };
+
+    [Fact]
+    public void WhenMaximumUnreadCyclesIsOne_ThenValidationPasses()
+    {
+        // Arrange
+        var configuration = new ModbusClientConfiguration { Host = "host", MaximumUnreadCycles = 1 };
+
+        // Act
+        var exception = Record.Exception(configuration.Validate);
+
+        // Assert
+        Assert.Null(exception);
+    }
 
     [Fact]
     public void WhenDelaysAreAtTheirLimits_ThenValidationPasses()
