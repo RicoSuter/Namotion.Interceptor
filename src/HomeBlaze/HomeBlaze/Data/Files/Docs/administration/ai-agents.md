@@ -394,23 +394,23 @@ Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. What
 | `update_memory` | always | Changes the agent's memory |
 | `web_search`, `web_fetch` | off | Search the web and load pages, see [Web tools](#web-tools) |
 
-Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read, find and change metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), and the order of folders is in [Metadata: Agents](metadata.md#agents).
+Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), is in [Metadata: Agents](metadata.md#agents). Some methods are refused through MCP whatever the roles allow, see [Refused Methods](authorization.md#refused-methods).
 
 ### Reading pages and documents
 
 Pages and documents, such as these docs under `/Docs`, are the main context about an installation. The preamble, the tool descriptions and the external MCP server's instructions point to them.
 
-- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`.
-- `ReadRawContent` returns the source with the expressions unevaluated. `search_markdown` searches this view.
-- **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. Page expressions never show a secret or a page's raw `Content`, and `search_markdown` never matches one. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
-- **Roles apply**: a page expression over a property the agent's roles do not allow to read, or below a branch they hide, renders empty, and `search_markdown` searches only the pages the agent may read and run `ReadRawContent` of, see [Page Expressions](authorization.md#page-expressions).
+- `ReadRawContent` of a page, through `invoke_query`, returns the source with the `{{ path }}` expressions unevaluated, and `get_property` reads the values they name. `search_markdown` searches this view.
+- `ReadEvaluatedContent`, which replaces every expression by its value, is refused through MCP, as its expressions could read what the roles hide, see [Refused Methods](authorization.md#refused-methods).
+- **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. `search_markdown` never matches a secret. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
+- **Roles apply**: `search_markdown` searches only the pages the agent may read and run `ReadRawContent` of, see [Authorization](authorization.md#actions).
 
 ### Changing devices
 
 With `invoke_operation` or `set_property` allowed, the edit form marks the agent as able to change devices and send notifications. The preamble tells it to change something only when asked or when its instructions call for it, and to say what it changed. The [system rules](authorization.md#system-rules) apply whatever the roles allow, to agents and external MCP clients alike:
 
 - **`set_property` never writes configuration**. It writes only `[State]` properties and refuses one that is also `[Configuration]`, such as `IsEnabled` of an OPC UA server or the mode of a GPIO pin: "Property is not writable: path. The access policy does not allow it." The `set_property` description tells the client that an operation of the subject may change configuration.
-- **Agents are not reachable at all**, including the agent itself: their settings and state are hidden from every tool, and no tool runs their operations, such as Run now, or changes their metadata. A call that names an agent gets the answer for a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`, and [`SearchMetadata`](metadata.md#agents) and `search_markdown` leave out their metadata and notes.
+- **Agents are not reachable at all**, including the agent itself: their settings and state are hidden from every tool, and no tool runs their operations, such as Run now. A call that names an agent gets the answer for a missing subject, such as "Subject not found." from `invoke_operation`, and `search_markdown` leaves out their notes.
 - **Roles are not reachable**: the `Authorization` subject and its roles cannot be read or changed, so no agent can grant itself more.
 - **Operations that require a user interface**, such as **Create** of a storage folder, which opens a dialog, are not listed and cannot be called through MCP, see [Building Subjects](../development/building-subjects.md#operations).
 - **Operations that require confirmation** cannot be called through MCP by anyone: "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI." Run them from the UI. `list_methods` marks them with `requiresConfirmation`. Examples: Wallbox reboot, firmware update, Unlock, Set ICP Max Current and charge port unlock and toggle; door lock unlock, toggle and unlatch; Nuki smart lock Lock 'n' Go and Lock 'n' Go with unlatch; Nuki Opener Open door, Activate ring to open and Activate continuous mode; FRITZ!Box guest WLAN on and toggle; adding and removing plugins; starting and stopping the OPC UA server and client; New conversation of an agent.
@@ -449,11 +449,11 @@ Before you allow page changes:
 
 With `edit` on a page, the Markdown tools and `invoke_operation` may add, change, remove and move its layout blocks. A new page from `create_markdown` takes text only.
 
-- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
+- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
-- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject that the roles let the agent read.
+- **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto. A new or changed block refers to a subject, such as with the `Path` of a `Widget`, the `Source` of a `SubjectTable` or a `Map`, only by a name that a layout block of the page declares, such as a `ValueMap`, because whether the roles let the agent read a subject is not decided for such a reference yet. A reference the page already has may stay. Add other references in the page editor.
 - **Everything else stays**: every other block and its subject stay as they are and in the same order, and a change that would show an error box is refused.
-- **Review**: a `Widget` can show any existing subject, with its operation controls, under any title, so a page can present a device misleadingly. A refused `Widget` path tells whether a subject exists, as browsing does: a subject the roles hide counts as missing.
+- **Review**: a value widget can show any property, under any title, so a page can present a device misleadingly.
 
 [AI Integration](../architecture/design/ai.md#page-write-rules) lists every rule.
 

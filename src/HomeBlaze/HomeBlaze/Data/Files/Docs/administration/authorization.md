@@ -17,7 +17,7 @@ On this page:
 - [System Rules](#system-rules): the deny rules no role can lift
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting and the "Invalid roles" status
-- [External MCP Clients](#external-mcp-clients), [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
+- [External MCP Clients](#external-mcp-clients), [Watch Paths](#watch-paths) and [Refused Methods](#refused-methods)
 - [Known Limits](#known-limits)
 
 ---
@@ -48,7 +48,7 @@ The built-in roles are defined in code, always available and cannot be changed. 
 
 The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
 
-- **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
+- **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state. Read on operations lets `list_methods` list them without allowing them to run.
 - **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but they also need `edit` on the page, which `operator` does not allow. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
 - **`agent`** adds `edit` to `operator`: the agent may change the text of pages and their layout blocks. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages). A custom role can give it to people or agents for some pages only, such as `operator` plus `edit` on `Docs/**`.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
@@ -178,13 +178,13 @@ An attribute is named by its property's name followed by `@` and its own name, s
 
 | Action | In the tools |
 |--------|--------------|
-| `read` | `browse` and `search` list, and `get_property` reads, the property or subject only with `read`. `list_methods` and `$methods` list a method only with `read` on it, `$title` and `$icon` are given only with `read` on the title and the icon when they are members of the subject, such as a derived title, and so is the `title` of a page or notes in `search_markdown` results, and `invoke_query` and `invoke_operation` report a method without it as "Method not found: ...". Page expressions, `search_markdown` notes, `SearchMetadata` matches and the children `GetOrder` names need it as well |
-| `write` | `set_property` writes the property, else "Property is not writable: /path. The access policy does not allow it.". `SetMetadata` needs `write` on the metadata member of its target, else "Metadata of 'path' is not writable. The access policy does not allow it.", and `SetOrder` on the metadata member of its folder, else "Metadata of '/path' is not writable. The access policy does not allow it." |
+| `read` | `browse` and `search` list, and `get_property` reads, the property or subject only with `read`. `list_methods` and `$methods` list a method only with `read` on it, `$title` and `$icon` are given only with `read` on the title and the icon when they are members of the subject, such as a derived title, and so is the `title` of a page or notes in `search_markdown` results, and `invoke_query` and `invoke_operation` report a method without it as "Method not found: ...". `search_markdown` notes need it as well |
+| `write` | `set_property` writes the property, else "Property is not writable: /path. The access policy does not allow it.". Metadata cannot be changed through the tools, whatever the roles allow, see [Refused Methods](#refused-methods) |
 | `execute` | `invoke_query` and `invoke_operation` run the method, else "Query 'Name' is not permitted. The access policy does not allow it." or "Operation 'Name' is not permitted. ...". The Markdown tools run `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, and `search_markdown` searches a page only with `execute` on its `ReadRawContent` |
 | `history` | `get_property_history` reads the history of the property, else "History is not available: /path. The access policy does not allow it." A path the roles do not allow to read gives "Path not found: /path" |
-| `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block. A new page from `create_markdown` takes text only |
+| `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block, and a layout block that is new or changed refers to a subject only by a name that a layout block of the page declares. A new page from `create_markdown` takes text only |
 
-A subject the roles hide gives "Subject not found." in the method and Markdown tools, "Path not found: ..." in `get_property`, and "No subject at '...' in this storage." in `SetMetadata`. `GetOrder` of a folder leaves it out, and so do the `order` in the metadata of a folder as `get_property`, `browse`, `search` and page expressions show it and the property `ChildOrder` of a folder, which holds the same order, as page expressions show it, `SearchMetadata` does not find a folder by the name of such a child in its `order`, and an order in `SetOrder` or in the `order` of `SetMetadata` that names it is refused as a name that is no child, and the refusal names only the children the tools list. A layout block that a page edit adds or changes and that refers to such a subject is refused as one that "leads to no existing subject". `list_types`, `update_memory` and the web tools do not touch the graph and are not affected. `create_markdown` can still tell that a hidden child has a name, see [Known Limits](#known-limits).
+A subject the roles hide gives "Subject not found." in the method and Markdown tools and "Path not found: ..." in `get_property`. The metadata of a folder shows without its `order`, so that it names no hidden child. `list_types`, `update_memory` and the web tools do not touch the graph and are not affected. `create_markdown` can still tell that a hidden child has a name, see [Known Limits](#known-limits).
 
 ---
 
@@ -254,7 +254,7 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, edit the text and the layout blocks of pages, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. As for agents, `SetMetadata` refuses a call whose arguments do not have the shape of the method with a description of the arguments, and refuses as a missing one the metadata of a property or subject that the tools do not list. A property that the tools do not list, such as a configuration property without `[State]`, gives "The subject has no property '...'.", and a subject that the tools do not list, such as one of an excluded type, gives "No subject at '...' in this storage." A role per client is not available yet.
+Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, edit the text and the layout blocks of pages, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
 
 ---
 
@@ -264,11 +264,17 @@ The state a background run receives from the agent's `WatchPaths` is read with t
 
 ---
 
-## Page Expressions
+## Refused Methods
 
-When an agent or an `/mcp` client reads a page through the tools, a page expression renders only a property that is readable for the tools at its path: the property, every property on its path and every subject on the way readable. Anything else renders empty, as a secret does, and `ReadEvaluatedContent` with `includeSourcePaths` leaves out its path. So an expression below a branch the roles hide, such as `{{ /Devices/Cameras/Door/IsOpen }}` for a role that denies `read` on `Cameras`, renders empty although `IsOpen` itself is readable. Unlike the tools, an expression may read a member the tools do not list, such as a derived title, when its roles allow it. A value map that an expression applies with `map:` must be readable as well: one the roles hide gives "Cannot resolve map: name", as a missing one does.
+Agents and `/mcp` clients cannot call these methods yet, whatever their roles allow, because the roles decide about members and not about what these methods read or write:
 
-For an agent the policy comes from its roles; for `/mcp` clients it is `everything` with the system rules, so an expression over the state of an agent renders empty for them. The check applies to queries, such as `ReadEvaluatedContent`, which evaluate pages. An operation runs without it, so the change handlers, renders and background work it starts are not restricted by the caller's roles. Pages that people open in the browser are not checked.
+| Method | Refused, because | Instead |
+|--------|------------------|---------|
+| `SetMetadata` of a storage, `SetOrder` of a folder or a storage | They write the metadata of other subjects and name children the roles may hide | Change metadata and the order in the HomeBlaze UI |
+| `SearchMetadata` of a storage, `GetOrder` of a folder or a storage | They return metadata of other subjects and the names of children the roles may hide | Read the metadata of a subject with `get_property` |
+| `ReadEvaluatedContent` of a page | Its expressions read values that the roles may hide | Read the source with `ReadRawContent` and the values with `get_property` |
+
+Each gives "'Name' cannot be called through MCP" with what to do instead. They are opened up once the methods check the permissions of their caller themselves. For the same reason, a page edit cannot add a reference of a layout block to a subject, see `edit` in [Actions](#actions).
 
 ---
 
@@ -280,7 +286,7 @@ For an agent the policy comes from its roles; for `/mcp` clients it is `everythi
   - When the paths of a subject cannot all be listed, a deny with paths matches every member one of its patterns could match there, so it may deny more than it names, see [Path Patterns](#path-patterns).
   - If the fallback context of a subject that a property still holds is removed, the registry can miss that parent (#917), and a deny with paths does not apply through it.
   - A deny with paths applies where a subject is now, so moving a subject out of a denied branch would escape it. Agents and `/mcp` clients cannot move one: `set_property` refuses properties that hold subjects, and the Markdown tools only create text-only pages and change the text and the layout blocks of existing pages, so they never move or add a block other than a layout block.
-- **Raw page source**: `ReadRawContent`, and so `search_markdown` and the Markdown tools, show the non-secret configuration values of the blocks of a page, even of subjects the roles hide. `ReadEvaluatedContent` evaluates only the expressions in the text and shows the blocks as written as well. Hide such pages from the agent with a `deny` of `read` on their paths.
+- **Raw page source**: `ReadRawContent`, and so `search_markdown` and the Markdown tools, show the non-secret configuration values of the blocks of a page, even of subjects the roles hide. Hide such pages from the agent with a `deny` of `read` on their paths.
 - **Names taken in a folder**: `create_markdown` and `invoke_operation` **Create Markdown File** refuse a name that a child the roles hide already uses, or that a file the storage does not load already uses. So an agent with `execute` on it can find out, by trying a name, that something with that name exists in a folder it can read. To keep a name secret, deny `execute` on `CreateMarkdownFile` of that folder.
 - **History of removed properties**: `get_property_history` reads only the history of a path that resolves, so the history of a removed device is not available to agents and `/mcp` clients. The history of a resolved property is read under the path it is recorded with, whichever spelling of the path the client used.
 - **Subjects with only secrets**: a subject whose only members other than attributes are secrets has no readable member, so it is hidden from every agent and `/mcp` client, as is a subject the roles deny every member of.

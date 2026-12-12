@@ -1153,7 +1153,7 @@ A `{{ path }}` expression on a page and a [value widget](../administration/widge
 
 A displayable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
-Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
+Every other configuration value of any subject is shown by design on a page, while the MCP tools themselves expose only state and refuse `ReadEvaluatedContent`. Mark a value that must not appear on a page as secret.
 
 ```csharp
 [ExcludeFromExpressions]
