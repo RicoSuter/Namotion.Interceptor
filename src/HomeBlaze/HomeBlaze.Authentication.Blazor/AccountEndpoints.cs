@@ -1,4 +1,5 @@
 using HomeBlaze.Authentication.Blazor.Accounts;
+using HomeBlaze.Authentication.Blazor.Middleware;
 using HomeBlaze.Authentication.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
