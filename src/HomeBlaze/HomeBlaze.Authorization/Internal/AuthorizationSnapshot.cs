@@ -1,0 +1,232 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Paths;
+
+namespace HomeBlaze.Authorization.Internal;
+
+/// <summary>
+/// The roles of the graph at one version, with the policies compiled from them and the statuses they give the
+/// <see cref="Authorization"/> and <see cref="Role"/> subjects. Immutable apart from the policy cache, which is thread-safe.
+/// </summary>
+internal sealed class AuthorizationSnapshot
+{
+    /// <summary>The status of every <see cref="Authorization"/> and of their roles while several exist.</summary>
+    internal const string SeveralAuthorizationsStatus =
+        "Only one Authorization subject is allowed; remove the others. Custom roles are unavailable until then.";
+
+    private readonly PathProviderBase _pathProvider;
+    private readonly ImmutableArray<AuthorizationRole> _roles;
+    private readonly Dictionary<string, string> _unavailableRoles;
+    private readonly string? _customRolesError;
+    private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult> _policies = new();
+
+    // Null while the root of the graph is not loaded.
+    private readonly RoleCompiler? _compiler;
+
+    private AuthorizationSnapshot(
+        long version,
+        PathProviderBase pathProvider,
+        ImmutableArray<AuthorizationRole> roles,
+        Dictionary<string, string> unavailableRoles,
+        string? customRolesError,
+        IInterceptorSubject? root)
+    {
+        Version = version;
+        Root = root;
+        _pathProvider = pathProvider;
+        _roles = roles;
+        _unavailableRoles = unavailableRoles;
+        UnavailableRoles = unavailableRoles.AsReadOnly();
+        _customRolesError = customRolesError;
+        _compiler = root is null ? null : new RoleCompiler(roles, pathProvider, root);
+        RoleNames = ImmutableArray.CreateRange(roles, static role => role.Name);
+    }
+
+    /// <summary>The version of the graph's roles this snapshot was built from.</summary>
+    public long Version { get; }
+
+    /// <summary>The root of the graph the policies were compiled with, or null while it is not loaded.</summary>
+    public IInterceptorSubject? Root { get; }
+
+    /// <summary>Whether this snapshot was built from <paramref name="version"/> and <paramref name="root"/>.</summary>
+    public bool IsCurrent(long version, IInterceptorSubject? root) => Version == version && ReferenceEquals(Root, root);
+
+    /// <summary>The names of the built-in roles, then of the usable custom roles ordered by name.</summary>
+    public IReadOnlyList<string> RoleNames { get; }
+
+    /// <summary>The custom roles that exist but cannot be used, by name, with the reason.</summary>
+    public IReadOnlyDictionary<string, string> UnavailableRoles { get; }
+
+    /// <summary>The status of each <see cref="Authorization"/> subject.</summary>
+    public ImmutableArray<(Authorization Authorization, string? Status)> AuthorizationStatuses { get; private set; } = [];
+
+    /// <summary>The status and warning of each <see cref="Role"/> subject.</summary>
+    public ImmutableArray<(Role Role, string? Status, string? Warning)> RoleStatuses { get; private set; } = [];
+
+    /// <summary>
+    /// Builds the snapshot from the <see cref="Authorization"/> subjects among <paramref name="knownSubjects"/>, compiling
+    /// each usable custom role on its own for its status, and checking the path patterns of each that compiles against
+    /// <paramref name="root"/> for its warning. While <paramref name="root"/> is null, every policy denies everything and
+    /// the statuses report only the errors found without compiling.
+    /// </summary>
+    public static AuthorizationSnapshot Build(
+        long version,
+        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
+        PathProviderBase pathProvider,
+        IInterceptorSubject? root)
+    {
+        var authorizations = knownSubjects.Keys.OfType<Authorization>().ToList();
+        var authorizationStatuses = ImmutableArray.CreateBuilder<(Authorization, string?)>(authorizations.Count);
+        var roleStatuses = ImmutableArray.CreateBuilder<(Role, string?, string?)>();
+        var unavailableRoles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var customRoles = new List<KeyValuePair<string, Role>>();
+        string? customRolesError = null;
+
+        if (authorizations.Count > 1)
+        {
+            customRolesError = SeveralAuthorizationsStatus;
+            foreach (var authorization in authorizations)
+            {
+                authorizationStatuses.Add((authorization, customRolesError));
+                foreach (var (name, role) in GetRoles(authorization))
+                {
+                    roleStatuses.Add((role, customRolesError, null));
+                    if (!BuiltInRoles.IsBuiltIn(name))
+                    {
+                        unavailableRoles.TryAdd(name, customRolesError);
+                    }
+                }
+            }
+        }
+        else if (authorizations.Count == 1)
+        {
+            authorizationStatuses.Add((authorizations[0], null));
+            foreach (var entry in GetRoles(authorizations[0]))
+            {
+                var nameError = GetNameError(entry.Key);
+                if (nameError is null)
+                {
+                    customRoles.Add(entry);
+                    continue;
+                }
+
+                roleStatuses.Add((entry.Value, nameError, null));
+                if (!BuiltInRoles.IsBuiltIn(entry.Key))
+                {
+                    unavailableRoles.TryAdd(entry.Key, nameError);
+                }
+            }
+        }
+
+        customRoles.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Key, right.Key));
+
+        var allRoles = ImmutableArray.CreateBuilder<AuthorizationRole>(BuiltInRoles.All.Length + customRoles.Count);
+        allRoles.AddRange(BuiltInRoles.All);
+        foreach (var (name, role) in customRoles)
+        {
+            allRoles.Add(ToAuthorizationRole(name, role));
+        }
+
+        var snapshot = new AuthorizationSnapshot(version, pathProvider, allRoles.MoveToImmutable(), unavailableRoles, customRolesError, root);
+
+        snapshot.AddCustomRoleStatuses(customRoles, knownSubjects, roleStatuses);
+        snapshot.AuthorizationStatuses = authorizationStatuses.ToImmutable();
+        snapshot.RoleStatuses = roleStatuses.ToImmutable();
+        return snapshot;
+    }
+
+    /// <summary>Gets the cached or newly compiled policy of a principal holding the role names.</summary>
+    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames)
+    {
+        if (roleNames.Count == 0)
+        {
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, "No roles are assigned.");
+        }
+
+        var key = RoleNameSet.TryCreate(roleNames);
+        if (key is null)
+        {
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, "A role name is empty.");
+        }
+
+        return _policies.GetOrAdd(key, static (roleNameSet, snapshot) => snapshot.Compile(roleNameSet.Names), this);
+    }
+
+    private static readonly AuthorizationResult GraphNotLoaded =
+        new(AuthorizationPolicy.DenyAll, AuthorizationService.GraphNotLoadedError);
+
+    private AuthorizationResult Compile(string[] roleNames)
+    {
+        foreach (var name in roleNames)
+        {
+            var reason = _unavailableRoles.GetValueOrDefault(name) ??
+                (BuiltInRoles.IsBuiltIn(name) ? null : _customRolesError);
+            if (reason is not null)
+            {
+                return new AuthorizationResult(AuthorizationPolicy.DenyAll, $"Role '{name}' is unavailable: {reason}");
+            }
+        }
+
+        return _compiler?.Compile(roleNames) ?? GraphNotLoaded;
+    }
+
+    // Each usable role compiled on its own gives its status and is the policy of a principal holding only it.
+    private void AddCustomRoleStatuses(
+        List<KeyValuePair<string, Role>> customRoles,
+        IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> knownSubjects,
+        ImmutableArray<(Role, string?, string?)>.Builder roleStatuses)
+    {
+        var root = Root is null ? null : knownSubjects.GetValueOrDefault(Root);
+        for (var i = 0; i < customRoles.Count; i++)
+        {
+            var (name, role) = customRoles[i];
+            var result = GetPolicy([name]);
+
+            // A root that is not loaded yet is no error of the role.
+            var error = result == GraphNotLoaded ? null : result.Error;
+            var warning = error is null && root is not null
+                ? PathPatternChecks.GetWarning(_roles[BuiltInRoles.All.Length + i], root, _pathProvider)
+                : null;
+            roleStatuses.Add((role, error, warning));
+        }
+    }
+
+    private static List<KeyValuePair<string, Role>> GetRoles(Authorization authorization)
+    {
+        var roles = new List<KeyValuePair<string, Role>>();
+        if (authorization.Roles is { } entries)
+        {
+            foreach (var entry in entries)
+            {
+                if (entry.Value is not null)
+                {
+                    roles.Add(entry);
+                }
+            }
+        }
+
+        return roles;
+    }
+
+    private static string? GetNameError(string name)
+    {
+        if (NameRules.GetNameError(name, "role name") is { } nameError)
+        {
+            return nameError;
+        }
+
+        return BuiltInRoles.IsBuiltIn(name) ? $"The name '{name}' is reserved for a built-in role." : null;
+    }
+
+    private static AuthorizationRole ToAuthorizationRole(string name, Role role) =>
+        new()
+        {
+            Name = name,
+            Includes = role.Includes is { } includes ? [.. includes] : [],
+            Allow = role.Allow is { } allow ? [.. allow] : [],
+            Deny = role.Deny is { } deny ? [.. deny] : []
+        };
+}
