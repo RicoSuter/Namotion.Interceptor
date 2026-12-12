@@ -125,7 +125,7 @@ internal sealed class ActionExecutor(
         }
 
         var permissions = GetPermissions(scope);
-        error = AutomationTargets.GetRefusal(path, property, permissions, isWrite: false, checkRoles: true, checkEnabled: true);
+        error = AutomationTargets.GetRefusal(path, property, permissions, isWrite: false);
         if (error is not null)
         {
             return false;
@@ -152,7 +152,7 @@ internal sealed class ActionExecutor(
             return false;
         }
 
-        error = AutomationTargets.GetRefusal(path, property, GetPermissions(scope), isWrite: true, checkRoles: true);
+        error = AutomationTargets.GetRefusal(path, property, GetPermissions(scope), isWrite: true);
         if (error is not null)
         {
             return false;
