@@ -35,10 +35,10 @@ public sealed class AutomationTargetsTests : IDisposable
     private PrincipalPermissions Permissions(params string[] roles) => AutomationTargets.GetPermissions(_service, roles);
 
     private string? CallDenial(string member, PrincipalPermissions permissions) =>
-        AutomationTargets.GetRefusal($"/Blinds/{member}", Member(member), permissions, isWrite: false, checkRoles: true);
+        AutomationTargets.GetRefusal($"/Blinds/{member}", Member(member), permissions, isWrite: false);
 
     private string? WriteDenial(string member, PrincipalPermissions permissions) =>
-        AutomationTargets.GetRefusal($"/Blinds/{member}", Member(member), permissions, isWrite: true, checkRoles: true);
+        AutomationTargets.GetRefusal($"/Blinds/{member}", Member(member), permissions, isWrite: true);
 
     [Theory]
     [InlineData("/Blinds/GetPosition", false, "/Blinds/GetPosition is a query, not an operation")]
@@ -48,51 +48,54 @@ public sealed class AutomationTargetsTests : IDisposable
     [InlineData("/Blinds/Label", true, "/Blinds/Label is configuration, which an automation cannot change")]
     [InlineData("/Blinds/Level", true, "/Blinds/Level is read-only")]
     [InlineData("/Blinds/Close", true, "/Blinds/Close is an operation; call it with an operation action")]
-    public void WhenATargetIsWhatAnAutomationNeverDoes_ThenItsRefusalSaysWhyWithOrWithoutRoles(string path, bool isWrite, string expected)
+    public void WhenATargetIsWhatAnAutomationNeverDoes_ThenItsRefusalSaysWhyAtRuntimeAndInTheEditorWithOrWithoutRoles(
+        string path, bool isWrite, string expected)
     {
         // Arrange
         var member = _graph.Resolver.ResolveTarget(path, _rule)!;
         var permissions = Permissions(BuiltInRoles.EverythingName);
 
         // Act
-        var withRoles = AutomationTargets.GetRefusal(path, member, permissions, isWrite, checkRoles: true);
-        var withoutRoles = AutomationTargets.GetRefusal(path, member, permissions, isWrite, checkRoles: false);
+        var atRuntime = AutomationTargets.GetRefusal(path, member, permissions, isWrite);
+        var inEditor = AutomationTargets.GetEditorRefusal(path, member, permissions, isWrite);
+        var inEditorWithoutRoles = AutomationTargets.GetEditorRefusal(path, member, Permissions("ghost"), isWrite);
 
         // Assert
-        Assert.Equal(expected, withRoles);
-        Assert.Equal(expected, withoutRoles);
+        Assert.Equal(expected, atRuntime);
+        Assert.Equal(expected, inEditor);
+        Assert.Equal(expected, inEditorWithoutRoles);
     }
 
     [Fact]
-    public void WhenTheRolesDenyAnOperation_ThenTheRefusalNamesTheDenialOnlyWhileTheRolesAreChecked()
+    public void WhenTheRolesDenyAnOperation_ThenTheRefusalNamesTheDenialAtRuntimeAndInTheEditor()
     {
         // Arrange
         var member = _graph.Resolver.ResolveTarget("/Blinds/Close", _rule)!;
         var permissions = Permissions(BuiltInRoles.ReaderName);
 
         // Act
-        var checkedRefusal = AutomationTargets.GetRefusal("/Blinds/Close", member, permissions, isWrite: false, checkRoles: true);
-        var uncheckedRefusal = AutomationTargets.GetRefusal("/Blinds/Close", member, permissions, isWrite: false, checkRoles: false);
+        var atRuntime = AutomationTargets.GetRefusal("/Blinds/Close", member, permissions, isWrite: false);
+        var inEditor = AutomationTargets.GetEditorRefusal("/Blinds/Close", member, permissions, isWrite: false);
 
         // Assert
-        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", checkedRefusal);
-        Assert.Null(uncheckedRefusal);
+        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", atRuntime);
+        Assert.Equal("/Blinds/Close: no role of the automation allows calling it", inEditor);
     }
 
     [Fact]
-    public void WhenAnOperationIsDisabled_ThenItIsRefusedOnlyWhileTheEnabledStateIsChecked()
+    public void WhenAnOperationIsDisabled_ThenItIsRefusedAtRuntimeButNotInTheEditor()
     {
         // Arrange
         _blinds.IsLocked = true;
         var permissions = Permissions(BuiltInRoles.EverythingName);
 
         // Act
-        var checkedRefusal = AutomationTargets.GetRefusal("/Blinds/Open", Member("Open"), permissions, isWrite: false, checkRoles: true, checkEnabled: true);
-        var uncheckedRefusal = AutomationTargets.GetRefusal("/Blinds/Open", Member("Open"), permissions, isWrite: false, checkRoles: true);
+        var atRuntime = AutomationTargets.GetRefusal("/Blinds/Open", Member("Open"), permissions, isWrite: false);
+        var inEditor = AutomationTargets.GetEditorRefusal("/Blinds/Open", Member("Open"), permissions, isWrite: false);
 
         // Assert
-        Assert.Equal("/Blinds/Open is disabled", checkedRefusal);
-        Assert.Null(uncheckedRefusal);
+        Assert.Equal("/Blinds/Open is disabled", atRuntime);
+        Assert.Null(inEditor);
     }
 
     [Theory]
@@ -161,7 +164,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var permissions = Permissions(TestAuthorization.StormBlinds);
 
         string? Refusal(string path) =>
-            AutomationTargets.GetRefusal(path, _graph.Resolver.ResolveTarget(path, _rule)!, permissions, isWrite: false, checkRoles: true);
+            AutomationTargets.GetRefusal(path, _graph.Resolver.ResolveTarget(path, _rule)!, permissions, isWrite: false);
 
         // Act
         var close = Refusal("/Living/Blinds/Close");
@@ -196,7 +199,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var addRole = _graph.Resolver.ResolveTarget("/Authorization/AddRole", _rule)!;
 
         // Act
-        var refusal = AutomationTargets.GetRefusal("/Authorization/AddRole", addRole, Permissions(BuiltInRoles.EverythingName), isWrite: false, checkRoles: true);
+        var refusal = AutomationTargets.GetRefusal("/Authorization/AddRole", addRole, Permissions(BuiltInRoles.EverythingName), isWrite: false);
 
         // Assert
         Assert.Equal("No operation at /Authorization/AddRole", refusal);
@@ -237,7 +240,7 @@ public sealed class AutomationTargetsTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheSubjectOfATargetIsNotVisibleToTheAutomation_ThenTheTargetIsRefusedAsMissing()
+    public void WhenTheSubjectOfATargetIsNotVisibleToTheAutomation_ThenItRunsAsMissingAndTheEditorSaysItIsNotVisible()
     {
         // Arrange
         TestAuthorization.AddRoles(_graph, new AuthorizationRole
@@ -252,14 +255,16 @@ public sealed class AutomationTargetsTests : IDisposable
         var write = WriteDenial("Position", permissions);
         var configuration = WriteDenial("Label", permissions);
         var confirmation = CallDenial("Calibrate", permissions);
-        var configurationWithoutRoles = AutomationTargets.GetRefusal("/Blinds/Label", Member("Label"), permissions, isWrite: true, checkRoles: false);
+        var callInEditor = AutomationTargets.GetEditorRefusal("/Blinds/Close", Member("Close"), permissions, isWrite: false);
+        var configurationInEditor = AutomationTargets.GetEditorRefusal("/Blinds/Label", Member("Label"), permissions, isWrite: true);
 
         // Assert
         Assert.Equal("No operation at /Blinds/Close", call);
         Assert.Equal("No property at /Blinds/Position", write);
         Assert.Equal("No property at /Blinds/Label", configuration);
         Assert.Equal("No operation at /Blinds/Calibrate", confirmation);
-        Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configurationWithoutRoles);
+        Assert.Equal("/Blinds/Close is not visible to the roles of the automation", callInEditor);
+        Assert.Equal("/Blinds/Label is configuration, which an automation cannot change", configurationInEditor);
         Assert.False(AutomationTargets.CanCall(Member("Close"), permissions));
     }
 
@@ -273,7 +278,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var permissions = Permissions(BuiltInRoles.OperatorName);
 
         // Act
-        var refusal = AutomationTargets.GetRefusal("/Scoped/Run", run, permissions, isWrite: false, checkRoles: true);
+        var refusal = AutomationTargets.GetRefusal("/Scoped/Run", run, permissions, isWrite: false);
 
         // Assert
         Assert.Equal("/Scoped/Run: the automation may not act on it", refusal);
@@ -290,7 +295,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var permissions = Permissions(BuiltInRoles.EverythingName);
 
         // Act
-        var refusal = AutomationTargets.GetRefusal("/Scoped/Reset", reset, permissions, isWrite: false, checkRoles: true);
+        var refusal = AutomationTargets.GetRefusal("/Scoped/Reset", reset, permissions, isWrite: false);
 
         // Assert
         Assert.Equal("/Scoped/Reset: the system rules deny calling it", refusal);

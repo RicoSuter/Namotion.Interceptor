@@ -58,55 +58,70 @@ public static class AutomationTargets
     }
 
     /// <summary>
-    /// Gets why an automation may not call the operation or write the property at the path, starting with the path, or
-    /// null. Always what an automation never does, whatever its roles allow, as <see cref="CanCall"/> and
-    /// <see cref="CanWrite"/> decide it; with <paramref name="checkEnabled"/> also a disabled operation, and with
-    /// <paramref name="checkRoles"/> also what the roles refuse. With <paramref name="checkRoles"/> and roles that can be
-    /// used, a target on a subject that is not visible to the automation is refused as missing before anything else.
+    /// Gets why an automation may not call the operation or write the property at the path when the action runs, starting
+    /// with the path, or null: what an automation never does, as <see cref="CanCall"/> and <see cref="CanWrite"/> decide
+    /// it, a disabled operation, and what the roles refuse. While the roles can be used, a target on a subject that is not
+    /// visible to the automation is refused as missing before anything else.
     /// </summary>
-    internal static string? GetRefusal(
-        string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite, bool checkRoles, bool checkEnabled = false)
+    internal static string? GetRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
     {
         // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
-        if (checkRoles && permissions.Principal.Error is null && !permissions.IsVisible(member.Parent))
+        if (permissions.Principal.Error is null && !permissions.IsVisible(member.Parent))
         {
             return DescribeMissing(path, isWrite);
         }
 
-        return isWrite ? GetWriteRefusal(path, member, permissions, checkRoles) : GetCallRefusal(path, member, permissions, checkRoles, checkEnabled);
+        return GetNeverRefusal(path, member, isWrite)
+            ?? (!isWrite && !member.IsMethodEnabled() ? $"{path} is disabled" : null)
+            ?? GetRoleRefusal(path, member, permissions, isWrite);
     }
 
-    private static string? GetWriteRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool checkRoles)
+    /// <summary>
+    /// Gets why the editor refuses an action on the operation or property at the path, starting with the path, or null:
+    /// what an automation never does, and while the roles can be used, a target on a subject that is not visible to the
+    /// automation and what the roles refuse.
+    /// </summary>
+    internal static string? GetEditorRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
     {
-        if (GetWriteNever(member) is { } never)
+        if (GetNeverRefusal(path, member, isWrite) is { } never)
         {
-            return $"{path} {never}";
+            return never;
         }
 
-        return checkRoles && !permissions.CanWrite(member) ? GetDenial(path, member, permissions, PermissionAction.Write) : null;
+        if (permissions.Principal.Error is not null)
+        {
+            return null;
+        }
+
+        return permissions.IsVisible(member.Parent)
+            ? GetRoleRefusal(path, member, permissions, isWrite)
+            : $"{path} is not visible to the roles of the automation";
     }
 
-    private static string? GetCallRefusal(
-        string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool checkRoles, bool checkEnabled)
+    // Checked before the roles, so that the refusal says the actual reason; the system rules deny most of these as well.
+    private static string? GetNeverRefusal(string path, RegisteredSubjectProperty member, bool isWrite)
     {
+        if (isWrite)
+        {
+            return GetWriteNever(member) is { } writeNever ? $"{path} {writeNever}" : null;
+        }
+
         if (member.TryGetMethodMetadata() is not { } method)
         {
             return DescribeMissing(path, isWrite: false);
         }
 
-        // The system rules deny these calls as well; checked first, so that they stay refused whatever the policy allows
-        // and the refusal says the actual reason.
-        if (GetCallNever(method) is { } never)
+        return GetCallNever(method) is { } callNever ? $"{path} {callNever}" : null;
+    }
+
+    private static string? GetRoleRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
+    {
+        if (isWrite)
         {
-            return $"{path} {never}";
+            return permissions.CanWrite(member) ? null : GetDenial(path, member, permissions, PermissionAction.Write);
         }
 
-        if (checkEnabled && !member.IsMethodEnabled())
-        {
-            return $"{path} is disabled";
-        }
-
-        return checkRoles && !permissions.CanInvoke(member) ? GetDenial(path, member, permissions, AuthorizationActions.Execute) : null;
+        return permissions.CanInvoke(member) ? null : GetDenial(path, member, permissions, AuthorizationActions.Execute);
     }
 
     /// <summary>
@@ -125,7 +140,7 @@ public static class AutomationTargets
 
     private static string? CheckTarget(Automation automation, PrincipalPermissions permissions, string ruleKey, string path, bool isWrite) =>
         AutomationPreview.ResolveTarget(automation, ruleKey, path) is { } member
-            ? GetRefusal(path, member, permissions, isWrite, checkRoles: permissions.Principal.Error is null)
+            ? GetEditorRefusal(path, member, permissions, isWrite)
             : null;
 
     // Why an automation never calls the method, whatever its roles allow, as the rest of a refusal after the path; or null.
