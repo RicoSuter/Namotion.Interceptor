@@ -139,12 +139,8 @@ internal static class AgentMetadataAccess
     /// </summary>
     internal static bool CanWriteMetadata(RegisteredSubject subject, string? propertyName, McpServerConfiguration configuration)
         => MetadataValues.CanHaveMetadata(subject, propertyName) &&
-            configuration.AccessPolicy switch
-            {
-                null => true,
-                IMcpMetadataAccessPolicy policy => policy.CanWriteMetadata(subject, propertyName),
-                _ => false
-            };
+            configuration.AccessPolicy is IMcpMetadataAccessPolicy policy &&
+            policy.CanWriteMetadata(subject, propertyName);
 
     // The match is listed by the tools, and its metadata member is readable at the path at which get_property resolves it.
     private static bool IsReadable(RegisteredSubject storage, MetadataSearchMatch match, McpServerConfiguration configuration)
@@ -155,8 +151,7 @@ internal static class AgentMetadataAccess
             return false;
         }
 
-        return configuration.AccessPolicy is null ||
-            IsMetadataReadable(configuration, storage, target, match.Path, match.Property);
+        return IsMetadataReadable(configuration, storage, target, match.Path, match.Property);
     }
 
     // A value transformation can leave out the part of the metadata that matched, such as a hidden child in the order of
