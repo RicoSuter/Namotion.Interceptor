@@ -24,7 +24,6 @@ public class BuiltInRolesTests
 
         // Assert
         Assert.NotSame(AuthorizationPolicy.DenyAll, policy);
-        Assert.Contains(policy.Roles, role => role.Name == roleName);
     }
 
     [Theory]

@@ -400,26 +400,25 @@ public class AuthorizationPolicyTests
         var canReadMember = AuthorizationPolicy.DenyAll.CanRead(member);
         var isAnythingAllowed = AuthorizationPolicy.DenyAll.IsAllowed(member, new PermissionAction("anything"));
         var canReadSubject = AuthorizationPolicy.DenyAll.IsVisible(Registered(home));
-        var roles = AuthorizationPolicy.DenyAll.Roles;
 
         // Assert
         Assert.False(canReadMember);
         Assert.False(isAnythingAllowed);
         Assert.False(canReadSubject);
-        Assert.Empty(roles);
     }
 
     [Fact]
-    public void WhenCompiled_ThenRolesIsTheClosureIncludedFirst()
+    public void WhenAnIncludedRoleAndTheIncludingRoleBothAllow_ThenExplainNamesTheIncludedRole()
     {
         // Arrange
-        var reader = Role("Reader");
-        var agent = Role("Agent", includes: ["Reader"]);
+        var reader = Role("Reader", allow: [Rule(Read)]);
+        var agent = Role("Agent", allow: [Rule(Read)], includes: ["Reader"]);
+        var policy = Compile([agent, reader], ["Agent"], systemDeny: []);
 
         // Act
-        var policy = Compile([reader, agent], ["Agent"], systemDeny: []);
+        var decision = policy.Explain(Member(Create().Wifi!, nameof(Wifi.Ssid)), PermissionAction.Read);
 
         // Assert
-        Assert.Equal(["Reader", "Agent"], policy.Roles.Select(role => role.Name));
+        Assert.Equal("Reader", decision.AllowedBy?.Name);
     }
 }

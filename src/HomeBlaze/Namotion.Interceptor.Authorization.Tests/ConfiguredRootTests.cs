@@ -19,7 +19,7 @@ public class ConfiguredRootTests
         var other = new Home(context);
         var policy = AuthorizationDefinition.Create(
             [Role("Reader", allow: [Rule([PermissionAction.Read], paths: ["*"])])], [],
-            KnownActions, SlashPaths, root).Compile(["Reader"]);
+            KnownActions, SlashPaths, root, TestTags.Default).Compile(["Reader"]);
 
         // Act
         var canReadRoot = policy.CanRead(Member(root, nameof(Home.Wifi)));
