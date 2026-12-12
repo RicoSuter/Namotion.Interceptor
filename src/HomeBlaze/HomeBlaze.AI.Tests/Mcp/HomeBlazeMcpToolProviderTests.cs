@@ -677,20 +677,20 @@ public class HomeBlazeMcpToolProviderTests
         // Arrange
         var (room, factory) = CreateTestSetup(isReadOnly: false);
         object? capturedNames = null;
-        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetOrder", _ => new MethodMetadata(arguments =>
+        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetSequence", _ => new MethodMetadata(arguments =>
         {
             capturedNames = arguments?[0];
             return null;
         })
         {
             Kind = MethodKind.Operation,
-            PropertyName = "SetOrder",
+            PropertyName = "SetSequence",
             Parameters = [new MethodParameter { Name = "names", Type = typeof(string[]) }]
         });
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetOrder", parameters = new { names = new[] { "b", "a" } } });
+        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetSequence", parameters = new { names = new[] { "b", "a" } } });
         var result = await tool.Handler(input, CancellationToken.None);
 
         // Assert
@@ -796,7 +796,7 @@ public class HomeBlazeMcpToolProviderTests
             AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(AllowAllMcpAccessPolicy.Instance) : AllowAllMcpAccessPolicy.Instance
         };
         var invoker = new McpMethodInvoker(
-            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly, operationFilter: null);
+            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly);
         configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker, isReadOnly));
         return (room, new McpToolFactory(room, configuration));
     }

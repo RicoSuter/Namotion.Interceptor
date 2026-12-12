@@ -209,7 +209,6 @@ namespace HomeBlaze.Storage
         public System.Threading.Tasks.Task<bool> WriteConfigurationAsync(Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
         public static string GetNoPropertyMessage(string propertyName) { }
         public static string GetNoSubjectMessage(string path) { }
-        public static string? GetOrderNamesError(System.Collections.Generic.IEnumerable<string> names, System.Collections.Generic.IEnumerable<string> children) { }
     }
     public static class StorageFileRoute
     {

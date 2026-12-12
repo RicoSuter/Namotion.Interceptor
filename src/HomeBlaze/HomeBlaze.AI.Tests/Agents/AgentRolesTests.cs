@@ -413,7 +413,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAToolCallReadsAnEvaluatedPage_ThenAPropertyTheRolesDenyRendersEmpty()
+    public async Task WhenAToolCallReadsAnEvaluatedPage_ThenItIsRefusedWhileThePageRendersForPeople()
     {
         // Arrange
         var graph = await CreateGraphAsync(
@@ -423,13 +423,13 @@ public sealed class AgentRolesTests : IAsyncLifetime
                 Includes = [BuiltInRoles.ReaderName],
                 Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
             }));
-        string? evaluated = null;
+        string? error = null;
         graph.Provider.Handler = async (request, _, cancellationToken) =>
         {
             var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
             var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
                 JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
-            evaluated = result.GetProperty("result").GetString();
+            error = result.GetProperty("error").GetString();
             return new AgentTurnResult("Done.", null, null);
         };
         var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
@@ -445,124 +445,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
         Assert.Equal("Temperature: [21.5], humidity: [40]", page.ReadEvaluatedContent()?.Trim());
-        Assert.Equal("Temperature: [21.5], humidity: []", evaluated?.Trim());
-    }
-
-    [Fact]
-    public async Task WhenAnAgentWithTheDefaultRolesReadsAnEvaluatedPage_ThenADerivedTitleRenders()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("Device: [{{ /Device/Title }}]");
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Device"] = new TitledTestDevice { Name = "Pump" } };
-        string? evaluated = null;
-        graph.Provider.Handler = async (request, _, cancellationToken) =>
-        {
-            var invokeQuery = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeQueryToolName);
-            var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
-                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), cancellationToken));
-            evaluated = result.GetProperty("result").GetString();
-            return new AgentTurnResult("Done.", null, null);
-        };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName]
-        };
-        await AttachAndWaitForStartAsync(graph, agent);
-
-        // Act
-        await agent.SendMessageAsync("Read the notes.", CancellationToken.None);
-
-        // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
-        Assert.Equal("Device: [Pump]", evaluated?.Trim());
-    }
-
-    [Fact]
-    public async Task WhenAnMcpClientReadsAnEvaluatedPage_ThenTheStateOfAnAgentRendersEmptyWhileAnOrdinaryStateRenders()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("Temperature: [{{ /Temperature }}], agent: [{{ /Agent/Status }}]");
-        await AttachAndWaitForStartAsync(graph, new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance));
-        var invokeQuery = CreateMcpServerTools(graph)[HomeBlazeMcpToolProvider.InvokeQueryToolName];
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), CancellationToken.None));
-
-        // Assert
-        var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
-        Assert.DoesNotContain("agent: []", page.ReadEvaluatedContent());
-        Assert.Equal("Temperature: [21.5], agent: []", result.GetProperty("result").GetString()?.Trim());
-    }
-
-    [Fact]
-    public async Task WhenAnMcpClientReadsAnEvaluatedPageOnAFlowWithAReadCheck_ThenTheCheckOfTheFlowDoesNotApply()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("Temperature: [{{ /Temperature }}]");
-        var invokeQuery = CreateMcpServerTools(graph)[HomeBlazeMcpToolProvider.InvokeQueryToolName];
-
-        // Act
-        JsonElement result;
-        using (PropertyReadAccess.Enter(_ => false))
-        {
-            result = JsonSerializer.SerializeToElement(await invokeQuery.Handler(
-                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReadEvaluatedContent" }), CancellationToken.None));
-        }
-
-        // Assert
-        Assert.Equal("Temperature: [21.5]", result.GetProperty("result").GetString()?.Trim());
-    }
-
-    [Fact]
-    public async Task WhenARoleDeniesReadOnAHoldingProperty_ThenAPageExpressionBelowItRendersEmptyWithoutItsSourcePath()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("Kitchen: [{{ /Devices/Kitchen/Temperature }}], active: [{{ /Devices/Kitchen/Child/IsActive }}]");
-        AddDevices(graph);
-        var role = new AuthorizationRole
-        {
-            Name = "NoChildren",
-            Includes = [BuiltInRoles.ReaderName],
-            Deny = [new PermissionRule { Paths = ["**/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
-        };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
-
-        // Act
-        var browse = JsonSerializer.Serialize(await tools["get_property"].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Devices/Kitchen/Child/IsActive" }), CancellationToken.None));
-        var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: true);
-
-        // Assert
-        Assert.Contains("Path not found", browse);
-        Assert.Equal("Kitchen: [21 (/Devices/Kitchen/Temperature)], active: []", evaluated);
-    }
-
-    [Fact]
-    public async Task WhenARoleMakesOnlyOneBranchReadable_ThenPageExpressionsRenderItsValuesAndNotThoseOfOtherBranches()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync(
-            "Kitchen: [{{ /Devices/Kitchen/Child/IsActive }}], cellar: [{{ /Devices/Cellar/Child/IsActive }}], temperature: [{{ /Devices/Cellar/Temperature }}]");
-        AddDevices(graph);
-        var role = new AuthorizationRole
-        {
-            Name = "KitchenOnly",
-            Allow =
-            [
-                new PermissionRule { Tags = [MemberTags.State], Actions = [PermissionAction.Read] },
-                new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Children)], Actions = [PermissionAction.Read] },
-                new PermissionRule { Tags = [MemberTags.Subjects], Paths = ["Devices/Kitchen/**"], Actions = [PermissionAction.Read] },
-                new PermissionRule { Tags = [MemberTags.Query], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }
-            ]
-        };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
-
-        // Act
-        var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
-
-        // Assert
-        Assert.Equal("Kitchen: [Yes], cellar: [], temperature: [18]", evaluated);
+        Assert.Equal(
+            "'ReadEvaluatedContent' cannot be called through MCP; read the page with ReadRawContent and its values with get_property.",
+            error);
     }
 
     public static TheoryData<string> AuthorizationBlocks => new()
@@ -618,10 +503,11 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("/Devices/Kitchen")]
     [InlineData("/Devices/Cellar")]
     [InlineData("../../Devices/Cellar")]
     [InlineData("/Devices/Missing")]
-    public async Task WhenAPageEditAddsAWidgetOverASubjectTheRolesHide_ThenItIsRefusedAsIfTheSubjectDidNotExist(string path)
+    public async Task WhenAPageEditAddsAWidgetOverASubject_ThenItIsRefusedWhetherTheRolesShowTheSubjectOrNot(string path)
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -640,77 +526,10 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            $"The {typeof(Widget).FullName} block at line 3 refers to '{path}', which leads to no existing subject. (Parameter 'newText')",
+            $"The {typeof(Widget).FullName} block at line 3 refers to '{path}'. A new or changed layout block can refer to a subject " +
+            "only by a name that a layout block of the page declares, such as a ValueMap; add other references in the page editor. (Parameter 'newText')",
             result.GetProperty("error").GetString());
         Assert.Equal("# Notes", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
-    }
-
-    [Fact]
-    public async Task WhenAPageEditAddsAWidgetOverASubjectTheRolesShow_ThenThePageIsWritten()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        AddDevices(graph);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellar", graph.Root, CreateNoCellarEditorRole()), isReadOnly: false);
-        var newText = $"# Notes\n\n:: {typeof(Widget).FullName} Path=/Devices/Kitchen\n::";
-
-        // Act
-        var result = JsonSerializer.Serialize(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = newText }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Contains("\"success\":true", result);
-        Assert.Equal(newText, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
-    }
-
-    [Theory]
-    [InlineData("../../Devices/Cellar/Child")]
-    [InlineData("/Devices/Cellar/Child")]
-    [InlineData("../../Devices/Cellar/Missing")]
-    public async Task WhenAPageEditReachesASubjectOfTwoHoldersThroughTheHiddenOne_ThenItIsRefusedAsIfTheSubjectDidNotExist(string path)
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        AddDevicesSharingAChild(graph);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellarChild", graph.Root, CreateNoCellarChildEditorRole()), isReadOnly: false);
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
-            JsonSerializer.SerializeToElement(new
-            {
-                path = "/Storage/Notes.md",
-                old_text = "# Notes",
-                new_text = $"# Notes\n\n:: {typeof(Widget).FullName} Path={path}\n::"
-            }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Equal(
-            $"The {typeof(Widget).FullName} block at line 3 refers to '{path}', which leads to no existing subject. (Parameter 'newText')",
-            result.GetProperty("error").GetString());
-        Assert.Equal("# Notes", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
-    }
-
-    [Theory]
-    [InlineData("../../Devices/Kitchen/Child")]
-    [InlineData("/Devices/Kitchen/Child")]
-    public async Task WhenAPageEditReachesASubjectOfTwoHoldersThroughTheReadableOne_ThenThePageIsWritten(string path)
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        AddDevicesSharingAChild(graph);
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoCellarChild", graph.Root, CreateNoCellarChildEditorRole()), isReadOnly: false);
-        var newText = $"# Notes\n\n:: {typeof(Widget).FullName} Path={path}\n::";
-
-        // Act
-        var result = JsonSerializer.Serialize(await tools[HomeBlazeMarkdownToolProvider.EditMarkdownToolName].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", old_text = "# Notes", new_text = newText }),
-            CancellationToken.None));
-
-        // Assert
-        Assert.Contains("\"success\":true", result);
-        Assert.Equal(newText, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
     }
 
     private static AuthorizationRole CreateNoCellarEditorRole() => new()
@@ -718,123 +537,6 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Name = "NoCellar",
         Includes = [BuiltInRoles.AgentName],
         Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
-    };
-
-    // Hides the child of the cellar only as held there, not its members.
-    private static AuthorizationRole CreateNoCellarChildEditorRole() => new()
-    {
-        Name = "NoCellarChild",
-        Includes = [BuiltInRoles.AgentName],
-        Deny = [new PermissionRule { Paths = ["Devices/Cellar/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
-    };
-
-    // Devices/Kitchen and Devices/Cellar of AddDevices, whose Child is the same subject, first held by the kitchen.
-    private static void AddDevicesSharingAChild(Graph graph)
-    {
-        AddDevices(graph);
-        var devices = (AgentTestRoot)graph.Root.Children["Devices"];
-        ((TestThing)devices.Children["Cellar"]).Child = ((TestThing)devices.Children["Kitchen"]).Child;
-    }
-
-    [Theory]
-    [InlineData(false, "State: [warm]")]
-    [InlineData(true, "State: [Cannot resolve map: busy]")]
-    public async Task WhenARoleHidesAValueMap_ThenAPageExpressionCannotApplyIt(bool hidesMap, string expected)
-    {
-        // Arrange
-        var graph = await CreateGraphAsync($$$"""
-            :: {{{typeof(ValueMap).FullName}}}#busy
-            ::: Case When="value > 20" Text="warm"
-            ::
-
-            State: [{{ /Temperature | map:busy }}]
-            """);
-        var role = new AuthorizationRole
-        {
-            Name = "NoMap",
-            Includes = [BuiltInRoles.OperatorName],
-            Deny = hidesMap ? [new PermissionRule { Paths = ["Storage/Notes.md/busy/**"], Actions = [PermissionAction.Read] }] : []
-        };
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create(role.Name, graph.Root, role));
-
-        // Act
-        var evaluated = await ReadEvaluatedContentAsync(tools, includeSourcePaths: false);
-
-        // Assert
-        Assert.Equal(expected, evaluated?.Split('\n')[^1]);
-    }
-
-    [Fact]
-    public async Task WhenAnOperationChangesAProperty_ThenItsChangeHandlersDoNotRunUnderTheReadCheckOfTheCaller()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        var root = graph.Root.TryGetRegisteredSubject()!;
-        var humidity = root.TryGetProperty(nameof(AgentTestRoot.Humidity))!;
-        root.AddProperty<MethodMetadata>("Heat", _ => new MethodMetadata(_ =>
-        {
-            graph.Root.Temperature = 30;
-            return null;
-        })
-        {
-            Kind = MethodKind.Operation,
-            Title = "Heat",
-            PropertyName = "Heat"
-        });
-        bool? canReadInHandler = null;
-        using var subscription = ((IInterceptorSubject)graph.Root).Context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Where(change => change.Property.Name == nameof(AgentTestRoot.Temperature))
-            .Subscribe(_ => canReadInHandler = PropertyReadAccess.CanRead(humidity));
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", graph.Root, CreateNoHumidityRole()), isReadOnly: false);
-
-        // Act
-        var result = JsonSerializer.Serialize(await tools[HomeBlazeMcpToolProvider.InvokeOperationToolName].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/", method = "Heat" }), CancellationToken.None));
-
-        // Assert
-        Assert.Contains("\"success\":true", result);
-        Assert.Equal(30, graph.Root.Temperature);
-        Assert.True(canReadInHandler);
-    }
-
-    [Fact]
-    public async Task WhenAQueryRuns_ThenItRunsUnderTheReadCheckOfTheCaller()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        var root = graph.Root.TryGetRegisteredSubject()!;
-        var humidity = root.TryGetProperty(nameof(AgentTestRoot.Humidity))!;
-        var temperature = root.TryGetProperty(nameof(AgentTestRoot.Temperature))!;
-        bool? canReadHumidity = null;
-        bool? canReadTemperature = null;
-        root.AddProperty<MethodMetadata>("Check", _ => new MethodMetadata(_ =>
-        {
-            canReadHumidity = PropertyReadAccess.CanRead(humidity);
-            canReadTemperature = PropertyReadAccess.CanRead(temperature);
-            return null;
-        })
-        {
-            Kind = MethodKind.Query,
-            Title = "Check",
-            PropertyName = "Check"
-        });
-        var tools = CreateClientTools(graph, TestAccessPolicies.Create("NoHumidity", graph.Root, CreateNoHumidityRole()));
-
-        // Act
-        await tools[HomeBlazeMcpToolProvider.InvokeQueryToolName].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/", method = "Check" }), CancellationToken.None);
-
-        // Assert
-        Assert.False(canReadHumidity);
-        Assert.True(canReadTemperature);
-    }
-
-    private static AuthorizationRole CreateNoHumidityRole() => new()
-    {
-        Name = "NoHumidity",
-        Includes = [BuiltInRoles.OperatorName],
-        Deny = [new PermissionRule { Paths = ["**/" + nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Read] }]
     };
 
     [Fact]

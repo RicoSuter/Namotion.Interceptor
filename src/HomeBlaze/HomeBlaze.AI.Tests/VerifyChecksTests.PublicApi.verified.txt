@@ -400,11 +400,10 @@ namespace HomeBlaze.AI.Agents
 }
 namespace HomeBlaze.AI.Mcp
 {
-    public sealed class AuthorizationMcpAccessPolicy : HomeBlaze.AI.Mcp.IMcpMetadataAccessPolicy, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
+    public sealed class AuthorizationMcpAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
     {
         public AuthorizationMcpAccessPolicy(System.Func<Namotion.Interceptor.Authorization.AuthorizationPolicy> getPolicy) { }
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; }
-        public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
     }
     public class HomeBlazeMarkdownSearchToolProvider : Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider
@@ -425,10 +424,6 @@ namespace HomeBlaze.AI.Mcp
         public const string InvokeOperationToolName = "invoke_operation";
         public const string InvokeQueryToolName = "invoke_query";
         public System.Collections.Generic.IEnumerable<Namotion.Interceptor.Mcp.McpToolInfo> GetTools() { }
-    }
-    public interface IMcpMetadataAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
-    {
-        bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
     }
     public static class McpToolProviderServiceCollectionExtensions
     {

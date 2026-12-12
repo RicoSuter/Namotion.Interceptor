@@ -130,7 +130,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         var (root, storage, services) = await CreateGraphAsync();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, TestAccessPolicies.Everything(root));
         // The read-only server offers neither the Markdown tools nor invoke_operation, so the call goes to the invoker they share.
-        var invoker = new McpMethodInvoker(() => root, configuration, services, NullLogger.Instance, isReadOnly, operationFilter: null);
+        var invoker = new McpMethodInvoker(() => root, configuration, services, NullLogger.Instance, isReadOnly);
         var arguments = methodName == HomeBlazeMarkdownToolProvider.ReplaceContentMethodName
             ? JsonSerializer.SerializeToElement(new { content = "# Rewritten" })
             : JsonSerializer.SerializeToElement(new { oldText = "# Notes\n\nThe freezer is cold.", newText = "# Rewritten" });
@@ -321,31 +321,6 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         Assert.StartsWith("'Notes.md' already exists in this folder.", create.GetProperty("error").GetString());
         Assert.StartsWith("'Notes.json' is not a valid Markdown file name", badName.GetProperty("error").GetString());
         Assert.False(File.Exists(Path.Combine(_directory.FullName, "Notes.json")));
-    }
-
-    [Fact]
-    public async Task WhenAnOperationFilterRefusesTheOperation_ThenTheToolsRefuseItToo()
-    {
-        // Arrange
-        var (root, _, services) = await CreateGraphAsync();
-        var invoker = new McpMethodInvoker(
-            () => root,
-            new McpServerConfiguration { PathProvider = new StateAttributePathProvider(), AccessPolicy = AllowAllMcpAccessPolicy.Instance },
-            services, NullLogger.Instance, isReadOnly: false, operationFilter: (_, method, _) => $"{method.PropertyName} is refused.");
-        var provider = new HomeBlazeMarkdownToolProvider(invoker, isReadOnly: false);
-        var tools = provider.GetTools().ToDictionary(tool => tool.Name);
-
-        // Act
-        var edit = await CallAsync(tools["edit_markdown"], new { path = NotesPath, old_text = "cold", new_text = "warm" });
-        var write = await CallAsync(tools["write_markdown"], new { path = NotesPath, content = "# Rewritten" });
-        var create = await CallAsync(tools["create_markdown"], new { folder_path = DocsPath, name = "New.md", content = "# New" });
-
-        // Assert
-        Assert.Equal("ReplaceText is refused.", edit.GetProperty("error").GetString());
-        Assert.Equal("ReplaceContent is refused.", write.GetProperty("error").GetString());
-        Assert.Equal("CreateMarkdownFile is refused.", create.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", ReadFile("Notes.md"));
-        Assert.False(File.Exists(Path.Combine(_directory.FullName, "Docs", "New.md")));
     }
 
     [Fact]

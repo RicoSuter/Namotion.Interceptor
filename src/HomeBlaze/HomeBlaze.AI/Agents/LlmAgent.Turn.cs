@@ -81,8 +81,7 @@ public partial class LlmAgent
                 Instructions,
                 Memory.GetSnapshot(),
                 backendTools.Exists(tool => tool.LoadsWebContent),
-                AgentToolSet.HasMarkdownTool(allowedTools),
-                allowedTools.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName)),
+                AgentToolSet.HasMarkdownTool(allowedTools)),
             message,
             isBackground ? BackgroundModel ?? Model : Model,
             isBackground ? BackgroundEffort ?? Effort : Effort,
@@ -118,8 +117,7 @@ public partial class LlmAgent
     }
 
     // A backend may call tools on a flow that does not descend from RunTurnAsync, such as an HTTP request of
-    // the MCP route, so each call sets the policy of the call on its own flow only. The read check of page expressions is
-    // set by the method invoker of the tools, for every client.
+    // the MCP route, so each call sets the policy of the call on its own flow only.
     private static McpToolInfo WithCallScope(McpToolInfo tool, AuthorizationMcpAccessPolicy accessPolicy) => new(tool)
     {
         Handler = async (input, cancellationToken) =>
