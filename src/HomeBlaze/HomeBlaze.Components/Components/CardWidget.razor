@@ -9,7 +9,7 @@
 
 @if (card is not null)
 {
-    var style = _styleCache.GetStyle(card.Height, card.AspectRatio, card.Color, out var styleError);
+    var style = _styleCache.GetStyle(card.Height, card.AspectRatio, card.Color, card.TextColor, out var styleError);
     var title = _title.Render(card.Title, PathResolver, card, default(ValueBinding), TimeZone, out var titleError);
     var subtitle = _subtitle.Render(card.Subtitle, PathResolver, card, default(ValueBinding), TimeZone, out var subtitleError);
     if ((styleError ?? titleError ?? subtitleError) is { } error)
