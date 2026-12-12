@@ -209,40 +209,12 @@ public class AuthorizationDefinitionTests
     }
 
     [Fact]
-    public void WhenNoTagProviderIsGivenAndNoRuleHasTags_ThenTheRulesEvaluate()
-    {
-        // Arrange
-        var home = Create();
-        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read, paths: ["**/Ssid"])])], [], KnownActions, SlashPaths, home);
-
-        // Act
-        var policy = definition.Compile(["Reader"]);
-
-        // Assert
-        Assert.True(policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid))));
-        Assert.False(policy.CanRead(Member(home.Wifi!, nameof(Wifi.Password))));
-    }
-
-    [Fact]
-    public void WhenNoTagProviderIsGivenAndARoleRuleHasTags_ThenCompileOfThatRoleThrows()
-    {
-        // Arrange
-        AuthorizationRole[] roles = [Role("Reader", deny: [Rule(Read, tags: ["secret"])]), Role("Writer", allow: [Rule([PermissionAction.Write])])];
-        var definition = AuthorizationDefinition.Create(roles, [], KnownActions, SlashPaths, new Models.Home());
-
-        // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Reader"]));
-        Assert.Equal("A rule of role 'Reader' selects tags, but no tag provider is given.", exception.Message);
-        Assert.True(definition.Compile(["Writer"]).CanWrite(Member(Create().Wifi!, nameof(Wifi.Ssid))));
-    }
-
-    [Fact]
-    public void WhenNoTagProviderIsGivenAndASystemDenyRuleHasTags_ThenCreateThrows()
+    public void WhenTheTagProviderIsNull_ThenCreateThrows()
     {
         // Act & Assert
-        var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([], [Rule(Read, tags: ["secret"])], KnownActions, SlashPaths, new Models.Home()));
-        Assert.Equal("A rule of the system rules selects tags, but no tag provider is given.", exception.Message);
+        var exception = Assert.Throws<ArgumentNullException>(
+            () => AuthorizationDefinition.Create([], [], KnownActions, SlashPaths, new Models.Home(), null!));
+        Assert.Equal("tagProvider", exception.ParamName);
     }
 
     [Fact]
@@ -313,7 +285,7 @@ public class AuthorizationDefinitionTests
     {
         // Arrange
         var home = Create();
-        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read)])], default(ImmutableArray<PermissionRule>), KnownActions, SlashPaths, home);
+        var definition = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read)])], default(ImmutableArray<PermissionRule>), KnownActions, SlashPaths, home, TestTags.Default);
 
         // Act
         var policy = definition.Compile(["Reader"]);
@@ -330,7 +302,7 @@ public class AuthorizationDefinitionTests
 
         // Act
         var policy = AuthorizationDefinition
-            .Create(default(ImmutableArray<AuthorizationRole>), [], default(ImmutableArray<PermissionAction>), SlashPaths, new Models.Home())
+            .Create(default(ImmutableArray<AuthorizationRole>), [], default(ImmutableArray<PermissionAction>), SlashPaths, new Models.Home(), TestTags.Default)
             .Compile(default(ImmutableArray<string>));
 
         // Assert

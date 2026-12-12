@@ -39,8 +39,8 @@ public class SelectorValidationTests
             "tag" => () => Compile(Role("Reader", deny: [Rule([PermissionAction.Read], tags: [value])])),
             "role" => () => Compile(Role(value)),
             "include" => () => Compile([Role("Base"), Role("Agent", includes: [value])], ["Agent"], systemDeny: []),
-            "action" => () => AuthorizationDefinition.Create([], [], [new PermissionAction(value)], SlashPaths, new Models.Home()),
-            "known tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), knownTags: [value]),
+            "action" => () => AuthorizationDefinition.Create([], [], [new PermissionAction(value)], SlashPaths, new Models.Home(), TestTags.Default),
+            "known tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), TestTags.Default, knownTags: [value]),
             _ => throw new ArgumentOutOfRangeException(nameof(place), place, null)
         };
 
@@ -94,7 +94,7 @@ public class SelectorValidationTests
 
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(
-            () => AuthorizationDefinition.Create([], systemDeny, KnownActions, SlashPaths, new Models.Home()));
+            () => AuthorizationDefinition.Create([], systemDeny, KnownActions, SlashPaths, new Models.Home(), TestTags.Default));
         Assert.Equal($"A rule of the system rules has the type 'Wifi', {NotAFullName}", exception.Message);
     }
 
