@@ -152,12 +152,7 @@ internal sealed class AuthorizationSnapshot
             return new AuthorizationResult(AuthorizationPolicy.DenyAll, "A role name is empty.");
         }
 
-        if (_policies.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        return _policies.GetOrAdd(key, Compile(key.Names));
+        return _policies.GetOrAdd(key, static (roleNameSet, snapshot) => snapshot.Compile(roleNameSet.Names), this);
     }
 
     private static readonly AuthorizationResult GraphNotLoaded =
