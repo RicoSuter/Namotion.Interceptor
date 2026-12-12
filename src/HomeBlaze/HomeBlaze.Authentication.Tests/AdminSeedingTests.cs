@@ -1,4 +1,5 @@
 using HomeBlaze.Authentication.Data;
+using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Identity;

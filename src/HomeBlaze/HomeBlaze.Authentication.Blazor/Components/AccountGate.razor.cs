@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using HomeBlaze.Authentication.Blazor.Permissions;
+using HomeBlaze.Authentication.Blazor.Sessions;
 using HomeBlaze.Components.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
