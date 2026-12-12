@@ -17,13 +17,30 @@
 
     <MudTextField @bind-Value="_appKey" @bind-Value:after="OnFieldChanged"
                   Label="@(IsAppKeyKept ? "App Key (leave empty to keep the current one)" : "App Key")"
-                  Required="@(!IsAppKeyKept)"
+                  Required="@(!IsAppKeyKept && PairedAppKey is null)"
                   RequiredError="App Key is required"
                   HelperText="@AppKeyHelperText"
                   InputType="InputType.Password"
                   UserAttributes="_appKeyAttributes"
                   Immediate="true"
                   Class="mt-4" />
+
+    @if (PairedAppKey is null || IsAppKeyTyped)
+    {
+        <MudText Typo="Typo.caption" Class="d-block mt-2">
+            @(IsAppKeyKept ? "To replace the App Key, such as after the bridge was reset, press" : "Or press") the Link button
+            on the bridge and then Pair, which gets a new App Key from the bridge at the host address above once it reports
+            the bridge ID above.
+        </MudText>
+        <HueBridgePairButton HostAddress="@NormalizedHostAddress"
+                             BridgeId="@NormalizedBridgeId"
+                             OnPaired="OnPaired"
+                             Class="mt-2" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Success" Class="mt-2">Paired with the bridge. Save stores the new App Key.</MudAlert>
+    }
 
     <MudNumericField @bind-Value="_pollingIntervalSeconds" @bind-Value:after="OnFieldChanged"
                      Label="Polling Interval (seconds)" Min="HueBridge.MinimumIntervalSeconds" Max="HueBridge.MaximumIntervalSeconds" Class="mt-4" />
@@ -64,6 +81,9 @@
     private string? _bridgeId;
     private string? _hostAddress;
     private string? _appKey;
+
+    // The key from pairing with the host and bridge ID it was obtained for; never shown in the field.
+    private (string AppKey, string HostAddress, string BridgeId)? _pairing;
     private int _pollingIntervalSeconds = HueBridge.DefaultPollingIntervalSeconds;
     private int _retryIntervalSeconds = HueBridge.DefaultRetryIntervalSeconds;
 
@@ -85,11 +105,17 @@
     // Compared with the live address, which can change while the dialog is open, so that a key goes only to the host shown here.
     private bool IsLiveHostAddressDifferent => NormalizedHostAddress != NormalizeHostAddress(BridgeSubject?.HostAddress);
 
-    // The stored key is kept only for the host it was stored with, so that it is never sent to another host.
-    private bool IsAppKeyKept => HasStoredAppKey && !IsLiveHostAddressDifferent;
+    // The bridge sends the key to whichever host reports this ID, so another ID redirects the key like another host.
+    private bool IsLiveBridgeIdDifferent =>
+        !string.Equals(NormalizedBridgeId, BridgeSubject?.BridgeId?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // The stored key is kept only for the host and bridge it was stored with, so that it is never sent to another bridge.
+    private bool IsAppKeyKept => HasStoredAppKey && !IsLiveHostAddressDifferent && !IsLiveBridgeIdDifferent;
 
     private string? AppKeyHelperText =>
-        HasStoredAppKey && !IsAppKeyKept ? "Enter the App Key again: the host address has changed, so saving removes the current one" : null;
+        HasStoredAppKey && !IsAppKeyKept
+            ? "Enter the App Key again or pair: the host address or bridge ID has changed, so saving removes the current one"
+            : null;
 
     private string? HostAddressError => HueBridge.ValidateHostAddress(_hostAddress);
 
@@ -98,13 +124,35 @@
                            _pollingIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds &&
                            _retryIntervalSeconds is >= HueBridge.MinimumIntervalSeconds and <= HueBridge.MaximumIntervalSeconds;
 
-    public bool IsDirty => _bridgeId != _originalBridgeId ||
+    public bool IsDirty => NormalizedBridgeId != _originalBridgeId ||
                            NormalizedHostAddress != _originalHostAddress ||
                            IsAppKeyChanged ||
                            _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
                            _retryIntervalSeconds != _originalRetryIntervalSeconds;
 
-    private bool IsAppKeyChanged => !string.IsNullOrWhiteSpace(_appKey);
+    private bool IsAppKeyChanged => NewAppKey is not null;
+
+    private bool IsAppKeyTyped => !string.IsNullOrWhiteSpace(_appKey);
+
+    private string? NormalizedBridgeId => string.IsNullOrWhiteSpace(_bridgeId) ? null : _bridgeId.Trim();
+
+    // Used only while the form still shows the host and bridge ID it was obtained for.
+    private string? PairedAppKey =>
+        _pairing is { } pairing &&
+        pairing.HostAddress == NormalizedHostAddress &&
+        string.Equals(pairing.BridgeId, NormalizedBridgeId, StringComparison.OrdinalIgnoreCase)
+            ? pairing.AppKey
+            : null;
+
+    // The last of typing and pairing wins: pairing empties the field, and a key typed afterwards replaces the paired one.
+    private string? NewAppKey => IsAppKeyTyped ? _appKey : PairedAppKey;
+
+    private void OnPaired((string AppKey, string HostAddress, string BridgeId) pairing)
+    {
+        _pairing = pairing;
+        _appKey = null;
+        OnFieldChanged();
+    }
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -119,7 +167,7 @@
             _retryIntervalSeconds = LoadInterval(BridgeSubject.RetryInterval, HueBridge.DefaultRetryIntervalSeconds);
         }
 
-        _originalBridgeId = _bridgeId;
+        _originalBridgeId = NormalizedBridgeId;
         _originalHostAddress = NormalizedHostAddress;
         _originalPollingIntervalSeconds = _pollingIntervalSeconds;
         _originalRetryIntervalSeconds = _retryIntervalSeconds;
@@ -138,22 +186,28 @@
     {
         if (BridgeSubject != null && IsValid)
         {
+            // Removed before the bridge ID or host changes, so that the stored key is never sent to another bridge.
+            if (!IsAppKeyKept)
+            {
+                BridgeSubject.AppKey = null;
+            }
+
             _hostAddress = NormalizedHostAddress;
+            _bridgeId = NormalizedBridgeId;
             BridgeSubject.BridgeId = _bridgeId;
             if (IsLiveHostAddressDifferent)
             {
-                // Removed before the host changes, so that the stored key is never sent to the new host.
-                BridgeSubject.AppKey = null;
                 BridgeSubject.HostAddress = _hostAddress;
             }
 
-            if (IsAppKeyChanged)
+            if (NewAppKey is { } appKey)
             {
-                BridgeSubject.AppKey = _appKey;
+                BridgeSubject.AppKey = appKey;
             }
 
             // Emptied also when only spaces were typed, which change nothing.
             _appKey = null;
+            _pairing = null;
             BridgeSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
             BridgeSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
 

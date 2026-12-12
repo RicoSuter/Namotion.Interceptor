@@ -69,8 +69,6 @@ public partial class HueBridge : BackgroundService,
     private const string InvalidHostAddressMessage =
         "Enter an IP address or host name, optionally with a port, without https://. An IPv6 address needs brackets.";
 
-    private static readonly TimeSpan HostAddressTimeout = TimeSpan.FromSeconds(5);
-
     private readonly ILogger<HueBridge> _logger;
     private readonly Func<HttpMessageHandler> _createIdentityHandler;
     private readonly Func<IReadOnlyList<IBridgeLocator>> _createLocators;
@@ -325,7 +323,7 @@ public partial class HueBridge : BackgroundService,
                 Status = ServiceStatus.Starting;
                 StatusMessage = null;
 
-                if (string.IsNullOrEmpty(BridgeId) || string.IsNullOrEmpty(AppKey))
+                if (string.IsNullOrWhiteSpace(BridgeId) || string.IsNullOrEmpty(AppKey))
                 {
                     Status = ServiceStatus.Error;
                     StatusMessage = "Bridge not configured. Set BridgeId and AppKey.";
@@ -449,8 +447,7 @@ public partial class HueBridge : BackgroundService,
                 // would otherwise throw past the catch that exists to contain it.
                 var bridges = await locator.LocateBridgesAsync(locatorCancellation.Token);
                 // Locators and the mDNS announcement differ in the case of the ID.
-                bridge = bridges.FirstOrDefault(locatedBridge =>
-                    string.Equals(locatedBridge.BridgeId, BridgeId, StringComparison.OrdinalIgnoreCase));
+                bridge = bridges.FirstOrDefault(locatedBridge => HueBridgeIdentity.IsSameBridgeId(locatedBridge.BridgeId, BridgeId));
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -487,15 +484,13 @@ public partial class HueBridge : BackgroundService,
             return null;
         }
 
-        using var timeoutCancellation = new CancellationTokenSource(HostAddressTimeout, _timeProvider);
-        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, timeoutCancellation.Token);
-
+        var bridgeId = BridgeId;
+        bool isMatch;
         string reportedBridgeId;
         try
         {
-            reportedBridgeId = await HueBridgeIdentity.ReadBridgeIdAsync(
-                _createIdentityHandler(), baseAddress, requestCancellation.Token);
+            (isMatch, reportedBridgeId) = await HueBridgeIdentity.CheckBridgeIdAsync(
+                _createIdentityHandler(), baseAddress, bridgeId, _timeProvider, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -504,8 +499,7 @@ public partial class HueBridge : BackgroundService,
             return null;
         }
 
-        var bridgeId = BridgeId;
-        if (!string.Equals(reportedBridgeId, bridgeId, StringComparison.OrdinalIgnoreCase))
+        if (!isMatch)
         {
             _logger.LogWarning(
                 "The Hue bridge at the host address {HostAddress} is {ReportedBridgeId} and not {BridgeId}, searching for the bridge.",
