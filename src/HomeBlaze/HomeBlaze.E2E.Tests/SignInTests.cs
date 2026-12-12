@@ -289,6 +289,30 @@ public class SignInTests
         Assert.Equal("/pages/Demo/Controls.md", new Uri(otherPage.Url).AbsolutePath);
     }
 
+    [Fact]
+    public async Task WhenASignedInPageStaysOpenForAnHour_ThenItRequestsTheKeepAliveInTheBackground()
+    {
+        // Arrange
+        var userName = TestNames.Create("panel");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.ReaderName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        // For the whole context, so that the timer the script starts on the next page runs on this clock.
+        await page.Clock.InstallAsync();
+        // The fake clock hides the resource timing entries, so the script is awaited by its response.
+        var script = page.WaitForResponseAsync(response => new Uri(response.Url).AbsolutePath.Contains("/UserMenu."));
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/Controls.md");
+        await page.WaitUntilInteractiveAsync();
+        // Resolves once the module ran, which started its timer.
+        await page.EvaluateAsync("url => import(url).then(() => true)", (await script).Url);
+        var keepAlive = page.WaitForResponseAsync(response => new Uri(response.Url).AbsolutePath == "/account/keep-alive");
+
+        // Act
+        await page.Clock.FastForwardAsync((long)TimeSpan.FromHours(1).TotalMilliseconds);
+
+        // Assert
+        Assert.Equal(204, (await keepAlive).Status);
+    }
+
     private async Task SetAnonymousRolesAsync(IReadOnlyCollection<string> roles)
     {
         var result = await _fixture.CreateAdministration().SetRolesAsync(NameRules.AnonymousUserName, roles, CancellationToken.None);

@@ -42,7 +42,7 @@ else
     private ClaimsPrincipal? _user;
     private MudMenu? _menu;
     private bool _isDisposed;
-    private bool _isSignOutScriptLoaded;
+    private bool _areSessionScriptsLoaded;
 
     protected override void OnInitialized() => CurrentUser.Changed += OnCurrentUserChanged;
 
@@ -51,13 +51,15 @@ else
         _user = AuthenticationState is null ? null : (await AuthenticationState).User;
     }
 
-    // Loaded while signed in, also before the menu opens, so that this tab reloads when another tab signs out.
+    // Loaded while signed in, also before the menu opens, so that this tab reloads when another tab signs out, and the
+    // session stays alive while the page is open.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_isSignOutScriptLoaded && _user?.Identity?.IsAuthenticated == true)
+        if (!_areSessionScriptsLoaded && _user?.Identity?.IsAuthenticated == true)
         {
-            _isSignOutScriptLoaded = true;
-            await SignOutScript.LoadAsync(JsRuntime);
+            _areSessionScriptsLoaded = true;
+            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.SignOutModulePath);
+            await SessionScripts.LoadAsync(JsRuntime, SessionScripts.KeepAliveModulePath, AccountEndpoints.KeepAlivePath.TrimStart('/'));
         }
     }
 
