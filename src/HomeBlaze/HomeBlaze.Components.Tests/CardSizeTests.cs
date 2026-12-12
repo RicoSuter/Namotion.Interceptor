@@ -124,12 +124,12 @@ public class CardSizeTests
     {
         // Arrange
         var cache = new CardStyleCache();
-        var first = cache.GetStyle(240, null, out _);
+        var first = cache.GetStyle(240, null, null, out _, out _);
 
         // Act
-        var second = cache.GetStyle(240, null, out var error);
-        var changed = cache.GetStyle(null, "4:3", out _);
-        var invalid = cache.GetStyle(null, "wide", out var invalidError);
+        var second = cache.GetStyle(240, null, null, out _, out var error);
+        var changed = cache.GetStyle(null, "4:3", null, out _, out _);
+        var invalid = cache.GetStyle(null, "wide", null, out _, out var invalidError);
 
         // Assert
         Assert.Same(first, second);
