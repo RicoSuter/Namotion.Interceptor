@@ -19,7 +19,7 @@ internal sealed class SunSpecTestServer : IDisposable
     private readonly Dictionary<byte, List<(int Start, int End)>> _allowedRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End, int MinimumQuantity)>> _silentRanges = [];
     private readonly Dictionary<byte, List<(int Start, int End)>> _droppedRanges = [];
-    private readonly Dictionary<byte, List<(int Start, int End)>> _busyRanges = [];
+    private readonly Dictionary<byte, List<(int Start, int End, int MinimumQuantity)>> _busyRanges = [];
     private readonly ConcurrentQueue<(byte UnitId, int Address, int Quantity)> _requests = new();
     private TaskCompletionSource _silenceReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ModbusTcpServer? _server;
@@ -211,14 +211,20 @@ internal sealed class SunSpecTestServer : IDisposable
     }
 
     /// <summary>
-    /// Answers reads overlapping [<paramref name="start"/>, <paramref name="end"/>) of a unit with exception 6 (server
-    /// busy), like a device that is busy with something else.
+    /// Answers reads of at least <paramref name="minimumQuantity"/> registers overlapping [<paramref name="start"/>,
+    /// <paramref name="end"/>) of a unit with exception 6 (server busy), like a device that is busy with something else.
     /// </summary>
-    public void SetBusyRange(int start, int end, byte unitId = 1)
+    public void SetBusyRange(int start, int end, byte unitId = 1, int minimumQuantity = 1)
     {
         lock (_stateLock)
         {
-            GetOrAdd(_busyRanges, unitId).Add((start, end));
+            if (!_busyRanges.TryGetValue(unitId, out var list))
+            {
+                list = [];
+                _busyRanges[unitId] = list;
+            }
+
+            list.Add((start, end, minimumQuantity));
         }
     }
 
@@ -306,6 +312,10 @@ internal sealed class SunSpecTestServer : IDisposable
     private static bool Overlaps(Dictionary<byte, List<(int Start, int End)>> ranges, byte unitId, int address, int quantity)
         => ranges.TryGetValue(unitId, out var list) && list.Exists(range => address < range.End && address + quantity > range.Start);
 
+    private static bool Overlaps(Dictionary<byte, List<(int Start, int End, int MinimumQuantity)>> ranges, byte unitId, int address, int quantity)
+        => ranges.TryGetValue(unitId, out var list) &&
+           list.Exists(range => quantity >= range.MinimumQuantity && address < range.End && address + quantity > range.Start);
+
     private ModbusTcpServer GetServer() => _server ?? throw new InvalidOperationException("The test server is not started.");
 
     private ModbusExceptionCode ValidateRequest(ModbusTcpServer server, TaskCompletionSource silenceReleased, byte unitId, ModbusFunctionCode functionCode, ushort address, ushort quantity)
@@ -335,8 +345,7 @@ internal sealed class SunSpecTestServer : IDisposable
                 return ModbusExceptionCode.ServerDeviceBusy;
             }
 
-            isSilent = _silentRanges.TryGetValue(unitId, out var silentRanges) &&
-                       silentRanges.Exists(range => quantity >= range.MinimumQuantity && address < range.End && address + quantity > range.Start);
+            isSilent = Overlaps(_silentRanges, unitId, address, quantity);
         }
 
         if (isSilent)

@@ -4,6 +4,7 @@
   "wordOrder": "LowWordFirst",
   "match": { "manufacturer": "SolarEdge" },
   "addresses": [ 57600, 57856 ],
+  "guard": "RatedEnergy",
   "pointOptions": {
     "StateOfEnergy": { "minimum": 0, "maximum": 100 },
     "StateOfHealth": { "minimum": 0, "maximum": 100 },

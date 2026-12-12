@@ -4,10 +4,11 @@
 namespace Namotion.Devices.SunSpec.Blocks
 {
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecBlock : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusUnitIdProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecBlock : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, Namotion.Interceptor.Modbus.IModbusUnitIdProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public int BaseAddress { get; }
         public string DefinitionName { get; }
+        public Namotion.Interceptor.Modbus.ModbusGuard? Guard { get; }
         public string Name { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
         public Namotion.Devices.SunSpec.Blocks.SunSpecBlockState State { get; }
@@ -56,7 +57,7 @@ namespace Namotion.Devices.SunSpec.Blocks
 }
 namespace Namotion.Devices.SunSpec
 {
-    public interface ISunSpecModel : Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider
+    public interface ISunSpecModel : Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider
     {
         int Length { get; }
         int ModelId { get; }
@@ -170,7 +171,7 @@ namespace Namotion.Devices.SunSpec
 namespace Namotion.Devices.SunSpec.Models
 {
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecAcMeter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecAcMeter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecAcMeter(int modelId, int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -435,7 +436,7 @@ namespace Namotion.Devices.SunSpec.Models
         M_EVENT_OEM15 = 1073741824u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecBasicSettings : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecBasicSettings : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecBasicSettings(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -549,7 +550,7 @@ namespace Namotion.Devices.SunSpec.Models
         MAINTAIN = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecBattery : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecBattery : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecBattery(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Total DC Current", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -818,7 +819,7 @@ namespace Namotion.Devices.SunSpec.Models
         OTHER = 99,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecCommon : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecCommon : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecCommon(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -854,7 +855,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecDerAcMeasurement : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecDerAcMeasurement : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecDerAcMeasurement(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Total AC Current", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -1156,7 +1157,7 @@ namespace Namotion.Devices.SunSpec.Models
         DERATED = 16384u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecDerCapacity : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecDerCapacity : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecDerCapacity(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="AC Current Max Setting", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -1359,7 +1360,7 @@ namespace Namotion.Devices.SunSpec.Models
         CAT_B = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecDerDcMeasurement : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecDerDcMeasurement : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecDerDcMeasurement(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -1506,7 +1507,7 @@ namespace Namotion.Devices.SunSpec.Models
         public Namotion.Interceptor.PropertyReference? TryGetScaleFactorProperty(string propertyName) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecDynamicModel : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecDynamicModel : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public int BaseAddress { get; }
         public int Length { get; }
@@ -1523,7 +1524,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecFloatAcMeter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecFloatAcMeter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecFloatAcMeter(int modelId, int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -1768,7 +1769,7 @@ namespace Namotion.Devices.SunSpec.Models
         M_EVENT_OEM15 = 1073741824u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecFloatInverter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecFloatInverter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecFloatInverter(int modelId, int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -1920,7 +1921,7 @@ namespace Namotion.Devices.SunSpec.Models
         STANDBY = 8,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecImmediateControls : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecImmediateControls : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecImmediateControls(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -2034,7 +2035,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecInverter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecInverter : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IElectricalFrequencySensor, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecInverter(int modelId, int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -2210,7 +2211,7 @@ namespace Namotion.Devices.SunSpec.Models
         STANDBY = 8,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecInverterStatus : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecInverterStatus : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecInverterStatus(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Title="ActVAh", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.VoltAmpereHour)]
@@ -2348,7 +2349,7 @@ namespace Namotion.Devices.SunSpec.Models
         TEST = 8,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecIrradiance : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecIrradiance : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecIrradiance(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -2398,7 +2399,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecLithiumIonBank : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecLithiumIonBank : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecLithiumIonBank(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(24, Namotion.Interceptor.Modbus.ModbusDataType.S16, Access=Namotion.Interceptor.Modbus.ModbusAccess.ReadOnly, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -2682,7 +2683,7 @@ namespace Namotion.Devices.SunSpec.Models
         CONTACTOR_STATUS = 2u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecLithiumIonModule : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecLithiumIonModule : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecLithiumIonModule(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -2803,7 +2804,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecLithiumIonString : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecLithiumIonString : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecLithiumIonString(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="String Current", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -3067,7 +3068,7 @@ namespace Namotion.Devices.SunSpec.Models
         CONTACTOR_STATUS = 2u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel10 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel10 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel10(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -3108,7 +3109,7 @@ namespace Namotion.Devices.SunSpec.Models
         WIRELESS = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel11 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel11 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel11(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -3171,7 +3172,7 @@ namespace Namotion.Devices.SunSpec.Models
         TESTING = 3,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel12 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel12 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel12(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="IP")]
@@ -3234,7 +3235,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel125 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel125 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel125(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -3285,7 +3286,7 @@ namespace Namotion.Devices.SunSpec.Models
         LEVEL = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel126 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel126 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel126(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -3504,7 +3505,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel127 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel127 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel127(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -3556,7 +3557,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel128 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel128 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel128(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="ArGraMod")]
@@ -3621,7 +3622,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel129 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel129 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel129(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -3855,7 +3856,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLE_NTP = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel13 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel13 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel13(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="IP")]
@@ -3918,7 +3919,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel130 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel130 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel130(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -4117,7 +4118,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel131 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel131 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel131(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -4327,7 +4328,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel132 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel132 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel132(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -4545,7 +4546,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel133 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel133 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel133(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="ActSchd")]
@@ -4762,7 +4763,7 @@ namespace Namotion.Devices.SunSpec.Models
         OTHER = 99,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel134 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel134 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel134(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -4987,7 +4988,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel135 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel135 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel135(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -5186,7 +5187,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel136 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel136 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel136(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -5385,7 +5386,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel137 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel137 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel137(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -5584,7 +5585,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel138 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel138 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel138(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -5783,7 +5784,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel139 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel139 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel139(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -6024,7 +6025,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLE_NTP = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel14 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel14 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel14(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Address")]
@@ -6066,7 +6067,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel140 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel140 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel140(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -6272,7 +6273,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel141 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel141 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel141(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -6471,7 +6472,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel142 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel142 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel142(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -6670,7 +6671,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel143 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel143 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel143(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -6876,7 +6877,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel144 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel144 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel144(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ActCrv")]
@@ -7082,7 +7083,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel145 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel145 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel145(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Default Ramp Rate", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
@@ -7130,7 +7131,7 @@ namespace Namotion.Devices.SunSpec.Models
         IPV6_PROXY = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel15 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel15 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel15(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -7184,7 +7185,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel16 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel16 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel16(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Address")]
@@ -7252,7 +7253,7 @@ namespace Namotion.Devices.SunSpec.Models
         FORCE_1GB = 16,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel17 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel17 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel17(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -7323,7 +7324,7 @@ namespace Namotion.Devices.SunSpec.Models
         RS485 = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel18 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel18 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel18(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="APN")]
@@ -7356,7 +7357,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel19 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel19 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel19(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Authentication")]
@@ -7424,7 +7425,7 @@ namespace Namotion.Devices.SunSpec.Models
         EVEN = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel2 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel2 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel2(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="AID")]
@@ -7472,7 +7473,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel220 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel220 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel220(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -7664,7 +7665,7 @@ namespace Namotion.Devices.SunSpec.Models
         FAULT = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel3 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel3 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel3(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -7854,7 +7855,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel303 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel303 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel303(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -7892,7 +7893,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel304 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel304 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel304(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -7936,7 +7937,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel305 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel305 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel305(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Altitude", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Meter)]
@@ -7972,7 +7973,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel306 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel306 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel306(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Amps", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.WattPerSquareMeter)]
@@ -8002,7 +8003,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel308 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel308 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel308(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -8057,7 +8058,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel4 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel4 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel4(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -8253,7 +8254,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel401 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel401 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel401(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -8379,7 +8380,7 @@ namespace Namotion.Devices.SunSpec.Models
         ARC_DETECTED = 262144u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel402 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel402 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel402(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -8533,7 +8534,7 @@ namespace Namotion.Devices.SunSpec.Models
         ARC_DETECTED = 262144u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel403 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel403 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel403(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -8663,7 +8664,7 @@ namespace Namotion.Devices.SunSpec.Models
         ARC_DETECTED = 262144u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel404 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel404 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel404(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -8864,7 +8865,7 @@ namespace Namotion.Devices.SunSpec.Models
         OFF = 3,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel5 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel5 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel5(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -9144,7 +9145,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel501 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel501 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel501(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -9251,7 +9252,7 @@ namespace Namotion.Devices.SunSpec.Models
         OTHER = 10,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel502 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel502 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel502(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(2, Namotion.Interceptor.Modbus.ModbusDataType.S16, Access=Namotion.Interceptor.Modbus.ModbusAccess.ReadOnly, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -9391,7 +9392,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel6 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel6 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel6(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -9674,7 +9675,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel601 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel601 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel601(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -9804,7 +9805,7 @@ namespace Namotion.Devices.SunSpec.Models
         Other = 99,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64001 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64001 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64001(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -9927,7 +9928,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64020 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64020 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64020(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Aux 0 temperature", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)]
@@ -10058,7 +10059,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64101 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64101 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64101(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -10097,7 +10098,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64111 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64111 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64111(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(6, Namotion.Interceptor.Modbus.ModbusDataType.S16, Access=Namotion.Interceptor.Modbus.ModbusAccess.ReadOnly, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -10187,7 +10188,7 @@ namespace Namotion.Devices.SunSpec.Models
         EQ = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64112 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64112 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64112(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(7, Namotion.Interceptor.Modbus.ModbusDataType.S16, Access=Namotion.Interceptor.Modbus.ModbusAccess.ReadOnly, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -10453,7 +10454,7 @@ namespace Namotion.Devices.SunSpec.Models
         Limited = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64410 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64410 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64410(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(63, Namotion.Interceptor.Modbus.ModbusDataType.S16, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -10658,7 +10659,7 @@ namespace Namotion.Devices.SunSpec.Models
         DO_NOT_RESET = 0,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64411 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64411 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64411(int baseAddress, int length) { }
         [Namotion.Interceptor.Modbus.Attributes.ModbusRegister(1392, Namotion.Interceptor.Modbus.ModbusDataType.S16, Access=Namotion.Interceptor.Modbus.ModbusAccess.ReadOnly, NotAvailableValue=Namotion.Interceptor.Modbus.ModbusNotAvailableValue.SignedMinimum)]
@@ -10904,7 +10905,7 @@ namespace Namotion.Devices.SunSpec.Models
         CLOSED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64412 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64412 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64412(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -11266,7 +11267,7 @@ namespace Namotion.Devices.SunSpec.Models
         ON = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64413 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64413 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64413(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -11318,7 +11319,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64414 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64414 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64414(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -11363,7 +11364,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel64415 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel64415 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel64415(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -11447,7 +11448,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel7 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel7 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel7(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -11490,7 +11491,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel703 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel703 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel703(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -11544,7 +11545,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel704 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel704 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel704(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Anti-Islanding Enable")]
@@ -11876,7 +11877,7 @@ namespace Namotion.Devices.SunSpec.Models
         WATTS = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel705 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel705 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel705(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12025,7 +12026,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel706 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel706 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel706(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12146,7 +12147,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel707 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel707 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel707(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12348,7 +12349,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel708 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel708 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel708(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12550,7 +12551,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel709 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel709 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel709(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12752,7 +12753,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel710 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel710 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel710(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Adopt Curve Request")]
@@ -12954,7 +12955,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel711 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel711 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel711(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Set Active Control Request")]
@@ -13053,7 +13054,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel712 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel712 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel712(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Set Active Curve Request")]
@@ -13179,7 +13180,7 @@ namespace Namotion.Devices.SunSpec.Models
         ENABLED = 1,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel715 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel715 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel715(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="Alarm Reset")]
@@ -13262,7 +13263,7 @@ namespace Namotion.Devices.SunSpec.Models
         VAL = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel8 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel8 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel8(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13287,7 +13288,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel801 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel801 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel801(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13308,7 +13309,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel806 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel806 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel806(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13349,7 +13350,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel807 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel807 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel807(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13685,7 +13686,7 @@ namespace Namotion.Devices.SunSpec.Models
         CONTACTOR_STATUS = 2u,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel808 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel808 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel808(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13726,7 +13727,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel809 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel809 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel809(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -13792,7 +13793,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecModel9 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecModel9 : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecModel9(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Title="Algorithm")]
@@ -14123,7 +14124,7 @@ namespace Namotion.Devices.SunSpec.Models
         CA_PUB = 4,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecMppt : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecMppt : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecMppt(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -14272,7 +14273,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecNameplate : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecNameplate : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecNameplate(int baseAddress, int length) { }
         [HomeBlaze.Abstractions.Attributes.State(Title="ARtg", Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Ampere)]
@@ -14361,7 +14362,7 @@ namespace Namotion.Devices.SunSpec.Models
         PV_STOR = 82,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecStorageCapacity : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecStorageCapacity : HomeBlaze.Abstractions.Devices.Energy.IBatteryState, HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecStorageCapacity(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -14408,7 +14409,7 @@ namespace Namotion.Devices.SunSpec.Models
         ERROR = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecStorageControls : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecStorageControls : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecStorageControls(int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -14511,7 +14512,7 @@ namespace Namotion.Devices.SunSpec.Models
         DiSCHARGE = 2,
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecUnknownModel : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecUnknownModel : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecUnknownModel(int modelId, int baseAddress, int length) { }
         public int BaseAddress { get; }
@@ -14529,7 +14530,7 @@ namespace Namotion.Devices.SunSpec.Models
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class SunSpecWeatherStation : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, System.ComponentModel.INotifyPropertyChanged
+    public class SunSpecWeatherStation : HomeBlaze.Abstractions.ITitleProvider, Namotion.Devices.SunSpec.ISunSpecModel, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, Namotion.Interceptor.Modbus.IModbusBaseAddressProvider, Namotion.Interceptor.Modbus.IModbusGuardProvider, System.ComponentModel.INotifyPropertyChanged
     {
         public SunSpecWeatherStation(int baseAddress, int length) { }
         public int BaseAddress { get; }

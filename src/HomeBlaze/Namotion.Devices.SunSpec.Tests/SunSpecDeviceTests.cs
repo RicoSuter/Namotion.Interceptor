@@ -155,10 +155,56 @@ public class SunSpecDeviceTests
         var pollingInterval = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval);
+        var delay = SunSpecDevice.GetReconnectDelay(Enum.Parse<SunSpecDevice.SourceRestart>(restart), pollingInterval, TimeSpan.FromSeconds(1));
 
         // Assert
         Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay);
+    }
+
+    [Theory]
+    [InlineData(5_000, 500, false)]
+    [InlineData(5_000, 1_000, true)]
+    [InlineData(500, 5_000, false)]
+    [InlineData(1_000, 5_000, true)]
+    public void WhenASourceIsCheckedForData_ThenTheTimeCountsFromTheLaterOfItsStartAndTheLastData(
+        int sinceLastDataMilliseconds, int sinceSourceStartMilliseconds, bool expected)
+    {
+        // Arrange
+        var valueExpiry = TimeSpan.FromSeconds(1);
+
+        // Act
+        var hasDeliveredNoData = SunSpecDevice.HasDeliveredNoData(
+            TimeSpan.FromMilliseconds(sinceLastDataMilliseconds), TimeSpan.FromMilliseconds(sinceSourceStartMilliseconds), valueExpiry);
+
+        // Assert
+        Assert.Equal(expected, hasDeliveredNoData);
+    }
+
+    [Fact]
+    public void WhenPolledDataIsObservedWhileNoUnitExists_ThenTheValuesStayCleared()
+    {
+        // Arrange: like a poll of a previous chain observed after a discovery found no unit.
+        var device = TestHost.CreateAttachedDevice();
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.True(device.AreValuesCleared);
+    }
+
+    [Fact]
+    public void WhenPolledDataIsObservedWhileAUnitExists_ThenTheValuesAreNotCleared()
+    {
+        // Arrange
+        var device = TestHost.CreateAttachedDevice();
+        device.Units = new Dictionary<int, SunSpecUnit> { [1] = new SunSpecUnit(1) };
+
+        // Act
+        device.ObservePolledData(DateTimeOffset.UtcNow);
+
+        // Assert
+        Assert.False(device.AreValuesCleared);
     }
 
     [Theory]
@@ -169,17 +215,47 @@ public class SunSpecDeviceTests
     [InlineData(30, 30, 60)]
     [InlineData(320, 1, 600)]
     [InlineData(600, 1, 600)]
-    public void WhenTimeoutRetryDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
+    public void WhenReconnectBackOffDelayIsComputed_ThenItStartsAtTheLongerOfPollingIntervalAndMinimumAndDoublesUpToTenMinutes(
         int previousSeconds, int pollingSeconds, int expectedSeconds)
     {
         // Arrange
         var minimumDelay = TimeSpan.FromSeconds(10);
 
         // Act
-        var delay = SunSpecDevice.GetNextTimeoutRetryDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
+        var delay = SunSpecDevice.GetNextReconnectBackOffDelay(TimeSpan.FromSeconds(previousSeconds), TimeSpan.FromSeconds(pollingSeconds), minimumDelay);
 
         // Assert
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
+    }
+
+    [Theory]
+    [InlineData(10, 60)]
+    [InlineData(30, 90)]
+    public void WhenValueExpiryIsComputed_ThenItIsThreePollingIntervalsAndAtLeastTheMinimum(int pollingSeconds, int expectedSeconds)
+    {
+        // Arrange
+        var minimum = TimeSpan.FromSeconds(60);
+
+        // Act
+        var expiry = SunSpecDevice.GetValueExpiry(TimeSpan.FromSeconds(pollingSeconds), minimum);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), expiry);
+    }
+
+    [Theory]
+    [InlineData(10_000, 60_000, 6)]
+    [InlineData(7_000, 60_000, 9)]
+    [InlineData(200, 1_000, 5)]
+    [InlineData(600, 1_000, 3)]
+    [InlineData(3_600_000, 10_800_000, 3)]
+    public void WhenTheValueExpiryIsSet_ThenTheMaximumUnreadCyclesCoverItAndAreAtLeastThree(int pollingMilliseconds, int expiryMilliseconds, int expectedCycles)
+    {
+        // Act
+        var cycles = SunSpecDevice.GetMaximumUnreadCycles(TimeSpan.FromMilliseconds(pollingMilliseconds), TimeSpan.FromMilliseconds(expiryMilliseconds));
+
+        // Assert
+        Assert.Equal(expectedCycles, cycles);
     }
 
     [Theory]
