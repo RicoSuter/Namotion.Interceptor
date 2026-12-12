@@ -273,8 +273,10 @@ Agents and `/mcp` clients cannot call these methods yet, whatever their roles al
 | `SetMetadata` of a storage, `SetOrder` of a folder or a storage | They write the metadata of other subjects and name children the roles may hide | Change metadata and the order in the HomeBlaze UI |
 | `SearchMetadata` of a storage, `GetOrder` of a folder or a storage | They return metadata of other subjects and the names of children the roles may hide | Read the metadata of a subject with `get_property` |
 | `ReadEvaluatedContent` of a page | Its expressions read values that the roles may hide | Read the source with `ReadRawContent` and the values with `get_property` |
+| `GetRecentEvents` and `GetRecentLogs` of the host system | They return the events and log entries of every subject, whose paths, payloads and texts can name what the roles hide | Read them in the HomeBlaze UI |
+| `TestNow` of an automation rule | It evaluates the rule against every value it reads and returns the evaluated arguments | Test the rule in the HomeBlaze UI |
 
-Each gives "'Name' cannot be called through MCP" with what to do instead. They are opened up once the methods check the permissions of their caller themselves. For the same reason, a page edit cannot add a reference of a layout block to a subject, see `edit` in [Actions](#actions).
+`list_methods` and `$methods` leave them out, and each call gives "'Name' cannot be called through MCP" with what to do instead. They are opened up once the methods check the permissions of their caller themselves. For the same reason, a page edit cannot add a reference of a layout block to a subject, see `edit` in [Actions](#actions).
 
 ---
 
