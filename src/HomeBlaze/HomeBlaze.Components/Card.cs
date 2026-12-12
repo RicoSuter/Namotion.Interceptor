@@ -70,7 +70,7 @@ public partial class Card : IConfigurable, ITitleProvider
     public partial int Elevation { get; set; }
 
     /// <summary>
-    /// Background color of the card: a theme color like <c>Warning</c>, a theme color with alpha like <c>Success 15%</c>,
+    /// Background color of the card: a theme color with alpha like <c>Success 15%</c>, a theme color like <c>Warning</c>,
     /// or a CSS color like <c>#ffffff80</c>; another value is a widget argument error. The text keeps the text color of
     /// the theme.
     /// </summary>
