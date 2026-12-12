@@ -47,7 +47,7 @@ internal sealed class PathPattern
     public string? MemberGlob { get; }
 
     /// <remarks>The caller validates the pattern as a selector value first, so it is not empty and has no control or format character.</remarks>
-    /// <exception cref="AuthorizationException">The pattern does not parse as a path pattern or can match no member; every case is listed under "Path patterns" in docs/authorization.md.</exception>
+    /// <exception cref="AuthorizationException">The pattern does not parse as a path pattern or can match no member; every case is listed under "Compile errors" in docs/authorization.md.</exception>
     public static PathPattern Parse(string pattern, PathProviderBase pathProvider, string? roleName)
     {
         // A pattern is spelled like the registry's paths. The parser skips a leading separator, so accepting one would
