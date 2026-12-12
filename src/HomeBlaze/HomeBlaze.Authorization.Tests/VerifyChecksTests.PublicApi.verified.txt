@@ -1,0 +1,162 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Authorization.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Authorization
+{
+    [HomeBlaze.Abstractions.Attributes.SingleInstance]
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("AdminPanelSettings")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("System")]
+    [System.ComponentModel.Description("Custom roles that grant agents and MCP clients access to the subjects")]
+    [System.ComponentModel.DisplayName("Authorization")]
+    public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public Authorization() { }
+        public Authorization(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        [Namotion.Interceptor.Registry.Attributes.InlinePaths]
+        public System.Collections.Generic.IReadOnlyDictionary<string, HomeBlaze.Authorization.Role> Roles { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? Status { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Adds a custom role without rules under the given name. Its rules are edited in it" +
+            "s own dialog. Agents and roles that already name it get its rules.", Icon="Add", Title="Add Role")]
+        public System.Threading.Tasks.Task AddRoleAsync(string name, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Services.RootManager rootManager) { }
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        public HomeBlaze.Authorization.Role EditRole(HomeBlaze.Authorization.Role role, System.Collections.Generic.IReadOnlyList<string> includes, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> allow, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> deny, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public static class AuthorizationActions
+    {
+        public static readonly System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionAction> All;
+        public static readonly Namotion.Interceptor.Authorization.PermissionAction Edit;
+        public static readonly Namotion.Interceptor.Authorization.PermissionAction Execute;
+        public static readonly Namotion.Interceptor.Authorization.PermissionAction History;
+    }
+    public readonly struct AuthorizationResult : System.IEquatable<HomeBlaze.Authorization.AuthorizationResult>
+    {
+        public AuthorizationResult(Namotion.Interceptor.Authorization.AuthorizationPolicy Policy, string? Error) { }
+        public string? Error { get; init; }
+        public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; init; }
+    }
+    public sealed class AuthorizationService : System.IDisposable
+    {
+        public AuthorizationService(Namotion.Interceptor.IInterceptorSubjectContext context, System.Func<Namotion.Interceptor.IInterceptorSubject?> rootProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Authorization.AuthorizationService>? logger = null) { }
+        public Namotion.Interceptor.Registry.Paths.PathProviderBase PathProvider { get; }
+        public event System.Action? PoliciesChanged;
+        public void Dispose() { }
+        public string? GetDenyPatternWarning(string pattern) { }
+        public string? GetPathPatternWarning(string pattern) { }
+        public string? GetPathPatternWarnings(Namotion.Interceptor.Authorization.AuthorizationRole role) { }
+        public HomeBlaze.Authorization.AuthorizationResult GetPolicy(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.Authorization.IPrincipal> GetPrincipalsNaming(string roleName) { }
+        public System.Collections.Generic.IReadOnlyList<string> GetRoleNames() { }
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> GetUnavailableRoles() { }
+        public HomeBlaze.Authorization.AuthorizationResult PreviewPolicy(Namotion.Interceptor.Authorization.AuthorizationRole editedRole) { }
+        public string? ValidatePathPattern(string pattern) { }
+        public string? ValidateTypeName(string typeName) { }
+        public static string? GetRoleNameError(string name) { }
+    }
+    public static class AuthorizationServiceCollectionExtensions
+    {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazeAuthorization(this Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
+    }
+    public static class BuiltInRoles
+    {
+        public const string AgentName = "agent";
+        public const string EverythingName = "everything";
+        public const string OperatorName = "operator";
+        public const string ReaderName = "reader";
+        public static Namotion.Interceptor.Authorization.AuthorizationRole Agent { get; }
+        public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> All { get; }
+        public static Namotion.Interceptor.Authorization.AuthorizationRole Everything { get; }
+        public static Namotion.Interceptor.Authorization.AuthorizationRole Operator { get; }
+        public static Namotion.Interceptor.Authorization.AuthorizationRole Reader { get; }
+        public static string? GetDescription(string name) { }
+        public static bool IsBuiltIn(string name) { }
+    }
+    public sealed class HomeBlazeMemberTagProvider : Namotion.Interceptor.Authorization.IMemberTagProvider
+    {
+        public HomeBlazeMemberTagProvider() { }
+        public System.Collections.Immutable.ImmutableArray<string> GetTags(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+    }
+    public interface IAgentPrincipal : HomeBlaze.Authorization.IPrincipal { }
+    public interface IPrincipal
+    {
+        System.Collections.Generic.IReadOnlyCollection<string> Roles { get; }
+    }
+    public static class MemberTags
+    {
+        public const string Attribute = "attribute";
+        public const string Configuration = "configuration";
+        public const string Metadata = "metadata";
+        public const string Operation = "operation";
+        public const string Query = "query";
+        public const string RequiresConfirmation = "requires-confirmation";
+        public const string RequiresUserInterface = "requires-user-interface";
+        public const string Secret = "secret";
+        public const string State = "state";
+        public const string Subjects = "subjects";
+        public static readonly System.Collections.Immutable.ImmutableArray<string> All;
+    }
+    public static class NameRules
+    {
+        public static string? GetNameError(string? name, string kindOfName) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("Badge")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Description("Custom role with the rules it allows and denies")]
+    [System.ComponentModel.DisplayName("Role")]
+    public class Role : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public Role() { }
+        public Role(Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> Allow { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> Deny { get; set; }
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.Collections.Generic.IReadOnlyList<string> Includes { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? Status { get; }
+        public string? Title { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? Warning { get; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the role. Agents and roles that name it report it as unknown afterwards.", Icon="Delete", Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Delete, RequiresConfirmation=true, Title="Delete")]
+        public System.Threading.Tasks.Task DeleteAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Services.RootManager rootManager) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Authorization",
+                "Name"})]
+        public System.ValueTuple<HomeBlaze.Authorization.Authorization?, string?> FindParent() { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Gives the role another name and keeps its rules. Agents and roles that name it by" +
+            " its old name report it as unknown until they are given the new name. Agents and" +
+            " roles that already name the new name get its rules.", Icon="DriveFileRenameOutline", RequiresConfirmation=true, Title="Rename")]
+        public System.Threading.Tasks.Task RenameAsync(string name, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.AuthorizationService authorizationService, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Services.RootManager rootManager) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+    public class StateAttributePathProvider : Namotion.Interceptor.Registry.Paths.PathProviderBase
+    {
+        public StateAttributePathProvider() { }
+        public override char PathSeparator { get; }
+        public override bool TryGetPropertySegment(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
+    }
+    public static class SystemRules
+    {
+        public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> Rules { get; }
+    }
+}

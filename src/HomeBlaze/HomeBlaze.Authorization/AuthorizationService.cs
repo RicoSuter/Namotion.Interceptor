@@ -2,14 +2,12 @@ using System.Reactive.Concurrency;
 using HomeBlaze.Authorization.Internal;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization;
 
@@ -43,10 +41,6 @@ public sealed class AuthorizationService : IDisposable
 
     private AuthorizationSnapshot? _snapshot;
 
-    // The version and root of the last snapshot that read the roles, 0 before the first; guarded by _rebuildLock.
-    private long _builtVersion;
-    private IInterceptorSubject? _builtRoot;
-
     private int _isRefreshScheduled;
     private volatile bool _isDisposed;
 
@@ -78,7 +72,7 @@ public sealed class AuthorizationService : IDisposable
         _rootProvider = rootProvider;
         _logger = logger;
 
-        _graphObserver = new GraphObserver(this);
+        _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
         _pathPatterns = new PathPatterns(rootProvider, _pathProvider);
         _subscription = context
@@ -316,48 +310,18 @@ public sealed class AuthorizationService : IDisposable
             }
 
             // Built from the version read before the graph, so a change while building leaves it stale.
-            snapshot = BuildSnapshot(version, root);
+            var isFirst = snapshot is null;
+            snapshot = AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
             Interlocked.Exchange(ref _snapshot, snapshot);
-            if (snapshot.Version == version)
+            if (!isFirst)
             {
-                if (_builtVersion != 0 && (_builtVersion != version || !ReferenceEquals(_builtRoot, root)))
-                {
-                    ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
-                }
-
-                _builtVersion = version;
-                _builtRoot = root;
+                ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaisePoliciesChanged(), this, preferLocal: false);
             }
         }
 
         // Outside _rebuildLock: a write notifies observers synchronously, which must not wait for a rebuild.
         WriteStatuses();
         return snapshot;
-    }
-
-    // The caller holds _rebuildLock. The graph or a role list can change while it is read, by an editor or a reload, and
-    // its enumeration then throws. Read once more, and when that fails as well, the custom roles are unavailable until the
-    // next call, which reads them again because the snapshot is stale.
-    private AuthorizationSnapshot BuildSnapshot(long version, IInterceptorSubject? root)
-    {
-        try
-        {
-            return AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
-        }
-        catch (InvalidOperationException)
-        {
-            // Changed while it was read; read again.
-        }
-
-        try
-        {
-            return AuthorizationSnapshot.Build(version, _registry.KnownSubjects, _pathProvider, root);
-        }
-        catch (InvalidOperationException exception)
-        {
-            _logger?.LogWarning(exception, "The roles changed while they were read; custom roles are unavailable until they are read again.");
-            return AuthorizationSnapshot.CreateUnreadable(_pathProvider, root);
-        }
     }
 
     private void RaisePoliciesChanged()
@@ -400,29 +364,5 @@ public sealed class AuthorizationService : IDisposable
             Interlocked.MemoryBarrier();
         }
         while (!ReferenceEquals(snapshot, Volatile.Read(ref _snapshot)));
-    }
-
-    // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.
-    // The context has no way to remove a service, so Detach lets go of a disposed service while the observer stays.
-    // A subject without a parent property may be the root, which the root provider is not asked for here: resolving it
-    // can construct services while the lifecycle lock is held, so the refresh compares it on the thread pool.
-    [RunsAfter(typeof(SubjectRegistry))]
-    private sealed class GraphObserver(AuthorizationService service) : ILifecycleHandler
-    {
-        private AuthorizationService? _service = service;
-
-        public void Detach() => Volatile.Write(ref _service, null);
-
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.Subject is Authorization or Role)
-            {
-                Volatile.Read(ref _service)?.Invalidate();
-            }
-            else if (change.Property is null)
-            {
-                Volatile.Read(ref _service)?.ScheduleRefresh();
-            }
-        }
     }
 }

@@ -30,7 +30,7 @@ internal static class PolicyCompiler
 
     /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
     public static AuthorizationPolicy CreateDenyAll()
-        => new([], [], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
+        => new([], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
 
     public static FrozenDictionary<string, ulong> BuildActionBits(IReadOnlyCollection<PermissionAction> knownActions)
     {
@@ -65,15 +65,14 @@ internal static class PolicyCompiler
     public static string DescribeOwner(string? roleName) => roleName is null ? "the system rules" : $"role '{roleName}'";
 
     /// <summary>
-    /// Compiles the rules of a role, or the system deny rules for a null role, in their order; <paramref name="hasTagProvider"/>
-    /// false rejects a rule with tags, which no member would carry, and non-null <paramref name="knownTags"/> rejects a tag it does not list.
+    /// Compiles the rules of a role, or the system deny rules for a null role, in their order; non-null
+    /// <paramref name="knownTags"/> rejects a tag it does not list.
     /// </summary>
     public static CompiledRule[] CompileRules(
         AuthorizationRole? role,
         ImmutableArray<PermissionRule> rules,
         FrozenDictionary<string, ulong> actionBits,
         PathProviderBase pathProvider,
-        bool hasTagProvider,
         KnownTags? knownTags)
     {
         if (rules.IsDefaultOrEmpty)
@@ -90,7 +89,7 @@ internal static class PolicyCompiler
                 throw new AuthorizationException($"A rule of {DescribeOwner(role?.Name)} is null.");
             }
 
-            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, hasTagProvider, knownTags);
+            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, knownTags);
         }
 
         return compiled;
@@ -101,7 +100,6 @@ internal static class PolicyCompiler
         PermissionRule rule,
         FrozenDictionary<string, ulong> actionBits,
         PathProviderBase pathProvider,
-        bool hasTagProvider,
         KnownTags? knownTags)
     {
         var roleName = role?.Name;
@@ -136,12 +134,6 @@ internal static class PolicyCompiler
 
         if (compiled.Tags is not null)
         {
-            if (!hasTagProvider)
-            {
-                // Without a provider no member carries a tag, so a deny with tags would silently never apply.
-                throw new AuthorizationException($"A rule of {DescribeOwner(roleName)} selects tags, but no tag provider is given.");
-            }
-
             knownTags?.ThrowIfAnyUnknown(compiled.Tags, roleName);
         }
 

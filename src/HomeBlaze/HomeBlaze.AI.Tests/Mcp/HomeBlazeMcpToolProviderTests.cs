@@ -671,6 +671,47 @@ public class HomeBlazeMcpToolProviderTests
         Assert.True(isInvoked);
     }
 
+    [Theory]
+    [InlineData("GetRecentEvents", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
+    [InlineData("GetRecentLogs", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
+    [InlineData("TestNow", "it evaluates a rule against every value it reads; test the rule in the HomeBlaze UI.")]
+    [InlineData("ReadEvaluatedContent", null)]
+    [InlineData("SearchMetadata", null)]
+    [InlineData("GetOrder", null)]
+    public async Task WhenAQueryThatReadsBeyondItsMemberIsCalled_ThenItIsRefusedAndNotListed(string methodName, string? reason)
+    {
+        // Arrange
+        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var invoked = false;
+        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(methodName, _ => new MethodMetadata(_ =>
+        {
+            invoked = true;
+            return "hidden";
+        })
+        {
+            Kind = MethodKind.Query,
+            PropertyName = methodName
+        });
+        var tools = factory.CreateTools().ToDictionary(tool => tool.Name);
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await tools["invoke_query"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "", method = methodName }), CancellationToken.None));
+        var methods = JsonSerializer.Serialize(await tools["list_methods"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "" }), CancellationToken.None));
+
+        // Assert
+        var error = result.GetProperty("error").GetString();
+        Assert.StartsWith($"'{methodName}' cannot be called through MCP", error);
+        if (reason is not null)
+        {
+            Assert.EndsWith(reason, error);
+        }
+
+        Assert.False(invoked);
+        Assert.DoesNotContain($"\"{methodName}\"", methods);
+    }
+
     [Fact]
     public async Task WhenInvokeMethodWithStringArrayArgument_ThenItIsPassedAsArray()
     {

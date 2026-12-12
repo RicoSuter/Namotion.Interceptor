@@ -5,7 +5,7 @@ navTitle: Metadata
 
 # Metadata
 
-Metadata describes a folder, a subject or a property: its title and icon in the navigation, the order of the children of a folder, its notes, links and tags, or keys of your own such as a comment. A storage keeps it in `.metadata.json` files, apart from the configuration of the subjects. You change it in the browser or by hand, and agents change it through methods of the storage. Pages keep their title, icon and place in the navigation in their [frontmatter](pages.md#frontmatter) instead.
+Metadata describes a folder, a subject or a property: its title and icon in the navigation, the order of the children of a folder, its notes, links and tags, or keys of your own such as a comment. A storage keeps it in `.metadata.json` files, apart from the configuration of the subjects. You change it in the browser or by hand; agents read it but cannot change it, see [Agents](#agents). Pages keep their title, icon and place in the navigation in their [frontmatter](pages.md#frontmatter) instead.
 
 On this page:
 

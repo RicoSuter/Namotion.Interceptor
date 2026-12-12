@@ -88,8 +88,7 @@ internal sealed class McpMethodInvoker
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused. The methods whose result or change the policy cannot decide are refused to every client,
-    /// whatever the policy allows: SetMetadata, SetOrder, SearchMetadata, GetOrder and ReadEvaluatedContent.
+    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -171,7 +170,7 @@ internal sealed class McpMethodInvoker
             return GetNotPermittedMessage(methodName, method.Kind);
         }
 
-        if (GetUnavailableMessage(methodProperty.Name) is { } unavailable)
+        if (ToolMethods.GetRefusal(methodProperty.Name) is { } unavailable)
         {
             return unavailable;
         }
@@ -193,19 +192,6 @@ internal sealed class McpMethodInvoker
     private static bool IsPageRewrite(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
         subject.Subject is MarkdownFile &&
         methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName;
-
-    // Refused by name on every subject, as the policy decides about members and not about what these methods read or
-    // write: the metadata of other subjects, the names of hidden children and the values that a page expression reads.
-    private static string? GetUnavailableMessage(string methodName) => methodName switch
-    {
-        "SetMetadata" or "SetOrder" =>
-            $"'{methodName}' cannot be called through MCP: metadata and the order of children are changed in the HomeBlaze UI.",
-        "SearchMetadata" or "GetOrder" =>
-            $"'{methodName}' cannot be called through MCP; read the metadata of a subject with get_property.",
-        "ReadEvaluatedContent" =>
-            $"'{methodName}' cannot be called through MCP; read the page with ReadRawContent and its values with get_property.",
-        _ => null
-    };
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
     private static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
