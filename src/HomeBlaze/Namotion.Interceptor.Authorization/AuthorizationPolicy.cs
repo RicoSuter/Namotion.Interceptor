@@ -23,7 +23,6 @@ public sealed class AuthorizationPolicy
     private readonly IInterceptorSubject? _root;
 
     internal AuthorizationPolicy(
-        ImmutableArray<AuthorizationRole> roles,
         CompiledRule[] allow,
         CompiledRule[] deny,
         FrozenDictionary<string, ulong> actionBits,
@@ -31,7 +30,6 @@ public sealed class AuthorizationPolicy
         PathProviderBase pathProvider,
         IInterceptorSubject? root)
     {
-        Roles = roles;
         _allow = allow;
         _deny = deny;
         _actionBits = actionBits;
@@ -42,9 +40,6 @@ public sealed class AuthorizationPolicy
 
     /// <summary>A policy that denies every action; the policy of a principal whose roles failed to compile.</summary>
     public static AuthorizationPolicy DenyAll { get; } = PolicyCompiler.CreateDenyAll();
-
-    /// <summary>Gets the roles of the principal and every role they include, included roles first.</summary>
-    public ImmutableArray<AuthorizationRole> Roles { get; }
 
     /// <summary>Whether the action is allowed on the member.</summary>
     /// <exception cref="ArgumentException">The action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>

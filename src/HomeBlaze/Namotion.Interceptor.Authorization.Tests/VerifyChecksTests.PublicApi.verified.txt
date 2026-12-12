@@ -6,7 +6,7 @@ namespace Namotion.Interceptor.Authorization
     public sealed class AuthorizationDefinition
     {
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Compile(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }
-        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider? tagProvider = null, System.Collections.Generic.IReadOnlyCollection<string>? knownTags = null) { }
+        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider tagProvider, System.Collections.Generic.IReadOnlyCollection<string>? knownTags = null) { }
     }
     public sealed class AuthorizationException : System.Exception
     {
@@ -16,7 +16,6 @@ namespace Namotion.Interceptor.Authorization
     }
     public sealed class AuthorizationPolicy
     {
-        public System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> Roles { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationPolicy DenyAll { get; }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }

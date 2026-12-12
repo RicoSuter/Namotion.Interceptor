@@ -23,11 +23,9 @@ public sealed record PermissionRule
     /// matches.
     /// </summary>
     /// <remarks>
-    /// A subject reachable by several paths matches when any of them does. <c>**</c> alone, or <c>**</c> followed by
-    /// one segment without an index, such as <c>**.TurnOn</c>, depends only on the member's own segment and matches
-    /// whether or not the subject's paths can be listed. For the other patterns, when the paths of a subject cannot all
-    /// be listed, an allow rule matches only through the paths that were listed, and a deny rule matches a member when
-    /// a pattern's last segment is <c>**</c> or matches the member's segment.
+    /// A subject reachable by several paths matches when any of them does. When its paths cannot all be listed, an allow
+    /// matches only through the listed ones and a deny fails closed, except for location-independent patterns such as
+    /// <c>**.TurnOn</c>; see "Subjects with several paths" in docs/authorization.md.
     /// </remarks>
     public ImmutableArray<string> Paths { get; init => field = value.IsDefault ? [] : value; } = [];
 
