@@ -67,7 +67,7 @@ namespace HomeBlaze.Authorization
         public event System.Action? PoliciesChanged;
         public bool? DenyRuleMatchesAnyMember(Namotion.Interceptor.Authorization.PermissionRule rule) { }
         public void Dispose() { }
-        public string? GetDenyPatternWarning(string pattern) { }
+        public string? GetDenyPathPatternWarning(string pattern) { }
         public string? GetPathPatternWarning(string pattern) { }
         public string? GetPathPatternWarnings(Namotion.Interceptor.Authorization.AuthorizationRole role) { }
         public HomeBlaze.Authorization.AuthorizationResult GetPolicy(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }

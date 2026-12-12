@@ -1,4 +1,3 @@
-using System.Reactive.Concurrency;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Authorization.Tests.Subjects;
@@ -7,7 +6,6 @@ using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
