@@ -431,7 +431,6 @@ public partial class EcowittGateway : BackgroundService,
             OutdoorSensor.WindDirection = data.Outdoor.WindDirection;
             OutdoorSensor.Illuminance = data.Outdoor.Illuminance;
             OutdoorSensor.UvIndex = data.Outdoor.UvIndex;
-            OutdoorSensor.SolarRadiation = data.Outdoor.SolarRadiation;
             OutdoorSensor.VaporPressureDeficit = data.Outdoor.VaporPressureDeficit;
             OutdoorSensor.LastUpdated = now;
         }
