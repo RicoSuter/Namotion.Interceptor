@@ -27,7 +27,7 @@ else
             Press the <strong>Link</strong> button on your Bridge, then select it below:
         </MudText>
 
-        <MudList T="LocatedBridge" @bind-SelectedValue="_selectedBridge" SelectionMode="SelectionMode.SingleSelection">
+        <MudList T="LocatedBridge" @bind-SelectedValue="_selectedBridge" SelectionMode="SelectionMode.SingleSelection" Disabled="@(_registration is not null)">
             @foreach (var bridge in _bridges)
             {
                 <MudListItem T="LocatedBridge" Value="bridge">
@@ -40,29 +40,20 @@ else
             }
         </MudList>
 
-        @if (_selectedBridge != null && !_registered)
+        @if (_selectedBridge != null && _registration is null)
         {
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       OnClick="RegisterAsync"
-                       Disabled="_registering">
-                @if (_registering)
-                {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                }
-                Register
-            </MudButton>
+            <div>
+                <HueBridgePairButton HostAddress="@_selectedBridge.IpAddress"
+                                     BridgeId="@_selectedBridge.BridgeId"
+                                     Label="Register"
+                                     OnPaired="OnRegistered" />
+            </div>
         }
 
-        @if (_errorMessage != null)
-        {
-            <MudAlert Severity="Severity.Error">@_errorMessage</MudAlert>
-        }
-
-        @if (_registered)
+        @if (_registration is { } registration)
         {
             <MudAlert Severity="Severity.Success">
-                Successfully registered with bridge @_selectedBridge?.BridgeId
+                Successfully registered with bridge @registration.BridgeId
             </MudAlert>
         }
     </MudStack>
@@ -82,13 +73,10 @@ else
 
     private List<LocatedBridge>? _bridges;
     private LocatedBridge? _selectedBridge;
-    private string? _appKey;
-    private bool _registering;
-    private bool _registered;
-    private string? _errorMessage;
+    private (string AppKey, string HostAddress, string BridgeId)? _registration;
 
-    public bool IsValid => _registered;
-    public bool IsDirty => _registered;
+    public bool IsValid => _registration is not null;
+    public bool IsDirty => _registration is not null;
 
     public event Action<bool>? IsValidChanged;
     public event Action<bool>? IsDirtyChanged;
@@ -116,47 +104,20 @@ else
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task RegisterAsync()
+    private void OnRegistered((string AppKey, string HostAddress, string BridgeId) registration)
     {
-        if (_selectedBridge == null) return;
-
-        _registering = true;
-        _errorMessage = null;
-
-        try
-        {
-            var result = await LocalHueApi.RegisterAsync(
-                _selectedBridge.IpAddress, "HomeBlaze", "Local", true);
-
-            if (result?.Username != null)
-            {
-                _appKey = result.Username;
-                _registered = true;
-                IsValidChanged?.Invoke(true);
-                IsDirtyChanged?.Invoke(true);
-            }
-            else
-            {
-                _errorMessage = "Registration failed. Make sure you pressed the Link button on the bridge.";
-            }
-        }
-        catch (Exception exception)
-        {
-            _errorMessage = $"Registration failed: {exception.Message}";
-        }
-        finally
-        {
-            _registering = false;
-        }
+        _registration = registration;
+        IsValidChanged?.Invoke(true);
+        IsDirtyChanged?.Invoke(true);
     }
 
     public Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (BridgeSubject != null && _selectedBridge != null && _appKey != null)
+        if (BridgeSubject != null && _registration is { } registration)
         {
-            BridgeSubject.BridgeId = _selectedBridge.BridgeId;
-            BridgeSubject.HostAddress = _selectedBridge.IpAddress;
-            BridgeSubject.AppKey = _appKey;
+            BridgeSubject.BridgeId = registration.BridgeId;
+            BridgeSubject.HostAddress = registration.HostAddress;
+            BridgeSubject.AppKey = registration.AppKey;
         }
 
         return Task.CompletedTask;
