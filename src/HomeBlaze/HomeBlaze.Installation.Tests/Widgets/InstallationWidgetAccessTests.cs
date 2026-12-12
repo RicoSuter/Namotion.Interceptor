@@ -14,7 +14,6 @@ public sealed class InstallationWidgetAccessTests : WidgetAccessTestBase
 
     public InstallationWidgetAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         _installation = Attach(HomeBlazeInstallationTests.CreateInstallation(HomeBlazeInstallationTests.CreateBuild()));
         _installation.UpdateAvailable = true;
         _installation.LatestVersion = "0.6.0";

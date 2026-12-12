@@ -73,10 +73,9 @@
     private bool HasStoredToken => !string.IsNullOrEmpty(BridgeSubject?.Token);
 
     // Compared with the live address, which can change while the dialog is open, so that a token goes only to the host shown here.
-    private bool IsLiveHostAddressDifferent =>
-        !string.Equals(_hostAddress?.Trim(), BridgeSubject?.HostAddress?.Trim(), StringComparison.Ordinal);
+    private bool IsLiveHostAddressDifferent => !HostAddressComparison.AreEqual(_hostAddress, BridgeSubject?.HostAddress);
 
-    // The stored token is kept only for the host it was stored with, so that it is never sent to another host.
+    // The stored token is kept only for the host it was stored with, so that the dialog does not send it to another host.
     private bool KeepsToken => HasStoredToken && !IsLiveHostAddressDifferent;
 
     private string? HostAddressError => string.IsNullOrWhiteSpace(_hostAddress) ? null : NukiBridge.ValidateHostAddress(_hostAddress);

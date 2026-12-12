@@ -20,7 +20,6 @@ public sealed class MotorWidgetAccessTests : WidgetAccessTestBase
 
     public MotorWidgetAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton(_graph.RootManager);
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<PropertyWriter>();

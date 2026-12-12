@@ -28,7 +28,6 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
 
     public HostSystemTabsAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
 
         var logStore = new RecentLogStore();

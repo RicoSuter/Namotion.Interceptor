@@ -103,13 +103,13 @@
     private bool HasStoredAppKey => !string.IsNullOrWhiteSpace(BridgeSubject?.AppKey);
 
     // Compared with the live address, which can change while the dialog is open, so that a key goes only to the host shown here.
-    private bool IsLiveHostAddressDifferent => NormalizedHostAddress != NormalizeHostAddress(BridgeSubject?.HostAddress);
+    private bool IsLiveHostAddressDifferent => !HostAddressComparison.AreEqual(_hostAddress, BridgeSubject?.HostAddress);
 
     // The bridge sends the key to whichever host reports this ID, so another ID redirects the key like another host.
     private bool IsLiveBridgeIdDifferent =>
         !string.Equals(NormalizedBridgeId, BridgeSubject?.BridgeId?.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    // The stored key is kept only for the host and bridge it was stored with, so that it is never sent to another bridge.
+    // The stored key is kept only for the host and bridge it was stored with, so that the dialog does not send it to another bridge.
     private bool IsAppKeyKept => HasStoredAppKey && !IsLiveHostAddressDifferent && !IsLiveBridgeIdDifferent;
 
     private string? AppKeyHelperText =>

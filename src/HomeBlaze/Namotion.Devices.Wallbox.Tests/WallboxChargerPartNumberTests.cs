@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -108,10 +109,5 @@ public class WallboxChargerPartNumberTests
                 "CMX" => "Copper SB",
                 _ => partNumber
             };
-    }
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

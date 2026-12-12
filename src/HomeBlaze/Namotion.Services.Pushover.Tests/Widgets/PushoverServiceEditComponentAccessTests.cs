@@ -14,11 +14,6 @@ namespace Namotion.Services.Pushover.Tests.Widgets;
 /// </summary>
 public sealed class PushoverServiceEditComponentAccessTests : WidgetAccessTestBase
 {
-    public PushoverServiceEditComponentAccessTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     [Fact]
     public async Task WhenATargetIsHidden_ThenTheComponentDoesNotListItAndASaveKeepsIt()
     {

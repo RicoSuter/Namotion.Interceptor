@@ -20,8 +20,6 @@ public sealed partial class HistoryChartWidgetAccessTests : WidgetAccessTestBase
 
     public HistoryChartWidgetAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-
         var context = SubjectContextFactory.Create(new ServiceCollection());
         _root = new ChartAccessRoot(context) { Temperature = 21, Pressure = 2 };
         var resolver = new SubjectPathResolver(context, () => _root);

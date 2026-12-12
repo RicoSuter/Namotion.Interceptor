@@ -3,7 +3,7 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <summary>
 /// Marks the endpoints that a person who must change their password may still reach: the pages of the app and its live
 /// connection, see <see cref="AuthenticationWebExtensions.WithHomeBlazeAccountGate"/>, and the account endpoints that
-/// carry it, see <see cref="MustChangePasswordMiddleware"/>.
+/// carry it, see <see cref="Middleware.MustChangePasswordMiddleware"/>.
 /// </summary>
 internal sealed class MustChangePasswordExemptMetadata
 {

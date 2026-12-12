@@ -13,7 +13,6 @@ namespace HomeBlaze.Storage.Blazor.Tests;
 
 public sealed class RenderExpressionAccessTests : WidgetAccessTestBase
 {
-
     public RenderExpressionAccessTests()
     {
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
@@ -130,7 +129,6 @@ public sealed class RenderExpressionAccessTests : WidgetAccessTestBase
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("{{ door/IsOpen }}");
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton(graph.Services.GetRequiredService<SubjectPathResolver>());
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RenderExpressionComponent).Assembly)));
         var host = Render<SubjectComponent>(parameters => parameters

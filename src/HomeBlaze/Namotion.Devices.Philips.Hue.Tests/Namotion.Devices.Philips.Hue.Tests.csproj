@@ -33,6 +33,7 @@
   <ItemGroup>
     <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
     <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
+    <Compile Include="..\HomeBlaze.Components.Tests\Access\ValueAtWriteRecorder.cs" Link="Access\ValueAtWriteRecorder.cs" />
   </ItemGroup>
 
 </Project>

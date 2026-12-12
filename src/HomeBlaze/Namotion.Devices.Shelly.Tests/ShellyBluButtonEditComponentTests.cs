@@ -19,7 +19,6 @@ public sealed class ShellyBluButtonEditComponentTests : WidgetAccessTestBase
     {
         Services.AddSingleton<IInterceptorSubjectContext>(InterceptorSubjectContext.Create());
         Services.AddSingleton(TimeProvider.System);
-        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]

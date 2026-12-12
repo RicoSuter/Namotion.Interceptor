@@ -1057,6 +1057,10 @@ namespace HomeBlaze.Abstractions.Metadata
 }
 namespace HomeBlaze.Abstractions.Networking
 {
+    public static class HostAddressComparison
+    {
+        public static bool AreEqual(string? hostAddress, string? otherHostAddress) { }
+    }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports whether a device is connected.")]
     public interface IConnectionState

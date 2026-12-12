@@ -3,6 +3,7 @@ using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.HomeBlaze;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests.Widgets;
@@ -33,10 +34,5 @@ public sealed class WallboxChargerWidgetAccessTests : WidgetAccessTestBase
         Assert.All(["Ready", "kW", "Locked", "Disconnected"], text => Assert.Contains(text, shownMarkup, StringComparison.Ordinal));
         Assert.All(["Ready", "Status", "kW", "Locked", "onnected"], text => Assert.DoesNotContain(text, rendered.Markup, StringComparison.Ordinal));
         Assert.Equal("—", rendered.FindAll(".mud-typography-h6")[^1].TextContent.Trim());
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+using HomeBlaze.Authentication.Blazor.Accounts;
 using HomeBlaze.Authentication.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -159,20 +159,12 @@ public static class AccountEndpoints
     }
 
     /// <summary>
-    /// Answers a request to <see cref="PasswordPath"/> or <see cref="DisplayNamePath"/> that has no session, such as one whose
-    /// cookie was refused, with <paramref name="statusCode"/> and the root to load, where the app signs in again, and
-    /// returns true; returns false for any other request.
+    /// Answers a request that has no session, such as one whose cookie was refused, with 401 and the root to load, where
+    /// the app signs in again.
     /// </summary>
-    internal static async Task<bool> TryAnswerWithoutSessionAsync(HttpContext context, int statusCode)
-    {
-        if (!context.Request.Path.Equals(PasswordPath) && !context.Request.Path.Equals(DisplayNamePath))
-        {
-            return false;
-        }
-
-        await TypedResults.Json(new AccountRedirect(RootPath), AccountJsonContext.Default.AccountRedirect, statusCode: statusCode).ExecuteAsync(context);
-        return true;
-    }
+    internal static Task AnswerWithoutSessionAsync(HttpContext context) =>
+        TypedResults.Json(new AccountRedirect(RootPath), AccountJsonContext.Default.AccountRedirect, statusCode: StatusCodes.Status401Unauthorized)
+            .ExecuteAsync(context);
 
     private static IResult Redirect(string url) =>
         TypedResults.Json(new AccountRedirect(url), AccountJsonContext.Default.AccountRedirect);
@@ -190,12 +182,3 @@ public static class AccountEndpoints
         services.AddScoped<Components.RequestTransport>();
     }
 }
-
-internal sealed record AccountRedirect(string Redirect);
-
-internal sealed record AccountErrors(IReadOnlyList<string> Errors);
-
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(AccountRedirect))]
-[JsonSerializable(typeof(AccountErrors))]
-internal sealed partial class AccountJsonContext : JsonSerializerContext;

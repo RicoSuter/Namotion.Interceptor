@@ -25,9 +25,10 @@ public static class UserPermissionsReadExtensions
     /// without a subject.
     /// </summary>
     /// <remarks>
-    /// A collection of subjects, also one typed as an interface that subjects implement, is read with <c>ReadSubjects</c>.
-    /// A collection of a type that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>;
-    /// the items of any other collection are not checked.
+    /// The value is the one the getter returns, not the one <see cref="IUserPermissions.GetValue"/> shows. A collection of
+    /// subjects, also one typed as an interface that subjects implement, is read with <c>ReadSubjects</c>. A collection of a type
+    /// that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>; the items of any other
+    /// collection are not checked.
     /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>
@@ -48,9 +49,10 @@ public static class UserPermissionsReadExtensions
     /// that a hidden value differs from a null one.
     /// </summary>
     /// <remarks>
-    /// A collection of subjects, also one typed as an interface that subjects implement, is read with <c>TryReadSubjects</c>.
-    /// A collection of a type that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>;
-    /// the items of any other collection are not checked.
+    /// The value is the one the getter returns, not the one <see cref="IUserPermissions.GetValue"/> shows. A collection of
+    /// subjects, also one typed as an interface that subjects implement, is read with <c>TryReadSubjects</c>. A collection of a type
+    /// that implements <see cref="IInterceptorSubject"/> throws an <see cref="ArgumentException"/>; the items of any other
+    /// collection are not checked.
     /// </remarks>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject, or null.</param>

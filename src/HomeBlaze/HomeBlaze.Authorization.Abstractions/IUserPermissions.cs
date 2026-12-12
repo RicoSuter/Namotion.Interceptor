@@ -60,6 +60,11 @@ public interface IUserPermissions
     /// Whether the user may administer <paramref name="member"/>, such as change a role or a setting that only an
     /// administrator changes. Ask it for the member that is changed.
     /// </summary>
+    /// <remarks>
+    /// Unlike the other questions, it is also true when the subject of the member is not visible, or when the subject shares
+    /// the member only with the holders of roles that the user may not act through. A write or a run of the member, see
+    /// <see cref="CanWrite"/> and <see cref="CanInvoke"/>, also requires both.
+    /// </remarks>
     bool CanAdminister(RegisteredSubjectProperty member);
 
     /// <summary>Whether the user may read the recorded history of <paramref name="member"/>, which requires <see cref="CanRead"/>.</summary>

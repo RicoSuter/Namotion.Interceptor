@@ -3,6 +3,7 @@ using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Namotion.Devices.Sonos.HomeBlaze;
+using Namotion.Devices.Sonos.Tests.Testing;
 using Namotion.Interceptor.Registry;
 using Xunit;
 
@@ -19,7 +20,6 @@ public sealed class SonosWidgetReadAccessTests : WidgetAccessTestBase
 
     public SonosWidgetReadAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         _system = Attach(new SonosSystem(new TestHttpClientFactory(), NullLogger<SonosSystem>.Instance));
         _player = new SonosPlayer(_system, "RINCON_A00000000000001400")
         {
@@ -132,9 +132,4 @@ public sealed class SonosWidgetReadAccessTests : WidgetAccessTestBase
         rendered.FindComponents<MudIconButton>()
             .Single(button => Equals(button.Instance.UserAttributes["data-testid"], "sonos-toggle-playback"))
             .Instance.Icon;
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
-    }
 }

@@ -31,7 +31,7 @@ The Discover page of the create dialog asks the Nuki discovery service, which li
 
 Both intervals accept 1 second to 1 hour; values outside that range set in JSON are clamped, and zero or less uses the default.
 
-The settings ask for the token again after the host address changes, so that the stored token is never sent to another host.
+When the host address changes in the settings, they ask for the token again and remove the stored one, see [Secret Configuration](../development/building-subjects.md#secret-configuration).
 
 ## Bridge
 

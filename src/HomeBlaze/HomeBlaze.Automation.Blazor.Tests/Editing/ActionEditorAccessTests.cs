@@ -24,7 +24,6 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
 
     public ActionEditorAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         // A tick of the preview ticker resolves the target again with the current permissions. With a real clock, a tick on
         // a slow run would hide the inputs of an editor that a test rendered before it took access away.
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider());

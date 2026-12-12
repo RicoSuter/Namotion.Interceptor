@@ -1,4 +1,4 @@
-using HomeBlaze.Authentication.Internal;
+using HomeBlaze.Authentication.Users;
 using HomeBlaze.Authorization;
 
 namespace HomeBlaze.Authentication;
