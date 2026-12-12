@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Agents;
@@ -16,6 +17,7 @@ using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
+using Namotion.Interceptor.Registry;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Mcp;
@@ -115,6 +117,39 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Assert
         Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
         Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+    }
+
+    [Theory]
+    [InlineData(true, HomeBlazeMarkdownToolProvider.ReplaceContentMethodName)]
+    [InlineData(true, HomeBlazeMarkdownToolProvider.ReplaceTextMethodName)]
+    [InlineData(false, HomeBlazeMarkdownToolProvider.ReplaceContentMethodName)]
+    [InlineData(false, HomeBlazeMarkdownToolProvider.ReplaceTextMethodName)]
+    public async Task WhenTheServerHoldsEverything_ThenItRewritesAPageOnlyWhenItIsNotReadOnly(bool isReadOnly, string methodName)
+    {
+        // Arrange
+        var (root, storage, services) = await CreateGraphAsync();
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, TestAccessPolicies.Everything(root));
+        // The read-only server offers neither the Markdown tools nor invoke_operation, so the call goes to the invoker they share.
+        var invoker = new McpMethodInvoker(() => root, configuration, services, NullLogger.Instance, isReadOnly);
+        var arguments = methodName == HomeBlazeMarkdownToolProvider.ReplaceContentMethodName
+            ? JsonSerializer.SerializeToElement(new { content = "# Rewritten" })
+            : JsonSerializer.SerializeToElement(new { oldText = "# Notes\n\nThe freezer is cold.", newText = "# Rewritten" });
+
+        // Act
+        var result = JsonSerializer.SerializeToElement(await invoker.InvokeAsync(
+            GetNotes(storage).TryGetRegisteredSubject()!, methodName, MethodKind.Operation, arguments, CancellationToken.None));
+
+        // Assert
+        if (isReadOnly)
+        {
+            Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
+            Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+        }
+        else
+        {
+            Assert.True(result.GetProperty("success").GetBoolean());
+            Assert.Equal("# Rewritten", GetNotes(storage).Content);
+        }
     }
 
     [Theory]

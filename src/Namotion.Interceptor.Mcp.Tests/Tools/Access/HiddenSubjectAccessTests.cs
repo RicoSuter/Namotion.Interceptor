@@ -8,16 +8,15 @@ using static Namotion.Interceptor.Mcp.Tests.TestGraphs;
 namespace Namotion.Interceptor.Mcp.Tests.Tools.Access;
 
 /// <summary>
-/// A subject is readable through any parent with a readable path, so hiding one link hides only that link, and a reference
-/// to a subject that is not readable reads as null.
+/// A subject is visible through any parent with a readable path, so hiding one link hides only that link, and a reference
+/// to a subject that is not visible reads as null.
 /// </summary>
 public class HiddenSubjectAccessTests
 {
-    private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy? policy, bool isReadOnly = false) => new()
+    private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy? policy) => new()
     {
         PathProvider = DefaultPathProvider.Instance,
-        AccessPolicy = policy,
-        IsReadOnly = isReadOnly
+        AccessPolicy = policy ?? AllowAllMcpAccessPolicy.Instance
     };
 
     [Fact]
@@ -312,7 +311,7 @@ public class HiddenSubjectAccessTests
     }
 
     [Fact]
-    public void WhenASubjectsOnlyPathInsideTheRootIsHiddenAndItsOtherParentIsOutside_ThenTheHelpersAndTheReadabilityHideIt()
+    public void WhenASubjectsOnlyPathInsideTheRootIsHiddenAndItsOtherParentIsOutside_ThenTheHelpersAndTheVisibilityHideIt()
     {
         // Arrange
         var (root, device) = CreateHiddenInsideAndHeldOutside();
@@ -322,20 +321,19 @@ public class HiddenSubjectAccessTests
         // Act
         var subject = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Private");
         var property = configuration.TryGetReadableProperty(registeredRoot, "Items[house].Private.DeviceName");
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(device);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(device);
 
         // Assert
         Assert.Null(subject);
         Assert.Null(property);
-        Assert.False(isReadable);
+        Assert.False(isVisible);
     }
 
     // The device is held by the house's Private, which the provider excludes, and by its Public, which the policy hides.
     private static McpServerConfiguration CreateExcludingAndHidingConfiguration() => new()
     {
         PathProvider = new ExcludingPathProvider(nameof(TestHouse.Private)),
-        AccessPolicy = TestAccessPolicy.DenyRead(nameof(TestHouse.Public)),
-        IsReadOnly = false
+        AccessPolicy = TestAccessPolicy.DenyRead(nameof(TestHouse.Public))
     };
 
     // The text the answer without either restriction contains, so the case reaches the device, or for the where filter
@@ -388,7 +386,7 @@ public class HiddenSubjectAccessTests
     }
 
     [Fact]
-    public void WhenTheProviderExcludesOneParentOfASubjectAndThePolicyHidesTheOther_ThenTheHelpersAndTheReadabilityHideIt()
+    public void WhenTheProviderExcludesOneParentOfASubjectAndThePolicyHidesTheOther_ThenTheHelpersAndTheVisibilityHideIt()
     {
         // Arrange
         var (root, _, device) = CreateHouseInGroup();
@@ -399,17 +397,17 @@ public class HiddenSubjectAccessTests
         var throughPublic = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Public");
         var throughPrivate = configuration.TryGetReadableSubject(registeredRoot, "Items[house].Private");
         var property = configuration.TryGetReadableProperty(registeredRoot, "Items[house].Public.DeviceName");
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(device);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(device);
 
         // Assert
         Assert.Null(throughPublic);
         Assert.Null(throughPrivate);
         Assert.Null(property);
-        Assert.False(isReadable);
+        Assert.False(isVisible);
     }
 
     [Fact]
-    public void WhenASubjectOtherThanTheRootHasNoParent_ThenItIsNotReadable()
+    public void WhenASubjectOtherThanTheRootHasNoParent_ThenItIsNotVisible()
     {
         // Arrange
         var context = CreateContext();
@@ -418,13 +416,13 @@ public class HiddenSubjectAccessTests
         var configuration = CreateConfiguration(new TestAccessPolicy((_, _) => true));
 
         // Act
-        var isReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(detached);
-        var isRootReadable = McpSubjectReadability.For(configuration, root).IsReadableWithPathCheck(root);
+        var isVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(detached);
+        var isRootVisible = McpSubjectVisibility.For(configuration, root).IsVisibleWithPathCheck(root);
 
         // Assert
         Assert.Empty(detached.TryGetRegisteredSubject()!.Parents);
-        Assert.False(isReadable);
-        Assert.True(isRootReadable);
+        Assert.False(isVisible);
+        Assert.True(isRootVisible);
     }
 
     [Fact]
@@ -475,18 +473,25 @@ public class HiddenSubjectAccessTests
     }
 
     [Fact]
-    public async Task WhenTheServerIsReadOnly_ThenTheReadOnlyErrorComesBeforeAHiddenPath()
+    public async Task WhenThePolicyDeniesEveryWrite_ThenSetPropertyOfAHiddenPathAnswersAsAMissingOne()
     {
         // Arrange
         var context = CreateContext();
         var room = new TestRoom(context) { Name = "Kitchen", Temperature = 21.5m };
-        var configuration = CreateConfiguration(TestAccessPolicy.DenyRead(nameof(TestRoom.Temperature)), isReadOnly: true);
+        var configuration = CreateConfiguration(new TestAccessPolicy((member, action) =>
+            action == McpAccessActions.Read && member.Name != nameof(TestRoom.Temperature)));
 
         // Act
-        var result = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Temperature", value = 25.0 });
+        var hidden = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Temperature", value = 25.0 });
+        var missing = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Humidity", value = 25.0 });
+        var readable = await McpToolCaller.CallAsync(room, configuration, "set_property", new { path = "Name", value = "Hall" });
 
         // Assert
-        Assert.Equal("Server is in read-only mode.", result.GetProperty("error").GetString());
+        Assert.Equal(
+            missing.GetProperty("error").GetString()!.Replace("Humidity", "Temperature"),
+            hidden.GetProperty("error").GetString());
+        Assert.Equal("Property is not writable: Name. The access policy does not allow it.", readable.GetProperty("error").GetString());
+        Assert.Equal(21.5m, room.Temperature);
     }
 
     [Fact]

@@ -91,7 +91,8 @@ public class HistoryMcpToolProvider : IMcpToolProvider
     /// The configuration the tool is added to, which resolves the paths. A path that does not resolve to a readable
     /// property is not found and one whose property the <see cref="McpServerConfiguration.AccessPolicy"/> does not allow
     /// <c>history</c> on is refused, both without a query; any other is queried under the path its property is recorded
-    /// with.
+    /// with. The default policy of a configuration, <see cref="ReadOnlyMcpAccessPolicy"/>, allows only <c>read</c>, so
+    /// with it every path is refused; give the configuration a policy that allows <c>history</c>.
     /// </param>
     /// <param name="logger">Logs failed queries.</param>
     public HistoryMcpToolProvider(
@@ -511,7 +512,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 return new PathResult(path, null, null, null, new { error = $"Path not found: {path}" });
             }
 
-            if (!_configuration.IsAllowed(resolved.Property, AuthorizationActions.History.Name))
+            if (!_configuration.AccessPolicy.IsAllowed(resolved.Property, AuthorizationActions.History.Name))
             {
                 return new PathResult(path, null, null, null, new { error = $"History is not available: {path}. The access policy does not allow it." });
             }

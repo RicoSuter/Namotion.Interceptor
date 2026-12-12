@@ -1,11 +1,11 @@
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.AI.Mcp;
+namespace Namotion.Interceptor.Mcp;
 
 /// <summary>
-/// An access policy that allows every action on every member, also those the system rules deny, for tools whose
-/// results no client sees, such as the listing of tool names.
+/// An access policy that allows every action on every member, so a client may read and write every property the tools
+/// list and a custom tool allows every action of its own.
 /// </summary>
 public sealed class AllowAllMcpAccessPolicy : IMcpAccessPolicy
 {

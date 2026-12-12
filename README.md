@@ -373,7 +373,7 @@ Integrations expose subjects through .NET host frameworks. They reuse the tracki
 - **[ASP.NET Core](docs/aspnetcore.md)** - `MapSubjectWebApis<T>` adds REST endpoints for reading the subject graph as JSON, updating properties via JSON paths, and exposing structure metadata. Integrates with data-annotation validation and OpenAPI/Swagger.
 - **[Blazor](docs/blazor.md)** - `<TrackingScope>` automatically re-renders content when any property accessed inside it (or anywhere in its descendant graph) changes. Works with both server and WebAssembly hosting models.
 - **[GraphQL](docs/graphql.md)** - adds a `root` query and a `root` subscription via HotChocolate, streaming property changes to subscribed clients.
-- **[MCP](docs/mcp.md)** *(experimental)* - exposes the subject registry as Model Context Protocol tools (`browse`, `search`, `get_property`, `set_property`, `list_types`) so AI agents can navigate and interact with the object graph. An optional access policy (`IMcpAccessPolicy`) decides what the tools may read and change.
+- **[MCP](docs/mcp.md)** *(experimental)* - exposes the subject registry as Model Context Protocol tools (`browse`, `search`, `get_property`, `set_property`, `list_types`) so AI agents can navigate and interact with the object graph. An access policy (`IMcpAccessPolicy`), read-only by default, decides what the tools may read and change.
 - **[Hosting](docs/hosting.md)** - `WithHostedServices()` integrates with the .NET Generic Host so subjects extending `BackgroundService` (or services dynamically attached to subjects) start and stop with attach/detach.
 
 ## Package Reference

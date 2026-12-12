@@ -7,28 +7,30 @@ using Namotion.Interceptor.Registry.Paths;
 namespace Namotion.Interceptor.Mcp.Tools;
 
 /// <summary>
-/// Whether a subject is readable for the tools, for one tool call. Without an access policy every subject is readable.
-/// With one, a subject is readable when it is the root, or when it is not empty for the policy and has a readable path:
-/// a path from the root, through one of its parents, that passes only properties the configuration's tool path
-/// provider effectively includes, which are ones the path provider effectively includes and the policy allows to read.
-/// A subject reached only through a link the registry does not track as a parent, such as a [Derived] property that
-/// returns it, has no such parent, so with a policy it is not readable, also when the policy allows every read.
+/// Whether a subject is visible to the tools, for one tool call. The policy is the configuration's
+/// <see cref="McpServerConfiguration.ReadPolicy"/>: without one, as when the access policy allows every read, every
+/// subject is visible. With one, a subject is visible when it is the root, or when it is not empty for the policy and
+/// has a visible path: a path from the root, through one of its parents, that passes only properties the
+/// configuration's tool path provider effectively includes, which are ones the path provider effectively includes and
+/// the policy allows to read. A subject reached only through a link the registry does not track as a parent, such as a
+/// [Derived] property that returns it, has no such parent, so with a policy it is not visible, also when that policy
+/// allows every read.
 /// </summary>
 /// <remarks>An instance with a policy caches per subject and is not thread-safe, so it serves one call only.</remarks>
-internal sealed class McpSubjectReadability
+internal sealed class McpSubjectVisibility
 {
     private readonly IMcpAccessPolicy? _policy;
     private readonly IInterceptorSubject? _rootSubject;
     private readonly PathProviderBase? _pathProvider;
     private readonly PathProviderBase? _toolPathProvider;
-    private Dictionary<RegisteredSubject, bool>? _isReadable;
-    private ReadableSubjectsPathProvider? _readableSubjectsPathProvider;
+    private Dictionary<RegisteredSubject, bool>? _isVisible;
+    private VisibleSubjectsPathProvider? _visibleSubjectsPathProvider;
 
-    private McpSubjectReadability()
+    private McpSubjectVisibility()
     {
     }
 
-    private McpSubjectReadability(IMcpAccessPolicy policy, IInterceptorSubject rootSubject, McpServerConfiguration configuration)
+    private McpSubjectVisibility(IMcpAccessPolicy policy, IInterceptorSubject rootSubject, McpServerConfiguration configuration)
     {
         _policy = policy;
         _rootSubject = rootSubject;
@@ -37,29 +39,29 @@ internal sealed class McpSubjectReadability
     }
 
     /// <summary>
-    /// The readability without a policy, shared by every call: every subject is readable.
+    /// The visibility without a policy, shared by every call: every subject is visible.
     /// </summary>
-    public static McpSubjectReadability Unrestricted { get; } = new();
+    public static McpSubjectVisibility Unrestricted { get; } = new();
 
     /// <summary>
-    /// The readability for one call from <paramref name="rootSubject"/>. Without a policy it is the shared
+    /// The visibility for one call from <paramref name="rootSubject"/>. Without a policy it is the shared
     /// <see cref="Unrestricted"/> instance.
     /// </summary>
-    public static McpSubjectReadability For(McpServerConfiguration configuration, IInterceptorSubject rootSubject) =>
-        configuration.AccessPolicy is { } policy
-            ? new McpSubjectReadability(policy, rootSubject, configuration)
+    public static McpSubjectVisibility For(McpServerConfiguration configuration, IInterceptorSubject rootSubject) =>
+        configuration.ReadPolicy is { } policy
+            ? new McpSubjectVisibility(policy, rootSubject, configuration)
             : Unrestricted;
 
     /// <summary>
     /// The configuration's tool path provider, <paramref name="toolPathProvider"/>, restricted with a policy to
-    /// properties whose owner is readable, so a path resolved with it passes readable subjects only. Without a policy,
+    /// properties whose owner is visible, so a path resolved with it passes visible subjects only. Without a policy,
     /// <paramref name="toolPathProvider"/> itself.
     /// </summary>
-    /// <param name="toolPathProvider">The <see cref="McpServerConfiguration.ToolPathProvider"/> of the configuration this readability is for.</param>
-    public PathProviderBase GetReadableSubjectsPathProvider(PathProviderBase toolPathProvider) =>
+    /// <param name="toolPathProvider">The <see cref="McpServerConfiguration.ToolPathProvider"/> of the configuration this visibility is for.</param>
+    public PathProviderBase GetVisibleSubjectsPathProvider(PathProviderBase toolPathProvider) =>
         _policy is null
             ? toolPathProvider
-            : _readableSubjectsPathProvider ??= new ReadableSubjectsPathProvider(toolPathProvider, this);
+            : _visibleSubjectsPathProvider ??= new VisibleSubjectsPathProvider(toolPathProvider, this);
 
     /// <summary>
     /// Whether the subject is empty for the policy: it has at least one property other than an attribute that the
@@ -77,7 +79,7 @@ internal sealed class McpSubjectReadability
     /// <param name="subject">The subject.</param>
     internal static bool IsEmptyForPolicy(IMcpAccessPolicy policy, PathProviderBase pathProvider, RegisteredSubject subject)
     {
-        // Attributes are listed only on a listed property, so they make a subject neither readable nor empty.
+        // Attributes are listed only on a listed property, so they make a subject neither visible nor empty.
         var hasProperty = false;
         foreach (var property in subject.Properties)
         {
@@ -98,63 +100,63 @@ internal sealed class McpSubjectReadability
     }
 
     /// <summary>
-    /// <see cref="IsReadableWithPathCheck(RegisteredSubject)"/> for the registered subject. Always true without a policy;
+    /// <see cref="IsVisibleWithPathCheck(RegisteredSubject)"/> for the registered subject. Always true without a policy;
     /// with one, false for a subject that is not registered.
     /// </summary>
-    public bool IsReadableWithPathCheck(IInterceptorSubject subject) =>
-        _policy is null || subject.TryGetRegisteredSubject() is { } registered && IsReadableWithPathCheck(registered);
+    public bool IsVisibleWithPathCheck(IInterceptorSubject subject) =>
+        _policy is null || subject.TryGetRegisteredSubject() is { } registered && IsVisibleWithPathCheck(registered);
 
     /// <summary>
-    /// Whether the subject is readable: the root always is; any other subject needs a readable path from the root through
+    /// Whether the subject is visible: the root always is; any other subject needs a visible path from the root through
     /// one of its parents and must not be empty for the policy. Always true without a policy. The result is cached for
-    /// the call, in the cache <see cref="IsReadableWithoutPathCheck"/> shares.
+    /// the call, in the cache <see cref="IsVisibleWithoutPathCheck"/> shares.
     /// </summary>
-    public bool IsReadableWithPathCheck(RegisteredSubject subject)
+    public bool IsVisibleWithPathCheck(RegisteredSubject subject)
     {
         if (_policy is null || subject.Subject == _rootSubject)
         {
             return true;
         }
 
-        _isReadable ??= [];
-        if (!_isReadable.TryGetValue(subject, out var isReadable))
+        _isVisible ??= [];
+        if (!_isVisible.TryGetValue(subject, out var isVisible))
         {
-            isReadable = Evaluate(subject);
-            _isReadable[subject] = isReadable;
+            isVisible = Evaluate(subject);
+            _isVisible[subject] = isVisible;
         }
 
-        return isReadable;
+        return isVisible;
     }
 
     /// <summary>
-    /// Whether the subject is readable, without the path check of
-    /// <see cref="IsReadableWithPathCheck(RegisteredSubject)"/>. The caller must already have built the subject's path
-    /// with the configuration's <see cref="McpServerConfiguration.ToolPathProvider"/> from the root this readability is
+    /// Whether the subject is visible, without the path check of
+    /// <see cref="IsVisibleWithPathCheck(RegisteredSubject)"/>. The caller must already have built the subject's path
+    /// with the configuration's <see cref="McpServerConfiguration.ToolPathProvider"/> from the root this visibility is
     /// for, as <see cref="McpToolHelper.TryGetSubjectPath"/> does, so only whether the subject is empty for the policy
     /// is checked. Always true without a policy and for the root. The result is cached for the call, in the cache
-    /// <see cref="IsReadableWithPathCheck(RegisteredSubject)"/> shares.
+    /// <see cref="IsVisibleWithPathCheck(RegisteredSubject)"/> shares.
     /// </summary>
-    public bool IsReadableWithoutPathCheck(RegisteredSubject subject)
+    public bool IsVisibleWithoutPathCheck(RegisteredSubject subject)
     {
         if (_policy is null || subject.Subject == _rootSubject)
         {
             return true;
         }
 
-        // Seeds the cache that IsReadableWithPathCheck reads, as a where filter of the same call may ask about this
+        // Seeds the cache that IsVisibleWithPathCheck reads, as a where filter of the same call may ask about this
         // subject again.
-        _isReadable ??= [];
-        if (!_isReadable.TryGetValue(subject, out var isReadable))
+        _isVisible ??= [];
+        if (!_isVisible.TryGetValue(subject, out var isVisible))
         {
-            isReadable = !IsEmptyForPolicy(subject);
-            _isReadable[subject] = isReadable;
+            isVisible = !IsEmptyForPolicy(subject);
+            _isVisible[subject] = isVisible;
         }
 
-        return isReadable;
+        return isVisible;
     }
 
-    // A subject with several parents is readable through any of them, so hiding one link hides only that link. A subject
-    // without a readable path from the root is hidden, also when no path reaches the root at all.
+    // A subject with several parents is visible through any of them, so hiding one link hides only that link. A subject
+    // without a visible path from the root is hidden, also when no path reaches the root at all.
     private bool Evaluate(RegisteredSubject subject)
     {
         if (IsEmptyForPolicy(subject))
@@ -173,7 +175,7 @@ internal sealed class McpSubjectReadability
         return false;
     }
 
-    private sealed class ReadableSubjectsPathProvider(PathProviderBase inner, McpSubjectReadability readability) : PathProviderBase
+    private sealed class VisibleSubjectsPathProvider(PathProviderBase inner, McpSubjectVisibility visibility) : PathProviderBase
     {
         /// <inheritdoc />
         public override long Version => inner.Version;
@@ -186,7 +188,7 @@ internal sealed class McpSubjectReadability
 
         public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
         {
-            if (inner.TryGetPropertySegment(property, out segment) && readability.IsReadableWithPathCheck(property.Parent))
+            if (inner.TryGetPropertySegment(property, out segment) && visibility.IsVisibleWithPathCheck(property.Parent))
             {
                 return true;
             }
@@ -198,8 +200,8 @@ internal sealed class McpSubjectReadability
         public override bool TryGetPropertyFromSegment(
             RegisteredSubject subject, string segment, [NotNullWhen(true)] out RegisteredSubjectProperty? property)
         {
-            // Every property of a subject that is not readable is excluded.
-            if (inner.TryGetPropertyFromSegment(subject, segment, out property) && readability.IsReadableWithPathCheck(subject))
+            // Every property of a subject that is not visible is excluded.
+            if (inner.TryGetPropertyFromSegment(subject, segment, out property) && visibility.IsVisibleWithPathCheck(subject))
             {
                 return true;
             }

@@ -145,7 +145,7 @@ internal sealed class McpMethodInvoker
     {
         var property = subject.TryGetProperty(methodName);
         return property?.TryGetMethodMetadata() is { } method &&
-            _configuration.IsAllowed(property, McpAccessActions.Read)
+            _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read)
                 ? (property, method)
                 : null;
     }
@@ -165,7 +165,7 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
+        if (!_configuration.AccessPolicy.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
         {
             return GetNotPermittedMessage(methodName, method.Kind);
         }
@@ -187,7 +187,7 @@ internal sealed class McpMethodInvoker
     private bool IsPageRewriteRefused(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
         IsPageRewrite(subject, methodProperty) &&
         (subject.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
-         !_configuration.IsAllowed(content, AuthorizationActions.Edit.Name));
+         !_configuration.AccessPolicy.IsAllowed(content, AuthorizationActions.Edit.Name));
 
     private static bool IsPageRewrite(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
         subject.Subject is MarkdownFile &&
@@ -203,7 +203,7 @@ internal sealed class McpMethodInvoker
     /// </summary>
     public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) =>
         ToolMethods.Get(subject).Where(method =>
-            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read));
+            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read));
 
     private string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
     {

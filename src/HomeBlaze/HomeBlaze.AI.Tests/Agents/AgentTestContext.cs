@@ -137,8 +137,7 @@ internal sealed class TestAgentToolSource : IAgentToolSource
         {
             PathProvider = new StateAttributePathProvider(),
             PathPrefix = "/",
-            IsReadOnly = isReadOnly,
-            AccessPolicy = accessPolicy
+            AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(accessPolicy) : accessPolicy
         };
         return new McpToolFactory(_root, configuration).CreateTools();
     }
