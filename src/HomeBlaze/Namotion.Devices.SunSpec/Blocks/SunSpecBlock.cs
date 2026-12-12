@@ -11,7 +11,7 @@ namespace Namotion.Devices.SunSpec.Blocks;
 /// become read-only dynamic properties once it is attached.
 /// </summary>
 [InterceptorSubject]
-public partial class SunSpecBlock : IModbusBaseAddressProvider, IModbusUnitIdProvider, ITitleProvider
+public partial class SunSpecBlock : IModbusBaseAddressProvider, IModbusUnitIdProvider, IModbusGuardProvider, ITitleProvider
 {
     // A field rather than a property, so it does not show up as a registry property.
     private readonly SunSpecBlockDefinition _definition;
@@ -40,6 +40,10 @@ public partial class SunSpecBlock : IModbusBaseAddressProvider, IModbusUnitIdPro
 
     /// <inheritdoc />
     public byte UnitId { get; }
+
+    /// <inheritdoc />
+    /// <remarks>Imposes nothing while the block has no register properties, which is the case until it is Active.</remarks>
+    public ModbusGuard? Guard => _definition.Guard is { } guard ? ModbusGuard.NotZero(guard) : null;
 
     /// <inheritdoc />
     public string Title => $"{_definition.Label ?? _definition.Name} 0x{BaseAddress:X4}";

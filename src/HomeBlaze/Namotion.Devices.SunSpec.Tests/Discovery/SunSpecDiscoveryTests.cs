@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using FluentModbus;
 using HomeBlaze.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Devices.SunSpec.Tests.Models;
 using Namotion.Devices.SunSpec.Tests.Testing;
@@ -19,16 +20,19 @@ public class SunSpecDiscoveryTests
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
-    private static SunSpecTestChain CreateChain(int markerAddress = 40000) => new SunSpecTestChain(markerAddress)
+    private static SunSpecTestChain CreateChain() => new SunSpecTestChain()
         .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
         .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 });
+
+    private static int CountMarkerReads(SunSpecTestServer server, byte unitId)
+        => server.Requests.Count(request => request.UnitId == unitId && request.Address == 40000 && request.Quantity == 2);
 
     [Fact]
     public async Task WhenAConfiguredUnitHasNoMarker_ThenOnlyTheOtherUnitsAreDiscovered()
     {
-        // Arrange: unit 1 has its marker at the second candidate address, so the read at 40000 is rejected first.
+        // Arrange
         using var server = new SunSpecTestServer(1, 2);
-        server.Start((1, CreateChain(markerAddress: 50000)));
+        server.Start((1, CreateChain()));
         var logger = new RecordingLogger<SunSpecDevice>();
 
         // Act
@@ -41,10 +45,179 @@ public class SunSpecDiscoveryTests
             WaitTimeout,
             message: "Unit 1 should be discovered and read.");
         Assert.Equal([1], device.Units.Keys);
-        Assert.Equal(50000, device.Units[1].MarkerAddress);
+        Assert.Equal(40000, device.Units[1].MarkerAddress);
         Assert.Contains(logger.Warnings, warning => warning.Contains("unit 2 has no \"SunS\" marker", StringComparison.Ordinal));
         Assert.Equal(ServiceStatus.Running, device.Status);
-        Assert.Equal("Unit 2 not found", device.StatusMessage);
+        Assert.Equal("Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)", device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheMarkerAddressBeforeTheChainIsRejected_ThenTheChainIsFoundAtTheNextOne()
+    {
+        // Arrange: the chain reader tests cover every marker address; this one covers the device end to end.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000)
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })
+            .AddModel(103, new Dictionary<string, object?> { ["W"] = 1500, ["W_SF"] = 0 })));
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.Units.GetValueOrDefault(1)?.Devices[0].Common?.Mn == "Vendor",
+            WaitTimeout,
+            message: "The chain should be found behind the rejected marker address.");
+        Assert.Equal(50000, device.Units[1].MarkerAddress);
+        Assert.Null(device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersZeros_ThenTheChainAtTheNextAddressIsNotRead()
+    {
+        // Arrange: 40000 answers zeros like a restarting device, and a valid chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.AllowRange(40000, 40002);
+        var logger = new RecordingLogger<SunSpecDevice>();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, logger: logger);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "No SunSpec unit found: no \"SunS\" marker at 40000",
+            WaitTimeout,
+            message: "The unit should be missing because 40000 answered without the marker.");
+        Assert.Empty(device.Units);
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Contains(logger.Warnings, warning => warning.Contains("unit 1 has no \"SunS\" marker at 40000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersAReplyThatDoesNotFit_ThenTheStatusNamesTheAddress()
+    {
+        // Arrange: the reply to the marker read at 40000 loses its last register, and a valid chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.AllowRange(40000, 40002);
+        server.WriteRegisters(40000, [0x5375, 0x6E53]);
+        await using var proxy = new MalformingModbusProxy(server.Port, 40000, 40002);
+        var logger = new RecordingLogger<SunSpecDevice>();
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(proxy.Port, logger: logger);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "No SunSpec unit found: a reply that does not fit at 40000",
+            WaitTimeout,
+            message: "The unit should be missing because 40000 answered a reply that does not fit.");
+        Assert.Empty(device.Units);
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Contains(logger.Warnings, warning => warning.Contains("unit 1 has a reply that does not fit at 40000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressAnswersOtherData_ThenTheChainAtTheNextAddressIsRead()
+    {
+        // Arrange: 40000 holds another register map, and the SunSpec chain sits at 50000.
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000)
+            .AddModel(1, new Dictionary<string, object?> { ["Mn"] = "Vendor", ["Md"] = "Model" })));
+        server.AllowRange(40000, 40002);
+        server.WriteRegisters(40000, [0x1234, 0x5678]);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+        var device = host.Device;
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.Units.GetValueOrDefault(1)?.Devices[0].Common?.Mn == "Vendor",
+            WaitTimeout,
+            message: "The chain should be found behind the address with other data.");
+        Assert.Equal(50000, device.Units[1].MarkerAddress);
+        Assert.Null(device.StatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenAUnitIsMissingBecauseOfZeros_ThenItIsSearchedAgainOnlyAfterTheRediscoveryInterval()
+    {
+        // Arrange: unit 2 answers zeros at 40000, like a restarting device.
+        var clock = new FakeTimeProvider();
+        using var server = new SunSpecTestServer(1, 2);
+        server.Start((1, CreateChain()));
+        server.AllowRange(40000, 40002, unitId: 2);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.UnitIds = [1, 2];
+            device.MinimumRediscoveryInterval = TimeSpan.FromSeconds(60);
+            device.RediscoveryReconnectDelay = TimeSpan.Zero;
+            device.Clock = clock;
+        });
+        var device = host.Device;
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000",
+            message: "Unit 1 should be discovered without unit 2.");
+        var discoveryCount = device.DiscoveryCount;
+
+        // Act
+        clock.Advance(TimeSpan.FromSeconds(59));
+        var earlyRediscovery = await Record.ExceptionAsync(() =>
+            AsyncTestHelpers.WaitUntilAsync(() => device.DiscoveryCount > discoveryCount, TimeSpan.FromSeconds(3)));
+        var markerReadsBeforeInterval = CountMarkerReads(server, unitId: 2);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        // Assert
+        Assert.IsType<TimeoutException>(earlyRediscovery);
+        Assert.Equal(1, markerReadsBeforeInterval);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => device.DiscoveryCount > discoveryCount && CountMarkerReads(server, unitId: 2) == 2,
+            message: "Unit 2 should be searched again once the rediscovery interval passed.");
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressIsBusy_ThenNoOtherAddressIsRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.SetBusyRange(40000, 40002);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && server.Requests.Any(request => request.Address == 40000),
+            WaitTimeout,
+            message: "The busy marker read should fail the connect.");
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Empty(host.Device.Units);
+    }
+
+    [Fact]
+    public async Task WhenTheFirstMarkerAddressTimesOut_ThenNoOtherAddressIsRead()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer { SilenceDuration = TimeSpan.FromSeconds(1) };
+        server.Start((1, new SunSpecTestChain(50000).AddModel(1)));
+        server.SetSilentRange(40000, 40002);
+
+        // Act
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.RequestTimeout = TimeSpan.FromMilliseconds(300));
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => host.Device.Status == ServiceStatus.Error && server.Requests.Any(request => request.Address == 40000),
+            WaitTimeout,
+            message: "The marker read should time out and fail the connect.");
+        Assert.DoesNotContain(server.Requests, request => request.Address is 50000 or 0);
+        Assert.Empty(host.Device.Units);
     }
 
     [Fact]
@@ -60,7 +233,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 
@@ -76,7 +249,7 @@ public class SunSpecDiscoveryTests
     }
 
     [Fact]
-    public async Task WhenAFoundUnitLosesItsMarker_ThenLaterDiscoveriesReadOnlyItsKnownMarkerAddress()
+    public async Task WhenAFoundUnitLosesItsMarker_ThenLaterDiscoveriesReadNoOtherAddress()
     {
         // Arrange
         using var server = new SunSpecTestServer(1, 2);
@@ -88,7 +261,7 @@ public class SunSpecDiscoveryTests
         });
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
         var discoveryCount = device.DiscoveryCount;
@@ -121,7 +294,7 @@ public class SunSpecDiscoveryTests
         }, logger);
         var device = host.Device;
         await AsyncTestHelpers.WaitUntilAsync(
-            () => device.IsConnected && device.StatusMessage == "Unit 2 not found",
+            () => device.IsConnected && device.StatusMessage == "Unit 2 not found: no \"SunS\" marker at 40000, 50000 or 0 (all reads rejected)",
             WaitTimeout,
             message: "Unit 1 should be discovered without unit 2.");
 

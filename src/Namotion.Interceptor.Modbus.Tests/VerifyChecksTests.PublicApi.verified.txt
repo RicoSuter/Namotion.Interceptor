@@ -43,6 +43,7 @@ namespace Namotion.Interceptor.Modbus.Client
         public System.TimeSpan BufferTime { get; init; }
         public required string Host { get; init; }
         public int MaximumRegisterGap { get; init; }
+        public int? MaximumUnreadCycles { get; init; }
         public System.TimeSpan PollingInterval { get; init; }
         public int Port { get; init; }
         public System.TimeSpan RequestTimeout { get; init; }
@@ -96,6 +97,10 @@ namespace Namotion.Interceptor.Modbus
     {
         int BaseAddress { get; }
     }
+    public interface IModbusGuardProvider
+    {
+        Namotion.Interceptor.Modbus.ModbusGuard? Guard { get; }
+    }
     public interface IModbusScaleFactorProvider
     {
         Namotion.Interceptor.PropertyReference? TryGetScaleFactorProperty(string propertyName);
@@ -131,6 +136,13 @@ namespace Namotion.Interceptor.Modbus
         String = 6,
         U64 = 7,
         S64 = 8,
+    }
+    public readonly struct ModbusGuard : System.IEquatable<Namotion.Interceptor.Modbus.ModbusGuard>
+    {
+        public long? ExpectedValue { get; }
+        public string PropertyName { get; }
+        public static Namotion.Interceptor.Modbus.ModbusGuard Equal(string propertyName, long expectedValue) { }
+        public static Namotion.Interceptor.Modbus.ModbusGuard NotZero(string propertyName) { }
     }
     public enum ModbusNotAvailableValue
     {
