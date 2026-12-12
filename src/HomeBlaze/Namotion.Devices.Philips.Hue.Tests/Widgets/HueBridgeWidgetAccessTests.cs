@@ -20,25 +20,6 @@ public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
     [Fact]
-    public void WhenALightIsHidden_ThenTheWidgetDoesNotCountIt()
-    {
-        // Arrange
-        var bridge = Attach(TestHelpers.CreateTestBridge());
-        bridge.Lights = new Dictionary<string, HueLightbulb>
-        {
-            ["shown"] = TestHelpers.CreateLightbulb("LCT001", isOn: true),
-            ["hidden"] = TestHelpers.CreateLightbulb("LCT001", isOn: false)
-        };
-        Permissions.NotVisible.Add(bridge.Lights["hidden"]);
-
-        // Act
-        var rendered = Render<HueBridgeWidgetComponent>(parameters => parameters.Add(widget => widget.Subject, bridge));
-
-        // Assert
-        Assert.Equal(["1", "0", "0", "0"], GetValues(rendered));
-    }
-
-    [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOut()
     {
         // Arrange

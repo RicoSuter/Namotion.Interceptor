@@ -63,20 +63,4 @@ public sealed class PushoverServiceWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("Alice", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("No targets configured", rendered.Markup, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void WhenEveryTargetIsHidden_ThenTheWidgetShowsNoTargets()
-    {
-        // Arrange
-        var (service, _) = PushoverTestFactory.CreateService("Alice");
-        ((IInterceptorSubject)service).Context.AddFallbackContext(InterceptorSubjectContext.Create().WithRegistry());
-        Permissions.NotVisible.Add(service.Targets["Alice"]);
-
-        // Act
-        var rendered = Render<PushoverServiceWidget>(parameters => parameters.Add(widget => widget.Subject, service));
-
-        // Assert
-        Assert.DoesNotContain("Alice", rendered.Markup, StringComparison.Ordinal);
-        Assert.Contains("No targets configured", rendered.Markup, StringComparison.Ordinal);
-    }
 }

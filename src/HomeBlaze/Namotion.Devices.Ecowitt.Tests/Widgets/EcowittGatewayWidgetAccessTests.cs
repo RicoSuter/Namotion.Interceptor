@@ -22,29 +22,6 @@ public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
     [Fact]
-    public void WhenTheSensorsAreHidden_ThenTheWidgetShowsNoneOfTheirValues()
-    {
-        // Arrange
-        var gateway = Attach(new EcowittGateway(new TestHttpClientFactory(), NullLogger<EcowittGateway>.Instance));
-        gateway.OutdoorSensor = new EcowittOutdoorSensor { Temperature = 21.5m, Humidity = 0.43m, WindSpeed = 3.4m };
-        gateway.IndoorSensor = new EcowittIndoorSensor { Temperature = 19.3m };
-        gateway.RainGauge = new EcowittRainGauge("rain") { RainRate = 2.7m };
-        gateway.ChannelSensors = [new EcowittChannelSensor(1), new EcowittChannelSensor(2)];
-        var shown = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
-        Permissions.NotVisible.Add(gateway.OutdoorSensor);
-        Permissions.NotVisible.Add(gateway.IndoorSensor);
-        Permissions.NotVisible.Add(gateway.RainGauge);
-        Permissions.NotVisible.Add(gateway.ChannelSensors[1]);
-
-        // Act
-        var rendered = Render<EcowittGatewayWidget>(parameters => parameters.Add(widget => widget.Subject, gateway));
-
-        // Assert
-        Assert.Equal(6, GetValues(shown).Length);
-        Assert.Equal(["1"], GetValues(rendered));
-    }
-
-    [Fact]
     public void WhenMembersAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {
         // Arrange

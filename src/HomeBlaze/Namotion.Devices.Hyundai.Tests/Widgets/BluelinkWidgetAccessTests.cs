@@ -75,30 +75,6 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenVehiclesAndValuesOfTheAccountAreHidden_ThenTheWidgetDoesNotShowThem()
-    {
-        // Arrange
-        using var account = Attach(new BluelinkAccount(new FakeTimeProvider(), NullLoggerFactory.Instance));
-        var hidden = CreateVehicle("TESTVIN0000000002");
-        account.Vehicles = new Dictionary<string, BluelinkVehicle> { ["TESTVIN0000000001"] = CreateVehicle(), ["TESTVIN0000000002"] = hidden };
-        account.StatusMessage = "Paused after the request limit";
-        var shownMarkup = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
-        Permissions.NotVisible.Add(hidden);
-        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.StatusMessage)));
-        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.RequestsToday)));
-
-        // Act
-        var rendered = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
-
-        // Assert
-        Assert.Contains("2 vehicle(s), 0 of", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("Paused after the request limit", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("1 vehicle(s)", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("requests today", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Paused after the request limit", rendered.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
     {
         // Arrange

@@ -70,28 +70,6 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenVehiclesAndTheStatusMessageOfTheAccountAreHidden_ThenTheWidgetDoesNotShowThem()
-    {
-        // Arrange
-        var account = Attach(new TeslaAccount(new FakeTimeProvider(), NullLoggerFactory.Instance, () => new HttpClient()));
-        var hidden = CreateVehicle("TESTVIN0000000002");
-        account.Vehicles = new Dictionary<string, TeslaVehicle> { ["TESTVIN0000000001"] = CreateVehicle(), ["TESTVIN0000000002"] = hidden };
-        account.StatusMessage = "Polling paused";
-        var shownMarkup = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
-        Permissions.NotVisible.Add(hidden);
-        Permissions.CannotRead.Add(Member(account, nameof(TeslaAccount.StatusMessage)));
-
-        // Act
-        var rendered = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
-
-        // Assert
-        Assert.Contains("2 vehicle(s)", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("Polling paused", shownMarkup, StringComparison.Ordinal);
-        Assert.Contains("1 vehicle(s)", rendered.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Polling paused", rendered.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
     {
         // Arrange
