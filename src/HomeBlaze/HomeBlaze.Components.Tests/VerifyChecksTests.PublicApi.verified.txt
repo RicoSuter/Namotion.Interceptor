@@ -141,6 +141,8 @@ namespace HomeBlaze.Components
         [HomeBlaze.Abstractions.Attributes.TextTemplate]
         public string? Subtitle { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? TextColor { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
         [HomeBlaze.Abstractions.Attributes.TextTemplate]
         public string? Title { get; set; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
