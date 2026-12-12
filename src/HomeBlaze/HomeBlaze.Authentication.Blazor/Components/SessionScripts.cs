@@ -23,14 +23,10 @@ internal static class SessionScripts
         try
         {
             // The module only registers its listeners or its timer, which stay when the reference is released.
-            if (await jsRuntime.InvokeAsync<IJSObjectReference?>("import", modulePath) is { } module)
+            await using var module = await jsRuntime.InvokeAsync<IJSObjectReference?>("import", modulePath);
+            if (module is not null && startArgument is not null)
             {
-                if (startArgument is not null)
-                {
-                    await module.InvokeVoidAsync("start", startArgument);
-                }
-
-                await module.DisposeAsync();
+                await module.InvokeVoidAsync("start", startArgument);
             }
         }
         catch (Exception exception) when (exception is JSDisconnectedException or OperationCanceledException or JSException)
