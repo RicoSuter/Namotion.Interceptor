@@ -57,20 +57,8 @@ internal sealed partial class HomeBlazeRevalidatingAuthenticationStateProvider :
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         cancellationToken.ThrowIfCancellationRequested();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await userManager.GetUserAsync(principal);
-        if (user is null)
-        {
-            return false;
-        }
-
-        if (!userManager.SupportsUserSecurityStamp)
-        {
-            return true;
-        }
-
-        var principalStamp = principal.FindFirstValue(HomeBlazeClaimTypes.SecurityStamp);
-        return principalStamp is not null && string.Equals(principalStamp, await userManager.GetSecurityStampAsync(user), StringComparison.Ordinal);
+        var signInManager = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
+        return await signInManager.ValidateSecurityStampAsync(principal) is not null;
     }
 
     /// <inheritdoc />
