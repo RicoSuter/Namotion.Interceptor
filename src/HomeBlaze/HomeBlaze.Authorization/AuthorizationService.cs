@@ -2,14 +2,12 @@ using System.Reactive.Concurrency;
 using HomeBlaze.Authorization.Internal;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
-using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Authorization;
 
@@ -73,7 +71,7 @@ public sealed class AuthorizationService : IDisposable
         _rootProvider = rootProvider;
         _logger = logger;
 
-        _graphObserver = new GraphObserver(this);
+        _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
@@ -285,29 +283,5 @@ public sealed class AuthorizationService : IDisposable
             Interlocked.MemoryBarrier();
         }
         while (!ReferenceEquals(snapshot, Volatile.Read(ref _snapshot)));
-    }
-
-    // After the registry, so that a rebuild started by a change finds the subject among the known subjects, or no longer.
-    // The context has no way to remove a service, so Detach lets go of a disposed service while the observer stays.
-    // A subject without a parent property may be the root, which the root provider is not asked for here: resolving it
-    // can construct services while the lifecycle lock is held, so the refresh compares it on the thread pool.
-    [RunsAfter(typeof(SubjectRegistry))]
-    private sealed class GraphObserver(AuthorizationService service) : ILifecycleHandler
-    {
-        private AuthorizationService? _service = service;
-
-        public void Detach() => Volatile.Write(ref _service, null);
-
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.Subject is Authorization or Role)
-            {
-                Volatile.Read(ref _service)?.Invalidate();
-            }
-            else if (change.Property is null)
-            {
-                Volatile.Read(ref _service)?.ScheduleRefresh();
-            }
-        }
     }
 }
