@@ -49,7 +49,8 @@ internal sealed class ModbusSessionFactory
             var bindings = ModbusRegisterResolver.Resolve(_subject, _configuration.UnitId, excludedProperties);
 
             var claimedBindings = ClaimOwnership(bindings, cancellationToken);
-            var poller = new ModbusPoller(claimedBindings, _configuration.MaximumRegisterGap, _source, _metrics, _logger);
+            var poller = new ModbusPoller(
+                claimedBindings, _configuration.MaximumRegisterGap, _configuration.MaximumUnreadCycles, _source, _metrics, _logger);
 
             _logger.LogInformation(
                 "Connected to Modbus server at {Host}:{Port}: {PropertyCount} properties in {BatchCount} read requests per poll.",
@@ -118,7 +119,7 @@ internal sealed class ModbusSessionFactory
             }
         }
 
-        DropBindingsWithUnclaimedScaleFactor(claimedBindings, claimedProperties);
+        DropBindingsWithUnclaimedDependencies(claimedBindings, claimedProperties);
 
         foreach (var property in _ownership.Properties)
         {
@@ -132,9 +133,10 @@ internal sealed class ModbusSessionFactory
     }
 
     /// <summary>
-    /// Drops the bindings whose scale factor is not claimed, as their value could never be scaled.
+    /// Drops the bindings whose scale factor is not claimed, as their value could never be scaled, and those whose
+    /// guard is not claimed, as their value could never be validated.
     /// </summary>
-    private void DropBindingsWithUnclaimedScaleFactor(
+    private void DropBindingsWithUnclaimedDependencies(
         List<ModbusRegisterBinding> claimedBindings, HashSet<PropertyReference> claimedProperties)
     {
         // Repeated because a dropped binding can itself be the scale factor of another one.
@@ -153,6 +155,15 @@ internal sealed class ModbusSessionFactory
                     _logger.LogError(
                         "Property {PropertyPath} is not read from Modbus because its scale factor {ScaleFactorPath} is not.",
                         binding.Path, scaleFactor.Path);
+                }
+                else if (binding.Guard is { } guard && !claimedProperties.Contains(guard.Property))
+                {
+                    claimedBindings.RemoveAt(index);
+                    claimedProperties.Remove(binding.Property);
+                    isDropped = true;
+                    _logger.LogError(
+                        "Property {PropertyPath} is not read from Modbus because its guard {GuardPath} is not.",
+                        binding.Path, guard.Path);
                 }
             }
         }
