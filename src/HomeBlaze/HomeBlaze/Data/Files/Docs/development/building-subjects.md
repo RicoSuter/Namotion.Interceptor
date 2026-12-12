@@ -75,7 +75,7 @@ Secret configuration properties:
 - Are **persisted** to `Secrets.json` in the data folder; the file in `Files/` holds a `$secret:` reference instead (see [Configuration](../administration/configuration.md#data-folder))
 - Are **hidden** in the browser property panel
 - Show as **masked password fields** in the edit dialog (empty by default, only overwritten when the user enters a new value)
-- Are never loaded into the field of an edit component, which stays empty and keeps the stored value when left empty. It offers a way to remove an optional stored secret, such as a checkbox "Remove the stored password", and drops a kept secret when the host or server address changes, so that it is never sent to another host. `ShellyDeviceEditComponent` and `MyStromSwitchEditComponent` show the pattern
+- Are never loaded into the field of an edit component, which stays empty and keeps the stored value when left empty. It offers a way to remove an optional stored secret, such as a checkbox "Remove the stored password", and drops a kept secret when the host or server address changes in the dialog, compared with `HostAddressComparison.AreEqual`, so that the dialog does not send it to the new host. Only the edit dialog does this: an address written another way, such as through a control on a page or in the JSON file, keeps the stored secret, which then goes to the new host. `ShellyDeviceEditComponent` and `MyStromSwitchEditComponent` show the pattern
 - **Cannot** be combined with `[State]`: the app throws at startup to prevent accidental exposure
 
 ## State Properties

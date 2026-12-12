@@ -56,7 +56,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
-When `HostAddress` changes, the edit dialog asks for the password again and removes the stored one, so that it is never sent to another host.
+When `HostAddress` changes in the edit dialog, it asks for the password again and removes the stored one, see [Secret Configuration](../development/building-subjects.md#secret-configuration).
 
 ## Status
 
