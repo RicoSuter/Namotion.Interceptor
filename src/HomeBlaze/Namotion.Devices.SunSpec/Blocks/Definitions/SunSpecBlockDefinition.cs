@@ -37,6 +37,10 @@ internal sealed class SunSpecBlockDefinition
         init => field = value ?? new Dictionary<string, SunSpecBlockPointOptions>(StringComparer.Ordinal);
     } = new Dictionary<string, SunSpecBlockPointOptions>(StringComparer.Ordinal);
 
+    /// <summary>Gets the name of the point whose raw registers must not all be zero for the block's values to count, or <c>null</c> for none.</summary>
+    [JsonPropertyName("guard")]
+    public string? Guard { get; init; }
+
     [JsonPropertyName("group")]
     public required SunSpecGroupDefinition Group { get; init; }
 
