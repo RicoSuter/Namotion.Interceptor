@@ -252,7 +252,7 @@
                 DeviceSubject.Password = null;
             }
 
-            DeviceSubject.HostAddress = _hostAddress;
+            DeviceSubject.HostAddress = _hostAddress?.Trim();
             if (!string.IsNullOrEmpty(password))
             {
                 DeviceSubject.Password = password;
