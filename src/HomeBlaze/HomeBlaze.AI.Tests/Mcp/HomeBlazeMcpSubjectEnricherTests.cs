@@ -312,11 +312,11 @@ public class HomeBlazeMcpSubjectEnricherTests
             RequiresUserInterface = true
         });
 
-        registered.AddProperty<MethodMetadata>("GetOrder", _ => new MethodMetadata(_ => null)
+        registered.AddProperty<MethodMetadata>("GetCount", _ => new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Query,
-            Title = "Get Order",
-            PropertyName = "GetOrder",
+            Title = "Get Count",
+            PropertyName = "GetCount",
             IsBrowsable = false
         });
 
@@ -326,7 +326,43 @@ public class HomeBlazeMcpSubjectEnricherTests
         var enrichments = enricher.GetSubjectEnrichments(registered);
 
         // Assert
-        Assert.Equal(["GetOrder"], (string[])enrichments["$methods"]!);
+        Assert.Equal(["GetCount"], (string[])enrichments["$methods"]!);
+    }
+
+    [Theory]
+    [InlineData("SetMetadata")]
+    [InlineData("SearchMetadata")]
+    [InlineData("GetOrder")]
+    [InlineData("SetOrder")]
+    [InlineData("ReadEvaluatedContent")]
+    [InlineData("GetRecentEvents")]
+    [InlineData("GetRecentLogs")]
+    [InlineData("TestNow")]
+    public void WhenAMethodIsRefusedToEveryClient_ThenMethodsLeaveItOut(string methodName)
+    {
+        // Arrange
+        var context = CreateContext();
+        var thing = new TestThing(context) { Name = "My Thing", Temperature = 20m };
+        var registered = thing.TryGetRegisteredSubject()!;
+        registered.AddProperty<MethodMetadata>(methodName, _ => new MethodMetadata(_ => null)
+        {
+            Kind = MethodKind.Query,
+            Title = methodName,
+            PropertyName = methodName
+        });
+        registered.AddProperty<MethodMetadata>("GetCount", _ => new MethodMetadata(_ => null)
+        {
+            Kind = MethodKind.Query,
+            Title = "Get Count",
+            PropertyName = "GetCount"
+        });
+        var enricher = CreateEnricher();
+
+        // Act
+        var enrichments = enricher.GetSubjectEnrichments(registered);
+
+        // Assert
+        Assert.Equal(["GetCount"], (string[])enrichments["$methods"]!);
     }
 
     [Fact]
