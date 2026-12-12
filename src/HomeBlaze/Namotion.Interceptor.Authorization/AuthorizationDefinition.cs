@@ -48,12 +48,10 @@ public sealed class AuthorizationDefinition
     /// <param name="tagProvider">Supplies the tags of members.</param>
     /// <param name="knownTags">Every tag a rule may name, compared ignoring case; null accepts any tag.</param>
     /// <exception cref="AuthorizationException">
-    /// A role is null, has no name, has a name with leading or trailing whitespace or a control or format character, or
-    /// is defined more than once.
-    /// A system deny rule is invalid, as listed for rules under <see cref="Compile"/>.
-    /// A known action has no name, has a name with leading or trailing whitespace or a control or format character, or
-    /// there are more than 64 known actions.
-    /// A known tag is empty, has leading or trailing whitespace or a control or format character.
+    /// A role is null, has an invalid name or is defined more than once.
+    /// A known action or known tag has an invalid name, or there are more than 64 known actions.
+    /// A system deny rule is invalid, as for the rules under <see cref="Compile"/>.
+    /// Every case is listed under "Compile errors" in docs/authorization.md.
     /// </exception>
     public static AuthorizationDefinition Create(
         IReadOnlyCollection<AuthorizationRole> roles,
@@ -96,15 +94,10 @@ public sealed class AuthorizationDefinition
     /// <summary>Builds the policy of a principal holding <paramref name="roleNames"/>, with the roles they include and the system deny rules.</summary>
     /// <param name="roleNames">The roles of the principal; a default <see cref="ImmutableArray{T}"/> reads as empty.</param>
     /// <exception cref="AuthorizationException">
-    /// A role name or include name of the principal's roles and the roles they include is empty, has leading or trailing
-    /// whitespace or a control or format character, or names no role of the definition; includes form a cycle, or are
-    /// nested more than 64 levels deep.
-    /// A rule of those roles is null, has no actions, names an unknown action, has a path pattern, type or tag value that
-    /// is empty, has leading or trailing whitespace or contains a control or format character, has a type that is not a
-    /// full type name as described for <see cref="PermissionRule.Types"/>, or names a tag that is not known.
-    /// A path pattern of those rules starts with the provider's separator, '.' or '/', is malformed, has an empty segment (a doubled
-    /// or trailing separator), has a segment with leading or trailing whitespace, or matches no member because its last
-    /// segment has an index.
+    /// A role name of the principal or an include of its roles is invalid or names no role, or includes form a cycle or
+    /// nest more than 64 levels deep.
+    /// A rule of those roles is null, has no actions, names an unknown action or tag, or has an invalid selector value.
+    /// Every case is listed under "Compile errors" in docs/authorization.md.
     /// </exception>
     public AuthorizationPolicy Compile(IReadOnlyCollection<string> roleNames)
     {
