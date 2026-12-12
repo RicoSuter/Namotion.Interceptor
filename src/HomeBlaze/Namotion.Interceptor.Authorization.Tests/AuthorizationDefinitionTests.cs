@@ -180,6 +180,8 @@ public class AuthorizationDefinitionTests
         Assert.False(reader.CanWrite(ssid));
         Assert.False(writer.CanRead(ssid));
         Assert.True(writer.CanWrite(ssid));
+        Assert.True(operatorPolicy.CanRead(ssid));
+        Assert.True(operatorPolicy.CanWrite(ssid));
         Assert.Equal("Reader", operatorPolicy.Explain(ssid, PermissionAction.Read).AllowedBy?.Name);
         Assert.Equal("Writer", operatorPolicy.Explain(ssid, PermissionAction.Write).AllowedBy?.Name);
     }
@@ -215,6 +217,20 @@ public class AuthorizationDefinitionTests
         var exception = Assert.Throws<ArgumentNullException>(
             () => AuthorizationDefinition.Create([], [], KnownActions, SlashPaths, new Models.Home(), null!));
         Assert.Equal("tagProvider", exception.ParamName);
+    }
+
+    [Fact]
+    public void WhenAnApplicationWithoutTagsHasARuleWithATag_ThenCompileOfThatRoleThrows()
+    {
+        // Arrange
+        AuthorizationRole[] roles = [Role("Reader", deny: [Rule(Read, tags: ["secret"])]), Role("Writer", allow: [Rule(Write)])];
+        var definition = AuthorizationDefinition.Create(
+            roles, [], KnownActions, SlashPaths, new Models.Home(), new DelegateTagProvider(_ => []), knownTags: []);
+
+        // Act & Assert
+        var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Reader"]));
+        Assert.Equal("Tag 'secret' of role 'Reader' is unknown; no tags are known.", exception.Message);
+        Assert.True(definition.Compile(["Writer"]).CanWrite(Member(Create().Wifi!, nameof(Wifi.Ssid))));
     }
 
     [Fact]

@@ -19,9 +19,11 @@ The known tags of `AuthorizationDefinition.Create` list the tags a rule may name
 
 A **member** is any registered property of a subject: a property, a method an application registers as a property, or an attribute, which is evaluated on its own with its own tags.
 
-A **role** has a name, the names of roles it includes, `Allow` rules and `Deny` rules. Its effective rules are its own and those of every included role, transitively.
+A **role** has a name, the names of roles it includes, `Allow` rules and `Deny` rules. Its effective rules are its own and those of every included role, transitively; includes may form a diamond, whose shared role counts once.
 
 Action names and tags compare ignoring case. Role names, type names and path patterns compare exactly.
+
+`PermissionRule` and `AuthorizationRole` are records whose equality compares their arrays element by element and in order, actions and tags ignoring case, role names and includes ordinally, the other selector values exactly. Order counts because it decides which rule `Explain` reports.
 
 ## How allow and deny combine
 
@@ -71,7 +73,7 @@ A member has no index, so a pattern whose last segment has an index, such as `Li
 
 Compilation cannot catch every pattern that matches nothing, because it does not see the graph. Besides a misspelled name, the case to know is the bare key of an `[InlinePaths]` entry as the last segment. The registry builds the path of the subject at `Security.Roles[Reader]` as `Security.Reader`, but the member holding that subject is `Roles`, so the pattern `Security.Reader` names no member: it compiles, matches nothing, and as a deny hides nothing. Write `Security.Reader.**` for the subject and everything below it. An application that lets people write patterns can check each pattern against its graph and warn about one that matches no member.
 
-- A pattern matches the spellings the path provider builds plus the bare key of an `[InlinePaths]` entry, so `Security.FullReader.Name` and `Security.Roles[FullReader].Name` both match and `Security.Roles.**` covers every key. A provider that also resolves other spellings, such as names in another case, is matched only in the spelling it builds. A deny matches every structural spelling of a key, the explicit form always and the bare key whenever it is one non-empty name without the separator or the index-open character that differs from the property's own segment, whether or not a property shadows that spelling: a deny on `Security.Reader.**` also covers `Security.Roles[Reader]` while a declared property `Reader` of `Security` shadows the bare key, and keeps applying when such a property is added later. An allow matches only the spellings that resolve.
+- A pattern matches the spellings the path provider builds plus the bare key of an `[InlinePaths]` entry, so `Security.FullReader.Name` and `Security.Roles[FullReader].Name` both match and `Security.Roles.**` covers every key. A provider that also resolves other spellings, such as names in another case, is matched only in the spelling it builds. A deny matches every structural spelling of a key, the explicit form always and the bare key whenever it is one non-empty name without the separator or the index-open character that differs from the property's own segment, whether or not a property shadows that spelling: a deny on `Security.Reader.**` also covers `Security.Roles[Reader]` while a declared property `Reader` of `Security` shadows the bare key, and keeps applying when such a property is added later. An allow matches only the spellings that resolve. A pattern segment with an index never matches the bare spelling, which is a name only.
 - Segment text is taken as written, and a segment name or index with leading or trailing whitespace, such as `Home. Kitchen`, fails compilation; a quoted key may contain inner spaces, as in `Rooms['Living Room'].*`.
 - An empty segment, from a doubled or trailing separator as in `Home..Kitchen` or `Home.Kitchen.`, fails compilation, since the parser would otherwise skip it.
 - Other separators are ordinary text, as they can be in an `[InlinePaths]` key, so under the default provider `Home/Kitchen` is the single segment `Home/Kitchen`, and a pattern written for a provider with another separator without its leading separator, such as `Home/Kitchen/**`, compiles as one segment that usually matches no member. A pattern that starts with `.` or `/` fails compilation under every provider, so `/Home/Kitchen/**` written for a `/` provider is caught.
@@ -147,7 +149,7 @@ policy.IsAllowed(member, execute);     // any known action
 policy.IsVisible(registeredSubject);   // visible at all
 ```
 
-Each definition serves one graph. All policies compiled from it use the same root instance. An application without tags passes a tag provider that returns an empty array for every member.
+Each definition serves one graph. All policies compiled from it use the same root instance. An application without tags passes a tag provider that returns an empty array for every member and `knownTags: []`, so a rule that names a tag fails compilation instead of never matching.
 
 `IsAllowed(new MemberDescription(parent, tags, segment), action)` answers the question for a member that the registry does not hold yet, such as a dynamic property that its first write adds, without adding it: a permission check should never change the graph. The description gives what the policy would otherwise read of the member, its tags and its path segment; types and paths come from the subject that would hold it. The answer is the one about the added member as long as the tags and segment are what the tag and path provider give that member, so derive them in one place and test them against the added member.
 
