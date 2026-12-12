@@ -3,8 +3,6 @@ using HomeBlaze.Components.Tests.Access;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Nuki.HomeBlaze;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Interceptors;
 using Xunit;
 
 namespace Namotion.Devices.Nuki.Tests.Widgets;
@@ -23,8 +21,7 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
     {
         // Arrange
         Attach(_bridge);
-        var recorder = new TokenAtHostAddressWriteRecorder();
-        ((IInterceptorSubject)_bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<NukiBridge>(_bridge, nameof(NukiBridge.HostAddress), static bridge => bridge.Token);
         var rendered = RenderForm();
 
         // Act
@@ -35,7 +32,7 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
 
         // Assert
         Assert.False(isValidWithoutToken);
-        Assert.Equal([null], recorder.Tokens);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal("192.0.2.51:8080", _bridge.HostAddress);
         Assert.Equal("new-token", _bridge.Token);
     }
@@ -47,8 +44,7 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
         Attach(_bridge);
         var rendered = RenderForm();
         _bridge.HostAddress = "192.0.2.59:8080";
-        var recorder = new TokenAtHostAddressWriteRecorder();
-        ((IInterceptorSubject)_bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<NukiBridge>(_bridge, nameof(NukiBridge.HostAddress), static bridge => bridge.Token);
 
         // Act
         var isValidWithoutToken = rendered.Instance.IsValid;
@@ -57,7 +53,7 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
 
         // Assert
         Assert.False(isValidWithoutToken);
-        Assert.Equal([null], recorder.Tokens);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal("192.0.2.50:8080", _bridge.HostAddress);
         Assert.Equal("new-token", _bridge.Token);
     }
@@ -88,19 +84,4 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
 
     private IRenderedComponent<NukiBridgeEditComponent> RenderForm() =>
         Render<NukiBridgeEditComponent>(parameters => parameters.Add(component => component.Subject, _bridge));
-
-    /// <summary>Records the token the bridge holds each time its host address is written.</summary>
-    private sealed class TokenAtHostAddressWriteRecorder : IWriteInterceptor
-    {
-        public List<string?> Tokens { get; } = [];
-
-        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
-        {
-            next(ref context);
-            if (context.Property is { Subject: NukiBridge bridge, Name: nameof(NukiBridge.HostAddress) })
-            {
-                Tokens.Add(bridge.Token);
-            }
-        }
-    }
 }

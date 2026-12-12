@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
@@ -8,8 +9,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
 using Namotion.Devices.Philips.Hue.HomeBlaze;
 using Namotion.Devices.Philips.Hue.Tests.Testing;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -100,8 +99,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var bridge = CreateBridge("stored-secret");
-        var recorder = new AppKeyAtHostAddressWriteRecorder();
-        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<HueBridge>(bridge, nameof(HueBridge.HostAddress), static bridge => bridge.AppKey);
         var rendered = RenderForm(bridge);
 
         // Act
@@ -114,7 +112,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.False(isValidWithoutKey);
         Assert.Contains("the host address or bridge ID has changed", markupWithoutKey, StringComparison.Ordinal);
-        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal("192.0.2.11", bridge.HostAddress);
         Assert.Equal("new-secret", bridge.AppKey);
     }
@@ -126,8 +124,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         var bridge = CreateBridge("stored-secret");
         var rendered = RenderForm(bridge);
         bridge.HostAddress = "192.0.2.19";
-        var recorder = new AppKeyAtHostAddressWriteRecorder();
-        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<HueBridge>(bridge, nameof(HueBridge.HostAddress), static bridge => bridge.AppKey);
 
         // Act
         var isValidWithoutKey = rendered.Instance.IsValid;
@@ -136,7 +133,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.False(isValidWithoutKey);
-        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal("192.0.2.10", bridge.HostAddress);
         Assert.Equal("new-secret", bridge.AppKey);
     }
@@ -147,8 +144,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         // Arrange
         await using var server = await StartBridgeServerAsync("001788FFFE1A2B3C");
         var bridge = CreateBridge("stored-secret");
-        var recorder = new AppKeyAtHostAddressWriteRecorder();
-        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<HueBridge>(bridge, nameof(HueBridge.HostAddress), static bridge => bridge.AppKey);
         var rendered = RenderForm(bridge);
 
         // Act
@@ -161,7 +157,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         // Assert
         Assert.True(isValid);
         Assert.DoesNotContain("new-app-key", rendered.Markup, StringComparison.Ordinal);
-        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal(server.HostAddress, bridge.HostAddress);
         Assert.Equal("new-app-key", bridge.AppKey);
     }
@@ -288,8 +284,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
     {
         // Arrange
         var bridge = CreateBridge("stored-secret");
-        var recorder = new AppKeyAtHostAddressWriteRecorder(nameof(HueBridge.BridgeId));
-        ((IInterceptorSubject)bridge).Context.AddService<IWriteInterceptor>(recorder);
+        var recorder = new ValueAtWriteRecorder<HueBridge>(bridge, nameof(HueBridge.BridgeId), static bridge => bridge.AppKey);
         var rendered = RenderForm(bridge);
 
         // Act
@@ -305,7 +300,7 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
         Assert.True(isValidWithOnlyTheCaseChanged);
         Assert.False(isValidWithoutKey);
         Assert.Contains("bridge ID has changed", markupWithoutKey, StringComparison.Ordinal);
-        Assert.Equal([null], recorder.AppKeys);
+        Assert.Equal([null], recorder.Values);
         Assert.Equal("001788fffe999999", bridge.BridgeId);
         Assert.Equal("new-secret", bridge.AppKey);
     }
@@ -329,19 +324,4 @@ public sealed class HueBridgeEditComponentTests : BunitContext, IAsyncLifetime
 
     private IRenderedComponent<HueBridgeEditComponent> RenderForm(HueBridge bridge) =>
         Render<HueBridgeEditComponent>(parameters => parameters.Add(component => component.Subject, bridge));
-
-    /// <summary>Records the app key the bridge holds each time the property is written, by default its host address.</summary>
-    private sealed class AppKeyAtHostAddressWriteRecorder(string propertyName = nameof(HueBridge.HostAddress)) : IWriteInterceptor
-    {
-        public List<string?> AppKeys { get; } = [];
-
-        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
-        {
-            next(ref context);
-            if (context.Property is { Subject: HueBridge bridge, Name: var name } && name == propertyName)
-            {
-                AppKeys.Add(bridge.AppKey);
-            }
-        }
-    }
 }

@@ -158,9 +158,9 @@
 
     // Compared with the live address, which can change while the dialog is open, so that a password goes only to the host shown here.
     private bool IsLiveHostAddressDifferent =>
-        NormalizeHostAddress(_hostAddress) != NormalizeHostAddress(RouterSubject?.HostAddress);
+        !HostAddressComparison.AreEqual(NormalizeHostAddress(_hostAddress), NormalizeHostAddress(RouterSubject?.HostAddress));
 
-    // The stored password is kept only for the host it was stored with, so that it is never sent to another host.
+    // The stored password is kept only for the host it was stored with, so that the dialog does not send it to another host.
     private bool IsPasswordKept => HasStoredPassword && !IsLiveHostAddressDifferent;
 
     private string? PasswordHelperText =>
