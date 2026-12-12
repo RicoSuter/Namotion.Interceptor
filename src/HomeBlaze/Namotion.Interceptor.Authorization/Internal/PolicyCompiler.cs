@@ -30,7 +30,7 @@ internal static class PolicyCompiler
 
     /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
     public static AuthorizationPolicy CreateDenyAll()
-        => new([], [], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
+        => new([], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
 
     public static FrozenDictionary<string, ulong> BuildActionBits(IReadOnlyCollection<PermissionAction> knownActions)
     {

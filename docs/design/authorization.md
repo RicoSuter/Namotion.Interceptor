@@ -144,7 +144,7 @@ Visibility uses reachability through any parent rather than the first parent, fo
 
 A principal whose definition cannot be created or whose policy cannot be compiled gets `AuthorizationPolicy.DenyAll`, never a policy built from the parts that compiled. Dropping a broken rule could drop a deny, and dropping a broken role could drop its denies, either of which widens permissions. `DenyAll` knows no actions and answers no to any action, including application actions, so a caller does not have to special-case it.
 
-The include closure is resolved recursively; the depth cap of 64 turns a pathological include chain into a compile error with the role's name instead of a stack overflow. Roles reached through several includes, as in a diamond, are resolved once. `Roles` on the policy lists the closure in resolution order, included roles first, which is also the order of the rules and of `Explain`.
+The include closure is resolved recursively; the depth cap of 64 turns a pathological include chain into a compile error with the role's name instead of a stack overflow. Roles reached through several includes, as in a diamond, are resolved once. The closure is kept in resolution order, included roles first, which is the order of the rules and of `Explain`.
 
 `PermissionRule` and `AuthorizationRole` are records with value equality over their arrays: element by element and in order, actions and tags ignoring case like matching, role names and includes ordinally like resolution, the other selector values exactly. An application can therefore tell whether a role really changed before recompiling, and tests can compare rules. Order counts because it decides which rule `Explain` reports.
 

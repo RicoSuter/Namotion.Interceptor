@@ -49,7 +49,7 @@ public class AuthorizationDefinitionTests
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Top"]));
         Assert.StartsWith("Path pattern 'Rooms[Kitchen]' of role 'Broken' matches no member", exception.Message);
-        Assert.Equal(["Reader"], definition.Compile(["Reader"]).Roles.Select(role => role.Name));
+        Assert.True(definition.Compile(["Reader"]).CanRead(Member(Create().Wifi!, nameof(Wifi.Ssid))));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class AuthorizationDefinitionTests
         var topException = Assert.Throws<AuthorizationException>(() => definition.Compile(["Top"]));
 
         // Assert
-        Assert.Equal(["Reader"], reader.Roles.Select(role => role.Name));
+        Assert.True(reader.CanRead(Member(Create().Wifi!, nameof(Wifi.Ssid))));
         Assert.Equal("Role 'Agent' includes 'Missing', which is not defined.", agentException.Message);
         Assert.Equal("Role 'Agent' includes 'Missing', which is not defined.", topException.Message);
     }
@@ -103,7 +103,7 @@ public class AuthorizationDefinitionTests
         var fromEntry = Assert.Throws<AuthorizationException>(() => definition.Compile(["Entry"]));
 
         // Assert
-        Assert.Equal(["Reader"], reader.Roles.Select(role => role.Name));
+        Assert.True(reader.CanRead(Member(Create().Wifi!, nameof(Wifi.Ssid))));
         Assert.Equal("Role 'A' includes itself: A > B > A.", fromA.Message);
         Assert.Equal("Role 'B' includes itself: B > A > B.", fromB.Message);
         Assert.Equal("Role 'B' includes itself: B > A > B.", fromEntry.Message);
@@ -114,7 +114,7 @@ public class AuthorizationDefinitionTests
     {
         // Arrange
         var chain = Enumerable.Range(1, 65)
-            .Select(index => index < 65 ? Role($"Role{index}", includes: [$"Role{index + 1}"]) : Role($"Role{index}"))
+            .Select(index => index < 65 ? Role($"Role{index}", includes: [$"Role{index + 1}"]) : Role($"Role{index}", allow: [Rule(Read)]))
             .ToArray();
         var definition = Define([.. chain, Role("Role0", includes: ["Role1"])]);
 
@@ -123,7 +123,7 @@ public class AuthorizationDefinitionTests
         var fromRole0 = Assert.Throws<AuthorizationException>(() => definition.Compile(["Role0"]));
 
         // Assert
-        Assert.Equal(65, fromRole1.Roles.Length);
+        Assert.True(fromRole1.CanRead(Member(Create().Wifi!, nameof(Wifi.Ssid))));
         Assert.Equal("Role 'Role65' is nested more than 64 levels deep.", fromRole0.Message);
     }
 
@@ -176,15 +176,12 @@ public class AuthorizationDefinitionTests
         var operatorPolicy = definition.Compile(["Operator"]);
 
         // Assert
-        Assert.Equal(["Reader"], reader.Roles.Select(role => role.Name));
         Assert.True(reader.CanRead(ssid));
         Assert.False(reader.CanWrite(ssid));
-        Assert.Equal(["Writer"], writer.Roles.Select(role => role.Name));
         Assert.False(writer.CanRead(ssid));
         Assert.True(writer.CanWrite(ssid));
-        Assert.Equal(["Reader", "Writer", "Operator"], operatorPolicy.Roles.Select(role => role.Name));
-        Assert.True(operatorPolicy.CanRead(ssid));
-        Assert.True(operatorPolicy.CanWrite(ssid));
+        Assert.Equal("Reader", operatorPolicy.Explain(ssid, PermissionAction.Read).AllowedBy?.Name);
+        Assert.Equal("Writer", operatorPolicy.Explain(ssid, PermissionAction.Write).AllowedBy?.Name);
     }
 
     [Fact]
@@ -236,7 +233,7 @@ public class AuthorizationDefinitionTests
         // Act & Assert
         var exception = Assert.Throws<AuthorizationException>(() => definition.Compile(["Reader"]));
         Assert.Equal("A rule of role 'Reader' selects tags, but no tag provider is given.", exception.Message);
-        Assert.Equal(["Writer"], definition.Compile(["Writer"]).Roles.Select(role => role.Name));
+        Assert.True(definition.Compile(["Writer"]).CanWrite(Member(Create().Wifi!, nameof(Wifi.Ssid))));
     }
 
     [Fact]
@@ -270,10 +267,10 @@ public class AuthorizationDefinitionTests
             [role], [], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => []), knownTags: ["secret"]);
 
         // Act
-        var policy = definition.Compile(["Reader"]);
+        var exception = Record.Exception(() => definition.Compile(["Reader"]));
 
         // Assert
-        Assert.Equal(["Reader"], policy.Roles.Select(compiledRole => compiledRole.Name));
+        Assert.Null(exception);
     }
 
     [Fact]
@@ -337,7 +334,6 @@ public class AuthorizationDefinitionTests
             .Compile(default(ImmutableArray<string>));
 
         // Assert
-        Assert.Empty(policy.Roles);
         Assert.False(policy.CanRead(member));
         Assert.Throws<ArgumentException>(() => policy.IsAllowed(member, Execute));
     }

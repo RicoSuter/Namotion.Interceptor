@@ -16,7 +16,6 @@ namespace Namotion.Interceptor.Authorization
     }
     public sealed class AuthorizationPolicy
     {
-        public System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> Roles { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationPolicy DenyAll { get; }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }

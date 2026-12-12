@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using System.Runtime.InteropServices;
 using Namotion.Interceptor.Authorization.Internal;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -113,7 +112,6 @@ public sealed class AuthorizationDefinition
         ArgumentNullException.ThrowIfNull(roleNames);
 
         var closure = RoleClosure.Resolve(_rolesByName, OrEmpty(roleNames));
-        var roles = new AuthorizationRole[closure.Count];
         var allow = new List<CompiledRule>();
         var deny = new List<CompiledRule>();
         for (var i = 0; i < closure.Count; i++)
@@ -124,14 +122,12 @@ public sealed class AuthorizationDefinition
                 throw new AuthorizationException(compiled.Error);
             }
 
-            roles[i] = compiled.Role;
             allow.AddRange(compiled.Allow);
             deny.AddRange(compiled.Deny);
         }
 
         deny.AddRange(_systemDeny);
-        return new AuthorizationPolicy(
-            ImmutableCollectionsMarshal.AsImmutableArray(roles), [.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider, _root);
+        return new AuthorizationPolicy([.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider, _root);
     }
 
     // A default ImmutableArray reads as empty, as the array properties of roles and rules do.

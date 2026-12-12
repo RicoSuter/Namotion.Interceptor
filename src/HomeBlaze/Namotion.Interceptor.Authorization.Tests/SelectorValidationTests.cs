@@ -142,9 +142,9 @@ public class SelectorValidationTests
         var role = Role("Reader", deny: [rule]);
 
         // Act
-        var policy = Compile(role);
+        var exception = Record.Exception(() => Compile(role));
 
         // Assert
-        Assert.Single(policy.Roles);
+        Assert.Null(exception);
     }
 }
