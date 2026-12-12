@@ -195,6 +195,33 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
+    public async Task WhenThePersonMustChangeTheirPasswordOrIsSignedOut_ThenTheRoleAdministrationRefusesTheirChanges()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        var roleAdministration = PermissionServiceCollectionExtensions.CreateRoleAdministration(graph.RoleStore, graph.UserStore, graph.CurrentUser);
+        var allowed = await roleAdministration.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+
+        // Act
+        await graph.SignInTestUserAsync(mustChangePassword: true);
+        await AsyncTestHelpers.WaitUntilAsync(() => graph.CurrentUser.GetPolicyInputs().MustChangePassword);
+        var savedWhileMustChange = await roleAdministration.SaveRoleAsync(null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        var deletedWhileMustChange = await roleAdministration.DeleteRoleAsync("family", roleAdministration.GetConcurrencyStamp("family"), CancellationToken.None);
+        graph.SignOut();
+        await AsyncTestHelpers.WaitUntilAsync(() => graph.CurrentUser.UserId is null);
+        var renamedWhileSignedOut = await roleAdministration.RenameRoleAsync("family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(allowed.Succeeded, allowed.Error);
+        Assert.False(savedWhileMustChange.Succeeded);
+        Assert.False(deletedWhileMustChange.Succeeded);
+        Assert.False(renamedWhileSignedOut.Succeeded);
+        Assert.NotNull(roleAdministration.GetConcurrencyStamp("family"));
+        Assert.Null(roleAdministration.GetConcurrencyStamp("guests"));
+        Assert.Null(roleAdministration.GetConcurrencyStamp("household"));
+    }
+
+    [Fact]
     public async Task WhenTheUserHoldsARoleThatIncludesAnother_ThenTheyHoldBothButNotTheOneAbove()
     {
         // Arrange

@@ -16,12 +16,8 @@ internal static class PermissionServiceCollectionExtensions
         services.AddScoped<IUserPermissions, PolicyUserPermissions>();
         services.AddScoped<IUserAdministration>(serviceProvider => CreateUserAdministration(
             serviceProvider.GetRequiredService<UserStore>(), serviceProvider.GetRequiredService<CurrentUser>()));
-        services.AddScoped<IRoleStore>(serviceProvider =>
-        {
-            var currentUser = serviceProvider.GetRequiredService<CurrentUser>();
-            return new RoleAdministration(
-                serviceProvider.GetRequiredService<RoleStore>(), serviceProvider.GetRequiredService<UserStore>(), () => currentUser.UserId);
-        });
+        services.AddScoped<IRoleStore>(serviceProvider => CreateRoleAdministration(
+            serviceProvider.GetRequiredService<RoleStore>(), serviceProvider.GetRequiredService<UserStore>(), serviceProvider.GetRequiredService<CurrentUser>()));
         services.AddSingleton<IRequestUserPermissionsFactory, RequestUserPermissionsFactory>();
     }
 
@@ -31,5 +27,12 @@ internal static class PermissionServiceCollectionExtensions
     /// must change their password.
     /// </summary>
     internal static UserAdministration CreateUserAdministration(UserStore userStore, CurrentUser currentUser) =>
-        new(userStore, () => currentUser.UserId is { } userId && !userStore.RequiresPasswordChange(userId) ? userId : null);
+        new(userStore, () => GetActingUserId(userStore, currentUser));
+
+    /// <summary>Creates the role administration of a circuit, which acts as <see cref="CreateUserAdministration"/> does.</summary>
+    internal static RoleAdministration CreateRoleAdministration(RoleStore roleStore, UserStore userStore, CurrentUser currentUser) =>
+        new(roleStore, userStore, () => GetActingUserId(userStore, currentUser));
+
+    private static string? GetActingUserId(UserStore userStore, CurrentUser currentUser) =>
+        currentUser.UserId is { } userId && !userStore.RequiresPasswordChange(userId) ? userId : null;
 }
