@@ -45,14 +45,12 @@
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="@($"{TestId}-any")">any</MudText>
         }
-        @* Not keyed by value, as a value from the file can be listed twice; the chips are matched by position. *@
+        @* Not keyed by value, as a stored value can be listed twice; the chips are matched by position. *@
         @for (var index = 0; index < Values.Count; index++)
         {
             var position = index;
             var value = Values[position];
-            var error = GetValueError(Values, position, Validator);
-            <StatusChip Text="@value" Error="@error" Warning="@(error is null ? Warning?.Invoke(value) : null)"
-                        TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
+            <StatusChip Text="@value" Warning="@(Warning?.Invoke(value))" TestId="@($"{TestId}-chip")" OnRemove="@(() => RemoveChipAsync(position))" />
         }
     </MudStack>
 </div>
@@ -98,15 +96,12 @@
     [Parameter]
     public IReadOnlyList<string>? Suggestions { get; set; }
 
-    /// <summary>
-    /// Gets why a text is invalid, or null. An invalid text is not added; an invalid value, or one listed twice, shows as a
-    /// red chip.
-    /// </summary>
+    /// <summary>Gets why a text is invalid, or null. An invalid text is not added.</summary>
     [Parameter]
     public Func<string, string?>? Validator { get; set; }
 
     /// <summary>
-    /// Gets why a valid value may be wrong, or null; such a value shows as a yellow chip and is still valid. In a plain
+    /// Gets why a value may be wrong, or null; such a value shows as a yellow chip and is still valid. In a plain
     /// text field, such typed text shows the warning below the field.
     /// </summary>
     [Parameter]
@@ -131,47 +126,6 @@
     /// Gets whether the field holds text that the validator rejects, which is neither added nor dropped.
     /// </summary>
     internal bool HasInvalidText => _error is not null;
-
-    /// <summary>
-    /// Gets why the value at <paramref name="index"/> is invalid, or null: it is listed before, compared ordinally, it
-    /// has leading or trailing whitespace, which typed text never has but a file can, or <paramref name="validator"/> rejects it.
-    /// </summary>
-    private static string? GetValueError(
-        IReadOnlyList<string> values, int index, Func<string, string?>? validator)
-    {
-        var value = values[index];
-        for (var other = 0; other < index; other++)
-        {
-            if (string.Equals(values[other], value, StringComparison.Ordinal))
-            {
-                return "Listed twice.";
-            }
-        }
-
-        if (value.Length > 0 && (char.IsWhiteSpace(value[0]) || char.IsWhiteSpace(value[^1])))
-        {
-            return "Has leading or trailing whitespace.";
-        }
-
-        return validator?.Invoke(value);
-    }
-
-    /// <summary>
-    /// Gets whether no value is invalid, see <see cref="GetValueError"/>.
-    /// </summary>
-    internal static bool AreValid(
-        IReadOnlyList<string> values, Func<string, string?>? validator)
-    {
-        for (var index = 0; index < values.Count; index++)
-        {
-            if (GetValueError(values, index, validator) is not null)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     private bool IsAddDisabled => string.IsNullOrWhiteSpace(_text) || _error is not null;
 

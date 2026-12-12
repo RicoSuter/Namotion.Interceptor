@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -138,7 +139,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
     /// <summary>
     /// Starts the OPC UA server and enables auto-start on next application startup.
     /// </summary>
-    [Operation(Title = "Start", Position = 1, Icon = "Start", RequiresConfirmation = true)]
+    [Operation(Title = "Start", Position = 1, Icon = "Start", RequiresConfirmation = true, RequiresAdministration = true)]
     public Task StartAsync()
     {
         IsEnabled = true;
@@ -277,7 +278,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             }
 
             // Resolve the target subject from path
-            var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical);
+            var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
             if (targetSubject == null)
             {
                 Status = ServiceStatus.Error;

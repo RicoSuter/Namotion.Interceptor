@@ -1,49 +1,55 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(PushoverService))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Service?.Title ?? "Pushover")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@GetStatusColor(Service?.Status)"
-                     Variant="Variant.Filled">
-                @(Service?.Status.ToString() ?? "Unknown")
-            </MudChip>
-        </MudStack>
-
-        @if (!string.IsNullOrEmpty(Service?.StatusMessage))
-        {
-            <MudText Typo="Typo.caption">@Service.StatusMessage</MudText>
-        }
-
-        <MudDivider />
-
-        @{ var targets = Service?.Targets; }
-
-        @foreach (var target in targets?.Values ?? Enumerable.Empty<PushoverTarget>())
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="@GetStatusColor(target.Status)" />
-                <MudText>@target.Title</MudText>
+@if (Subject is PushoverService service)
+{
+    // A value the roles hide is left out, and a target they hide is neither named nor counted.
+    var targets = Permissions.TryReadSubjects(service, static service => service.Targets, out var shownTargets) ? shownTargets.ToList() : null;
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(service, static service => service.Title, "Pushover"))</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(service, static service => service.Status, out var status))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@GetStatusColor(status)"
+                             Variant="Variant.Filled">
+                        @status
+                    </MudChip>
+                }
             </MudStack>
-        }
 
-        @if (targets?.Count == 0)
-        {
-            <MudText Typo="Typo.caption">No targets configured</MudText>
-        }
-    </MudStack>
-</MudPaper>
+            @if (Permissions.Read(service, static service => service.StatusMessage, null) is { Length: > 0 } statusMessage)
+            {
+                <MudText Typo="Typo.caption">@statusMessage</MudText>
+            }
+
+            <MudDivider />
+
+            @foreach (var target in targets ?? [])
+            {
+                ServiceStatus? targetStatus = Permissions.TryRead(target, static target => target.Status, out var shownStatus) ? shownStatus : null;
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="@GetStatusColor(targetStatus)" />
+                    <MudText>@(Permissions.Read(target, static target => target.Title, "Target"))</MudText>
+                </MudStack>
+            }
+
+            @if (targets?.Count == 0)
+            {
+                <MudText Typo="Typo.caption">No targets configured</MudText>
+            }
+        </MudStack>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
-
-    private PushoverService? Service => Subject as PushoverService;
 
     private static Color GetStatusColor(ServiceStatus? status) => status switch
     {

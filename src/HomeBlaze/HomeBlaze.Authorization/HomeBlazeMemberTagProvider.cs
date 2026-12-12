@@ -13,8 +13,9 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
-/// operations and whether they require confirmation or a user interface, properties holding subjects, attributes and
-/// metadata.
+/// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
+/// attributes and metadata. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag
+/// <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -38,7 +39,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        RequiresUserInterface = 1 << 9
+        RequiresUserInterface = 1 << 9,
+        Administration = 1 << 10
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -54,10 +56,22 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return cached.Tags;
         }
 
-        var index = (int)GetMarkers(member);
-        var tags = ImmutableCollectionsMarshal.AsImmutableArray(Volatile.Read(ref TagsByMarkers[index]) ?? CreateTags(index));
+        var tags = GetSharedTags(GetMarkers(member));
         TagsByMember.AddOrUpdate(member, new CachedTags(tags, attributeCount));
         return tags;
+    }
+
+    /// <summary>
+    /// Gets the tags of the metadata of a subject, or of a property when <paramref name="isAttribute"/> is true, as
+    /// <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
+    /// </summary>
+    internal static ImmutableArray<string> GetMetadataTags(bool isAttribute) =>
+        GetSharedTags(isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata);
+
+    private static ImmutableArray<string> GetSharedTags(Markers markers)
+    {
+        var index = (int)markers;
+        return ImmutableCollectionsMarshal.AsImmutableArray(Volatile.Read(ref TagsByMarkers[index]) ?? CreateTags(index));
     }
 
     private static Markers GetMarkers(RegisteredSubjectProperty member)
@@ -114,13 +128,15 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.None;
         }
 
+        // An unfiltered query is without the tag, so that the built-in roles, which select queries by it, never run it.
         if (method.Kind == MethodKind.Query)
         {
-            return Markers.Query;
+            return method.IsUnfiltered ? Markers.None : Markers.Query;
         }
 
         var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
-        return method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
+        markers = method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
+        return method.RequiresAdministration ? markers | Markers.Administration : markers;
     }
 
     private static string[] CreateTags(int index)

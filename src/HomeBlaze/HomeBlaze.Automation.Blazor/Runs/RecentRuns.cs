@@ -1,14 +1,17 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Automation.Blazor.Runs;
 
 /// <summary>
 /// Loads the recent runs the page of an automation lists: the runs of the last seven days from the history stores of the
-/// graph, or without a history store, the last run of each rule.
+/// graph, or without a history store, the last run of each rule. A rule is listed only when the viewer may read the history
+/// of its count, outcome and message, or without a history store, read them.
 /// </summary>
 internal static class RecentRuns
 {
@@ -17,11 +20,14 @@ internal static class RecentRuns
 
     private static readonly TimeSpan Window = TimeSpan.FromDays(7);
 
+    private static readonly string[] RunMemberNames =
+        [nameof(AutomationRule.RunCount), nameof(AutomationRule.LastRunOutcome), nameof(AutomationRule.LastRunMessage)];
+
     /// <summary>
     /// Loads the runs. A failure of history is part of the result; a canceled load throws an <see cref="OperationCanceledException"/>.
     /// </summary>
     public static async Task<RecentRunsResult> LoadAsync(
-        Automation automation, SubjectPathResolver pathResolver, DateTimeOffset now, CancellationToken cancellationToken)
+        Automation automation, SubjectPathResolver pathResolver, IUserPermissions permissions, DateTimeOffset now, CancellationToken cancellationToken)
     {
         IHistoryStore[] stores = ((IInterceptorSubject)automation).Context.TryGetService<ISubjectRegistry>()?.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray() ?? [];
         if (stores.Length == 0)
@@ -29,7 +35,7 @@ internal static class RecentRuns
             IReadOnlyList<RunEntry> lastRuns =
             [
                 .. automation.GetRulesInOrder()
-                    .Where(pair => pair.Value.LastRunOutcome is not null)
+                    .Where(pair => pair.Value.LastRunOutcome is not null && CanReadRuns(pair.Value, permissions, fromHistory: false))
                     .Select(pair => new RunEntry(null, pair.Value.Name ?? pair.Key, pair.Value.LastRunOutcome, pair.Value.LastRunMessage))
             ];
             return new RecentRunsResult(false, lastRuns, null, false);
@@ -37,7 +43,7 @@ internal static class RecentRuns
 
         try
         {
-            var result = await RunHistory.LoadAsync(stores, GetRunSources(automation, pathResolver), now - Window, now, MaxRuns, cancellationToken);
+            var result = await RunHistory.LoadAsync(stores, GetRunSources(automation, pathResolver, permissions), now - Window, now, MaxRuns, cancellationToken);
             return new RecentRunsResult(true, result.Runs, null, result.IsBehind);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
@@ -66,13 +72,33 @@ internal static class RecentRuns
         return hash.ToHashCode();
     }
 
-    private static IReadOnlyList<RunSource> GetRunSources(Automation automation, SubjectPathResolver pathResolver) =>
+    private static IReadOnlyList<RunSource> GetRunSources(Automation automation, SubjectPathResolver pathResolver, IUserPermissions permissions) =>
     [
         .. automation.GetRulesInOrder()
+            .Where(pair => CanReadRuns(pair.Value, permissions, fromHistory: true))
             .Select(pair => (pair.Key, pair.Value, Path: pathResolver.GetPath(pair.Value, PathStyle.Canonical)))
             .Where(rule => rule.Path is not null)
             .Select(rule => new RunSource(rule.Value.Name ?? rule.Key, rule.Path!, rule.Value.RunCount))
     ];
+
+    private static bool CanReadRuns(AutomationRule rule, IUserPermissions permissions, bool fromHistory)
+    {
+        if (rule.TryGetRegisteredSubject() is not { } registered)
+        {
+            return false;
+        }
+
+        foreach (var name in RunMemberNames)
+        {
+            if (registered.TryGetProperty(name) is not { } member ||
+                !(fromHistory ? permissions.CanReadHistory(member) : permissions.CanRead(member)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
 
 /// <summary>

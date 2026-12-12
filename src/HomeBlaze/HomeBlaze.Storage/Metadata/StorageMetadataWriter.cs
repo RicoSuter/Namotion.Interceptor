@@ -15,6 +15,9 @@ namespace HomeBlaze.Storage.Metadata;
 /// </summary>
 internal static class StorageMetadataWriter
 {
+    /// <summary>The refusal of values that are no JSON object.</summary>
+    public const string ValuesMessage = "values must be a JSON object, for example {\"navTitle\": \"Hall light\"}.";
+
     /// <summary>The most keys of an entry, and of the values of a write.</summary>
     public const int MaxKeyCount = 64;
 
@@ -71,7 +74,7 @@ internal static class StorageMetadataWriter
     {
         if (values.ValueKind != JsonValueKind.Object)
         {
-            throw Refuse("values must be a JSON object, for example { \"navTitle\": \"Pump\" }.");
+            throw Refuse(ValuesMessage);
         }
 
         var root = new JsonObject();

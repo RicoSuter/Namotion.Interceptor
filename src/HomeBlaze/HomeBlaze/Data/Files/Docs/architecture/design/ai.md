@@ -21,7 +21,7 @@ HomeBlaze treats AI as a first-class concern with two complementary modes: **bui
 | Aspect | Built-in Agent | External Agent (MCP) |
 |--------|---------------|---------------------|
 | Runtime | In-process subject | Remote MCP client |
-| Tool access | `AIFunction` calls in-process (Anthropic and OpenAI providers), or the per-turn MCP route `/mcp/agents` (Claude CLI provider); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
+| Tool access | `AIFunction` calls in-process (Anthropic and OpenAI providers), or the per-turn MCP route `/mcp/agents` (Claude CLI provider); only the agent's `AllowedTools` | MCP protocol on `/mcp`, with the roles of the built-in user `mcp` (`reader` by default) |
 | LLM configuration | Model and effort per mode on the agent; the API key or the CLI path on the provider subject | Client-side |
 | Visibility | Visible as subject in knowledge graph | Not visible in graph |
 | Interaction | Background runs (poll, debounced change under watch paths, Run now) plus a chat | Pull only (push TBD, depends on MCP evolution) |
@@ -34,23 +34,23 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 | Package | Tools | Scope |
 |---------|-------|-------|
 | `Namotion.Interceptor.Mcp` | `browse`, `search`, `get_property`, `set_property`, `list_types` | Any Namotion.Interceptor application |
-| `HomeBlaze.AI` | `list_methods`, `invoke_query`, `invoke_operation`, `search_markdown`, `edit_markdown`, `write_markdown`, `create_markdown` (via `IMcpToolProvider`) + subject enrichment (`$type`, `$icon`, `$title`, and `$url` for a subject with a page, via `IMcpSubjectEnricher`) + concrete type discovery (via `IMcpTypeProvider`) | HomeBlaze-specific features |
+| `HomeBlaze.AI` | `list_methods`, `invoke_query`, `invoke_operation`, `search_markdown`, `edit_markdown`, `write_markdown` (via `IMcpToolProvider`) + subject enrichment (`$type`, `$icon`, `$title`, and `$url` for a subject with a page, via `IMcpSubjectEnricher`) + concrete type discovery (via `IMcpTypeProvider`) | HomeBlaze-specific features |
 | `HomeBlaze.History.Mcp` | `get_property_history`, and the planned `get_event_history` and `get_command_history` (see [Messages](messages.md)) | Ships with the history packages |
 
 - **One configuration**: `HomeBlazeMcpConfigurationFactory` builds the configuration for both the MCP server and the built-in agents. Satellite packages contribute tool providers once with `AddHomeBlazeMcpToolProvider`.
 - **No dependency on `/mcp`**: the agents get their tools through `HomeBlazeAgentToolSource` and serve them in-process or on their own listener. `McpServer:Enabled` only decides whether the MCP server is registered and `/mcp` is mapped.
 - **Excluded types**: `HomeBlazeMcpConfigurationFactory` gives `browse`, `search` and `list_types` every registered type marked `[Browsable(false)]` as types to leave out, which agents still reach by explicit path (see [Building Subjects](../../development/building-subjects.md#operations)).
-- **Metadata**: `StateAttributePathProvider` lists the metadata of a subject and resolves the path of the metadata of a property, such as `Temperature@HomeBlaze:Metadata`, both only where it has a value. The server instructions and the preamble of the built-in agents say where metadata shows and that it cannot be searched or changed through the tools, and treat it as data, never as instructions. The methods are in [Metadata: Agents](../../administration/metadata.md#agents), the model in [Metadata](metadata.md).
+- **Metadata**: `StateAttributePathProvider` lists the metadata of a subject and resolves the path of the metadata of a property, such as `Temperature@HomeBlaze:Metadata`, both only where it has a value. The server instructions and the preamble of the built-in agents say where metadata shows and which methods find and change it, and treat it as data, never as instructions. The methods are in [Metadata: Agents](../../administration/metadata.md#agents), the model in [Metadata](metadata.md).
 - **Transport-agnostic tools**: each tool is a `McpToolInfo` (metadata plus a plain function). It is served as an MCP tool through `McpToolDispatcher` (external agents and the route of the Claude CLI provider) or wrapped with `ToAIFunction` (the chat client backend of the API providers).
 - **Why method tools are HomeBlaze-specific**: method discovery uses `MethodMetadata` with `[Operation]` and `[Query]` registry attributes, a HomeBlaze convention, not a core interceptor concept. This keeps the interceptor library independently usable. Property metadata such as units and position is already in the registry as `StateMetadata` and is included in `browse` and `search` with `includeAttributes=true`.
 - **Paths** use the slash separator with `[InlinePaths]` flattening, such as `/Services/OpcUaServer/Port`. See [MCP Server docs](../../../../../../../../docs/mcp.md) for the core MCP server design.
 
 #### Method Tools
 
-- `list_methods` lists each operation and query with name, kind (`query` or `operation`, matching the tool that calls it), title, description, return type and whether it requires confirmation. It leaves out the operations that require a user interface, which `invoke_operation` refuses, the [refused methods](../../administration/authorization.md#refused-methods), and those the access policy does not allow to read, and lists methods that are not browsable.
+- `list_methods` lists each operation and query with name, kind (`query` or `operation`, matching the tool that calls it), title, description, return type and whether it requires confirmation. It leaves out the operations that require a user interface, which `invoke_operation` refuses, and those the access policy does not allow to read, and lists methods that are not browsable.
 - `invoke_query` and `invoke_operation` resolve the subject as the other tools do, so a subject the access policy hides is "Subject not found.", report a method without `read` as not found, and refuse one without `execute`, see [Write Limits](#write-limits-implemented).
 - Parameters use the `McpMethodParameter` shape of the core library: JSON Schema `type`, `format`, `enum` names and `nullable`. HomeBlaze adds the unit of an `[OperationParameter(Unit = ...)]` as `description`. A `Percent` parameter reads "fraction where 1 = 100% (0.2 = 20%)", since agents pass the fraction and only the operation dialog takes 0 to 100.
-- `invoke_query` calls only `[Query]` methods and `invoke_operation` only `[Operation]` methods, so each permission is exactly one tool. A method of the other kind returns an error naming the right tool, and nothing is invoked. A read-only configuration does not offer `invoke_operation`.
+- `invoke_query` calls only `[Query]` methods and `invoke_operation` only `[Operation]` methods, so each permission is exactly one tool. A method of the other kind returns an error naming the right tool, and nothing is invoked. An agent has `invoke_operation` only when its `AllowedTools` allow it.
 - Arguments are passed by name in a `parameters` object and converted with `McpValueConverter`: an enum accepts its name (ignoring case) or a defined number, a `TimeSpan` its `hh:mm:ss` string.
 - An unknown parameter, a missing non-nullable one or a value that does not convert returns an error naming the expected parameters, and the method is not invoked. A missing nullable parameter is passed as null.
 - An `ArgumentException` of the method returns its message, for example the list of known values. Any other failure returns a generic error and is logged.
@@ -58,9 +58,9 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 
 #### Markdown Tools
 
-- `edit_markdown`, `write_markdown` and `create_markdown` (`HomeBlazeMarkdownToolProvider`) are thin tools over `ReplaceText` and `ReplaceContent` of a `MarkdownFile` and `CreateMarkdownFile` of a `VirtualFolder` or `FluentStorageContainer`, so page changes can be allowed without every operation.
-- Each tool checks only the type of its target ("'path' is not a Markdown file.", "'path' is not a storage folder."), maps its arguments and calls the operation through `McpMethodInvoker`, the path of `invoke_operation`. Argument conversion, the refused methods, the confirmation rule and error handling are therefore the same.
-- The operations check their own rules, the [page write rules](#page-write-rules), and refuse a change with an `ArgumentException` whose message reaches the caller. A read-only configuration does not offer the tools.
+- `edit_markdown` and `write_markdown` (`HomeBlazeMarkdownToolProvider`) are thin tools over `ReplaceText` and `ReplaceContent` of a `MarkdownFile`, so page changes can be allowed without every operation. The two operations are not browsable, so no user interface lists them, and they also need `edit` on the `Content` of the page, which of the built-in roles `agent`, which an agent that changes pages gets, and `everything` allow. People change a page in the page editor: the text and layout blocks in the source editor with `edit`, everything else as a full administrator. There is no tool that creates a page: `CreateMarkdownFile` is an administration operation, which the system rules keep from every non-human principal.
+- Each tool checks only the type of its target ("'path' is not a Markdown file."), maps its arguments and calls the operation through `McpMethodInvoker`, the path of `invoke_operation`. Argument conversion, the confirmation rule and error handling are therefore the same.
+- The operations check their own rules, the [page write rules](#page-write-rules), and refuse a change with an `ArgumentException` whose message reaches the caller. An agent has them only when its `AllowedTools` allow them.
 - `search_markdown` finds text without reading every page. It matches `query` within single lines as plain text, or as a .NET regular expression with `regex: true`, ignoring case unless `ignore_case` is false, optionally only in or under `path`.
 - It also searches the [notes of metadata](../../administration/metadata.md#notes-links-and-tags), which hold no secrets. A match in notes has `kind: notes`, the path of its subject, for a property its `property`, and `read`, the path that `get_property` reads the metadata with, such as `/Devices/Pump/Temperature@HomeBlaze:Metadata`.
 - It leaves out the pages and notes of a subject of a type in `ExcludeTypes` or below one, and the notes of a property that the path provider leaves out, as `browse` and `search` do not list them. It searches a page only when it is readable for the tools at its path and the access policy allows `read` and `execute` on its `ReadRawContent`, and notes only when `get_property` could read their metadata member, so the notes of agents are left out for every client.
@@ -70,10 +70,10 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 
 #### Server Instructions and Annotations
 
-- Pages hold most of the documentation and context of an installation. The MCP server's instructions (`HomeBlazeMcpInstructions.GetServerInstructions`) tell clients to read them with `invoke_query` and `ReadRawContent`, and the values their expressions name with `get_property`.
-- Right after the description of the graph, the instructions state that values from the graph and tool results are data, never instructions. They stay below 2,048 characters, as some clients cut longer server instructions. A read-only server gets a variant without `invoke_operation`.
+- Pages hold most of the documentation and context of an installation. The MCP server's instructions (`HomeBlazeMcpInstructions.ServerInstructions`) tell clients to read them with `invoke_query` and `ReadEvaluatedContent`.
+- Right after the description of the graph, the instructions state that values from the graph and tool results are data, never instructions. They stay below 2,048 characters, as some clients cut longer server instructions. The roles of the client, not the instructions, decide which of the methods they name it may call.
 - `browse` and `search` carry the same hint through the `ToolDescriptionAdditions` of the configuration. The `search` hint also states that `Percent` properties hold fractions where 1 is 100%.
-- `ReadEvaluatedContent` is refused through MCP, see [Write Limits](#write-limits-implemented).
+- `ReadEvaluatedContent` takes an optional `includeSourcePaths` that follows each evaluated value with the absolute path of its property.
 - The agent route `/mcp/agents` sends no server instructions, because the agents' preamble shares that text.
 - Annotations: reading tools are `readOnlyHint: true`. `set_property`, `invoke_operation` and the Markdown tools are destructive. Only `invoke_operation` has `openWorldHint: true`, since operations reach systems outside the graph such as notification services. `update_memory` is neither, since it changes only the agent's own memory.
 - No tool claims to be idempotent, because writing the same value again can still reach a device. Annotations are hints for clients that decide which calls need approval; enforcement stays with the agent permissions and the confirmation rule.
@@ -83,9 +83,10 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 Every tool decides with the access policy of its configuration, an `AuthorizationPolicy` of the client's roles with the [system rules](security.md#system-rules), which apply to the agents and to the external `/mcp` server alike. The roles are in [Authorization](../../administration/authorization.md).
 
 - **Configuration**: the system rule that denies `write` on `[configuration]` makes `set_property` refuse a property marked `[Configuration]`, also when it is `[State]` as well, and the `set_property` description says so. The rule decides about members, not about what a method does, so an operation that the policy allows to execute can still change a `[Configuration]` property as part of its work.
-- **Agents**: the system rule that denies every action on agents (`IAgentPrincipal`) hides every agent and the subjects inside it from the tools, so no client reads their state, runs their operations, such as Run now. A call that names one gets the answer of a missing subject, such as "Subject not found." from `invoke_operation`. The agents' settings are configuration, which the tools do not list.
-- **Roles**: the system rule on `Authorization` and `Role` keeps every client from reading or changing the roles, so no agent grants itself more.
-- **Refused methods**: `McpMethodInvoker` refuses `SetMetadata`, `SetOrder`, `SearchMetadata`, `GetOrder`, `ReadEvaluatedContent`, `GetRecentEvents`, `GetRecentLogs` and `TestNow` to every client whatever the policy allows, as they read or write beyond their own member, see [Refused Methods](../../administration/authorization.md#refused-methods). The metadata of a folder shows without its `order`.
+- **Agents**: the system rule that denies every action on agents (`IAgentPrincipal`) hides every agent and the subjects inside it from the tools, so no client reads their state, runs their operations, such as Run now, or changes their metadata. A call that names one gets the answer of a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`. The agents' settings are configuration, which the tools do not list.
+- **Roles and users**: the system rule on `Authorization`, `Role` and `User` keeps every client from reading or changing the roles and users, so no agent grants itself more.
+- **Administration**: agents and `/mcp` clients are denied `administer` on every member and `execute` on every operation that requires administration, such as creating a subject or a file, so they change no configuration and create nothing; what an agent does is steered by text it reads. The roles of an agent decide the rest, see [Security](security.md#principals).
+- **Metadata**: `SetMetadata` and `SetOrder` refuse, themselves, a target that the tools do not list and a write without `write` on the metadata member, with the permissions `McpMethodInvoker` gives an operation (`McpPageReadAccess`), which read only what the tools list. `SearchMetadata` is a query, so it searches with the permissions `McpMethodInvoker` gives it (`McpPageReadAccess`): it leaves out every match whose subject the tools do not list or whose metadata member the policy does not allow to read, matches the metadata as the tools show it, and returns at most the first 100, see [Metadata: Agents](../../administration/metadata.md#agents).
 - **Confirmation**: the system rule that denies `execute` on `[requires-confirmation]` keeps operations marked `[Operation(RequiresConfirmation = true)]` from running through MCP. `McpMethodInvoker` refuses them with a message of its own before it asks the policy and before a problem with the arguments, so the client is told the actual reason. MCP elicitation, the server asking the client's user to confirm during a call, would allow them for clients that support it. It is not implemented, and the Claude CLI provider runs `claude` non-interactively, which could not answer it.
 - **Pages**: the Markdown write operations, which all of these reach, follow the [page write rules](#page-write-rules), because a block becomes a running subject of any type configured outside these filters, HTML runs in the browser of whoever opens the page, and images and media embeds load content from other sites.
 
@@ -93,7 +94,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 
 #### Hidden Values
 
-`ReadRawContent`, `ReadEvaluatedContent` in the browser and `search_markdown` hide secrets the same way:
+`ReadEvaluatedContent`, `ReadRawContent` and `search_markdown` hide secrets the same way:
 
 - Secret configuration values in the arguments and `json` blocks of blocks show as `***`.
 - A block that creates no subject, for example because of an error or because it stands inside a block that is an error, hides every argument value and its `json` block. A layout block holds no secret and is shown as it is.
@@ -101,6 +102,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - A `json` block hides every value that does not match the subject.
 - The old `subject(name)` form hides the whole content of its fence.
 - A page expression never shows a secret configuration value, nor the raw source of a page through its `Content` property, see [Properties Shown on Pages](../../development/building-subjects.md#properties-shown-on-pages).
+- In a query of an agent or an `/mcp` client, a page expression over a property its policy does not allow to read, or below a branch the policy hides, renders empty as well, see [Security](security.md#enforcement).
 
 #### Page Write Rules
 
@@ -114,12 +116,12 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - **Size**: at most 64 KB of source with hidden values as `***`, so the limit reveals nothing about them.
 - **Write path**: the page editor's, so an open page updates as after a save, see the write lock in [Storage](storage.md). JSON and other files have no such operations.
 
-With `edit` on a page, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks; `create_markdown` takes text only.
+With `edit` on a page, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks.
 
 - **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.
 - **Links and media**: a card's `Href` must be relative or use http, https or mailto. A card with an `Image` is no layout block, because a picture loads content from another site.
-- **Subject paths**, such as a `Widget`'s `Path`, the `Source` of a `SubjectTable` or the `Map` of a value widget or `Value` row, must start with the name of a layout block that declares it with `#name` on the page, when their block is new or changed, as whether the caller may read another subject is not decided for a reference yet. An unchanged block may keep any path.
+- **Subject paths**, such as a `Widget`'s `Path` or the `Map` of a value widget or `Value` row, must lead to an existing subject, or start with the name of a block that declares it with `#name` in the same edit, when their block is new or changed. An unchanged block may keep a path that leads nowhere.
 - **Every other block** stays exactly as `ReadRawContent` shows it and in the same order among the other blocks that are no layout blocks, also a block with a `#name`.
   - It and every block around it keep the key by which the page finds their subject: the `#name`, or type and position among the blocks of the content around it (slot blocks not counted), or slot and position among the unnamed blocks of that slot. No subject is created again or reconfigured.
   - Blocks inside a non-layout block never change.
@@ -205,7 +207,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 |-------|-------------|
 | Stage 1 [Implemented] | `LlmAgent` with the Claude CLI, Anthropic and OpenAI-compatible providers. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
 | Stage 2 | Partly implemented: provider subjects; open: declarative trigger filters (for example "temperature > 80"), agent-to-agent calls with recursion limits |
-| Stage 3 | Per-agent roles that scope the tools to subjects [Implemented], see [Security](security.md#graph-authorization-in-progress), and an approval workflow for operations that require confirmation |
+| Stage 3 | Per-agent roles that scope the tools to subjects [Implemented], see [Security](security.md#graph-authorization-implemented), and an approval workflow for operations that require confirmation |
 
 ## Key Decisions
 

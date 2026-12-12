@@ -1,5 +1,7 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Authorization.Tests;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
@@ -13,7 +15,7 @@ using Xunit;
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
 /// <summary>
-/// Renders the role editor over a graph with the custom roles kitchen and garden, with the services it needs and helpers
+/// Renders the role editor over a graph with the custom roles kitchen and garden, with the services it needs, a fake role store, a viewer who may do everything until a test restricts them, and helpers
 /// to drive its rule cards.
 /// </summary>
 public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
@@ -25,12 +27,17 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
 
     protected IRenderedComponent<MudPopoverProvider> PopoverProvider { get; }
 
+    /// <summary>The permissions of the viewer, who may do everything until a test restricts them.</summary>
+    private protected TestUserPermissions Permissions { get; } = new();
+
     protected RoleEditorTestContext()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddSingleton(Graph.Service);
         Services.AddSingleton(Graph.PathResolver);
+        Services.AddSingleton<IRoleStore>(Graph.RoleStore);
+        Services.AddSingleton<IUserPermissions>(Permissions);
 
         // The path picker lists the subjects of the root manager, which has none here; a path is typed into it instead.
         var pickerTypes = new TypeProvider();
@@ -70,7 +77,7 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
     protected static IReadOnlyList<string> GetChips(AngleSharp.Dom.IElement card, string input) =>
         card.QuerySelectorAll($"[data-testid='{input}-chip']").Select(chip => chip.TextContent.Trim()).ToList();
 
-    // The rule cards in the order of the allow rules followed by the deny rules; the boxes in the order read, write, execute, history.
+    // The rule cards in the order of the allow rules followed by the deny rules; the boxes in the order of AuthorizationActions.All.
     protected static IReadOnlyList<bool> GetActionStates(IRenderedComponent<RoleEditComponent> component, int cardIndex) =>
         component.FindComponents<RuleCard>()[cardIndex]
             .FindAll("input[type='checkbox'][data-testid^='rule-action-']")

@@ -1,8 +1,11 @@
 using System.Buffers;
 using System.Text.Json;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
+using HomeBlaze.Storage.Internal;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Storage.Metadata;
 
@@ -13,30 +16,19 @@ namespace HomeBlaze.Storage.Metadata;
 internal static class StorageOrder
 {
     /// <summary>
-    /// Creates metadata whose order holds the given names first, then the other children in the order in which they are shown.
+    /// Creates metadata whose order fills the slots of <paramref name="visibleNames"/> with the given names first, then
+    /// the other visible children in the order in which they are shown, and keeps every other child in its slot.
     /// </summary>
-    public static JsonElement Create(IInterceptorSubject folder, string[] names)
+    /// <param name="folder">The folder.</param>
+    /// <param name="names">Names of <paramref name="visibleNames"/>, each once.</param>
+    /// <param name="visibleNames">The names of the children the caller may see, in the order in which they are shown.</param>
+    public static JsonElement Create(IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> visibleNames)
     {
-        var listedNames = new HashSet<string>(names, StringComparer.Ordinal);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            writer.WriteStartArray(MetadataKeys.Order);
-            foreach (var name in names)
-            {
-                writer.WriteStringValue(name);
-            }
-
-            foreach (var name in ChildOrdering.GetShownNames(folder))
-            {
-                if (!listedNames.Contains(name))
-                {
-                    writer.WriteStringValue(name);
-                }
-            }
-
-            writer.WriteEndArray();
+            WriteOrder(writer, folder, names, visibleNames);
             writer.WriteEndObject();
         }
 
@@ -44,29 +36,81 @@ internal static class StorageOrder
     }
 
     /// <summary>
-    /// Gets why the order in the values is refused, or null when the values have none or it is valid: the names of an
-    /// order are children of the folder, each given once, which also bounds the size of the order.
+    /// Replaces a non-empty order in the values with the one that <see cref="Create"/> builds from its names and the
+    /// children that <paramref name="permissions"/> show, so that the hidden children keep their slots as with Set Order.
     /// </summary>
+    /// <returns>The values with the order replaced, or null when they have no order or an empty one, which removes it.</returns>
+    /// <exception cref="StorageRefusedException">The order names a child that is not shown, see <see cref="GetChildren"/>,
+    /// or a name twice.</exception>
     /// <remarks>Reads the names as strings, so the values must have been accepted by <see cref="StorageMetadataWriter"/>.</remarks>
-    public static string? GetError(IInterceptorSubject folder, JsonElement values)
+    public static JsonElement? RebuildOrder(IInterceptorSubject folder, JsonElement values, IUserPermissions permissions)
     {
-        if (!values.TryGetProperty(MetadataKeys.Order, out var order) || order.ValueKind != JsonValueKind.Array)
+        if (!values.TryGetProperty(MetadataKeys.Order, out var order) ||
+            order.ValueKind != JsonValueKind.Array ||
+            order.GetArrayLength() == 0)
         {
             return null;
         }
 
-        var children = new HashSet<string>(ChildOrdering.GetShownNames(folder), StringComparer.Ordinal);
+        string[] names = [.. order.EnumerateArray().Select(static item => item.GetString()!)];
+        string[] visibleNames = [.. GetChildren(folder, permissions)];
+        if (GetNamesError(names, visibleNames) is { } error)
+        {
+            throw new StorageRefusedException(error);
+        }
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var property in values.EnumerateObject())
+            {
+                if (property.NameEquals(MetadataKeys.Order))
+                {
+                    WriteOrder(writer, folder, names, visibleNames);
+                }
+                else
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            writer.WriteEndObject();
+        }
+
+        return JsonElement.Parse(buffer.WrittenSpan);
+    }
+
+    /// <summary>
+    /// Gets the names of the children of the folder that <paramref name="permissions"/> show, so that an order naming a
+    /// hidden child is refused, and named, as one naming no child.
+    /// </summary>
+    public static IEnumerable<string> GetChildren(IInterceptorSubject folder, IUserPermissions permissions)
+    {
+        var names = ChildOrdering.GetOrderedNames(folder);
+        var shownNames = folder.TryGetRegisteredSubject() is { } registered
+            ? ChildOrdering.GetVisibleNames(registered, permissions)
+            : [];
+        return names.Where(shownNames.Contains);
+    }
+
+    /// <summary>
+    /// Gets why an order with the given names is refused, or null when it is valid: each name is one of
+    /// <paramref name="children"/> and given once.
+    /// </summary>
+    public static string? GetNamesError(IEnumerable<string> names, IEnumerable<string> children)
+    {
+        var childNames = new HashSet<string>(children, StringComparer.Ordinal);
         var listedNames = new HashSet<string>(StringComparer.Ordinal);
         var repeatedNames = new SortedSet<string>(StringComparer.Ordinal);
         var unknownNames = new List<string>();
-        foreach (var item in order.EnumerateArray())
+        foreach (var name in names)
         {
-            var name = item.GetString()!;
             if (!listedNames.Add(name))
             {
                 repeatedNames.Add(name);
             }
-            else if (!children.Contains(name))
+            else if (!childNames.Contains(name))
             {
                 unknownNames.Add(name);
             }
@@ -78,7 +122,20 @@ internal static class StorageOrder
         }
 
         return unknownNames.Count > 0
-            ? $"Names that are not children of the folder: {NameList.Format(unknownNames)}. Its children: {NameList.Format(children.Order(StringComparer.Ordinal))}."
+            ? $"Names that are not children of the folder: {NameList.Format(unknownNames)}. Its children: {NameList.Format(childNames.Order(StringComparer.Ordinal))}."
             : null;
+    }
+
+    private static void WriteOrder(Utf8JsonWriter writer, IInterceptorSubject folder, string[] names, IReadOnlyCollection<string> visibleNames)
+    {
+        var namedNames = new HashSet<string>(names, StringComparer.Ordinal);
+        string[] listedNames = [.. names, .. visibleNames.Where(name => !namedNames.Contains(name))];
+        writer.WriteStartArray(MetadataKeys.Order);
+        foreach (var name in ChildOrdering.KeepHiddenPositions(ChildOrdering.GetOrderedNames(folder), listedNames))
+        {
+            writer.WriteStringValue(name);
+        }
+
+        writer.WriteEndArray();
     }
 }

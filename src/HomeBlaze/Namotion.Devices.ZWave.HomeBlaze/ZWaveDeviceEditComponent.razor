@@ -3,6 +3,10 @@
 @implements IDisposable
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@using global::HomeBlaze.Components.Abstractions.Access
+@using global::HomeBlaze.Components.Operations
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -70,7 +74,9 @@
                         <MudSelectItem T="int" Value="2">2</MudSelectItem>
                         <MudSelectItem T="int" Value="4">4</MudSelectItem>
                     </MudSelect>
-                    <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync">Set</MudButton>
+                    @{ var canSetParameter = Permissions.CanInvoke(Device, nameof(ZWaveDevice.SetConfigurationParameterAsync)); }
+                    <MudButton Variant="Variant.Outlined" Class="mt-4" Disabled="@(_isBusy || !canSetParameter || !Device.SetConfigurationParameter_IsEnabled || ParameterNumber is null || ParameterValue is null)" OnClick="SetParameterAsync"
+                               title="@(canSetParameter ? null : AccessDeniedTexts.Tooltip)" data-testid="zwave-device-edit-set-parameter">Set</MudButton>
                 </MudStack>
 
                 @if (_isSettingParameter && Device.Status == ZWaveNodeStatus.Asleep)
@@ -141,8 +147,9 @@
         IsDirtyChanged?.Invoke(IsDirty);
     }
 
-    // The device is not a configurable subject, so the edit panel persists nothing: the device writes its hub's configuration.
-    // A failure is thrown, so that the panel shows it instead of its message that the configuration was saved.
+    // Saves through the device's edit operation, which writes its hub's configuration, so the edit panel persists nothing.
+    // A refusal or failure, which the invoker has shown, is thrown as well, so that the panel keeps the dialog open instead
+    // of saying that the configuration was saved, and does not report it a second time.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (Device is null || !IsDirty)
@@ -150,7 +157,14 @@
             return;
         }
 
-        if (!await Device.UpdateConfigurationAsync(_name, _isHidden, cancellationToken))
+        var invocation = await OperationInvoker.InvokeAsync(
+            DialogService, ServiceProvider, Permissions, Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], cancellationToken);
+        if (invocation.Outcome != PermittedOperationOutcome.Completed)
+        {
+            throw new ReportedSaveFailureException("The device could not be saved.", invocation.Exception);
+        }
+
+        if (invocation.Result is false)
         {
             throw new InvalidOperationException("The name and hidden flag were applied but not saved.");
         }
@@ -207,17 +221,15 @@
             _isSettingParameter = true;
             // A handler renders on its own only at its first await, which was the confirmation.
             StateHasChanged();
-            await device.SetConfigurationParameterAsync(number, value, size, _disposeCancellation.Token);
-            Snackbar.Add($"Parameter {number} set.", Severity.Info);
-        }
-        catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
-        {
-            // The dialog was closed while the device was asleep or the request ran.
-        }
-        catch (Exception exception)
-        {
-            // Every failure is shown: an exception that escaped this event handler would end the circuit.
-            Snackbar.Add(GetErrorMessage(exception), Severity.Error);
+
+            // Confirmed above, so the invoker asks nothing. It shows a refusal in any case, but no failure once the dialog was
+            // closed while the device was asleep or the request ran.
+            var invocation = await OperationInvoker.InvokeAsync(
+                DialogService, ServiceProvider, Permissions, device, nameof(ZWaveDevice.SetConfigurationParameterAsync), [number, value, size], _disposeCancellation.Token);
+            if (invocation.Outcome == PermittedOperationOutcome.Completed)
+            {
+                Snackbar.Add($"Parameter {number} set.", Severity.Info);
+            }
         }
         finally
         {
@@ -225,12 +237,6 @@
             _isSettingParameter = false;
         }
     }
-
-    private static string GetErrorMessage(Exception exception) => exception switch
-    {
-        ObjectDisposedException or ZWaveConnectionException => "The stick disconnected while the request ran.",
-        _ => exception.Message
-    };
 
     public void Dispose()
     {

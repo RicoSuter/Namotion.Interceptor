@@ -44,6 +44,23 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
+    public void WhenTheOperationAttributeRequiresAdministration_ThenTheMetadataRequiresAdministration()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new AdministrationTestSubject(context);
+        var registered = subject.TryGetRegisteredSubject()!;
+
+        // Act
+        var metadata = registered.TryGetProperty("Configure")!.GetValue() as MethodMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.True(metadata.RequiresAdministration);
+        Assert.Equal(MethodKind.Operation, metadata.Kind);
+    }
+
+    [Fact]
     public void WhenAMethodHasAQueryAttribute_ThenAMethodMetadataPropertyIsRegistered()
     {
         // Arrange
@@ -105,6 +122,26 @@ public class MethodPropertyInitializerTests
         // Assert
         Assert.Equal("Interface Unmute", metadata?.Title);
         Assert.False(metadata?.IsBrowsable);
+    }
+
+    [Fact]
+    public void WhenAParameterNamesAnEditorAndAnInitialValueProperty_ThenItsMetadataNamesThemAndHasNoUnit()
+    {
+        // Arrange
+        var context = CreateContext();
+        var subject = new AdministrationTestSubject(context);
+        var registered = subject.TryGetRegisteredSubject()!;
+
+        // Act
+        var metadata = registered.TryGetProperty("Assign")!.GetValue() as MethodMetadata;
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.Equal("Test.Names", metadata.Parameters[0].Editor);
+        Assert.Equal("Names", metadata.Parameters[0].InitialValueProperty);
+        Assert.Null(metadata.Parameters[0].Unit);
+        Assert.Null(metadata.Parameters[1].Editor);
+        Assert.Null(metadata.Parameters[1].InitialValueProperty);
     }
 
     [Fact]
@@ -692,6 +729,61 @@ public class MethodPropertyInitializerTests
         Assert.True(setUp.RequiresUserInterface);
     }
 
+    [Theory]
+    [InlineData("GetEntries", true)]
+    [InlineData("GetOwnEntries", true)]
+    [InlineData("GetCount", false)]
+    public void WhenAQueryIsUnfilteredOrImplementsAnUnfilteredInterfaceQuery_ThenTheMetadataIsUnfiltered(string propertyName, bool expected)
+    {
+        // Arrange
+        var subject = new UnfilteredQueryTestSubject(CreateContext());
+
+        // Act
+        var method = GetMethod(subject, propertyName);
+
+        // Assert
+        Assert.Equal(MethodKind.Query, method.Kind);
+        Assert.Equal(expected, method.IsUnfiltered);
+    }
+
+    [Fact]
+    public void WhenAQueryOverridesAnUnfilteredBaseQuery_ThenItIsStillUnfiltered()
+    {
+        // Arrange
+        var subject = new UnfilteredQueryOverrideSubject(CreateContext());
+
+        // Act
+        var method = GetMethod(subject, "GetEntries");
+
+        // Assert
+        Assert.Equal("Entries now", method.Title);
+        Assert.True(method.IsUnfiltered);
+    }
+
+    [Fact]
+    public void WhenAnOperationImplementsAnUnfilteredInterfaceQuery_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryAsOperationSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAnOperationOverridesAnUnfilteredBaseQuery_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryOperationOverrideSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAnUnfilteredQueryImplementsAnInterfaceOperationThatRequiresConfirmation_ThenAttachingTheSubjectThrows()
+    {
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryConfirmedOperationSubject(CreateContext()));
+        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WhenASubjectHasNoMethods_ThenNoMethodPropertiesAreRegistered()
     {
@@ -936,6 +1028,20 @@ public class MethodPropertyInitializerTests
         // Assert
         Assert.NotNull(removeWithReason);
         Assert.Equal(OperationPurpose.None, removeWithReason.Purpose);
+    }
+
+    [Fact]
+    public void WhenAnOperationWithTheEditPurposeTakesInput_ThenItKeepsItsPurpose()
+    {
+        // Arrange
+        var registered = new PurposeMethodSubject(CreateContext()).TryGetRegisteredSubject()!;
+
+        // Act
+        var save = registered.TryGetProperty("Save")?.GetValue() as MethodMetadata;
+
+        // Assert
+        Assert.NotNull(save);
+        Assert.Equal(OperationPurpose.Edit, save.Purpose);
     }
 
     [Fact]
@@ -1192,6 +1298,16 @@ public interface IMethodTestInterface
 }
 
 [InterceptorSubject]
+public partial class AdministrationTestSubject
+{
+    [Operation(RequiresAdministration = true)]
+    public Task ConfigureAsync() => Task.CompletedTask;
+
+    [Operation]
+    public Task AssignAsync([OperationParameter(Editor = "Test.Names", InitialValueProperty = "Names")] string[] names, int count) => Task.CompletedTask;
+}
+
+[InterceptorSubject]
 public partial class MethodTestSubject : IMethodTestInterface
 {
     public bool StopCalled { get; set; }
@@ -1409,6 +1525,66 @@ public partial class OwnUserInterfaceOperationOverrideSubject : UserInterfaceOpe
     public override Task SetUpAsync() => Task.CompletedTask;
 }
 
+public interface IUnfilteredQueryTestInterface
+{
+    [Query(IsUnfiltered = true)]
+    int GetEntries();
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryTestSubject : IUnfilteredQueryTestInterface
+{
+    [Query(Title = "Entries")]
+    public int GetEntries() => 1;
+
+    [Query(IsUnfiltered = true)]
+    public int GetOwnEntries() => 1;
+
+    [Query]
+    public int GetCount() => 1;
+}
+
+[InterceptorSubject]
+public abstract partial class UnfilteredQueryBaseSubject
+{
+    [Query(IsUnfiltered = true)]
+    public virtual int GetEntries() => 1;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryOverrideSubject : UnfilteredQueryBaseSubject
+{
+    [Query(Title = "Entries now")]
+    public override int GetEntries() => 2;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryAsOperationSubject : IUnfilteredQueryTestInterface
+{
+    [Operation]
+    public int GetEntries() => 1;
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryOperationOverrideSubject : UnfilteredQueryBaseSubject
+{
+    [Operation]
+    public override int GetEntries() => 2;
+}
+
+public interface IConfirmedExportTestInterface
+{
+    [Operation(RequiresConfirmation = true)]
+    int Export();
+}
+
+[InterceptorSubject]
+public partial class UnfilteredQueryConfirmedOperationSubject : IConfirmedExportTestInterface
+{
+    [Query(IsUnfiltered = true)]
+    public int Export() => 1;
+}
+
 [InterceptorSubject]
 public partial class PurposeMethodSubject
 {
@@ -1422,6 +1598,11 @@ public partial class PurposeMethodSubject
 
     [Operation(Purpose = OperationPurpose.Delete, RequiresConfirmation = true)]
     public void Uninstall()
+    {
+    }
+
+    [Operation(Purpose = OperationPurpose.Edit)]
+    public void Save(string label)
     {
     }
 }

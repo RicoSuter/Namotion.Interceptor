@@ -4,6 +4,7 @@ using System.Reactive.Linq;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
@@ -34,13 +35,13 @@ public class LlmAgentTests
         await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.StreamingText.Length > 0, message: "The agent should stream text.");
 
         // Act
-        var value = resolver.ResolveScopedValue("/Agent/StreamingText", PathStyle.Canonical, test.Root);
-        var relativeValue = resolver.ResolveValue("Agent/StreamingText", PathStyle.Canonical, test.Root);
+        var value = resolver.ResolveScopedValue("/Agent/StreamingText", test.Root, FixedPermissions.Unrestricted);
+        var relativeValue = resolver.ResolveScopedValue("Agent/StreamingText", test.Root, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value);
         Assert.Null(relativeValue);
-        Assert.NotNull(resolver.ResolveScopedProperty("/Agent/StreamingText", PathStyle.Canonical, test.Root));
+        Assert.NotNull(resolver.ResolveScopedProperty("/Agent/StreamingText", PathStyle.Canonical, test.Root, FixedPermissions.Unrestricted));
         release.SetResult();
         await send;
     }

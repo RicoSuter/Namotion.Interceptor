@@ -256,7 +256,7 @@ public partial class Motor : BackgroundService, IConfigurable, ITemperatureSenso
     /// <summary>
     /// Sets the target speed to the specified value.
     /// </summary>
-    [Operation(Title = "Set Speed", Description = "Sets the motor target speed", Icon = "Speed", Position = 1)]
+    [Operation(Title = "Set Speed", Description = "Sets the motor target speed", Icon = "Speed", Position = 1, RequiresAdministration = true)]
     [Category("Speed")]
     public void SetTargetSpeed(int speed)
     {

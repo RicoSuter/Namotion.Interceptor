@@ -294,7 +294,7 @@ public class StorageMetadataWriteTests : StorageTestBase
         // Assert
         string[] expectedOrder = ["b.md", "d.md", "c.md", "a.md"];
         Assert.Equal(expectedOrder, docs.ChildOrder.ToArray());
-        Assert.Equal(expectedOrder, ChildOrdering.GetShownNames(docs));
+        Assert.Equal(expectedOrder, ChildOrdering.GetOrderedNames(docs));
         Assert.Contains("\"color\": \"red\"", ReadText("Docs/.metadata.json"));
     }
 

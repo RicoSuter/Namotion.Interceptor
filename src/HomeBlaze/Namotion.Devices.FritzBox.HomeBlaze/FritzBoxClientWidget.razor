@@ -1,58 +1,77 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxClient))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@(Client?.IsWireless == true ? Icons.Material.Filled.Wifi : Icons.Material.Filled.SettingsEthernet)" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Client?.Title ?? "Client")</MudText>
-            <MudSpacer />
-            @if (Client?.HasInternetAccess == false)
+@if (Subject is FritzBoxClient client)
+{
+    // A value the roles hide renders as missing.
+    var isWireless = Permissions.Read(client, static client => client.IsWireless, null);
+    var ipAddress = Permissions.Read(client, static client => client.IpAddress, null);
+    var accessPointName = Permissions.Read(client, static client => client.AccessPointName, null);
+    var linkSpeed = Permissions.Read(client, static client => client.LinkSpeed, null);
+    var accessProfile = Permissions.Read(client, static client => client.AccessProfile, null);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@GetConnectionIcon(isWireless)" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(client, static client => client.Title, null) ?? "Client")</MudText>
+                <MudSpacer />
+                @if (Permissions.Read(client, static client => client.HasInternetAccess, null) == false)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">No internet</MudChip>
+                }
+                @if (Permissions.CanRead(client, nameof(FritzBoxClient.IsPresent)))
+                {
+                    var isPresent = Permissions.Read(client, static client => client.IsPresent, null) == true;
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isPresent ? Color.Success : Color.Default)"
+                             Variant="Variant.Filled">
+                        @(isPresent ? "Present" : "Absent")
+                    </MudChip>
+                }
+            </MudStack>
+
+            <MudDivider />
+
+            @if (ipAddress != null)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">No internet</MudChip>
+                <MudText Typo="Typo.body2">@ipAddress</MudText>
             }
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(Client?.IsPresent == true ? Color.Success : Color.Default)"
-                     Variant="Variant.Filled">
-                @(Client?.IsPresent == true ? "Present" : "Absent")
-            </MudChip>
+            @if (accessPointName != null)
+            {
+                <MudText Typo="Typo.body2">
+                    @accessPointName
+                    @GetBandOrPort(client)
+                    @(linkSpeed != null ? $" {linkSpeed:F0} Mbit/s" : string.Empty)
+                </MudText>
+            }
+            @if (accessProfile != null)
+            {
+                <MudText Typo="Typo.body2">Access profile: @accessProfile</MudText>
+            }
         </MudStack>
-
-        <MudDivider />
-
-        @if (Client?.IpAddress != null)
-        {
-            <MudText Typo="Typo.body2">@Client.IpAddress</MudText>
-        }
-        @if (Client?.AccessPointName != null)
-        {
-            <MudText Typo="Typo.body2">
-                @Client.AccessPointName
-                @GetBandOrPort(Client)
-                @(Client.LinkSpeed != null ? $" {Client.LinkSpeed:F0} Mbit/s" : string.Empty)
-            </MudText>
-        }
-        @if (Client?.AccessProfile != null)
-        {
-            <MudText Typo="Typo.body2">Access profile: @Client.AccessProfile</MudText>
-        }
-    </MudStack>
-</MudPaper>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private FritzBoxClient? Client => Subject as FritzBoxClient;
-
-    private static string GetBandOrPort(FritzBoxClient client)
+    private static string GetConnectionIcon(bool? isWireless) => isWireless switch
     {
-        if (client.Band != null)
+        true => Icons.Material.Filled.Wifi,
+        false => Icons.Material.Filled.SettingsEthernet,
+        null => Icons.Material.Filled.Devices
+    };
+
+    private string GetBandOrPort(FritzBoxClient client)
+    {
+        if (Permissions.Read(client, static client => client.Band, null) is { } band)
         {
-            return $" {client.Band}";
+            return $" {band}";
         }
 
-        return client.Port != null ? $" LAN {client.Port}" : string.Empty;
+        return Permissions.Read(client, static client => client.Port, null) is { } port ? $" LAN {port}" : string.Empty;
     }
 }

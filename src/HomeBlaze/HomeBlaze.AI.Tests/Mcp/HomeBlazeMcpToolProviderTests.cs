@@ -8,6 +8,7 @@ using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
+using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
@@ -23,7 +24,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethods_ThenReturnsMethodMetadata()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
 
         AddMethod(room, new MethodMetadata(_ => "done")
         {
@@ -44,7 +45,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethodsWithDescription_ThenReturnsDescription()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Operation,
@@ -64,7 +65,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethodsWithPercentParameter_ThenDescribesFraction()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Operation,
@@ -90,7 +91,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethodsWithOtherUnitParameter_ThenNamesTheUnit()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Operation,
@@ -115,7 +116,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethodsWithTimeSpanEnumAndNullableParameters_ThenDescribesFormatValuesAndNullability()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Operation,
@@ -143,7 +144,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationWithTimeSpanArgument_ThenConvertsDocumentedFormat()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         object? capturedPosition = null;
         AddMethod(room, new MethodMetadata(arguments =>
         {
@@ -171,7 +172,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationWithEnumName_ThenConvertsToEnumValue()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         object? capturedMode = null;
         AddMethod(room, new MethodMetadata(arguments =>
         {
@@ -203,7 +204,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationArgumentIsMissingOrMisspelled_ThenReturnsErrorNamingTheParametersWithoutInvoking(string? parameters, string expectedError)
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -233,7 +234,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationWithoutNullableArgument_ThenItIsPassedAsNull()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         object?[]? capturedArguments = null;
         AddMethod(room, new MethodMetadata(arguments =>
         {
@@ -268,7 +269,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationEnumArgumentIsUndefined_ThenReturnsErrorListingTheValuesWithoutInvoking(string parameters)
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -294,7 +295,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenMethodRejectsAnArgument_ThenTheArgumentErrorReachesTheCaller()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         static object? PlayFavorite(string? title) =>
             throw new ArgumentException($"Unknown favorite '{title}'. Known favorites: Rock, Pop.", nameof(title));
 
@@ -314,10 +315,10 @@ public class HomeBlazeMcpToolProviderTests
     }
 
     [Fact]
-    public async Task WhenInvokeQueryCallsAQueryInReadOnlyMode_ThenItIsInvoked()
+    public async Task WhenInvokeQueryCallsAQuery_ThenItIsInvoked()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: true);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => "OK")
         {
             Kind = MethodKind.Query,
@@ -337,13 +338,11 @@ public class HomeBlazeMcpToolProviderTests
         Assert.Equal("OK", json.GetProperty("result").GetString());
     }
 
-    [Theory]
-    [InlineData(false, "'TurnOn' is an operation; call it with invoke_operation.")]
-    [InlineData(true, "'TurnOn' is an operation; it can only be called with invoke_operation, which is not available in read-only mode.")]
-    public async Task WhenInvokeQueryCallsAnOperation_ThenErrorNamesInvokeOperationWithoutInvoking(bool isReadOnly, string expectedError)
+    [Fact]
+    public async Task WhenInvokeQueryCallsAnOperation_ThenErrorNamesInvokeOperationWithoutInvoking()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -359,7 +358,7 @@ public class HomeBlazeMcpToolProviderTests
         var error = await InvokeForErrorAsync(factory, "TurnOn", parameters: null, toolName: "invoke_query");
 
         // Assert
-        Assert.Equal(expectedError, error);
+        Assert.Equal("'TurnOn' is an operation; call it with invoke_operation when that tool is offered.", error);
         Assert.False(isInvoked);
     }
 
@@ -367,7 +366,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationCallsAQuery_ThenErrorNamesInvokeQueryWithoutInvoking()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -392,7 +391,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationCallsAnOperationThatRequiresConfirmation_ThenItIsRefusedWithoutInvoking()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -418,7 +417,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethods_ThenEachMethodReportsWhetherItRequiresConfirmation()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null) { Kind = MethodKind.Operation, PropertyName = "Unlock", RequiresConfirmation = true });
         AddMethod(room, new MethodMetadata(_ => null) { Kind = MethodKind.Operation, PropertyName = "Lock" });
 
@@ -434,28 +433,50 @@ public class HomeBlazeMcpToolProviderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void WhenListingTools_ThenExactlyTheToolsOfTheModeAreOfferedWithInvokeOperationOnlyWhenNotReadOnly(bool isReadOnly)
+    public void WhenListingTools_ThenTheMethodToolsAreOfferedWhateverThePolicyAllows(bool isReadOnlyPolicy)
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly);
+        var (_, factory) = CreateTestSetup(isReadOnlyPolicy ? ReadOnlyMcpAccessPolicy.Instance : AllowAllMcpAccessPolicy.Instance);
 
         // Act
         var toolNames = factory.CreateTools().Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray();
 
         // Assert
-        string[] expected = isReadOnly
-            ? ["browse", "get_property", "invoke_query", "list_methods", "list_types", "search", "set_property"]
-            : ["browse", "get_property", "invoke_operation", "invoke_query", "list_methods", "list_types", "search", "set_property"];
-        Assert.Equal(expected, toolNames);
+        Assert.Equal(["browse", "get_property", "invoke_operation", "invoke_query", "list_methods", "list_types", "search", "set_property"], toolNames);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenListMethods_ThenEachMethodReportsItsKind(bool isReadOnly)
+    [InlineData("invoke_query", MethodKind.Query, "Query 'Run' is not permitted. The access policy does not allow it.")]
+    [InlineData("invoke_operation", MethodKind.Operation, "Operation 'Run' is not permitted. The access policy does not allow it.")]
+    public async Task WhenTheConfigurationHasNoExplicitPolicy_ThenAMethodIsNotPermittedAndNotInvoked(string toolName, MethodKind kind, string expectedError)
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly);
+        var (room, factory) = CreateTestSetup(ReadOnlyMcpAccessPolicy.Instance);
+        var isInvoked = false;
+        AddMethod(room, new MethodMetadata(_ =>
+        {
+            isInvoked = true;
+            return "OK";
+        })
+        {
+            Kind = kind,
+            PropertyName = "Run",
+            ResultType = typeof(string)
+        });
+
+        // Act
+        var error = await InvokeForErrorAsync(factory, "Run", parameters: null, toolName: toolName);
+
+        // Assert
+        Assert.Equal(expectedError, error);
+        Assert.False(isInvoked);
+    }
+
+    [Fact]
+    public async Task WhenListMethods_ThenEachMethodReportsItsKind()
+    {
+        // Arrange
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null) { Kind = MethodKind.Operation, PropertyName = "TurnOn" });
         AddMethod(room, new MethodMetadata(_ => "OK") { Kind = MethodKind.Query, PropertyName = "GetStatus" });
 
@@ -468,28 +489,23 @@ public class HomeBlazeMcpToolProviderTests
         Assert.Equal("query", query.GetProperty("kind").GetString());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenListingTools_ThenTheMethodToolDescriptionsNameEachOtherOnlyWhereTheToolIsOffered(bool isReadOnly)
+    [Fact]
+    public void WhenListingTools_ThenTheMethodToolDescriptionsNameEachOther()
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly);
+        var (_, factory) = CreateTestSetup();
 
         // Act
         var tools = factory.CreateTools().ToDictionary(tool => tool.Name, tool => tool.Description);
 
         // Assert
         Assert.Contains("invoke_query", tools["list_methods"]);
-        Assert.Equal(!isReadOnly, tools["list_methods"].Contains("invoke_operation", StringComparison.Ordinal));
+        Assert.Contains("invoke_operation", tools["list_methods"]);
         Assert.All(tools.Where(tool => tool.Key.StartsWith("invoke_", StringComparison.Ordinal)), tool =>
             Assert.Contains("Find methods and their kind with list_methods", tool.Value));
-        if (!isReadOnly)
-        {
-            Assert.Contains("requiresConfirmation", tools["list_methods"]);
-            Assert.Contains("Operations that require confirmation by a person cannot be called.", tools["invoke_operation"]);
-            Assert.Contains(HomeBlazeMcpInstructions.ChangeCaution, tools["invoke_operation"]);
-        }
+        Assert.Contains("requiresConfirmation", tools["list_methods"]);
+        Assert.Contains("Operations that require confirmation by a person cannot be called.", tools["invoke_operation"]);
+        Assert.Contains(HomeBlazeMcpInstructions.ChangeCaution, tools["invoke_operation"]);
     }
 
     [Theory]
@@ -498,7 +514,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenAMethodReturnsALongString_ThenTheResultIsCutWithAMarker(string toolName, MethodKind kind)
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var text = new string('a', MethodResultLimit.MaxStringLength + 10);
         AddMethod(room, new MethodMetadata(_ => text)
         {
@@ -523,7 +539,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeNonExistentMethod_ThenReturnsError()
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly: false);
+        var (_, factory) = CreateTestSetup();
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
@@ -540,7 +556,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOnInvalidPath_ThenReturnsError()
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly: false);
+        var (_, factory) = CreateTestSetup();
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
@@ -556,7 +572,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationWithParameters_ThenParametersArePassedCorrectly()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
 
         string? capturedInput = null;
         AddMethod(room, new MethodMetadata(args =>
@@ -595,7 +611,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenMethodThrows_ThenReturnsGenericError()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
 
         AddMethod(room, new MethodMetadata(_ =>
             throw new InvalidOperationException("Internal failure"))
@@ -622,7 +638,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethods_ThenOnlyTheMethodsThatRequireAUserInterfaceAreLeftOut()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, "Everywhere", () => { });
         AddMethod(room, "NeedsUserInterface", () => { }, requiresUserInterface: true);
         AddMethod(room, "NotBrowsable", () => { }, isBrowsable: false);
@@ -641,7 +657,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationCallsAnOperationThatRequiresAUserInterface_ThenItIsRefusedWithoutInvoking()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, "NeedsUserInterface", () => isInvoked = true, requiresUserInterface: true);
 
@@ -657,7 +673,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeMethodThatIsNotBrowsable_ThenItIsInvoked()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         var isInvoked = false;
         AddMethod(room, "NotBrowsable", () => isInvoked = true, isBrowsable: false);
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
@@ -671,67 +687,26 @@ public class HomeBlazeMcpToolProviderTests
         Assert.True(isInvoked);
     }
 
-    [Theory]
-    [InlineData("GetRecentEvents", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
-    [InlineData("GetRecentLogs", "it shows the events and logs of every subject; read them in the HomeBlaze UI.")]
-    [InlineData("TestNow", "it evaluates a rule against every value it reads; test the rule in the HomeBlaze UI.")]
-    [InlineData("ReadEvaluatedContent", null)]
-    [InlineData("SearchMetadata", null)]
-    [InlineData("GetOrder", null)]
-    public async Task WhenAQueryThatReadsBeyondItsMemberIsCalled_ThenItIsRefusedAndNotListed(string methodName, string? reason)
-    {
-        // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
-        var invoked = false;
-        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>(methodName, _ => new MethodMetadata(_ =>
-        {
-            invoked = true;
-            return "hidden";
-        })
-        {
-            Kind = MethodKind.Query,
-            PropertyName = methodName
-        });
-        var tools = factory.CreateTools().ToDictionary(tool => tool.Name);
-
-        // Act
-        var result = JsonSerializer.SerializeToElement(await tools["invoke_query"].Handler(
-            JsonSerializer.SerializeToElement(new { path = "", method = methodName }), CancellationToken.None));
-        var methods = JsonSerializer.Serialize(await tools["list_methods"].Handler(
-            JsonSerializer.SerializeToElement(new { path = "" }), CancellationToken.None));
-
-        // Assert
-        var error = result.GetProperty("error").GetString();
-        Assert.StartsWith($"'{methodName}' cannot be called through MCP", error);
-        if (reason is not null)
-        {
-            Assert.EndsWith(reason, error);
-        }
-
-        Assert.False(invoked);
-        Assert.DoesNotContain($"\"{methodName}\"", methods);
-    }
-
     [Fact]
     public async Task WhenInvokeMethodWithStringArrayArgument_ThenItIsPassedAsArray()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         object? capturedNames = null;
-        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetSequence", _ => new MethodMetadata(arguments =>
+        room.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("SetOrder", _ => new MethodMetadata(arguments =>
         {
             capturedNames = arguments?[0];
             return null;
         })
         {
             Kind = MethodKind.Operation,
-            PropertyName = "SetSequence",
+            PropertyName = "SetOrder",
             Parameters = [new MethodParameter { Name = "names", Type = typeof(string[]) }]
         });
         var tool = factory.CreateTools().First(t => t.Name == "invoke_operation");
 
         // Act
-        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetSequence", parameters = new { names = new[] { "b", "a" } } });
+        var input = JsonSerializer.SerializeToElement(new { path = "", method = "SetOrder", parameters = new { names = new[] { "b", "a" } } });
         var result = await tool.Handler(input, CancellationToken.None);
 
         // Assert
@@ -743,7 +718,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenTheCallIsCancelledDuringTheMethod_ThenTheCancellationPropagates()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         using var cancellationTokenSource = new CancellationTokenSource();
         AddMethod(room, new MethodMetadata(_ =>
         {
@@ -767,7 +742,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenAMethodThrowsCancellationWithoutTheCallBeingCancelled_ThenReturnsGenericError()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => throw new OperationCanceledException())
         {
             Kind = MethodKind.Operation,
@@ -791,7 +766,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenThePathArgumentIsMissing_ThenTheToolNamesIt(string toolName)
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly: true);
+        var (_, factory) = CreateTestSetup();
         var tool = factory.CreateTools().First(t => t.Name == toolName);
 
         // Act
@@ -808,7 +783,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenThePathArgumentIsNotAString_ThenTheToolSaysItMustBeAString(string toolName)
     {
         // Arrange
-        var (_, factory) = CreateTestSetup(isReadOnly: true);
+        var (_, factory) = CreateTestSetup();
         var tool = factory.CreateTools().First(t => t.Name == toolName);
 
         // Act
@@ -819,7 +794,7 @@ public class HomeBlazeMcpToolProviderTests
         Assert.Equal("Parameter 'path' must be a string.", json.GetProperty("error").GetString());
     }
 
-    internal static (TestThing Room, McpToolFactory Factory) CreateTestSetup(bool isReadOnly)
+    internal static (TestThing Room, McpToolFactory Factory) CreateTestSetup(IMcpAccessPolicy? accessPolicy = null)
     {
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -834,11 +809,11 @@ public class HomeBlazeMcpToolProviderTests
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
-            AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(AllowAllMcpAccessPolicy.Instance) : AllowAllMcpAccessPolicy.Instance
+            AccessPolicy = accessPolicy ?? AllowAllMcpAccessPolicy.Instance
         };
         var invoker = new McpMethodInvoker(
-            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance, isReadOnly);
-        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker, isReadOnly));
+            () => room, configuration, new EmptyServiceProvider(), NullLogger.Instance);
+        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker));
         return (room, new McpToolFactory(room, configuration));
     }
 
@@ -846,7 +821,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenListMethodsWithNotificationParameter_ThenTheSchemaDescribesEachMember()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         AddMethod(room, new MethodMetadata(_ => null)
         {
             Kind = MethodKind.Operation,
@@ -870,7 +845,7 @@ public class HomeBlazeMcpToolProviderTests
     public async Task WhenInvokeOperationWithNotificationArgument_ThenMembersAreBoundAndTheResultIdIsReturned()
     {
         // Arrange
-        var (room, factory) = CreateTestSetup(isReadOnly: false);
+        var (room, factory) = CreateTestSetup();
         object? capturedNotification = null;
         AddMethod(room, new MethodMetadata(arguments =>
         {

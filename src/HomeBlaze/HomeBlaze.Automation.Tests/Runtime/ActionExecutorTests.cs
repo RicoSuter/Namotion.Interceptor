@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -16,7 +17,7 @@ public class ActionExecutorTests
         new(_graph.Resolver, authorizer ?? new AllowAllAutomationAuthorizer(), serviceProvider: null, _time);
 
     private ActionScope CreateScope() =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc), AllowsEvent: false);
+        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };
@@ -34,6 +35,20 @@ public class ActionExecutorTests
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal("/Blinds/MoveTo(position: 40)", result.Message);
         Assert.Equal(40, _graph.Blinds.Position);
+    }
+
+    [Fact]
+    public async Task WhenAnOperationTakesThePermissionsOfItsCaller_ThenItGetsThoseOfTheAutomation()
+    {
+        // Arrange
+        var executor = CreateExecutor();
+
+        // Act
+        var result = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Same(FixedPermissions.Unrestricted, _graph.Blinds.InspectedPermissions);
     }
 
     [Fact]

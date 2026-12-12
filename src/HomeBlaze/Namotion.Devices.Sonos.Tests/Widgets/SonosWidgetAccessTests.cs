@@ -1,0 +1,286 @@
+using Bunit;
+using HomeBlaze.Components.Abstractions.Access;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
+using HomeBlaze.Services.Lifecycle;
+using Microsoft.Extensions.DependencyInjection;
+using Namotion.Devices.Sonos.HomeBlaze;
+using Namotion.Devices.Sonos.Tests.Testing;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
+
+namespace Namotion.Devices.Sonos.Tests.Widgets;
+
+/// <summary>
+/// The widgets run the operations of the speakers only when the viewer may invoke them.
+/// </summary>
+public sealed class SonosWidgetAccessTests : OperationWidgetAccessTestBase
+{
+    private readonly FakeSonosSpeaker _speaker = new();
+    private ConnectedSystem? _connected;
+
+    private SonosPlayer Player => _connected!.Player;
+
+    // The fake speaker describes itself as a soundbar.
+    private SonosHomeTheater HomeTheater => Player.HomeTheater!;
+
+    public static TheoryData<string, string> PlayerControls() => new()
+    {
+        { "sonos-previous", nameof(SonosPlayer.PreviousAsync) },
+        { "sonos-toggle-playback", nameof(SonosPlayer.TogglePlaybackAsync) },
+        { "sonos-next", nameof(SonosPlayer.NextAsync) },
+        { "sonos-mute", nameof(SonosPlayer.MuteAsync) },
+        { "sonos-volume", nameof(SonosPlayer.SetVolumeAsync) },
+    };
+
+    public static TheoryData<string, string> GroupControls() => new()
+    {
+        { "sonos-toggle-playback", nameof(SonosGroup.TogglePlaybackAsync) },
+        { "sonos-volume", nameof(SonosGroup.SetVolumeAsync) },
+    };
+
+    public static TheoryData<string, string> HomeTheaterControls() => new()
+    {
+        { "sonos-night-mode", nameof(SonosHomeTheater.SetNightModeAsync) },
+        { "sonos-speech-enhancement", nameof(SonosHomeTheater.SetSpeechEnhancementAsync) },
+    };
+
+    public override async Task InitializeAsync()
+    {
+        _connected = await ConnectedSystem.StartAsync(_speaker, configure: AttachContext);
+    }
+
+    protected override async ValueTask DisposeFixturesAsync()
+    {
+        if (_connected is not null)
+        {
+            await _connected.DisposeAsync();
+        }
+
+        await _speaker.DisposeAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(PlayerControls))]
+    public void WhenTheUserMayInvokeTheOperationOfAPlayerControl_ThenTheControlIsEnabled(string testId, string methodName)
+    {
+        // Arrange
+        Assert.NotNull(Player.TryGetMethodMember(methodName));
+
+        // Act
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+
+        // Assert
+        AssertEnabled(rendered, testId);
+    }
+
+    [Theory]
+    [MemberData(nameof(PlayerControls))]
+    public void WhenTheUserMayNotInvokeTheOperationOfAPlayerControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
+    {
+        // Arrange
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(methodName)!);
+
+        // Act
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+
+        // Assert
+        AssertDisabledWithReason(rendered, testId);
+    }
+
+    [Fact]
+    public async Task WhenTheUserMayInvokeNext_ThenTheButtonSkipsToTheNextTrack()
+    {
+        // Arrange
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+
+        // Act
+        await rendered.Find("[data-testid=sonos-next]").ClickAsync(new());
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _speaker.Calls.Any(call => call.Action == "Next"), message: "The speaker should skip to the next track.");
+        Assert.Empty(ShownMessages);
+    }
+
+    [Fact]
+    public async Task WhenTheUserMayInvokeSetVolume_ThenTheSliderSetsTheVolume()
+    {
+        // Arrange
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+
+        // Act
+        await FindInput(rendered, "sonos-volume").ChangeAsync(new() { Value = "30" });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => _speaker.Calls.Any(call => call.Action == "SetVolume" && call.GetArgument("DesiredVolume") == "30"),
+            message: "The speaker should set the volume.");
+    }
+
+    [Fact]
+    public async Task WhenTheRolesChangeAfterTheButtonRendered_ThenNextDoesNotRunAndTheRefusalIsShown()
+    {
+        // Arrange
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
+
+        // Act
+        await rendered.Find("[data-testid=sonos-next]").ClickAsync(new());
+
+        // Assert
+        var message = Assert.Single(ShownMessages);
+        Assert.Equal("Not allowed", message.Title);
+        Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
+    }
+
+    [Theory]
+    [MemberData(nameof(HomeTheaterControls))]
+    public void WhenTheUserMayNotInvokeTheOperationOfAHomeTheaterControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
+    {
+        // Arrange
+        Permissions.CannotInvoke.Add(HomeTheater.TryGetMethodMember(methodName)!);
+
+        // Act
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+
+        // Assert
+        AssertDisabledWithReason(rendered, testId);
+    }
+
+    [Fact]
+    public async Task WhenTheUserMayInvokeSetNightMode_ThenTheSwitchTurnsNightModeOff()
+    {
+        // Arrange
+        Assert.True(HomeTheater.NightMode);
+        _speaker.RespondToEqualizer("NightMode", "0");
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+        AssertEnabled(rendered, "sonos-night-mode");
+
+        // Act
+        await FindInput(rendered, "sonos-night-mode").ChangeAsync(new() { Value = false });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => _speaker.Calls.Any(call => call.Action == "SetEQ" && call.GetArgument("EQType") == "NightMode" && call.GetArgument("DesiredValue") == "0"),
+            message: "The speaker should turn night mode off.");
+    }
+
+    [Theory]
+    [MemberData(nameof(GroupControls))]
+    public void WhenTheUserMayInvokeTheOperationOfAGroupControl_ThenTheControlIsEnabled(string testId, string methodName)
+    {
+        // Arrange
+        var group = Assert.Single(_connected!.System.Groups).Value;
+        Assert.NotNull(group.TryGetMethodMember(methodName));
+
+        // Act
+        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
+
+        // Assert
+        AssertEnabled(rendered, testId);
+    }
+
+    [Theory]
+    [MemberData(nameof(GroupControls))]
+    public void WhenTheUserMayNotInvokeTheOperationOfAGroupControl_ThenTheControlIsDisabledWithTheReason(string testId, string methodName)
+    {
+        // Arrange
+        var group = Assert.Single(_connected!.System.Groups).Value;
+        Permissions.CannotInvoke.Add(group.TryGetMethodMember(methodName)!);
+
+        // Act
+        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
+
+        // Assert
+        AssertDisabledWithReason(rendered, testId);
+    }
+
+    [Fact]
+    public async Task WhenTheUserMayInvokeTheGroupVolume_ThenTheSliderSetsTheGroupVolume()
+    {
+        // Arrange
+        var group = Assert.Single(_connected!.System.Groups).Value;
+        var rendered = Render<SonosGroupWidget>(parameters => parameters.Add(widget => widget.Subject, group));
+
+        // Act
+        await FindInput(rendered, "sonos-volume").ChangeAsync(new() { Value = "30" });
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => _speaker.Calls.Any(call => call.Action == "SetGroupVolume" && call.GetArgument("DesiredVolume") == "30"),
+            message: "The speaker should set the group volume.");
+    }
+
+    [Fact]
+    public async Task WhenTheRefusalCannotBeShown_ThenTheClickDoesNotThrow()
+    {
+        // Arrange
+        var rendered = Render<SonosPlayerWidget>(parameters => parameters.Add(widget => widget.Subject, Player));
+        Permissions.CannotInvoke.Add(Player.TryGetMethodMember(nameof(SonosPlayer.NextAsync))!);
+        IsDialogFailing = true;
+
+        // Act
+        await rendered.Find("[data-testid=sonos-next]").ClickAsync(new());
+
+        // Assert
+        Assert.Single(ShownMessages);
+        Assert.DoesNotContain(_speaker.Calls, call => call.Action == "Next");
+    }
+
+    [Fact]
+    public void WhenAPlayerIsHidden_ThenTheEditComponentDoesNotCountIt()
+    {
+        // Arrange
+        var system = _connected!.System;
+        Permissions.NotVisible.Add(Player);
+        Services.AddSingleton(((IInterceptorSubject)system).Context);
+
+        // Act
+        var rendered = Render<SonosSystemEditComponent>(parameters => parameters.Add(component => component.Subject, system));
+
+        // Assert
+        Assert.Contains("Rooms: 0", rendered.Markup, StringComparison.Ordinal);
+    }
+
+    private static void AttachContext(SonosSystem system)
+    {
+        var context = InterceptorSubjectContext.Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle()
+            .WithService<ILifecycleHandler>(
+                () => new MethodPropertyInitializer(),
+                handler => handler is MethodPropertyInitializer);
+        ((IInterceptorSubject)system).Context.AddFallbackContext(context);
+    }
+
+    private static void AssertEnabled<TComponent>(IRenderedComponent<TComponent> rendered, string testId)
+        where TComponent : Microsoft.AspNetCore.Components.IComponent
+    {
+        var control = rendered.Find($"[data-testid={testId}]");
+        Assert.False(IsDisabled(control), rendered.Markup);
+        Assert.Null(control.GetAttribute("title"));
+    }
+
+    private static void AssertDisabledWithReason<TComponent>(IRenderedComponent<TComponent> rendered, string testId)
+        where TComponent : Microsoft.AspNetCore.Components.IComponent
+    {
+        var control = rendered.Find($"[data-testid={testId}]");
+        Assert.True(IsDisabled(control), rendered.Markup);
+        Assert.Equal(AccessDeniedTexts.Tooltip, control.GetAttribute("title"));
+    }
+
+    // MudBlazor puts the attributes of a slider and a switch on their input or on an element around it.
+    private static AngleSharp.Dom.IElement FindInput<TComponent>(IRenderedComponent<TComponent> rendered, string testId)
+        where TComponent : Microsoft.AspNetCore.Components.IComponent
+    {
+        var control = rendered.Find($"[data-testid={testId}]");
+        return control.TagName == "INPUT" ? control : control.QuerySelector("input")!;
+    }
+
+    private static bool IsDisabled(AngleSharp.Dom.IElement control) =>
+        control.HasAttribute("disabled") || control.QuerySelectorAll("[disabled]").Length > 0;
+}

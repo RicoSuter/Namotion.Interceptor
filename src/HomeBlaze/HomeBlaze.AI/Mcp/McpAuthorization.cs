@@ -1,5 +1,4 @@
 using HomeBlaze.Authorization;
-using Namotion.Interceptor.Authorization;
 
 namespace HomeBlaze.AI.Mcp;
 
@@ -8,16 +7,14 @@ namespace HomeBlaze.AI.Mcp;
 /// </summary>
 internal static class McpAuthorization
 {
-    /// <summary>The role names of a client that may do everything the system rules allow.</summary>
-    public static IReadOnlyCollection<string> EverythingRoleNames { get; } = [BuiltInRoles.EverythingName];
-
     /// <summary>
-    /// Gets the access policy of a client holding <paramref name="roleNames"/> from <paramref name="authorizationService"/>;
-    /// <see cref="AuthorizationPolicy.DenyAll"/> when the roles do not compile.
+    /// Gets the access policy of a client holding <paramref name="roleNames"/>, decided by the
+    /// <see cref="PrincipalPermissions"/> of a <see cref="PrincipalKind.NonHuman"/> principal of the current snapshot of
+    /// <paramref name="authorizationService"/>; they deny everything when the roles do not compile.
     /// </summary>
     public static AuthorizationMcpAccessPolicy GetAccessPolicy(AuthorizationService authorizationService, IReadOnlyCollection<string> roleNames)
     {
-        var policy = authorizationService.GetPolicy(roleNames).Policy;
-        return new(() => policy);
+        var permissions = PrincipalPermissions.Create(authorizationService, roleNames, PrincipalKind.NonHuman);
+        return new(() => permissions);
     }
 }

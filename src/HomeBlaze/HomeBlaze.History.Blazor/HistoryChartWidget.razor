@@ -1,6 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(HistoryChart))]
+@inherits PermissionsComponentBase
 @implements ISubjectComponent
-@implements IDisposable
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Components
 @using HomeBlaze.Components.Abstractions.Attributes
@@ -268,14 +268,27 @@
         }
 
         var settings = HistoryChartSeriesResolver.GetDialogSettings(entry, _resolvedRange, _resolvedBucket);
-        await PropertyHistoryDialog.ShowAsync(DialogService, registry, PathResolver, property, entry.Label, settings);
+        await PropertyHistoryDialog.ShowAsync(DialogService, registry, PathResolver, Permissions, property, entry.Label, settings);
     }
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         _refresh = new HistoryChartRefresh(TimeProvider, OnRefreshDue);
         TimeZone.Changed += OnTimeZoneChanged;
     }
+
+    // The shown data can hold series the viewer may no longer read, so it is dropped at once for the placeholder, and the
+    // series are resolved and queried again for the new access, also when the chart is unchanged.
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        _queryCancellation?.Cancel();
+        _data = null;
+        _reuseState = null;
+        _resolvedEntries = null;
+        _isQueryOutdated = true;
+        StateHasChanged();
+    });
 
     // A calendar bucket starts at local midnight, so another time zone has other buckets. Until the zone of the viewer is
     // known the buckets are aligned in UTC, which the view shows its times in as well.
@@ -356,7 +369,7 @@
             return;
         }
 
-        var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation);
+        var series = HistoryChartSeriesResolver.Resolve(PathResolver, entries, configurations, aggregation, Permissions);
         var error = HistoryChartSeriesResolver.FindArgumentError(range, bucket, aggregation, height, refreshInterval, series);
 
         // A change of the graph that leaves the series as they were, which is the common case, does not query again.
@@ -625,14 +638,19 @@
         }
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _isDisposed = true;
-        TimeZone.Changed -= OnTimeZoneChanged;
-        _refresh?.Dispose();
+        if (disposing)
+        {
+            _isDisposed = true;
+            TimeZone.Changed -= OnTimeZoneChanged;
+            _refresh?.Dispose();
 
-        // Cancel before disposing: disposing does not cancel the token of a running query.
-        _queryCancellation?.Cancel();
-        _queryCancellation?.Dispose();
+            // Cancel before disposing: disposing does not cancel the token of a running query.
+            _queryCancellation?.Cancel();
+            _queryCancellation?.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }

@@ -182,7 +182,6 @@ namespace HomeBlaze.AI.Agents
         public void RecordBackendCall(string name, string arguments, string result, bool isError) { }
         public static HomeBlaze.AI.Agents.AgentToolSet Create(System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> availableTools, System.Collections.Generic.IReadOnlyCollection<string> allowedTools, Namotion.Interceptor.Mcp.McpToolInfo memoryTool, int maxToolCalls, System.IProgress<HomeBlaze.AI.Agents.AgentTurnUpdate>? progress) { }
         public static bool HasMarkdownTool(System.Collections.Generic.IReadOnlyCollection<string> allowedTools) { }
-        public static bool IsReadOnly(System.Collections.Generic.IReadOnlyCollection<string> allowedTools) { }
     }
     public static class AgentTriggers
     {
@@ -294,7 +293,7 @@ namespace HomeBlaze.AI.Agents
     public interface IAgentToolSource
     {
         System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool> CreateReadCheck(Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
-        System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(bool isReadOnly, Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
+        System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Mcp.McpToolInfo> CreateTools(Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy accessPolicy);
     }
     public interface ILlmProvider
     {
@@ -309,11 +308,12 @@ namespace HomeBlaze.AI.Agents
     [System.ComponentModel.Category("AI")]
     [System.ComponentModel.Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compa" +
         "tible endpoint or the Claude CLI.")]
-    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Authorization.IAgentPrincipal, HomeBlaze.Authorization.IPrincipal, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public sealed class LlmAgent : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Authorization.IAgentPrincipal, HomeBlaze.Authorization.IPrincipal, HomeBlaze.Authorization.IRoleScopedSubject, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public const string AnsweringStatusMessage = "Answering";
         public const string BackgroundRunStatusMessage = "Running";
         public const string CancelledText = "Cancelled before a reply.";
+        public const string NewConversationMemberName = "NewConversation";
         public const string NotRunningText = "The agent is not running.";
         public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
         public static readonly System.TimeSpan MaximumTurnTimeout;
@@ -385,7 +385,7 @@ namespace HomeBlaze.AI.Agents
         public HomeBlaze.AI.Agents.ILlmProvider? GetProvider(string? path) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="RestartAlt", Position=2, RequiresConfirmation=true, Title="New Conversation")]
         public System.Threading.Tasks.Task NewConversationAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Position=1, Title="Run Now")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="PlayArrow", Position=1, RequiresAdministration=true, Title="Run Now")]
         public void RunNow() { }
         public System.Threading.Tasks.Task SendMessageAsync(string text, System.Threading.CancellationToken cancellationToken) { }
     }
@@ -402,8 +402,8 @@ namespace HomeBlaze.AI.Mcp
 {
     public sealed class AuthorizationMcpAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
     {
-        public AuthorizationMcpAccessPolicy(System.Func<Namotion.Interceptor.Authorization.AuthorizationPolicy> getPolicy) { }
-        public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; }
+        public AuthorizationMcpAccessPolicy(System.Func<HomeBlaze.Authorization.Abstractions.IUserPermissions> getPermissions) { }
+        public HomeBlaze.Authorization.Abstractions.IUserPermissions Permissions { get; }
         public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
     }
     public class HomeBlazeMarkdownSearchToolProvider : Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider
@@ -413,7 +413,6 @@ namespace HomeBlaze.AI.Mcp
     }
     public class HomeBlazeMarkdownToolProvider : Namotion.Interceptor.Mcp.Abstractions.IMcpToolProvider
     {
-        public const string CreateMarkdownToolName = "create_markdown";
         public const string EditMarkdownToolName = "edit_markdown";
         public const string WriteMarkdownToolName = "write_markdown";
         public static System.Collections.Generic.IReadOnlyList<string> ToolNames { get; }
@@ -434,7 +433,7 @@ namespace HomeBlaze.AI
 {
     public static class McpBuilderExtensions
     {
-        public static Microsoft.Extensions.DependencyInjection.IMcpServerBuilder WithHomeBlazeMcpTools(this Microsoft.Extensions.DependencyInjection.IMcpServerBuilder builder, bool isReadOnly = true) { }
+        public static Microsoft.Extensions.DependencyInjection.IMcpServerBuilder WithHomeBlazeMcpTools(this Microsoft.Extensions.DependencyInjection.IMcpServerBuilder builder) { }
     }
     public readonly struct McpToolProviderContext : System.IEquatable<HomeBlaze.AI.McpToolProviderContext>
     {

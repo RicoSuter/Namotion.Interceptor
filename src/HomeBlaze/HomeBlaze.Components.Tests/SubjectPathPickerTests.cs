@@ -1,16 +1,16 @@
 using Bunit;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
 using Namotion.Interceptor;
-using Xunit;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Components.Tests;
 
-public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
+public sealed class SubjectPathPickerTests : WidgetAccessTestBase
 {
     private readonly ServiceProvider _serviceProvider = new ServiceCollection().BuildServiceProvider();
     private readonly RootManager _rootManager;
@@ -18,9 +18,6 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
 
     public SubjectPathPickerTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
-
         var context = _context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider();
         RootManager? rootManager = null;
@@ -37,12 +34,8 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(pathResolver);
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync()
+    protected override async ValueTask DisposeFixturesAsync()
     {
-        await DisposeAsync();
         _rootManager.Dispose();
         await _serviceProvider.DisposeAsync();
     }
@@ -146,6 +139,75 @@ public sealed class SubjectPathPickerTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Contains("Preview: kitchen.local", component.Find(".mud-typography-caption").TextContent);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotReadAMember_ThenThePickerDoesNotListIt()
+    {
+        // Arrange
+        var root = (PathTargetSubject)_rootManager.Root!;
+        Permissions.CannotRead.Add(root.TryGetRegisteredSubject()!.TryGetProperty(nameof(PathTargetSubject.Speed))!);
+
+        // Act
+        var component = RenderPicker(listsPropertiesWithoutState: true);
+
+        // Assert
+        var items = GetItemNames(component);
+        Assert.DoesNotContain("Speed", items);
+        Assert.Contains("IsOn", items);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotReadTheMemberAPathNames_ThenItsValueIsNotPreviewed()
+    {
+        // Arrange
+        var root = (PathTargetSubject)_rootManager.Root!;
+        root.Name = "Kitchen pump";
+        Permissions.CannotRead.Add(root.TryGetRegisteredSubject()!.TryGetProperty(nameof(PathTargetSubject.Name))!);
+
+        // Act
+        var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name"));
+
+        // Assert
+        Assert.DoesNotContain("Kitchen pump", component.Markup);
+        Assert.DoesNotContain("Preview:", component.Markup);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotSeeTheSubjectOfTheMemberAPathNames_ThenItsValueIsNotPreviewed()
+    {
+        // Arrange
+        var root = (PathTargetSubject)_rootManager.Root!;
+        root.Name = "Kitchen pump";
+        var shown = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name")).Markup;
+        Permissions.NotVisible.Add(root);
+
+        // Act
+        var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Name"));
+
+        // Assert
+        Assert.DoesNotContain("Kitchen pump", component.Markup);
+        Assert.Contains("Preview: Kitchen pump", shown);
+    }
+
+    [Fact]
+    public void WhenTheViewerMayNotSeeASubject_ThenThePickerDoesNotListIt()
+    {
+        // Arrange
+        var device = new AccessTestDevice(_context)
+        {
+            Devices = [new AccessTestRow { Name = "Pump" }, new AccessTestRow { Name = "Fan" }]
+        };
+        _rootManager.Root = device;
+        Permissions.NotVisible.Add(device.Devices[0]);
+
+        // Act
+        var component = Render<SubjectPathPicker>(parameters => parameters.Add(picker => picker.Value, "/Devices[1]/Name"));
+
+        // Assert
+        var items = GetItemNames(component);
+        Assert.DoesNotContain("[0]", items);
+        Assert.Contains("[1]", items);
     }
 
     private SecretTargetSubject CreateSecretTarget() =>

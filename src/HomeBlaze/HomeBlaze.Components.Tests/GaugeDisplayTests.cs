@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using System.Numerics;
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
@@ -39,7 +40,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Speed));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, 0, 2000);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, 0, 2000, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(25d, state.Percent);
@@ -56,7 +57,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.TargetSpeed));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(50d, state.Percent);
@@ -72,7 +73,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Load));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(25d, state.Percent);
@@ -87,7 +88,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Speed));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Needs a range: set Minimum and Maximum", state.Error);
@@ -104,7 +105,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Speed));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, minimum, maximum);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, minimum, maximum, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, state.Error);
@@ -125,7 +126,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Load));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, state.AriaValue);
@@ -135,7 +136,7 @@ public class GaugeDisplayTests
     public void WhenPathLeadsNowhere_ThenStateHasNoErrorAndAnEmptyRing()
     {
         // Act
-        var state = ValueRangeResolver.GetState(null, null, null, null);
+        var state = ValueRangeResolver.GetState(null, null, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(state.Error);
@@ -152,7 +153,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Name));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(state.Error);
@@ -164,7 +165,7 @@ public class GaugeDisplayTests
     public void WhenPathLeadsNowhereAndTheRangeIsEmpty_ThenStateHasTheRangeError()
     {
         // Act
-        var state = ValueRangeResolver.GetState(null, null, 10, 0);
+        var state = ValueRangeResolver.GetState(null, null, 10, 0, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Maximum must be above Minimum: 10 to 0", state.Error);
@@ -178,7 +179,7 @@ public class GaugeDisplayTests
         var reading = CreateReading(subject, nameof(MeasuredSubject.Pressure));
 
         // Act
-        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, 0, 10);
+        var state = ValueRangeResolver.GetState(reading.Property, reading.Value, 0, 10, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(state.Percent);

@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions.Discovery;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Services.Discovery;
@@ -57,6 +58,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IUdpDiscovery>(serviceProvider => new UdpDiscovery(
             serviceProvider.GetService<ILogger<UdpDiscovery>>() ?? NullLogger<UdpDiscovery>.Instance));
         services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
+        services.TryAddScoped<IUserPermissions>(_ => FixedPermissions.DenyAll);
         // The logging factory creates the provider when the host builds it, so the store fills from startup on,
         // before a host system subject configures it.
         services.TryAddSingleton(serviceProvider => new RecentLogStore(serviceProvider.GetService<TimeProvider>()));

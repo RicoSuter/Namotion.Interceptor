@@ -18,21 +18,21 @@ public class HomeBlazeAgentToolSourceTests
         var cellar = new TestThing { Name = "Cellar", Temperature = 18 };
         var kitchen = new TestThing { Name = "Kitchen", Temperature = 21 };
         var context = AgentTestContext.CreateContext();
+        var authorization = new Authorization.Authorization();
+        authorization.ReplaceRoles(
+        [
+            new AuthorizationRole
+            {
+                Name = "nocellar",
+                Includes = [BuiltInRoles.OperatorName],
+                Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+            }
+        ]);
         var root = new AgentTestRoot(context)
         {
             Children = new Dictionary<string, IInterceptorSubject>
             {
-                ["Authorization"] = new Authorization.Authorization
-                {
-                    Roles = new Dictionary<string, Role>
-                    {
-                        ["nocellar"] = new()
-                        {
-                            Includes = [BuiltInRoles.OperatorName],
-                            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
-                        }
-                    }
-                },
+                ["Authorization"] = authorization,
                 ["Devices"] = new AgentTestRoot
                 {
                     Children = new Dictionary<string, IInterceptorSubject> { ["Cellar"] = cellar, ["Kitchen"] = kitchen }

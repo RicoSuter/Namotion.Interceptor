@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components.Controls;
@@ -28,12 +29,13 @@ internal static class SliderMath
     /// <param name="isNumber">Whether the property holds a number.</param>
     /// <param name="minimum">The <c>Minimum</c> argument of the slider.</param>
     /// <param name="maximum">The <c>Maximum</c> argument of the slider.</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
     /// <param name="range">The range, when there is no error.</param>
     /// <param name="error">The widget argument error of the range, otherwise null.</param>
     public static bool TryGetRange(RegisteredSubjectProperty? property, bool isNumber, double? minimum, double? maximum,
-        out ValueRange range, [NotNullWhen(false)] out string? error)
+        IUserPermissions permissions, out ValueRange range, [NotNullWhen(false)] out string? error)
     {
-        if (ValueRangeResolver.TryResolve(property, minimum, maximum, out range, out error))
+        if (ValueRangeResolver.TryResolve(property, minimum, maximum, permissions, out range, out error))
         {
             return true;
         }

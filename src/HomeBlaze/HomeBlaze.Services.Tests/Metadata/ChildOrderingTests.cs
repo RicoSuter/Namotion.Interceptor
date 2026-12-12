@@ -1,9 +1,13 @@
 using System.Collections.Immutable;
+using System.Text.Json;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Services.Tests.Metadata;
@@ -68,7 +72,7 @@ public class ChildOrderingTests
     }
 
     [Fact]
-    public void WhenTheShownNamesAreRead_ThenTheyFollowTheOrderOfTheContainer()
+    public void WhenTheOrderedNamesAreRead_ThenTheyFollowTheOrderOfTheContainer()
     {
         // Arrange
         var folder = new OrderingTestFolder(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry())
@@ -83,7 +87,7 @@ public class ChildOrderingTests
         };
 
         // Act
-        var names = ChildOrdering.GetShownNames(folder);
+        var names = ChildOrdering.GetOrderedNames(folder);
 
         // Assert
         Assert.Equal(["a.md", "Readme.md", "b.md"], names);
@@ -103,10 +107,87 @@ public class ChildOrderingTests
         TestMetadata.Set(second, """{ "navTitle": "Alpha" }""");
 
         // Act
-        var names = ChildOrdering.GetShownNames(folder);
+        var names = ChildOrdering.GetOrderedNames(folder);
 
         // Assert
         Assert.Equal(["a.md", "b.md"], names);
+    }
+
+    [Fact]
+    public void WhenTheReaderIsListedEveryNameOfTheOrderInTheMetadata_ThenFilterOrderReturnsTheValueUnchanged()
+    {
+        // Arrange
+        var (member, metadata) = CreateFolderWithOrderMetadata();
+
+        // Act
+        var filtered = ChildOrdering.FilterOrder(member, metadata, 0, static (_, _) => new HashSet<string> { "a.md", "b.md" });
+
+        // Assert
+        Assert.Same(metadata, filtered);
+    }
+
+    [Fact]
+    public void WhenTheReaderIsNotListedANameOfTheOrderInTheMetadata_ThenFilterOrderRemovesIt()
+    {
+        // Arrange
+        var (member, metadata) = CreateFolderWithOrderMetadata();
+
+        // Act
+        var filtered = ChildOrdering.FilterOrder(member, metadata, 0, static (_, _) => new HashSet<string> { "a.md" });
+
+        // Assert
+        var order = Assert.IsType<ImmutableDictionary<string, JsonElement>>(filtered)[MetadataKeys.Order];
+        Assert.Equal(["a.md"], order.EnumerateArray().Select(static item => item.GetString()));
+    }
+
+    [Fact]
+    public void WhenTheChildrenAreReadable_ThenTheVisibleNamesLeaveOutTheHiddenChildren()
+    {
+        // Arrange
+        var (folder, hidden) = CreateFolderWithChildren("A", "Hidden", "B");
+        var permissions = new TestUserPermissions { NotVisible = { hidden! } };
+
+        // Act
+        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+
+        // Assert
+        Assert.Equal(["A", "B"], names.Order());
+    }
+
+    [Fact]
+    public void WhenTheChildrenPropertyIsNotReadable_ThenNoNameIsVisible()
+    {
+        // Arrange
+        var (folder, _) = CreateFolderWithChildren("A");
+        var children = folder.TryGetRegisteredSubject()!.TryGetProperty(IMetadataContainer.ChildrenPropertyName)!;
+        var permissions = new TestUserPermissions { CannotRead = { children } };
+
+        // Act
+        var names = ChildOrdering.GetVisibleNames(folder.TryGetRegisteredSubject()!, permissions);
+
+        // Assert
+        Assert.Empty(names);
+    }
+
+    private static (OrderingTestFolder Folder, IInterceptorSubject? Hidden) CreateFolderWithChildren(params string[] names)
+    {
+        var children = names.ToDictionary(static name => name, static IInterceptorSubject (_) => new OrderingTestFolder());
+        var folder = new OrderingTestFolder(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry())
+        {
+            Children = children
+        };
+        return (folder, children.GetValueOrDefault("Hidden"));
+    }
+
+    private static (RegisteredSubjectProperty Member, ImmutableDictionary<string, JsonElement> Metadata) CreateFolderWithOrderMetadata()
+    {
+        var folder = new OrderingTestFolder(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry())
+        {
+            Children = new Dictionary<string, IInterceptorSubject> { ["a.md"] = new OrderingTestFolder(), ["b.md"] = new OrderingTestFolder() }
+        };
+        TestMetadata.Set(folder, """{ "order": ["b.md", "a.md"] }""");
+        var member = folder.TryGetRegisteredSubject()!.TryGetProperty(KnownAttributes.Metadata)!;
+        return (member, (ImmutableDictionary<string, JsonElement>)member.GetValue()!);
     }
 }
 

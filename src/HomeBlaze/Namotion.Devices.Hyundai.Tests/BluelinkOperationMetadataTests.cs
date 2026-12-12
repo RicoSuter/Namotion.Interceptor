@@ -46,6 +46,36 @@ public class BluelinkOperationMetadataTests
             metadata.Parameters.Where(parameter => !parameter.IsRuntimeProvided).Select(parameter => parameter.Unit));
     }
 
+    [Theory]
+    [InlineData("Vehicle", "Refresh", true)]
+    [InlineData("Climate", "StartClimate", false)]
+    [InlineData("Climate", "StartClimateWithDefrost", false)]
+    [InlineData("Climate", "StopClimate", false)]
+    [InlineData("Charge", "StartCharging", false)]
+    [InlineData("Charge", "StopCharging", false)]
+    [InlineData("Charge", "SetChargeLimit", false)]
+    [InlineData("Charge", "SetChargeLimits", false)]
+    public void WhenAnOperationIsRegistered_ThenOnlyRefreshRequiresConfirmation(
+        string subjectName, string operation, bool expectedRequiresConfirmation)
+    {
+        // Arrange
+        var vehicle = CreateRegisteredVehicle();
+        IInterceptorSubject subject = subjectName switch
+        {
+            "Charge" => vehicle.Charge,
+            "Climate" => vehicle.Climate,
+            _ => vehicle
+        };
+
+        // Act
+        var metadata = subject.TryGetRegisteredSubject()!.TryGetProperty(operation)?.TryGetMethodMetadata();
+
+        // Assert
+        Assert.NotNull(metadata);
+        Assert.Equal(expectedRequiresConfirmation, metadata.RequiresConfirmation);
+        Assert.False(metadata.RequiresAdministration);
+    }
+
     [Fact]
     public void WhenTheVehicleIsRegistered_ThenTheModelIsSortedWithTheDeviceInformation()
     {

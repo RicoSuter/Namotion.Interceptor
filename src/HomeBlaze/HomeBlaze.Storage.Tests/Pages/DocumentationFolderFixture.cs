@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Samples;
@@ -94,7 +95,7 @@ public sealed class DocumentationFolderFixture : IDisposable
 
     /// <summary>Gets the subject at an absolute path of the storage, for example <c>/administration/widgets/Pump</c>.</summary>
     public IInterceptorSubject FindSubject(string absolutePath) =>
-        _services.GetRequiredService<SubjectPathResolver>().ResolveSubject(absolutePath, PathStyle.Canonical)
+        _services.GetRequiredService<SubjectPathResolver>().ResolveSubject(absolutePath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)
         ?? throw new InvalidOperationException($"Nothing exists at '{absolutePath}'.");
 
     /// <summary>Gets the page whose path in the storage is <paramref name="fullPath"/>, for example <c>/administration/widgets/gauge.md</c>.</summary>

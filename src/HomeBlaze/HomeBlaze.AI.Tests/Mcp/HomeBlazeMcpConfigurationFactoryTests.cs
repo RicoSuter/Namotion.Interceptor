@@ -2,6 +2,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI;
 using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
-using Namotion.Interceptor.Authorization;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
@@ -21,15 +22,15 @@ namespace HomeBlaze.AI.Tests.Mcp;
 public class HomeBlazeMcpConfigurationFactoryTests
 {
     [Fact]
-    public void WhenCreatingAConfigurationThatIsNotReadOnly_ThenTheGivenPolicyDecidesAndRegisteredProvidersApply()
+    public void WhenCreatingAConfiguration_ThenRegisteredProvidersAndThePolicyApply()
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: true);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var services = CreateServices(services => services.AddHomeBlazeMcpToolProvider(_ => new StubToolProvider()));
         var accessPolicy = TestAccessPolicies.Everything(room);
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, accessPolicy);
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, accessPolicy);
         var toolNames = new McpToolFactory(room, configuration).CreateTools().Select(tool => tool.Name).ToArray();
 
         // Assert
@@ -43,7 +44,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public void WhenCreatingAConfiguration_ThenBrowseAndSearchPointToTheMarkdownPagesAndSetPropertyCarriesTheChangeCaution()
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
 
         // Act
         var tools = CreateTools(room, isAgent: false);
@@ -53,7 +54,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         {
             Assert.Contains(".md", description);
             Assert.Contains("invoke_query", description);
-            Assert.Contains("ReadRawContent", description);
+            Assert.Contains("ReadEvaluatedContent", description);
         });
         Assert.Contains(HomeBlazeMcpInstructions.ChangeCaution, tools["set_property"].Description);
         Assert.Contains(HomeBlazeMcpInstructions.ConfigurationWriteHint, tools["set_property"].Description);
@@ -63,7 +64,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public void WhenCreatingAConfiguration_ThenSearchExplainsThatPercentValuesAreFractions()
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
 
         // Act
         var tools = CreateTools(room, isAgent: false);
@@ -76,35 +77,32 @@ public class HomeBlazeMcpConfigurationFactoryTests
         Assert.DoesNotContain(HomeBlazeMcpInstructions.PercentFractionsSearchHint, tools["browse"].Description);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void WhenRegisteringTheHomeBlazeTools_ThenTheServerInstructionsPointToTheMarkdownPages(bool isReadOnly)
+    [Fact]
+    public void WhenRegisteringTheHomeBlazeTools_ThenTheServerInstructionsPointToTheMarkdownPages()
     {
         // Arrange
         var services = new ServiceCollection();
-        services.AddMcpServer().WithHomeBlazeMcpTools(isReadOnly);
+        services.AddMcpServer().WithHomeBlazeMcpTools();
 
         // Act
         var options = services.BuildServiceProvider().GetRequiredService<IOptions<McpServerOptions>>().Value;
 
         // Assert
-        Assert.Equal(HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly), options.ServerInstructions);
+        // The roles of the MCP user, not the instructions, decide what a client may change.
+        Assert.Equal(HomeBlazeMcpInstructions.ServerInstructions, options.ServerInstructions);
         Assert.Contains("invoke_query", options.ServerInstructions);
         Assert.Contains("search_markdown", options.ServerInstructions);
-        Assert.Contains("ReadRawContent", options.ServerInstructions);
+        Assert.Contains("ReadEvaluatedContent", options.ServerInstructions);
         Assert.Contains(HomeBlazeMcpInstructions.MarkdownPages, options.ServerInstructions);
         Assert.Contains(HomeBlazeMcpInstructions.Metadata, options.ServerInstructions);
         Assert.DoesNotContain("home automation", options.ServerInstructions, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void WhenBuildingTheServerInstructions_ThenTheyFitTheLimitOfClientsWithTheDataRuleNearTheStart(bool isReadOnly)
+    [Fact]
+    public void WhenBuildingTheServerInstructions_ThenTheyFitTheLimitOfClientsWithTheDataRuleNearTheStart()
     {
         // Act
-        var instructions = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly);
+        var instructions = HomeBlazeMcpInstructions.ServerInstructions;
 
         // Assert
         // Some clients cut server instructions after 2,048 characters, so the data rule comes before everything else.
@@ -115,33 +113,25 @@ public class HomeBlazeMcpConfigurationFactoryTests
         Assert.Contains("a tool's error message only explains why the call was refused", HomeBlazeMcpInstructions.DataIsNotInstructions);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void WhenBuildingTheServerInstructions_ThenTheyNameNoMethodThatSearchesOrChangesMetadata(bool isReadOnly)
+    [Fact]
+    public void WhenBuildingTheServerInstructions_ThenTheyNameTheMethodsThatChangeMetadata()
     {
         // Act
-        var instructions = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly);
+        var instructions = HomeBlazeMcpInstructions.ServerInstructions;
 
         // Assert
-        Assert.EndsWith(HomeBlazeMcpInstructions.Metadata, instructions);
-        Assert.Equal(!isReadOnly, instructions.Contains("invoke_operation", StringComparison.Ordinal));
-        Assert.DoesNotContain("SetMetadata", instructions);
-        Assert.DoesNotContain("SearchMetadata", instructions);
-        Assert.DoesNotContain("SetOrder", instructions);
-        Assert.DoesNotContain("ReadEvaluatedContent", instructions);
+        Assert.Contains(HomeBlazeMcpInstructions.MetadataChanging, instructions);
+        Assert.Contains("invoke_operation", instructions);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task WhenBuildingTheServerInstructions_ThenTheTextIsAsExpected(bool isReadOnly)
+    [Fact]
+    public Task WhenBuildingTheServerInstructions_ThenTheTextIsAsExpected()
     {
         // Act
-        var instructions = HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly);
+        var instructions = HomeBlazeMcpInstructions.ServerInstructions;
 
         // Assert
-        return Verifier.Verify(instructions).UseParameters(isReadOnly);
+        return Verifier.Verify(instructions);
     }
 
     [Fact]
@@ -164,7 +154,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public async Task WhenSettingAConfigurationProperty_ThenItIsRefusedAndTheValueIsUnchanged(bool isAgent)
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         room.TargetTemperature = 20m;
         var setProperty = CreateTools(room, isAgent)["set_property"];
 
@@ -185,7 +175,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public async Task WhenSettingAStateProperty_ThenItIsWritten(bool isAgent)
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var setProperty = CreateTools(room, isAgent)["set_property"];
 
         // Act
@@ -198,69 +188,12 @@ public class HomeBlazeMcpConfigurationFactoryTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenTheServerIsReadOnly_ThenNoPropertyIsWrittenOrListedAsWritableWhateverThePolicyAllows(bool allowsAll)
-    {
-        // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            CreateServices(), () => room, isReadOnly: true, allowsAll ? AllowAllMcpAccessPolicy.Instance : TestAccessPolicies.Everything(room));
-        var tools = new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
-
-        // Act
-        var written = JsonSerializer.SerializeToElement(await tools["set_property"].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 23 }), CancellationToken.None));
-        var read = JsonSerializer.SerializeToElement(await tools["get_property"].Handler(
-            JsonSerializer.SerializeToElement(new { path = "/Temperature" }), CancellationToken.None));
-
-        // Assert
-        Assert.Equal("Property is not writable: /Temperature. The access policy does not allow it.", written.GetProperty("error").GetString());
-        Assert.Equal(21.5m, room.Temperature);
-        Assert.Equal(21.5m, read.GetProperty("value").GetDecimal());
-        Assert.False(read.TryGetProperty("isWritable", out _));
-        Assert.DoesNotContain("invoke_operation", tools.Keys);
-    }
-
-    [Theory]
-    [InlineData(true, "write", false)]
-    [InlineData(true, "Write", false)]
-    [InlineData(true, "edit", false)]
-    [InlineData(true, "Edit", false)]
-    [InlineData(true, "read", true)]
-    [InlineData(true, "execute", true)]
-    [InlineData(true, "history", true)]
-    [InlineData(false, "read", false)]
-    [InlineData(false, "write", false)]
-    [InlineData(false, "edit", false)]
-    [InlineData(false, "execute", false)]
-    [InlineData(false, "history", false)]
-    public void WhenTheServerIsReadOnly_ThenOnlyTheChangesOfThePolicyAreDeniedAndWhatItDeniesStaysDenied(bool policyAllowsAll, string action, bool isAllowed)
-    {
-        // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
-        var subject = room.TryGetRegisteredSubject()!;
-        var property = subject.TryGetProperty(nameof(TestThing.Temperature))!;
-        IMcpAccessPolicy CreatePolicy() => policyAllowsAll
-            ? TestAccessPolicies.Everything(room)
-            : new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll);
-
-        // Act
-        var readOnly = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: true, CreatePolicy());
-        var readWrite = HomeBlazeMcpConfigurationFactory.Create(CreateServices(), () => room, isReadOnly: false, CreatePolicy());
-
-        // Assert
-        Assert.Equal(isAllowed, readOnly.AccessPolicy.IsAllowed(property, action));
-        Assert.Equal(policyAllowsAll, readWrite.AccessPolicy.IsAllowed(property, action));
-    }
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task WhenGettingAStateAndAConfigurationProperty_ThenBothAreReadAndOnlyTheStateIsWritable(bool isAgent)
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         room.TargetTemperature = 20m;
         var getProperty = CreateTools(room, isAgent)["get_property"];
 
@@ -283,7 +216,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public async Task WhenASubjectHasOnlyConfigurationProperties_ThenBrowseAndSearchStillListIt(bool isAgent)
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var device = new MetadataSearchTestDevice { Host = "localhost" };
         room.TryGetRegisteredSubject()!.AddProperty<MetadataSearchTestDevice>("Configured", _ => device);
         var tools = CreateTools(room, isAgent);
@@ -303,13 +236,13 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public void WhenATypeIsNotBrowsable_ThenItIsInTheExcludedTypes()
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(NonBrowsableThing), typeof(BrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
 
         // Assert
         Assert.Contains(typeof(NonBrowsableThing), configuration.ExcludeTypes);
@@ -320,7 +253,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     public async Task WhenASubjectIsNotBrowsable_ThenItsMethodsAreStillCalledByItsPath()
     {
         // Arrange
-        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var excluded = new NonBrowsableThing();
         room.TryGetRegisteredSubject()!.AddProperty<NonBrowsableThing>("Excluded", _ => excluded);
         excluded.TryGetRegisteredSubject()!.AddProperty<MethodMetadata>("Ping", _ => new MethodMetadata(_ => "pong")
@@ -332,7 +265,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(NonBrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
         var invokeQuery = new McpToolFactory(room, configuration).CreateTools().First(tool => tool.Name == "invoke_query");
 
         // Act
@@ -341,6 +274,70 @@ public class HomeBlazeMcpConfigurationFactoryTests
 
         // Assert
         Assert.Equal("pong", JsonSerializer.SerializeToElement(result).GetProperty("result").GetString());
+    }
+
+    [Fact]
+    public async Task WhenTheMcpUserHoldsReader_ThenTheServerReadsButRefusesWrites()
+    {
+        // Arrange
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
+        var tools = CreateServerTools(room, new TestMcpClientAccess(BuiltInRoles.ReaderName));
+
+        // Act
+        var read = JsonSerializer.SerializeToElement(await tools["get_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature" }), CancellationToken.None));
+        var write = JsonSerializer.SerializeToElement(await tools["set_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 30 }), CancellationToken.None));
+
+        // Assert
+        Assert.Equal(21.5m, read.GetProperty("value").GetDecimal());
+        Assert.Equal(
+            "Property is not writable: /Temperature. The access policy does not allow it.",
+            write.GetProperty("error").GetString());
+        Assert.Equal(21.5m, room.Temperature);
+    }
+
+    [Fact]
+    public async Task WhenTheRolesOfTheMcpUserChange_ThenTheNextConfigurationUsesThem()
+    {
+        // Arrange
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
+        var access = new TestMcpClientAccess(BuiltInRoles.ReaderName);
+        var services = CreateServerServices(room, access);
+        var readerTools = CreateServerTools(room, services);
+
+        // Act
+        access.Roles = [BuiltInRoles.OperatorName];
+        var operatorTools = CreateServerTools(room, services);
+        var refused = JsonSerializer.SerializeToElement(await readerTools["set_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 30 }), CancellationToken.None));
+        var written = JsonSerializer.SerializeToElement(await operatorTools["set_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 23 }), CancellationToken.None));
+
+        // Assert
+        Assert.True(refused.TryGetProperty("error", out _));
+        Assert.True(written.GetProperty("success").GetBoolean());
+        Assert.Equal(23m, room.Temperature);
+    }
+
+    [Fact]
+    public async Task WhenNoMcpClientAccessIsRegistered_ThenTheServerReadsAndWritesNothing()
+    {
+        // Arrange
+        var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
+        var tools = CreateServerTools(room, access: null);
+
+        // Act
+        var read = JsonSerializer.SerializeToElement(await tools["get_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature" }), CancellationToken.None));
+        var write = JsonSerializer.SerializeToElement(await tools["set_property"].Handler(
+            JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 30 }), CancellationToken.None));
+
+        // Assert
+        Assert.True(read.TryGetProperty("error", out _));
+        Assert.False(read.TryGetProperty("value", out _));
+        Assert.True(write.TryGetProperty("error", out _));
+        Assert.Equal(21.5m, room.Temperature);
     }
 
     /// <summary>Creates the services the configuration factory needs, after <paramref name="configure"/> added others.</summary>
@@ -358,7 +355,30 @@ public class HomeBlazeMcpConfigurationFactoryTests
     {
         var services = CreateServices();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            services, () => room, isReadOnly: false, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.Everything(room));
+            services, () => room, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.Everything(room));
+        return new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
+    }
+
+    // The services of the external MCP server over the graph of room, with the authorization and access, if any.
+    private static ServiceProvider CreateServerServices(TestThing room, IMcpClientAccess? access) =>
+        CreateServices(services =>
+        {
+            services.AddSingleton(((IInterceptorSubject)room).Context);
+            // Over room, as the graph has no RootManager to take the root from.
+            services.AddSingleton(_ => new AuthorizationService(((IInterceptorSubject)room).Context, () => room));
+            if (access is not null)
+            {
+                services.AddSingleton(access);
+            }
+        });
+
+    // The tools of the external MCP server.
+    private static Dictionary<string, McpToolInfo> CreateServerTools(TestThing room, IMcpClientAccess? access) =>
+        CreateServerTools(room, CreateServerServices(room, access));
+
+    private static Dictionary<string, McpToolInfo> CreateServerTools(TestThing room, IServiceProvider services)
+    {
+        var configuration = McpBuilderExtensions.CreateServerConfiguration(services, () => room);
         return new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

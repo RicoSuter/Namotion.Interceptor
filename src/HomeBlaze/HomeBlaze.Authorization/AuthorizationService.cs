@@ -74,7 +74,7 @@ public sealed class AuthorizationService : IDisposable
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
-        _pathPatternChecks = new PathPatternChecks(rootProvider, _pathProvider);
+        _pathPatternChecks = new PathPatternChecks(_registry, rootProvider, _pathProvider);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -86,8 +86,18 @@ public sealed class AuthorizationService : IDisposable
     public PathProviderBase PathProvider => _pathProvider;
 
     /// <summary>
+    /// Changes after every change of the graph that can change whether a subject is shown, see
+    /// <see cref="AuthorizationPolicy.IsVisible(RegisteredSubject)"/>, or whether a member is readable, as a path pattern
+    /// resolves differently: a subject attached or detached, a reference to a subject added or removed, a kept subject
+    /// moved to another key or position, a property or attribute added or removed, and a value of metadata, which decides
+    /// whether the paths spell an attribute of metadata. A decision about subjects or members made after reading it stays
+    /// valid while it is unchanged; read it before the graph.
+    /// </summary>
+    public long GraphVersion => _graphObserver.GraphVersion;
+
+    /// <summary>
     /// Raised on the thread pool after the roles were compiled again because an <see cref="Authorization"/>, a
-    /// <see cref="Role"/> or the root of the graph changed, so that <see cref="GetPolicy"/> may now give other results for the same names, for
+    /// <see cref="Role"/> or the root of the graph changed, so that <see cref="GetPolicy(IReadOnlyCollection{string})"/> may now give other results for the same names, for
     /// example to report that a role became known or unknown. Handlers must not throw; an exception is logged and skips the
     /// handlers after it.
     /// </summary>
@@ -95,7 +105,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the policy of a principal holding <paramref name="roleNames"/>, compiled with the built-in roles, the custom
-    /// roles of the single <see cref="Authorization"/> subject, the system rules and the known actions. Results are cached
+    /// roles of the single <see cref="Authorization"/> subject, the system rules of agents and MCP clients (<see cref="PrincipalKind.NonHuman"/>) and the known actions. Results are cached
     /// per distinct set of names, ignoring order, until an <see cref="Authorization"/>, a <see cref="Role"/> or the root of
     /// the graph changes.
     /// </summary>
@@ -104,28 +114,34 @@ public sealed class AuthorizationService : IDisposable
     /// empty or unknown, a role does not compile, a named custom role cannot be used because of its name, a custom role is
     /// named while several <see cref="Authorization"/> subjects exist, or the root of the graph is not loaded.
     /// </returns>
-    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames)
+    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames) => GetPolicy(roleNames, PrincipalKind.NonHuman);
+
+    /// <summary>
+    /// Gets the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, compiled with the
+    /// system rules of that kind, see <see cref="SystemRules.For"/>; otherwise as <see cref="GetPolicy(IReadOnlyCollection{string})"/>.
+    /// </summary>
+    public AuthorizationResult GetPolicy(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
     {
         ArgumentNullException.ThrowIfNull(roleNames);
 
-        return GetSnapshot().GetPolicy(roleNames);
+        return GetSnapshot().GetPolicy(roleNames, kind);
     }
 
     /// <summary>
-    /// Gets the policy of a principal holding only <paramref name="editedRole"/>, compiled like <see cref="GetPolicy"/> with
-    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, or added when none
-    /// is saved. Neither policies nor statuses change.
+    /// Gets the policy of a principal of <paramref name="kind"/> holding only <paramref name="editedRole"/>, compiled like
+    /// <see cref="GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>, with <paramref name="editedRole"/> in place of
+    /// the saved custom role of the same name, or added when none is saved. Neither policies nor statuses change.
     /// </summary>
     /// <returns>
     /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the status the role would have once saved:
     /// why its name cannot be used, why custom roles are unavailable, or why it does not compile; or that the root of the
     /// graph is not loaded.
     /// </returns>
-    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole)
+    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole, PrincipalKind kind)
     {
         ArgumentNullException.ThrowIfNull(editedRole);
 
-        return GetSnapshot().Preview(editedRole);
+        return GetSnapshot().Preview(editedRole, kind);
     }
 
     /// <summary>
@@ -185,6 +201,24 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets whether a deny rule matches at least one existing member of the known subjects for an action that applies to
+    /// it, as <see cref="DenyRuleMatcher"/> tells, or null when the rule does not compile. A rule that matches none can
+    /// still deny the first write of metadata, whose member that write adds, see <see cref="MetadataAuthorization"/>. It
+    /// reads the current graph, so the answer changes when the graph does.
+    /// </summary>
+    public bool? DenyRuleMatchesAnyMember(PermissionRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+
+        return _pathPatternChecks.DenyRuleMatchesAnyMember(rule);
+    }
+
+    /// <summary>
+    /// The root of the graph that policies are compiled with, or null while it is not loaded.
+    /// </summary>
+    internal IInterceptorSubject? Root => _rootProvider();
+
+    /// <summary>
     /// Gets why <paramref name="name"/> cannot name a custom role, or null: it breaks the <see cref="NameRules"/> or is the
     /// name of a built-in role. Uniqueness among the custom roles is not checked.
     /// </summary>
@@ -197,7 +231,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Gets the names of the built-in roles, followed by those of the custom roles that names resolve to, ordered by name.
-    /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy"/> report the error.
+    /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy(IReadOnlyCollection{string})"/> report the error.
     /// The same instance is returned until the roles are compiled again, so that a caller can tell whether they were.
     /// </summary>
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
@@ -209,6 +243,9 @@ public sealed class AuthorizationService : IDisposable
     /// </summary>
     public IReadOnlyDictionary<string, string> GetUnavailableRoles() => GetSnapshot().UnavailableRoles;
 
+    /// <summary>Gets the principals in the graph, see <see cref="IPrincipal"/>.</summary>
+    public IReadOnlyList<IPrincipal> GetPrincipals() => PrincipalLookup.GetAll(_registry);
+
     /// <summary>
     /// Gets the principals in the graph whose <see cref="IPrincipal.Roles"/> name <paramref name="roleName"/>, compared
     /// ordinally, whether the role exists or not.
@@ -217,16 +254,7 @@ public sealed class AuthorizationService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(roleName);
 
-        List<IPrincipal>? principals = null;
-        foreach (var subject in _registry.KnownSubjects.Keys)
-        {
-            if (subject is IPrincipal principal && principal.Roles.Contains(roleName, StringComparer.Ordinal))
-            {
-                (principals ??= []).Add(principal);
-            }
-        }
-
-        return principals ?? [];
+        return PrincipalLookup.GetNaming(_registry, roleName);
     }
 
     /// <summary>
@@ -241,12 +269,15 @@ public sealed class AuthorizationService : IDisposable
 
     private void OnPropertyChanged(SubjectPropertyChange change)
     {
-        // The statuses this service writes are left out, so that writing them does not start another rebuild.
+        _graphObserver.OnPropertyChanged(change);
         var name = change.Property.Name;
+
+        // The statuses this service writes are left out, so that writing them does not start another rebuild, and so are
+        // the users, which no policy reads.
         var isRoleChange = change.Property.Subject switch
         {
             Role => name is not (nameof(Role.Status) or nameof(Role.Warning)),
-            Authorization => name is not nameof(Authorization.Status),
+            Authorization => name is not (nameof(Authorization.Status) or nameof(Authorization.Users)),
             _ => false
         };
 
@@ -295,7 +326,7 @@ public sealed class AuthorizationService : IDisposable
         }
     }
 
-    private AuthorizationSnapshot GetSnapshot()
+    internal AuthorizationSnapshot GetSnapshot()
     {
         var version = Volatile.Read(ref _version);
         var root = _rootProvider();

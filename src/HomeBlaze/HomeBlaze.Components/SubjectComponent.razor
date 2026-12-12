@@ -7,13 +7,14 @@
 @inject SubjectPathResolver PathResolver
 @inject IDialogService DialogService
 @inject IJSRuntime JSRuntime
+@inject IUserPermissions Permissions
 
 @* The widget below tracks its own reads, so a parent that renders again with the same parameters, as a page does for a change of an expression, renders neither this wrapper nor the widget. *@
 @inherits Namotion.Interceptor.Blazor.TrackedComponentBase
 @implements IDisposable
 @implements IHandleEvent
 
-@if (Subject != null)
+@if (Subject != null && IsVisible(Subject))
 {
     var registration = ComponentRegistry.GetComponent(Subject.GetType(), Type);
     if (registration?.ComponentType != null)
@@ -56,7 +57,7 @@
                 var selectableParent = isSelected ? SelectableAncestor : null;
                 var structureEditor = isSelected ? StructureEditor : null;
                 var actions = structureEditor?.GetActions(Subject) ?? default;
-                var hasEditAction = isSelected && (actions.CanEditText || HasEditComponent);
+                var hasEditAction = isSelected && (actions.CanEditText || CanOpenEditor);
                 var addTargets = structureEditor?.GetAddTargets(Subject) ?? [];
             }
             @if (isSelected && (selectableParent != null || hasEditAction || actions.CanEditInSource || actions.CanDelete || addTargets.Count > 0))
@@ -326,6 +327,30 @@
         : isTextBlock ? "subject-component-wrapper text-block"
         : "subject-component-wrapper";
 
+    // A widget renders only for a subject the viewer may see, and otherwise as for no subject. A block of text is exempt: it
+    // is markup of its page, whose expressions are checked where they are evaluated, and its subject has no members.
+    private bool IsVisible(IInterceptorSubject subject)
+    {
+        if (Type != SubjectComponentType.Widget || _isTextBlock)
+        {
+            return true;
+        }
+
+        // A subject that is not registered yet, as right after a replacement, is decided once it is: the version is read
+        // before the check, so that the attach, which changes it once the registry has the subject, renders the widget again.
+        if (subject.TryGetRegisteredSubject() is null)
+        {
+            _ = PathResolver.PathsVersion;
+        }
+
+        return Permissions.IsVisible(subject);
+    }
+
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // The instance subscribed to, so that a widget that was never initialized unsubscribes from nothing.
+    private IUserPermissions? _subscribedPermissions;
+
     // Keyed weakly, because the type of a widget can come from a plugin that is unloaded again.
     private static readonly ConditionalWeakTable<Type, string> TypeDisplayNames = new();
 
@@ -393,6 +418,8 @@
         _keyDownCallback = EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDown);
         _selectParentCallback = EventCallback.Factory.Create(this, SelectParent);
         _editCallback = EventCallback.Factory.Create(this, OpenEditDialog);
+        _subscribedPermissions = Permissions;
+        _subscribedPermissions.Changed += OnPermissionsChanged;
         if (ParentComponent != null)
         {
             (ParentComponent._childComponents ??= []).Add(this);
@@ -509,7 +536,12 @@
     }
 
     // The condition of the Edit button in the bar. The editor opens no dialog for text that cannot be edited.
-    private bool HasEditAction => HasEditComponent || (_isTextBlock && StructureEditor is not null);
+    private bool HasEditAction => CanOpenEditor || (_isTextBlock && StructureEditor is not null);
+
+    // Whether the edit dialog opens for the viewer, so that neither the bar nor a key offers an edit that does nothing.
+    private bool CanOpenEditor =>
+        HasEditComponent &&
+        Permissions.CanOpenSubjectEditor(Subject!, ComponentRegistry.HasComponent(Subject!.GetType(), SubjectComponentType.Edit));
 
     protected override void OnParametersSet()
     {
@@ -620,6 +652,11 @@
             return;
         }
 
+        if (!CanOpenEditor)
+        {
+            return;
+        }
+
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
         await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
     }
@@ -640,6 +677,11 @@
     public void Dispose()
     {
         _isDisposed = true;
+        if (_subscribedPermissions is not null)
+        {
+            _subscribedPermissions.Changed -= OnPermissionsChanged;
+        }
+
         Selection?.Remove(this);
         ParentComponent?._childComponents?.Remove(this);
     }

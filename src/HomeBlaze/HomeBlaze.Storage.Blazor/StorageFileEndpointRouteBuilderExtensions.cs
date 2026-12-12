@@ -1,6 +1,8 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,8 +16,10 @@ public static class StorageFileEndpointRouteBuilderExtensions
     /// <summary>
     /// Maps <c>GET /files/{path}</c> (<see cref="StorageFileRoute.Prefix"/>), which serves the content of the file at that
     /// route path. Only a file that is no page, no JSON file and no subject of its own type is served (a
-    /// <see cref="HomeBlaze.Storage.Files.GenericFile"/>). Every other path is answered with 404, and 503 when the storage
-    /// cannot deliver the file now. Every response of a file has <c>X-Content-Type-Options: nosniff</c> and, except for a
+    /// <see cref="HomeBlaze.Storage.Files.GenericFile"/>), and only when the path leads to it for the user of the request
+    /// (<see cref="SubjectPathResolverExtensions.ResolveVisibleSubject"/>), as the pages do: those that an <see cref="IRequestUserPermissionsFactory"/>
+    /// creates for that user, or else the <see cref="IUserPermissions"/> of the request. Every other path, and a file that is not shown, is
+    /// answered with 404, and 503 when the storage cannot deliver the file now. Every response of a file has <c>X-Content-Type-Options: nosniff</c> and, except for a
     /// PDF, <c>Content-Security-Policy: sandbox</c>. A <c>text/*</c> content type is served with <c>charset=utf-8</c>.
     /// </summary>
     /// <returns>The builder of the endpoint, for example to require authorization.</returns>
@@ -23,7 +27,14 @@ public static class StorageFileEndpointRouteBuilderExtensions
         endpoints.MapGet(StorageFileRoute.Prefix + "/{**path}", static context =>
         {
             var path = StorageFileRequestHandler.GetSubjectPath(context.Request.RouteValues["path"]);
-            var subject = context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveSubject(path, PathStyle.Route);
+            var permissions = GetPermissions(context);
+            var subject = context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveVisibleSubject(path, PathStyle.Route, relativeTo: null, permissions);
             return StorageFileRequestHandler.HandleAsync(context, subject);
         });
+
+    private static IUserPermissions GetPermissions(HttpContext context)
+    {
+        var services = context.RequestServices;
+        return services.GetService<IRequestUserPermissionsFactory>()?.Create(context.User) ?? services.GetRequiredService<IUserPermissions>();
+    }
 }

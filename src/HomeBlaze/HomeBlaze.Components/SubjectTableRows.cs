@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -28,8 +29,9 @@ internal static class SubjectTableRows
     // Keyed weakly, so that a type of a plugin that is unloaded is not kept alive.
     private static readonly ConditionalWeakTable<Type, HashSet<string>> TypeNames = new();
 
-    // Keyed weakly by the subject of a row; an entry is used while the canonical path of the subject is the one it was
-    // built for. The entries are immutable, because the rows of tables of several circuits render in parallel.
+    // Keyed weakly by the subject of a row; an entry is used while the visible canonical path of the subject is the one it
+    // was built for, so a viewer never gets a link built for another viewer's path. The entries are immutable, because the
+    // rows of tables of several circuits render in parallel.
     private static readonly ConditionalWeakTable<IInterceptorSubject, LinkEntry> Links = new();
 
     /// <summary>
@@ -40,6 +42,8 @@ internal static class SubjectTableRows
     /// <param name="widget">The subject the source is relative to, usually the table.</param>
     /// <param name="source">The path of the source.</param>
     /// <param name="typeName">The full name of a class, base class or interface that a row must have, or null or empty for every row.</param>
+    /// <param name="permissions">The permissions of the viewer, for whom a property of the source that it may not read leads nowhere
+    /// and who gets no row for a subject it may not see.</param>
     /// <param name="rows">The rows in the order of the source, empty on an error.</param>
     /// <param name="error">The widget argument error, or null.</param>
     /// <returns>Whether the source leads to subjects. A source with no subject of the type gives true and no rows.</returns>
@@ -48,6 +52,7 @@ internal static class SubjectTableRows
         IInterceptorSubject widget,
         string? source,
         string? typeName,
+        IUserPermissions permissions,
         out ImmutableArray<SubjectPropertyChild> rows,
         [NotNullWhen(false)] out string? error)
     {
@@ -58,7 +63,7 @@ internal static class SubjectTableRows
             return false;
         }
 
-        var property = FindRowsProperty(resolver, widget, source);
+        var property = FindRowsProperty(resolver, widget, source, permissions);
         if (property is null)
         {
             error = $"Cannot list subjects of: {source}";
@@ -70,7 +75,7 @@ internal static class SubjectTableRows
         _ = property.GetValue();
 
         error = null;
-        rows = Filter(property.Children, typeName);
+        rows = Filter(property.Children, typeName, permissions);
         return true;
     }
 
@@ -83,9 +88,11 @@ internal static class SubjectTableRows
     /// <summary>
     /// Gets the name of a row: the title of the subject, otherwise its key or index, otherwise the name of its type.
     /// </summary>
-    public static string GetTitle(SubjectPropertyChild row)
+    /// <param name="row">The row.</param>
+    /// <param name="title">The title of the subject as the viewer may read it, or null.</param>
+    public static string GetName(SubjectPropertyChild row, string? title)
     {
-        if (row.Subject is ITitleProvider { Title: { Length: > 0 } title })
+        if (!string.IsNullOrEmpty(title))
         {
             return title;
         }
@@ -125,13 +132,13 @@ internal static class SubjectTableRows
     }
 
     /// <summary>
-    /// Gets the address of the subject in the subject browser, or null when the subject is not in the graph. The
-    /// address is kept per subject until its path changes, because it is read on every render of every row.
+    /// Gets the address of the subject in the subject browser along the first path that leads to it for the viewer, see
+    /// <see cref="SubjectPathResolverExtensions.GetVisiblePath"/>, or null when there is none. The address is kept per
+    /// subject until that path changes, because it is read on every render of every row.
     /// </summary>
-    public static string? GetLink(SubjectPathResolver resolver, IInterceptorSubject subject)
+    public static string? GetLink(SubjectPathResolver resolver, IInterceptorSubject subject, IUserPermissions permissions)
     {
-        // The canonical paths are cached by the resolver, the route paths are built on every call.
-        var canonicalPath = resolver.GetPath(subject, PathStyle.Canonical);
+        var canonicalPath = resolver.GetVisiblePath(subject, PathStyle.Canonical, permissions);
         if (canonicalPath is null)
         {
             return null;
@@ -142,18 +149,36 @@ internal static class SubjectTableRows
             return entry.Link;
         }
 
-        var link = CreateLink(resolver.GetPath(subject, PathStyle.Route));
-        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
-        return link;
-    }
-
-    private static string? CreateLink(string? path)
-    {
-        if (path is null)
+        // The route paths are the canonical paths in the same order. A route that no longer leads to the subject for the
+        // viewer, as the graph changed since the canonical path was found, is neither shown nor kept.
+        var index = IndexOf(resolver.GetPaths(subject, PathStyle.Canonical), canonicalPath);
+        var routePaths = resolver.GetPaths(subject, PathStyle.Route);
+        if (index < 0 || index >= routePaths.Count ||
+            !ReferenceEquals(resolver.ResolveVisibleSubject(routePaths[index], PathStyle.Route, relativeTo: null, permissions), subject))
         {
             return null;
         }
 
+        var link = CreateLink(routePaths[index]);
+        Links.AddOrUpdate(subject, new LinkEntry(canonicalPath, link));
+        return link;
+    }
+
+    private static int IndexOf(IReadOnlyList<string> paths, string path)
+    {
+        for (var index = 0; index < paths.Count; index++)
+        {
+            if (string.Equals(paths[index], path, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string CreateLink(string path)
+    {
         // A path without a character to escape is used as it is.
         if (path.Length > 1 && path[0] == '/' && !path.AsSpan(1).ContainsAnyExcept(RouteCharacters))
         {
@@ -174,39 +199,35 @@ internal static class SubjectTableRows
         return BrowserRoute + "/" + string.Join('/', segments);
     }
 
-    private sealed record LinkEntry(string CanonicalPath, string? Link);
+    private sealed record LinkEntry(string CanonicalPath, string Link);
 
-    private static RegisteredSubjectProperty? FindRowsProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string source)
+    private static RegisteredSubjectProperty? FindRowsProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string source, IUserPermissions permissions)
     {
-        var property = ValueReader.ResolveProperty(resolver, widget, source);
-        if (property is { CanContainSubjects: true })
+        if (ValueReader.ResolveProperty(resolver, widget, source, permissions) is { CanContainSubjects: true } property)
         {
             return property;
         }
 
-        var subject = ValueReader.ResolveSubject(resolver, widget, source);
-        if (subject is null)
+        // A property the source ends at that the viewer may not read is not followed as a subject.
+        if (ValueReader.ResolveSubject(resolver, widget, source, permissions) is not { } subject)
         {
             return null;
         }
 
         var propertyName = InlinePathsAttribute.GetInlinePathsPropertyName(subject.GetType());
-        return propertyName is null ? null : subject.TryGetRegisteredProperty(propertyName);
+        var inlineProperty = propertyName is null ? null : subject.TryGetRegisteredProperty(propertyName);
+        return inlineProperty is not null && permissions.CanRead(inlineProperty) ? inlineProperty : null;
     }
 
-    private static ImmutableArray<SubjectPropertyChild> Filter(ImmutableArray<SubjectPropertyChild> children, string? typeName)
+    private static ImmutableArray<SubjectPropertyChild> Filter(
+        ImmutableArray<SubjectPropertyChild> children, string? typeName, IUserPermissions permissions)
     {
-        if (string.IsNullOrEmpty(typeName))
-        {
-            return children;
-        }
-
         // The builder is only created at the first row that does not match, so a source whose rows all match costs no copy.
         ImmutableArray<SubjectPropertyChild>.Builder? builder = null;
         for (var index = 0; index < children.Length; index++)
         {
             var child = children[index];
-            if (MatchesType(child.Subject.GetType(), typeName))
+            if ((string.IsNullOrEmpty(typeName) || MatchesType(child.Subject.GetType(), typeName)) && permissions.IsVisible(child.Subject))
             {
                 builder?.Add(child);
             }

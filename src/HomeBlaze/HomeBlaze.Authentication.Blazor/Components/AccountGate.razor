@@ -1,0 +1,19 @@
+@using HomeBlaze.Components.Abstractions
+@using HomeBlaze.Components.Abstractions.Pages
+@inherits PermissionsComponentBase
+
+@switch (_outcome)
+{
+    case AccountGateOutcome.Allowed:
+        @ChildContent
+        break;
+    case AccountGateOutcome.Unknown:
+        break;
+    default:
+        <CascadingValue Name="@LayoutFrame.CascadingValueName" Value="true" IsFixed="true">
+            <LayoutView Layout="@ShellLayout">
+                <AccountGateDialog @key="_outcome" Outcome="@_outcome" ReturnUrl="@_returnUrl" />
+            </LayoutView>
+        </CascadingValue>
+        break;
+}

@@ -4,6 +4,7 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(SonosSystem))]
 @implements ISubjectEditComponent
 @implements ISubjectDiscoveryComponent
+@inject IUserPermissions Permissions
 @inject IInterceptorSubjectContext RootContext
 
 <MudForm>
@@ -47,7 +48,7 @@
                 @(SystemSubject.AreEventsActive ? "Events: live" : "Events: polling only")
             </MudChip>
         </MudStack>
-        <MudText Class="mt-1">Rooms: @SystemSubject.Players.Count</MudText>
+        <MudText Class="mt-1">Rooms: @SystemSubject.Players.Values.Count(player => Permissions.IsVisible(player))</MudText>
         @if (SystemSubject.StatusMessage is not null)
         {
             <MudText Color="Color.Error">@SystemSubject.StatusMessage</MudText>

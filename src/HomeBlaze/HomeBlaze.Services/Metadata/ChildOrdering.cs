@@ -1,14 +1,18 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Services.Metadata;
 
 /// <summary>
 /// The order in which the children of a container are shown everywhere: the names in the order of the container
-/// first, in that order, then the others, a readme first and an index second, then by name.
+/// first, in that order, then the others, a readme first and an index second, then by name. A reader who is listed only
+/// some of the children is shown an order that names only those.
 /// </summary>
 public static class ChildOrdering
 {
@@ -69,13 +73,122 @@ public static class ChildOrdering
     /// Gets the names of the children of a container, the keys of its
     /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property, in the order in which they are shown.
     /// </summary>
-    public static string[] GetShownNames(IInterceptorSubject container)
+    public static string[] GetOrderedNames(IInterceptorSubject container)
     {
         var children = container.TryGetRegisteredSubject()?.TryGetProperty(IMetadataContainer.ChildrenPropertyName)?.Children ?? [];
         var childOrder = (container as IMetadataContainer)?.ChildOrder ?? [];
         return Order(children, childOrder, static child => child.Index?.ToString() ?? string.Empty)
             .Select(static child => child.Index?.ToString() ?? string.Empty)
             .ToArray();
+    }
+
+    /// <summary>
+    /// Gets <paramref name="currentOrder"/> with the slots of <paramref name="listedNames"/> filled with them in their
+    /// order, and every other name in its slot.
+    /// </summary>
+    /// <param name="currentOrder">The names in their current order.</param>
+    /// <param name="listedNames">Names of <paramref name="currentOrder"/>, each once, in their new order.</param>
+    public static string[] KeepHiddenPositions(IReadOnlyList<string> currentOrder, IReadOnlyList<string> listedNames)
+    {
+        var listed = new HashSet<string>(listedNames, StringComparer.Ordinal);
+        var order = new string[currentOrder.Count];
+        var next = 0;
+        for (var position = 0; position < currentOrder.Count; position++)
+        {
+            order[position] = listed.Contains(currentOrder[position]) ? listedNames[next++] : currentOrder[position];
+        }
+
+        return order;
+    }
+
+    /// <summary>
+    /// Gets the names of the children of a container that <paramref name="permissions"/> may see: none when the
+    /// <see cref="IMetadataContainer.ChildrenPropertyName"/> property is not readable, otherwise the keys of the visible children.
+    /// </summary>
+    public static HashSet<string> GetVisibleNames(RegisteredSubject container, IUserPermissions permissions)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (container.TryGetProperty(IMetadataContainer.ChildrenPropertyName) is not { } children || !permissions.CanRead(children))
+        {
+            return names;
+        }
+
+        foreach (var child in children.Children)
+        {
+            if (child.Index is { } index && permissions.IsVisible(child.Subject))
+            {
+                names.Add(index.ToString() ?? string.Empty);
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Gets the value of <paramref name="member"/> as a reader who is listed only some children is shown it: when the
+    /// member holds the metadata of a container, its order, or the <see cref="IMetadataContainer.ChildOrder"/> of a
+    /// container, without the names that <paramref name="getListedNames"/> does not return for the container; any other
+    /// value, and one from which no name is removed, as it is.
+    /// </summary>
+    /// <param name="member">The member the value was read from.</param>
+    /// <param name="value">The value of the member.</param>
+    /// <param name="state">Passed to <paramref name="getListedNames"/>.</param>
+    /// <param name="getListedNames">Gets the names of the children of the container the reader is listed, called only
+    /// for a value that has an order.</param>
+    public static object? FilterOrder<TState>(
+        RegisteredSubjectProperty member, object? value, TState state, Func<TState, RegisteredSubject, IReadOnlySet<string>> getListedNames)
+    {
+        if (member.IsAttribute || member.Parent.Subject is not IMetadataContainer)
+        {
+            return value;
+        }
+
+        if (value is ImmutableArray<string> { IsDefaultOrEmpty: false } childOrder && member.Name == nameof(IMetadataContainer.ChildOrder))
+        {
+            var listedChildNames = getListedNames(state, member.Parent);
+            return childOrder.RemoveAll(name => !listedChildNames.Contains(name));
+        }
+
+        if (value is not ImmutableDictionary<string, JsonElement> metadata ||
+            !member.IsMetadata() ||
+            !metadata.TryGetValue(MetadataKeys.Order, out var order) ||
+            order.ValueKind != JsonValueKind.Array)
+        {
+            return value;
+        }
+
+        var listedNames = getListedNames(state, member.Parent);
+        if (AreAllListed(order, listedNames))
+        {
+            return value;
+        }
+
+        var names = order.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => item.GetString()!)
+            .Where(listedNames.Contains)
+            .ToArray();
+        return metadata.SetItem(MetadataKeys.Order, JsonSerializer.SerializeToElement(names));
+    }
+
+    /// <summary>
+    /// Gets the value of <paramref name="member"/> with the order of a container naming only the children that
+    /// <paramref name="permissions"/> may see, see <see cref="FilterOrder{TState}"/> and <see cref="GetVisibleNames"/>.
+    /// </summary>
+    public static object? FilterOrder(RegisteredSubjectProperty member, object? value, IUserPermissions permissions) =>
+        FilterOrder(member, value, permissions, static (visiblePermissions, folder) => GetVisibleNames(folder, visiblePermissions));
+
+    private static bool AreAllListed(JsonElement order, IReadOnlySet<string> listedNames)
+    {
+        foreach (var item in order.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String || !listedNames.Contains(item.GetString()!))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static int GetDefaultRank(string name)

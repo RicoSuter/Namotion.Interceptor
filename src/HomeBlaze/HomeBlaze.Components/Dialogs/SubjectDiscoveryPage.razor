@@ -5,6 +5,7 @@
 
 @inject SubjectDiscoveryService DiscoveryService
 @inject SubjectPathResolver PathResolver
+@inject IUserPermissions Permissions
 @inject ILogger<SubjectDiscoveryPage> Logger
 
 @implements IDisposable
@@ -321,7 +322,7 @@
         item.Detail is { } detail ? $"{item.DisplayName}, {detail}" : item.DisplayName;
 
     private string? GetBrowserUrl(IInterceptorSubject subject) =>
-        PathResolver.GetPath(subject, PathStyle.Route) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
+        PathResolver.GetVisiblePath(subject, PathStyle.Route, Permissions) is { } routePath ? BrowserUrls.FromRoutePath(routePath) : null;
 
     public void Dispose()
     {

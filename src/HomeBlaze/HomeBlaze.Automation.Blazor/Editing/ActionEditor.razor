@@ -1,7 +1,9 @@
 @using global::HomeBlaze.Abstractions.Metadata
+@using global::HomeBlaze.Authorization.Abstractions
 @using Namotion.Interceptor.Registry.Abstractions
 @implements IDisposable
 @inject PreviewTicker Ticker
+@inject IUserPermissions Permissions
 
 <MudPaper Outlined="true" Class="pa-3" data-testid="automation-action">
     <div class="d-flex flex-wrap align-center gap-2">
@@ -99,7 +101,7 @@
     // its inputs and errors. Only a changed target checks the inputs again.
     private async Task CheckTargetAsync()
     {
-        if (ActionInputs.GetTargetPath(_value) is not { } path || ReferenceEquals(AutomationPreview.ResolveTarget(Automation, RuleKey, path), _target))
+        if (ActionInputs.GetTargetPath(_value) is not { } path || ReferenceEquals(AutomationPreview.ResolveVisibleTarget(Automation, RuleKey, path, Permissions), _target))
         {
             return;
         }
@@ -112,7 +114,8 @@
 
     public void Dispose() => _tick?.Dispose();
 
-    // The targets are resolved and the inputs checked when the action or the expressions change, not on every render of the editor.
+    // The targets are resolved and the inputs checked when the action or the expressions change, not on every render of the
+    // editor. A target the viewer may not see shows as a missing one, with no fields or type that would tell its structure.
     private void Refresh()
     {
         if (ReferenceEquals(_value, _checkedValue) && ReferenceEquals(Expressions, _checkedExpressions))
@@ -122,7 +125,7 @@
 
         _checkedValue = _value;
         _checkedExpressions = Expressions;
-        _target = AutomationPreview.ResolveTarget(Automation, RuleKey, ActionInputs.GetTargetPath(_value));
+        _target = AutomationPreview.ResolveVisibleTarget(Automation, RuleKey, ActionInputs.GetTargetPath(_value), Permissions);
         _fields = _value is InvokeOperationAction ? ActionInputs.GetFields(_target) : null;
         _targetType = _value is SetPropertyAction ? _target?.Type : null;
         _errors = ActionInputs.Check(_value, _fields, _targetType, Expressions).ToDictionary(error => error.Key, error => error.Error);
@@ -183,7 +186,7 @@
     private RenderFragment RenderValue(SetPropertyAction write) => __builder =>
     {
         var error = GetError(ValueKey);
-        <div class="mt-2 ml-6">
+        <div class="mt-2 ml-6" data-testid="automation-action-value">
             @if (ArgumentFields.IsText(_targetType))
             {
                 <TemplateField Label="Value" Value="@write.Value" Expressions="Expressions" ValueChanged="SetWriteValueAsync" />

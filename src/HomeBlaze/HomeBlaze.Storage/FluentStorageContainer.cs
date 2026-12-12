@@ -7,6 +7,7 @@ using FluentStorage.Storage;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions;
@@ -21,6 +22,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using StoragePath = HomeBlaze.Storage.Internal.StoragePath;
 
@@ -526,7 +528,7 @@ public partial class FluentStorageContainer :
     /// </summary>
     internal void ApplyMetadata(StorageMetadataFile? file)
     {
-        if (StorageMetadataValues.SetOwnMetadata(this, ChildOrder, file) is { } childOrder)
+        if (StorageMetadataApplier.ApplyOwn(this, ChildOrder, file) is { } childOrder)
         {
             ChildOrder = childOrder;
         }
@@ -846,74 +848,93 @@ public partial class FluentStorageContainer :
 
     /// <summary>
     /// The name of the method with which agents set metadata,
-    /// <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>.
+    /// <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>.
     /// </summary>
     public const string SetMetadataMethodName = "SetMetadata";
 
     /// <summary>
-    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>
+    /// Gets the message with which <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>
     /// refuses a path at which it finds no subject, so that a caller that hides a subject refuses it alike.
     /// </summary>
-    public static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
+    internal static string GetNoSubjectMessage(string path) => $"No subject at {NameList.Format([path])} in this storage.";
 
     /// <summary>
     /// Gets the message with which a metadata write refuses a property that the subject does not have, so that a
     /// caller that hides a property refuses it alike.
     /// </summary>
-    public static string GetNoPropertyMessage(string propertyName) => $"The subject has no property {NameList.Format([propertyName])}.";
+    internal static string GetNoPropertyMessage(string propertyName) => $"The subject has no property {NameList.Format([propertyName])}.";
 
     /// <summary>
     /// Sets metadata of a subject in this storage, or of one of its properties, for agents: see
     /// <see cref="SetMetadataAsync(IInterceptorSubject, string?, JsonElement, CancellationToken)"/>. A subject that a
-    /// storage inside this one holds is written by that storage.
+    /// storage inside this one holds is written by that storage. The caller must be shown the subject, may read the
+    /// property it names, and may write the metadata, see <see cref="IUserPermissions.CanWriteMetadata"/>; an order in the
+    /// metadata of a folder may name only the children the caller is shown.
     /// </summary>
     /// <param name="path">The path of the subject relative to this storage, empty for the storage itself.</param>
     /// <param name="property">The name of a property of the subject, or null for the subject.</param>
     /// <param name="values">A JSON object.</param>
+    /// <param name="permissions">The permissions of the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">
-    /// The path is null or leads to no subject, the values are no JSON object, or the write is refused; the message says why.
+    /// The path is null or leads to no subject the caller is shown, the values are no JSON object, or the write is
+    /// refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
     [Browsable(false)]
-    public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
-        => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, cancellationToken));
+    public Task SetMetadataAsync(
+        string path, string? property, JsonElement values, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
+        => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, permissions, cancellationToken));
 
     /// <summary>
-    /// Finds the subjects and properties in this storage whose metadata matches every filter that is given, for agents:
-    /// see <see cref="MetadataSearch.Search"/>.
+    /// Finds the subjects and properties in this storage whose metadata the reader may read and, as the reader is shown
+    /// it, matches every filter that is given, for agents: see <see cref="MetadataSearch.Search"/>.
     /// </summary>
+    /// <param name="tag">A tag in the tags of the metadata, or null.</param>
+    /// <param name="key">A key that is set in the metadata, or null.</param>
+    /// <param name="value">A string value, or a string in an array, of <paramref name="key"/>, else of any key, or null.</param>
+    /// <param name="path">The path of a subject relative to this storage that the matches are at or below, or null.</param>
+    /// <param name="permissions">The permissions of the reader.</param>
     /// <returns>
-    /// Every match, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, CancellationToken)"/>
+    /// The first 100 matches, in order, with the path of its subject relative to this storage, as <see cref="SetMetadataAsync(string, string?, JsonElement, IUserPermissions, CancellationToken)"/>
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
     [Browsable(false)]
-    public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path)
+    public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path, [FromServices] IUserPermissions permissions)
     {
         var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
-        return start is null ? [] : [.. MetadataSearch.Search(this, tag, key, value, start)];
+        return start is null ? [] : StorageMetadataMethods.Search(this, start, tag, key, value, permissions);
     }
 
-    /// <summary>Gets the names of the children of this storage in the order in which they are shown, for agents.</summary>
+    /// <summary>
+    /// Gets the names of the children of this storage that the reader is shown, in the order in which they are shown,
+    /// for agents.
+    /// </summary>
+    /// <param name="permissions">The permissions of the reader.</param>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 4)]
     [Browsable(false)]
-    public string[] GetOrder() => ChildOrdering.GetShownNames(this);
+    public string[] GetOrder([FromServices] IUserPermissions permissions)
+        => StorageMetadataMethods.GetOrder(this, permissions);
 
     /// <summary>
     /// Sets the order of the children of this storage, for agents: see
-    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>.
+    /// <see cref="MetadataStoreExtensions.SetOrderAsync"/>. The caller must be allowed to write the metadata of this
+    /// storage, and each name must be a child the caller is shown.
     /// </summary>
+    /// <param name="names">The names of the children to show first.</param>
+    /// <param name="permissions">The permissions of the caller.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
     [Browsable(false)]
-    public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
-        => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
+    public Task SetOrderAsync(string[] names, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
+        => StorageMetadataMethods.RunAsync(() => StorageMetadataMethods.SetOrderAsync(this, names, permissions, cancellationToken));
 
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresUserInterface = true)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresAdministration = true, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
@@ -924,7 +945,7 @@ public partial class FluentStorageContainer :
     /// content is larger than <see cref="MarkdownFile.MaxContentSize"/> bytes or has blocks or other
     /// <see cref="MarkdownFile.ActiveContent"/>.</exception>
     /// <exception cref="InvalidOperationException">The storage is not connected.</exception>
-    [Operation(Title = "Create Markdown File", Description = "Creates a new markdown file with the given name (ending in .md) and content in this folder.", Icon = "NoteAdd", Position = 2)]
+    [Operation(Title = "Create Markdown File", Description = "Creates a new markdown file with the given name (ending in .md) and content in this folder.", Icon = "NoteAdd", Position = 2, RequiresAdministration = true)]
     public Task CreateMarkdownFileAsync(string name, string content, CancellationToken cancellationToken)
         => CreateMarkdownFileAsync(folderPath: string.Empty, name, content, cancellationToken);
 
@@ -1059,7 +1080,7 @@ public partial class FluentStorageContainer :
             var content = await connection.Client.ListObjects(new StorageListOptions { FolderPath = entry.Path }, cancellationToken);
             if (content.Exists(blob => !string.Equals(blob.FullPath, metadataPath, StringComparison.Ordinal)))
             {
-                throw new InvalidOperationException($"'{name}' cannot be deleted: the folder contains files that are not shown.");
+                throw new InvalidOperationException($"'{name}' cannot be deleted: the folder contains files that are not visible.");
             }
 
             if (connection.Index.TryGet(metadataPath, out var metadataEntry) && !metadataEntry.IsFolder)
@@ -1105,7 +1126,7 @@ public partial class FluentStorageContainer :
 
     /// <inheritdoc />
     /// <remarks>
-    /// Adds <c>Delete</c>, which requires confirmation and deletes through <see cref="DeleteSubjectAsync"/>, to each
+    /// Adds <c>Delete</c>, which requires confirmation and administration and deletes through <see cref="DeleteSubjectAsync"/>, to each
     /// subject that this storage holds in a file and to each of its folders, unless it has a delete operation or a property
     /// of that name already. The operation of a folder is enabled only while the folder is empty.
     /// A subject that keeps its <c>Delete</c> when it moves to another storage deletes through the storage that added it.
@@ -1132,6 +1153,7 @@ public partial class FluentStorageContainer :
                 : "Deletes the file of this subject from the storage.",
             Icon = "Delete",
             RequiresConfirmation = true,
+            RequiresAdministration = true,
             Parameters = DeleteParameters,
         };
 

@@ -171,12 +171,13 @@ public partial class ZWaveTests
             await Assertions.Expect(setButton).ToBeEnabledAsync();
             await Assertions.Expect(snackbars).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
 
-            // A confirmed request shows its message.
+            // A confirmed request shows its error in the error dialog of the operation, and no success.
             await setButton.ClickAsync();
             await Assertions.Expect(confirmation).ToBeVisibleAsync(new() { Timeout = Timeout });
             await confirmation.GetByRole(AriaRole.Button, new() { Name = "Set", Exact = true }).ClickAsync();
-            await Assertions.Expect(snackbars).ToHaveTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
-            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+            var error = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Set Configuration Parameter failed with an error." });
+            await Assertions.Expect(error).ToContainTextAsync("The Z-Wave stick is not connected.", new() { Timeout = Timeout });
+            await Assertions.Expect(snackbars).ToHaveCountAsync(0);
         }
         finally
         {
@@ -205,10 +206,12 @@ public partial class ZWaveTests
             await nameInput.FillAsync("Other");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
 
-            // Assert
+            // Assert: only the error dialog of the edit operation shows the reason, and the edit dialog stays open.
+            var error = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Edit failed with an error." });
+            await Assertions.Expect(error).ToContainTextAsync("The stick belongs to another network than the configured one", new() { Timeout = Timeout });
             var snackbars = page.Locator(".mud-snackbar-content-message");
-            await Assertions.Expect(snackbars).ToContainTextAsync("The stick belongs to another network than the configured one", new() { Timeout = Timeout });
-            await Assertions.Expect(snackbars).ToHaveCountAsync(1);
+            await Assertions.Expect(snackbars).ToHaveCountAsync(0);
+            await Assertions.Expect(nameInput).ToHaveValueAsync("Other");
             Assert.Equal("Plug", hub.DeviceConfigurations[20].Name);
         }
         finally

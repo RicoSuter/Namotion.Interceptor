@@ -4,10 +4,11 @@
 @implements IBrowserViewportObserver
 @implements IAsyncDisposable
 @inject IBrowserViewportService BrowserViewportService
+@inject IUserPermissions Permissions
 
 @{
     // Read once per render and never kept: a reload assigns a new array.
-    var tabs = Layout?.Tabs ?? [];
+    var tabs = GetShownTabs();
     var position = GetPosition();
 }
 
@@ -124,6 +125,9 @@
         _ => "pt-4"
     };
 
+    // A tab the roles hide is neither named nor rendered.
+    private Tab[] GetShownTabs() => Permissions.GetVisible(Layout?.Tabs ?? []);
+
     protected override void OnParametersSet()
     {
         // A tab that an add made the pending subject of the selection is shown, see ShowPendingTab.
@@ -142,7 +146,7 @@
     // The reload that adds a tab can render the layout before the selection learns the new tab, or after.
     private void OnSelectionChanged()
     {
-        if (ShowPendingTab(Layout?.Tabs ?? []))
+        if (ShowPendingTab(GetShownTabs()))
         {
             _ = InvokeAsync(StateHasChanged);
         }

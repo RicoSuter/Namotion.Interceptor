@@ -238,7 +238,7 @@ New rules start in Dry run. A rule in Dry run with a Change state action does no
 - **The verdict** says whether the rule would run with the current values, or why not. When Only if is false or unknown, it adds that a condition that becomes true meanwhile waits until Only if is true, or the status of the automation while it runs no rules, such as while it is stopped; it does not tell whether a condition fired already. An automation that shows an error while its worker runs, such as after a failed action, keeps running its rules, so the verdict is the one of a running automation with a note on the error. One whose worker ended with an error runs no rules, and the verdict says that it stopped after an error.
 - **Side effects**: none. It works in every mode and executes and records nothing.
 - **Scope**: it tests the saved rule only; the editor shows the current value and result of every condition instead.
-- **Agents and MCP clients** cannot call the `TestNow` query, as it evaluates the rule against values their roles may hide, see [Refused Methods](authorization.md#refused-methods).
+- **Agents** get the same result through `invoke_query` on the `TestNow` query of the rule, such as `/Automations/Storm/Rules[k3f9]/TestNow`.
 
 ---
 
@@ -250,7 +250,7 @@ The header of the page of an automation shows its title, its status and last err
 
 - **State**: the read-only state diagram with the current state and the time it was entered, when the automation has states.
 - **Notes**: the notes, links and tags of the [metadata](metadata.md#notes-links-and-tags) of the automation, beside the diagram, or below it on a narrow screen. The pencil opens the [Metadata dialog](metadata.md#the-metadata-dialog). It is shown only when a storage keeps the metadata of the automation, and disabled while that storage is not connected. A click on a tag lists everything that has the tag.
-- **Rules**: the rules in run order, each with the state it is active in, its mode, status, last trigger time and run count, and **Test now**. A click on a rule, or on its name with the keyboard, opens the editor on that rule in the **Rules** tab. On a phone the rules are cards. **Last triggered** is when the first action of the last run that was not a dry run started, so a rule in Dry run can list runs while it shows **Never**.
+- **Rules**: the rules in run order, each with the state it is active in, its mode, status, last trigger time and run count, and **Test now**. A click on a rule, or on its name with the keyboard, opens the editor on that rule in the **Rules** tab. On a phone the rules are cards. **Last triggered** is when the first action of the last run that was not a dry run started, so a rule in Dry run can list runs while it shows **Never**. A status, trigger time or run count the roles of the viewer do not allow to read shows as `–`.
 
 **Runs** lists the runs of the last seven days, at most 20, read from history, see [Recent runs from history](#recent-runs-from-history). The tab shows their number, or `20+` when the list is full. Without a [history store](../architecture/design/history.md), it lists the last run of each rule.
 

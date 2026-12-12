@@ -1,5 +1,6 @@
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 using Namotion.Interceptor;
@@ -30,10 +31,10 @@ public static class McpBuilderExtensions
 {
     /// <summary>
     /// Registers HomeBlaze-specific MCP tools including subject enrichment, type discovery,
-    /// and method invocation, and sets <see cref="HomeBlazeMcpInstructions.GetServerInstructions"/> for
-    /// <paramref name="isReadOnly"/> as the server instructions unless the host already set them. Configuration is resolved lazily from the service provider.
-    /// The tools decide access with the policy of the <see cref="BuiltInRoles.EverythingName"/> role from the
-    /// <see cref="AuthorizationService"/>, so the system rules apply.
+    /// and method invocation, and sets <see cref="HomeBlazeMcpInstructions.ServerInstructions"/> as the server instructions
+    /// unless the host already set them. Configuration is resolved lazily from the service provider, per request.
+    /// The tools decide access with the policy of the roles of the registered <see cref="IMcpClientAccess"/> from the
+    /// <see cref="AuthorizationService"/>, so the system rules of non-human principals apply; without one they allow nothing.
     /// </summary>
     /// <remarks>
     /// Tools of other packages are added with
@@ -41,26 +42,27 @@ public static class McpBuilderExtensions
     /// server and the built-in agents.
     /// </remarks>
     /// <param name="builder">The MCP server builder.</param>
-    /// <param name="isReadOnly">Whether operations are blocked and only queries are allowed.</param>
-    public static IMcpServerBuilder WithHomeBlazeMcpTools(
-        this IMcpServerBuilder builder,
-        bool isReadOnly = true)
+    public static IMcpServerBuilder WithHomeBlazeMcpTools(this IMcpServerBuilder builder)
     {
-        builder.Services.Configure<McpServerOptions>(options => options.ServerInstructions ??= HomeBlazeMcpInstructions.GetServerInstructions(isReadOnly));
+        builder.Services.Configure<McpServerOptions>(options => options.ServerInstructions ??= HomeBlazeMcpInstructions.ServerInstructions);
         builder.Services.AddHomeBlazeAuthorization();
         return builder.WithSubjectRegistryTools(
             HomeBlazeMcpConfigurationFactory.GetLoadedRoot,
             serviceProvider => CreateServerConfiguration(
-                serviceProvider, () => HomeBlazeMcpConfigurationFactory.GetLoadedRoot(serviceProvider), isReadOnly));
+                serviceProvider, () => HomeBlazeMcpConfigurationFactory.GetLoadedRoot(serviceProvider)));
     }
 
     /// <summary>
-    /// Creates the configuration of the tools of the external MCP server, which decide access with the policy of the
-    /// <see cref="BuiltInRoles.EverythingName"/> role from the <see cref="AuthorizationService"/>.
+    /// Creates the configuration of the tools of the external MCP server, which decide access with the
+    /// <see cref="PrincipalPermissions"/> of the current roles of the registered <see cref="IMcpClientAccess"/>;
+    /// <see cref="FixedPermissions.DenyAll"/> when none is registered.
     /// </summary>
-    internal static McpServerConfiguration CreateServerConfiguration(
-        IServiceProvider serviceProvider, Func<IInterceptorSubject> rootSubjectProvider, bool isReadOnly)
-        => HomeBlazeMcpConfigurationFactory.Create(
-            serviceProvider, rootSubjectProvider, isReadOnly, McpAuthorization.GetAccessPolicy(
-                serviceProvider.GetRequiredService<AuthorizationService>(), McpAuthorization.EverythingRoleNames));
+    internal static McpServerConfiguration CreateServerConfiguration(IServiceProvider serviceProvider, Func<IInterceptorSubject> rootSubjectProvider)
+    {
+        var access = serviceProvider.GetService<IMcpClientAccess>();
+        var accessPolicy = access is null
+            ? new AuthorizationMcpAccessPolicy(() => FixedPermissions.DenyAll)
+            : McpAuthorization.GetAccessPolicy(serviceProvider.GetRequiredService<AuthorizationService>(), access.Roles);
+        return HomeBlazeMcpConfigurationFactory.Create(serviceProvider, rootSubjectProvider, accessPolicy);
+    }
 }

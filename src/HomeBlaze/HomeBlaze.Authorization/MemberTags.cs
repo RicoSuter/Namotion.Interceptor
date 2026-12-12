@@ -16,7 +16,7 @@ public static class MemberTags
     /// <summary>A configuration property marked as secret.</summary>
     public const string Secret = "secret";
 
-    /// <summary>A method marked with <c>[Query]</c>.</summary>
+    /// <summary>A method marked with <c>[Query]</c>, unless it is marked <c>IsUnfiltered</c>.</summary>
     public const string Query = "query";
 
     /// <summary>A method marked with <c>[Operation]</c>.</summary>
@@ -37,7 +37,10 @@ public static class MemberTags
     /// <summary>An operation that only a person at a user interface can complete.</summary>
     public const string RequiresUserInterface = "requires-user-interface";
 
+    /// <summary>An operation marked <c>RequiresAdministration</c>.</summary>
+    public const string Administration = "administration";
+
     /// <summary>Every tag, in the order above.</summary>
     public static readonly ImmutableArray<string> All =
-        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface];
+        [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
 }

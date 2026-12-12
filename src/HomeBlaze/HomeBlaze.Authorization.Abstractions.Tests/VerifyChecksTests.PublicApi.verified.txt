@@ -1,0 +1,98 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Authorization.Abstractions.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Authorization.Abstractions
+{
+    public readonly struct ActThroughResult : System.IEquatable<HomeBlaze.Authorization.Abstractions.ActThroughResult>
+    {
+        public ActThroughResult(bool IsAllowed, System.Collections.Generic.IReadOnlyList<string> MissingRoles, System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules) { }
+        public bool IsAllowed { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MissingRoles { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules { get; init; }
+        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Allowed { get; }
+        public string? GetRefusal(string missingRolesText, string missingRolesWithDenyRulesText) { }
+        public static string? FormatRefusal(string text, System.Collections.Generic.IReadOnlyList<string> roles) { }
+        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refuse(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
+    }
+    public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
+    {
+        public static HomeBlaze.Authorization.Abstractions.FixedPermissions DenyAll { get; }
+        public static HomeBlaze.Authorization.Abstractions.FixedPermissions Unrestricted { get; }
+        public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+        public HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
+        public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
+    }
+    public interface IRequestUserPermissionsFactory
+    {
+        HomeBlaze.Authorization.Abstractions.IUserPermissions Create(System.Security.Claims.ClaimsPrincipal user);
+    }
+    public interface IUserPermissions
+    {
+        event System.Action? Changed;
+        bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
+        HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles);
+        object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
+        bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
+    }
+    public static class MetadataTargets
+    {
+        public static bool CanHaveMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
+    }
+    public enum PermittedOperationOutcome
+    {
+        Completed = 0,
+        Denied = 1,
+        Failed = 2,
+    }
+    public readonly struct PermittedOperationResult : System.IEquatable<HomeBlaze.Authorization.Abstractions.PermittedOperationResult>
+    {
+        public PermittedOperationResult(HomeBlaze.Authorization.Abstractions.PermittedOperationOutcome Outcome, object? Result, System.Exception? Exception) { }
+        public System.Exception? Exception { get; init; }
+        public HomeBlaze.Authorization.Abstractions.PermittedOperationOutcome Outcome { get; init; }
+        public object? Result { get; init; }
+    }
+    public static class UserPermissionsExtensions
+    {
+        public static bool CanAdminister(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string propertyName) { }
+        public static bool CanAdministerConfiguration(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static bool CanAdministerHoldingMembers(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static bool CanDelete(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty deleteOperationMember) { }
+        public static bool CanInvoke(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
+        public static bool CanRead(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject, string propertyName) { }
+        public static bool IsVisible(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static bool TryGetInvocableMethod(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out HomeBlaze.Abstractions.Metadata.MethodMetadata? method) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? TryGetMethodMember(this Namotion.Interceptor.IInterceptorSubject subject, string methodName) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> TryInvokeAsync(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, object?[]? parameters, System.IServiceProvider? serviceProvider, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public static class UserPermissionsReadExtensions
+    {
+        public static T Read<TSubject, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, T fallback, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class { }
+        public static System.Collections.Generic.IEnumerable<TChild> ReadSubjects<TSubject, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<TChild>?> getter, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class
+            where TChild :  class { }
+        public static System.Collections.Generic.IEnumerable<TChild> ReadSubjects<TSubject, TKey, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TChild>>?> getter, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class
+            where TChild :  class { }
+        public static bool TryRead<TSubject, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  T>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, T> getter, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class { }
+        public static bool TryReadSubjects<TSubject, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<TChild>?> getter, out System.Collections.Generic.IEnumerable<TChild> subjects, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class
+            where TChild :  class { }
+        public static bool TryReadSubjects<TSubject, TKey, TChild>(this HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, TSubject? subject, System.Func<TSubject, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TChild>>?> getter, out System.Collections.Generic.IEnumerable<TChild> subjects, [System.Runtime.CompilerServices.CallerArgumentExpression("getter")] string getterText = "")
+            where TSubject :  class
+            where TChild :  class { }
+    }
+}

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.History;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -199,10 +201,118 @@ public class StorageMetadataApplyTests : StorageTestBase
         };
 
         // Act
-        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), CancellationToken.None);
+        await storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Equal("Porch", expected.GetMetadata().GetString(MetadataKeys.NavigationTitle));
+    }
+
+    [Fact]
+    public async Task WhenThePermissionsDenyAll_ThenSetMetadataAndSetOrderAreRefused()
+    {
+        // Arrange
+        WriteFile("Shelly.json", MetadataTestDevice.Serialize());
+        var storage = await ConnectAsync();
+        var before = storage.Children["Shelly"].GetMetadata()?.GetString(MetadataKeys.NavigationTitle);
+
+        // Act & Assert
+        var setMetadata = await Assert.ThrowsAsync<ArgumentException>(() =>
+            storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.DenyAll, CancellationToken.None));
+        var setOrder = await Assert.ThrowsAsync<ArgumentException>(() => storage.SetOrderAsync(["Shelly"], FixedPermissions.DenyAll, CancellationToken.None));
+        Assert.Equal("No subject at 'Shelly' in this storage.", setMetadata.Message);
+        Assert.Equal("The order of the children is not writable, as the metadata of the folder is not.", setOrder.Message);
+        Assert.Equal(before, storage.Children["Shelly"].GetMetadata()?.GetString(MetadataKeys.NavigationTitle));
+    }
+
+    [Fact]
+    public async Task WhenSetOrderNamesTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    {
+        // Arrange
+        WriteFile("a.md");
+        WriteFile("hidden.md");
+        WriteFile("b.md");
+        WriteFile("c.md");
+        WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
+        var storage = await ConnectAsync();
+        var hidden = storage.Children["hidden.md"];
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+
+        // Act
+        await storage.SetOrderAsync(["c.md", "a.md"], permissions, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetOrderedNames(storage));
+    }
+
+    [Fact]
+    public async Task WhenSetMetadataGivesAnOrderOfTheVisibleChildren_ThenHiddenChildrenKeepTheirSlots()
+    {
+        // Arrange
+        WriteFile("a.md");
+        WriteFile("hidden.md");
+        WriteFile("b.md");
+        WriteFile("c.md");
+        WriteFile(".metadata.json", """{ "order": ["a.md", "hidden.md", "b.md", "c.md"] }""");
+        var storage = await ConnectAsync();
+        var hidden = storage.Children["hidden.md"];
+        var permissions = new TestUserPermissions { NotVisible = [hidden] };
+
+        // Act
+        await storage.SetMetadataAsync("", null, Values("""{ "order": ["c.md", "a.md"], "title": "Home" }"""), permissions, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["c.md", "hidden.md", "a.md", "b.md"], ChildOrdering.GetOrderedNames(storage));
+        Assert.Equal("Home", storage.GetMetadata()?.GetString(MetadataKeys.Title));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayNotReadTheProperty_ThenSetMetadataRefusesItAsMissing()
+    {
+        // Arrange
+        WriteFile("Shelly.json", MetadataTestDevice.Serialize());
+        var storage = await ConnectAsync();
+        var permissions = new TestUserPermissions
+        {
+            CannotRead = GetMembers(member => member.Name == nameof(MetadataTestDevice.Firmware))
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            storage.SetMetadataAsync("Shelly", nameof(MetadataTestDevice.Firmware), Values("""{ "notes": "x" }"""), permissions, CancellationToken.None));
+        Assert.Equal(FluentStorageContainer.GetNoPropertyMessage(nameof(MetadataTestDevice.Firmware)), exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreKeepsNoMetadataOfAShownSubject_ThenSetMetadataRefusesItBeforeTheWrite()
+    {
+        // Arrange
+        WriteFile("Readme.md", "# Readme");
+        var storage = await ConnectAsync();
+        var permissions = new TestUserPermissions();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            storage.SetMetadataAsync("Readme.md", null, Values("""{ "navTitle": "Readme" }"""), permissions, CancellationToken.None));
+        Assert.Equal(StorageMetadataStore.NoMetadataMessage, exception.Message);
+        Assert.False(File.Exists(GetFullPath("Readme.metadata.json")));
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayWriteTheMetadata_ThenSetMetadataWritesIt()
+    {
+        // Arrange
+        WriteFile("Shelly.json", MetadataTestDevice.Serialize());
+        var storage = await ConnectAsync();
+        var permissions = new TestUserPermissions { CannotWriteMetadata = { (storage, null) } };
+
+        // Act
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "navTitle": "Porch" }"""), permissions, CancellationToken.None);
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() =>
+            storage.SetMetadataAsync("", null, Values("""{ "title": "Home" }"""), permissions, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Porch", storage.Children["Shelly"].GetMetadata()?.GetString(MetadataKeys.NavigationTitle));
+        Assert.Equal("Metadata of '' is not writable.", refused.Message);
     }
 
     [Theory]
@@ -216,7 +326,7 @@ public class StorageMetadataApplyTests : StorageTestBase
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), CancellationToken.None));
+            storage.SetMetadataAsync(path, null, Values("""{ "navTitle": "Porch" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
     }
 
@@ -230,11 +340,11 @@ public class StorageMetadataApplyTests : StorageTestBase
         // Arrange
         WriteFile("Shelly.json", MetadataTestDevice.Serialize());
         var storage = await ConnectAsync();
-        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), CancellationToken.None);
-        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
+        await storage.SetMetadataAsync("Shelly/Channels[1]", null, Values("""{ "tags": ["floor-2"] }"""), FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Act
-        var matches = storage.SearchMetadata("floor-2", null, null, path);
+        var matches = storage.SearchMetadata("floor-2", null, null, path, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expectedPaths, matches.Select(match => match.Path));
@@ -540,7 +650,7 @@ public class StorageMetadataApplyTests : StorageTestBase
         {
             // Act & Assert
             var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
-                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), CancellationToken.None));
+                nested.SetMetadataAsync(path, null, Values("""{ "navTitle": "Archive" }"""), FixedPermissions.Unrestricted, CancellationToken.None));
             Assert.Equal(FluentStorageContainer.GetNoSubjectMessage(path), exception.Message);
             Assert.Null(holder.GetMetadata());
             Assert.Null(nested.GetMetadata());

@@ -193,7 +193,7 @@ The **Unified Namespace (UNS)** is the live state layer: all subject properties 
 |-------|----------|--------|
 | Unified Namespace (live) | Typed properties, derived properties, metadata attributes, operations | Registry, MCP tools, connectors |
 | Time-Series Store | Property history, configurable retention | `get_property_history` MCP tool, plugin-based (see [History](design/history.md)) |
-| File Storage | **Subject files** (`.json` with `$type`) are deserialized into typed subjects; the file is the persistence format. **Documents** (Markdown, PDFs, images, manuals) become document subjects visible as-is in the graph. See [Storage](design/storage.md) | Subject files via configuration system, documents via `browse` or `search` + `invoke_query` (for example `ReadRawContent` of a Markdown page) |
+| File Storage | **Subject files** (`.json` with `$type`) are deserialized into typed subjects; the file is the persistence format. **Documents** (Markdown, PDFs, images, manuals) become document subjects visible as-is in the graph. See [Storage](design/storage.md) | Subject files via configuration system, documents via `browse` or `search` + `invoke_query` (for example `ReadEvaluatedContent` of a Markdown page) |
 
 Folders, subjects and properties can also carry user-defined metadata, such as titles, icons, notes, links and tags, persisted in `.metadata.json` files separate from subject configuration, so operators enrich the knowledge graph without modifying subject code. See [Metadata](design/metadata.md).
 
@@ -204,7 +204,7 @@ The knowledge graph is accessed through two layers of MCP tools. The base layer 
 | Consumer | Access Pattern |
 |----------|---------------|
 | Operator UI | Component tracking for live updates (each component renders again when a value its render read changes), subject browser for navigation, operations for actions |
-| AI agents | Base MCP tools (`browse`, `search`, `get_property`, `set_property`, `list_types`) + HomeBlaze MCP tools (`list_methods`, `invoke_query`, `invoke_operation`, `search_markdown`, `edit_markdown`, `write_markdown`, `create_markdown`, `get_property_history`, `get_event_history`, `get_command_history`, enriched metadata) |
+| AI agents | Base MCP tools (`browse`, `search`, `get_property`, `set_property`, `list_types`) + HomeBlaze MCP tools (`list_methods`, `invoke_query`, `invoke_operation`, `search_markdown`, `edit_markdown`, `write_markdown`, `get_property_history`, `get_event_history`, `get_command_history`, enriched metadata) |
 | Connectors | Read/write interceptors feed property changes in and out, operations map to protocol methods (e.g. OPC UA methods) |
 | WebSocket sync | SubjectUpdate messages replicate the subject graph and proxy operations between instances |
 

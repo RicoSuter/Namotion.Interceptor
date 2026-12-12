@@ -89,30 +89,11 @@ public partial class FritzBox
     }
 
     /// <summary>
-    /// Whether clients can block and allow internet access. True only in debug builds: HomeBlaze has no authentication
-    /// yet, so anyone who can open it could block or unblock any device. Fixed once the router is created, so the
-    /// derived <c>*_IsEnabled</c> properties of the clients need no change notification. Remove this gate once
-    /// HomeBlaze has authentication.
-    /// </summary>
-    internal bool IsInternetAccessControlAvailable { get; init; } =
-#if DEBUG
-        true;
-#else
-        false;
-#endif
-
-    /// <summary>
     /// Blocks or allows the internet access of a client by the IP address the router currently lists for its MAC
     /// address. The exceptions are those of <see cref="FritzBoxClient.BlockInternetAccessAsync"/>.
     /// </summary>
     internal async Task SetInternetAccessBlockedAsync(FritzBoxClient client, bool isBlocked, CancellationToken cancellationToken)
     {
-        if (!IsInternetAccessControlAvailable)
-        {
-            throw new InvalidOperationException(
-                "Blocking and allowing internet access is only available in debug builds until HomeBlaze has authentication.");
-        }
-
         await _connectionGate.WaitAsync(cancellationToken);
         try
         {

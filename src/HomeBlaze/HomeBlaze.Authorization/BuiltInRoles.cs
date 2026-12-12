@@ -23,7 +23,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
-    public static AuthorizationRole Reader { get; } = new()
+    private static AuthorizationRole Reader { get; } = new()
     {
         Name = ReaderName,
         // Without selectors a rule matches every member, also one without a marker, such as a derived title.
@@ -37,7 +37,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
-    public static AuthorizationRole Operator { get; } = new()
+    private static AuthorizationRole Operator { get; } = new()
     {
         Name = OperatorName,
         Includes = [ReaderName],
@@ -51,7 +51,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="AgentName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
-    public static AuthorizationRole Agent { get; } = new()
+    private static AuthorizationRole Agent { get; } = new()
     {
         Name = AgentName,
         Includes = [OperatorName],
@@ -62,7 +62,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="EverythingName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemRules"/>.
     /// </summary>
-    public static AuthorizationRole Everything { get; } = new()
+    private static AuthorizationRole Everything { get; } = new()
     {
         Name = EverythingName,
         // Without selectors a rule matches every member, also one of a subject whose paths cannot be listed.
@@ -75,7 +75,7 @@ public static class BuiltInRoles
     /// <summary>Gets what the built-in role named <paramref name="name"/> allows, for people to read, or null for another name.</summary>
     public static string? GetDescription(string name) => name switch
     {
-        ReaderName => "Reads every member and its history and executes queries.",
+        ReaderName => "Reads every member and its history and executes queries other than the unfiltered ones.",
         OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
         AgentName => $"Includes {OperatorName} and edits pages: their text and their layout blocks.",
         EverythingName => "Allows every action on every member.",

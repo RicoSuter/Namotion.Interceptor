@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Wallbox.Model;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests;
@@ -182,10 +183,5 @@ public class WallboxChargerDerivedPropertyTests
 
         // Assert
         Assert.Equal(7360m, charger.Power);
-    }
-
-    private class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

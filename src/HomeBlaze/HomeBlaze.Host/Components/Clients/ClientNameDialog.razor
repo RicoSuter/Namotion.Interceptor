@@ -1,6 +1,12 @@
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Services.Clients
+@using HomeBlaze.Components.Operations
 
 @inject ClientConnectionService ClientConnections
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
 
 <MudDialog data-testid="client-name-dialog">
     <DialogContent>
@@ -12,9 +18,12 @@
         }
     </DialogContent>
     <DialogActions>
+        @{
+            var canRename = ClientConnections.TryGetRenameMember(Connection) is { } member && Permissions.CanInvoke(member);
+        }
         <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_name) || _isSaving)" OnClick="SaveAsync"
-                   data-testid="client-name-save">Save</MudButton>
+        <MudButton Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_name) || _isSaving || !canRename)" OnClick="SaveAsync"
+                   title="@(canRename ? null : AccessDeniedTexts.Tooltip)" data-testid="client-name-save">Save</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -32,18 +41,26 @@
 
     private void Cancel() => MudDialog?.Cancel();
 
+    // Runs the Rename operation of the client for the viewer, which requires administration.
     private async Task SaveAsync()
     {
+        if (ClientConnections.TryGetRenameMember(Connection) is not { } member)
+        {
+            _error = "This browser is not known to the installation yet.";
+            return;
+        }
+
         _isSaving = true;
         _error = null;
         try
         {
-            await ClientConnections.RenameAsync(Connection, _name ?? string.Empty, CancellationToken.None);
-            MudDialog?.Close();
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            _error = exception.Message;
+            // A refusal or failure, which the invoker shows, keeps this dialog open with the name entered.
+            var result = await OperationInvoker.InvokeAsync(
+                DialogService, ServiceProvider, Permissions, member, [_name ?? string.Empty], CancellationToken.None);
+            if (result.Outcome == PermittedOperationOutcome.Completed)
+            {
+                MudDialog?.Close();
+            }
         }
         finally
         {

@@ -14,7 +14,7 @@ The **OPC UA server** subject exposes a part of the subject tree to OPC UA clien
 | `Name` | string | "" | Display name |
 | `ServerUrl` | string | "" | Server endpoint URL, for example `opc.tcp://plc:4840` |
 | `RootPath` | string | null | Folder under Objects to start browsing from, with `/` as the delimiter, for example `Machines/MyMachine` |
-| `Username`, `Password` | string, string (secret) | null | Credentials; anonymous when either is empty |
+| `Username`, `Password` | string, string (secret) | null | Credentials; anonymous when either is empty. The edit dialog does not show the stored password and keeps it only while the server URL is unchanged, so that it is never sent to another server; it can also remove it |
 | `AcceptUntrustedServerCertificates` | bool | false | Accept any server certificate, see [Certificates](#certificates) |
 | `SamplingInterval` | int | null | Default sampling interval in milliseconds; null uses the server default, 0 reports every change immediately |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |

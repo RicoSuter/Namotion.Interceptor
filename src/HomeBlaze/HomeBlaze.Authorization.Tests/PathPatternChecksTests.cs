@@ -3,6 +3,7 @@ using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Xunit;
 
@@ -24,7 +25,7 @@ public class PathPatternChecksTests
 
         var role = new AuthorizationRole
         {
-            Name = "Custom",
+            Name = "custom",
             Deny = [new PermissionRule { Paths = ["Kitchen"], Actions = [PermissionAction.Read] }]
         };
 
@@ -95,7 +96,7 @@ public class PathPatternChecksTests
         };
 
         // Act
-        var warning = new PathPatternChecks(() => root, new DefaultPathProvider('/')).GetDenyWarning("Kitchen/Broken/Plain");
+        var warning = new PathPatternChecks(context.GetService<ISubjectRegistry>(), () => root, new DefaultPathProvider('/')).GetDenyWarning("Kitchen/Broken/Plain");
 
         // Assert
         Assert.Null(warning);

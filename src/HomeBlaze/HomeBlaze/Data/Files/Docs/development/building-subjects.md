@@ -75,6 +75,7 @@ Secret configuration properties:
 - Are **persisted** to `Secrets.json` in the data folder; the file in `Files/` holds a `$secret:` reference instead (see [Configuration](../administration/configuration.md#data-folder))
 - Are **hidden** in the browser property panel
 - Show as **masked password fields** in the edit dialog (empty by default, only overwritten when the user enters a new value)
+- Are never loaded into the field of an edit component, which stays empty and keeps the stored value when left empty. It offers a way to remove an optional stored secret, such as a checkbox "Remove the stored password", and drops a kept secret when the host or server address changes in the dialog, compared with `HostAddressComparison.AreEqual`, so that the dialog does not send it to the new host. Only the edit dialog does this: an address written another way, such as through a control on a page or in the JSON file, keeps the stored secret, which then goes to the new host. `ShellyDeviceEditComponent` and `MyStromSwitchEditComponent` show the pattern
 - **Cannot** be combined with `[State]`: the app throws at startup to prevent accidental exposure
 
 ## State Properties
@@ -524,7 +525,8 @@ public partial class Motor
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
 | `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
-| `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser instead of an operation button | `OperationPurpose.Delete` |
+| `RequiresAdministration` | The operation changes what the application is or who may use it, such as creating subjects or managing users. A person needs `administer` on it instead of `execute`, and agents and MCP clients never run it. Inherited like confirmation | `true` |
+| `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser and `OperationPurpose.Edit` its Edit button instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**
 - Operations appear as buttons in the subject's property panel, grouped by [category](#categories)
@@ -537,12 +539,23 @@ public partial class Motor
 - Do not require confirmation for safety actions such as an emergency stop; agents must be able to call them
 - Operations with `RequiresUserInterface = true` run from the UI as usual, but MCP and agents neither list nor call them, and automations neither offer nor call them, such as **Create** of a storage and its folders, which opens the create dialog. The requirement is inherited like confirmation
 - An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The confirmation asks "Delete '<name>'?", followed by the operation's `Description` when it has one, so the description should read as a sentence and can name a consequence of the delete. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
+- An operation with `Purpose = OperationPurpose.Edit` saves what the subject's [Edit component](#edit-components) edits, which it takes as its parameters. The subject browser shows the Edit button to a person who may run it while its `IsEnabled` attribute is not false, the button opens the Edit component, and the component saves by running it through `TryInvokeAsync`, see [Permissions](#permissions). The Edit component writes only through the operation and never assigns a member itself. When it has shown a refusal or failure itself, such as through `OperationInvoker.InvokeAsync`, its `SaveAsync` throws `ReportedSaveFailureException`, so that the edit panel keeps the dialog open without reporting it again; the panel reports any other exception. The operation must also persist the subject itself, such as through a store it takes from services: after a save through it, the edit panel does not persist the configuration that contains the subject. It is left out of the operation buttons. Use it for a subject without `[Configuration]` properties whose Edit component changes other members: a subject with `[Configuration]` properties needs `administer` on every one of them to be edited, whatever its Edit operation allows
+
+**Query attribute options:**
+
+`[Query]` takes `Title`, `Description`, `Icon` and `Position` as an operation does, and:
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| `IsUnfiltered` | The query returns data of other subjects that it cannot filter by the roles of its caller, such as `Get Recent Logs` and `Get Recent Events` of the host system. It is not tagged `query`, see [Unfiltered Queries](../administration/authorization.md#unfiltered-queries). Inherited like confirmation. Such a method must be a query: one marked `[Operation]`, or one that becomes an operation because it implements or overrides an operation that requires confirmation, administration or a user interface, throws an `InvalidOperationException` when its subject attaches | `true` |
+
+- Prefer a query that filters: one that returns values of other members takes `[FromServices] IUserPermissions` and leaves out what its caller may not read, see [Permissions](#permissions). Set `IsUnfiltered` only when its result cannot be filtered that way, such as log lines whose text may hold any value
 
 **Browsable:**
 
 `[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
 
-- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, see [Authorization](../administration/authorization.md), only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a path that a person types into a widget still runs it. Who may run it is decided by roles, see [Authorization](../administration/authorization.md). Use `[Browsable(false)]` for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, only `RequiresConfirmation`, `RequiresAdministration` and `RequiresUserInterface` keep an operation from agents
 - On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
@@ -562,6 +575,12 @@ public Task SetVolumeAsync([OperationParameter(Unit = StateUnit.Percent)] decima
 ```
 
 A `Percent` parameter is a fraction from 0 to 1, as described under units above: the dialog takes 0 to 100 and divides by 100, while agents pass the fraction. The description is shown to both, so it leaves the numeric range to the unit instead of stating "0 to 1".
+
+**Parameter editors:**
+
+`[OperationParameter(Editor = "...")]` names the editor the operation dialog enters the parameter with, in place of the field of its type, such as `AuthorizationParameterEditors.RoleNames`, the role picker of "Add User" and "Set Roles". An editor is a component derived from `MethodParameterEditor` and registered with `services.AddMethodParameterEditor<TEditor>(name)`; it reports the value of the parameter type through `ValueChanged`. Without an editor registered under the name, the dialog shows the field of the type. Agents never see the editor and pass the value as for its type.
+
+`[OperationParameter(InitialValueProperty = nameof(...))]` names a property of the same subject whose current value prefills the parameter when the operation is run from the user interface, such as the current roles of a user in "Set Roles" and their display name in "Set Display Name". The value is prefilled only when the person may read the property; a collection prefills an array parameter with its items. Agents are not affected.
 
 **Operations vs Configuration:**
 - Use `[Configuration]` for values that should persist and can be edited at any time
@@ -604,6 +623,7 @@ public partial class Server
 - When `IsEnabled` is `false`, the button is disabled in the UI
 - The attribute name is `IsEnabled`, without the `HomeBlaze:` prefix of the HomeBlaze metadata: it describes the operation itself, so an external source can provide it and a connector that exports attributes shows it under this name
 - The button renders again by itself when the derived property changes, because its render read it
+- A `[PropertyAttribute("Start", KnownAttributes.DisabledReason)]` string property, also `[Derived]`, says why: the disabled button shows it as its tooltip. Return null while the operation is enabled
 
 ## Categories
 
@@ -685,7 +705,7 @@ This associates `TargetSpeed_Minimum` and `TargetSpeed_Maximum` as metadata for 
 
 ### Range Attributes
 
-`KnownAttributes.Minimum` and `KnownAttributes.Maximum` give a number property its range, declared as above. A widget that shows or sets a number within a range reads them when the page sets no range of its own, and only when their value is a number; [Ranges](../administration/widgets/basics.md#ranges) has the order in which the widget looks for each end, including the range 0 to 1 of a property with `StateUnit.Percent`. Like `KnownAttributes.IsEnabled` and unlike `State` and `Configuration`, they have no `HomeBlaze:` prefix: they describe the value and not how HomeBlaze shows it, so they read naturally where a connector exports the property, and an external source can provide them under the same name.
+`KnownAttributes.Minimum` and `KnownAttributes.Maximum` give a number property its range, declared as above. A widget that shows or sets a number within a range reads them when the page sets no range of its own, and only when their value is a number and the viewer may read them; [Ranges](../administration/widgets/basics.md#ranges) has the order in which the widget looks for each end, including the range 0 to 1 of a property with `StateUnit.Percent`. Like `KnownAttributes.IsEnabled` and unlike `State` and `Configuration`, they have no `HomeBlaze:` prefix: they describe the value and not how HomeBlaze shows it, so they read naturally where a connector exports the property, and an external source can provide them under the same name.
 
 ## Complete Example: Motor
 
@@ -958,7 +978,11 @@ Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, 
 
 ### HomeBlaze.Components.Abstractions
 
-UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`.
+UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component outside a widget host that renders again when the permissions of the user change. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it.
+
+### HomeBlaze.Authorization.Abstractions
+
+What the user may do: `IUserPermissions` and `UserPermissionsExtensions`, see [Permissions](#permissions).
 
 See [Project Structure](../architecture/project-structure.md) for the full dependency graph between these packages.
 
@@ -1022,23 +1046,22 @@ Use paths to reference subjects in the object graph. See [Paths](../administrati
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject`, passes itself and resolves for each viewer with the permissions of that viewer, which its component has as `Permissions`:
 
 ```csharp
-[Derived]
-public IInterceptorSubject? ResolvedSubject => ResolveSubject();
-
-private IInterceptorSubject? ResolveSubject()
+public IInterceptorSubject? ResolveSubject(IUserPermissions permissions)
 {
     if (string.IsNullOrEmpty(Path))
         return null;
 
     // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
-    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this);
+    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, permissions) is { } subject && permissions.IsVisible(subject)
+        ? subject
+        : null;
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. They return null unless the viewer may read every member the path reads through, and `ResolveScopedValue` also the property it ends at. A resolved subject is checked with `IsVisible` before it is shown, as `ValueReader.ResolveSubject` does. Do not keep the result in a `[Derived]` or other public property: it is the same for every viewer, and page expressions and the MCP tools read it, so it would show a subject or value to a viewer who may not read it.
 
 ### Path Properties
 
@@ -1153,7 +1176,7 @@ A `{{ path }}` expression on a page and a [value widget](../administration/widge
 
 A displayable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
-Every other configuration value of any subject is shown by design on a page, while the MCP tools themselves expose only state and refuse `ReadEvaluatedContent`. Mark a value that must not appear on a page as secret.
+Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
 
 ```csharp
 [ExcludeFromExpressions]
@@ -1224,22 +1247,30 @@ Widgets are compact visual representations shown in dashboards and markdown page
 
 ```razor
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Motor))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4" Elevation="2">
-    <MudText Typo="Typo.h6">@MotorSubject?.Name</MudText>
-    <MudText>Speed: @MotorSubject?.CurrentSpeed RPM</MudText>
+@if (Subject is Motor motor)
+{
+    <MudPaper Class="pa-4" Elevation="2">
+        <MudText Typo="Typo.h6">@(Permissions.Read(motor, static motor => motor.Name, "Motor"))</MudText>
 
-    @if (IsEditing)
-    {
-        <!-- Inline editing when page is in edit mode -->
-        <MudSlider T="int"
-                   Class="edit-mode-interactive"
-                   Value="@MotorSubject.TargetSpeed"
-                   ValueChanged="@OnSpeedChanged"
-                   Min="0" Max="3000" />
-    }
-</MudPaper>
+        @if (Permissions.TryRead(motor, static motor => motor.CurrentSpeed, out var currentSpeed))
+        {
+            <MudText>Speed: @currentSpeed RPM</MudText>
+        }
+
+        @if (IsEditing && Permissions.TryRead(motor, static motor => motor.TargetSpeed, out var targetSpeed))
+        {
+            <!-- Inline editing when page is in edit mode -->
+            <MudSlider T="int"
+                       Class="edit-mode-interactive"
+                       Value="@targetSpeed"
+                       ValueChanged="@(speed => motor.TargetSpeed = speed)"
+                       Min="0" Max="3000" />
+        }
+    </MudPaper>
+}
 
 @code {
     [Parameter]
@@ -1247,16 +1278,10 @@ Widgets are compact visual representations shown in dashboards and markdown page
 
     [CascadingParameter(Name = "IsEditing")]
     public bool IsEditing { get; set; }
-
-    private Motor? MotorSubject => Subject as Motor;
-
-    private void OnSpeedChanged(int speed)
-    {
-        if (MotorSubject != null)
-            MotorSubject.TargetSpeed = speed;
-    }
 }
 ```
+
+`Permissions.Read` and `TryRead` show a value only to a viewer who may read it, see [Permissions](#permissions). The sample sets the property without checking the viewer to stay short; `MotorWidgetComponent` shows the check.
 
 ### IsEditing Cascading Parameter
 
@@ -1297,6 +1322,49 @@ Three cases ask for a few lines:
 | The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, a `Responsive` whose content the screen hides |
 | Parts of the widget become blocks of their own once it is selected | Derive from `SelectionContainingWidgetBase` and render those parts only while `ContainsSelection` is true | The rows of a `ValueList`, the cases of a `ValueMap` |
 | The widget has controls that act, such as a button or a switch | Disable them while `IsEditing` is true. The host takes the pointer from the content of a widget while the page is edited, but the keyboard still reaches a control | `DoorLockWidget` |
+
+### Permissions
+
+The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`, each false as well when the subject of the member is not visible, and `CanEdit` for the `Content` of a page, whether they may change its text and layout blocks. `IsVisible` answers whether they see a subject at all. `GetActThrough` answers a rule that depends on roles rather than on members, whether the user may act through a principal holding some roles, such as chat with an agent, and when not, which roles are missing, see [Acting Through Other Roles](../administration/authorization.md#acting-through-other-roles). It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing and holds no role. A widget injects it with `@inject IUserPermissions Permissions` and needs no base class: `SubjectComponent`, which hosts every widget, renders it again on `Changed`. A component outside a widget host, such as a menu, derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions`, which renders it again on `Changed`; override `OnPermissionsChanged` to react otherwise, and call the base to keep rendering.
+
+A widget shows every member of a subject only when the viewer may read it, through the read methods of `IUserPermissions` in `UserPermissionsReadExtensions`. Without a subject, they answer as for a hidden property:
+
+| Method | Gives |
+|--------|-------|
+| `Permissions.Read(device, static device => device.Title, "Device")` | The value, or the fallback when the roles hide the property, its subject, or a subject that is the value |
+| `Permissions.TryRead(device, static device => device.IsConnected, out var isConnected)` | False when the roles hide the value, so that a hidden value differs from a null one |
+| `Permissions.ReadSubjects(device, static device => device.Pins)` | The child subjects of a collection or dictionary that the roles do not hide, empty when they hide the property |
+| `Permissions.TryReadSubjects(device, static device => device.Pins, out var pins)` | False when the roles hide the property, so that a hidden collection differs from an empty one |
+
+The getter is a lambda that reads one property of its parameter, such as `static device => device.Title`. The name of the property comes from its source text, which the compiler passes, so a getter written in any other form, such as a chain, a method call or a captured variable, throws an `ArgumentException`; never pass the text by hand. The getter runs only after the check. A single subject that is the value is also checked for being visible. A collection of subjects, also one typed as an interface that subjects implement such as `IPowerMeter[]`, goes through `ReadSubjects`, which checks each one and leaves out an item that is not a subject. `Read` throws for a collection of a type that derives from `IInterceptorSubject` and does not check the items of any other. A test scans the compiled code of every widget of HomeBlaze and fails on a read of a subject outside such a getter, on a getter that reads another property than its text names, and on a collection of subjects read with `Read` or `TryRead` (`WidgetReadGuardTests` in `HomeBlaze.Host.Tests`). A value must never look like another one because it is hidden:
+
+- **A value that can be missing** renders as missing, such as with a dash, when the roles hide it. Anything else is left out, such as the chip of a connection state, a count or a progress bar, which would otherwise show false or zero.
+- **What follows from a value** follows the checked value as well: icons, colors, texts, conditions and tooltips. The icon of an unknown lock state, for example, is neither a locked nor an unlocked lock.
+- **A control that shows a current value**, such as a switch or a slider, is left out when the roles hide the value, as it would show off or zero. `Permissions.CanRead(subject, propertyName)` answers whether the viewer is shown a property without its value, which is false as well when the subject is not visible. A control that shows none, such as a button, only needs the check of its operation.
+
+`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
+
+A widget runs an operation of its subject by name through `OperationInvoker.InvokeAsync(..., subject, methodName, arguments, ...)` from `HomeBlaze.Components`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
+
+```razor
+@inject IUserPermissions Permissions
+@inject IServiceProvider ServiceProvider
+@inject IDialogService DialogService
+
+@{
+    var canStop = MotorSubject is { } motor && Permissions.CanInvoke(motor, nameof(Motor.StopAsync));
+}
+<MudButton Disabled="@(!canStop)" title="@(canStop ? null : AccessDeniedTexts.Tooltip)" OnClick="StopAsync">Stop</MudButton>
+
+@code {
+    private Task StopAsync() =>
+        OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, MotorSubject!, nameof(Motor.StopAsync), null, CancellationToken.None);
+}
+```
+
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes, and writes through `PropertyWriter` from `HomeBlaze.Components.Controls`, which persists a changed `[Configuration]` property through its owner. The controls of a page write this way. What a method writes itself is not checked again.
+
+A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `Permissions.CanEdit` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, write no member, run and administer nothing, and forward `CanWriteMetadata` and `CanEdit` to the permissions of the agent or MCP client, see [Security Design](../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 
 A widget that shows nothing, with a chip while it is edited inline. `Selection` is only set while the page is edited inline, never in the Split preview:
 
@@ -1739,7 +1807,7 @@ The page author sees the sidebar with a width of 200 pixels at the left and the 
 
 ### Edit Components
 
-Edit components provide configuration forms:
+Edit components provide configuration forms. The Edit button and the save of an Edit component require that the person may administer every `[Configuration]` property of the subject, so a subject without any has no Edit button, unless the component saves through an [edit operation](#operations):
 
 ```razor
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(Motor))]
@@ -1805,7 +1873,6 @@ Edit components provide configuration forms:
 | `IsDirtyChanged` | Event fired when dirty state changes |
 | `IsCreating` | Set by the hosting panel: `true` while the subject is being created, `false` while it is edited |
 | `SaveAsync` | Persist changes |
-| `SavedSubject` | The subject whose configuration the host writes after `SaveAsync`; null, the default, for the edited subject. Only a component that replaces the edited subject sets it |
 
 A component raises `IsValidChanged` whenever `IsValid` changes. The remarks on `ISubjectEditComponent.IsValidChanged` describe what the dialogs and the page editor do with it. The handler of `@bind-Value:after` runs each time the bound value is committed, whichever way it changed (typing, pasting, autofill), which a key handler such as `OnKeyUp` does not cover. A text field commits its value when it loses focus, and with `Immediate="true"` on every keystroke.
 

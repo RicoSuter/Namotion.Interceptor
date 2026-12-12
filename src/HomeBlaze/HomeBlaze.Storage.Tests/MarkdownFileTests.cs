@@ -3,8 +3,10 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.Pages;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
@@ -297,7 +299,7 @@ public class MarkdownFileTests
         await markdown.OnFileChangedAsync(CancellationToken.None);
 
         // Act
-        var result = markdown.ReadEvaluatedContent();
+        var result = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Missing: ", result);
@@ -313,7 +315,7 @@ public class MarkdownFileTests
         await markdown.OnFileChangedAsync(CancellationToken.None);
 
         // Act
-        var result = markdown.ReadEvaluatedContent();
+        var result = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("# Heading\n\nPlain body, no expressions.", result);
@@ -329,7 +331,7 @@ public class MarkdownFileTests
         await markdown.OnFileChangedAsync(CancellationToken.None);
 
         // Act
-        var result = markdown.ReadEvaluatedContent();
+        var result = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(string.Empty, result);
@@ -346,7 +348,7 @@ public class MarkdownFileTests
             "Relative: {{ ../../Devices/motor/CurrentSpeed }}, absolute: {{ /Devices/motor/CurrentSpeed }}, missing: {{ does/not/exist }}");
 
         // Act
-        var result = includeSourcePaths is { } include ? markdown.ReadEvaluatedContent(include) : markdown.ReadEvaluatedContent();
+        var result = includeSourcePaths is { } include ? markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted, include) : markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, result);
@@ -366,7 +368,26 @@ public class MarkdownFileTests
         var parameter = Assert.Single(method.Parameters, parameter => parameter.RequiresInput);
         Assert.Equal("includeSourcePaths", parameter.Name);
         Assert.True(parameter.IsNullable);
-        Assert.Equal("Text", await method.InvokeAsync([null], serviceProvider: null, CancellationToken.None));
+        Assert.Contains(method.Parameters, service => service.IsFromServices && service.Type == typeof(IUserPermissions));
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(FixedPermissions.DenyAll).BuildServiceProvider();
+        Assert.Equal("Text", await method.InvokeAsync([null], services, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("ReplaceContent", new object[] { "# Rewritten" })]
+    [InlineData("ReplaceText", new object[] { "Text", "Rewritten" })]
+    public async Task WhenAPageOperationRunsWithTheServicesOfACallerWhoMayNotEdit_ThenItIsRefused(string methodName, object[] parameters)
+    {
+        // Arrange: as the browser and automations run an operation, with the permissions of the caller as a service
+        var markdown = await CreatePageInGraphAsync("Text");
+        var method = (MethodMetadata)markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!.GetValue()!;
+        var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotEdit = { content } }).BuildServiceProvider();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => method.InvokeAsync(parameters, services, CancellationToken.None));
+        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
+        Assert.Equal("Text", await ReadStoredPageAsync(markdown));
     }
 
     [Theory]
@@ -380,7 +401,7 @@ public class MarkdownFileTests
             new EmbeddedSecretDevice { Password = "s3cr3t", Host = "visible" });
 
         // Act
-        var result = markdown.ReadEvaluatedContent(includeSourcePaths);
+        var result = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted, includeSourcePaths);
 
         // Assert
         Assert.Equal(expected, result);
@@ -398,8 +419,8 @@ public class MarkdownFileTests
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Empty(expressions["/Devices/motor/Password"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -450,7 +471,7 @@ public class MarkdownFileTests
 
         // Act
         var raw = markdown.ReadRawContent();
-        var evaluated = markdown.ReadEvaluatedContent();
+        var evaluated = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.IsType<EmbeddedSecretDevice>(markdown.Children["gateway"]);
@@ -496,9 +517,9 @@ public class MarkdownFileTests
 
         // Act
         var probeException = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(probe, probe, CancellationToken.None));
+            () => markdown.ReplaceTextAsync(probe, probe, FixedPermissions.Unrestricted, CancellationToken.None));
         var wrongGuessException = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync(wrongGuess, wrongGuess, CancellationToken.None));
+            () => markdown.ReplaceTextAsync(wrongGuess, wrongGuess, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Equal(wrongGuessException.Message, probeException.Message);
@@ -516,7 +537,7 @@ public class MarkdownFileTests
         var content = PageWithSecretBlock.Replace("Password=s3cr3t", "Password=" + password) + "\n\nAdded text.";
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(content, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.StartsWith("Only layout blocks can be added", exception.Message);
         Assert.Equal(PageWithSecretBlock, await ReadStoredPageAsync(markdown));
     }
@@ -529,8 +550,8 @@ public class MarkdownFileTests
         var content = markdown.ReadRawContent()!.Replace("The gateway", "The main gateway") + "\n\nAdded text.";
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
-        await markdown.ReplaceTextAsync("Added text.", "Added and changed text.", CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
+        await markdown.ReplaceTextAsync("Added text.", "Added and changed text.", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.Contains("Password=***", content);
@@ -548,13 +569,13 @@ public class MarkdownFileTests
 
         // Act
         await markdown.ReplaceContentAsync(
-            "# Gateway\n\n:: HomeBlaze.Components.Card Title=Note\nA layout card.\n::\n\n" + view, CancellationToken.None);
+            "# Gateway\n\n:: HomeBlaze.Components.Card Title=Note\nA layout card.\n::\n\n" + view, FixedPermissions.Unrestricted, CancellationToken.None);
         await markdown.OnFileChangedAsync(CancellationToken.None);
         var wrapped = await Record.ExceptionAsync(() => markdown.ReplaceContentAsync(
             ":: HomeBlaze.Components.Card Title=Around\n" + view.Replace("::\n", "::::\n").Replace(":: ", ":::: ") + "\n::",
-            CancellationToken.None));
+            FixedPermissions.Unrestricted, CancellationToken.None));
         var guessed = await Record.ExceptionAsync(() => markdown.ReplaceContentAsync(
-            "# Gateway\n\n" + PageWithSecretBlock, CancellationToken.None));
+            "# Gateway\n\n" + PageWithSecretBlock, FixedPermissions.Unrestricted, CancellationToken.None));
 
         // Assert
         Assert.Contains("Password=***", view);
@@ -581,23 +602,20 @@ public class MarkdownFileTests
         var scope = (IPathScope)markdown;
 
         // Act
-        var evaluated = markdown.ReadEvaluatedContent();
-        var withSourcePaths = markdown.ReadEvaluatedContent(includeSourcePaths: true);
+        var evaluated = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
+        var withSourcePaths = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted, includeSourcePaths: true);
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToList();
         var tile = Assert.IsType<HomeBlaze.Components.ValueTile>(scope.TryGetNamedSubject("tile"));
         var indicator = Assert.IsType<HomeBlaze.Components.Indicator>(scope.TryGetNamedSubject("indicator"));
-        var hostReading = HomeBlaze.Components.ValueReader.Read(resolver, tile, "../../Devices/motor/Host", null, null);
+        var hostReading = HomeBlaze.Components.ValueReader.Read(resolver, tile, "../../Devices/motor/Host", null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.StartsWith("Raw: , display: , public: visible.", evaluated);
         Assert.StartsWith("Raw: , display: , public: visible (/Devices/motor/Host).", withSourcePaths);
         Assert.All(expressions.Where(expression => expression.Text == path), expression =>
-        {
-            Assert.Null(expression.Value);
-            Assert.Equal(string.Empty, expression.GetText(timeZone: null));
-        });
-        Assert.True(HomeBlaze.Components.ValueReader.Read(resolver, tile, tile.Path, null, null).IsMissing);
-        Assert.Null(HomeBlaze.Components.ValueReader.ReadValue(resolver, indicator, indicator.Path));
+            Assert.Empty(expression.GetText(timeZone: null, FixedPermissions.Unrestricted)));
+        Assert.True(HomeBlaze.Components.ValueReader.Read(resolver, tile, tile.Path, null, null, FixedPermissions.Unrestricted).IsMissing);
+        Assert.Null(HomeBlaze.Components.ValueReader.ReadValue(resolver, indicator, indicator.Path, FixedPermissions.Unrestricted));
         Assert.Equal("visible", hostReading.Value);
         Assert.DoesNotContain("s3cr3t", evaluated);
     }
@@ -612,16 +630,16 @@ public class MarkdownFileTests
         var markdown = await CreatePageInGraphAsync(content);
 
         // Act
-        var evaluated = markdown.ReadEvaluatedContent();
+        var evaluated = markdown.ReadEvaluatedContent(FixedPermissions.Unrestricted);
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
         Assert.EndsWith("Own: , relative: , absolute: , title: Page.", evaluated);
         Assert.DoesNotContain("s3cr3t", evaluated);
-        Assert.Null(expressions["Content"].Value);
-        Assert.Null(expressions["../page.md/Content"].Value);
-        Assert.Null(expressions["/Docs/page.md/Content"].Value);
-        Assert.Equal("Page", expressions["Title"].Value);
+        Assert.Empty(expressions["Content"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Empty(expressions["../page.md/Content"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Empty(expressions["/Docs/page.md/Content"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", expressions["Title"].GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -634,7 +652,7 @@ public class MarkdownFileTests
         var content = view + new string('a', MarkdownFile.MaxContentSize - Encoding.UTF8.GetByteCount(view));
 
         // Act
-        await markdown.ReplaceContentAsync(content, CancellationToken.None);
+        await markdown.ReplaceContentAsync(content, FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         var stored = await ReadStoredPageAsync(markdown);
@@ -651,7 +669,7 @@ public class MarkdownFileTests
 
         // Act
         var view = markdown.ReadRawContent();
-        await markdown.ReplaceTextAsync("Text.", "Changed text.", CancellationToken.None);
+        await markdown.ReplaceTextAsync("Text.", "Changed text.", FixedPermissions.Unrestricted, CancellationToken.None);
 
         // Assert
         Assert.DoesNotContain("s3cr3t", view);
@@ -677,8 +695,8 @@ public class MarkdownFileTests
             .ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Empty(expressions["/Devices/motor/Password"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -697,7 +715,7 @@ public class MarkdownFileTests
             first => Assert.True(first.EndsWithBlock),
             error => Assert.Contains("markdown-block-error", error.Html),
             after => Assert.True(after.StartsWithBlock));
-        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children.Values, timeZone: null).Select(segment => segment.Html).ToArray();
+        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children.Values, timeZone: null, FixedPermissions.Unrestricted).Select(segment => segment.Html).ToArray();
         Assert.Equal(3, markup.Length);
         Assert.Contains("markdown-block-error", markup[1]);
     }

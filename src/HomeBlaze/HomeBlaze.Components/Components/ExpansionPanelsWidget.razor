@@ -1,11 +1,12 @@
 @using System.Runtime.CompilerServices
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ExpansionPanels))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @{
-    // Read once per render and never kept: a reload assigns a new array.
+    // Read once per render and never kept: a reload assigns a new array. A panel the roles hide is neither named nor rendered.
     var layout = Subject as ExpansionPanels;
-    var panels = layout?.Panels ?? [];
+    var panels = Permissions.GetVisible(layout?.Panels ?? []);
 }
 
 <MudExpansionPanels MultiExpansion="@(layout?.Single != true)" data-testid="expansion-panels">

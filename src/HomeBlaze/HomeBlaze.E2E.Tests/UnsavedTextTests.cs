@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using HomeBlaze.Authorization;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 
@@ -97,12 +99,7 @@ public class UnsavedTextTests
     {
         // Arrange
         var page = await OpenPageAsync("Inline");
-        var wrapper = page.GetTextWrapper("Saved paragraph.");
-        var actionBar = await wrapper.SelectWidgetAsync();
-        await actionBar.GetByTestId("edit-subject-button").ClickAsync();
-        await page.WaitForTextEditorFocusAsync();
-        await page.Keyboard.TypeAsync(Typed);
-        await page.WaitForFunctionAsync(AsksBeforeUnload, null, new() { Timeout = Timeout });
+        await TypeIntoTextDialogAsync(page);
 
         // Act: the dialog covers the links, so the app navigates as the back button of a phone would.
         await page.EvaluateAsync("url => Blazor.navigateTo(url)", "/browser");
@@ -121,10 +118,65 @@ public class UnsavedTextTests
         await Assertions.Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0, new() { Timeout = Timeout });
     }
 
+    [Fact]
+    public async Task WhenAPersonSignsOutWithUnsavedTextInTwoTabs_ThenBothTabsAreLeftWithoutAPromptAndShowTheSignIn()
+    {
+        // Arrange
+        var userName = TestNames.Create("unsaved");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.EverythingName);
+        await _fixture.WriteDemoPageAsync(PageName, Content);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+        var otherPage = await page.Context.NewPageAsync();
+        await OpenPageAsync(otherPage, "Inline");
+        await TypeIntoTextDialogAsync(otherPage);
+        await OpenPageAsync(page, "Source");
+        await TypeIntoPageEditorAsync(page);
+
+        foreach (var tab in new[] { page, otherPage })
+        {
+            // Until the script that signs out with the messages to the other tabs is there, the browser posts the form.
+            await tab.WaitForFunctionAsync(
+                "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/SignOutForm.'))",
+                null, new() { Timeout = Timeout });
+        }
+
+        // Dismissing the prompt cancels the navigation, so a tab that shows one stays on its page.
+        var prompts = new ConcurrentQueue<string>();
+        page.Dialog += (_, dialog) => RecordAndDismiss("signing-out tab", dialog);
+        otherPage.Dialog += (_, dialog) => RecordAndDismiss("other tab", dialog);
+
+        // Act
+        await page.GetByTestId("user-menu").ClickAsync();
+        await page.Locator(".mud-popover-open").GetByRole(AriaRole.Menuitem, new() { Name = "Sign out" }).ClickAsync();
+
+        // Assert
+        try
+        {
+            await Assertions.Expect(page.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
+            await Assertions.Expect(otherPage.Locator("#sign-in-user-name")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        }
+        finally
+        {
+            Assert.Empty(prompts);
+        }
+
+        void RecordAndDismiss(string tab, IDialog dialog)
+        {
+            prompts.Enqueue($"{tab}: {dialog.Type}");
+            _ = dialog.DismissAsync();
+        }
+    }
+
     private async Task<IPage> OpenPageAsync(string mode)
     {
         await _fixture.WriteDemoPageAsync(PageName, Content);
         var page = await _fixture.CreatePageAsync();
+        await OpenPageAsync(page, mode);
+        return page;
+    }
+
+    private async Task OpenPageAsync(IPage page, string mode)
+    {
         await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{PageName}");
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await page.WaitUntilInteractiveAsync(Timeout);
@@ -136,8 +188,6 @@ public class UnsavedTextTests
         {
             await page.SelectEditModeAsync(mode);
         }
-
-        return page;
     }
 
     // Waits until the server knows of the change, which it tells the browser for its prompt before a reload.
@@ -147,6 +197,17 @@ public class UnsavedTextTests
         await Assertions.Expect(editorContent).ToBeVisibleAsync(new() { Timeout = Timeout });
         await editorContent.ClickAsync();
         await page.Keyboard.PressAsync("ControlOrMeta+End");
+        await page.Keyboard.TypeAsync(Typed);
+        await page.WaitForFunctionAsync(AsksBeforeUnload, null, new() { Timeout = Timeout });
+    }
+
+    // Opens the text dialog of the page, which must be in the Inline mode, and waits as TypeIntoPageEditorAsync does.
+    private static async Task TypeIntoTextDialogAsync(IPage page)
+    {
+        var wrapper = page.GetTextWrapper("Saved paragraph.");
+        var actionBar = await wrapper.SelectWidgetAsync();
+        await actionBar.GetByTestId("edit-subject-button").ClickAsync();
+        await page.WaitForTextEditorFocusAsync();
         await page.Keyboard.TypeAsync(Typed);
         await page.WaitForFunctionAsync(AsksBeforeUnload, null, new() { Timeout = Timeout });
     }

@@ -9,8 +9,8 @@ namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
 /// Checks path patterns: whether one is valid, whether one or those of a role name subjects instead of members, and
-/// whether a deny pattern leaves what is below the member it names allowed, against the graph of the current root. Also
-/// checks whether a type name is valid. Validation results are cached per value. Thread-safe.
+/// whether a deny pattern leaves what is below the member it names allowed, against the graph of the current root, and
+/// whether a deny rule matches any member of a known subject. Also checks whether a type name is valid. Validation results are cached per value. Thread-safe.
 /// </summary>
 internal sealed class PathPatternChecks
 {
@@ -21,6 +21,7 @@ internal sealed class PathPatternChecks
 
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
+    private readonly ISubjectRegistry _registry;
     private readonly Func<IInterceptorSubject?> _rootProvider;
     private readonly PathProviderBase _pathProvider;
 
@@ -28,8 +29,9 @@ internal sealed class PathPatternChecks
     private readonly ConcurrentDictionary<string, string?> _pathPatternErrors = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string?> _typeNameErrors = new(StringComparer.Ordinal);
 
-    public PathPatternChecks(Func<IInterceptorSubject?> rootProvider, PathProviderBase pathProvider)
+    public PathPatternChecks(ISubjectRegistry registry, Func<IInterceptorSubject?> rootProvider, PathProviderBase pathProvider)
     {
+        _registry = registry;
         _rootProvider = rootProvider;
         _pathProvider = pathProvider;
     }
@@ -72,6 +74,13 @@ internal sealed class PathPatternChecks
     public string? GetWarnings(AuthorizationRole role) =>
         _rootProvider()?.TryGetRegisteredSubject() is { } root ? GetWarning(role, root, _pathProvider) : null;
 
+    /// <summary>
+    /// Gets whether a deny rule matches a member of a known subject, see <see cref="DenyRuleMatcher.Matches"/>, or null
+    /// when it does not compile or the root of the graph is not loaded.
+    /// </summary>
+    public bool? DenyRuleMatchesAnyMember(PermissionRule rule) =>
+        _rootProvider() is { } root ? ScanForMatch(rule, root) : null;
+
     private string? GetCachedError(ConcurrentDictionary<string, string?> errors, string value, Func<string, PathProviderBase, string?> validate)
     {
         if (errors.TryGetValue(value, out var error))
@@ -86,6 +95,25 @@ internal sealed class PathPatternChecks
         }
 
         return errors.GetOrAdd(value, error);
+    }
+
+    // The graph can change while it is read and the getters on the paths of the rule can throw; the answer is advisory,
+    // so it is then taken as a match, which warns of nothing.
+    private bool? ScanForMatch(PermissionRule rule, IInterceptorSubject root)
+    {
+        if (DenyRuleMatcher.Create(rule, _pathProvider, root) is not { } matcher)
+        {
+            return null;
+        }
+
+        try
+        {
+            return matcher.MatchesAny(_registry.KnownSubjects.Values);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
     }
 
     private string? GetValidPatternWarning(string pattern, Func<string, RegisteredSubject, PathProviderBase, string?> getWarning) =>
@@ -115,8 +143,8 @@ internal sealed class PathPatternChecks
         return TryCheck(root, (role, root, pathProvider), static state => JoinWarnings(state.role, state.root, state.pathProvider));
     }
 
-    // The graph can change while it is read, as in AuthorizationService.BuildSnapshot, and resolving a pattern calls the
-    // getters on its path, which can throw. The warning is advisory, so it is then left out rather than failing the policy.
+    // The graph can change while it is read, and resolving a pattern calls the getters on its path, which can throw. The
+    // warning is advisory, so it is then left out rather than failing the policy.
     // Paths start at the root only while it has no parents, see AuthorizationDefinition.Create, so no pattern is resolved
     // below a root with parents.
     private static string? TryCheck<TState>(RegisteredSubject root, TState state, Func<TState, string?> check)

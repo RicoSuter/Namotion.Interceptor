@@ -1,607 +1,342 @@
-using System.Reactive.Concurrency;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
-using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
 
-public sealed class RoleOperationsTests : IDisposable
+public sealed class RoleOperationsTests
 {
-    private const string ChangedMessage =
-        "The role was changed, renamed or deleted, or its file was reloaded, since it was opened. Open it again and repeat the change.";
-
+    private const string DetachedMessage = "The role is not part of an Authorization subject. It may have been deleted.";
+    private const string BuiltInRoleReason = "Built-in roles cannot be edited, renamed or deleted.";
     private const string DetachedAuthorizationMessage = "The Authorization subject is not part of the graph. It may have been deleted.";
 
-    private const string InvalidNameMessage =
-        "The role name is not valid. Use lowercase letters a-z, digits, '.', '-' or '_', starting with a letter or digit, at most 64 characters.";
-
-    private readonly IInterceptorSubjectContext _context = TestContext.Create();
-    private readonly ServiceProvider _serializerServices = new ServiceCollection().BuildServiceProvider();
-    private readonly RootManager _rootManager;
-    private readonly AuthorizationService _service;
-    private readonly RecordingConfigurationWriter _writer;
     private readonly Authorization _authorization;
+    private readonly RecordingRoleStore _roleStore;
 
     public RoleOperationsTests()
     {
-        var typeProvider = new TypeProvider();
-        _rootManager = new RootManager(
-            new SubjectTypeRegistry(typeProvider),
-            new ConfigurableSubjectSerializer(typeProvider, _serializerServices),
-            _context,
-            new SubjectPathResolver(_context, () => null),
-            new HomeBlaze.Services.Messaging.EventBus());
-        _service = new AuthorizationService(_context, () => _writer);
-        _authorization = new Authorization
+        _authorization = new Authorization();
+        _ = new TestRoot(TestContext.Create())
         {
-            Roles = new Dictionary<string, Role>(StringComparer.Ordinal)
-            {
-                ["kitchen"] = new Role(),
-                ["garden"] = new Role()
-            }
+            Children = new Dictionary<string, IInterceptorSubject> { ["Authorization"] = _authorization }
         };
-        _writer = new RecordingConfigurationWriter(_context)
-        {
-            Children = new Dictionary<string, IInterceptorSubject>
-            {
-                ["Authorization"] = _authorization,
-                ["Device"] = new TagTestSubject()
-            }
-        };
-    }
-
-    public void Dispose()
-    {
-        _service.Dispose();
-        _rootManager.Dispose();
-        _serializerServices.Dispose();
+        _authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen" }, new AuthorizationRole { Name = "garden" }]);
+        _roleStore = new RecordingRoleStore(_authorization);
     }
 
     [Fact]
-    public async Task WhenARoleIsAdded_ThenANewDictionaryHoldsTheExistingRolesAndANewEmptyOneAndTheConfigurationIsWrittenOnce()
+    public void WhenRolesAreReplaced_ThenTheBuiltInRolesComeFirstWithTheirRulesAndDescriptions()
+    {
+        // Act
+        _authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen" }, new AuthorizationRole { Name = "garden" }]);
+
+        // Assert
+        Assert.Equal(
+            [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "kitchen", "garden"],
+            _authorization.Roles.Keys);
+        foreach (var builtInRole in BuiltInRoles.All)
+        {
+            var role = _authorization.Roles[builtInRole.Name];
+            Assert.True(role.IsBuiltIn);
+            Assert.Equal(BuiltInRoles.GetDescription(builtInRole.Name), role.Description);
+            Assert.Equal(builtInRole.Includes, role.Includes);
+            Assert.Equal(builtInRole.Allow, role.Allow);
+            Assert.Equal(builtInRole.Deny, role.Deny);
+            Assert.False(role.IsEditEnabled);
+            Assert.False(role.IsRenameEnabled);
+            Assert.False(role.IsDeleteEnabled);
+            Assert.Equal(BuiltInRoleReason, role.EditDisabledReason);
+            Assert.Equal(BuiltInRoleReason, role.RenameDisabledReason);
+            Assert.Equal(BuiltInRoleReason, role.DeleteDisabledReason);
+        }
+
+        var kitchen = _authorization.Roles["kitchen"];
+        Assert.False(kitchen.IsBuiltIn);
+        Assert.Null(kitchen.Description);
+        Assert.True(kitchen.IsEditEnabled);
+        Assert.True(kitchen.IsRenameEnabled);
+        Assert.True(kitchen.IsDeleteEnabled);
+        Assert.Null(kitchen.EditDisabledReason);
+        Assert.Null(kitchen.RenameDisabledReason);
+        Assert.Null(kitchen.DeleteDisabledReason);
+    }
+
+    [Fact]
+    public void WhenACustomRoleHasTheNameOfABuiltInRole_ThenTheBuiltInEntryStays()
+    {
+        // Act
+        _authorization.ReplaceRoles([new AuthorizationRole { Name = BuiltInRoles.ReaderName, Allow = [new PermissionRule { Actions = [PermissionAction.Write] }] }]);
+
+        // Assert
+        var reader = _authorization.Roles[BuiltInRoles.ReaderName];
+        Assert.True(reader.IsBuiltIn);
+        Assert.Equal(BuiltInRoles.All.Single(role => role.Name == BuiltInRoles.ReaderName).Allow, reader.Allow);
+        Assert.Equal(BuiltInRoles.All.Select(role => role.Name), _authorization.Roles.Keys);
+    }
+
+    [Fact]
+    public void WhenAnAuthorizationIsCreated_ThenItListsOnlyTheBuiltInRoles()
+    {
+        // Act
+        var authorization = new Authorization();
+
+        // Assert
+        Assert.Equal(BuiltInRoles.All.Select(role => role.Name), authorization.Roles.Keys);
+    }
+
+    [Fact]
+    public async Task WhenABuiltInRoleIsEditedRenamedOrDeleted_ThenEachThrowsWithoutAskingTheStore()
     {
         // Arrange
-        var previousRoles = _authorization.Roles;
+        var reader = _authorization.Roles[BuiltInRoles.ReaderName];
+
+        // Act & Assert
+        var edit = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.EditAsync([], [], [], _roleStore, CancellationToken.None));
+        var rename = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.RenameAsync("readers", _roleStore, CancellationToken.None));
+        var delete = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.DeleteAsync(_roleStore, CancellationToken.None));
+        Assert.Equal(BuiltInRoleReason, edit.Message);
+        Assert.Equal(BuiltInRoleReason, rename.Message);
+        Assert.Equal(BuiltInRoleReason, delete.Message);
+        Assert.Empty(_roleStore.Saves);
+        Assert.Empty(_roleStore.Renames);
+        Assert.Empty(_roleStore.Deletes);
+    }
+
+    [Fact]
+    public void WhenTheRoleIsBuiltIn_ThenNoViewerMayInvokeItsEditOperation()
+    {
+        // Arrange
+        var reader = _authorization.Roles[BuiltInRoles.ReaderName];
         var kitchen = _authorization.Roles["kitchen"];
 
         // Act
-        await _authorization.AddRoleAsync(" pantry ", _rootManager);
+        var canEditReader = FixedPermissions.Unrestricted.CanInvokeEditOperation(reader);
+        var canEditKitchen = FixedPermissions.Unrestricted.CanInvokeEditOperation(kitchen);
 
         // Assert
-        Assert.NotSame(previousRoles, _authorization.Roles);
-        Assert.Equal(["kitchen", "garden", "pantry"], _authorization.Roles.Keys);
+        Assert.False(canEditReader);
+        Assert.True(canEditKitchen);
+    }
+
+    [Fact]
+    public async Task WhenARoleIsEdited_ThenTheStoreSavesTheRulesUnderItsNameWithItsStamp()
+    {
+        // Arrange
+        var kitchen = _authorization.Roles["kitchen"];
+        var allow = new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] };
+        var deny = new PermissionRule { Paths = ["**/Secret*"], Actions = [PermissionAction.Write] };
+
+        // Act
+        await kitchen.EditAsync([BuiltInRoles.ReaderName], [allow], [deny], _roleStore, CancellationToken.None);
+
+        // Assert
+        var (originalName, role, stamp) = Assert.Single(_roleStore.Saves);
+        Assert.Equal("kitchen", originalName);
+        Assert.Equal(RecordingRoleStore.GetStamp("kitchen"), stamp);
+        Assert.Equal(new AuthorizationRole { Name = "kitchen", Includes = [BuiltInRoles.ReaderName], Allow = [allow], Deny = [deny] }, role);
+        Assert.Equal([allow], _authorization.Roles["kitchen"].Allow);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreRefusesTheEdit_ThenEditingThrowsItsErrorAndTheRoleStays()
+    {
+        // Arrange
+        _roleStore.Refusal = "The role 'kitchen' changed since you opened it.";
+        var kitchen = _authorization.Roles["kitchen"];
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => kitchen.EditAsync([], [new PermissionRule { Actions = [PermissionAction.Read] }], [], _roleStore, CancellationToken.None));
+        Assert.Equal(_roleStore.Refusal, exception.Message);
         Assert.Same(kitchen, _authorization.Roles["kitchen"]);
-        Assert.Empty(_authorization.Roles["pantry"].Allow);
-        var write = Assert.Single(_writer.Writes);
-        Assert.Same(_authorization, write.Subject);
-        Assert.Equal(["kitchen", "garden", "pantry"], write.RoleNames);
-    }
-
-    [Theory]
-    [InlineData("garden", "A role with this name exists already.")]
-    [InlineData("reader", "The name 'reader' is reserved for a built-in role.")]
-    [InlineData("  ", "Enter a name.")]
-    [InlineData("kitchen/lights", InvalidNameMessage)]
-    [InlineData("Garden", InvalidNameMessage)]
-    [InlineData("System", InvalidNameMessage)]
-    public async Task WhenTheNameIsInvalid_ThenAddingThrowsItsErrorAndChangesAndWritesNothing(string name, string error)
-    {
-        // Arrange
-        var previousRoles = _authorization.Roles;
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync(name, _rootManager));
-        Assert.Equal(error, exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
     }
 
     [Fact]
-    public async Task WhenTheWriterWritesNothing_ThenAddingThrowsAndTheRoleStaysAdded()
+    public async Task WhenARoleIsAdded_ThenTheStoreSavesItTrimmedWithoutRulesAndTheRoleIsShown()
     {
-        // Arrange
-        _writer.IsWriting = false;
+        // Act
+        await _authorization.AddRoleAsync(" pantry ", _roleStore, CancellationToken.None);
 
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("pantry", _rootManager));
-        Assert.Equal("The role 'pantry' was added, but the configuration was not saved and will be lost on restart.", exception.Message);
+        // Assert
+        var (originalName, role, stamp) = Assert.Single(_roleStore.Saves);
+        Assert.Null(originalName);
+        Assert.Null(stamp);
+        Assert.Equal("pantry", role.Name);
+        Assert.Empty(role.Includes);
+        Assert.Empty(role.Allow);
+        Assert.Empty(role.Deny);
         Assert.True(_authorization.Roles.ContainsKey("pantry"));
     }
 
     [Fact]
-    public async Task WhenTheWriteFails_ThenAddingThrowsWithItsErrorAndTheRoleStaysAdded()
+    public async Task WhenTheNameIsBlank_ThenAddingThrowsWithoutAskingTheStore()
     {
-        // Arrange
-        var writeException = new IOException("The disk is full.");
-        _writer.WriteException = writeException;
-
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("pantry", _rootManager));
-        Assert.Equal(
-            "The role 'pantry' was added, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
-            exception.Message);
-        Assert.Same(writeException, exception.InnerException);
-        Assert.True(_authorization.Roles.ContainsKey("pantry"));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _authorization.AddRoleAsync("  ", _roleStore, CancellationToken.None));
+        Assert.Equal("Enter a name.", exception.Message);
+        Assert.Empty(_roleStore.Saves);
     }
 
     [Fact]
-    public async Task WhenTheAuthorizationIsNotInTheGraph_ThenAddingThrowsAndChangesAndWritesNothing()
+    public async Task WhenTheStoreRefusesTheRole_ThenAddingThrowsItsErrorAndTheRolesStayAsTheyWere()
     {
         // Arrange
-        var previousRoles = _authorization.Roles;
-        _writer.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = _writer.Children["Device"] };
+        _roleStore.Refusal = "A role named 'garden' already exists.";
+        var roles = _authorization.Roles;
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.AddRoleAsync("pantry", _rootManager));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _authorization.AddRoleAsync("garden", _roleStore, CancellationToken.None));
+        Assert.Equal("A role named 'garden' already exists.", exception.Message);
+        Assert.Same(roles, _authorization.Roles);
+    }
+
+    [Fact]
+    public async Task WhenTheAuthorizationIsNotInTheGraph_ThenAddingThrowsWithoutAskingTheStore()
+    {
+        // Arrange
+        var detached = new Authorization();
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => detached.AddRoleAsync("pantry", _roleStore, CancellationToken.None));
         Assert.Equal(DetachedAuthorizationMessage, exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
+        Assert.Empty(_roleStore.Saves);
     }
 
     [Fact]
-    public async Task WhenARoleIsAddedEditedRenamedAndDeleted_ThenEachChangeIsOneAssignmentOfTheRoles()
-    {
-        // Arrange
-        var assignments = new List<string[]>();
-        using var subscription = _context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Subscribe(change =>
-            {
-                if (change.Property.Name == nameof(Authorization.Roles))
-                {
-                    assignments.Add([.. _authorization.Roles.Keys]);
-                }
-            });
-
-        // Act
-        await _authorization.AddRoleAsync("pantry", _rootManager);
-        var edited = _authorization.EditRole(_authorization.Roles["pantry"], [BuiltInRoles.ReaderName], [], [], _service);
-        await edited.RenameAsync("cellar", _service, _rootManager);
-        await _authorization.Roles["cellar"].DeleteAsync(_rootManager);
-
-        // Assert
-        Assert.Equal(
-            [["kitchen", "garden", "pantry"], ["kitchen", "garden", "pantry"], ["kitchen", "garden", "cellar"], ["kitchen", "garden"]],
-            assignments);
-    }
-
-    [Fact]
-    public async Task WhenARoleIsRenamed_ThenANewRoleWithItsRulesIsHeldUnderTheNewNameAndTheConfigurationIsWrittenOnce()
+    public async Task WhenARoleIsRenamed_ThenTheStoreRenamesItByItsHeldNameToTheTrimmedName()
     {
         // Arrange
         var kitchen = _authorization.Roles["kitchen"];
-        var rule = new PermissionRule { Paths = ["Device/**"], Actions = [PermissionAction.Read] };
-        kitchen.Includes = [BuiltInRoles.ReaderName];
-        kitchen.Allow = [rule];
-        kitchen.Deny = [rule];
-        var garden = _authorization.Roles["garden"];
 
         // Act
-        await kitchen.RenameAsync("pantry", _service, _rootManager);
+        await kitchen.RenameAsync(" pantry ", _roleStore, CancellationToken.None);
 
         // Assert
-        var pantry = _authorization.Roles["pantry"];
-        Assert.Equal(["pantry", "garden"], _authorization.Roles.Keys);
-        Assert.NotSame(kitchen, pantry);
-        Assert.Same(garden, _authorization.Roles["garden"]);
-        Assert.Equal([BuiltInRoles.ReaderName], pantry.Includes);
-        Assert.Equal([rule], pantry.Allow);
-        Assert.Equal([rule], pantry.Deny);
-        Assert.Equal("pantry", pantry.Title);
-        Assert.Null(kitchen.Title);
-        Assert.Equal(["pantry", "garden"], Assert.Single(_writer.Writes).RoleNames);
+        Assert.Equal([("kitchen", "pantry")], _roleStore.Renames);
+        Assert.True(_authorization.Roles.ContainsKey("pantry"));
+        Assert.False(_authorization.Roles.ContainsKey("kitchen"));
     }
 
-    [Theory]
-    [InlineData("garden", "A role with this name exists already.")]
-    [InlineData("reader", "The name 'reader' is reserved for a built-in role.")]
-    [InlineData("  ", "Enter a name.")]
-    [InlineData("kitchen/lights", InvalidNameMessage)]
-    [InlineData("Kitchen", InvalidNameMessage)]
-    public async Task WhenTheNewNameIsInvalid_ThenRenamingThrowsItsErrorAndChangesAndWritesNothing(string name, string error)
+    [Fact]
+    public async Task WhenTheNameIsUnchanged_ThenRenamingAsksNothingOfTheStore()
     {
         // Arrange
-        var previousRoles = _authorization.Roles;
+        var kitchen = _authorization.Roles["kitchen"];
+
+        // Act
+        await kitchen.RenameAsync("kitchen", _roleStore, CancellationToken.None);
+
+        // Assert
+        Assert.Empty(_roleStore.Renames);
+    }
+
+    [Fact]
+    public async Task WhenTheStoreRefusesTheRename_ThenRenamingThrowsItsError()
+    {
+        // Arrange
+        _roleStore.Refusal = "The name 'reader' is reserved for a built-in role.";
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["kitchen"].RenameAsync(name, _service, _rootManager));
-        Assert.Equal(error, exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
+            () => _authorization.Roles["kitchen"].RenameAsync("reader", _roleStore, CancellationToken.None));
+        Assert.Equal("The name 'reader' is reserved for a built-in role.", exception.Message);
     }
 
     [Fact]
-    public async Task WhenTheNameIsUnchanged_ThenRenamingAssignsAndWritesNothing()
+    public async Task WhenTheRenameIsCommittedWithAWarning_ThenRenamingThrowsTheWarning()
     {
         // Arrange
-        var previousRoles = _authorization.Roles;
-
-        // Act
-        await _authorization.Roles["kitchen"].RenameAsync(" kitchen ", _service, _rootManager);
-
-        // Assert
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Fact]
-    public async Task WhenTheWriterWritesNothing_ThenRenamingThrowsAndTheRoleStaysRenamed()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        _writer.IsWriting = false;
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
-        Assert.Equal("The role was renamed to 'pantry', but the configuration was not saved and will be lost on restart.", exception.Message);
-        Assert.Equal(["pantry", "garden"], _authorization.Roles.Keys);
-    }
-
-    [Fact]
-    public async Task WhenTheWriteFails_ThenRenamingThrowsWithItsErrorAndTheRoleStaysRenamed()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        var writeException = new IOException("The disk is full.");
-        _writer.WriteException = writeException;
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
-        Assert.Equal(
-            "The role was renamed to 'pantry', but the configuration could not be saved (The disk is full.) and will be lost on restart.",
-            exception.Message);
-        Assert.Same(writeException, exception.InnerException);
-        Assert.Equal(["pantry", "garden"], _authorization.Roles.Keys);
-    }
-
-    [Fact]
-    public async Task WhenTheRoleWasDeleted_ThenRenamingAndDeletingItThrowAndChangeNothing()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        _authorization.Roles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["garden"] = _authorization.Roles["garden"] };
-
-        // Act & Assert
-        var renameException = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("pantry", _service, _rootManager));
-        var deleteException = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.DeleteAsync(_rootManager));
-        Assert.Equal(ChangedMessage, renameException.Message);
-        Assert.Equal(ChangedMessage, deleteException.Message);
-        Assert.Equal(["garden"], _authorization.Roles.Keys);
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Fact]
-    public void WhenARoleIsEdited_ThenOnlyItIsReplacedAndItsPolicyHasTheWholeEdit()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        var garden = _authorization.Roles["garden"];
-        var previousRoles = _authorization.Roles;
-        var read = new PermissionRule { Paths = [$"**/{nameof(TagTestSubject.Plain)}"], Actions = [PermissionAction.Read] };
-        var write = new PermissionRule { Actions = [PermissionAction.Write] };
-
-        // Act
-        var edited = _authorization.EditRole(kitchen, [BuiltInRoles.OperatorName], [read], [write], _service);
-
-        // Assert
-        Assert.NotSame(previousRoles, _authorization.Roles);
-        Assert.Equal(["kitchen", "garden"], _authorization.Roles.Keys);
-        Assert.NotSame(kitchen, edited);
-        Assert.Same(edited, _authorization.Roles["kitchen"]);
-        Assert.Same(garden, _authorization.Roles["garden"]);
-        Assert.Equal([BuiltInRoles.OperatorName], edited.Includes);
-        Assert.Equal([read], edited.Allow);
-        Assert.Equal([write], edited.Deny);
-        Assert.Empty(kitchen.Allow);
-        var policy = _service.GetPolicy(["kitchen"]).Policy;
-        Assert.True(policy.CanRead(PlainMember()));
-        Assert.False(policy.CanWrite(PlainMember()));
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Theory]
-    [InlineData("edited")]
-    [InlineData("renamed")]
-    [InlineData("deleted")]
-    [InlineData("reloaded")]
-    public async Task WhenTheRoleChangedSinceItWasOpened_ThenEveryChangeThroughItIsRefusedAndTheOtherChangeIsKept(string change)
-    {
-        // Arrange
-        var opened = _authorization.Roles["kitchen"];
-        switch (change)
-        {
-            case "edited":
-                _authorization.EditRole(opened, [BuiltInRoles.ReaderName], [], [], _service);
-                break;
-            case "renamed":
-                await opened.RenameAsync("pantry", _service, _rootManager);
-                break;
-            case "deleted":
-                await opened.DeleteAsync(_rootManager);
-                break;
-            default:
-                _authorization.Roles = new Dictionary<string, Role> { ["kitchen"] = new(), ["garden"] = new() };
-                break;
-        }
-
-        var rolesAfterChange = _authorization.Roles;
-        var writeCount = _writer.Writes.Count;
-
-        // Act & Assert
-        var edit = Assert.Throws<InvalidOperationException>(() => _authorization.EditRole(opened, [], [], [], _service));
-        var rename = await Assert.ThrowsAsync<InvalidOperationException>(() => opened.RenameAsync("cellar", _service, _rootManager));
-        var delete = await Assert.ThrowsAsync<InvalidOperationException>(() => opened.DeleteAsync(_rootManager));
-        Assert.Equal([ChangedMessage, ChangedMessage, ChangedMessage], new[] { edit, rename, delete }.Select(exception => exception.Message));
-        Assert.Same(rolesAfterChange, _authorization.Roles);
-        Assert.Equal(writeCount, _writer.Writes.Count);
-    }
-
-    [Fact]
-    public async Task WhenAnotherRoleChangedSinceTheRoleWasOpened_ThenTheRoleCanStillBeChanged()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        _authorization.EditRole(_authorization.Roles["garden"], [BuiltInRoles.ReaderName], [], [], _service);
-        await _authorization.AddRoleAsync("pantry", _rootManager);
-
-        // Act
-        _authorization.EditRole(kitchen, [BuiltInRoles.OperatorName], [], [], _service);
-
-        // Assert
-        Assert.Equal(["kitchen", "garden", "pantry"], _authorization.Roles.Keys);
-        Assert.Equal([BuiltInRoles.OperatorName], _authorization.Roles["kitchen"].Includes);
-        Assert.Equal([BuiltInRoles.ReaderName], _authorization.Roles["garden"].Includes);
-    }
-
-    [Fact]
-    public void WhenAnotherAuthorizationHoldsTheRole_ThenEditingItThroughThisOneIsRefusedAndChangesNothing()
-    {
-        // Arrange
-        var kitchen = _authorization.Roles["kitchen"];
-        var otherRoles = new Dictionary<string, Role>(StringComparer.Ordinal) { ["kitchen"] = kitchen };
-        var other = new Authorization { Roles = otherRoles };
-        _writer.Children = new Dictionary<string, IInterceptorSubject>(_writer.Children) { ["Authorization"] = other };
-
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => _authorization.EditRole(kitchen, [BuiltInRoles.ReaderName], [], [], _service));
-        Assert.Equal(ChangedMessage, exception.Message);
-        Assert.Same(otherRoles, other.Roles);
-        Assert.Empty(kitchen.Includes);
-    }
-
-    [Fact]
-    public async Task WhenTheSameRoleIsEditedConcurrently_ThenExactlyOneEditIsKeptAndTheOthersAreRefused()
-    {
-        // Arrange
-        const int editors = 8;
-        for (var round = 0; round < 20; round++)
-        {
-            var opened = _authorization.Roles["kitchen"];
-            var start = new TaskCompletionSource();
-            var edits = Enumerable.Range(0, editors).Select(index =>
-                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-                {
-                    start.Task.Wait();
-                    return TryEdit(opened, index);
-                })).ToList();
-
-            // Act
-            start.SetResult();
-            var results = await Task.WhenAll(edits);
-
-            // Assert
-            var kept = Assert.Single(results, result => result.Edited is not null);
-            Assert.Same(kept.Edited, _authorization.Roles["kitchen"]);
-            Assert.Equal([$"**/Member{kept.Index}"], _authorization.Roles["kitchen"].Allow[0].Paths.AsEnumerable());
-            Assert.All(results.Where(result => result.Edited is null), result => Assert.Equal(ChangedMessage, result.Error));
-        }
-    }
-
-    [Fact]
-    public async Task WhenDifferentRolesAreChangedConcurrently_ThenNoChangeIsLost()
-    {
-        // Arrange
-        const int count = 8;
-        for (var index = 0; index < count; index++)
-        {
-            await _authorization.AddRoleAsync($"edited-{index}", _rootManager);
-        }
-
-        var start = new TaskCompletionSource();
-        var edits = Enumerable.Range(0, count).Select(index =>
-            DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-            {
-                start.Task.Wait();
-                return TryEdit(_authorization.Roles[$"edited-{index}"], index);
-            })).ToList();
-        var adds = Enumerable.Range(0, count).Select(index =>
-            DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-            {
-                start.Task.Wait();
-                return _authorization.AddRoleAsync($"added-{index}", _rootManager);
-            })).ToList();
-
-        // Act
-        start.SetResult();
-        await Task.WhenAll(adds);
-        var results = await Task.WhenAll(edits);
-
-        // Assert
-        Assert.All(results, result => Assert.Null(result.Error));
-        Assert.Equal(2 + (2 * count), _authorization.Roles.Count);
-        for (var index = 0; index < count; index++)
-        {
-            Assert.Equal([$"**/Member{index}"], _authorization.Roles[$"edited-{index}"].Allow[0].Paths.AsEnumerable());
-            Assert.Contains($"added-{index}", _authorization.Roles.Keys);
-        }
-    }
-
-    [Fact]
-    public void WhenAnEditCompletesAnIncludeCycle_ThenItIsRefusedWithTheErrorAndChangesNothing()
-    {
-        // Arrange
-        _authorization.EditRole(_authorization.Roles["garden"], ["kitchen"], [], [], _service);
-        var previousRoles = _authorization.Roles;
-
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => _authorization.EditRole(_authorization.Roles["kitchen"], ["garden"], [], [], _service));
-        Assert.Contains("includes itself", exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-    }
-
-    [Fact]
-    public async Task WhenARenameCompletesAnIncludeCycle_ThenItIsRefusedWithTheErrorAndChangesNothing()
-    {
-        // Arrange: garden names a role that does not exist, so it is broken; kitchen includes garden.
-        _authorization.Roles["garden"].Includes = ["pantry"];
-        _authorization.Roles["kitchen"].Includes = ["garden"];
-        var previousRoles = _authorization.Roles;
+        _roleStore.Warning = "The role was renamed to 'pantry' and the principals use the new name, but it could not be saved everywhere.";
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["kitchen"].RenameAsync("pantry", _service, _rootManager));
-        Assert.Contains("includes itself", exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
-        Assert.Empty(_writer.Writes);
-    }
-
-    [Theory]
-    [InlineData("missing", null, "missing")]
-    [InlineData(null, "/Devices", "starts with the path separator")]
-    public void WhenAnEditDoesNotCompile_ThenItIsRefusedWithTheErrorAndChangesNothing(string? include, string? path, string expectedError)
-    {
-        // Arrange
-        var previousRoles = _authorization.Roles;
-        IReadOnlyList<PermissionRule> allow = path is null ? [] : [new PermissionRule { Paths = [path], Actions = [PermissionAction.Read] }];
-
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => _authorization.EditRole(_authorization.Roles["kitchen"], include is null ? [] : [include], allow, [], _service));
-        Assert.Contains(expectedError, exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
+            () => _authorization.Roles["kitchen"].RenameAsync("pantry", _roleStore, CancellationToken.None));
+        Assert.Equal(_roleStore.Warning, exception.Message);
+        Assert.True(_authorization.Roles.ContainsKey("pantry"));
     }
 
     [Fact]
-    public void WhenAnEditDeniesAnUnknownTag_ThenItIsRefusedWithTheErrorAndChangesNothing()
+    public async Task WhenTheRoleWasReplacedSinceItWasShown_ThenEditingRenamingAndDeletingItThrowWithoutAskingTheStore()
     {
-        // Arrange
-        var previousRoles = _authorization.Roles;
-        var deny = new PermissionRule { Tags = ["operations"], Actions = [AuthorizationActions.Execute] };
+        // Arrange: the store replaces every role on each change.
+        var kitchen = _authorization.Roles["kitchen"];
+        await _authorization.AddRoleAsync("pantry", _roleStore, CancellationToken.None);
+        _roleStore.Saves.Clear();
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => _authorization.EditRole(_authorization.Roles["kitchen"], [BuiltInRoles.OperatorName], [], [deny], _service));
-        Assert.Contains("Tag 'operations' of role 'kitchen' is unknown", exception.Message);
-        Assert.Same(previousRoles, _authorization.Roles);
+        var edit = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.EditAsync([], [], [], _roleStore, CancellationToken.None));
+        Assert.Equal(DetachedMessage, edit.Message);
+        Assert.Empty(_roleStore.Saves);
+        var rename = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.RenameAsync("cellar", _roleStore, CancellationToken.None));
+        var delete = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.DeleteAsync(_roleStore, CancellationToken.None));
+        Assert.Equal(DetachedMessage, rename.Message);
+        Assert.Equal(DetachedMessage, delete.Message);
+        Assert.Empty(_roleStore.Renames);
+        Assert.Empty(_roleStore.Deletes);
     }
 
     [Fact]
-    public async Task WhenAnotherRoleIsBroken_ThenUnrelatedRolesCanStillBeChanged()
+    public async Task WhenTheRoleIsReplacedWhileItsStampIsRead_ThenEditingAndDeletingItThrowWithoutAskingTheStore()
     {
-        // Arrange: a role that does not compile and one whose name cannot be used, as written by hand.
-        _authorization.Roles = new Dictionary<string, Role>
-        {
-            ["kitchen"] = new(),
-            ["garden"] = new() { Includes = ["missing", "garden"], Allow = [new PermissionRule { Paths = ["/Devices"] }] },
-            ["Not Valid\u200B"] = new()
-        };
+        // Arrange: the stamp then belongs to rules this subject does not have.
+        var kitchen = _authorization.Roles["kitchen"];
+        _roleStore.StampReading = () => _authorization.ReplaceRoles(
+            [.. _authorization.Roles.Where(entry => !entry.Value.IsBuiltIn).Select(entry => new AuthorizationRole { Name = entry.Key })]);
 
-        // Act
-        var kitchen = _authorization.EditRole(_authorization.Roles["kitchen"], [BuiltInRoles.ReaderName], [], [], _service);
-        await kitchen.RenameAsync("pantry", _service, _rootManager);
-        await _authorization.AddRoleAsync("cellar", _rootManager);
-        await _authorization.Roles["garden"].DeleteAsync(_rootManager);
-
-        // Assert
-        Assert.Equal(["pantry", "Not Valid\u200B", "cellar"], _authorization.Roles.Keys);
-        Assert.Equal([BuiltInRoles.ReaderName], _authorization.Roles["pantry"].Includes);
+        // Act & Assert
+        var edit = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.EditAsync([], [], [], _roleStore, CancellationToken.None));
+        var delete = await Assert.ThrowsAsync<InvalidOperationException>(() => kitchen.DeleteAsync(_roleStore, CancellationToken.None));
+        Assert.Equal(DetachedMessage, edit.Message);
+        Assert.Equal(DetachedMessage, delete.Message);
+        Assert.Empty(_roleStore.Saves);
+        Assert.Empty(_roleStore.Deletes);
     }
 
     [Fact]
     public async Task WhenTheRoleIsHeldByNoAuthorization_ThenRenamingThrows()
     {
         // Arrange
-        var role = new Role(_context);
+        var role = new Role(TestContext.Create());
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => role.RenameAsync("pantry", _service, _rootManager));
-        Assert.Equal(ChangedMessage, exception.Message);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => role.RenameAsync("pantry", _roleStore, CancellationToken.None));
+        Assert.Equal(DetachedMessage, exception.Message);
     }
 
     [Fact]
-    public async Task WhenARoleIsDeleted_ThenItIsLeftOutOfANewDictionaryAndTheConfigurationIsWrittenOnce()
+    public async Task WhenARoleIsDeleted_ThenTheStoreDeletesItWithItsStamp()
     {
         // Arrange
-        var previousRoles = _authorization.Roles;
+        var kitchen = _authorization.Roles["kitchen"];
 
         // Act
-        await _authorization.Roles["garden"].DeleteAsync(_rootManager);
+        await kitchen.DeleteAsync(_roleStore, CancellationToken.None);
 
         // Assert
-        Assert.NotSame(previousRoles, _authorization.Roles);
-        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
-        Assert.Equal(["kitchen"], Assert.Single(_writer.Writes).RoleNames);
+        Assert.Equal([("kitchen", RecordingRoleStore.GetStamp("kitchen"))], _roleStore.Deletes);
+        Assert.False(_authorization.Roles.ContainsKey("kitchen"));
     }
 
     [Fact]
-    public async Task WhenTheWriterWritesNothing_ThenDeletingThrowsAndTheRoleStaysDeleted()
+    public async Task WhenTheStoreRefusesTheDelete_ThenDeletingThrowsItsErrorAndTheRoleStays()
     {
         // Arrange
-        _writer.IsWriting = false;
+        _roleStore.Refusal = "The role 'kitchen' is used by users or agents; remove it from them first.";
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["garden"].DeleteAsync(_rootManager));
-        Assert.Equal("The role 'garden' was deleted, but the configuration was not saved and will be lost on restart.", exception.Message);
-        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
+            () => _authorization.Roles["kitchen"].DeleteAsync(_roleStore, CancellationToken.None));
+        Assert.Equal(_roleStore.Refusal, exception.Message);
+        Assert.True(_authorization.Roles.ContainsKey("kitchen"));
     }
 
     [Fact]
-    public async Task WhenTheWriteFails_ThenDeletingThrowsWithItsErrorAndTheRoleStaysDeleted()
-    {
-        // Arrange
-        var writeException = new IOException("The disk is full.");
-        _writer.WriteException = writeException;
-
-        // Act & Assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _authorization.Roles["garden"].DeleteAsync(_rootManager));
-        Assert.Equal(
-            "The role 'garden' was deleted, but the configuration could not be saved (The disk is full.) and will be lost on restart.",
-            exception.Message);
-        Assert.Same(writeException, exception.InnerException);
-        Assert.Equal(["kitchen"], _authorization.Roles.Keys);
-    }
-
-    [Fact]
-    public async Task WhenARoleThatAgentsNameIsDeleted_ThenTheirPolicyReportsItAsUnknown()
-    {
-        // Act
-        await _authorization.Roles["garden"].DeleteAsync(_rootManager);
-
-        // Assert
-        var result = _service.GetPolicy(["garden"]);
-        Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
-        Assert.Contains("'garden'", result.Error);
-    }
-
-    [Fact]
-    public void WhenTheOperationsAreRegistered_ThenTheyAreNamedWithoutAsyncAndRenameAndDeleteRequireConfirmation()
+    public void WhenTheOperationsAreRegistered_ThenTheyRequireAdministrationAndRenameAndDeleteRequireConfirmation()
     {
         // Arrange
         var authorization = _authorization.TryGetRegisteredSubject()!;
@@ -609,13 +344,21 @@ public sealed class RoleOperationsTests : IDisposable
 
         // Act
         var addRole = authorization.TryGetProperty("AddRole")?.TryGetMethodMetadata();
+        var edit = kitchen.TryGetProperty("Edit")?.TryGetMethodMetadata();
         var rename = kitchen.TryGetProperty("Rename")?.TryGetMethodMetadata();
         var delete = kitchen.TryGetProperty("Delete")?.TryGetMethodMetadata();
 
         // Assert
-        Assert.False(addRole!.RequiresConfirmation);
-        Assert.True(rename!.RequiresConfirmation);
-        Assert.True(delete!.RequiresConfirmation);
+        Assert.True(addRole!.RequiresAdministration);
+        Assert.True(edit!.RequiresAdministration);
+        Assert.True(rename!.RequiresAdministration);
+        Assert.True(delete!.RequiresAdministration);
+        Assert.False(addRole.RequiresConfirmation);
+        Assert.False(edit.RequiresConfirmation);
+        Assert.True(rename.RequiresConfirmation);
+        Assert.True(delete.RequiresConfirmation);
+        Assert.Equal("Edit", edit.Title);
+        Assert.Equal("Edit", edit.Icon);
         Assert.Equal("Add Role", addRole.Title);
         Assert.Equal("Add", addRole.Icon);
         Assert.Equal("Rename", rename.Title);
@@ -641,19 +384,99 @@ public sealed class RoleOperationsTests : IDisposable
         Assert.DoesNotContain(kitchen.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true), method => method.PropertyName == "Delete");
     }
 
-    private (int Index, Role? Edited, string? Error) TryEdit(Role role, int index)
+    [Fact]
+    public void WhenTheEditOperationOfARoleIsLookedUp_ThenItIsTheRolesEditOperation()
     {
-        try
-        {
-            var rule = new PermissionRule { Paths = [$"**/Member{index}"], Actions = [PermissionAction.Read] };
-            return (index, _authorization.EditRole(role, [], [rule], [], _service), null);
-        }
-        catch (InvalidOperationException exception)
-        {
-            return (index, null, exception.Message);
-        }
+        // Arrange
+        var kitchen = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
+
+        // Act
+        var editOperation = kitchen.GetEditOperation(browsableOnly: true);
+
+        // Assert
+        Assert.NotNull(editOperation);
+        Assert.Equal("Edit", editOperation.PropertyName);
+        Assert.Equal(OperationPurpose.Edit, editOperation.Purpose);
+        Assert.DoesNotContain(kitchen.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true), method => method.PropertyName == "Edit");
     }
 
-    private RegisteredSubjectProperty PlainMember() =>
-        _writer.Children["Device"].TryGetRegisteredSubject()!.TryGetProperty(nameof(TagTestSubject.Plain))!;
+    // Records the changes and, unless told to refuse, applies them to the Authorization as the role store does: every
+    // role gets a new subject.
+    private sealed class RecordingRoleStore(Authorization authorization) : IRoleStore
+    {
+        public List<(string? OriginalName, AuthorizationRole Role, string? Stamp)> Saves { get; } = [];
+
+        public List<(string OldName, string NewName)> Renames { get; } = [];
+
+        public List<(string Name, string? Stamp)> Deletes { get; } = [];
+
+        public string? Refusal { get; set; }
+
+        public string? Warning { get; set; }
+
+        public static string GetStamp(string name) => $"stamp-{name.ToUpperInvariant()}";
+
+        public Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
+        {
+            Saves.Add((originalName, role, concurrencyStamp));
+            return Task.FromResult(Apply(roles =>
+            {
+                var index = originalName is null ? -1 : roles.FindIndex(existing => string.Equals(existing.Name, originalName, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0)
+                {
+                    roles[index] = role;
+                }
+                else
+                {
+                    roles.Add(role);
+                }
+            }));
+        }
+
+        public Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken)
+        {
+            Renames.Add((oldName, newName));
+            return Task.FromResult(Apply(roles =>
+            {
+                var index = roles.FindIndex(role => string.Equals(role.Name, oldName, StringComparison.OrdinalIgnoreCase));
+                roles[index] = roles[index] with { Name = newName };
+            }));
+        }
+
+        public Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken)
+        {
+            Deletes.Add((name, concurrencyStamp));
+            return Task.FromResult(Apply(roles => roles.RemoveAll(role => string.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        /// <summary>Runs right before <see cref="GetConcurrencyStamp"/> answers.</summary>
+        public Action? StampReading { get; set; }
+
+        public string? GetConcurrencyStamp(string name)
+        {
+            StampReading?.Invoke();
+            return authorization.Roles.ContainsKey(name) ? GetStamp(name) : null;
+        }
+
+        private RoleChangeResult Apply(Action<List<AuthorizationRole>> change)
+        {
+            if (Refusal is { } refusal)
+            {
+                return new RoleChangeResult(false, refusal);
+            }
+
+            var roles = authorization.Roles
+                .Select(entry => new AuthorizationRole
+                {
+                    Name = entry.Key,
+                    Includes = [.. entry.Value.Includes],
+                    Allow = [.. entry.Value.Allow],
+                    Deny = [.. entry.Value.Deny]
+                })
+                .ToList();
+            change(roles);
+            authorization.ReplaceRoles(roles);
+            return new RoleChangeResult(true, null, Warning);
+        }
+    }
 }

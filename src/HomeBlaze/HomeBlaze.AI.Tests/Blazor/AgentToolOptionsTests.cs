@@ -119,18 +119,18 @@ public class AgentToolOptionsTests
     public void WhenMarkdownToolsAreOffered_ThenTheyAreListedAfterTheReadOnlyToolsAsChangingPages()
     {
         // Arrange
-        var offeredTools = new[] { CreateTool("create_markdown"), CreateTool("edit_markdown"), CreateTool("browse"), CreateTool("write_markdown"), CreateTool("invoke_operation") };
+        var offeredTools = new[] { CreateTool("edit_markdown"), CreateTool("browse"), CreateTool("write_markdown"), CreateTool("invoke_operation") };
 
         // Act
         var options = AgentToolOptions.Create(offeredTools, []);
 
         // Assert
-        Assert.Equal(["browse", "create_markdown", "edit_markdown", "write_markdown", "invoke_operation"], options.Select(option => option.Name));
-        Assert.Equal([false, true, true, true, true], options.Select(option => option.CanChangeState));
-        Assert.Equal([false, true, true, true, false], options.Select(option => option.ChangesPages));
+        Assert.Equal(["browse", "edit_markdown", "write_markdown", "invoke_operation"], options.Select(option => option.Name));
+        Assert.Equal([false, true, true, true], options.Select(option => option.CanChangeState));
+        Assert.Equal([false, true, true, false], options.Select(option => option.ChangesPages));
         Assert.Equal(
-            ["Creates a Markdown page or document in a folder.", "Replaces a passage of a Markdown page or document.", "Replaces the whole text of a Markdown page or document."],
-            options.Skip(1).Take(3).Select(option => option.Description));
+            ["Replaces a passage of a Markdown page or document.", "Replaces the whole text of a Markdown page or document."],
+            options.Skip(1).Take(2).Select(option => option.Description));
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public class AgentToolOptionsTests
 
     private sealed class ThrowingToolSource : IAgentToolSource
     {
-        public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy) =>
+        public IReadOnlyList<McpToolInfo> CreateTools(IMcpAccessPolicy accessPolicy) =>
             throw new InvalidOperationException("The root subject is still loading, try again shortly.");
 
         public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +21,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IAgentPrincipal
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IRoleScopedSubject, IAgentPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -40,6 +41,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// turn; it replaces the message of the turn until no chat waits anymore, except <see cref="AnsweringStatusMessage"/>.
     /// </summary>
     public const string WaitingStatusMessage = "Waiting for the previous turn to finish";
+
+    /// <summary>The member of <see cref="NewConversationAsync"/>, which operations are registered under without the Async suffix.</summary>
+    public const string NewConversationMemberName = "NewConversation";
 
     /// <summary>The message of the exception thrown when a chat message is sent while the agent is not running.</summary>
     public const string NotRunningText = "The agent is not running.";
@@ -82,6 +86,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private string? _storageDirectory;
     private string? _storageName;
     private volatile bool _isStorageLoaded;
+
+    // Computed once per Roles array, which is replaced as a whole and never changed in place.
+    private volatile ScopeRolesOfRoles? _scopeRoles;
 
     public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
     {
@@ -130,8 +137,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [Configuration]
     public partial string[] Roles { get; set; }
 
-    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
-
     /// <summary>
     /// The time a turn may take. Zero or less, or more than <see cref="MaximumTurnTimeout"/> (about 24.8 days), means no
     /// limit; see <see cref="GetEffectiveTurnTimeout"/>.
@@ -163,6 +168,10 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [State(IsDiscrete = true, Position = 3)]
     public partial bool IsBusy { get; internal set; }
 
+    /// <summary>
+    /// The result of the newest noteworthy background run. Like the conversation, it is shared only with the people who
+    /// may act through the roles of the agent, see <see cref="IRoleScopedSubject"/>.
+    /// </summary>
     [State("Last Analysis", Position = 4)]
     public partial string? LastAnalysis { get; internal set; }
 
@@ -203,6 +212,42 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         _ => null
     };
 
+    /// <inheritdoc />
+    IReadOnlyCollection<string> IRoleScopedSubject.ScopeRoles
+    {
+        get
+        {
+            var roles = Roles;
+            var scope = _scopeRoles;
+            if (scope is null || !ReferenceEquals(scope.Roles, roles))
+            {
+                scope = new ScopeRolesOfRoles(
+                    roles, [.. roles.Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal)]);
+                _scopeRoles = scope;
+            }
+
+            return scope.ScopeRoles;
+        }
+    }
+
+    /// <inheritdoc />
+    bool IRoleScopedSubject.IsRoleScoped(string memberName)
+    {
+        // The members that show what the background runs and the shared conversation produced, and the operations that start them.
+        switch (memberName)
+        {
+            case nameof(LastAnalysis):
+            case nameof(Timeline):
+            case nameof(Memory):
+            case nameof(StreamingText):
+            case NewConversationMemberName:
+            case nameof(RunNow):
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>The timeline of background runs and chat.</summary>
     public AgentTimeline Timeline { get; private set; }
 
@@ -229,8 +274,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     }
 
     /// <summary>
-    /// Raised on the changing thread when the timeline, the memory, <see cref="Status"/>, <see cref="StatusMessage"/>,
-    /// <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
+    /// Raised on the changing thread when the timeline, the memory, <see cref="Roles"/>, <see cref="Status"/>,
+    /// <see cref="StatusMessage"/>, <see cref="IsBusy"/> or the streamed text of the running turn changes. Handlers may run while the agent holds
     /// its state lock, so they must not block. Exceptions thrown by handlers are logged and swallowed.
     /// </summary>
     public event Action? StateChanged;
@@ -409,6 +454,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
     partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
+
+    // Who may see the conversation, the timeline and the memory depends on the roles.
+    partial void OnRolesChanged(string[] newValue) => RaiseStateChanged();
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
@@ -767,6 +815,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         {
             _logger.LogWarning(exception, "A state subscriber of agent {Agent} failed.", Title);
         }
+    }
+
+    private sealed class ScopeRolesOfRoles(string[] roles, ImmutableArray<string> scopeRoles)
+    {
+        public string[] Roles { get; } = roles;
+
+        // Boxed once, so that the permissions recognize an immutable set and remember what they decided for it.
+        public IReadOnlyCollection<string> ScopeRoles { get; } = scopeRoles;
     }
 }
 

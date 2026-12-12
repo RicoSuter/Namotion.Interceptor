@@ -38,11 +38,6 @@
             <MudCheckBox T="bool" Label="@action.Name" Value="@_rule.Actions.Contains(action)" Color="Color.Primary" Dense="true"
                          ValueChanged="@((bool isChecked) => ToggleActionAsync(action, isChecked))" data-testid="@($"rule-action-{action.Name}")" />
         }
-        @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
-        {
-            <StatusChip Text="@action.Name" Error="Unknown action"
-                        OnRemove="@(() => ToggleActionAsync(action, false))" />
-        }
         <MudSpacer />
         <MudButton StartIcon="@Icons.Material.Filled.Delete" Variant="Variant.Text" Color="Color.Error" OnClick="@OnRemove"
                    aria-label="@($"Remove {AccessibleName}")" data-testid="rule-remove">Remove</MudButton>
@@ -98,17 +93,6 @@
     public string? TestId { get; set; }
 
     /// <summary>
-    /// Gets whether a rule can be saved: it has at least one action, every action is known, every path pattern and type name
-    /// is valid, every tag is one of <see cref="MemberTags"/> and no path or type is listed twice.
-    /// </summary>
-    internal static bool IsValid(PermissionRule rule, AuthorizationService authorizationService) =>
-        !rule.Actions.IsEmpty &&
-        rule.Actions.All(IsKnownAction) &&
-        rule.Tags.All(IsKnownTag) &&
-        ChipListInput.AreValid(rule.Paths, authorizationService.ValidatePathPattern) &&
-        ChipListInput.AreValid(rule.Types, typeName => GetTypeNameError(typeName, authorizationService));
-
-    /// <summary>
     /// Gets whether a selector field holds typed text that is invalid, which keeps the rule from being saved, as it is
     /// neither added nor dropped.
     /// </summary>
@@ -132,19 +116,15 @@
 
     protected override void OnParametersSet() => _rule = Rule;
 
-    private static bool IsKnownAction(PermissionAction action) => AuthorizationActions.All.Contains(action);
-
     private static bool IsKnownTag(string tag) => MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
     private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
-    private string? ValidateTypeName(string name) => GetTypeNameError(name, AuthorizationService);
-
     // Whitespace or a comma most likely separates several pasted types, which the hint points out before the compile error.
-    private static string? GetTypeNameError(string name, AuthorizationService authorizationService) =>
+    private string? ValidateTypeName(string name) =>
         name.Any(character => char.IsWhiteSpace(character) || character == ',')
             ? "A type name contains no whitespace or comma; add each type on its own."
-            : authorizationService.ValidateTypeName(name);
+            : AuthorizationService.ValidateTypeName(name);
 
     // Only a warning, as a rule may name a type of a plugin that is not loaded yet.
     private string? WarnTypeName(string name) =>

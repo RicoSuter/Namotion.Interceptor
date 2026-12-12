@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Namotion.Devices.Sonos\Namotion.Devices.Sonos.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Authorization.Abstractions\HomeBlaze.Authorization.Abstractions.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Components\HomeBlaze.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
   </ItemGroup>
 

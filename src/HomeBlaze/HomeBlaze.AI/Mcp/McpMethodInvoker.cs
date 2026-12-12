@@ -2,8 +2,8 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
-using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
@@ -16,9 +16,9 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Resolves the subject of an MCP tool and calls a query or operation method of it: checks the method kind, the
-/// confirmation or user interface it requires, the access policy and the methods that no client may call, converts the
-/// arguments, invokes the method and turns the outcome into the tool result. invoke_query, invoke_operation and the
-/// Markdown tools share it, so its refusals apply to every client, agents and external clients alike.
+/// confirmation or user interface it requires and the access policy, converts the arguments, invokes the
+/// method and turns the outcome into the tool result. invoke_query, invoke_operation and the Markdown tools share it, so it
+/// is where a method gets the permissions of its caller, for every client, agents and external clients alike.
 /// </summary>
 internal sealed class McpMethodInvoker
 {
@@ -26,28 +26,26 @@ internal sealed class McpMethodInvoker
     private readonly McpServerConfiguration _configuration;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger _logger;
-    private readonly bool _isReadOnly;
+    private readonly McpPageReadAccess _pageReadAccess;
 
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
     /// <param name="configuration">
     /// The configuration of the tools, whose access policy decides which subjects and methods are readable and which
     /// methods may be invoked.
     /// </param>
-    /// <param name="serviceProvider">Resolves the services that the methods take.</param>
+    /// <param name="serviceProvider">Resolves the services that the methods take, except <see cref="IUserPermissions"/>.</param>
     /// <param name="logger">Logs failed calls.</param>
-    /// <param name="isReadOnly">Whether operations are blocked.</param>
     public McpMethodInvoker(
         Func<IInterceptorSubject> rootSubjectProvider,
         McpServerConfiguration configuration,
         IServiceProvider serviceProvider,
-        ILogger logger,
-        bool isReadOnly)
+        ILogger logger)
     {
         _rootSubjectProvider = rootSubjectProvider;
         _configuration = configuration;
         _serviceProvider = serviceProvider;
         _logger = logger;
-        _isReadOnly = isReadOnly;
+        _pageReadAccess = McpPageReadAccess.Create(configuration);
     }
 
     /// <summary>
@@ -88,7 +86,12 @@ internal sealed class McpMethodInvoker
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client.
+    /// allow to execute is refused. A query that takes <see cref="IUserPermissions"/> gets the permissions of the policy,
+    /// so a page expression over a property that does not resolve through the readable resolution of the tools, because it
+    /// or a property on its path is not readable or a subject on its path is hidden, renders empty, and one over a
+    /// readable property renders the value the tools return, after the value transformations of the configuration. An
+    /// operation that takes <see cref="IUserPermissions"/> gets permissions that write only the metadata the policy allows
+    /// and read only what the tools list, so that it checks what it changes, such as SetMetadata.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -112,7 +115,7 @@ internal sealed class McpMethodInvoker
         // A refusal of the call is reported before an argument that does not fit.
         var inputParameters = method.Parameters.Where(parameter => parameter.RequiresInput).ToArray();
         var (arguments, argumentError) = ReadArguments(argumentsElement, inputParameters);
-        var callError = GetCallError(subject, methodProperty, methodName, method) ?? argumentError;
+        var callError = GetCallError(methodProperty, methodName, method) ?? argumentError;
         if (callError is not null)
         {
             return new { error = callError };
@@ -120,7 +123,10 @@ internal sealed class McpMethodInvoker
 
         try
         {
-            var result = MethodResultLimit.Apply(await method.InvokeAsync(arguments, _serviceProvider, cancellationToken));
+            var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), forOperation: method.Kind == MethodKind.Operation);
+            var result = await method.InvokeAsync(arguments, new ReaderServiceProvider(_serviceProvider, permissions), cancellationToken);
+
+            result = MethodResultLimit.Apply(result);
             return result is not null ? new { success = true, result } : new { success = true };
         }
         catch (ArgumentException exception)
@@ -153,7 +159,7 @@ internal sealed class McpMethodInvoker
     // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
     // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
     // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
-    private string? GetCallError(RegisteredSubject subject, RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
+    private string? GetCallError(RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)
         {
@@ -170,28 +176,8 @@ internal sealed class McpMethodInvoker
             return GetNotPermittedMessage(methodName, method.Kind);
         }
 
-        if (ToolMethods.GetRefusal(methodProperty.Name) is { } unavailable)
-        {
-            return unavailable;
-        }
-
-        if (IsPageRewriteRefused(subject, methodProperty))
-        {
-            return "This page is not editable. The access policy does not allow it.";
-        }
-
         return null;
     }
-
-    // Rewriting a page also needs edit on its content. Moves into the operations once they can ask their caller.
-    private bool IsPageRewriteRefused(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
-        IsPageRewrite(subject, methodProperty) &&
-        (subject.TryGetProperty(nameof(MarkdownFile.Content)) is not { } content ||
-         !_configuration.AccessPolicy.IsAllowed(content, AuthorizationActions.Edit.Name));
-
-    private static bool IsPageRewrite(RegisteredSubject subject, RegisteredSubjectProperty methodProperty) =>
-        subject.Subject is MarkdownFile &&
-        methodProperty.Name is HomeBlazeMarkdownToolProvider.ReplaceContentMethodName or HomeBlazeMarkdownToolProvider.ReplaceTextMethodName;
 
     /// <summary>The refusal of a method the access policy does not allow to execute.</summary>
     private static string GetNotPermittedMessage(string methodName, MethodKind kind) =>
@@ -201,15 +187,20 @@ internal sealed class McpMethodInvoker
     /// Gets the methods of the subject that the tools offer, see <see cref="ToolMethods.Get"/>, and that the access policy
     /// of the configuration allows to read, ordered by position.
     /// </summary>
-    public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) =>
-        ToolMethods.Get(subject).Where(method =>
-            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read));
+    public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) => GetReadableMethods(subject, _configuration);
 
-    private string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
+    /// <summary>
+    /// Gets the methods of the subject that the tools offer, see <see cref="ToolMethods.Get"/>, and that the access policy
+    /// of <paramref name="configuration"/> allows to read, ordered by position.
+    /// </summary>
+    internal static IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject, McpServerConfiguration configuration) =>
+        ToolMethods.Get(subject).Where(method =>
+            subject.TryGetProperty(method.PropertyName) is { } property && configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read));
+
+    private static string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
     {
         MethodKind.Query => $"'{methodName}' is a query; call it with {HomeBlazeMcpToolProvider.InvokeQueryToolName}.",
-        _ when _isReadOnly => $"'{methodName}' is an operation; it can only be called with {HomeBlazeMcpToolProvider.InvokeOperationToolName}, which is not available in read-only mode.",
-        _ => $"'{methodName}' is an operation; call it with {HomeBlazeMcpToolProvider.InvokeOperationToolName}."
+        _ => $"'{methodName}' is an operation; call it with {HomeBlazeMcpToolProvider.InvokeOperationToolName} when that tool is offered."
     };
 
     private static (object?[]? Arguments, string? Error) ReadArguments(JsonElement argumentsElement, MethodParameter[] inputParameters)
@@ -278,4 +269,11 @@ internal sealed class McpMethodInvoker
         inputParameters.Length == 0
             ? "The method takes no parameters."
             : $"Expected parameters: {string.Join(", ", inputParameters.Select(parameter => parameter.Name))}.";
+
+    // The services of the application, with the permissions of the caller in place of those of the application's scope.
+    private sealed class ReaderServiceProvider(IServiceProvider inner, IUserPermissions permissions) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IUserPermissions) ? permissions : inner.GetService(serviceType);
+    }
 }
