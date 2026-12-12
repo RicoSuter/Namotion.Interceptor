@@ -15,6 +15,7 @@ public class SunSpecBlockIntegrationTests
 {
     private const int BlockAddress = 57600;
     private const int BlockLength = 0x8A;
+    private const int RatedEnergyOffset = 0x42;
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
     private static SunSpecTestChain CreateChain(int power = 1500) => new SunSpecTestChain()
@@ -31,6 +32,7 @@ public class SunSpecBlockIntegrationTests
     {
         server.AllowRange(BlockAddress, BlockAddress + BlockLength);
         server.WriteRegisters(BlockAddress, new ushort[BlockLength]);
+        server.WriteRegisters(BlockAddress + RatedEnergyOffset, LowWordFirst(15000f));
         server.WriteRegisters(BlockAddress + 0x84, LowWordFirst(stateOfEnergy));
         server.WriteRegisters(BlockAddress + 0x74, LowWordFirst(power));
     }
@@ -87,6 +89,33 @@ public class SunSpecBlockIntegrationTests
         var polls = requests.Skip(expected.Length).ToArray();
         Assert.All(polls, request => Assert.Contains(request, expected));
         Assert.Equal(expected.Order(), polls.Distinct().Order());
+    }
+
+    [Fact]
+    public async Task WhenRatedEnergyOfABatteryBlockIsZero_ThenItsValuesAreNull()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device => device.Blocks = [Battery1]);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m &&
+                  GetValue(block, "RatedEnergy") is 15000m && GetValue(block, "Power") is 1200m,
+            WaitTimeout, message: "The block should be read.");
+        var block = GetBlock(host.Device)!;
+
+        // Act
+        server.WriteRegisters(BlockAddress + RatedEnergyOffset, [0, 0]);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetValue(block, "StateOfEnergy") is null && GetValue(block, "RatedEnergy") is null && GetValue(block, "Power") is null,
+            WaitTimeout, message: "The values should be null while the rated energy is zero.");
+        server.WriteRegisters(BlockAddress + RatedEnergyOffset, LowWordFirst(15000f));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => GetValue(block, "StateOfEnergy") is 0.555m && GetValue(block, "RatedEnergy") is 15000m && GetValue(block, "Power") is 1200m,
+            WaitTimeout, message: "The values should be back with the rated energy.");
     }
 
     [Fact]
@@ -346,7 +375,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
+            device.MinimumReconnectBackOffDelay = HostedSunSpecDevice.TestPollingInterval;
         });
         await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device)?.State == SunSpecBlockState.NotAnswered, WaitTimeout, message: "The block should be switched off.");
         server.WriteChain(CreateChain(power: 2500));
@@ -376,7 +405,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = HostedSunSpecDevice.TestPollingInterval;
+            device.MinimumReconnectBackOffDelay = HostedSunSpecDevice.TestPollingInterval;
         });
         await AsyncTestHelpers.WaitUntilAsync(
             () => GetBlock(host.Device) is { State: SunSpecBlockState.Active } block && GetValue(block, "StateOfEnergy") is 0.555m,
@@ -448,7 +477,7 @@ public class SunSpecBlockIntegrationTests
         {
             device.Blocks = [Battery1];
             device.RequestTimeout = TimeSpan.FromMilliseconds(300);
-            device.MinimumTimeoutRetryDelay = TimeSpan.FromMinutes(1);
+            device.MinimumReconnectBackOffDelay = TimeSpan.FromMinutes(1);
         });
 
         // Assert
@@ -547,6 +576,36 @@ public class SunSpecBlockIntegrationTests
             () => host.Device.Status == ServiceStatus.Running && host.Device.Units.ContainsKey(1), WaitTimeout, message: "The device should connect.");
         Assert.Contains(logger.Warnings, message => message.Contains("broken.json", StringComparison.Ordinal));
         Assert.DoesNotContain("broken.json", host.Device.StatusMessage ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenValuesAreCleared_ThenBlockValuesAreClearedAndItsStringsKept()
+    {
+        // Arrange
+        using var server = new SunSpecTestServer();
+        server.Start((1, CreateChain()));
+        ServeBattery(server, stateOfEnergy: 55.5f, power: 1200f);
+        server.WriteRegisters(BlockAddress, [0x5345, 0x4247]);
+        await using var host = await HostedSunSpecDevice.StartAsync(server.Port, device =>
+        {
+            device.Blocks = [Battery1];
+            device.RequestTimeout = TimeSpan.FromMilliseconds(300);
+            device.MinimumReconnectBackOffDelay = TimeSpan.FromMilliseconds(300);
+            device.MinimumValueExpiry = TimeSpan.FromSeconds(1);
+        });
+        await AsyncTestHelpers.WaitUntilAsync(() => GetBlock(host.Device) is { } block && GetValue(block, "StateOfEnergy") is 0.555m, WaitTimeout, message: "The block should be read.");
+        var block = GetBlock(host.Device)!;
+        var manufacturer = GetValue(block, "Manufacturer");
+        Assert.False(string.IsNullOrEmpty(manufacturer as string));
+
+        // Act
+        server.Stop();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => host.Device.AreValuesCleared && GetValue(block, "StateOfEnergy") is null, WaitTimeout, message: "The block values should be cleared.");
+        Assert.Null(GetValue(block, "Power"));
+        Assert.Null(GetValue(block, "RatedEnergy"));
+        Assert.Equal(manufacturer, GetValue(block, "Manufacturer"));
     }
 
     [Fact]

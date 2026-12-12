@@ -81,6 +81,7 @@ internal static partial class SunSpecBlockDefinitions
         }
 
         var points = ValidatePoints(definition);
+        ValidateGuard(definition, points);
         ValidateAddresses(definition);
         ValidatePointOptions(definition, points);
     }
@@ -158,6 +159,16 @@ internal static partial class SunSpecBlockDefinitions
             {
                 throw new JsonException($"The point {point.Name} of block {definition.Name} names the scale factor {scaleFactorName}, which is not a sunssf point of the block.");
             }
+        }
+    }
+
+    private static void ValidateGuard(SunSpecBlockDefinition definition, Dictionary<string, SunSpecPointDefinition> points)
+    {
+        // Pads are not in points, so a guard naming one fails here too.
+        if (definition.Guard is { } guard &&
+            !(points.TryGetValue(guard, out var point) && SunSpecPointMapping.TryMap(point) is not null))
+        {
+            throw new JsonException($"The guard {guard} of block {definition.Name} is not a readable point of the block.");
         }
     }
 

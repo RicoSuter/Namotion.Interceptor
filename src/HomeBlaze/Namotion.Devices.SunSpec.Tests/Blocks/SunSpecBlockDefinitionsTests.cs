@@ -126,6 +126,50 @@ public class SunSpecBlockDefinitionsTests
         Assert.Contains("solaredge_battery", definitions.Keys);
     }
 
+    [Theory]
+    [InlineData("Missing")]
+    [InlineData("")]
+    public void WhenGuardNamesAnUnknownPoint_ThenParseThrows(string guard)
+    {
+        // Act
+        var exception = Record.Exception(() => Parse(Block($"\"guard\": \"{guard}\",", """{ "name": "A", "type": "uint16", "size": 1 }""")));
+
+        // Assert
+        var jsonException = Assert.IsType<JsonException>(exception);
+        Assert.Equal($"The guard {guard} of block x is not a readable point of the block.", jsonException.Message);
+    }
+
+    [Fact]
+    public void WhenGuardNamesAPad_ThenParseThrows()
+    {
+        // Act
+        var exception = Record.Exception(() => Parse(Block("\"guard\": \"Gap\",", """{ "name": "A", "type": "uint16", "size": 1 }, { "name": "Gap", "type": "pad", "size": 1 }""")));
+
+        // Assert
+        var jsonException = Assert.IsType<JsonException>(exception);
+        Assert.Equal("The guard Gap of block x is not a readable point of the block.", jsonException.Message);
+    }
+
+    [Fact]
+    public void WhenGuardNamesAPoint_ThenItIsParsed()
+    {
+        // Act
+        var definition = Parse(Block("\"guard\": \"A\",", """{ "name": "A", "type": "uint16", "size": 1 }"""));
+
+        // Assert
+        Assert.Equal("A", definition.Guard);
+    }
+
+    [Fact]
+    public void WhenBuiltInSolarEdgeBatteryIsLoaded_ThenItsGuardIsRatedEnergy()
+    {
+        // Act
+        var definition = SunSpecBlockDefinitions.GetBuiltIn()["solaredge_battery"];
+
+        // Assert
+        Assert.Equal("RatedEnergy", definition.Guard);
+    }
+
     [Fact]
     public void WhenAddressesAreMissing_ThenParsingSucceedsWithoutSuggestedAddresses()
     {
