@@ -358,14 +358,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
         graph.Provider.Handler = async (request, _, cancellationToken) =>
         {
             var listMethods = request.Tools.Tools.First(tool => tool.Name == "list_methods");
-            var input = JsonSerializer.SerializeToElement(new { path = "/Storage" });
+            var input = JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md" });
             results.Add(JsonSerializer.Serialize(await listMethods.Handler(input, cancellationToken)));
             authorization.Roles = new Dictionary<string, Role>
             {
                 ["custom"] = new()
                 {
                     Includes = [BuiltInRoles.ReaderName],
-                    Deny = [new PermissionRule { Paths = ["**/" + nameof(FluentStorageContainer.GetOrder)], Actions = [PermissionAction.Read] }]
+                    Deny = [new PermissionRule { Paths = ["**/" + nameof(MarkdownFile.ReadRawContent)], Actions = [PermissionAction.Read] }]
                 }
             };
 
@@ -386,9 +386,9 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(2, results.Count);
-        Assert.Contains("\"GetOrder\"", results[0]);
-        Assert.DoesNotContain("\"GetOrder\"", results[1]);
-        Assert.Contains("\"SearchMetadata\"", results[1]);
+        Assert.Contains("\"ReadRawContent\"", results[0]);
+        Assert.DoesNotContain("\"ReadRawContent\"", results[1]);
+        Assert.Contains("\"ReplaceText\"", results[1]);
     }
 
     [Fact]
@@ -580,19 +580,6 @@ public sealed class AgentRolesTests : IAsyncLifetime
     {
         var configuration = HomeBlazeMcpConfigurationFactory.Create(graph.Services, () => graph.Root, isReadOnly, accessPolicy);
         return new McpToolFactory(graph.Root, configuration).CreateTools().ToDictionary(tool => tool.Name);
-    }
-
-    private static async Task<string?> ReadEvaluatedContentAsync(Dictionary<string, McpToolInfo> tools, bool includeSourcePaths)
-    {
-        var result = JsonSerializer.SerializeToElement(await tools[HomeBlazeMcpToolProvider.InvokeQueryToolName].Handler(
-            JsonSerializer.SerializeToElement(new
-            {
-                path = "/Storage/Notes.md",
-                method = "ReadEvaluatedContent",
-                parameters = new { includeSourcePaths }
-            }),
-            CancellationToken.None));
-        return result.GetProperty("result").GetString()?.Trim();
     }
 
     // The tools of the external MCP server over the graph.
