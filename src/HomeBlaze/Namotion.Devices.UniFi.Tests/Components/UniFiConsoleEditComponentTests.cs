@@ -12,7 +12,6 @@ public sealed class UniFiConsoleEditComponentTests : HostSecretEditComponentTest
         : base(static apiKey => new UniFiConsole(NullLogger<UniFiConsole>.Instance) { HostAddress = HostAddress, ApiKey = apiKey },
             static console => console.ApiKey)
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]

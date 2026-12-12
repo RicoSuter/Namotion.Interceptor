@@ -1,24 +1,14 @@
 using Bunit;
+using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
-using MudBlazor.Services;
 using Namotion.Devices.Wallbox.HomeBlaze;
+using Namotion.Devices.Wallbox.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Wallbox.Tests.Widgets;
 
-public sealed class WallboxChargerEditComponentTests : BunitContext, IAsyncLifetime
+public sealed class WallboxChargerEditComponentTests : WidgetAccessTestBase
 {
-    public WallboxChargerEditComponentTests()
-    {
-        Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    // MudBlazor's services only dispose asynchronously, which xUnit 2 calls through IAsyncLifetime alone.
-    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
-
     [Fact]
     public async Task WhenOnlySpacesAreTypedIntoThePassword_ThenSavingKeepsTheStoredOne()
     {
@@ -39,10 +29,5 @@ public sealed class WallboxChargerEditComponentTests : BunitContext, IAsyncLifet
         // Assert
         Assert.False(isDirty);
         Assert.Equal("stored-secret", charger.Password);
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

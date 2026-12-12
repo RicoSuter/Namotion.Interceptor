@@ -11,11 +11,6 @@ namespace Namotion.Devices.Philips.Hue.Tests.Widgets;
 /// </summary>
 public sealed class HueBridgeWidgetAccessTests : WidgetAccessTestBase
 {
-    public HueBridgeWidgetAccessTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     private static string[] GetValues(IRenderedComponent<HueBridgeWidgetComponent> rendered) =>
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 

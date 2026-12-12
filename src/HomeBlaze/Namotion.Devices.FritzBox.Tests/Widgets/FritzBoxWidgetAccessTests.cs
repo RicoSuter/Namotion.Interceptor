@@ -15,11 +15,6 @@ public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
 {
     private readonly FritzBox _router = new(NullLogger<FritzBox>.Instance);
 
-    public FritzBoxWidgetAccessTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     [Fact]
     public void WhenMembersOfTheRouterAreNotReadable_ThenTheWidgetLeavesThemOutOrShowsThemAsMissing()
     {

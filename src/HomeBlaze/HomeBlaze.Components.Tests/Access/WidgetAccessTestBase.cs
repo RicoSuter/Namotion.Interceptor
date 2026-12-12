@@ -9,8 +9,8 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
-/// The bUnit context of a test of what a widget shows a viewer: MudBlazor without a popover provider, and
-/// <see cref="Permissions"/> as the permissions of the viewer. Linked into the test projects of the libraries with widgets, as
+/// The bUnit context of a test of what a widget shows a viewer: MudBlazor without a popover provider, loose JavaScript
+/// interop, and <see cref="Permissions"/> as the permissions of the viewer. Linked into the test projects of the libraries with widgets, as
 /// <see cref="TestUserPermissions"/> is.
 /// </summary>
 public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime
@@ -19,6 +19,7 @@ public abstract class WidgetAccessTestBase : BunitContext, IAsyncLifetime
     {
         Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddSingleton<IUserPermissions>(Permissions);
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     /// <summary>Gets the permissions of the viewer, which a test changes before it renders.</summary>

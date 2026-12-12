@@ -24,8 +24,6 @@ public sealed class HistoryAccessTests : WidgetAccessTestBase
 
     public HistoryAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var now = DateTimeOffset.UtcNow;
         _history = new TestHistoryStore(new HistoryCoverage(now.AddDays(-2), now.AddDays(1)))

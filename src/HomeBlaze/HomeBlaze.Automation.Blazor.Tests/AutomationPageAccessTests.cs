@@ -21,7 +21,6 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
 
     public AutomationPageAccessTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));

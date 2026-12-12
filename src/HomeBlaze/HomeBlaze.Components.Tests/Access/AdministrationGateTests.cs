@@ -33,8 +33,6 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
 
     public AdministrationGateTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider().AddAssembly(typeof(Widget).Assembly).AddAssembly(typeof(AdministrationGateTests).Assembly);
         RootManager? rootManager = null;

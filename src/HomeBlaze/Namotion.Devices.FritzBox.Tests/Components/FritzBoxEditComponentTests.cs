@@ -12,7 +12,6 @@ public sealed class FritzBoxEditComponentTests : HostSecretEditComponentTestBase
         : base(static password => new FritzBox(NullLogger<FritzBox>.Instance) { HostAddress = HostAddress, Password = password },
             static router => router.Password)
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]

@@ -13,11 +13,6 @@ namespace Namotion.Devices.Ecowitt.Tests.Widgets;
 /// </summary>
 public sealed class EcowittGatewayWidgetAccessTests : WidgetAccessTestBase
 {
-    public EcowittGatewayWidgetAccessTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     private static string[] GetValues(IRenderedComponent<EcowittGatewayWidget> rendered) =>
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 

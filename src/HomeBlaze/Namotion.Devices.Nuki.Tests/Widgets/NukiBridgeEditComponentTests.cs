@@ -11,11 +11,6 @@ public sealed class NukiBridgeEditComponentTests : WidgetAccessTestBase
 {
     private readonly NukiBridge _bridge = new(NullLogger<NukiBridge>.Instance) { HostAddress = "192.0.2.50:8080", Token = "stored-token" };
 
-    public NukiBridgeEditComponentTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     [Fact]
     public async Task WhenTheHostAddressChanges_ThenSavingRemovesTheStoredTokenBeforeItWritesTheHost()
     {

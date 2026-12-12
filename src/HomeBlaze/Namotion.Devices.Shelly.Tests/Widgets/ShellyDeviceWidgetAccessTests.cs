@@ -2,6 +2,7 @@ using Bunit;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Shelly.HomeBlaze;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Namotion.Interceptor;
 using Xunit;
 
@@ -37,10 +38,5 @@ public sealed class ShellyDeviceWidgetAccessTests : WidgetAccessTestBase
         Assert.DoesNotContain("192.0.2.8", rendered.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("onnected", rendered.Markup, StringComparison.Ordinal);
         Assert.Equal(["1", "\u2014 W"], GetValues(rendered));
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

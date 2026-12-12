@@ -2,17 +2,13 @@ using Bunit;
 using HomeBlaze.Components.Tests.Access;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Shelly.HomeBlaze;
+using Namotion.Devices.Shelly.Tests.Testing;
 using Xunit;
 
 namespace Namotion.Devices.Shelly.Tests;
 
 public sealed class ShellyDeviceEditComponentTests : WidgetAccessTestBase
 {
-    public ShellyDeviceEditComponentTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
     [Fact]
     public async Task WhenTheDeviceHasAPassword_ThenTheFormDoesNotShowItAndSavingKeepsIt()
     {
@@ -70,10 +66,5 @@ public sealed class ShellyDeviceEditComponentTests : WidgetAccessTestBase
         Assert.DoesNotContain("phase-status", rendered.Markup, StringComparison.Ordinal);
         Assert.Contains("Bluetooth relay script:", rendered.Markup, StringComparison.Ordinal);
         Assert.Contains("relay-status", rendered.Markup, StringComparison.Ordinal);
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 }

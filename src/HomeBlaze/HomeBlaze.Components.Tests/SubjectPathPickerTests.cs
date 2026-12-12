@@ -18,8 +18,6 @@ public sealed class SubjectPathPickerTests : WidgetAccessTestBase
 
     public SubjectPathPickerTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-
         var context = _context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider();
         RootManager? rootManager = null;
