@@ -11,8 +11,6 @@ public static class HueBridgePairing
     private const string LinkButtonNotPressedMessage =
         "The bridge returned no app key. Press its Link button, then pair again within 30 seconds.";
 
-    private static readonly TimeSpan IdentityTimeout = TimeSpan.FromSeconds(5);
-
     /// <summary>
     /// Registers HomeBlaze with the bridge at <paramref name="hostAddress"/> once the bridge there reports
     /// <paramref name="bridgeId"/>, ignoring case, and returns the new app key.
@@ -30,16 +28,11 @@ public static class HueBridgePairing
             throw new InvalidOperationException(HueBridge.ValidateHostAddress(hostAddress) ?? "Enter the host address of the bridge.");
         }
 
-        using (var timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        var (isMatch, reportedBridgeId) = await HueBridgeIdentity.CheckBridgeIdAsync(
+            HueBridgeIdentity.CreateHandler(), baseAddress, bridgeId, TimeProvider.System, cancellationToken);
+        if (!isMatch)
         {
-            timeoutCancellation.CancelAfter(IdentityTimeout);
-            var reportedBridgeId = await HueBridgeIdentity.ReadBridgeIdAsync(
-                HueBridgeIdentity.CreateHandler(), baseAddress, timeoutCancellation.Token);
-            if (!string.Equals(reportedBridgeId, bridgeId.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"The bridge at {hostAddress} is {reportedBridgeId}, not {bridgeId.Trim()}.");
-            }
+            throw new InvalidOperationException($"The bridge at {hostAddress} is {reportedBridgeId}, not {bridgeId.Trim()}.");
         }
 
         try

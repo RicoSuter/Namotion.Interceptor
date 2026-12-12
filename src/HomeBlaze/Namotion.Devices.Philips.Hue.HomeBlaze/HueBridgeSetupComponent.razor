@@ -27,7 +27,7 @@ else
             Press the <strong>Link</strong> button on your Bridge, then select it below:
         </MudText>
 
-        <MudList T="LocatedBridge" @bind-SelectedValue="_selectedBridge" SelectionMode="SelectionMode.SingleSelection">
+        <MudList T="LocatedBridge" @bind-SelectedValue="_selectedBridge" SelectionMode="SelectionMode.SingleSelection" Disabled="@(_registration is not null)">
             @foreach (var bridge in _bridges)
             {
                 <MudListItem T="LocatedBridge" Value="bridge">
