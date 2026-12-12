@@ -70,6 +70,23 @@ public sealed class TeslaWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public void WhenTheStatusMessageOfTheAccountIsNotReadable_ThenTheWidgetDoesNotShowIt()
+    {
+        // Arrange
+        var account = Attach(new TeslaAccount(new FakeTimeProvider(), NullLoggerFactory.Instance, () => new HttpClient()));
+        account.StatusMessage = "Polling paused";
+        var shownMarkup = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
+        Permissions.CannotRead.Add(Member(account, nameof(TeslaAccount.StatusMessage)));
+
+        // Act
+        var rendered = Render<TeslaAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
+
+        // Assert
+        Assert.Contains("Polling paused", shownMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Polling paused", rendered.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
     {
         // Arrange

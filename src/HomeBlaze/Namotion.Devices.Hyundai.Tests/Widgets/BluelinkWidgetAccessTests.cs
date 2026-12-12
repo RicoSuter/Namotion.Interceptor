@@ -75,6 +75,26 @@ public sealed class BluelinkWidgetAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public void WhenValuesOfTheAccountAreNotReadable_ThenTheWidgetDoesNotShowThem()
+    {
+        // Arrange
+        using var account = Attach(new BluelinkAccount(new FakeTimeProvider(), NullLoggerFactory.Instance));
+        account.StatusMessage = "Paused after the request limit";
+        var shownMarkup = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account)).Markup;
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.StatusMessage)));
+        Permissions.CannotRead.Add(Member(account, nameof(BluelinkAccount.RequestsToday)));
+
+        // Act
+        var rendered = Render<BluelinkAccountWidget>(parameters => parameters.Add(widget => widget.Subject, account));
+
+        // Assert
+        Assert.Contains("requests today", shownMarkup, StringComparison.Ordinal);
+        Assert.Contains("Paused after the request limit", shownMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("requests today", rendered.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Paused after the request limit", rendered.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WhenTheVehiclesAndTheStatusOfTheAccountAreNotReadable_ThenTheWidgetLeavesThemOut()
     {
         // Arrange
