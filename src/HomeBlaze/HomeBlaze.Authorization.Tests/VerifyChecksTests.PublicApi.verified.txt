@@ -51,7 +51,7 @@ namespace HomeBlaze.Authorization
         public Namotion.Interceptor.Registry.Paths.PathProviderBase PathProvider { get; }
         public event System.Action? PoliciesChanged;
         public void Dispose() { }
-        public string? GetDenyPatternWarning(string pattern) { }
+        public string? GetDenyPathPatternWarning(string pattern) { }
         public string? GetPathPatternWarning(string pattern) { }
         public string? GetPathPatternWarnings(Namotion.Interceptor.Authorization.AuthorizationRole role) { }
         public HomeBlaze.Authorization.AuthorizationResult GetPolicy(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }

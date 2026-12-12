@@ -158,7 +158,7 @@
     {
         var warnings = _rule.Paths
             .Distinct(StringComparer.Ordinal)
-            .Select(AuthorizationService.GetDenyPatternWarning)
+            .Select(AuthorizationService.GetDenyPathPatternWarning)
             .OfType<string>()
             .ToList();
         return warnings.Count > 0 ? string.Join(' ', warnings) : null;

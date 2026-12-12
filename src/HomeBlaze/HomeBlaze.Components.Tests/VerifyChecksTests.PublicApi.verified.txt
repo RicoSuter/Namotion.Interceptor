@@ -1803,7 +1803,6 @@ namespace HomeBlaze.Components.Editors
         public void Dispose() { }
         protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
         protected override void OnInitialized() { }
-        public static bool HasEditableProperties(Namotion.Interceptor.IInterceptorSubject subject) { }
     }
     public class PropertyEditor : Microsoft.AspNetCore.Components.ComponentBase
     {
@@ -1819,6 +1818,10 @@ namespace HomeBlaze.Components.Editors
         public Microsoft.AspNetCore.Components.EventCallback<object?> ValueChanged { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
         protected override void OnParametersSet() { }
+    }
+    public static class SubjectEditDialogExtensions
+    {
+        public static bool HasEditDialog(this HomeBlaze.Services.Components.SubjectComponentRegistry registry, Namotion.Interceptor.IInterceptorSubject subject) { }
     }
     public class SubjectEditPanel : Microsoft.AspNetCore.Components.ComponentBase, System.IAsyncDisposable
     {
