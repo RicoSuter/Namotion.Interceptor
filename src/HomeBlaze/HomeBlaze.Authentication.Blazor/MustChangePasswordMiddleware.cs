@@ -6,15 +6,12 @@ namespace HomeBlaze.Authentication.Blazor;
 /// <summary>
 /// Refuses with 403 every request of a person who must change their password, see
 /// <see cref="UserIdentity.RequiresPasswordChange"/>, except the pages of the app and its live connection, whose gate shows only the dialog that sets the password,
-/// <see cref="AccountEndpoints.PasswordPath"/>, <see cref="AccountEndpoints.LogoutPath"/>, the framework files below
-/// <c>/_framework</c> and <c>/_content</c>, and static assets. It sees a request for the external MCP endpoint only after
+/// <see cref="AccountEndpoints.PasswordPath"/>, <see cref="AccountEndpoints.LogoutPath"/> and static assets, which include
+/// the framework files below <c>/_framework</c> and <c>/_content</c>. It sees a request for the external MCP endpoint only after
 /// <see cref="McpClientKeyMiddleware"/> passed it on.
 /// </summary>
 internal sealed class MustChangePasswordMiddleware(RequestDelegate next, UserStore userStore)
 {
-    private static readonly PathString FrameworkPath = new("/_framework");
-    private static readonly PathString ContentPath = new("/_content");
-
     public Task InvokeAsync(HttpContext context)
     {
         if (UserIdentity.From(context.User).RequiresPasswordChange(userStore) && !IsExempt(context))
@@ -31,15 +28,10 @@ internal sealed class MustChangePasswordMiddleware(RequestDelegate next, UserSto
         var endpoint = context.GetEndpoint();
         return endpoint?.Metadata.GetMetadata<AppEndpointMetadata>() is not null ||
             endpoint?.Metadata.GetMetadata<StaticAssetDescriptor>() is not null ||
-            IsAccountPath(context.Request.Path) ||
-            IsFrameworkPath(context.Request.Path);
+            IsAccountPath(context.Request.Path);
     }
 
     private static bool IsAccountPath(PathString path) =>
         path.Equals(AccountEndpoints.PasswordPath, StringComparison.OrdinalIgnoreCase) ||
         path.Equals(AccountEndpoints.LogoutPath, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsFrameworkPath(PathString path) =>
-        path.StartsWithSegments(FrameworkPath, StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWithSegments(ContentPath, StringComparison.OrdinalIgnoreCase);
 }
