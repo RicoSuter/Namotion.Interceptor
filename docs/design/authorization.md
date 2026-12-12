@@ -49,9 +49,9 @@ System deny rules use the same mechanism with one difference: they are not data 
 
 ### Selector order and the match context
 
-`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns, the tags, the type, the other path patterns. A rule fails at the first selector that does not match; when the other path patterns list paths is described under [Patterns match member paths exactly](#patterns-match-member-paths-exactly). Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
+`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns, the tags, the type, for an allow rule whether it names every opt-in tag of the member, and the other path patterns. A rule fails at the first selector that does not match; when the other path patterns list paths is described under [Patterns match member paths exactly](#patterns-match-member-paths-exactly). Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
 
-One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, a string the provider already holds, the tags from the provider, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
+One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, a string the provider already holds, the tags from the provider, the bits of the member's opt-in tags, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
 
 ### A member that does not exist yet
 

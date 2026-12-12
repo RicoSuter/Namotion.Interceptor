@@ -234,9 +234,22 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
-    // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them.
+    // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them,
+    // so an allow rule that does not cover the member's opt-in tags never enumerates them.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
-        => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context) && (isDeny || GetUncoveredOptInTags(rule, ref context) == 0);
+    {
+        if ((rule.Actions & bit) == 0 || !MatchesSelectorsWithoutPaths(rule, ref context, out var matchesPaths))
+        {
+            return false;
+        }
+
+        if (!isDeny && GetUncoveredOptInTags(rule, ref context) != 0)
+        {
+            return false;
+        }
+
+        return matchesPaths || MatchesPaths(rule, isDeny, ref context);
+    }
 
     // The opt-in tags of the member that the allow rule does not name; the rule covers the member only when there are none.
     private ulong GetUncoveredOptInTags(CompiledRule rule, ref MatchContext context)
@@ -256,8 +269,13 @@ public sealed class AuthorizationPolicy
     }
 
     private bool MatchesSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
+        => MatchesSelectorsWithoutPaths(rule, ref context, out var matchesPaths) && (matchesPaths || MatchesPaths(rule, isDeny, ref context));
+
+    // Every selector but the location-dependent path patterns; matchesPaths says whether the path selector matched
+    // without the subject's paths.
+    private bool MatchesSelectorsWithoutPaths(CompiledRule rule, ref MatchContext context, out bool matchesPaths)
     {
-        var matchesPaths = rule.Paths is null;
+        matchesPaths = rule.Paths is null;
         if (rule.SegmentGlobs is not null)
         {
             if (Glob.IsMatchAny(rule.SegmentGlobs, GetMemberSegment(ref context)))
@@ -275,7 +293,7 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        return rule.MatchesType(context.Parent.Subject) && (matchesPaths || MatchesPaths(rule, isDeny, ref context));
+        return rule.MatchesType(context.Parent.Subject);
     }
 
     // A deny rule fails closed: when some path of the subject could not be written, it may be the one the rule names,

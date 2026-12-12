@@ -236,6 +236,52 @@ public class OptInTagTests
         Assert.Null(decision.UncoveredOptInTag);
     }
 
+    [Fact]
+    public void WhenTheProviderSpellsTheOptInTagInAnotherCase_ThenOnlyARuleNamingItCoversIt()
+    {
+        // Arrange
+        var vault = CreateVault();
+        ImmutableArray<string> upperCaseTags = ["UNFILTERED"];
+        var provider = new DelegateTagProvider(_ => upperCaseTags, ["plain"], ["unfiltered", "chat"]);
+        var withoutTags = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read)])], [], KnownActions, SlashPaths, vault, provider).Compile(["Reader"]);
+        var namingTheTag = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read, tags: ["unfiltered"])])], [], KnownActions, SlashPaths, vault, provider).Compile(["Reader"]);
+        var secret = Member(vault, nameof(Vault.Secret));
+
+        // Act
+        var canReadWithoutTags = withoutTags.CanRead(secret);
+        var canReadNamingTheTag = namingTheTag.CanRead(secret);
+
+        // Assert
+        Assert.False(canReadWithoutTags);
+        Assert.True(canReadNamingTheTag);
+    }
+
+    [Theory]
+    [InlineData(nameof(Vault.Secret), true)]
+    [InlineData(nameof(Vault.Plain), true)]
+    [InlineData(nameof(Vault.Both), false)]
+    public void WhenADefinitionHasOptInTags_ThenCanReadAllocatesNothing(string memberName, bool expected)
+    {
+        // Arrange
+        var vault = CreateVault();
+        var policy = CompilePolicy(vault, Role("Reader", allow: [Rule(Read), Rule(Read, tags: ["unfiltered"])], deny: [Rule(Read, paths: ["Rooms/**"])]));
+        var member = Member(vault, memberName);
+        var expectedAnswers = policy.CanRead(member) == expected ? 1 : 0;
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+        {
+            expectedAnswers += policy.CanRead(member) == expected ? 1 : 0;
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.Equal(101, expectedAnswers);
+        Assert.Equal(0, allocated);
+    }
+
     private static Vault CreateVault() => new(CreateContext());
 
     private static AuthorizationPolicy CompilePolicy(Vault root, AuthorizationRole role)
