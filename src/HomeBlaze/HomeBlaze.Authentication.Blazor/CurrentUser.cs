@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Authorization;
-using HomeBlaze.Authorization.Abstractions;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 

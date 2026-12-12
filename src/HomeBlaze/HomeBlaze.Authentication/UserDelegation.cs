@@ -3,31 +3,6 @@ using HomeBlaze.Authorization.Abstractions;
 
 namespace HomeBlaze.Authentication;
 
-/// <summary>The user being changed, with the roles assigned to them.</summary>
-internal sealed record UserTarget(string UserId, bool IsBuiltIn, IReadOnlyCollection<string> Roles);
-
-/// <summary>A change of a user that the delegation rules check.</summary>
-internal enum UserAction
-{
-    /// <summary>Changing the roles of the user.</summary>
-    SetRoles,
-
-    /// <summary>Removing the user.</summary>
-    Remove,
-
-    /// <summary>Locking the user.</summary>
-    Lock,
-
-    /// <summary>Resetting the password of the user.</summary>
-    Reset,
-
-    /// <summary>Unlocking the user.</summary>
-    Unlock,
-
-    /// <summary>Setting the display name of the user.</summary>
-    SetDisplayName
-}
-
 /// <summary>
 /// The rules for a person who manages users: nobody resets their own password. A person who is not a full administrator
 /// also assigns and removes only roles they hold, never changes their own account, never acts on a user holding a role

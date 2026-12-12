@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using HomeBlaze.Authentication.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -166,12 +165,3 @@ public static class AccountEndpoints
         services.AddScoped<Components.RequestTransport>();
     }
 }
-
-internal sealed record AccountRedirect(string Redirect);
-
-internal sealed record AccountErrors(IReadOnlyList<string> Errors);
-
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(AccountRedirect))]
-[JsonSerializable(typeof(AccountErrors))]
-internal sealed partial class AccountJsonContext : JsonSerializerContext;

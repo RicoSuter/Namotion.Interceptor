@@ -1,5 +1,4 @@
 using System.Net;
-using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
@@ -7,7 +6,6 @@ using HomeBlaze.Storage;
 using HomeBlaze.Storage.Blazor;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;

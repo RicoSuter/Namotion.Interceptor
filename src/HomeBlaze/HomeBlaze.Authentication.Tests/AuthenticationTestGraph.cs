@@ -1,4 +1,3 @@
-using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
@@ -311,15 +310,4 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     {
         public AuthenticationDbContext CreateDbContext() => database.CreateContext();
     }
-}
-
-/// <summary>A user validator that refuses the users a test selects, to make a store write fail.</summary>
-internal sealed class TestUserValidator : IUserValidator<ApplicationUser>
-{
-    public Func<ApplicationUser, bool>? FailWhen { get; set; }
-
-    public Task<IdentityResult> ValidateAsync(UserManager<ApplicationUser> manager, ApplicationUser user) =>
-        Task.FromResult(FailWhen?.Invoke(user) == true
-            ? IdentityResult.Failed(new IdentityError { Code = "TestFailure", Description = "The test refuses to store this user." })
-            : IdentityResult.Success);
 }
