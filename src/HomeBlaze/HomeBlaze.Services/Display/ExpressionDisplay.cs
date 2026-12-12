@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Namotion.Interceptor.Expressions;
 using Namotion.Interceptor;
@@ -73,6 +74,31 @@ public static class ExpressionDisplay
             ? property.GetPropertyDisplayValue(value, timeZone)
             : StateUnitExtensions.FormatDisplayValue(value, timeZone);
     }
+
+    /// <summary>
+    /// Evaluates an expression for the preview of an expression field. <see cref="ExpressionPreview.Result"/> is true or
+    /// false for a boolean and null for anything else or a missing value. A value that throws when it is read or shown is
+    /// missing, and the text says why.
+    /// </summary>
+    /// <param name="evaluate">Evaluates the expression with the current values.</param>
+    /// <param name="timeZone">The time zone of the viewer for dates, or null for that of the server.</param>
+    public static ExpressionPreview ToPreview(Func<ExpressionValue> evaluate, ITimeZoneDisplay? timeZone)
+    {
+        try
+        {
+            var value = evaluate();
+            return value.IsMissing
+                ? new ExpressionPreview(null, null, null)
+                : new ExpressionPreview(value.Value as bool?, value.Value, ToText(value, timeZone));
+        }
+        catch (Exception exception)
+        {
+            return new ExpressionPreview(null, null, ToUnreadableText(exception));
+        }
+    }
+
+    /// <summary>Gets the text a preview shows in place of a value that threw when it was read or shown.</summary>
+    public static string ToUnreadableText(Exception exception) => $"cannot be read: {exception.Message}";
 
     /// <summary>Applies the pipe <c>display</c> or <c>raw</c>, which <see cref="Check"/> accepted.</summary>
     internal static ExpressionValue ApplyFormat(string name, ExpressionValue input, ITimeZoneDisplay? timeZone) =>
