@@ -1052,16 +1052,7 @@
 
     public record PropertyClickEventArgs(string PropertyName, object? Index, IInterceptorSubject Subject);
 
-    private bool CanEdit()
-    {
-        if (Subject == null) return false;
-
-        var hasEditComponent = ComponentRegistry.HasComponent(
-            Subject.GetType(),
-            SubjectComponentType.Edit);
-
-        return hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(Subject);
-    }
+    private bool CanEdit() => Subject != null && ComponentRegistry.HasEditDialog(Subject);
 
     private async Task OpenEditDialog()
     {

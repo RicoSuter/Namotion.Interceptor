@@ -116,7 +116,7 @@ else
     /// Gets whether the editor has a field for at least one property of the subject: a [Configuration] property with a
     /// setter that is no slot and cannot hold subjects. False when the subject is not registered.
     /// </summary>
-    public static bool HasEditableProperties(IInterceptorSubject subject) =>
+    internal static bool HasEditableProperties(IInterceptorSubject subject) =>
         subject.TryGetRegisteredSubject()?.Properties.Any(IsEditableProperty) == true;
 
     /// <summary>

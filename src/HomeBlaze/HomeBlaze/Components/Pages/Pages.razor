@@ -375,16 +375,7 @@ else
     private static string GetTitle(IInterceptorSubject subject)
         => (subject as ITitleProvider)?.Title ?? subject.GetType().Name;
 
-    private bool CanEdit()
-    {
-        if (_subject == null) return false;
-
-        var hasEditComponent = ComponentRegistry.HasComponent(
-            _subject.GetType(),
-            SubjectComponentType.Edit);
-
-        return hasEditComponent || ConfigurationPropertiesEditor.HasEditableProperties(_subject);
-    }
+    private bool CanEdit() => _subject != null && ComponentRegistry.HasEditDialog(_subject);
 
     private PageEditMode GetStartMode() =>
         EditModeChoice.Mode != PageEditMode.View && CanEdit() ? EditModeChoice.Mode : PageEditMode.View;
