@@ -1,0 +1,211 @@
+@* Edits one rule of a role: a chip field for the paths and the types, a checkbox per tag and per action, and a button to remove the rule. *@
+
+@inject AuthorizationService AuthorizationService
+@inject IDialogService DialogService
+@inject SubjectPathResolver PathResolver
+
+<MudPaper Outlined="true" Class="pa-2" data-testid="@TestId">
+    <MudGrid Spacing="1">
+        <MudItem xs="12" md="6">
+            <ChipListInput @ref="_paths" Label="Paths" Placeholder="Devices/Sonos/*" HelperText="Member paths from the root, without a leading /, as in Devices/**/Volume; * matches one segment, ** any depth, and **/TurnOn a member by name anywhere."
+                           Values="@_rule.Paths" ValuesChanged="@(values => ChangeAsync(_rule with { Paths = [.. values] }))"
+                           Validator="@AuthorizationService.ValidatePathPattern" Warning="@AuthorizationService.GetPathPatternWarning" Pick="@PickPathAsync"
+                           HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-paths" />
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <ChipListInput @ref="_types" Label="Types" HelperText="Subject types or interfaces by full name, such as HomeBlaze.Abstractions.Devices.Light.ILightbulb, case-sensitive."
+                           Values="@_rule.Types" ValuesChanged="@(values => ChangeAsync(_rule with { Types = [.. values] }))"
+                           Suggestions="@TypeNames" Validator="@ValidateTypeName" Warning="@WarnTypeName" HasInvalidTextChanged="@ReportInvalidTextAsync" TestId="rule-types" />
+        </MudItem>
+    </MudGrid>
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+        <MudText Typo="Typo.body2" Class="mr-2">Tags a member must all carry</MudText>
+        @foreach (var tag in MemberTags.All)
+        {
+            <MudCheckBox T="bool" Label="@tag" Value="@HasTag(tag)" Color="Color.Primary" Dense="true"
+                         ValueChanged="@((bool isChecked) => ToggleTagAsync(tag, isChecked))" data-testid="@($"rule-tag-{tag}")" />
+        }
+        @foreach (var tag in _rule.Tags.Where(tag => !IsKnownTag(tag)))
+        {
+            <StatusChip Text="@tag" Error="Unknown tag"
+                        OnRemove="@(() => ToggleTagAsync(tag, false))" TestId="rule-tag-unknown" />
+        }
+    </MudStack>
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+        <MudText Typo="Typo.body2" Class="mr-2">Actions</MudText>
+        @foreach (var action in AuthorizationActions.All)
+        {
+            <MudCheckBox T="bool" Label="@action.Name" Value="@_rule.Actions.Contains(action)" Color="Color.Primary" Dense="true"
+                         ValueChanged="@((bool isChecked) => ToggleActionAsync(action, isChecked))" data-testid="@($"rule-action-{action.Name}")" />
+        }
+        @foreach (var action in _rule.Actions.Where(action => !IsKnownAction(action)))
+        {
+            <StatusChip Text="@action.Name" Error="Unknown action"
+                        OnRemove="@(() => ToggleActionAsync(action, false))" />
+        }
+        <MudSpacer />
+        <MudButton StartIcon="@Icons.Material.Filled.Delete" Variant="Variant.Text" Color="Color.Error" OnClick="@OnRemove"
+                   aria-label="@($"Remove {AccessibleName}")" data-testid="rule-remove">Remove</MudButton>
+    </MudStack>
+    @if (_rule.Actions.IsEmpty)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error">Select at least one action.</MudText>
+    }
+    @if (AppliesToEveryMember)
+    {
+        @* Saving is not blocked, as a rule for every member is valid, but an allow rule should never be one by accident. *@
+        <MudAlert Severity="@(IsDeny ? Severity.Warning : Severity.Error)" Dense="true" Class="mt-1"
+                  data-testid="rule-any-member-warning">This rule applies to every member.</MudAlert>
+    }
+    @if (IsDeny && GetDenyPathWarning() is { } denyPathWarning)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1" data-testid="rule-single-member-hint">@denyPathWarning</MudAlert>
+    }
+</MudPaper>
+
+@code {
+    private PermissionRule _rule = null!;
+    private ChipListInput? _paths;
+    private ChipListInput? _types;
+    private bool _reportedInvalidText;
+
+    [Parameter, EditorRequired]
+    public PermissionRule Rule { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<PermissionRule> RuleChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>Whether the rule is a deny rule, for which a rule without selectors is a lesser risk than an allow rule.</summary>
+    [Parameter]
+    public bool IsDeny { get; set; }
+
+    /// <summary>Raised with <see cref="HasInvalidText"/> when it changes.</summary>
+    [Parameter]
+    public EventCallback<bool> HasInvalidTextChanged { get; set; }
+
+    /// <summary>The type names suggested for the types selector.</summary>
+    [Parameter]
+    public IReadOnlyList<string> TypeNames { get; set; } = [];
+
+    /// <summary>The rule as screen readers name it, such as "allow rule 2".</summary>
+    [Parameter]
+    public string AccessibleName { get; set; } = "rule";
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    /// <summary>
+    /// Gets whether a rule can be saved: it has at least one action, every action is known, every path pattern and type name
+    /// is valid, every tag is one of <see cref="MemberTags"/> and no path or type is listed twice.
+    /// </summary>
+    internal static bool IsValid(PermissionRule rule, AuthorizationService authorizationService) =>
+        !rule.Actions.IsEmpty &&
+        rule.Actions.All(IsKnownAction) &&
+        rule.Tags.All(IsKnownTag) &&
+        ChipListInput.AreValid(rule.Paths, authorizationService.ValidatePathPattern) &&
+        ChipListInput.AreValid(rule.Types, typeName => GetTypeNameError(typeName, authorizationService));
+
+    /// <summary>
+    /// Gets whether a selector field holds typed text that is invalid, which keeps the rule from being saved, as it is
+    /// neither added nor dropped.
+    /// </summary>
+    internal bool HasInvalidText =>
+        _paths?.HasInvalidText == true || _types?.HasInvalidText == true;
+
+    private bool AppliesToEveryMember =>
+        (_rule.Paths.IsEmpty || _rule.Paths.Any(path => RulePaths.MatchesEveryMember(path, AuthorizationService.PathProvider))) &&
+        _rule.Types.IsEmpty && _rule.Tags.IsEmpty;
+
+    /// <summary>
+    /// Adds the valid text typed into each selector field and not added yet, so that a save never drops it.
+    /// </summary>
+    internal async Task CommitTextAsync()
+    {
+        foreach (var input in new[] { _paths, _types }.OfType<ChipListInput>())
+        {
+            await input.CommitTextAsync();
+        }
+    }
+
+    protected override void OnParametersSet() => _rule = Rule;
+
+    private static bool IsKnownAction(PermissionAction action) => AuthorizationActions.All.Contains(action);
+
+    private static bool IsKnownTag(string tag) => MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    private string? ValidateTypeName(string name) => GetTypeNameError(name, AuthorizationService);
+
+    // Whitespace or a comma most likely separates several pasted types, which the hint points out before the compile error.
+    private static string? GetTypeNameError(string name, AuthorizationService authorizationService) =>
+        name.Any(character => char.IsWhiteSpace(character) || character == ',')
+            ? "A type name contains no whitespace or comma; add each type on its own."
+            : authorizationService.ValidateTypeName(name);
+
+    // Only a warning, as a rule may name a type of a plugin that is not loaded yet.
+    private string? WarnTypeName(string name) =>
+        TypeNames.Contains(name, StringComparer.Ordinal)
+            ? null
+            : "No known subject type or interface has this name; check its spelling and case.";
+
+    // The warnings of the paths of a deny rule that match one member holding subjects and leave what is below it
+    // allowed, or null.
+    private string? GetDenyPathWarning()
+    {
+        var warnings = _rule.Paths
+            .Distinct(StringComparer.Ordinal)
+            .Select(AuthorizationService.GetDenyPathPatternWarning)
+            .OfType<string>()
+            .ToList();
+        return warnings.Count > 0 ? string.Join(' ', warnings) : null;
+    }
+
+    // The rule is kept here as changed, as the parameter is set again only once the parent rendered, which a second
+    // change before that, such as committing the text of each field, would otherwise undo.
+    private Task ChangeAsync(PermissionRule rule)
+    {
+        _rule = rule;
+        return RuleChanged.InvokeAsync(rule);
+    }
+
+    private async Task ReportInvalidTextAsync()
+    {
+        if (HasInvalidText != _reportedInvalidText)
+        {
+            _reportedInvalidText = HasInvalidText;
+            await HasInvalidTextChanged.InvokeAsync(_reportedInvalidText);
+        }
+    }
+
+    private Task ToggleActionAsync(PermissionAction action, bool isChecked) =>
+        ChangeAsync(_rule with { Actions = isChecked ? _rule.Actions.Add(action) : _rule.Actions.Remove(action) });
+
+    // Tags compare ignoring case, so a checked tag replaces every spelling of it.
+    private Task ToggleTagAsync(string tag, bool isChecked)
+    {
+        var tags = _rule.Tags.Where(existing => !string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase));
+        return ChangeAsync(_rule with { Tags = isChecked ? [.. tags, tag] : [.. tags] });
+    }
+
+    // Subjects and every member a rule can match can be picked; the pattern goes into the field to be edited first.
+    private async Task<string?> PickPathAsync()
+    {
+        var parameters = new DialogParameters<SubjectPathPickerDialog>
+        {
+            { dialog => dialog.Label, "Path" },
+            { dialog => dialog.CanSelectProperty, property => !RulePaths.IsMarker(property) },
+            { dialog => dialog.ListsPropertiesWithoutState, true }
+        };
+
+        var dialog = await DialogService.ShowAsync<SubjectPathPickerDialog>("Select Path", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        return result is { Canceled: false, Data: string path } && !string.IsNullOrWhiteSpace(path)
+            ? RulePaths.GetPickedPattern(path.Trim(), PathResolver, AuthorizationService.PathProvider)
+            : null;
+    }
+}

@@ -1,3 +1,5 @@
+using Namotion.Interceptor;
+
 namespace HomeBlaze.Components.Abstractions;
 
 /// <summary>
@@ -35,6 +37,13 @@ public interface ISubjectEditComponent : ISubjectComponent
     /// Saves the changes to the subject.
     /// </summary>
     Task SaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the subject whose configuration the host writes after <see cref="SaveAsync"/>, or null for the edited
+    /// subject. A component that replaces the edited subject returns the subject that holds it, as the replaced one is
+    /// part of no configuration any more.
+    /// </summary>
+    IInterceptorSubject? SavedSubject => null;
 
     /// <summary>
     /// Gets the preferred dialog size for this edit component.

@@ -33,6 +33,7 @@ public sealed class AuthorizationService : IDisposable
     private readonly ILogger<AuthorizationService>? _logger;
     private readonly IDisposable _subscription;
     private readonly GraphObserver _graphObserver;
+    private readonly PathPatternChecks _pathPatternChecks;
     private readonly Lock _rebuildLock = new();
 
     // Incremented on every change of an Authorization or a Role; a snapshot of another version is rebuilt.
@@ -73,6 +74,7 @@ public sealed class AuthorizationService : IDisposable
 
         _graphObserver = new GraphObserver(Invalidate, ScheduleRefresh);
         context.AddService(_graphObserver);
+        _pathPatternChecks = new PathPatternChecks(rootProvider, _pathProvider);
         _subscription = context
             .GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(OnPropertyChanged);
@@ -110,8 +112,93 @@ public sealed class AuthorizationService : IDisposable
     }
 
     /// <summary>
+    /// Gets the policy of a principal holding only <paramref name="editedRole"/>, compiled like <see cref="GetPolicy"/> with
+    /// <paramref name="editedRole"/> in place of the saved custom role of the same name, or added when none
+    /// is saved. Neither policies nor statuses change.
+    /// </summary>
+    /// <returns>
+    /// The policy and no error, or <see cref="AuthorizationPolicy.DenyAll"/> and the status the role would have once saved:
+    /// why its name cannot be used, why custom roles are unavailable, or why it does not compile; or that the root of the
+    /// graph is not loaded.
+    /// </returns>
+    public AuthorizationResult PreviewPolicy(AuthorizationRole editedRole)
+    {
+        ArgumentNullException.ThrowIfNull(editedRole);
+
+        return GetSnapshot().Preview(editedRole);
+    }
+
+    /// <summary>
+    /// Gets why a path pattern of a rule is invalid, checked as when a role is compiled, or null when it is valid.
+    /// </summary>
+    public string? ValidatePathPattern(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatternChecks.Validate(pattern);
+    }
+
+    /// <summary>
+    /// Gets why a type name of a rule is invalid, checked as when a role is compiled, or null when it is valid.
+    /// </summary>
+    public string? ValidateTypeName(string typeName)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+
+        return _pathPatternChecks.ValidateTypeName(typeName);
+    }
+
+    /// <summary>
+    /// Gets why a valid path pattern without a wildcard likely does not do what it says, or null: it names a subject that
+    /// is an entry of a folder or collection, which has no member of its own, so the pattern matches nothing. The same
+    /// check gives <see cref="Role.Warning"/>; it reads the current graph, so the answer changes when the graph does.
+    /// </summary>
+    public string? GetPathPatternWarning(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatternChecks.GetWarning(pattern);
+    }
+
+    /// <summary>
+    /// Gets why a valid path pattern of a deny rule, without a wildcard, likely denies less than it says, or null: it names
+    /// a property that holds subjects, such as a reference to a device, so it denies that property alone, and the members
+    /// of the subjects below it keep their access when reached by their own paths. It reads the current graph, so the
+    /// answer changes when the graph does.
+    /// </summary>
+    public string? GetDenyPathPatternWarning(string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return _pathPatternChecks.GetDenyWarning(pattern);
+    }
+
+    /// <summary>
+    /// Gets the warnings of the path patterns of <paramref name="role"/>, see <see cref="GetPathPatternWarning"/>, each
+    /// once and worded as <see cref="Role.Warning"/> once the role is saved, or null.
+    /// </summary>
+    public string? GetPathPatternWarnings(AuthorizationRole role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+
+        return _pathPatternChecks.GetWarnings(role);
+    }
+
+    /// <summary>
+    /// Gets why <paramref name="name"/> cannot name a custom role, or null: it breaks the <see cref="NameRules"/> or is the
+    /// name of a built-in role. Uniqueness among the custom roles is not checked.
+    /// </summary>
+    public static string? GetRoleNameError(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return AuthorizationSnapshot.GetNameError(name);
+    }
+
+    /// <summary>
     /// Gets the names of the built-in roles, followed by those of the custom roles that names resolve to, ordered by name.
     /// A custom role whose rules do not compile is listed; its <see cref="Role.Status"/> and <see cref="GetPolicy"/> report the error.
+    /// The same instance is returned until the roles are compiled again, so that a caller can tell whether they were.
     /// </summary>
     public IReadOnlyList<string> GetRoleNames() => GetSnapshot().RoleNames;
 

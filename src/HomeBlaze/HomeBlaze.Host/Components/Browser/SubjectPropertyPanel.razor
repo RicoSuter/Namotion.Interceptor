@@ -1052,17 +1052,7 @@
 
     public record PropertyClickEventArgs(string PropertyName, object? Index, IInterceptorSubject Subject);
 
-    private bool CanEdit()
-    {
-        if (Subject == null) return false;
-
-        // Can edit if there's a custom edit component or configuration properties
-        var hasEditComponent = ComponentRegistry.HasComponent(
-            Subject.GetType(),
-            SubjectComponentType.Edit);
-
-        return hasEditComponent || Subject.HasConfigurationProperties();
-    }
+    private bool CanEdit() => Subject != null && ComponentRegistry.HasEditDialog(Subject);
 
     private async Task OpenEditDialog()
     {
