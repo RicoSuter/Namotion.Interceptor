@@ -51,7 +51,6 @@ public sealed class DialogGateTests : WidgetAccessTestBase
 
     public DialogGateTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton(_clientConnections);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
         Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();

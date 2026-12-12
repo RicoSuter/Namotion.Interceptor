@@ -4,9 +4,10 @@
 
 @if (Subject is FritzBox router)
 {
-    // A value the roles hide is left out or renders as missing.
-    var presentClientCount = Permissions.Read(router, static router => router.PresentClientCount, (int?)null);
-    var clientCount = Permissions.Read(router, static router => router.ClientCount, (int?)null);
+    // A value the roles hide is left out or renders as missing, and a client they hide is not counted.
+    var clientCounts = Permissions.TryReadSubjects(router, static router => router.Clients, out var clients)
+        ? FritzBoxClientCounts.Count(Permissions, clients)
+        : ((int Shown, int Present)?)null;
     <MudPaper Class="pa-4">
         <MudStack Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center">
@@ -33,7 +34,7 @@
                 </MudStack>
                 <MudStack>
                     <MudText Typo="Typo.caption">Clients</MudText>
-                    <MudText Typo="Typo.h6">@(presentClientCount?.ToString() ?? "—") / @(clientCount?.ToString() ?? "—")</MudText>
+                    <MudText Typo="Typo.h6">@(clientCounts is { } counts ? $"{counts.Present} / {counts.Shown}" : "— / —")</MudText>
                 </MudStack>
                 <MudStack>
                     <MudText Typo="Typo.caption">Download</MudText>

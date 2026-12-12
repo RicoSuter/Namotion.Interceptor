@@ -141,9 +141,8 @@
 
     private bool HasStoredApiToken => !string.IsNullOrWhiteSpace(SwitchSubject?.ApiToken);
 
-    // The stored token is kept only for the host it was stored with, so that it is never sent to another host.
-    private bool IsApiTokenKept => HasStoredApiToken &&
-                                   string.Equals(_ipAddress?.Trim(), SwitchSubject?.HostAddress?.Trim(), StringComparison.OrdinalIgnoreCase);
+    // The stored token is kept only for the host it was stored with, so that the dialog does not send it to another host.
+    private bool IsApiTokenKept => HasStoredApiToken && HostAddressComparison.AreEqual(_ipAddress, SwitchSubject?.HostAddress);
 
     private bool IsApiTokenRemoved => IsApiTokenKept && _removeApiToken;
 

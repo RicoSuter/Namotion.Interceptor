@@ -18,7 +18,6 @@ namespace HomeBlaze.AI.Tests.Blazor;
 
 public sealed class AgentPageAccessTests : WidgetAccessTestBase
 {
-
     private readonly LlmAgent _agent;
 
     public AgentPageAccessTests()
@@ -37,7 +36,6 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
         _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = _agent };
 
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton(services.AuthorizationService);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
     }

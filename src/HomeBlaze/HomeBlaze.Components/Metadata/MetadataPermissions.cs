@@ -24,7 +24,7 @@ public static class MetadataPermissions
     /// </summary>
     public static ImmutableDictionary<string, JsonElement>? GetReadableMetadata(this IUserPermissions permissions, IInterceptorSubject subject) =>
         subject.TryGetRegisteredSubject()?.TryGetProperty(KnownAttributes.Metadata) is { } member && permissions.CanRead(member)
-            ? member.GetValue() as ImmutableDictionary<string, JsonElement>
+            ? permissions.GetValue(member) as ImmutableDictionary<string, JsonElement>
             : null;
 
     /// <summary>
@@ -32,7 +32,7 @@ public static class MetadataPermissions
     /// </summary>
     public static ImmutableDictionary<string, JsonElement>? GetReadableMetadata(this IUserPermissions permissions, RegisteredSubjectProperty property) =>
         property.TryGetAttribute(KnownAttributes.Metadata) is { } member && permissions.CanRead(member)
-            ? member.GetValue() as ImmutableDictionary<string, JsonElement>
+            ? permissions.GetValue(member) as ImmutableDictionary<string, JsonElement>
             : null;
 
     /// <summary>Gets whether the viewer may set the order of the children of a folder, which its own metadata holds.</summary>

@@ -151,9 +151,9 @@
 
     // Compared with the live address, which can change while the dialog is open, so that a key goes only to the host shown here.
     private bool IsLiveHostAddressDifferent =>
-        NormalizeHostAddress(_hostAddress) != NormalizeHostAddress(ConsoleSubject?.HostAddress);
+        !HostAddressComparison.AreEqual(NormalizeHostAddress(_hostAddress), NormalizeHostAddress(ConsoleSubject?.HostAddress));
 
-    // The stored key is kept only for the host it was stored with, so that it is never sent to another host.
+    // The stored key is kept only for the host it was stored with, so that the dialog does not send it to another host.
     private bool IsApiKeyKept => HasStoredApiKey && !IsLiveHostAddressDifferent;
 
     private string? ApiKeyHelperText =>

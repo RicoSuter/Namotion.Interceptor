@@ -25,7 +25,6 @@ public sealed class WidgetRegistrationTests : WidgetAccessTestBase
 
     public WidgetRegistrationTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddBlazorSubjectTracking(options => options.ThrottleMilliseconds = 0);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));

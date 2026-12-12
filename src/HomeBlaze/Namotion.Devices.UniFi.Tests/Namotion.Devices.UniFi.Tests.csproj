@@ -34,6 +34,8 @@
   <ItemGroup>
     <Compile Include="..\HomeBlaze.Components.Tests\Access\TestUserPermissions.cs" Link="Access\TestUserPermissions.cs" />
     <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
+    <Compile Include="..\HomeBlaze.Components.Tests\Access\HostSecretEditComponentTestBase.cs" Link="Access\HostSecretEditComponentTestBase.cs" />
+    <Compile Include="..\HomeBlaze.Components.Tests\Access\ValueAtWriteRecorder.cs" Link="Access\ValueAtWriteRecorder.cs" />
     <Compile Include="..\Namotion.Devices.Networking.Tests\Testing\TestCertificates.cs" Link="Shared\TestCertificates.cs" />
     <Compile Include="..\Namotion.Devices.Networking.Tests\Testing\TestNetworkDevice.cs" Link="Shared\TestNetworkDevice.cs" />
   </ItemGroup>

@@ -32,7 +32,6 @@ public sealed class ZWaveDeviceEditTests : WidgetAccessTestBase
 
     public ZWaveDeviceEditTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         var context = SubjectContextFactory.Create(new ServiceCollection());
         var typeProvider = new TypeProvider();
         var pathResolver = new SubjectPathResolver(context, () => null);

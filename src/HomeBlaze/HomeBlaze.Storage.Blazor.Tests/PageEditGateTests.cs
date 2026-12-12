@@ -33,7 +33,6 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
     public PageEditGateTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
     }
 

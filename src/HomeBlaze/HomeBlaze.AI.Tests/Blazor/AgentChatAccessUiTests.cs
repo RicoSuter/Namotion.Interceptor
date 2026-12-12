@@ -24,8 +24,6 @@ public sealed class AgentChatAccessUiTests : WidgetAccessTestBase
     {
         var services = AgentTestContext.CreateServices(new AgentTestRoot());
         _agent = new LlmAgent(services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
-
-        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]
@@ -197,7 +195,6 @@ public sealed class AgentChatAccessUiTests : WidgetAccessTestBase
         var module = JSInterop.SetupModule("./_content/HomeBlaze.AI.Blazor/AgentChatTab.razor.js");
         module.Mode = JSRuntimeMode.Loose;
         module.SetupModule("attachEnterToSend", _ => true).Mode = JSRuntimeMode.Loose;
-        JSInterop.Mode = JSRuntimeMode.Loose;
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, _agent));
         var attachCallsWhileRefused = module.Invocations["attachEnterToSend"].Count;
 

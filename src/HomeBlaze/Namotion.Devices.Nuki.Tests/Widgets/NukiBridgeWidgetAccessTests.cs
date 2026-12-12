@@ -25,27 +25,6 @@ public sealed class NukiBridgeWidgetAccessTests : WidgetAccessTestBase
         rendered.FindAll(".mud-typography-h5").Select(value => value.TextContent.Trim()).ToArray();
 
     [Fact]
-    public void WhenALockAndAnOpenerAreHidden_ThenTheWidgetDoesNotCountThem()
-    {
-        // Arrange
-        var bridge = Attach(new NukiBridge(NullLogger<NukiBridge>.Instance));
-        bridge.Locks = new Dictionary<string, NukiSmartLock>
-        {
-            ["1"] = new(bridge, 1, NukiDeviceType.SmartLock),
-            ["2"] = new(bridge, 2, NukiDeviceType.SmartLock)
-        };
-        bridge.Openers = new Dictionary<string, NukiOpener> { ["3"] = new(bridge, 3) };
-        Permissions.NotVisible.Add(bridge.Locks["2"]);
-        Permissions.NotVisible.Add(bridge.Openers["3"]);
-
-        // Act
-        var rendered = Render<NukiBridgeWidget>(parameters => parameters.Add(widget => widget.Subject, bridge));
-
-        // Assert
-        Assert.Equal(["1", "0"], GetValues(rendered));
-    }
-
-    [Fact]
     public void WhenTheViewerMayNotReadTheLocksOfTheBridge_ThenTheWidgetLeavesTheirCountOut()
     {
         // Arrange

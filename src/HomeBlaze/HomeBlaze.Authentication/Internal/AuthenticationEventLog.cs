@@ -1,3 +1,4 @@
+using HomeBlaze.Authentication.Users;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 

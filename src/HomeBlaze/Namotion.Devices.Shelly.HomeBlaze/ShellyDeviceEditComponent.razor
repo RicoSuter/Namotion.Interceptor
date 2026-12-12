@@ -167,8 +167,8 @@
 
     private bool HasStoredPassword => !string.IsNullOrEmpty(DeviceSubject?.Password);
 
-    // The stored password is kept only for the host it was stored with, so that it is never used for another host.
-    private bool IsPasswordKept => HasStoredPassword && _hostAddress == DeviceSubject?.HostAddress;
+    // The stored password is kept only for the host it was stored with, so that the dialog does not use it for another host.
+    private bool IsPasswordKept => HasStoredPassword && HostAddressComparison.AreEqual(_hostAddress, DeviceSubject?.HostAddress);
 
     private bool IsPasswordRemoved => IsPasswordKept && _removePassword;
 
@@ -252,7 +252,7 @@
                 DeviceSubject.Password = null;
             }
 
-            DeviceSubject.HostAddress = _hostAddress;
+            DeviceSubject.HostAddress = _hostAddress?.Trim();
             if (!string.IsNullOrEmpty(password))
             {
                 DeviceSubject.Password = password;

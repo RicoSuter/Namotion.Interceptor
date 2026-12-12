@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using HomeBlaze.Authentication.Internal;
+using HomeBlaze.Authentication.Roles;
+using HomeBlaze.Authentication.Users;
 using HomeBlaze.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using AuthorizationSubject = HomeBlaze.Authorization.Authorization;

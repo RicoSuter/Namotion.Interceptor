@@ -101,7 +101,8 @@
         }
         @if (RouterSubject != null)
         {
-            <MudText>Clients: @CountPresentClients(RouterSubject) present of @CountShown(RouterSubject.Clients.Values)</MudText>
+            var (shownClients, presentClients) = FritzBoxClientCounts.Count(Permissions, RouterSubject.Clients.Values);
+            <MudText>Clients: @presentClients present of @shownClients</MudText>
         }
     }
 </MudForm>
@@ -158,22 +159,13 @@
 
     // Compared with the live address, which can change while the dialog is open, so that a password goes only to the host shown here.
     private bool IsLiveHostAddressDifferent =>
-        NormalizeHostAddress(_hostAddress) != NormalizeHostAddress(RouterSubject?.HostAddress);
+        !HostAddressComparison.AreEqual(NormalizeHostAddress(_hostAddress), NormalizeHostAddress(RouterSubject?.HostAddress));
 
-    // The stored password is kept only for the host it was stored with, so that it is never sent to another host.
+    // The stored password is kept only for the host it was stored with, so that the dialog does not send it to another host.
     private bool IsPasswordKept => HasStoredPassword && !IsLiveHostAddressDifferent;
 
     private string? PasswordHelperText =>
         HasStoredPassword && !IsPasswordKept ? "Enter the password again: the host address has changed, so saving removes the current one" : null;
-
-    // A client the roles hide is not counted.
-    private int CountShown(IEnumerable<IInterceptorSubject> subjects) =>
-        subjects.Count(subject => Permissions.IsVisible(subject));
-
-    // Counted only when the viewer may read whether it is present, which they may not for a hidden one.
-    private int CountPresentClients(FritzBox router) =>
-        router.Clients.Values.Count(client =>
-            Permissions.TryRead(client, static client => client.IsPresent, out var isPresent) && isPresent == true);
 
     private bool IsPublicKeyPinChanged => _publicKeyPin != _originalPublicKeyPin;
 

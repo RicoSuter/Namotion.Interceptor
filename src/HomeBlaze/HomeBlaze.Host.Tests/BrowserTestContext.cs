@@ -23,7 +23,6 @@ public abstract class BrowserTestContext : WidgetAccessTestBase
     /// <param name="additionalComponentAssemblies">Assemblies with edit and display components, which the browser finds besides those of the storage components.</param>
     protected BrowserTestContext(params Assembly[] additionalComponentAssemblies)
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         var typeProvider = new TypeProvider().AddAssembly(typeof(MarkdownFileEditComponent).Assembly);
