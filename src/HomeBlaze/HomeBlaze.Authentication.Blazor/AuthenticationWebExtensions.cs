@@ -31,8 +31,8 @@ public static class AuthenticationWebExtensions
 
     /// <summary>
     /// Adds the Identity application cookie as the session (<c>HttpOnly</c>, <c>SameSite=Lax</c>, secure as the request,
-    /// 14 days sliding; a challenge or refusal redirects to the root of the app, where its dialogs sign in, or answers 401
-    /// or 403 to a request that accepts JSON), the <see cref="HomeBlazeAccessRequirement"/> as the fallback policy, the
+    /// 14 days sliding; a challenge or refusal redirects to the root of the app, where its dialogs sign in, or answers a
+    /// request that accepts JSON with 403, or with 401 and <c>{ "redirect": "/" }</c>), the <see cref="HomeBlazeAccessRequirement"/> as the fallback policy, the
     /// services of the account endpoints, the <see cref="LoginRateLimitPolicy"/> and <see cref="UiStartRateLimitPolicy"/>
     /// and the trusted reverse proxies of <see cref="AuthenticationOptions"/>, and per circuit the revalidated
     /// authentication state, the <see cref="CurrentUser"/>, the <see cref="PolicyUserPermissions"/> as
@@ -171,10 +171,13 @@ public static class AuthenticationWebExtensions
             return;
         }
 
-        if (statusCode != StatusCodes.Status401Unauthorized || !await AccountEndpoints.TryAnswerWithoutSessionAsync(context.HttpContext, statusCode))
+        if (statusCode == StatusCodes.Status401Unauthorized)
         {
-            context.Response.StatusCode = statusCode;
+            await AccountEndpoints.AnswerWithoutSessionAsync(context.HttpContext);
+            return;
         }
+
+        context.Response.StatusCode = statusCode;
     }
 
     // Without a trusted proxy no forwarded header is applied, as any client could send one to spoof its address,

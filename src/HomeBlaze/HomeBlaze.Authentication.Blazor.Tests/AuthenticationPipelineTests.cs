@@ -307,7 +307,7 @@ public class AuthenticationPipelineTests
     }
 
     [Fact]
-    public async Task WhenAnUnauthenticatedRequestAcceptsJson_ThenItGets401InsteadOfARedirect()
+    public async Task WhenAnUnauthenticatedRequestAcceptsJson_ThenItGets401WithTheRootToLoadInsteadOfARedirect()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
@@ -319,7 +319,7 @@ public class AuthenticationPipelineTests
         var response = await client.SendAsync(request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(response, HttpStatusCode.Unauthorized));
         Assert.Null(response.Headers.Location);
     }
 
