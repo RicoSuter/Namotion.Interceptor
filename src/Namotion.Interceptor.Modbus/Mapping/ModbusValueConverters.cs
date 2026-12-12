@@ -287,7 +287,10 @@ internal static class ModbusValueConverters
         }
     }
 
-    private static (decimal Minimum, decimal Maximum)? GetDataTypeRange(ModbusDataType dataType) => dataType switch
+    /// <summary>
+    /// Gets the range of an integer data type, or <c>null</c> for any other data type.
+    /// </summary>
+    public static (decimal Minimum, decimal Maximum)? GetDataTypeRange(ModbusDataType dataType) => dataType switch
     {
         ModbusDataType.U16 => (0m, ushort.MaxValue),
         ModbusDataType.S16 => (short.MinValue, short.MaxValue),
