@@ -69,22 +69,10 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return cached.Tags;
         }
 
-        var tags = GetSharedTags(GetMarkers(member));
+        var index = (int)GetMarkers(member);
+        var tags = ImmutableCollectionsMarshal.AsImmutableArray(Volatile.Read(ref TagsByMarkers[index]) ?? CreateTags(index));
         TagsByMember.AddOrUpdate(member, new CachedTags(tags, attributeCount));
         return tags;
-    }
-
-    /// <summary>
-    /// Gets the tags of the metadata of a subject, or of a property when <paramref name="isAttribute"/> is true, as
-    /// <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
-    /// </summary>
-    internal static ImmutableArray<string> GetMetadataTags(bool isAttribute) =>
-        GetSharedTags(isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata);
-
-    private static ImmutableArray<string> GetSharedTags(Markers markers)
-    {
-        var index = (int)markers;
-        return ImmutableCollectionsMarshal.AsImmutableArray(Volatile.Read(ref TagsByMarkers[index]) ?? CreateTags(index));
     }
 
     private static Markers GetMarkers(RegisteredSubjectProperty member)
