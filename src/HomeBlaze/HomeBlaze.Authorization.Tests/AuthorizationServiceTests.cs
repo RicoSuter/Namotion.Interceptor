@@ -276,9 +276,11 @@ public sealed class AuthorizationServiceTests : IDisposable
         var custom = _service.GetPolicy(["Custom"]);
         var including = _service.GetPolicy(["including"]);
         var builtIn = _service.GetPolicy(["Reader"]);
+        var both = _service.GetPolicy(["custom", "Custom"]);
 
         // Assert
         Assert.Equal("Role 'Custom' is not defined.", custom.Error);
+        Assert.Equal("Role 'Custom' is not defined.", both.Error);
         Assert.Equal("Role 'including' includes 'Custom', which is not defined.", including.Error);
         Assert.Equal("Role 'Reader' is not defined.", builtIn.Error);
     }
