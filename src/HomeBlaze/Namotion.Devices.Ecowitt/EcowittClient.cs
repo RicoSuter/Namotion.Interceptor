@@ -256,9 +256,6 @@ public class EcowittClient
                 case "0x0A":
                     outdoor.WindDirection = EcowittValueParser.ParseDecimal(val);
                     break;
-                case "0x16":
-                    outdoor.SolarRadiation = EcowittValueParser.ParseDecimal(val);
-                    break;
                 case "5":
                     // Vapor Pressure Deficit — always reported in kPa by the gateway
                     outdoor.VaporPressureDeficit = EcowittValueParser.ParseDecimal(val);

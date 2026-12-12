@@ -229,7 +229,6 @@ namespace Namotion.Devices.Ecowitt.Models
         public decimal? Humidity { get; set; }
         public decimal? Illuminance { get; set; }
         public decimal? MaxDailyGust { get; set; }
-        public decimal? SolarRadiation { get; set; }
         public decimal? Temperature { get; set; }
         public decimal? UvIndex { get; set; }
         public decimal? VaporPressureDeficit { get; set; }
@@ -471,9 +470,6 @@ namespace Namotion.Devices.Ecowitt.Sensors
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.MeterPerSecond)]
         [System.ComponentModel.Category("Wind")]
         public decimal? MaxDailyGust { get; }
-        [HomeBlaze.Abstractions.Attributes.State]
-        [System.ComponentModel.Category("Sun")]
-        public decimal? SolarRadiation { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.Dictionary<string, Namotion.Devices.Ecowitt.Sensors.EcowittSensor> Sources { get; }
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DegreeCelsius)]

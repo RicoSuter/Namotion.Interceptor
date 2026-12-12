@@ -55,10 +55,6 @@ public partial class EcowittOutdoorSensor :
     public partial decimal? UvIndex { get; internal set; }
 
     [State]
-    [Category("Sun")]
-    public partial decimal? SolarRadiation { get; internal set; }
-
-    [State]
     public partial decimal? VaporPressureDeficit { get; internal set; }
 
     [State]
@@ -90,7 +86,6 @@ public partial class EcowittOutdoorSensor :
         WindDirection = null;
         Illuminance = null;
         UvIndex = null;
-        SolarRadiation = null;
         VaporPressureDeficit = null;
         LastUpdated = null;
         Sources = new Dictionary<string, EcowittSensor>(StringComparer.Ordinal);
