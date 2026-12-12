@@ -103,6 +103,47 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
     }
 
     [Fact]
+    public async Task WhenAnIncludedRoleIsDeletedWhileTheDialogIsOpen_ThenTheRoleBecomesInvalid()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", includes: ["garden"]);
+        var component = RenderEditor(role);
+        Assert.True(component.Instance.IsValid);
+        var validity = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        component.Instance.IsValidChanged += isValid => validity.TrySetResult(isValid);
+
+        // Act
+        Graph.Authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen", Includes = ["garden"] }]);
+
+        // Assert
+        Assert.False(await validity.Task.WaitAsync(TestTimeouts.Default));
+        Assert.False(component.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenSeveralAuthorizationSubjectsExist_ThenAnIncludedCustomRoleIsMarkedButTheRoleCanBeSaved()
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", includes: ["garden"]);
+        Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children)
+        {
+            ["OtherAuthorization"] = new Authorization()
+        };
+        var component = RenderEditor(role);
+        await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
+        await SetActionAsync(component, 0, "read", true);
+
+        // Act
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.NotEmpty(component.FindAll("[data-testid='role-edit-tab-roles-error']"));
+        Assert.True(component.Instance.IsValid);
+        Assert.Equal(["garden"], Graph.GetRole("kitchen").Includes);
+        Assert.Equal([new PermissionRule { Actions = [PermissionAction.Read] }], Graph.GetRole("kitchen").Allow);
+    }
+
+    [Fact]
     public async Task WhenAMissingIncludedRoleIsAddedWhileTheDialogIsOpen_ThenTheRoleBecomesValid()
     {
         // Arrange

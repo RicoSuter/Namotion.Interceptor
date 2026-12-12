@@ -201,10 +201,11 @@
     public bool IsDirty => _isDirty;
 
     /// <summary>
-    /// Gets whether every included role can be used, every rule has an action and no selector field holds invalid text,
-    /// which would otherwise be dropped.
+    /// Gets whether every included role is a built-in role or a custom role of the same <see cref="Authorization"/>, every
+    /// rule has an action and no selector field holds invalid text, which would otherwise be dropped. Several
+    /// <see cref="Authorization"/> subjects do not make the role invalid, as saving does not refuse it then.
     /// </summary>
-    public bool IsValid => !HasUnusableInclude() && _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
+    public bool IsValid => !HasUnsavableInclude() && _allow.All(IsValidEntry) && _deny.All(IsValidEntry);
 
     private Role? Role => Subject as Role;
 
@@ -347,14 +348,20 @@
 
     // Another role saved meanwhile, such as an included one, changes the checks of the same edited role. Raised on the
     // thread pool, also right after this component was disposed, and also for the roles this component checked already,
-    // which then render nothing new.
+    // which then render nothing new. The validity is reported in any case, as a render in between checks the roles
+    // already but reports nothing.
     private void OnPoliciesChanged() =>
         _ = InvokeAsync(() =>
         {
-            if (!_isDisposed && !ReferenceEquals(AuthorizationService.GetRoleNames(), _checkedRoleNames))
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            ReportValidity();
+            if (!ReferenceEquals(AuthorizationService.GetRoleNames(), _checkedRoleNames))
             {
                 _checkedRole = null;
-                ReportValidity();
                 StateHasChanged();
             }
         });
@@ -387,6 +394,24 @@
     {
         var roleNames = AuthorizationService.GetRoleNames();
         return !_includes.All(name => roleNames.Contains(name, StringComparer.Ordinal));
+    }
+
+    // An include that the role store refuses to save, as the role would then not compile: neither a built-in role nor a
+    // custom role of the same Authorization, which shows the roles of the store, under a valid name.
+    private bool HasUnsavableInclude()
+    {
+        var customRoles = _authorization?.Roles;
+        for (var index = 0; index < _includes.Count; index++)
+        {
+            var name = _includes[index];
+            if (!BuiltInRoles.IsBuiltIn(name) &&
+                !(customRoles?.GetValueOrDefault(name) is not null && AuthorizationService.GetRoleNameError(name) is null))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static RenderFragment RenderTabLabel(string title, List<RuleEntry> rules, string section) => __builder =>
