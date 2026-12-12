@@ -29,9 +29,15 @@ Names are resolved once, at compilation: `read` is bit 0, `write` bit 1, and eve
 
 ### Tags come from the application
 
-A rule selects members by meaning (state, configuration, secret, an operation that needs confirmation) through tags. The library does not define attributes for these. Code already carries semantic markers of its own, and permission attributes would duplicate them and put role decisions into libraries that cannot know the installation. `IMemberTagProvider` maps whatever an application has (attributes, registry attributes, naming conventions) to tag names, and the mapping can change without touching rules or device code.
+A rule selects members by meaning (state, configuration, secret, an operation that needs confirmation) through tags. The library does not define attributes for these. Code already carries semantic markers of its own, and permission attributes would duplicate them and put role decisions into libraries that cannot know the installation. `IMemberTagProvider` maps whatever an application has (attributes, registry attributes, naming conventions) to tag names, and the mapping can change without touching rules or device code. The provider also declares its tags, as opt-out and opt-in tags, because it is the one place that knows which tags exist: a rule naming any other tag fails compilation, so a typo cannot silently grant or deny nothing, and the declaration cannot drift from the mapping as a separate list passed to the definition could.
 
 The provider returns an `ImmutableArray<string>` rather than an interface, so comparing tags never allocates an enumerator, whatever collection a provider would otherwise have chosen.
+
+### Opt-in tags close members to broad allows
+
+Some members, such as an operation returning data no role filters, must not be opened by a role that allows an action everywhere. The rules alone cannot say "everything except these": a deny in the broad role would also bind a principal who holds it together with a role meant to grant the members, since a deny cannot be undone. [Opt-in tags](../authorization.md#opt-in-tags) turn the default around for those members: an allow rule covers them only when it names the tag, so a grant names exactly the capability it opens, and a broad role, a path or a type never opens it by accident. Requiring every opt-in tag of a member keeps a grant for one capability from opening a member that also belongs to another. Deny rules ignore opt-in tags, so a deny still removes everything it matches.
+
+Each opt-in tag is a bit, at most 64 as for actions. A compiled allow rule keeps the bits of the opt-in tags it names; a question computes the bits of the member's tags once, when the first allow rule has matched by its selectors, and the rule covers the member when the member has no bit the rule lacks. A definition without opt-in tags skips the check. The member's bits come from a lookup per tag in a frozen dictionary rather than from a cache per tag array: measured, one to three lookups (about 1 to 5 ns) cost less than one reference-keyed lookup in a weak table (5 to 7 ns), and they allocate nothing for a provider that returns a new array per call and need no rule about how a provider shares its arrays.
 
 ## Evaluation
 
@@ -53,7 +59,7 @@ A check before the first write of a dynamic property has no `RegisteredSubjectPr
 
 ### Explain
 
-`Explain(member, action)` runs the same passes and returns the first matching rule of each side. The compiled rules are kept in closure order, each role's rules in their written order, with the system deny rules last, so finding the first match needs no sorting; what it reports is under [Failures and explanations](../authorization.md#failures-and-explanations).
+`Explain(member, action)` runs the same passes and returns the first matching rule of each side, and the opt-in tag that alone kept every allow rule whose selectors matched from covering the member. The compiled rules are kept in closure order, each role's rules in their written order, with the system deny rules last, so finding the first match needs no sorting; what it reports is under [Failures and explanations](../authorization.md#failures-and-explanations).
 
 ## Paths
 
@@ -123,7 +129,7 @@ Visibility uses reachability through any parent rather than the first parent, fo
 | Reported by | Why there |
 |---|---|
 | `Create`: the names of all roles | Names must resolve unambiguously before any closure can be computed. |
-| `Create`: the known actions, the known tags and the system deny rules | Every principal depends on them. |
+| `Create`: the known actions, the tags the tag provider declares and the system deny rules | Every principal depends on them. |
 | `Compile`: the rules of the closure | A role's rules are parsed once by `Create`, which keeps the error; only principals whose closure contains the role get it, so a broken role does not lock out principals that do not use it. |
 | `Compile`: the principal's names and the includes of the closure | Only these roles take part. The includes are checked by the walk that resolves the closure, so an unknown include, a cycle or a chain nested too deep fails exactly the principals whose walk reaches it. |
 
@@ -171,7 +177,7 @@ An application supplies:
 
 - **Roles**, stored and edited wherever it keeps configuration, and the role names each principal holds. It creates one definition from the roles, compiles one policy per distinct set of role names, caches it, and swaps both atomically when a role or the set changes, since neither changes after it is built.
 - **Known actions**: `read`, `write` and its own, such as `execute` for methods or `history` for recorded values.
-- **A tag provider** that maps its semantic markers to tags, including a tag for subject-holding properties so that a role can grant the links visibility depends on.
+- **A tag provider** that maps its semantic markers to tags, including a tag for subject-holding properties so that a role can grant the links visibility depends on, and declares those tags as opt-out or opt-in tags.
 - **The root subject** for paths and visibility. Replacing a root instance requires a new definition and policies compiled from it.
 - **The path provider its tools use**, so patterns mean what request paths mean.
 - **System deny rules** for invariants no role may break, and `DenyAll` for any principal whose definition cannot be created or whose policy cannot be compiled.

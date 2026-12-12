@@ -161,6 +161,10 @@ public class AuthorizationBenchmark
         private static readonly ImmutableArray<string> Subjects = ["subjects"];
         private static readonly ImmutableArray<string> Secret = ["state", "secret"];
 
+        public ImmutableArray<string> OptOutTags => ["state", "subjects", "secret"];
+
+        public ImmutableArray<string> OptInTags => [];
+
         public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
         {
             if (member.CanContainSubjects)

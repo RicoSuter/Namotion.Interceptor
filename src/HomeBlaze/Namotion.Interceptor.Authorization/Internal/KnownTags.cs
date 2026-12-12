@@ -1,8 +1,9 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 
 namespace Namotion.Interceptor.Authorization.Internal;
 
-/// <summary>The tags a rule may name, compared ignoring case as rules match tags.</summary>
+/// <summary>The tags a rule may name, the opt-out and opt-in tags of the tag provider, compared ignoring case as rules match tags.</summary>
 internal sealed class KnownTags
 {
     private readonly FrozenSet<string> _names;
@@ -14,21 +15,32 @@ internal sealed class KnownTags
         _list = list;
     }
 
-    /// <summary>Validates the names; null when <paramref name="tags"/> is null, so that any tag is accepted.</summary>
-    /// <exception cref="AuthorizationException">A known tag is empty, has leading or trailing whitespace or contains a control or format character.</exception>
-    public static KnownTags? Create(IReadOnlyCollection<string>? tags)
+    /// <summary>Validates the names; a default array reads as empty.</summary>
+    /// <exception cref="AuthorizationException">
+    /// A tag is empty, has leading or trailing whitespace or contains a control or format character, or is both an
+    /// opt-out and an opt-in tag.
+    /// </exception>
+    public static KnownTags Create(ImmutableArray<string> optOutTags, ImmutableArray<string> optInTags)
     {
-        if (tags is null)
+        optOutTags = optOutTags.IsDefault ? [] : optOutTags;
+        optInTags = optInTags.IsDefault ? [] : optInTags;
+        foreach (var tag in optOutTags)
         {
-            return null;
+            SelectorText.ThrowIfInvalid(tag, "An opt-out tag has no name.", "Opt-out tag '{0}' has leading or trailing whitespace or an invisible character.");
         }
 
-        foreach (var tag in tags)
+        var optOut = optOutTags.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in optInTags)
         {
-            SelectorText.ThrowIfInvalid(tag, "A known tag has no name.", "Known tag '{0}' has leading or trailing whitespace or an invisible character.");
+            SelectorText.ThrowIfInvalid(tag, "An opt-in tag has no name.", "Opt-in tag '{0}' has leading or trailing whitespace or an invisible character.");
+            if (optOut.Contains(tag))
+            {
+                throw new AuthorizationException($"Tag '{tag}' is both an opt-out and an opt-in tag.");
+            }
         }
 
-        return new KnownTags(tags.ToFrozenSet(StringComparer.OrdinalIgnoreCase), string.Join(", ", tags));
+        string[] all = [.. optOutTags, .. optInTags];
+        return new KnownTags(all.ToFrozenSet(StringComparer.OrdinalIgnoreCase), string.Join(", ", all));
     }
 
     /// <exception cref="AuthorizationException">A tag is not known.</exception>
@@ -38,7 +50,7 @@ internal sealed class KnownTags
         {
             if (!_names.Contains(tag))
             {
-                var known = _names.Count == 0 ? "no tags are known" : $"the tags are {_list}";
+                var known = _names.Count == 0 ? "the tag provider declares no tags" : $"the tags are {_list}";
                 throw new AuthorizationException($"Tag '{tag}' of {PolicyCompiler.DescribeOwner(roleName)} is unknown; {known}.");
             }
         }

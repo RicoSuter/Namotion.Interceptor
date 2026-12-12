@@ -19,6 +19,7 @@ public sealed class AuthorizationPolicy
     private readonly CompiledRule[] _deny;
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
+    private readonly OptInTags? _optInTags;
     private readonly PathProviderBase _pathProvider;
     private readonly IInterceptorSubject? _root;
 
@@ -27,6 +28,7 @@ public sealed class AuthorizationPolicy
         CompiledRule[] deny,
         FrozenDictionary<string, ulong> actionBits,
         IMemberTagProvider tagProvider,
+        OptInTags? optInTags,
         PathProviderBase pathProvider,
         IInterceptorSubject? root)
     {
@@ -34,6 +36,7 @@ public sealed class AuthorizationPolicy
         _deny = deny;
         _actionBits = actionBits;
         _tagProvider = tagProvider;
+        _optInTags = optInTags;
         _pathProvider = pathProvider;
         _root = root;
     }
@@ -96,9 +99,9 @@ public sealed class AuthorizationPolicy
         context.SetMember(member);
         try
         {
-            var allowed = FindMatch(_allow, bit, isDeny: false, ref context);
+            var allowed = FindAllowMatch(bit, ref context, out var uncoveredOptInTag);
             var denied = FindMatch(_deny, bit, isDeny: true, ref context);
-            return new PermissionDecision(allowed, denied);
+            return new PermissionDecision(allowed, denied, uncoveredOptInTag);
         }
         finally
         {
@@ -206,9 +209,51 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
+    // As FindMatch over the allow rules, and also names the opt-in tag that alone kept every allow rule whose selectors
+    // matched from covering the member.
+    private CompiledRule? FindAllowMatch(ulong bit, ref MatchContext context, out string? uncoveredOptInTag)
+    {
+        uncoveredOptInTag = null;
+        foreach (var rule in _allow)
+        {
+            if ((rule.Actions & bit) == 0 || !MatchesSelectors(rule, isDeny: false, ref context))
+            {
+                continue;
+            }
+
+            var uncovered = GetUncoveredOptInTags(rule, ref context);
+            if (uncovered == 0)
+            {
+                uncoveredOptInTag = null;
+                return rule;
+            }
+
+            uncoveredOptInTag ??= _optInTags!.GetName(uncovered);
+        }
+
+        return null;
+    }
+
     // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
-        => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context);
+        => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context) && (isDeny || GetUncoveredOptInTags(rule, ref context) == 0);
+
+    // The opt-in tags of the member that the allow rule does not name; the rule covers the member only when there are none.
+    private ulong GetUncoveredOptInTags(CompiledRule rule, ref MatchContext context)
+    {
+        if (_optInTags is null)
+        {
+            return 0;
+        }
+
+        if (!context.HasOptInTagBits)
+        {
+            context.OptInTagBits = _optInTags.GetBits(GetTags(ref context).AsSpan());
+            context.HasOptInTagBits = true;
+        }
+
+        return context.OptInTagBits & ~rule.NamedOptInTags;
+    }
 
     private bool MatchesSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
     {
@@ -468,6 +513,10 @@ public sealed class AuthorizationPolicy
         // Null for a described member, whose tags and segment are set from the start.
         public RegisteredSubjectProperty? Member;
         public ImmutableArray<string> Tags;
+
+        // The bits of the member's opt-in tags, valid when HasOptInTagBits is set.
+        public ulong OptInTagBits;
+        public bool HasOptInTagBits;
         public string? MemberSegment;
         public PathList Paths;
         public bool HasPaths;
@@ -489,6 +538,7 @@ public sealed class AuthorizationPolicy
             Parent = member.Parent;
             Member = member;
             Tags = default;
+            HasOptInTagBits = false;
             MemberSegment = null;
         }
 
@@ -497,6 +547,7 @@ public sealed class AuthorizationPolicy
             Parent = member.Parent!;
             Member = null;
             Tags = member.Tags;
+            HasOptInTagBits = false;
             MemberSegment = member.Segment;
         }
 

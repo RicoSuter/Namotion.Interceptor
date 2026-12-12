@@ -778,6 +778,10 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
 
         public Func<RegisteredSubjectProperty, bool> IsHidden { get; set; } = _ => false;
 
+        public ImmutableArray<string> OptOutTags => HiddenTags;
+
+        public ImmutableArray<string> OptInTags => [];
+
         public void SetHook(RegisteredSubjectProperty member, Action hook)
         {
             _hookMember = member;

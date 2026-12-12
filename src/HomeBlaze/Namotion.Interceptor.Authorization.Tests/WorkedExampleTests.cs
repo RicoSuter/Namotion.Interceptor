@@ -8,7 +8,7 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class WorkedExampleTests
 {
-    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags);
+    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags, ["attribute", "subjects", "state", "operation", "secret"]);
 
     private static ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
     {

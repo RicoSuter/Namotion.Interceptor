@@ -6,7 +6,7 @@ namespace Namotion.Interceptor.Authorization
     public sealed class AuthorizationDefinition
     {
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Compile(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }
-        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider tagProvider, System.Collections.Generic.IReadOnlyCollection<string>? knownTags = null) { }
+        public static Namotion.Interceptor.Authorization.AuthorizationDefinition Create(System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.AuthorizationRole> roles, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionRule> systemDenyRules, System.Collections.Generic.IReadOnlyCollection<Namotion.Interceptor.Authorization.PermissionAction> knownActions, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject root, Namotion.Interceptor.Authorization.IMemberTagProvider tagProvider) { }
     }
     public sealed class AuthorizationException : System.Exception
     {
@@ -38,6 +38,8 @@ namespace Namotion.Interceptor.Authorization
     }
     public interface IMemberTagProvider
     {
+        System.Collections.Immutable.ImmutableArray<string> OptInTags { get; }
+        System.Collections.Immutable.ImmutableArray<string> OptOutTags { get; }
         System.Collections.Immutable.ImmutableArray<string> GetTags(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
     }
     public readonly struct MemberDescription
@@ -69,6 +71,7 @@ namespace Namotion.Interceptor.Authorization
         public Namotion.Interceptor.Authorization.PermissionRule? DeniedByRule { get; }
         public bool IsAllowed { get; }
         public bool IsDeniedBySystem { get; }
+        public string? UncoveredOptInTag { get; }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(Namotion.Interceptor.Authorization.PermissionRuleJsonConverter))]
     public sealed class PermissionRule : System.IEquatable<Namotion.Interceptor.Authorization.PermissionRule>
