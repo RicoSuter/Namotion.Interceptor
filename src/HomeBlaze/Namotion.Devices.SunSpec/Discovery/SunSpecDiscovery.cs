@@ -20,25 +20,6 @@ internal static class SunSpecDiscovery
     private const int GatewayTargetFailedToRespond = 11;
 
     /// <summary>
-    /// Gets the status message of a connected device: which configured units were not found, or <c>null</c> when all were.
-    /// </summary>
-    public static string? GetStatusMessage(IReadOnlyList<byte> unitIds, Dictionary<int, SunSpecUnit> units)
-    {
-        if (units.Count == 0)
-        {
-            return "No SunSpec unit found";
-        }
-
-        var missingUnitIds = unitIds.Where(unitId => !units.ContainsKey(unitId)).ToArray();
-        return missingUnitIds.Length switch
-        {
-            0 => null,
-            1 => $"Unit {missingUnitIds[0]} not found",
-            _ => $"Units {string.Join(", ", missingUnitIds)} not found"
-        };
-    }
-
-    /// <summary>
     /// Gets whether both dictionaries hold the same unit IDs.
     /// </summary>
     public static bool HaveSameUnitIds(Dictionary<int, SunSpecUnit> current, Dictionary<int, SunSpecUnit> next)
@@ -108,34 +89,27 @@ internal static class SunSpecDiscovery
         => new PropertyReference(model, nameof(ISunSpecModel.ModelIdRegister)).SetValueFromSource(source, null, null, (ushort?)model.ModelId);
 
     /// <summary>
-    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found. A unit
-    /// without a marker, with a malformed chain or behind a gateway that cannot reach it is logged and left out; at debug
-    /// level when it was missing before, so a unit that stays missing is reported once. With a known marker address only
-    /// that address is searched for the marker.
+    /// Discovers a unit, keeping the subjects of models that did not change, and returns whether it was found, and for a
+    /// unit without a marker why it has none. A unit without a marker, with a malformed chain or behind a
+    /// gateway that cannot reach it is logged and left out; at debug level when it was missing before, so a unit that
+    /// stays missing is reported once.
     /// </summary>
-    public static async Task<bool> DiscoverUnitAsync(
-        SunSpecUnit unit, SunSpecUnitSearch search, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
+    public static async Task<(bool IsFound, string? MissingMarkerCause)> DiscoverUnitAsync(
+        SunSpecUnit unit, bool wasMissing, ModbusDiscoveryContext context, SunSpecModelCatalog catalog, bool isRegisterDumpEnabled, ILogger logger,
         CancellationToken cancellationToken)
     {
-        var skipLevel = search.WasMissing ? LogLevel.Debug : LogLevel.Warning;
+        var skipLevel = wasMissing ? LogLevel.Debug : LogLevel.Warning;
         SunSpecChain? chain;
         try
         {
-            chain = await SunSpecChainReader.ReadAsync(
-                SunSpecUnitReader.Create(context, unit.UnitId), search.KnownMarkerAddress, cancellationToken).ConfigureAwait(false);
+            var search = await SunSpecChainReader.ReadAsync(
+                SunSpecUnitReader.Create(context, unit.UnitId), cancellationToken).ConfigureAwait(false);
 
+            chain = search.Chain;
             if (chain is null)
             {
-                if (search.KnownMarkerAddress is { } markerAddress)
-                {
-                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at its known address {MarkerAddress} now, so it is skipped.", unit.UnitId, markerAddress);
-                }
-                else
-                {
-                    logger.Log(skipLevel, "SunSpec unit {UnitId} has no \"SunS\" marker at 40000, 50000 or 0, so it is skipped.", unit.UnitId);
-                }
-
-                return false;
+                logger.Log(skipLevel, search.ReplyError, "SunSpec unit {UnitId} has {Cause}, so it is skipped.", unit.UnitId, search.MissingCause);
+                return (false, search.MissingCause);
             }
 
             var devices = SunSpecUnitBuilder.Build(unit.UnitId, chain, unit.Devices, catalog);
@@ -145,13 +119,13 @@ internal static class SunSpecDiscovery
         }
         catch (InvalidDataException exception)
         {
-            logger.Log(search.WasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
-            return false;
+            logger.Log(wasMissing ? LogLevel.Debug : LogLevel.Error, exception, "SunSpec unit {UnitId} has a malformed model chain, so it is skipped.", unit.UnitId);
+            return (false, null);
         }
         catch (ModbusResponseException exception) when (exception.ExceptionCode is GatewayPathUnavailable or GatewayTargetFailedToRespond)
         {
             logger.Log(skipLevel, exception, "SunSpec unit {UnitId} cannot be reached through the gateway (Modbus exception {ExceptionCode}), so it is skipped.", unit.UnitId, exception.ExceptionCode);
-            return false;
+            return (false, null);
         }
 
         if (LogChain(unit, chain, logger) && isRegisterDumpEnabled)
@@ -159,7 +133,7 @@ internal static class SunSpecDiscovery
             logger.LogInformation("SunSpec register dump of unit {UnitId}: {Dump}", unit.UnitId, SunSpecRegisterDump.Write(unit.UnitId, chain));
         }
 
-        return true;
+        return (true, null);
     }
 
     // Returns whether the chain changed since it was logged last, and only then logs it.
