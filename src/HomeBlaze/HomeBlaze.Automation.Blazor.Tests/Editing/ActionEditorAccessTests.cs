@@ -44,7 +44,8 @@ public sealed class ActionEditorAccessTests : WidgetAccessTestBase
             .Add(editor => editor.Value, action)
             .Add(editor => editor.Automation, _automation)
             .Add(editor => editor.RuleKey, "rule")
-            .Add(editor => editor.Expressions, new RuleExpressions(_automation, "rule", allowsEvent: false, Permissions)));
+            .Add(editor => editor.Expressions, new RuleExpressions(_automation, "rule", allowsEvent: false, Permissions))
+            .Add(editor => editor.GetPermissions, () => AutomationTargets.GetPermissions(_automation, _automation.Roles)));
 
     [Fact]
     public void WhenTheViewerMaySeeTheTargetOfAnAction_ThenItsInputsShow()

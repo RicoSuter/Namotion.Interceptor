@@ -81,7 +81,7 @@ MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP tr
 
 ### Updater
 
-The updater lets the `Install update` operation of the Installation subject pull and restart HomeBlaze, so an update needs no shell on the host. `Install update` asks for confirmation and requires a full administrator, so agents and MCP clients cannot run it; `Check for updates` is an ordinary operation, see [Updates](updates.md#install-updates). Turn it on once in the folder of the compose file:
+The updater lets the `Install update` operation of the Installation subject pull and restart HomeBlaze, so an update needs no shell on the host. `Install update` asks for confirmation and requires a full administrator, so agents, automations and MCP clients cannot run it; `Check for updates` is an ordinary operation, see [Updates](updates.md#install-updates). Turn it on once in the folder of the compose file:
 
 ```bash
 printf "\nCOMPOSE_DIR='%s'\nCOMPOSE_PROFILES=updater\n" "$PWD" >> .env

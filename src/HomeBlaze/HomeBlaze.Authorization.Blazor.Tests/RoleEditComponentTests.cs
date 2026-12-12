@@ -427,7 +427,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var component = RenderEditor(Graph.GetRole("kitchen"));
 
         // Assert
-        Assert.Equal("Used by 2 agents", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim());
+        Assert.Equal("Used by 2 agents and automations", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim());
         Assert.Null(component.Find("[data-testid='role-edit-tabs']").QuerySelector("[data-testid='role-edit-used-by']"));
     }
 
@@ -442,7 +442,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         await component.Find("[data-testid='role-edit-add-allow']").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal("Used by 1 agent", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim());
+        Assert.Equal("Used by 1 agent or automation", component.Find("[data-testid='role-edit-used-by']").TextContent.Trim());
     }
 
     [Fact]

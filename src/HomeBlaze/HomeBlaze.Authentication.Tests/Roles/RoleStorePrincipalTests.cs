@@ -1,6 +1,10 @@
 using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Tests.Subjects;
+using HomeBlaze.Automation;
+using HomeBlaze.Services;
+using HomeBlaze.Storage.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -122,7 +126,7 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
 
         // Assert
         Assert.False(result.Succeeded);
-        Assert.Equal("The role 'family' is used by users or agents; remove it from them first.", result.Error);
+        Assert.Equal("The role 'family' is used by users, agents or automations; remove it from them first.", result.Error);
         Assert.Equal(["family"], await _graph.GetStoredRoleNamesAsync());
     }
 
@@ -146,6 +150,25 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
         Assert.Equal([BuiltInRoles.ReaderName], _graph.Authorization.Roles["family"].Includes);
     }
 
+    [Fact]
+    public async Task WhenARoleIsRenamed_ThenTheAutomationsNamingItGetTheNewNameAndTheirConfigurationIsWritten()
+    {
+        // Arrange
+        await SaveRoleAsync("family");
+        using var automation = CreateAutomation("Storm", ["family", BuiltInRoles.ReaderName]);
+        _folder.Children = new Dictionary<string, IInterceptorSubject> { ["Storm"] = automation };
+
+        // Act
+        var result = await _graph.RoleStore.RenameRoleAsync(null, "family", "household", CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Null(result.Warning);
+        Assert.Equal(["household", BuiltInRoles.ReaderName], automation.Roles);
+        Assert.Equal([automation], _folder.Written);
+        Assert.Null(AutomationTargets.GetPermissions(automation, automation.Roles).Principal.Error);
+    }
+
     private async Task SaveRoleAsync(string name)
     {
         var result = await _graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = name }, null, CancellationToken.None);
@@ -156,6 +179,19 @@ public sealed class RoleStorePrincipalTests : IAsyncLifetime
     // authorization service, which applying its configuration asks.
     private LlmAgent CreateAgent(string name, string[] roles) =>
         new(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, _graph.AuthorizationService), NullLogger<LlmAgent>.Instance)
+        {
+            Name = name,
+            Roles = roles
+        };
+
+    // Not started, so applying its configuration only marks it as changed.
+    private Automation.Automation CreateAutomation(string name, string[] roles) =>
+        new(
+            new SubjectPathResolver(((IInterceptorSubject)_graph.Root).Context, () => _graph.Root),
+            TimeProvider.System,
+            _graph.AuthorizationService,
+            new ServiceCollection().BuildServiceProvider(),
+            NullLogger<Automation.Automation>.Instance)
         {
             Name = name,
             Roles = roles

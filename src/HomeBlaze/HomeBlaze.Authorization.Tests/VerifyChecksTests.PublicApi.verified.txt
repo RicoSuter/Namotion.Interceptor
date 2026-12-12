@@ -8,7 +8,8 @@ namespace HomeBlaze.Authorization
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("AdminPanelSettings")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("System")]
-    [System.ComponentModel.Description("Roles and users that grant people, agents and MCP clients access to the subjects")]
+    [System.ComponentModel.Description("Roles and users that grant people, agents, automations and MCP clients access to " +
+        "the subjects")]
     [System.ComponentModel.DisplayName("Authorization")]
     public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
@@ -25,7 +26,7 @@ namespace HomeBlaze.Authorization
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Adds a custom role without rules under the given name. Its rules are edited in it" +
-            "s own dialog. Agents and roles that already name it get its rules.", Icon="Add", RequiresAdministration=true, Title="Add Role")]
+            "s own dialog. Agents, automations and roles that already name it get its rules.", Icon="Add", RequiresAdministration=true, Title="Add Role")]
         public System.Threading.Tasks.Task AddRoleAsync(string name, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IRoleStore roleStore, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Adds a user with an initial password, shown next, with which they sign in once to" +
             " choose their own. Only the roles you hold can be assigned.", Icon="PersonAdd", RequiresAdministration=true, Title="Add User")]
@@ -258,8 +259,8 @@ namespace HomeBlaze.Authorization
         public string? Warning { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the role. Refused while users or agents hold it, or while other roles tha" +
-            "t are in use include it.", Icon="Delete", Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Delete, RequiresAdministration=true, RequiresConfirmation=true, Title="Delete")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the role. Refused while users, agents or automations hold it, or while ot" +
+            "her roles that are in use include it.", Icon="Delete", Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Delete, RequiresAdministration=true, RequiresConfirmation=true, Title="Delete")]
         public System.Threading.Tasks.Task DeleteAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IRoleStore roleStore, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Saves the roles this role includes and its allow and deny rules.", Icon="Edit", Purpose=HomeBlaze.Abstractions.Attributes.OperationPurpose.Edit, RequiresAdministration=true, Title="Edit")]
         public System.Threading.Tasks.Task EditAsync(System.Collections.Generic.IReadOnlyList<string> includes, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> allow, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.PermissionRule> deny, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IRoleStore roleStore, System.Threading.CancellationToken cancellationToken) { }
@@ -271,8 +272,8 @@ namespace HomeBlaze.Authorization
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Gives the role another name and keeps its rules. The roles, users and agents that" +
-            " name it are given the new name as well.", Icon="DriveFileRenameOutline", RequiresAdministration=true, RequiresConfirmation=true, Title="Rename")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Gives the role another name and keeps its rules. The roles, users, agents and aut" +
+            "omations that name it are given the new name as well.", Icon="DriveFileRenameOutline", RequiresAdministration=true, RequiresConfirmation=true, Title="Rename")]
         public System.Threading.Tasks.Task RenameAsync(string name, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IRoleStore roleStore, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }

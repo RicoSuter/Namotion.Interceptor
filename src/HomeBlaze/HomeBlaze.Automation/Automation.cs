@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Reactive.Subjects;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
@@ -22,7 +23,7 @@ namespace HomeBlaze.Automation;
 [SubjectIcon("AutoMode")]
 [InterceptorSubject]
 public partial class Automation : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider,
-    IObservable<AutomationStateChangedEvent>, ILifecycleHandler
+    IObservable<AutomationStateChangedEvent>, ILifecycleHandler, IPrincipal
 {
     private readonly ILogger<Automation> _logger;
     private readonly Subject<AutomationStateChangedEvent> _stateChanged = new();
@@ -36,23 +37,24 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
     /// The clock of <c>now</c>, <c>time</c>, holds and timeouts; its local time zone is that of <c>time</c>. The system clock
     /// keeps the time zone that the process read first, so a change of the time zone of the host applies after a restart.
     /// </param>
-    /// <param name="authorizer">Decides which operation calls and property writes the rules may make.</param>
+    /// <param name="authorizationService">Compiles the policy of the <see cref="Roles"/>, which decides which operation calls and property writes the rules may make.</param>
     /// <param name="serviceProvider">Resolves the services that operations take with <c>[FromServices]</c>.</param>
     /// <param name="logger">The logger of the automation.</param>
     public Automation(
         SubjectPathResolver pathResolver,
         TimeProvider timeProvider,
-        IAutomationAuthorizer authorizer,
+        AuthorizationService authorizationService,
         IServiceProvider serviceProvider,
         ILogger<Automation> logger)
     {
         PathResolver = pathResolver;
         TimeProvider = timeProvider;
-        Authorizer = authorizer;
+        AuthorizationService = authorizationService;
         ServiceProvider = serviceProvider;
         ChangeDispatcher = AutomationChangeDispatcher.From(serviceProvider);
         _logger = logger;
         Enabled = true;
+        Roles = [];
         States = [];
         RuleOrder = [];
         Rules = new Dictionary<string, AutomationRule>();
@@ -65,6 +67,14 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
     /// <summary>Whether the rules are active. A disabled automation keeps its state and its checkpoint.</summary>
     [Configuration]
     public partial bool Enabled { get; set; }
+
+    /// <summary>
+    /// The names of the roles that decide which operations the rules may call and which properties they may write, see
+    /// <see cref="AutomationTargets"/>; a state change needs no role. Replaced as a whole, never changed in place. A rename of
+    /// a role renames it here and saves the automation, see <see cref="IPrincipal"/>.
+    /// </summary>
+    [Configuration]
+    public partial string[] Roles { get; set; }
 
     /// <summary>The names of the states, or none for an automation without named states.</summary>
     [Configuration]
@@ -118,7 +128,7 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
     /// <summary>The clock of <c>now</c>, <c>time</c>, holds and timeouts; its local time zone is that of <c>time</c>.</summary>
     internal TimeProvider TimeProvider { get; }
 
-    internal IAutomationAuthorizer Authorizer { get; }
+    internal AuthorizationService AuthorizationService { get; }
 
     /// <summary>Resolves the services that operations take with <c>[FromServices]</c>.</summary>
     internal IServiceProvider ServiceProvider { get; }
@@ -270,6 +280,8 @@ public partial class Automation : BackgroundService, IConfigurable, IMonitoredSe
 
     // A configuration file may hold an explicit null, which the runtime never expects.
     partial void OnStatesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
+
+    partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
     partial void OnRuleOrderChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 

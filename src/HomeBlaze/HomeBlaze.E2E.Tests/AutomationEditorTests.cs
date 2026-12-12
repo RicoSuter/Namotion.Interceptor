@@ -30,7 +30,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
 
         // Act
         await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Washing machine");
@@ -40,7 +40,7 @@ public class AutomationEditorTests
         Assert.Contains("\"name\": \"Washing machine\"", await _fixture.ReadFileAsync(washer.FilePath));
         await Assertions.Expect(page.GetByTestId("automation-page").GetByRole(AriaRole.Heading, new() { Name = "Washing machine" }))
             .ToBeVisibleAsync(new() { Timeout = Timeout });
-        var (_, reopened) = await OpenEditorAsync(washer.Name, page);
+        var (_, reopened) = await _fixture.OpenAutomationEditorAsync(washer.Name, page);
         await Assertions.Expect(reopened.GetByLabel("Name", new() { Exact = true })).ToHaveValueAsync("Washing machine");
     }
 
@@ -49,7 +49,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
         await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Running", new() { Timeout = Timeout });
 
         // Act
@@ -69,7 +69,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Finished");
 
         // Act
@@ -84,7 +84,7 @@ public class AutomationEditorTests
         Assert.Contains("\"name\": \"Done\"", json);
         Assert.Contains("/Demo/Motor/Temperature == 3", json);
         Assert.Contains("\"for\": \"5m\"", json);
-        var (_, reopened) = await OpenEditorAsync(washer.Name, page, RulesTab);
+        var (_, reopened) = await _fixture.OpenAutomationEditorAsync(washer.Name, page, RulesTab);
         await SelectRuleAsync(reopened, "Done");
         await Assertions.Expect(reopened.GetByLabel("For at least")).ToHaveValueAsync("5m");
         await Assertions.Expect(reopened.GetByTestId("automation-trigger-condition-row")).ToHaveCountAsync(1);
@@ -95,7 +95,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Finished");
         await dialog.GetByTestId("automation-trigger-condition-advanced").ClickAsync();
         var hints = dialog.GetByTestId("automation-trigger-condition-hint");
@@ -116,7 +116,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Started");
         var hint = dialog.GetByTestId("automation-rule-dry-run-hint");
         await Assertions.Expect(hint).ToHaveTextAsync(
@@ -134,7 +134,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Finished");
 
         // Act
@@ -153,7 +153,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await dialog.GetByTestId("automation-add-rule").ClickAsync();
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Rule 3", new() { Timeout = Timeout });
         await dialog.GetByTestId("automation-trigger-condition-add-row").ClickAsync();
@@ -174,7 +174,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var field = dialog.GetByTestId("automation-trigger-condition");
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
         await field.GetByTestId("automation-trigger-condition-add-row").ClickAsync();
@@ -197,7 +197,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var field = dialog.GetByTestId("automation-trigger-condition");
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
         await field.GetByTestId("automation-trigger-condition-add-row").ClickAsync();
@@ -217,7 +217,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Finished");
 
         // Act
@@ -239,7 +239,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
 
         // Act
@@ -261,7 +261,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await dialog.GetByTestId("automation-add-property-trigger").ClickAsync();
         await Assertions.Expect(dialog.GetByTestId("automation-property-trigger")).ToHaveCountAsync(2, new() { Timeout = Timeout });
         var added = dialog.GetByTestId("automation-property-trigger").Last;
@@ -287,7 +287,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var field = await AddConditionRowAsync(dialog, testId);
 
         // Act
@@ -315,7 +315,7 @@ public class AutomationEditorTests
         // Arrange
         const string testId = "automation-trigger-condition";
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var field = await AddConditionRowAsync(dialog, testId);
 
         // Act & Assert
@@ -346,7 +346,7 @@ public class AutomationEditorTests
         // Arrange
         const string testId = "automation-only-if-condition";
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var field = await AddConditionRowAsync(dialog, testId);
         await ChooseRowFieldAsync(page, field, testId, "/Demo/Motor/Temperature");
         var value = field.GetByTestId($"{testId}-row").GetByLabel("Value", new() { Exact = true });
@@ -377,7 +377,7 @@ public class AutomationEditorTests
             WasherAutomation.Configure(configured);
             configured.Rules["started"].OnlyIf = onlyIf;
         });
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var editor = dialog.GetByTestId("automation-editor");
         await Assertions.Expect(dialog.GetByLabel("At most once every")).ToHaveValueAsync("30m", new() { Timeout = Timeout });
 
@@ -407,7 +407,7 @@ public class AutomationEditorTests
             WasherAutomation.Configure(configured);
             configured.Rules["started"].OnlyIf = onlyIf;
         });
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
 
         // Act
         await Assertions.Expect(dialog.GetByLabel("At most once every")).ToHaveValueAsync("30m");
@@ -422,7 +422,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await dialog.GetByTestId("automation-add-rule").ClickAsync();
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Rule 3", new() { Timeout = Timeout });
         await Assertions.Expect(dialog.GetByTestId("automation-rule-item").Filter(new() { HasTextString = "Rule 3" }))
@@ -453,7 +453,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Started");
 
         // Act
@@ -473,7 +473,7 @@ public class AutomationEditorTests
         Assert.Contains("\"eventType\": \"AutomationStateChangedEvent\"", json);
         Assert.Contains("\"filter\": \"event/NewState == Running\"", json);
         Assert.Contains("\"id\": \"state-2\"", json);
-        var (_, reopened) = await OpenEditorAsync(washer.Name, page, RulesTab);
+        var (_, reopened) = await _fixture.OpenAutomationEditorAsync(washer.Name, page, RulesTab);
         var reopenedTrigger = reopened.GetByTestId("automation-event-trigger");
         await Assertions.Expect(reopenedTrigger).ToHaveCountAsync(1, new() { Timeout = Timeout });
         await Assertions.Expect(reopenedTrigger.GetByTestId("automation-event-source")).ToHaveTextAsync("This automation");
@@ -488,7 +488,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Started");
         await dialog.GetByTestId("automation-add-call-operation").ClickAsync();
         var action = dialog.GetByTestId("automation-action").Last;
@@ -521,7 +521,7 @@ public class AutomationEditorTests
         // Arrange
         var motorName = PlaywrightFixture.CreateMotorName();
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.WithCall("started", $"/{motorName}/RunTest", ("speed", "50")));
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByTestId("automation-action")).ToContainTextAsync("No operation at this path.", new() { Timeout = Timeout });
         await Assertions.Expect(SaveButton(dialog)).ToBeEnabledAsync();
 
@@ -541,7 +541,7 @@ public class AutomationEditorTests
         // Arrange
         var motorName = PlaywrightFixture.CreateMotorName();
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.WithCall("finished", $"/{motorName}/RunTest", ("speed", "50")));
-        var (page, dialog) = await OpenEditorAsync(washer.Name);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
         await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Changed washer");
         var save = SaveButton(dialog);
         await Assertions.Expect(save).ToBeEnabledAsync(new() { Timeout = Timeout });
@@ -575,7 +575,7 @@ public class AutomationEditorTests
             ];
         });
         motor.Subject.TargetSpeed = 100;
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var template = dialog.GetByTestId("automation-template-field");
         await Assertions.Expect(template).ToContainTextAsync("Now: Speed 100", new() { Timeout = Timeout });
 
@@ -592,7 +592,7 @@ public class AutomationEditorTests
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(
             WasherAutomation.WithCall("started", "/Demo/Motor/RunTest", ("speed", "50"), ("durationSeconds", "5")));
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var action = dialog.GetByTestId("automation-action");
         var path = action.GetByLabel("Call operation", new() { Exact = true });
         await Assertions.Expect(action.GetByLabel("Speed")).ToHaveValueAsync("50", new() { Timeout = Timeout });
@@ -614,7 +614,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await SelectRuleAsync(dialog, "Started");
         await dialog.GetByTestId("automation-add-change-state").ClickAsync();
         await dialog.GetByTestId("automation-add-change-state").ClickAsync();
@@ -640,7 +640,7 @@ public class AutomationEditorTests
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.WithCall("finished", "/Demo/Motor/RunTest", ("speed", "50")));
 
         // Act
-        var (_, dialog) = await OpenEditorAsync(washer.Name);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
 
         // Assert
         await Assertions.Expect(dialog.GetByTestId("automation-errors")).ToContainTextAsync("Rule 'Finished': action 'call-1': DurationSeconds: Required", new() { Timeout = Timeout });
@@ -661,10 +661,10 @@ public class AutomationEditorTests
             ];
             configured.Rules["started"].Actions =
             [
-                new SetPropertyAction { Id = "set-1", PropertyPath = "/Demo/Motor/TargetSpeed", Value = "event/Timestamp" }
+                new SetPropertyAction { Id = "set-1", PropertyPath = "/Demo/Motor/CurrentSpeed", Value = "event/Timestamp" }
             ];
         });
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByTestId("automation-event-trigger")).ToHaveCountAsync(1, new() { Timeout = Timeout });
         await Assertions.Expect(dialog.GetByTestId("automation-errors")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
 
@@ -689,20 +689,20 @@ public class AutomationEditorTests
                 new InvokeOperationAction { Id = "call-2", OperationPath = "/Demo/Motor/RunTest", Arguments = arguments }
             ];
         });
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var second = dialog.GetByTestId("automation-action").Nth(1);
         await Assertions.Expect(second.GetByLabel("Speed")).ToHaveValueAsync("50", new() { Timeout = Timeout });
 
         // Act
-        await second.GetByLabel("Call operation", new() { Exact = true }).FillAsync("/Demo/Motor/SetTargetSpeed");
-        await Assertions.Expect(second.GetByLabel("DurationSeconds")).ToHaveCountAsync(0, new() { Timeout = Timeout });
+        await second.GetByLabel("Call operation", new() { Exact = true }).FillAsync("/Demo/Motor/EmergencyStop");
+        await Assertions.Expect(second.GetByLabel("Speed")).ToHaveCountAsync(0, new() { Timeout = Timeout });
         await SaveAsync(page, dialog);
 
         // Assert
         var calls = (await ReadRuleAsync(washer.FilePath, "started")).GetProperty("actions").EnumerateArray()
             .ToDictionary(action => action.GetProperty("id").GetString()!, action => action.GetProperty("arguments").EnumerateObject().Select(entry => entry.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(["durationSeconds", "gone", "speed"], calls["call-1"]);
-        Assert.Equal(["speed"], calls["call-2"]);
+        Assert.Empty(calls["call-2"]);
     }
 
     [Fact]
@@ -710,7 +710,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
         var editor = dialog.GetByTestId("automation-editor");
         await Assertions.Expect(editor).ToHaveAttributeAsync("data-dirty", "false");
 
@@ -736,7 +736,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
 
         // Act
@@ -753,7 +753,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
         var rules = dialog.GetByTestId("automation-rule-list").GetByRole(AriaRole.Button);
 
@@ -773,7 +773,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         var cooldown = dialog.GetByLabel("At most once every");
         await Assertions.Expect(dialog.GetByLabel("Rule name")).ToHaveValueAsync("Started", new() { Timeout = Timeout });
 
@@ -802,7 +802,7 @@ public class AutomationEditorTests
             WasherAutomation.Configure(configured);
             configured.Rules["started"].OnlyIf = cooldown;
         });
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: RulesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: RulesTab);
         await Assertions.Expect(dialog.GetByLabel("At most once every")).ToHaveValueAsync("30m", new() { Timeout = Timeout });
 
         // Act
@@ -827,7 +827,7 @@ public class AutomationEditorTests
         });
 
         // Act
-        var (_, dialog) = await OpenEditorAsync(washer.Name);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
 
         // Assert
         await Assertions.Expect(dialog.GetByTestId("automation-errors")).ToContainTextAsync("Nowhere", new() { Timeout = Timeout });
@@ -839,7 +839,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
         var before = await _fixture.ReadFileAsync(washer.FilePath);
         await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Washing machine");
         await dialog.GetByTestId("automation-enabled").ClickAsync();
@@ -852,7 +852,7 @@ public class AutomationEditorTests
         await Assertions.Expect(page.GetByTestId("automation-page").GetByRole(AriaRole.Heading, new() { Name = "Washer" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Running");
         Assert.Equal(before, await _fixture.ReadFileAsync(washer.FilePath));
-        var (_, reopened) = await OpenEditorAsync(washer.Name, page);
+        var (_, reopened) = await _fixture.OpenAutomationEditorAsync(washer.Name, page);
         await Assertions.Expect(reopened.GetByLabel("Name", new() { Exact = true })).ToHaveValueAsync("Washer");
     }
 
@@ -896,7 +896,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
 
         // Act
         await dialog.GetByTestId("automation-state-node-Running").ClickAsync();
@@ -913,7 +913,7 @@ public class AutomationEditorTests
         Assert.Contains("\"targetState\": \"Washing\"", json);
         Assert.Contains($"\"{addedName}\"", json);
         Assert.DoesNotContain("\"Running\"", json);
-        var (_, reopened) = await OpenEditorAsync(washer.Name, page, StatesTab);
+        var (_, reopened) = await _fixture.OpenAutomationEditorAsync(washer.Name, page, StatesTab);
         await Assertions.Expect(reopened.GetByTestId("automation-state-node-Washing")).ToBeVisibleAsync(new() { Timeout = Timeout });
         await Assertions.Expect(reopened.GetByTestId("automation-state-edge")).ToHaveCountAsync(2);
     }
@@ -923,7 +923,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
         await dialog.GetByTestId("automation-state-node-Running").ClickAsync();
         var selected = dialog.GetByTestId("automation-selected-state");
         var save = SaveButton(dialog);
@@ -951,7 +951,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
         await dialog.GetByTestId("automation-state-node-Running").ClickAsync();
         await RenameStateAsync(dialog, "Idle");
         await Assertions.Expect(dialog.GetByTestId("automation-errors")).ToBeVisibleAsync(new() { Timeout = Timeout });
@@ -971,7 +971,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name);
         await Assertions.Expect(page.GetByTestId("automation-status")).ToHaveTextAsync("Running", new() { Timeout = Timeout });
         await dialog.GetByRole(AriaRole.Tab, new() { Name = StatesTab }).ClickAsync();
         await dialog.GetByTestId("automation-state-node-Idle").ClickAsync();
@@ -993,7 +993,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
 
         // Act
         // The label, because the middle of the box of an edge is mostly empty space that takes no click.
@@ -1008,7 +1008,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (page, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (page, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
         var state = dialog.GetByTestId("automation-state-node-Running");
 
         // The diagram attaches its Space guard in the browser after its first render, so a key pressed right after the tab
@@ -1048,7 +1048,7 @@ public class AutomationEditorTests
     {
         // Arrange
         await using var washer = await _fixture.AddStoredAutomationAsync(WasherAutomation.Configure);
-        var (_, dialog) = await OpenEditorAsync(washer.Name, tab: StatesTab);
+        var (_, dialog) = await _fixture.OpenAutomationEditorAsync(washer.Name, tab: StatesTab);
         await dialog.GetByTestId("automation-add-state").ClickAsync();
         await Assertions.Expect(dialog.GetByLabel("State name")).ToHaveValueAsync("State 3", new() { Timeout = Timeout });
         await dialog.GetByLabel("State name").FillAsync("Idle");
@@ -1061,25 +1061,6 @@ public class AutomationEditorTests
         await Assertions.Expect(dialog.GetByTestId("automation-selected-state")).ToHaveCountAsync(0, new() { Timeout = Timeout });
         await Assertions.Expect(dialog.GetByTestId("automation-errors")).ToHaveCountAsync(0);
         await Assertions.Expect(SaveButton(dialog)).ToBeEnabledAsync();
-    }
-
-    /// <summary>
-    /// Opens the page of the automation, or uses the open one, opens its edit dialog with its Edit button, and then the tab
-    /// with the name, when one is given.
-    /// </summary>
-    private async Task<(IPage Page, ILocator Dialog)> OpenEditorAsync(string name, IPage? page = null, string? tab = null)
-    {
-        page ??= await _fixture.OpenSubjectPageAsync(name);
-        await page.GetByTestId("automation-edit").ClickAsync();
-        var dialog = page.GetByRole(AriaRole.Dialog);
-        await Assertions.Expect(dialog.GetByTestId("automation-editor")).ToBeVisibleAsync(new() { Timeout = Timeout });
-        await dialog.WaitForDialogFocusAsync();
-        if (tab is not null)
-        {
-            await dialog.GetByRole(AriaRole.Tab, new() { Name = tab }).ClickAsync();
-        }
-
-        return (page, dialog);
     }
 
     /// <summary>Selects the rule with the name in the Rules tab and waits until the rule editor shows it.</summary>

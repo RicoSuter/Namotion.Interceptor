@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Automation.Runtime;
+using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ public sealed class AutomationRuleSerializationTests : IDisposable
         var services = new ServiceCollection();
         services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton(TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         return services.BuildServiceProvider();
     }

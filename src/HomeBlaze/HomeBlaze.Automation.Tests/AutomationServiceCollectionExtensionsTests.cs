@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using HomeBlaze.Services;
@@ -15,14 +16,18 @@ public class AutomationServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton(new TestGraph().Context);
         return services;
     }
 
     [Fact]
-    public void WhenAutomationIsAdded_ThenAnAutomationCanBeCreatedFromTheServices()
+    public void WhenAutomationIsAdded_ThenAnAutomationCanBeCreatedFromTheServicesWithTheirAuthorization()
     {
         // Arrange
         var services = CreateServices();
+        // No RootManager is registered, so the service gets no root, as it would before the graph is loaded.
+        services.AddSingleton(serviceProvider => new AuthorizationService(
+            serviceProvider.GetRequiredService<IInterceptorSubjectContext>(), () => null));
 
         // Act
         services.AddHomeBlazeAutomation();
@@ -30,9 +35,10 @@ public class AutomationServiceCollectionExtensionsTests
         using var automation = ActivatorUtilities.CreateInstance<Automation>(provider);
 
         // Assert
-        Assert.IsType<AllowAllAutomationAuthorizer>(automation.Authorizer);
+        Assert.Same(provider.GetRequiredService<AuthorizationService>(), automation.AuthorizationService);
         Assert.Same(TimeProvider.System, automation.TimeProvider);
         Assert.True(automation.Enabled);
+        Assert.Empty(automation.Roles);
     }
 
     [Fact]
@@ -40,6 +46,7 @@ public class AutomationServiceCollectionExtensionsTests
     {
         // Arrange
         var services = CreateServices();
+        services.AddSingleton(TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         using var provider = services.BuildServiceProvider();
 
@@ -60,25 +67,21 @@ public class AutomationServiceCollectionExtensionsTests
 
         // Act
         using var automation = new Automation(
-            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, new AllowAllAutomationAuthorizer(), provider, NullLogger<Automation>.Instance);
+            new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null), TimeProvider.System, TestAuthorization.Shared, provider, NullLogger<Automation>.Instance);
 
         // Assert
         Assert.Same(AutomationChangeDispatcher.From(provider), automation.ChangeDispatcher);
     }
 
     [Fact]
-    public void WhenAnAuthorizerIsRegisteredFirst_ThenItIsKept()
+    public void WhenAuthorizationIsNotRegistered_ThenCreatingAnAutomationThrowsInsteadOfAllowingAll()
     {
         // Arrange
         var services = CreateServices();
-        services.AddSingleton<IAutomationAuthorizer, DenyingAuthorizer>();
-
-        // Act
         services.AddHomeBlazeAutomation();
         using var provider = services.BuildServiceProvider();
-        using var automation = ActivatorUtilities.CreateInstance<Automation>(provider);
 
-        // Assert
-        Assert.IsType<DenyingAuthorizer>(automation.Authorizer);
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => ActivatorUtilities.CreateInstance<Automation>(provider));
     }
 }

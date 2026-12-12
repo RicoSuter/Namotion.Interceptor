@@ -1,6 +1,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Runtime;
+using HomeBlaze.Automation.Tests.Testing;
+using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,18 +25,34 @@ public partial class SampleAutomationTests
     public void WhenTheSampleIsLoaded_ThenItIsAValidAutomationWhoseRulesAreDryRuns()
     {
         // Arrange
-        var json = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "HomeBlaze", "HomeBlaze", "Data", "Files", "Demo", "ConveyorGuard.json"));
         using var provider = CreateServices();
 
         // Act
-        using var automation = Deserialize(json, provider);
+        using var automation = Deserialize(ReadSample(), provider);
         var isValid = AutomationCompiler.TryCompile(automation.States, automation.InitialState, automation.Rules, automation.RuleOrder, out _, out var error);
 
         // Assert
         Assert.True(isValid, error);
+        Assert.Equal(["operator"], automation.Roles);
         Assert.Equal(["cooled", "overheat"], automation.Rules.Keys.Order(StringComparer.Ordinal).ToArray());
         Assert.All(automation.Rules.Values, rule => Assert.Equal(AutomationRuleMode.DryRun, rule.Mode));
         Assert.Equal(TimeSpan.FromSeconds(30), Assert.IsType<PropertyTrigger>(automation.Rules["overheat"].Triggers[0]).For);
+    }
+
+    [Fact]
+    public void WhenTheSampleIsValidatedWithItsRolesOverTheDemoConveyor_ThenItsActionsAreAllowed()
+    {
+        // Arrange
+        var graph = new TestGraph();
+        graph.Add("Demo", new TestRoot { Children = new Dictionary<string, IInterceptorSubject> { ["Conveyor"] = new Motor() } });
+        using var provider = CreateServices(graph.Resolver, TestAuthorization.CreateService(graph));
+        using var automation = Deserialize(ReadSample(), provider);
+
+        // Act
+        var errors = AutomationValidator.Validate(automation, automation.Roles, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder);
+
+        // Assert
+        Assert.Empty(errors.Select(error => error.Message));
     }
 
     [Fact]
@@ -55,7 +74,7 @@ public partial class SampleAutomationTests
             using var automation = Deserialize(json, provider);
             var written = CreateSerializer(provider).Serialize(automation);
             errors.AddRange(FindUnreadMembers(JsonDocument.Parse(json).RootElement, JsonDocument.Parse(written).RootElement, automation.Name ?? "?"));
-            errors.AddRange(AutomationValidator.Validate(automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
+            errors.AddRange(AutomationValidator.Validate(automation, TestAuthorization.Everything, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
                 .Select(error => $"{automation.Name}: {error.Message}"));
         }
 
@@ -97,14 +116,19 @@ public partial class SampleAutomationTests
         }
     }
 
-    private static ServiceProvider CreateServices()
+    // Without a graph, the samples are checked with the role everything, without the custom roles of an installation.
+    private static ServiceProvider CreateServices(SubjectPathResolver? resolver = null, AuthorizationService? authorizationService = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
+        services.AddSingleton(resolver ?? new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton(authorizationService ?? TestAuthorization.Shared);
         services.AddHomeBlazeAutomation();
         return services.BuildServiceProvider();
     }
+
+    private static string ReadSample() =>
+        File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "HomeBlaze", "HomeBlaze", "Data", "Files", "Demo", "ConveyorGuard.json"));
 
     private static Automation Deserialize(string json, IServiceProvider provider) => Assert.IsType<Automation>(CreateSerializer(provider).Deserialize(json));
 

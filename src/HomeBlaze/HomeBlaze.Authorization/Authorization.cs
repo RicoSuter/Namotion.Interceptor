@@ -16,7 +16,7 @@ namespace HomeBlaze.Authorization;
 /// <c>Files/Authorization.json</c>. Only one may exist; with several, none is used.
 /// </summary>
 [Category("System")]
-[Description("Roles and users that grant people, agents and MCP clients access to the subjects")]
+[Description("Roles and users that grant people, agents, automations and MCP clients access to the subjects")]
 [DisplayName("Authorization")]
 [SubjectIcon("AdminPanelSettings")]
 [SingleInstance]
@@ -135,7 +135,7 @@ public partial class Authorization : IConfigurable, IIconProvider
     /// The Authorization is not in the graph, the name is empty, or the store refused the role, such as for a name that
     /// cannot name a custom role (see <see cref="AuthorizationService.GetRoleNameError"/>) or names a role already.
     /// </exception>
-    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents and roles that already name it get its rules.", Icon = "Add", RequiresAdministration = true)]
+    [Operation(Title = "Add Role", Description = "Adds a custom role without rules under the given name. Its rules are edited in its own dialog. Agents, automations and roles that already name it get its rules.", Icon = "Add", RequiresAdministration = true)]
     public Task AddRoleAsync(string name, [FromServices] IRoleStore roleStore, CancellationToken cancellationToken) =>
         RoleEdits.AddAsync(this, name, roleStore, cancellationToken);
 

@@ -157,7 +157,7 @@ public class AutomationStopTests
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
             ("close", On("Close", When("/Weather/Gust > 8"), Invoke("/Blinds/Close")))));
-        var automation = new Automation(host.Graph.Resolver, new FirstTimerFailingClock(host.Clock), host.Authorizer, host.ServiceProvider, host.Logger)
+        var automation = new Automation(host.Graph.Resolver, new FirstTimerFailingClock(host.Clock), host.AuthorizationService, host.ServiceProvider, host.Logger)
         {
             Name = "Crashing"
         };

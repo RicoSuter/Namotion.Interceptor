@@ -5,7 +5,7 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public enum PrincipalKind
 {
-    /// <summary>An agent or an MCP client.</summary>
+    /// <summary>An agent, an automation or an MCP client.</summary>
     NonHuman,
 
     /// <summary>A signed-in person.</summary>

@@ -1,9 +1,10 @@
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Tests.Testing;
-using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Tests.Access;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
+using Namotion.Interceptor.Registry;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests;
@@ -21,8 +22,8 @@ public class AutomationPreviewTests
         host.Weather.Gust = 9;
 
         // Act
-        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8");
-        var value = Evaluate(host.Automation, "retract", "/Weather/Gust");
+        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", FixedPermissions.Unrestricted);
+        var value = Evaluate(host.Automation, "retract", "/Weather/Gust", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.True(condition.Result);
@@ -63,7 +64,7 @@ public class AutomationPreviewTests
         await using var host = await StartAsync();
 
         // Act
-        var preview = Evaluate(host.Automation, "retract", "/Weather/Rain > 0");
+        var preview = Evaluate(host.Automation, "retract", "/Weather/Rain > 0", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(preview.Result);
@@ -77,8 +78,8 @@ public class AutomationPreviewTests
         await using var host = await StartAsync();
 
         // Act
-        var saved = Evaluate(host.Automation, "retract", "./Name");
-        var unsaved = Evaluate(host.Automation, "new", "./Name");
+        var saved = Evaluate(host.Automation, "retract", "./Name", FixedPermissions.Unrestricted);
+        var unsaved = Evaluate(host.Automation, "new", "./Name", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Retract", saved.Value);
@@ -94,7 +95,7 @@ public class AutomationPreviewTests
         host.Weather.Gust = 9;
 
         // Act
-        var preview = Render(host.Automation, "retract", "Gust {{ /Weather/Gust | raw }} m/s");
+        var preview = Render(host.Automation, "retract", "Gust {{ /Weather/Gust | raw }} m/s", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Gust 9 m/s", preview);
@@ -125,8 +126,8 @@ public class AutomationPreviewTests
         zone.SetResolved(TimeZonePreference.Automatic, TimeZoneInfo.CreateCustomTimeZone("plus5", TimeSpan.FromHours(5), "plus5", "plus5"));
 
         // Act
-        var viewer = Evaluate(host.Automation, "retract", "/Weather/LastUpdated", zone);
-        var server = Evaluate(host.Automation, "retract", "/Weather/LastUpdated");
+        var viewer = Evaluate(host.Automation, "retract", "/Weather/LastUpdated", FixedPermissions.Unrestricted, zone);
+        var server = Evaluate(host.Automation, "retract", "/Weather/LastUpdated", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("+05:00", viewer.Text);
@@ -142,9 +143,9 @@ public class AutomationPreviewTests
         host.Weather.RawPayload = "payload";
 
         // Act
-        var secret = Evaluate(host.Automation, "retract", "/Weather/ApiKey");
-        var excluded = Evaluate(host.Automation, "retract", "/Weather/RawPayload");
-        var template = Render(host.Automation, "retract", "{{ /Weather/ApiKey | raw }}|{{ /Weather/RawPayload | raw }}");
+        var secret = Evaluate(host.Automation, "retract", "/Weather/ApiKey", FixedPermissions.Unrestricted);
+        var excluded = Evaluate(host.Automation, "retract", "/Weather/RawPayload", FixedPermissions.Unrestricted);
+        var template = Render(host.Automation, "retract", "{{ /Weather/ApiKey | raw }}|{{ /Weather/RawPayload | raw }}", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(secret.Value);
@@ -152,6 +153,26 @@ public class AutomationPreviewTests
         Assert.Null(excluded.Value);
         Assert.DoesNotContain("secret", template);
         Assert.DoesNotContain("payload", template);
+    }
+
+    [Fact]
+    public async Task WhenTheCallerMayNotReadAValue_ThenThePreviewTreatsItAsMissing()
+    {
+        // Arrange
+        await using var host = await StartAsync();
+        host.Weather.Gust = 12345;
+
+        var permissions = new TestUserPermissions { CannotRead = [host.Weather.TryGetRegisteredProperty(nameof(TestSensor.Gust))!] };
+
+        // Act
+        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", permissions);
+        var template = Render(host.Automation, "retract", "Gust {{ /Weather/Gust | raw }}", permissions);
+
+        // Assert
+        Assert.Null(condition.Result);
+        Assert.Null(condition.Value);
+        Assert.Null(condition.Text);
+        Assert.Equal("Gust ", template);
     }
 
     [Fact]
@@ -163,8 +184,8 @@ public class AutomationPreviewTests
         var permissions = new TestUserPermissions { NotVisible = new(ReferenceEqualityComparer.Instance) { host.Weather } };
 
         // Act
-        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", permissions: permissions);
-        var value = Evaluate(host.Automation, "retract", "/Weather/Gust", permissions: permissions);
+        var condition = Evaluate(host.Automation, "retract", "/Weather/Gust > 8", permissions);
+        var value = Evaluate(host.Automation, "retract", "/Weather/Gust", permissions);
         var template = Render(host.Automation, "retract", "Gust {{ /Weather/Gust | raw }}", permissions);
 
         // Assert
@@ -182,8 +203,8 @@ public class AutomationPreviewTests
         host.Weather.Reading = new UnreadableReading();
 
         // Act
-        var value = Evaluate(host.Automation, "retract", "/Weather/Reading");
-        var template = Render(host.Automation, "retract", "Reading {{ /Weather/Reading }}");
+        var value = Evaluate(host.Automation, "retract", "/Weather/Reading", FixedPermissions.Unrestricted);
+        var template = Render(host.Automation, "retract", "Reading {{ /Weather/Reading }}", FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value.Result);
@@ -192,16 +213,35 @@ public class AutomationPreviewTests
         Assert.Equal("cannot be read: The reading is corrupt", template);
     }
 
-    private static ExpressionPreview Evaluate(
-        Automation automation, string ruleKey, string expression, ITimeZoneDisplay? timeZone = null, IUserPermissions? permissions = null)
+    [Fact]
+    public async Task WhenTheCallerMayNotReadAValueThatThrows_ThenThePreviewTreatsItAsMissingWithoutReadingIt()
     {
-        Assert.True(AutomationValidator.TryParseExpression(expression, allowsEvent: false, out var parsed, out var error), error);
-        return AutomationPreview.Evaluate(automation, ruleKey, parsed, permissions ?? FixedPermissions.Unrestricted, timeZone);
+        // Arrange
+        await using var host = await StartAsync();
+        host.Weather.Reading = new UnreadableReading();
+
+        var permissions = new TestUserPermissions { CannotRead = [host.Weather.TryGetRegisteredProperty(nameof(TestSensor.Reading))!] };
+
+        // Act
+        var value = Evaluate(host.Automation, "retract", "/Weather/Reading", permissions);
+        var template = Render(host.Automation, "retract", "Reading {{ /Weather/Reading }}", permissions);
+
+        // Assert
+        Assert.Null(value.Value);
+        Assert.Null(value.Text);
+        Assert.Equal("Reading ", template);
     }
 
-    private static string Render(Automation automation, string ruleKey, string template, IUserPermissions? permissions = null)
+    private static ExpressionPreview Evaluate(
+        Automation automation, string ruleKey, string expression, IUserPermissions permissions, ITimeZoneDisplay? timeZone = null)
+    {
+        Assert.True(AutomationValidator.TryParseExpression(expression, allowsEvent: false, out var parsed, out var error), error);
+        return AutomationPreview.Evaluate(automation, ruleKey, parsed, permissions, timeZone);
+    }
+
+    private static string Render(Automation automation, string ruleKey, string template, IUserPermissions permissions)
     {
         Assert.True(AutomationValidator.TryParseTemplate(template, allowsEvent: false, out var parsed, out var error), error);
-        return AutomationPreview.Render(automation, ruleKey, parsed, permissions ?? FixedPermissions.Unrestricted);
+        return AutomationPreview.Render(automation, ruleKey, parsed, permissions);
     }
 }
