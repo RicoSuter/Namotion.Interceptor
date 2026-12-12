@@ -210,11 +210,6 @@ namespace HomeBlaze.Storage
         public static string GetNoPropertyMessage(string propertyName) { }
         public static string GetNoSubjectMessage(string path) { }
     }
-    public static class MarkdownPageLayoutPermission
-    {
-        public static bool IsGranted { get; }
-        public static System.IDisposable Enter(bool isGranted) { }
-    }
     public static class StorageFileRoute
     {
         public const string Prefix = "/files";

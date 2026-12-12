@@ -219,7 +219,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Null(result.Error);
         Assert.False(result.Policy.CanWrite(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync("The name 'reader' is reserved for a built-in role.", () => reserved.Status);
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName], _service.GetRoleNames());
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName], _service.GetRoleNames());
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var names = _service.GetRoleNames();
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
     }
 
     [Fact]

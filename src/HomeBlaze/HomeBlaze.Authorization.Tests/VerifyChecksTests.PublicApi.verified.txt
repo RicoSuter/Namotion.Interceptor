@@ -30,6 +30,7 @@ namespace HomeBlaze.Authorization
     public static class AuthorizationActions
     {
         public static readonly System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionAction> All;
+        public static readonly Namotion.Interceptor.Authorization.PermissionAction Edit;
         public static readonly Namotion.Interceptor.Authorization.PermissionAction Execute;
         public static readonly Namotion.Interceptor.Authorization.PermissionAction History;
     }
@@ -56,9 +57,11 @@ namespace HomeBlaze.Authorization
     }
     public static class BuiltInRoles
     {
+        public const string AgentName = "agent";
         public const string EverythingName = "everything";
         public const string OperatorName = "operator";
         public const string ReaderName = "reader";
+        public static Namotion.Interceptor.Authorization.AuthorizationRole Agent { get; }
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> All { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationRole Everything { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationRole Operator { get; }

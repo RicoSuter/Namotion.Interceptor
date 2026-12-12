@@ -77,7 +77,7 @@ builder.Services.AddScoped<HomeBlaze.Components.Pages.PageEditModeChoice>();
 // both the external MCP server and the built-in agents get it.
 builder.Services.AddHomeBlazeMcpToolProvider(context => new HistoryMcpToolProvider(
     context.RootSubjectProvider,
-    context.PathProvider,
+    context.Configuration,
     context.Services.GetRequiredService<ILoggerFactory>().CreateLogger<HistoryMcpToolProvider>()));
 builder.Services.AddHomeBlazeAgents();
 builder.Services.AddHomeBlazeAutomation();
@@ -181,7 +181,8 @@ typeProvider
     .AddAssembly(typeof(HomeBlaze.AI.Anthropic.Blazor.AnthropicProviderEditComponent).Assembly) // HomeBlaze.AI.Anthropic.Blazor
     .AddAssembly(typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly)                           // HomeBlaze.AI.OpenAi
     .AddAssembly(typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly)       // HomeBlaze.AI.OpenAi.Blazor
-    .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly);                               // HomeBlaze.AI.Blazor
+    .AddAssembly(typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly)                                // HomeBlaze.AI.Blazor
+    .AddAssembly(typeof(HomeBlaze.Authorization.Role).Assembly);                                // HomeBlaze.Authorization
 
 // Register HomeBlaze.Plugins subject types
 typeProvider.AddAssembly(typeof(PluginManager).Assembly);

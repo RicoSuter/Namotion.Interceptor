@@ -11,7 +11,7 @@ namespace HomeBlaze.Authorization.Tests;
 
 public class BuiltInRolesTests
 {
-    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.EverythingName];
+    public static TheoryData<string> RoleNames => [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName];
 
     [Theory]
     [MemberData(nameof(RoleNames))]
@@ -27,6 +27,7 @@ public class BuiltInRolesTests
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
     [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
+    [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
     [InlineData(BuiltInRoles.EverythingName, "Allows every action on every member.")]
     [InlineData("custom", null)]
     public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
@@ -117,6 +118,61 @@ public class BuiltInRolesTests
         // Act & Assert
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+    }
+
+    [Theory]
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, false)]
+    [InlineData(BuiltInRoles.AgentName, true)]
+    [InlineData(BuiltInRoles.EverythingName, true)]
+    public void WhenARoleIsAskedForEdit_ThenOnlyAgentAndEverythingAllowIt(string roleName, bool expected)
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(roleName, subject.Subject);
+
+        // Act
+        var canEdit = policy.IsAllowed(subject.TryGetProperty(nameof(TagTestSubject.Content))!, AuthorizationActions.Edit);
+
+        // Assert
+        Assert.Equal(expected, canEdit);
+    }
+
+    [Fact]
+    public void WhenTheRoleIsAgent_ThenItAllowsWhatOperatorAllows()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var policy = Compile(BuiltInRoles.AgentName, subject.Subject);
+
+        // Act & Assert
+        Assert.True(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Temperature))!));
+        Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
+        Assert.False(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+    }
+
+    [Fact]
+    public void WhenACustomRoleIncludesOperatorAndAllowsEdit_ThenItEditsButOperatorAloneDoesNot()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        var docsEditor = new AuthorizationRole
+        {
+            Name = "docs-editor",
+            Includes = [BuiltInRoles.OperatorName],
+            Allow = [new PermissionRule { Paths = ["**/Content"], Actions = [AuthorizationActions.Edit] }]
+        };
+        var compiler = new RoleCompiler([.. BuiltInRoles.All, docsEditor], RulePathProvider.Instance, subject.Subject);
+        var content = subject.TryGetProperty(nameof(TagTestSubject.Content))!;
+
+        // Act
+        var docsEditorCanEdit = compiler.Compile([docsEditor.Name]).Policy.IsAllowed(content, AuthorizationActions.Edit);
+        var operatorCanEdit = compiler.Compile([BuiltInRoles.OperatorName]).Policy.IsAllowed(content, AuthorizationActions.Edit);
+
+        // Assert
+        Assert.True(docsEditorCanEdit);
+        Assert.False(operatorCanEdit);
     }
 
     [Fact]

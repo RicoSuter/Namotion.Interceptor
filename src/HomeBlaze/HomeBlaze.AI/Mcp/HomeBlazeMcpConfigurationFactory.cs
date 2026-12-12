@@ -1,7 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.AI.Agents;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Abstractions;
@@ -25,34 +24,30 @@ internal static class HomeBlazeMcpConfigurationFactory
 {
     private const string PathPrefix = "/";
 
-    /// <summary>The refusal of a call of SetMetadata by an agent whose arguments do not have the shape of the method.</summary>
-    internal const string SetMetadataArgumentsMessage =
-        "SetMetadata takes path, a string, an optional property and values, a JSON object, for example {\"path\": \"Devices/Pump\", \"values\": {\"navTitle\": \"Pump\"}}.";
+    private static readonly StateAttributePathProvider PathProvider = new();
 
     /// <summary>
     /// Creates a configuration with the HomeBlaze path provider, enrichers, type providers, method tools, Markdown tools, the Markdown
     /// search tool, the Markdown page hints of browse and search, the Percent hint of search and every registered
-    /// <see cref="McpToolProviderRegistration"/>. set_property refuses every property marked with <see cref="ConfigurationAttribute"/>,
-    /// regardless of <paramref name="forAgents"/>.
+    /// <see cref="McpToolProviderRegistration"/>. The method tools and the Markdown tools find only the subjects and methods
+    /// <paramref name="accessPolicy"/> allows to read and invoke only the methods it allows to execute, except those that
+    /// <see cref="McpMethodInvoker"/> refuses to every client. search_markdown leaves out the notes of the subjects and
+    /// properties that the tools do not list and those that the policy does not allow to read. The tools show no order of
+    /// the children of a folder, see <see cref="OrderRemovingTransformation"/>.
     /// </summary>
     /// <param name="serviceProvider">Services; must contain <see cref="SubjectTypeRegistry"/> and <see cref="ILoggerFactory"/>.</param>
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
     /// <param name="isReadOnly">Whether set_property and operations are blocked.</param>
-    /// <param name="forAgents">
-    /// Whether the tools serve the built-in agents; invoke_operation and the Markdown tools then refuse every
-    /// operation of an agent (<see cref="LlmAgent"/>), and SetMetadata of a storage with arguments of another shape,
-    /// for an agent, a subject that an agent holds through any parent, and a subject or property hidden from agents,
-    /// which is refused as a missing one; SearchMetadata of a storage and search_markdown then leave out the metadata and
-    /// notes of agents. SearchMetadata leaves out the subjects and properties that the tools do not show either way.
-    /// </param>
+    /// <param name="accessPolicy">Decides per member and action what is readable for the tools and what they may change, <see cref="McpServerConfiguration.AccessPolicy"/>.</param>
     public static McpServerConfiguration Create(
         IServiceProvider serviceProvider,
         Func<IInterceptorSubject> rootSubjectProvider,
         bool isReadOnly,
-        bool forAgents)
+        IMcpAccessPolicy accessPolicy)
     {
+        ArgumentNullException.ThrowIfNull(accessPolicy);
+
         var typeRegistry = serviceProvider.GetRequiredService<SubjectTypeRegistry>();
-        var pathProvider = new StateAttributePathProvider();
         var typeProviders = new IMcpTypeProvider[]
         {
             new SubjectAbstractionTypeProvider(),
@@ -63,38 +58,37 @@ internal static class HomeBlazeMcpConfigurationFactory
             .Where(type => !BrowsableExtensions.IsBrowsable(type))
             .ToArray();
 
-        var invoker = new McpMethodInvoker(
-            rootSubjectProvider,
-            pathProvider,
-            serviceProvider,
-            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>(),
-            isReadOnly,
-            forAgents ? (subject, method, arguments) => GetAgentOperationError(subject, method, arguments, pathProvider, excludeTypes) : null,
-            (subject, method, result) => AgentMetadataAccess.FilterSearchMetadataResult(subject, method, result, forAgents, pathProvider, excludeTypes));
         var configuration = new McpServerConfiguration
         {
-            PathProvider = pathProvider,
+            PathProvider = PathProvider,
             PathPrefix = PathPrefix,
             ExcludeTypes = excludeTypes,
-            SubjectEnrichers = { new HomeBlazeMcpSubjectEnricher(typeProviders, isReadOnly, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider)) },
             TypeProviders = typeProviders,
-            ToolProviders =
-            {
-                new HomeBlazeMcpToolProvider(invoker, isReadOnly),
-                new HomeBlazeMarkdownToolProvider(invoker, isReadOnly),
-                new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, pathProvider, PathPrefix, excludeTypes, forAgents)
-            },
             ToolDescriptionAdditions =
             {
                 ["browse"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint,
                 ["search"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint + " " + HomeBlazeMcpInstructions.PercentFractionsSearchHint,
                 ["set_property"] = HomeBlazeMcpInstructions.ChangeCaution + " " + HomeBlazeMcpInstructions.ConfigurationWriteHint
             },
-            AccessPolicy = ConfigurationWriteAccessPolicy.Instance,
+            AccessPolicy = accessPolicy,
             IsReadOnly = isReadOnly
         };
 
-        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, pathProvider, isReadOnly);
+        configuration.ValueTransformations.Add(OrderRemovingTransformation.Instance);
+        configuration.SubjectEnrichers.Add(new HomeBlazeMcpSubjectEnricher(
+            typeProviders, configuration, isReadOnly, HomeBlazeMcpSubjectEnricher.CreatePageUrlGetter(serviceProvider, configuration, rootSubjectProvider)));
+
+        var invoker = new McpMethodInvoker(
+            rootSubjectProvider,
+            configuration,
+            serviceProvider,
+            serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger<McpMethodInvoker>(),
+            isReadOnly);
+        configuration.ToolProviders.Add(new HomeBlazeMcpToolProvider(invoker, isReadOnly));
+        configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker, isReadOnly));
+        configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));
+
+        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, isReadOnly, configuration);
         foreach (var registration in serviceProvider.GetServices<McpToolProviderRegistration>())
         {
             configuration.ToolProviders.Add(registration.Create(context));
@@ -103,25 +97,16 @@ internal static class HomeBlazeMcpConfigurationFactory
         return configuration;
     }
 
-    private static string? GetAgentOperationError(
-        RegisteredSubject subject, MethodMetadata method, object?[] arguments, PathProviderBase pathProvider, Type[] excludeTypes)
+    /// <summary>
+    /// Creates a configuration with the settings of <see cref="Create"/> that decide what the tools read, the path
+    /// provider and <paramref name="accessPolicy"/>, for the read checks of
+    /// <see cref="McpServerConfigurationExtensions.TryGetReadableProperty"/>; it offers no tools.
+    /// </summary>
+    public static McpServerConfiguration CreateReadConfiguration(IMcpAccessPolicy accessPolicy) => new()
     {
-        if (subject.Subject is LlmAgent)
-        {
-            return "Agents cannot run operations of agents.";
-        }
-
-        if (method.PropertyName != FluentStorageContainer.SetMetadataMethodName || subject.Subject is not IMetadataStore)
-        {
-            return null;
-        }
-
-        // The input parameters in declaration order, empty when they could not be read. Any other shape is refused
-        // without looking at the path, so that a subject hidden from agents reads as a missing one.
-        return arguments is [string path, string or null, JsonElement { ValueKind: JsonValueKind.Object }, ..]
-            ? AgentMetadataAccess.GetError(subject, path, arguments[1] as string, pathProvider, excludeTypes, forAgents: true)
-            : SetMetadataArgumentsMessage;
-    }
+        PathProvider = PathProvider,
+        AccessPolicy = accessPolicy
+    };
 
     /// <summary>
     /// Resolves the root subject. The root is loaded by a background service, so a request arriving before it

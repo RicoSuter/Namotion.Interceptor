@@ -542,7 +542,7 @@ public partial class Motor
 
 `[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
 
-- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, see [Authorization](../administration/authorization.md), only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
 - On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
@@ -1123,7 +1123,7 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 
 ### Page Layout Types
 
-A type whose blocks only lay out a page, such as a card or a tab layout, is marked with `[PageLayout]`. Its blocks act on nothing and hold no secret, so an AI agent with the permission to edit page layout may add, change, remove and move them, see [AI Agents](../administration/ai-agents.md#editing-page-layout). The attributes of its properties decide what such a block may hold:
+A type whose blocks only lay out a page, such as a card or a tab layout, is marked with `[PageLayout]`. Its blocks act on nothing and hold no secret, so an AI agent with `edit` on a page may add, change, remove and move them, see [AI Agents](../administration/ai-agents.md#editing-page-layout). The attributes of its properties decide what such a block may hold:
 
 - A `[SubjectPath]` with a subject type must lead to an existing subject.
 - A `[LinkAddress]` may only hold a relative address or one with http, https or mailto.
@@ -1153,7 +1153,7 @@ A `{{ path }}` expression on a page and a [value widget](../administration/widge
 
 A displayable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
-Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
+Every other configuration value of any subject is shown by design on a page, while the MCP tools themselves expose only state and refuse `ReadEvaluatedContent`. Mark a value that must not appear on a page as secret.
 
 ```csharp
 [ExcludeFromExpressions]

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
@@ -19,12 +20,14 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IAgentPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
 
     private const string IdleStatusMessage = "Idle";
+
+    private const string InvalidRolesStatusPrefix = "Invalid roles: ";
 
     /// <summary>The status message while a chat turn runs.</summary>
     public const string AnsweringStatusMessage = "Answering";
@@ -54,9 +57,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private readonly Lock _streamingLock = new();
     private readonly StringBuilder _streamingText = new();
 
-    // Guards _scheduler, _lifetime, _runGeneration, the configuration error, the configuration versions, the
-    // pending idle report, the waiting chats and every status write, so a turn that ends after the agent stopped
-    // cannot report it as running. A non-null _scheduler means started. Status and StatusMessage are intercepted
+    // Guards _scheduler, _lifetime, _runGeneration, the configuration error, the roles error, the configuration
+    // versions, the pending idle report, the waiting chats and every status write, so a turn that ends after the agent
+    // stopped cannot report it as running. A non-null _scheduler means started. Status and StatusMessage are intercepted
     // property writes, so change subscribers run while this lock is held and must neither block nor call back into
     // the agent synchronously.
     private readonly Lock _stateLock = new();
@@ -70,6 +73,12 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private string? _statusMessageWithoutWaitingChat;
     private string[] _normalizedWatchPaths = [];
     private volatile string? _configurationError;
+    private string? _rolesError;
+
+    // Numbers the computations of the roles error, so that the error of a newer one, which saw newer roles, is never
+    // replaced by that of an older one. The stored number is guarded by _stateLock.
+    private long _rolesErrorComputation;
+    private long _storedRolesErrorComputation;
     private string? _storageDirectory;
     private string? _storageName;
     private volatile bool _isStorageLoaded;
@@ -83,6 +92,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         Memory.Changed += RaiseStateChanged;
         WatchPaths = [];
         AllowedTools = [.. AgentToolSet.DefaultAllowedTools];
+        Roles = [BuiltInRoles.OperatorName];
         MinRunInterval = TimeSpan.FromMinutes(1);
         TurnTimeout = TimeSpan.FromMinutes(5);
         MaxToolCallsPerTurn = 25;
@@ -111,6 +121,16 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     [Configuration]
     public partial string[] AllowedTools { get; set; }
+
+    /// <summary>
+    /// The names of the roles that decide what the agent's tools may read, write, execute and read the history of;
+    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default; empty when
+    /// set to null. Replaced as a whole, never changed in place.
+    /// </summary>
+    [Configuration]
+    public partial string[] Roles { get; set; }
+
+    IReadOnlyCollection<string> IPrincipal.Roles => Roles;
 
     /// <summary>
     /// The time a turn may take. Zero or less, or more than <see cref="MaximumTurnTimeout"/> (about 24.8 days), means no
@@ -238,10 +258,14 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
+        // Outside the state lock: the authorization service may compile and write the statuses of roles.
+        var (computation, roles, rolesError) = GetRolesError();
         lock (_stateLock)
         {
             _configurationVersion++;
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
+            var previousRolesError = _rolesError;
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             if (_scheduler is not { } scheduler)
             {
                 return Task.CompletedTask;
@@ -253,7 +277,9 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             {
                 WriteStatus(ServiceStatus.Error, _configurationError);
             }
-            else if (hadConfigurationError || !string.Equals(previousPauseReason, scheduler.PauseReason, StringComparison.Ordinal))
+            else if (hadConfigurationError ||
+                !string.Equals(previousPauseReason, scheduler.PauseReason, StringComparison.Ordinal) ||
+                !string.Equals(previousRolesError, _rolesError, StringComparison.Ordinal))
             {
                 if (IsBusy)
                 {
@@ -297,6 +323,19 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             WriteStatus(ServiceStatus.Starting, null);
         }
 
+        _services.AuthorizationService.PoliciesChanged += OnPoliciesChanged;
+        try
+        {
+            await ExecuteRunAsync(generation, stoppingToken);
+        }
+        finally
+        {
+            _services.AuthorizationService.PoliciesChanged -= OnPoliciesChanged;
+        }
+    }
+
+    private async Task ExecuteRunAsync(int generation, CancellationToken stoppingToken)
+    {
         // Cancelled when this method ends for any reason; chat turns link to it so they end with the agent.
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var finalStatus = ServiceStatus.Stopped;
@@ -369,6 +408,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
+    partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
+
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
 
     partial void OnStatusMessageChanged(string? newValue) => RaiseStateChanged();
@@ -403,6 +444,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             maxQueueDepth: null,
             logger: _logger);
 
+        var (computation, roles, rolesError) = GetRolesError();
+
         // Published before the configuration is read, under the lock ApplyConfigurationAsync takes, so a
         // concurrent configuration change is either read here or applied to this scheduler.
         lock (_stateLock)
@@ -411,6 +454,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             stoppingToken.ThrowIfCancellationRequested();
             _scheduler = scheduler;
             _lifetime = lifetime;
+            StoreRolesErrorIfNewer(computation, roles, rolesError);
             Volatile.Write(ref _normalizedWatchPaths, AgentWatchPaths.Normalize(WatchPaths));
             TryApplyIntervals(scheduler);
             SetIdle();
@@ -555,6 +599,59 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         LastActivityTime = statistics?.LastActivityTime;
     }
 
+    // Called outside the state lock, as the authorization service may compile and write the statuses of roles. Gets why
+    // the current roles cannot be used, with the roles it read.
+    private (long Computation, string[] Roles, string? Error) GetRolesError()
+    {
+        var computation = Interlocked.Increment(ref _rolesErrorComputation);
+        var roles = Roles;
+        return (computation, roles, _services.AuthorizationService.GetPolicy(roles).Error is { } error ? InvalidRolesStatusPrefix + error : null);
+    }
+
+    // The caller holds _stateLock. Keeps the error of a newer computation, and only of the roles the agent still has: a
+    // computation can read the roles before they are replaced and store after the computation of the new roles. Roles is
+    // replaced as a whole, never changed in place, so a replaced array is told by reference.
+    private void StoreRolesErrorIfNewer(long computation, string[] roles, string? rolesError)
+    {
+        if (computation > _storedRolesErrorComputation && ReferenceEquals(roles, Roles))
+        {
+            _storedRolesErrorComputation = computation;
+            _rolesError = rolesError;
+        }
+    }
+
+    // Raised on the thread pool when roles were edited, so the status follows them without waiting for a turn.
+    private void OnPoliciesChanged()
+    {
+        try
+        {
+            var (computation, roles, rolesError) = GetRolesError();
+            lock (_stateLock)
+            {
+                var previousRolesError = _rolesError;
+                StoreRolesErrorIfNewer(computation, roles, rolesError);
+                if (_scheduler is null || string.Equals(previousRolesError, _rolesError, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (IsBusy)
+                {
+                    // The running turn writes its own status until it ends, and reports this change then.
+                    _isIdleReportPending = true;
+                }
+                else
+                {
+                    SetIdle();
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "The roles of agent {Agent} could not be checked after the roles changed.", Title);
+        }
+    }
+
     private void OnPauseLifted()
     {
         lock (_stateLock)
@@ -594,6 +691,13 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
             if (_configurationError is { } configurationError)
             {
                 WriteStatus(ServiceStatus.Error, configurationError);
+                return;
+            }
+
+            if (_rolesError is { } rolesError)
+            {
+                // Turns still run, with tools that deny everything, so the agent can say what it cannot do.
+                WriteStatus(ServiceStatus.Error, rolesError);
                 return;
             }
 

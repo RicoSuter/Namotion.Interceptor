@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.AI.Agents;
+using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
@@ -10,8 +11,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Mcp;
+using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
@@ -124,16 +127,24 @@ internal sealed class TestAgentToolSource : IAgentToolSource
 
     public TestAgentToolSource(Func<IInterceptorSubject> root) => _root = root;
 
-    public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly)
+    /// <summary>The access policy of the last tools created.</summary>
+    public IMcpAccessPolicy? LastAccessPolicy { get; private set; }
+
+    public IReadOnlyList<McpToolInfo> CreateTools(bool isReadOnly, IMcpAccessPolicy accessPolicy)
     {
+        LastAccessPolicy = accessPolicy;
         var configuration = new McpServerConfiguration
         {
             PathProvider = new StateAttributePathProvider(),
             PathPrefix = "/",
-            IsReadOnly = isReadOnly
+            IsReadOnly = isReadOnly,
+            AccessPolicy = accessPolicy
         };
         return new McpToolFactory(_root, configuration).CreateTools();
     }
+
+    public Func<RegisteredSubjectProperty, bool> CreateReadCheck(IMcpAccessPolicy accessPolicy) =>
+        HomeBlazeAgentToolSource.CreateReadCheck(accessPolicy, _root());
 }
 
 internal sealed class FixedEndpointAddress : IAgentEndpointAddress
@@ -157,15 +168,23 @@ internal static class AgentTestContext
     /// <summary>The path of the provider that <see cref="StartAsync{TProvider}"/> attaches.</summary>
     public const string ProviderPath = "/Provider";
 
-    /// <summary>Creates a context with property tracking, the registry, the lifecycle and the property attributes.</summary>
-    public static IInterceptorSubjectContext CreateContext() =>
-        InterceptorSubjectContext.Create()
+    /// <summary>
+    /// Creates a context with property tracking, the registry, the lifecycle and the property attributes, and with the
+    /// methods of subjects as properties when <paramref name="withMethodProperties"/> is set.
+    /// </summary>
+    public static IInterceptorSubjectContext CreateContext(bool withMethodProperties = false)
+    {
+        var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()
             .WithLifecycle()
             .WithService<IPropertyLifecycleHandler>(
                 () => new PropertyAttributeInitializer(),
                 handler => handler is PropertyAttributeInitializer);
+        return withMethodProperties
+            ? context.WithService<ILifecycleHandler>(() => new MethodPropertyInitializer(), handler => handler is MethodPropertyInitializer)
+            : context;
+    }
 
     /// <summary>Creates a root on a new <see cref="CreateContext"/> with <paramref name="child"/> attached under <paramref name="name"/>.</summary>
     public static AgentTestRoot CreateRoot(string name, IInterceptorSubject child)
@@ -177,7 +196,8 @@ internal static class AgentTestContext
 
     /// <summary>
     /// Creates the agent services for a graph whose tools read from <paramref name="root"/>, or come from
-    /// <paramref name="toolSource"/> when set.
+    /// <paramref name="toolSource"/> when set, with an authorization service over the graph of <paramref name="root"/>,
+    /// or over an empty graph when the root has no registry.
     /// </summary>
     public static AgentServices CreateServices(
         AgentTestRoot root,
@@ -188,7 +208,18 @@ internal static class AgentTestContext
         new(toolSource ?? new TestAgentToolSource(() => root),
             tokenRegistry ?? new AgentTurnTokenRegistry(),
             new FixedEndpointAddress(endpoint),
-            timeProvider ?? TimeProvider.System);
+            timeProvider ?? TimeProvider.System,
+            CreateAuthorizationService(root));
+
+    /// <summary>Creates an authorization service over the graph of <paramref name="root"/>, or over an empty graph when the root has no registry.</summary>
+    public static AuthorizationService CreateAuthorizationService(AgentTestRoot root)
+    {
+        var context = ((IInterceptorSubject)root).Context;
+        var graphContext = context.TryGetService<ISubjectRegistry>() is not null
+            ? context
+            : InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        return new AuthorizationService(graphContext, () => root);
+    }
 
     /// <summary>Creates an agent that is not attached to a graph.</summary>
     public static LlmAgent CreateAgent(AgentServices services, ILogger<LlmAgent>? logger = null) =>
@@ -380,7 +411,9 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
     private async Task StartAgentAsync()
     {
         await ((IHostedService)Agent).StartAsync(CancellationToken.None);
+        // The status is written before its message, which every started status has, so both are waited for.
         await AsyncTestHelpers.WaitUntilAsync(
-            () => Agent.Status is not (ServiceStatus.Stopped or ServiceStatus.Starting), message: "The agent should finish starting.");
+            () => Agent.Status is not (ServiceStatus.Stopped or ServiceStatus.Starting) && Agent.StatusMessage is not null,
+            message: "The agent should finish starting.");
     }
 }

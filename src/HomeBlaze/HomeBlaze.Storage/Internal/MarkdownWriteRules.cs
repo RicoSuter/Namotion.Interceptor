@@ -80,7 +80,7 @@ internal static partial class MarkdownWriteRules
         "subject(name) code block exactly as ReadRawContent shows it, with *** where it hides a secret value.";
 
     private const string LayoutMessage =
-        "With the permission to edit page layout, only layout blocks can be added, changed, removed or moved: cards, tabs, " +
+        "Only layout blocks can be added, changed, removed or moved: cards, tabs, " +
         "tab, flow, grid and canvas layouts, Responsive blocks, expansion panels, alerts, style blocks, value widgets such " +
         "as ValueTile, Indicator, Progress, Gauge, ValueList, SubjectTable and ValueMap, HistoryChart charts, and Widget " +
         "references to existing subjects, with single values of their configuration on the head line or in the json block " +
@@ -101,24 +101,8 @@ internal static partial class MarkdownWriteRules
     private static readonly HashSet<string> DiagramLanguages = new(StringComparer.OrdinalIgnoreCase) { "mermaid", "nomnoml" };
 
     /// <summary>
-    /// Ensures that the new source of a page keeps its blocks and old subject(name) code blocks exactly as they are and in
-    /// the same order, which keeps the key of every block (see <see cref="MarkdownSubjectKeys"/>), and adds none of the
-    /// <see cref="MarkdownFile.ActiveContent"/> that the old source does not already contain. A new page passes an empty
-    /// old source. With <paramref name="layout"/>, layout blocks (<see cref="MarkdownPageLayout"/>) may change, every
-    /// other block must stay as it is, inside the same blocks and at the same position, and each reference path of a
-    /// layout block that is new or changed must lead to a subject.
-    /// </summary>
-    /// <exception cref="ArgumentException">The new source adds, changes, removes or moves a block, or adds such content.</exception>
-    public static void EnsureActiveContentUnchanged(string oldSource, string newSource, string parameterName, PageLayoutRules? layout = null)
-    {
-        var oldPage = MarkdownPageParser.Parse(oldSource);
-        EnsureActiveContentUnchanged(oldPage, layout is null ? null : AnalyzeLayout(oldPage, layout), newSource, parameterName, layout);
-    }
-
-    /// <summary>
     /// Ensures that the source, read with <paramref name="pipeline"/>, holds no block and none of the
-    /// <see cref="MarkdownFile.ActiveContent"/>, as <see cref="EnsureActiveContentUnchanged(string, string, string, PageLayoutRules?)"/>
-    /// with an empty old source.
+    /// <see cref="MarkdownFile.ActiveContent"/>, and that it renders.
     /// </summary>
     /// <exception cref="ArgumentException">The source holds a block or such content.</exception>
     internal static void EnsureNoActiveContent(string source, MarkdownPipeline pipeline, string parameterName)
@@ -134,7 +118,8 @@ internal static partial class MarkdownWriteRules
 
         if (layout is not null)
         {
-            // The units are kept by their place among the blocks, not by their order on the page, so layout can move.
+            // Every other block keeps its text, its place among the blocks and its order on the page; only the layout
+            // blocks around them may change.
             if (!GetUnitKeys(oldContent.Units).SequenceEqual(GetUnitKeys(newContent.Units), StringComparer.Ordinal) ||
                 !IsContainedIn(newContent.ActiveMarkup, oldContent.ActiveMarkup))
             {
@@ -142,7 +127,7 @@ internal static partial class MarkdownWriteRules
             }
 
             EnsureLayoutBuilds(oldContent, newContent, newPage, layout, parameterName);
-            EnsureReferencesResolve(oldPage, oldContent.Layout!, newPage, newContent.Layout!, layout, parameterName);
+            EnsureNoNewReferences(oldPage, oldContent.Layout!, newPage, newContent.Layout!, parameterName);
             return;
         }
 
@@ -166,7 +151,7 @@ internal static partial class MarkdownWriteRules
     }
 
     private static IEnumerable<string> GetUnitKeys(List<UnitText> units) =>
-        units.Select(unit => unit.Identity + "\n" + unit.Text).Order(StringComparer.Ordinal);
+        units.Select(unit => unit.Identity + "\n" + unit.Text);
 
     /// <summary>
     /// Ensures that every layout block of the new page would be built, so that none turns into an error box and detaches
@@ -235,21 +220,19 @@ internal static partial class MarkdownWriteRules
             {
                 throw new ArgumentException(
                     $"The page already uses a name or a key twice, at line {keyed.Segment.Block.Line}, so its layout cannot " +
-                    "be changed with the permission to edit page layout. Fix the page in the page editor first.", parameterName);
+                    "be changed through these operations. Fix the page in the page editor first.", parameterName);
             }
         }
     }
 
     /// <summary>
-    /// Ensures that the reference paths of each layout block of the new page that configures a subject, a widget block or
-    /// a slot block that is not open, and that the old page does not have with the same text lead to subjects, so that a
-    /// dangling reference the page already has does not block every layout edit. A reference that starts with a name a
-    /// layout block of the new page declares, such as a ValueMap added in the same edit, leads to the subject that block
-    /// creates once the page is written.
+    /// Ensures that each layout block of the new page that configures a subject, a widget block or a slot block that is not
+    /// open, and that the old page does not have with the same text, refers to no subject other than by a name that a layout
+    /// block of the new page declares, such as a ValueMap added in the same edit. A reference the page already has stays.
     /// </summary>
-    /// <exception cref="ArgumentException">A layout block or a subject in it refers to a path that leads to no subject.</exception>
-    private static void EnsureReferencesResolve(
-        MarkdownPage oldPage, LayoutAnalysis oldLayout, MarkdownPage newPage, LayoutAnalysis newLayout, PageLayoutRules layout, string parameterName)
+    /// <exception cref="ArgumentException">A new or changed layout block refers to a subject by a path.</exception>
+    private static void EnsureNoNewReferences(
+        MarkdownPage oldPage, LayoutAnalysis oldLayout, MarkdownPage newPage, LayoutAnalysis newLayout, string parameterName)
     {
         Dictionary<string, int>? oldBlockTexts = null;
         List<int>? newLineEnds = null;
@@ -274,10 +257,13 @@ internal static partial class MarkdownWriteRules
 
             foreach (var path in MarkdownPageLayout.GetReferencePaths(block, type))
             {
-                if (!layout.ResolvesToSubject(path) && !StartsWithDeclaredName(path, newLayout))
+                // Whether the caller may read the subject is not decided here, so no path is followed.
+                if (!StartsWithDeclaredName(path, newLayout))
                 {
                     throw new ArgumentException(
-                        $"The {block.Head!.Name} block at line {block.Line} refers to '{path}', which leads to no existing subject.",
+                        $"The {block.Head!.Name} block at line {block.Line} refers to '{path}'. A new or changed layout block " +
+                        "can refer to a subject only by a name that a layout block of the page declares, such as a ValueMap; add " +
+                        "other references in the page editor.",
                         parameterName);
                 }
             }
@@ -302,36 +288,36 @@ internal static partial class MarkdownWriteRules
     /// <summary>
     /// Gets the source to write for a page whose current source is <paramref name="source"/> when a change was made to
     /// <paramref name="redactedSource"/>, the view of the page with secret values hidden by <paramref name="redactions"/>,
-    /// and gave <paramref name="newContent"/>. Each block that must stay (every block, or with <paramref name="layout"/>
-    /// every block that is no layout block) and each old subject(name) code block must be exactly as in the view and gets
-    /// its text from the source back, so a hidden value is kept and a guessed one is not accepted.
+    /// and gave <paramref name="newContent"/>. Each block that is no layout block (<see cref="MarkdownPageLayout"/>) and
+    /// each old subject(name) code block must be exactly as in the view, in the same order, inside the same blocks and at
+    /// the same position, and gets its text from the source back, so a hidden value is kept and a guessed one is not
+    /// accepted. Layout blocks may be added, changed, removed and moved, and a layout block that is new or changed refers
+    /// to a subject only by a name that a layout block of the page declares.
     /// </summary>
-    /// <exception cref="ArgumentException">The new content changes such a unit of the view or breaks another rule of
-    /// <see cref="EnsureActiveContentUnchanged(string, string, string, PageLayoutRules?)"/>.</exception>
+    /// <exception cref="ArgumentException">The new content changes such a unit of the view, adds active content
+    /// (<see cref="MarkdownFile.ActiveContent"/>) the page does not already contain, or would show a layout block as an
+    /// error.</exception>
     public static string RestoreBlocks(
         string source,
         string redactedSource,
         IReadOnlyList<EmbeddedSubjectRedaction.Redaction> redactions,
         string newContent,
         string parameterName,
-        PageLayoutRules? layout = null)
+        PageLayoutRules layout)
     {
-        var message = layout is null ? ActiveContentMessage : LayoutMessage;
-
         // Every redaction is inside a unit, so a unit of the source maps to the view by the redactions before its end.
         var page = MarkdownPageParser.Parse(source);
         var newPage = MarkdownPageParser.Parse(newContent);
-        var analysis = layout is null ? null : AnalyzeLayout(page, layout);
+        var analysis = AnalyzeLayout(page, layout);
         var units = GetUnits(page, analysis);
-        var newUnits = GetUnits(newPage, layout is null ? null : AnalyzeLayout(newPage, layout));
+        var newUnits = GetUnits(newPage, AnalyzeLayout(newPage, layout));
         if (units.Count != newUnits.Count)
         {
-            throw new ArgumentException(message, parameterName);
+            throw new ArgumentException(LayoutMessage, parameterName);
         }
 
         // A unit of the new content takes the source text of the next unit of the view that it repeats, so units in the
-        // same order match one to one. Layout around the units can move them, and without the permission a moved unit
-        // fails the check of the result below.
+        // same order match one to one. A moved unit fails the check of the result below.
         var unmatched = new Dictionary<string, Queue<MarkdownSpan>>(StringComparer.Ordinal);
         foreach (var unit in units)
         {
@@ -339,7 +325,7 @@ internal static partial class MarkdownWriteRules
             var end = MapToView(unit.Span.End, redactions);
             if (start < 0 || end < start || end > redactedSource.Length)
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             var viewKey = unit.Identity + "\n" + unit.Kind + ":" + NormalizeLineEndings(redactedSource[start..end]);
@@ -357,7 +343,7 @@ internal static partial class MarkdownWriteRules
             if (!unmatched.TryGetValue(newUnits[index].Identity + "\n" + newUnits[index].Text, out var spans) ||
                 !spans.TryDequeue(out var span))
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             matchedSourceSpans[index] = span;
@@ -371,7 +357,7 @@ internal static partial class MarkdownWriteRules
             if (newSpan.Start < copied)
             {
                 // Units overlap only on a page that the parser does not read as usual.
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException(LayoutMessage, parameterName);
             }
 
             var span = matchedSourceSpans[index];
@@ -679,13 +665,11 @@ internal static partial class MarkdownWriteRules
 }
 
 /// <summary>
-/// What the write rules need to let layout blocks change under the permission to edit page layout.
+/// What the write rules need to let layout blocks change.
 /// </summary>
 /// <param name="FindType">Gets the type that a widget block names with its full name, or null when there is none.</param>
-/// <param name="ResolvesToSubject">Gets whether a reference path of a layout block leads to an existing subject.</param>
 /// <param name="FindLayoutError">Runs the checks of a parse that need no instance on the layout blocks of a page, see
 /// <see cref="MarkdownContentParser.FindLayoutError"/>.</param>
 internal sealed record PageLayoutRules(
     Func<string, Type?> FindType,
-    Func<string, bool> ResolvesToSubject,
     Func<MarkdownPage, IReadOnlyList<KeyedBlock>, IReadOnlySet<MarkdownBlock>, string?> FindLayoutError);

@@ -5,6 +5,7 @@
 @implements ISubjectEditComponent
 
 @inject IAgentToolSource ToolSource
+@inject AuthorizationService AuthorizationService
 
 @if (Agent is not null)
 {
@@ -37,6 +38,48 @@
 
                         <MudTextField T="string" Label="Instructions" @bind-Value="_instructions" @bind-Value:after="OnChanged" Lines="8" Immediate="true"
                                       HelperText="What the agent watches for and how it should react." Class="mt-4" />
+
+                        <MudText Typo="Typo.subtitle2" Class="mt-6">Roles</MudText>
+                        <MudText Typo="Typo.body2" Class="mb-2">
+                            The roles decide what the agent's tools may read, change, run and read the history of. The Authorization documentation page describes the built-in roles and how to add your own.
+                        </MudText>
+                        <div data-testid="agent-edit-roles">
+                            <MudSelect T="string" Label="Roles" MultiSelection="true" SelectedValues="@_roles" SelectedValuesChanged="@SelectRoles"
+                                       MultiSelectionTextFunc="@(_ => _roles.Count == 1 ? "1 role" : $"{_roles.Count} roles")"
+                                       HelperText="Select one or more roles." Error="@(_roles.Count == 0)"
+                                       ErrorText="Select at least one role. An agent without roles is denied everything.">
+                                @foreach (var name in RoleOptions)
+                                {
+                                    <MudSelectItem T="string" Value="@name">
+                                        @if (IsKnownRole(name))
+                                        {
+                                            @name
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Color="Color.Error">@name (@(IsUnavailableRole(name) ? "unavailable" : "unknown"))</MudText>
+                                        }
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
+                                @foreach (var role in _roles)
+                                {
+                                    if (IsKnownRole(role))
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" OnClose="@(() => RemoveRole(role))"
+                                                 data-testid="@($"agent-edit-role-{role}")">@role</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudTooltip Text="@GetRoleError(role)">
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Filled.ErrorOutline"
+                                                     Class="ma-0" OnClose="@(() => RemoveRole(role))" data-testid="@($"agent-edit-role-{role}")">@role</MudChip>
+                                        </MudTooltip>
+                                    }
+                                }
+                            </MudStack>
+                        </div>
                     </ChildContent>
                 </MudTabPanel>
 
@@ -136,7 +179,7 @@
                             {
                                 <MudItem xs="12" md="6" data-testid="@($"agent-edit-tool-{tool.Name}")">
                                     <MudSwitch T="bool" Value="@_allowedTools.Contains(tool.Name)" ValueChanged="@((bool isAllowed) => ToggleTool(tool.Name, isAllowed))"
-                                               Disabled="@(tool.ChangesPageLayout && !HasPageTool)" Color="Color.Primary">
+                                               Color="Color.Primary">
                                         <MudStack Spacing="0" Class="py-1">
                                             <MudText Typo="Typo.body1">@tool.Name</MudText>
                                             @if (!tool.IsOffered)
@@ -148,12 +191,7 @@
                                                 <MudText Typo="Typo.caption" Class="mud-text-secondary"
                                                          Style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">@tool.Description</MudText>
                                             }
-                                            @if (tool.ChangesPageLayout)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Dashboard"
-                                                         Class="ml-0" data-testid="agent-edit-tool-page-layout-warning">Changes page layout</MudChip>
-                                            }
-                                            else if (tool.ChangesPages)
+                                            @if (tool.ChangesPages)
                                             {
                                                 <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EditNote"
                                                          Class="ml-0" data-testid="agent-edit-tool-pages-warning">Changes pages and documents</MudChip>
@@ -206,6 +244,9 @@
     private string _turnTimeout = string.Empty;
     private HashSet<string> _allowedTools = new(StringComparer.Ordinal);
     private IReadOnlyList<AgentToolOption> _toolOptions = [];
+    private IReadOnlyList<string> _roleNames = [];
+    private IReadOnlyDictionary<string, string> _unavailableRoles = new Dictionary<string, string>();
+    private List<string> _roles = [];
     private int _maxToolCalls;
     private bool _isDirty;
     private bool _wasValid = true;
@@ -224,7 +265,7 @@
 
     public bool IsDirty => _isDirty;
 
-    public bool IsValid => AreTriggersAndLimitsValid && !IsModelMissing;
+    public bool IsValid => AreTriggersAndLimitsValid && !IsModelMissing && _roles.Count > 0;
 
     private bool AreTriggersAndLimitsValid =>
         ValidateOptionalTimeSpan(_pollInterval) is null &&
@@ -233,6 +274,9 @@
         _maxToolCalls > 0;
 
     private LlmAgent? Agent => Subject as LlmAgent;
+
+    // The configured names that are not roles stay selectable, so they can be removed in the list as well.
+    private IEnumerable<string> RoleOptions => _roleNames.Concat(_roles.Where(role => !IsKnownRole(role)));
 
     private string? SelectedProviderTitle => (_selectedProvider as ITitleProvider)?.Title;
 
@@ -272,6 +316,12 @@
         _allowedTools = new HashSet<string>(agent.AllowedTools, StringComparer.Ordinal);
         _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, _selectedProvider?.SupportedBackendTools);
         _maxToolCalls = agent.MaxToolCallsPerTurn;
+        _roleNames = AuthorizationService.GetRoleNames();
+        _unavailableRoles = AuthorizationService.GetUnavailableRoles();
+        _roles = agent.Roles
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
         _wasValid = IsValid;
     }
 
@@ -295,19 +345,17 @@
         agent.MinRunInterval = minRunInterval;
         AgentTimeSpanInput.TryParseTurnTimeout(_turnTimeout, out var turnTimeout);
         agent.TurnTimeout = turnTimeout;
-        // The permission to edit page layout has no effect without a Markdown tool, so it is not kept without one.
         agent.AllowedTools = _toolOptions
-            .Where(tool => _allowedTools.Contains(tool.Name) && (!tool.ChangesPageLayout || HasPageTool))
+            .Where(tool => _allowedTools.Contains(tool.Name))
             .Select(tool => tool.Name)
             .ToArray();
         agent.MaxToolCallsPerTurn = _maxToolCalls;
+        agent.Roles = [.. _roles];
 
         _isDirty = false;
         IsDirtyChanged?.Invoke(false);
         return Task.CompletedTask;
     }
-
-    private bool HasPageTool => AgentToolSet.HasMarkdownTool(_allowedTools);
 
     private void OnProviderPathChanged(string? path)
     {
@@ -333,6 +381,27 @@
             _allowedTools.Remove(name);
         }
 
+        OnChanged();
+    }
+
+    private bool IsKnownRole(string name) => _roleNames.Contains(name, StringComparer.Ordinal);
+
+    // A custom role that exists but cannot be used, such as one whose name another role has as well.
+    private bool IsUnavailableRole(string name) => _unavailableRoles.ContainsKey(name);
+
+    private string GetRoleError(string name) => _unavailableRoles.GetValueOrDefault(name) ?? "Unknown role";
+
+    // Keeps the order of the roles already selected and appends new ones; replaced as a whole so the list sees the change.
+    private void SelectRoles(IEnumerable<string>? selected)
+    {
+        var selectedRoles = selected?.ToList() ?? [];
+        _roles = [.. _roles.Where(selectedRoles.Contains), .. selectedRoles.Where(role => !_roles.Contains(role))];
+        OnChanged();
+    }
+
+    private void RemoveRole(string name)
+    {
+        _roles = [.. _roles.Where(role => !string.Equals(role, name, StringComparison.Ordinal))];
         OnChanged();
     }
 

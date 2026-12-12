@@ -936,7 +936,7 @@ public partial class FluentStorageContainer :
         MarkdownWriteRules.ValidateFileName(name, nameof(name));
 
         var bytes = MarkdownWriteRules.GetContentBytes(content, nameof(content));
-        MarkdownWriteRules.EnsureActiveContentUnchanged(string.Empty, content, nameof(content), GetPageLayoutRules());
+        MarkdownWriteRules.EnsureNoActiveContent(content, MarkdownPageParser.Pipeline, nameof(content));
         var relativePath = StoragePath.Normalize(string.IsNullOrEmpty(folderPath) ? name : $"{folderPath.TrimEnd('/')}/{name}");
         if (StoragePathFilter.IsIgnored(relativePath))
             throw new ArgumentException($"A file in '{folderPath}' would not be loaded: the folder is hidden or temporary.", nameof(folderPath));
@@ -998,17 +998,6 @@ public partial class FluentStorageContainer :
 
             _logger?.LogInformation("Created Markdown file: {Path}", relativePath);
         }, cancellationToken);
-    }
-
-    // The rules of the permission to edit page layout when the caller has it. A new page has no names and no place
-    // yet, so a reference path must be absolute.
-    private PageLayoutRules? GetPageLayoutRules()
-    {
-        if (!MarkdownPageLayoutPermission.IsGranted)
-            return null;
-
-        var parser = _serviceProvider.GetRequiredService<MarkdownContentParser>();
-        return new PageLayoutRules(parser.FindType, path => path.StartsWith('/') && parser.ResolvesToSubject(path, this), parser.FindLayoutError);
     }
 
     private static string GetKeyTakenMessage(StorageConnection connection, string relativePath, string name)
