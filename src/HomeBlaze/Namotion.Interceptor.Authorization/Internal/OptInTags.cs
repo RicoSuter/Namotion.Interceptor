@@ -54,6 +54,9 @@ internal sealed class OptInTags
         return new OptInTags(bits.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), [.. names]);
     }
 
+    /// <summary>Whether <paramref name="tag"/> is an opt-in tag.</summary>
+    public bool Contains(string tag) => _bits.ContainsKey(tag);
+
     /// <summary>Gets the bits of the opt-in tags among <paramref name="tags"/>.</summary>
     public ulong GetBits(ReadOnlySpan<string> tags)
     {

@@ -20,6 +20,7 @@ public sealed class AuthorizationPolicy
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
     private readonly OptInTags? _optInTags;
+    private readonly AllowCoverage _allowCoverage;
     private readonly PathProviderBase _pathProvider;
     private readonly IInterceptorSubject? _root;
 
@@ -37,6 +38,7 @@ public sealed class AuthorizationPolicy
         _actionBits = actionBits;
         _tagProvider = tagProvider;
         _optInTags = optInTags;
+        _allowCoverage = AllowCoverage.Create(allow, optInTags);
         _pathProvider = pathProvider;
         _root = root;
     }
@@ -71,6 +73,16 @@ public sealed class AuthorizationPolicy
         context.SetMember(member);
         return IsAllowedAlone(bit, ref context);
     }
+
+    /// <summary>
+    /// Whether some allow rule lists the action and could cover a member with <paramref name="tag"/>, ignoring deny rules,
+    /// selectors other than tags and the member itself; it answers "may allow somewhere", not "is allowed". With a null
+    /// tag, any allow rule that lists the action counts. Otherwise a rule counts when it names the tag, or names no tag
+    /// and <paramref name="tag"/> is not an opt-in tag. Tags compare ignoring case. Computed when the policy compiles, so a
+    /// call allocates nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">The action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>
+    public bool MayAllow(PermissionAction action, string? tag = null) => _allowCoverage.MayAllow(GetBit(action), tag);
 
     /// <summary>Whether the member may be read.</summary>
     public bool CanRead(RegisteredSubjectProperty member)

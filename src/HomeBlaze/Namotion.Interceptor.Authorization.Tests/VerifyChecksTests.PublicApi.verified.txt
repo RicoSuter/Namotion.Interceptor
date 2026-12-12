@@ -24,6 +24,7 @@ namespace Namotion.Interceptor.Authorization
         public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, Namotion.Interceptor.Authorization.PermissionAction action) { }
         public bool IsAllowed(in Namotion.Interceptor.Authorization.MemberDescription member, Namotion.Interceptor.Authorization.PermissionAction action) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
+        public bool MayAllow(Namotion.Interceptor.Authorization.PermissionAction action, string? tag = null) { }
     }
     [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
     public sealed class AuthorizationRole : System.IEquatable<Namotion.Interceptor.Authorization.AuthorizationRole>

@@ -72,6 +72,10 @@ For a member `Logs.GetRecent` tagged `unfiltered`, with `unfiltered` an opt-in t
 
 Each rule is checked on its own, so a member with two opt-in tags is covered only by a rule naming both; an application that wants one grant per capability gives each member at most one opt-in tag. A role covers the member when one of its own rules or a rule of a role it includes names the opt-in tags. A tag is either opt-out or opt-in, never both, and at most 64 opt-in tags are supported.
 
+### Asking whether a policy may allow an action
+
+`MayAllow(action, tag)` answers whether some allow rule of the policy lists the action and could cover a member with the tag, so an application can derive what to offer from a policy without a member at hand. It ignores deny rules and selectors other than tags, and it is not an authorization check: use `IsAllowed` for a member. With no tag, any allow rule that lists the action counts. With a tag that is not an opt-in tag, a rule counts when it names no tag or names that tag. With an opt-in tag, only a rule that names it counts. The answer is precomputed when the policy compiles, and a call allocates nothing.
+
 ## Path patterns
 
 Patterns are parsed with the registry's path parser of the `PathProviderBase` given to `AuthorizationDefinition.Create`, so a segment means what it means to that provider, quoted keys included. The examples use the registry's default provider, whose separator is `.`; a provider with another separator, such as `/`, works the same way with its own separator. Only `*` and `**` are wildcards.
