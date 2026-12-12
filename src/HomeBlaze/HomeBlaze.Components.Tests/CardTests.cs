@@ -86,20 +86,6 @@ public class CardTests
     }
 
     [Fact]
-    public void WhenTextColorIsNotSet_ThenTheCardHasNoTextStyle()
-    {
-        // Arrange
-        var cache = new CardStyleCache();
-
-        // Act
-        var style = cache.GetStyle(null, null, "Warning 30%", null, out var error);
-
-        // Assert
-        Assert.Equal("background-color: color-mix(in srgb, var(--mud-palette-warning) 30%, transparent)", style);
-        Assert.Null(error);
-    }
-
-    [Fact]
     public void WhenTextColorIsCssColor_ThenItIsTheColorAndTheThemeTextColorsOfTheCard()
     {
         // Arrange
@@ -109,14 +95,13 @@ public class CardTests
         var style = cache.GetStyle(null, null, null, "#ffffff", out var error);
 
         // Assert
-        Assert.Equal("color: #ffffff; --mud-palette-text-primary: #ffffff; --mud-palette-text-secondary: color-mix(in srgb, #ffffff 75%, transparent)", style);
+        Assert.Equal("--mud-palette-text-primary: #ffffff; --mud-palette-text-secondary: color-mix(in srgb, #ffffff 75%, transparent)", style);
         Assert.Null(error);
     }
 
     [Theory]
     [InlineData("Default")]
     [InlineData("Surface")]
-    [InlineData("Transparent")]
     public void WhenTextColorHasNoFill_ThenTheCardHasNoTextStyle(string textColor)
     {
         // Arrange

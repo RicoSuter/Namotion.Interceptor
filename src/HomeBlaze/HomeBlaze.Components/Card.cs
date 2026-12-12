@@ -81,7 +81,7 @@ public partial class Card : IConfigurable, ITitleProvider
     /// Text color of the title, the subtitle and the content that uses the text color of the theme, in the forms of
     /// <see cref="Color"/>, with the subtitle a little lighter; another value, and a variable of the theme text colors,
     /// is a widget argument error. Without it, or with a color that does not fill like <c>Surface</c>, the text keeps
-    /// the text color of the theme.
+    /// the text color of the theme. Content that draws its own surface, such as a tile or a table, takes it too.
     /// </summary>
     [Configuration]
     public partial string? TextColor { get; set; }

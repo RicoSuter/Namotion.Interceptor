@@ -69,8 +69,8 @@ internal sealed class CardStyleCache
 
         if (ValueColor.GetFill(textValueColor) is { } text)
         {
-            // MudBlazor draws the subtitle and other secondary text with the secondary variable.
-            style = Append(style, $"color: {text}; --mud-palette-text-primary: {text}; --mud-palette-text-secondary: color-mix(in srgb, {text} 75%, transparent)");
+            // The card paper takes the primary variable as its color; MudBlazor draws the subtitle with the secondary one.
+            style = Append(style, $"--mud-palette-text-primary: {text}; --mud-palette-text-secondary: color-mix(in srgb, {text} 75%, transparent)");
         }
 
         return style;

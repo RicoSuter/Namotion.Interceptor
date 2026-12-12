@@ -130,9 +130,9 @@ Rules for all ranges:
 
 ## Colors
 
-A color is one of `Default`, `Primary`, `Secondary`, `Tertiary`, `Info`, `Success`, `Warning` and `Error`. They are the colors of the theme, so they follow it. `MudBlazor.Color` has a few more names that are accepted, but these are the ones meant for pages. The `IconColor` and the `Color` of a card, the `Color` and the `TextColor` of a case of a map, the `Color` of a progress bar and the `Color` of an operation button take one. The names are matched without regard to upper and lower case.
+A color is one of `Default`, `Primary`, `Secondary`, `Tertiary`, `Info`, `Success`, `Warning` and `Error`. They are the colors of the theme, so they follow it. `MudBlazor.Color` has a few more names that are accepted, but these are the ones meant for pages. The `IconColor`, the `Color` and the `TextColor` of a card, the `Color` and the `TextColor` of a case of a map, the `Color` of a progress bar and the `Color` of an operation button take one. The names are matched without regard to upper and lower case.
 
-The `Color` of a [card](card.md) and the `Color` and the `TextColor` of a case of a [map](value-map.md) also take a CSS color, for a color that the theme does not have, such as white or half transparent white on a filled tile. It takes these forms and no others, so that a page cannot slip other styles in with a color:
+The `Color` and the `TextColor` of a [card](card.md) and the `Color` and the `TextColor` of a case of a [map](value-map.md) also take a CSS color, for a color that the theme does not have, such as white or half transparent white on a filled tile. It takes these forms and no others, so that a page cannot slip other styles in with a color:
 
 - `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`, such as `#ffffff` and `#ffffff80` for white at 50 percent.
 - `rgb()` and `rgba()` with numbers from 0 to 255 or percentages, separated by commas, all numbers or all percentages, or by spaces with the alpha after a slash, such as `rgba(255, 255, 255, 0.5)` and `rgb(255 255 255 / 50%)`.

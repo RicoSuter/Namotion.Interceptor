@@ -137,7 +137,7 @@ public class CardSizeTests
         Assert.Same(first, second);
         Assert.Null(error);
         Assert.Equal("height: 240px; background-color: var(--mud-palette-warning)", colored);
-        Assert.Equal("height: 240px; background-color: var(--mud-palette-warning); color: #000000; --mud-palette-text-primary: #000000; --mud-palette-text-secondary: color-mix(in srgb, #000000 75%, transparent)", textColored);
+        Assert.Equal("height: 240px; background-color: var(--mud-palette-warning); --mud-palette-text-primary: #000000; --mud-palette-text-secondary: color-mix(in srgb, #000000 75%, transparent)", textColored);
         Assert.Equal("aspect-ratio: 4 / 3", changed);
         Assert.Null(invalid);
         Assert.Equal("AspectRatio must look like 4:3: wide", invalidError);
