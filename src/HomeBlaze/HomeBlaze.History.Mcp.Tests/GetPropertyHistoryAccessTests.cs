@@ -131,7 +131,7 @@ public class GetPropertyHistoryAccessTests
     }
 
     [Fact]
-    public async Task WhenTheConfigurationHasNoAccessPolicy_ThenAnUnresolvedPathIsQueried()
+    public async Task WhenTheConfigurationHasNoAccessPolicy_ThenAnUnresolvedPathIsNotFoundWithoutAQuery()
     {
         // Arrange
         var graph = CreateGraph(createAccessPolicy: null);
@@ -140,8 +140,8 @@ public class GetPropertyHistoryAccessTests
         var json = await InvokeAsync(graph, "/Missing/Value");
 
         // Assert
-        Assert.False(json.GetProperty("series").GetProperty("/Missing/Value").TryGetProperty("error", out _));
-        Assert.Equal(["/Missing/Value"], graph.Store.QueriedPaths);
+        Assert.Equal("Path not found: /Missing/Value", json.GetProperty("series").GetProperty("/Missing/Value").GetProperty("error").GetString());
+        Assert.Empty(graph.Store.QueriedPaths);
     }
 
     private static Graph CreateGraph(Func<IInterceptorSubject, IMcpAccessPolicy>? createAccessPolicy)
