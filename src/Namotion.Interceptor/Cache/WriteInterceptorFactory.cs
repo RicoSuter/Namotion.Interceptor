@@ -8,6 +8,8 @@ internal static class WriteInterceptorFactory<TProperty>
 {
     public static WriteAction<TProperty> Create(ImmutableArray<IWriteInterceptor> interceptors)
     {
+        // The one Monitor enter around innerWriteValue and the commit after it under the same lock are part of
+        // the IInterceptorExecutor.SetPropertyValue contract.
         if (interceptors.Length == 0)
         {
             return static (ref context, innerWriteValue) =>
