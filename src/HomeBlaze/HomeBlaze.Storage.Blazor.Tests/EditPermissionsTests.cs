@@ -89,7 +89,7 @@ public class EditPermissionsTests
 
         if (!canAdminister)
         {
-            permissions.CannotAdminister.Add(GetHoldingMember(graph));
+            permissions.CannotAdminister.Add(graph.HoldingMember);
         }
 
         // Act
@@ -107,7 +107,7 @@ public class EditPermissionsTests
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var readRawContent = graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent))!;
-        var permissions = new TestUserPermissions { CannotAdminister = [GetHoldingMember(graph)] };
+        var permissions = new TestUserPermissions { CannotAdminister = [graph.HoldingMember] };
         if (cannotRead)
         {
             permissions.CannotRead.Add(readRawContent);
@@ -132,7 +132,7 @@ public class EditPermissionsTests
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var permissions = new TestUserPermissions
         {
-            CannotAdminister = [GetHoldingMember(graph)],
+            CannotAdminister = [graph.HoldingMember],
             CannotInvoke = [graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!]
         };
 
@@ -152,7 +152,7 @@ public class EditPermissionsTests
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var permissions = new TestUserPermissions
         {
-            CannotAdminister = [GetHoldingMember(graph)],
+            CannotAdminister = [graph.HoldingMember],
             CannotRead = [GetMember(graph.Page, nameof(MarkdownFile.Content))]
         };
 
@@ -169,7 +169,7 @@ public class EditPermissionsTests
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var permissions = new TestUserPermissions { CannotAdminister = [GetHoldingMember(graph)] };
+        var permissions = new TestUserPermissions { CannotAdminister = [graph.HoldingMember] };
 
         // Act
         var canChange = permissions.CanAdministerFileContent(graph.Page);
@@ -178,9 +178,6 @@ public class EditPermissionsTests
         Assert.True(permissions.CanAdminister(GetMember(graph.Page, nameof(MarkdownFile.Content))));
         Assert.False(canChange);
     }
-
-    private static RegisteredSubjectProperty GetHoldingMember(PageTestGraph graph) =>
-        GetMember(graph.Storage, nameof(FluentStorageContainer.Children));
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;

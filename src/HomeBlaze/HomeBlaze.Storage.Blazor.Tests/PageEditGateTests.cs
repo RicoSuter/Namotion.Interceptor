@@ -42,7 +42,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var editor = CreateStructureEditor(graph.Page);
         var content = graph.Page.Content;
 
@@ -106,7 +106,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         Permissions.CannotInvoke.Add(graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!);
-        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var content = await graph.ReadTextAsync("page.md");
         var (page, editor) = RenderMarkdownEditor(graph, "Changed text.");
 
@@ -124,7 +124,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var textPage = await graph.AddPageAsync("text.md", "Some text.");
-        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var (page, editor) = RenderMarkdownEditor(graph, "Changed text.", textPage);
 
         // Act
@@ -147,7 +147,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
             Some text.
             """);
-        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var file = await graph.ReadTextAsync("secret.md");
         var shownText = secretPage.ReadRawContent()!.Replace("Some text.", "Changed text.");
         var (page, editor) = RenderMarkdownEditor(graph, shownText, secretPage);
@@ -167,7 +167,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var content = await graph.ReadTextAsync("page.md");
 
         // The text without the block of the door.
@@ -200,7 +200,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var file = await graph.AddJsonFileAsync("data.json", "{}");
-        Permissions.CannotAdminister.Add(GetMember(graph.Storage, nameof(FluentStorageContainer.Children)));
+        Permissions.CannotAdminister.Add(graph.HoldingMember);
         var component = RenderJsonEditor(file, "{ \"changed\": true }");
 
         // Act & Assert
@@ -227,10 +227,6 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;
-
-    // The member of the folder that holds the pages of the graph, which full page editing administers.
-    private static RegisteredSubjectProperty GetHoldingMember(PageTestGraph graph) =>
-        GetMember(graph.Storage, nameof(FluentStorageContainer.Children));
 
     private MarkdownPageStructureEditor CreateStructureEditor(MarkdownFile page)
     {

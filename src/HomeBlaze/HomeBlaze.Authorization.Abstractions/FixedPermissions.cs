@@ -2,7 +2,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Authorization.Abstractions;
 
-/// <summary>Permissions with the same answer to every question: <see cref="Unrestricted"/> allows everything and <see cref="DenyAll"/> denies everything and holds no role.</summary>
+/// <summary>Permissions with the same answer to every question: <see cref="Unrestricted"/> allows everything and <see cref="DenyAll"/> denies everything.</summary>
 public sealed class FixedPermissions : IUserPermissions
 {
     private readonly bool _isAllowed;
@@ -12,7 +12,7 @@ public sealed class FixedPermissions : IUserPermissions
     /// <summary>Gets the permissions for tests and tools that show the graph without a person: everything is allowed.</summary>
     public static FixedPermissions Unrestricted { get; } = new(true);
 
-    /// <summary>Gets the permissions used when no authentication is configured or while a password must change: the user may do and see nothing and holds no role.</summary>
+    /// <summary>Gets the permissions used when no authentication is configured or while a password must change: the user may do and see nothing.</summary>
     public static FixedPermissions DenyAll { get; } = new(false);
 
     /// <inheritdoc />

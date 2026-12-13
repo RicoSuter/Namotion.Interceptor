@@ -1,5 +1,6 @@
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -172,9 +173,8 @@ internal sealed class UserChangeRules(
 
     private static string GetNotAllowedRefusal(string userName) => $"You are not allowed to manage the user '{userName}'.";
 
-    // A method property is named after its method without the Async suffix.
     private static RegisteredSubjectProperty? GetMember(IInterceptorSubject? subject, string methodName) =>
-        subject?.TryGetRegisteredSubject()?.TryGetProperty(methodName[..^"Async".Length]);
+        subject?.TryGetMethodMember(methodName);
 
     private static string GetOperationMethodName(UserChange change) => change.Action switch
     {
