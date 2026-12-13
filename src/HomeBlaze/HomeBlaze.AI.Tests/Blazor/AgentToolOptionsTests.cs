@@ -16,17 +16,15 @@ public class AgentToolOptionsTests
     [Fact]
     public void WhenTheGraphToolsOfOperatorAreListed_ThenEachHasItsSummaryAndTheStateChangingOnesAreMarked()
     {
-        // Arrange
-        var toolNames = AgentToolNames.Derive(GetPolicy(BuiltInRoles.OperatorName), ["web_search"]);
-
         // Act
-        var options = AgentToolOptions.CreateGraphOptions(toolNames);
+        var options = AgentToolOptions.CreateGraphOptions(GetPolicy(BuiltInRoles.OperatorName));
 
         // Assert
         Assert.Equal(
             ["browse", "search", "search_markdown", "get_property", "list_types", "list_methods", "invoke_query", "get_property_history",
              "set_property", "invoke_operation", "edit_markdown", "write_markdown"],
             options.Select(option => option.Name));
+        Assert.DoesNotContain(options, option => option.Name is "web_search" or "web_fetch");
         Assert.All(options, option => Assert.NotNull(option.Description));
         Assert.Equal(
             ["set_property", "invoke_operation", "edit_markdown", "write_markdown"],

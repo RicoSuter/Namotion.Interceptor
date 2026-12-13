@@ -10,7 +10,7 @@
 {
     // Once per render, from the roles being edited, so the tools and the warning follow a change before it is saved.
     var rolesPolicy = AuthorizationService.GetPolicy(_roles).Policy;
-    var graphTools = AgentToolOptions.CreateGraphOptions(AgentToolNames.Derive(rolesPolicy, _webTools));
+    var graphTools = AgentToolOptions.CreateGraphOptions(rolesPolicy);
     var webWarning = AgentToolOptions.GetWebWarning(rolesPolicy, _webTools);
     <MudForm>
         <div class="agent-edit">

@@ -41,7 +41,7 @@
         <MudGrid Spacing="0">
             @{
                 var policy = AuthorizationService.GetPolicy(Agent.Roles).Policy;
-                var graphTools = AgentToolOptions.CreateGraphOptions(AgentToolNames.Derive(policy, Agent.AllowedTools));
+                var graphTools = AgentToolOptions.CreateGraphOptions(policy);
                 var webWarning = AgentToolOptions.GetWebWarning(policy, Agent.AllowedTools);
             }
             @SettingRow("Graph tools", @<div data-testid="agent-settings-tools">
