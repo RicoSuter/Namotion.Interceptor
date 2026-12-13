@@ -339,7 +339,7 @@ public class HomeBlazeMcpToolProviderTests
 
     [Theory]
     [InlineData(false, "'TurnOn' is an operation; call it with invoke_operation.")]
-    [InlineData(true, "'TurnOn' is an operation; it can only be called with invoke_operation, which is not available in read-only mode.")]
+    [InlineData(true, "'TurnOn' is an operation. Operations are not available while the server is read-only.")]
     public async Task WhenInvokeQueryCallsAnOperation_ThenErrorNamesInvokeOperationWithoutInvoking(bool isReadOnly, string expectedError)
     {
         // Arrange

@@ -145,7 +145,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         if (isReadOnly)
         {
             Assert.Equal(
-                $"'{methodName}' is an operation; it can only be called with invoke_operation, which is not available in read-only mode.",
+                $"'{methodName}' is an operation. Operations are not available while the server is read-only.",
                 result.GetProperty("error").GetString());
             Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
         }
