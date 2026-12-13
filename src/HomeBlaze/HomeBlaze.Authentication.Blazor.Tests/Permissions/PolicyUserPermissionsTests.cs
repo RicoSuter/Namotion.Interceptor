@@ -403,7 +403,7 @@ public class PolicyUserPermissionsTests
 
         // Assert
         Assert.False(policy.CanRead(userName));
-        Assert.False(policy.IsVisible(admin));
+        Assert.False(policy.IsReadable(admin));
         Assert.False(permissions.CanRead(userName));
         Assert.False(permissions.CanReadHistory(userName));
         Assert.False(permissions.IsVisible(admin));
