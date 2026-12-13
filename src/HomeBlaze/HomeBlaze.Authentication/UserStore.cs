@@ -38,7 +38,7 @@ public sealed class UserStore : IMcpClientAccess
     private volatile UserState _state = UserState.Empty;
 
     /// <param name="scopeFactory">Creates a scope per operation for Identity's scoped user manager and the database context.</param>
-    /// <param name="authorizationService">Compiles the policy of the acting person and the closures of roles.</param>
+    /// <param name="authorizationService">Compiles the policy of the acting person and checks that assigned roles compile.</param>
     /// <param name="roleStore">Knows the custom roles that may be assigned, and reports their renames.</param>
     /// <param name="projection">Shows the stored users in the graph.</param>
     /// <param name="gate">Runs the changes of roles and users one at a time.</param>
@@ -130,7 +130,7 @@ public sealed class UserStore : IMcpClientAccess
     /// Whether the user with <paramref name="userId"/> is an administrator; false when there is no such user, it is a
     /// built-in user, or an administrator locked them.
     /// </summary>
-    public bool IsAdministrator(string userId)
+    internal bool IsAdministrator(string userId)
     {
         ArgumentNullException.ThrowIfNull(userId);
 
@@ -139,8 +139,8 @@ public sealed class UserStore : IMcpClientAccess
 
     /// <summary>
     /// Gets what the policy of a session of the person with <paramref name="userId"/> is decided from, all from the same
-    /// state of the store: their roles as <see cref="GetRoles"/> gives them, whether they are an administrator as
-    /// <see cref="IsAdministrator"/> says, and whether they must change their password as
+    /// state of the store: their roles as <see cref="GetRoles"/> gives them, whether they are an administrator, which a
+    /// built-in user or a user an administrator locked never is, and whether they must change their password as
     /// <see cref="RequiresPasswordChange"/> says.
     /// </summary>
     public (IReadOnlyCollection<string> Roles, bool IsAdministrator, bool MustChangePassword) GetPolicyInputs(string userId)

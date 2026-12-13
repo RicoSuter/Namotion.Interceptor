@@ -154,9 +154,9 @@ public class McpClientKeyTests
         // Assert
         Assert.False(create.Succeeded);
         Assert.Null(create.McpKey);
-        Assert.Equal("Only a full administrator can manage the key of the built-in user 'mcp'.", create.Error);
+        Assert.Equal(UserChangeRules.AdministratorRefusal, create.Error);
         Assert.False(revoke.Succeeded);
-        Assert.Equal("Only a full administrator can manage the key of the built-in user 'mcp'.", revoke.Error);
+        Assert.Equal(UserChangeRules.AdministratorRefusal, revoke.Error);
         Assert.True(graph.UserStore.Verify(created.McpKey!));
     }
 

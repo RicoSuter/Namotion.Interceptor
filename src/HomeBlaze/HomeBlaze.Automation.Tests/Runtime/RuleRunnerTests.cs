@@ -4,7 +4,6 @@ using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Namotion.Interceptor;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
 
@@ -54,7 +53,7 @@ public sealed class RuleRunnerTests : IDisposable
     {
         // Arrange
         var rule = Rule(AutomationRuleMode.On, "not /Blinds/IsMoving", Invoke("/Blinds/MoveTo", position: "40"), Invoke("/Blinds/Close"));
-        var host = new FakeRunHost(_graph.Host);
+        var host = new FakeRunHost();
 
         // Act
         var result = await CreateRunner().RunAsync(Request(rule), host, CancellationToken.None);
@@ -77,7 +76,7 @@ public sealed class RuleRunnerTests : IDisposable
         _graph.Blinds.IsMoving = true;
 
         // Act
-        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(_graph.Host), CancellationToken.None);
+        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Null(result.Outcome);
@@ -94,7 +93,7 @@ public sealed class RuleRunnerTests : IDisposable
         var rule = Rule(AutomationRuleMode.On, "/Weather/Rain > 0", Invoke("/Blinds/Close"));
 
         // Act
-        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(_graph.Host), CancellationToken.None);
+        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Null(result.Outcome);
@@ -106,7 +105,7 @@ public sealed class RuleRunnerTests : IDisposable
     {
         // Arrange
         var rule = Rule(AutomationRuleMode.DryRun, null, Invoke("/Blinds/MoveTo", position: "/Weather/Gust * 2"), new ChangeStateAction { TargetState = "Running" });
-        var host = new FakeRunHost(_graph.Host);
+        var host = new FakeRunHost();
 
         // Act
         var result = await CreateRunner().RunAsync(Request(rule), host, CancellationToken.None);
@@ -126,7 +125,7 @@ public sealed class RuleRunnerTests : IDisposable
         var rule = Rule(AutomationRuleMode.On, null, Invoke("/Blinds/Jam"), Invoke("/Blinds/Close"));
 
         // Act
-        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(_graph.Host), CancellationToken.None);
+        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Equal(AutomationRunOutcome.CompletedWithErrors, result.Outcome);
@@ -142,7 +141,7 @@ public sealed class RuleRunnerTests : IDisposable
         var rule = Rule(AutomationRuleMode.On, null, Invoke("/Blinds/Jam", ActionErrorPolicy.StopRule), Invoke("/Blinds/Close"));
 
         // Act
-        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(_graph.Host), CancellationToken.None);
+        var result = await CreateRunner().RunAsync(Request(rule), new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Equal(AutomationRunOutcome.StoppedAfterError, result.Outcome);
@@ -155,7 +154,7 @@ public sealed class RuleRunnerTests : IDisposable
     {
         // Arrange
         var rule = Rule(AutomationRuleMode.On, null, new ChangeStateAction { TargetState = "Running" });
-        var host = new FakeRunHost(_graph.Host);
+        var host = new FakeRunHost();
 
         // Act
         var result = await CreateRunner().RunAsync(Request(rule), host, CancellationToken.None);
@@ -180,7 +179,7 @@ public sealed class RuleRunnerTests : IDisposable
         var payload = new TestPressEvent { Timestamp = Now, DeviceId = "button", Gesture = "Release" };
 
         // Act
-        await CreateRunner().RunAsync(Request(rule, new CapturedEvent(_graph.Blinds, payload)), new FakeRunHost(_graph.Host), CancellationToken.None);
+        await CreateRunner().RunAsync(Request(rule, new CapturedEvent(_graph.Blinds, payload)), new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Equal("Release", _graph.Weather.Name);
@@ -196,7 +195,7 @@ public sealed class RuleRunnerTests : IDisposable
         var compiled = new CompiledRule("r1", rule, onlyIf: null);
 
         // Act
-        var result = await CreateRunner().RunAsync(request with { Rule = compiled }, new FakeRunHost(_graph.Host), CancellationToken.None);
+        var result = await CreateRunner().RunAsync(request with { Rule = compiled }, new FakeRunHost(), CancellationToken.None);
 
         // Assert
         Assert.Equal(0, _graph.Blinds.CloseCount);
@@ -210,7 +209,7 @@ public sealed class RuleRunnerTests : IDisposable
         // Arrange
         var rule = Rule(AutomationRuleMode.On, null, Invoke("/Blinds/Hang"));
         using var stopping = new CancellationTokenSource();
-        var run = CreateRunner().RunAsync(Request(rule), new FakeRunHost(_graph.Host), stopping.Token);
+        var run = CreateRunner().RunAsync(Request(rule), new FakeRunHost(), stopping.Token);
 
         // Act
         await stopping.CancelAsync();
@@ -221,11 +220,9 @@ public sealed class RuleRunnerTests : IDisposable
         Assert.Equal("Canceled: the automation stopped", result.Message);
     }
 
-    private sealed class FakeRunHost(IInterceptorSubject automation) : IRuleRunHost
+    private sealed class FakeRunHost : IRuleRunHost
     {
         public string Name => "Test";
-
-        public IInterceptorSubject Automation => automation;
 
         public string? CurrentState { get; private set; }
 

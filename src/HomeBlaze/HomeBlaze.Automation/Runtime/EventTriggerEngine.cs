@@ -6,6 +6,7 @@ using HomeBlaze.Services.Messaging;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Runtime;
 
@@ -158,14 +159,24 @@ internal sealed class EventTriggerEngine(
 
     private IInterceptorSubject? ResolveSource(CompiledEventTrigger trigger)
     {
-        var source = resolver.ResolveSubject(trigger.Configuration.SubjectPath, trigger.Rule.Rule, permissions, routes.BeginRoute());
+        var source = ResolveReadableSource(resolver, permissions, trigger, routes.BeginRoute());
         routes.EndRoute(trigger.SourceRoute);
         return source;
     }
 
+    // The resolver checks only the members the path reads through, so a source that the permissions may not read is
+    // treated as missing here, also by Rebind, which compares this answer with the subscribed source.
+    private static IInterceptorSubject? ResolveReadableSource(
+        SubjectPathResolver resolver, IUserPermissions permissions, CompiledEventTrigger trigger, GraphRouteBuilder? recorder)
+    {
+        var source = resolver.ResolveSubject(trigger.Configuration.SubjectPath, trigger.Rule.Rule, permissions, recorder);
+        return source?.TryGetRegisteredSubject() is { } registered && permissions.CanRead(registered) ? source : null;
+    }
+
     /// <summary>
     /// Resolves the source of the trigger with <paramref name="permissions"/> and the type of its event, reporting the graph
-    /// route of the source to <paramref name="recorder"/>; returns why the trigger receives no events, or null.
+    /// route of the source to <paramref name="recorder"/>; returns why the trigger receives no events, or null. A source
+    /// that the permissions may not read is missing.
     /// </summary>
     public static string? FindSource(
         SubjectPathResolver resolver,
@@ -177,7 +188,7 @@ internal sealed class EventTriggerEngine(
     {
         var configuration = trigger.Configuration;
         eventType = null;
-        source = resolver.ResolveSubject(configuration.SubjectPath, trigger.Rule.Rule, permissions, recorder);
+        source = ResolveReadableSource(resolver, permissions, trigger, recorder);
         if (source is null)
         {
             return $"No subject at {configuration.SubjectPath}";

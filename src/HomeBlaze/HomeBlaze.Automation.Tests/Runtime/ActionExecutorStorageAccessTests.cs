@@ -93,7 +93,7 @@ public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
     {
         var rule = new AutomationRule();
         var executor = new ActionExecutor(_resolver, _authorization, serviceProvider: null, TimeProvider.System);
-        var scope = new ActionScope(_storage, rule, new AutomationEvaluation(_resolver, rule, DateTimeOffset.UtcNow, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: [role]);
+        var scope = new ActionScope(rule, new AutomationEvaluation(_resolver, rule, DateTimeOffset.UtcNow, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: [role]);
         return executor.InvokeOperationAsync(new InvokeOperationAction { OperationPath = path, Arguments = arguments }, scope, CancellationToken.None);
     }
 
