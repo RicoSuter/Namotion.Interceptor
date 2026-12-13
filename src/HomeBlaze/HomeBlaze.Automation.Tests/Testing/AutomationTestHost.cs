@@ -12,7 +12,7 @@ namespace HomeBlaze.Automation.Tests.Testing;
 /// <summary>
 /// An automation under <c>/{key}</c> next to a sensor at <c>/Weather</c>, blinds at <c>/Blinds</c>, a notifier at
 /// <c>/Notifier</c> and a button at <c>/Button</c>, with a fake clock, a data directory of its own and the roles of
-/// HomeBlaze over the graph. Each automation has the role <c>everything</c> unless it is configured otherwise.
+/// HomeBlaze over the graph. Each automation has the role <c>operator</c> unless it is configured otherwise.
 /// </summary>
 internal sealed class AutomationTestHost : IAsyncDisposable
 {
@@ -101,7 +101,7 @@ internal sealed class AutomationTestHost : IAsyncDisposable
 
     public AutomationRule Rule(string key) => Automation.Rules[key];
 
-    /// <summary>Creates an automation with the services of the host and the role <c>everything</c>, not attached yet.</summary>
+    /// <summary>Creates an automation with the services of the host and the role <c>operator</c>, not attached yet.</summary>
     public Automation CreateAutomation(string name) =>
         new(Graph.Resolver, Clock, AuthorizationService, ServiceProvider, Logger) { Name = name, Roles = [BuiltInRoles.OperatorName] };
 

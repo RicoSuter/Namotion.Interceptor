@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Tests.Testing;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
@@ -64,7 +66,7 @@ public class ConditionReadTests
     }
 
     [Fact]
-    public async Task WhenAConditionReadsTheDisplayNameOfAUser_ThenItFiresWhileAConditionOnTheEmailDoesNot()
+    public async Task WhenAConditionReadsTheDisplayNameOfAUserThatItsRolesDoNotRead_ThenItFiresWhileAConditionOnTheEmailDoesNot()
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation =>
@@ -79,6 +81,8 @@ public class ConditionReadTests
         await AddUserAsync(host);
 
         // Assert
+        var displayName = host.Graph.Resolver.ResolveTarget(DisplayNamePath, host.Rule("name"), FixedPermissions.Unrestricted)!;
+        Assert.False(AutomationTargets.GetPermissions(host.Automation, [BuiltInRoles.OperatorName]).CanRead(displayName));
         Assert.Equal(5, host.Blinds.Position);
         Assert.Equal(1L, host.Rule("name").RunCount);
         Assert.Equal(0, host.Blinds.CloseCount);
@@ -116,6 +120,30 @@ public class ConditionReadTests
         Assert.Null(emailTarget);
         Assert.NotNull(nameTarget);
         Assert.Equal(["/Notifier/SendNotification(notification.Message: \"Email [] name [Alice]\")"], test.Actions.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenAViewerWhoReadsEverythingIsShownTheOrderOfAFolderInAPreview_ThenItNamesOnlyTheChildrenTheRunReads()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
+            ("gust", On("Gust", When("/Weather/Gust > 8"), Set("/Blinds/Position", "5")))));
+        var folder = new TestOrderedFolder
+        {
+            Children = new Dictionary<string, IInterceptorSubject> { ["Sensor"] = new TestSensor { Gust = 1 }, ["Agent"] = new TestAgent { Status = "Idle" } },
+            ChildOrder = ["Agent", "Sensor"]
+        };
+        host.Graph.Add("Folder", folder);
+        await host.FlushAsync();
+        var childOrder = folder.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestOrderedFolder.ChildOrder))!;
+
+        // Act
+        var viewerValue = ((IUserPermissions)FixedPermissions.Unrestricted).GetValue(childOrder);
+        var previewValue = AutomationPreview.IntersectWithRun(host.Automation, FixedPermissions.Unrestricted).GetValue(childOrder);
+
+        // Assert
+        Assert.Equal(["Agent", "Sensor"], Assert.IsType<ImmutableArray<string>>(viewerValue).ToArray());
+        Assert.Equal(["Sensor"], Assert.IsType<ImmutableArray<string>>(previewValue).ToArray());
     }
 
     [Fact]

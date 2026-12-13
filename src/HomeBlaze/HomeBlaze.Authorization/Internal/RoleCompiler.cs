@@ -13,13 +13,17 @@ namespace HomeBlaze.Authorization.Internal;
 /// </summary>
 internal sealed class RoleCompiler
 {
-    // Not a valid role name, so that no custom role can take it, and only in the definitions of administrators and of the
-    // unattended reader, so that no role list of another principal reaches it.
+    // Not valid role names, so that no custom role can take them, and each only in its own definition, so that no role
+    // list of a principal reaches them.
     internal const string AllowAllRoleName = "(administrator)";
+    internal const string UnattendedReaderRoleName = "(unattended reader)";
 
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
-    private static readonly AuthorizationRole AllowAllRole = CreateAllowAllRole();
+    private static readonly AuthorizationRole AllowAllRole = CreateAllowAllRole(AllowAllRoleName, AuthorizationActions.All);
+
+    private static readonly AuthorizationRole UnattendedReaderRole =
+        CreateAllowAllRole(UnattendedReaderRoleName, [PermissionAction.Read, AuthorizationActions.History]);
 
     private readonly Lazy<AuthorizationDefinition>[] _definitions;
     private readonly Lazy<AuthorizationDefinition> _administratorDefinition;
@@ -44,9 +48,9 @@ internal sealed class RoleCompiler
         _administratorDefinition = new Lazy<AuthorizationDefinition>(() =>
             AuthorizationDefinition.Create(roles.Add(AllowAllRole), SystemRules.ForAdministrator(), AuthorizationActions.All, pathProvider, root, TagProvider));
 
-        // The allow-all role alone, so that the policy depends on no role that can change or be named.
+        // Its role alone, so that the policy depends on no role that can change or be named.
         _unattendedReaderDefinition = new Lazy<AuthorizationDefinition>(() =>
-            AuthorizationDefinition.Create([AllowAllRole], SystemRules.For(PrincipalKind.NonHuman), AuthorizationActions.All, pathProvider, root, TagProvider));
+            AuthorizationDefinition.Create([UnattendedReaderRole], SystemRules.For(PrincipalKind.NonHuman), AuthorizationActions.All, pathProvider, root, TagProvider));
     }
 
     /// <summary>Compiles the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>
@@ -60,10 +64,10 @@ internal sealed class RoleCompiler
     public AuthorizationResult CompileAdministrator(string[] roleNames) => Compile(_administratorDefinition, [.. roleNames, AllowAllRoleName]);
 
     /// <summary>
-    /// Compiles the policy of the unattended reader: every action on every member, opt-in members included, narrowed by
-    /// the system rules of <see cref="PrincipalKind.NonHuman"/>, whatever any role allows.
+    /// Compiles the policy of the unattended reader: read and history on every member, opt-in members included, narrowed
+    /// by the system rules of <see cref="PrincipalKind.NonHuman"/>, whatever any role allows; never a write or a call.
     /// </summary>
-    public AuthorizationResult CompileUnattendedReader() => Compile(_unattendedReaderDefinition, [AllowAllRoleName]);
+    public AuthorizationResult CompileUnattendedReader() => Compile(_unattendedReaderDefinition, [UnattendedReaderRoleName]);
 
     private static AuthorizationResult Compile(Lazy<AuthorizationDefinition> definition, string[] roleNames)
     {
@@ -77,16 +81,16 @@ internal sealed class RoleCompiler
         }
     }
 
-    // Allows every action without a selector, and once per opt-in tag, which only a rule naming it covers.
-    private static AuthorizationRole CreateAllowAllRole()
+    // Allows the actions without a selector, and once per opt-in tag, which only a rule naming it covers.
+    private static AuthorizationRole CreateAllowAllRole(string name, ImmutableArray<PermissionAction> actions)
     {
         var allow = ImmutableArray.CreateBuilder<PermissionRule>(1 + TagProvider.OptInTags.Length);
-        allow.Add(new PermissionRule { Actions = AuthorizationActions.All });
+        allow.Add(new PermissionRule { Actions = actions });
         foreach (var tag in TagProvider.OptInTags)
         {
-            allow.Add(new PermissionRule { Tags = [tag], Actions = AuthorizationActions.All });
+            allow.Add(new PermissionRule { Tags = [tag], Actions = actions });
         }
 
-        return new AuthorizationRole { Name = AllowAllRoleName, Allow = allow.MoveToImmutable() };
+        return new AuthorizationRole { Name = name, Allow = allow.MoveToImmutable() };
     }
 }

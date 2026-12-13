@@ -10,7 +10,8 @@ namespace HomeBlaze.Authorization.Tests;
 
 /// <summary>
 /// The unattended reader reads every member that the system rules of non-human principals leave, whatever any role allows,
-/// and no role list of any principal reaches its allow-all role.
+/// never writes, runs or administers, and no role list of any principal reaches its role or the allow-all role of
+/// administrators.
 /// </summary>
 public sealed class UnattendedReaderTests : IDisposable
 {
@@ -77,24 +78,55 @@ public sealed class UnattendedReaderTests : IDisposable
         Assert.False(agentStatus);
     }
 
+    [Fact]
+    public void WhenTheUnattendedReaderIsAskedToWriteRunOrAdminister_ThenItsPolicyAndPermissionsRefuse()
+    {
+        // Arrange
+        var permissions = PrincipalPermissions.CreateUnattendedReader(_service);
+        var device = _device.TryGetRegisteredSubject()!;
+        var temperature = GetMember(_device, nameof(TagTestSubject.Temperature));
+        var start = GetMember(_device, "Start");
+
+        // Act
+        var canRead = permissions.CanRead(temperature);
+        var canWrite = permissions.CanWrite(temperature);
+        var canInvoke = permissions.CanInvoke(start);
+        var canWriteMetadata = permissions.CanWriteMetadata(device, nameof(TagTestSubject.Temperature));
+        var canAdminister = permissions.CanAdminister(temperature);
+        var policyAllowsWrite = permissions.Principal.Policy.IsAllowed(temperature, PermissionAction.Write);
+        var policyAllowsExecute = permissions.Principal.Policy.IsAllowed(start, AuthorizationActions.Execute);
+
+        // Assert
+        Assert.True(canRead);
+        Assert.False(canWrite);
+        Assert.False(canInvoke);
+        Assert.False(canWriteMetadata);
+        Assert.False(canAdminister);
+        Assert.False(policyAllowsWrite);
+        Assert.False(policyAllowsExecute);
+    }
+
     [Theory]
-    [InlineData(PrincipalKind.NonHuman)]
-    [InlineData(PrincipalKind.Person)]
-    [InlineData(PrincipalKind.Anonymous)]
-    public void WhenARoleListNamesTheAllowAllRole_ThenItIsUnknownAndDeniesEverything(PrincipalKind kind)
+    [InlineData(PrincipalKind.NonHuman, RoleCompiler.AllowAllRoleName)]
+    [InlineData(PrincipalKind.Person, RoleCompiler.AllowAllRoleName)]
+    [InlineData(PrincipalKind.Anonymous, RoleCompiler.AllowAllRoleName)]
+    [InlineData(PrincipalKind.NonHuman, RoleCompiler.UnattendedReaderRoleName)]
+    [InlineData(PrincipalKind.Person, RoleCompiler.UnattendedReaderRoleName)]
+    [InlineData(PrincipalKind.Anonymous, RoleCompiler.UnattendedReaderRoleName)]
+    public void WhenARoleListNamesAnInternalRole_ThenItIsUnknownAndDeniesEverything(PrincipalKind kind, string roleName)
     {
         // Arrange
         var displayName = GetMember(_authorization.Users["mom"], nameof(User.DisplayName));
 
         // Act
-        var alone = PrincipalPermissions.Create(_service, [RoleCompiler.AllowAllRoleName], kind, isAdministrator: false);
-        var withReader = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName, RoleCompiler.AllowAllRoleName], kind, isAdministrator: false);
+        var alone = PrincipalPermissions.Create(_service, [roleName], kind, isAdministrator: false);
+        var withReader = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName, roleName], kind, isAdministrator: false);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, alone.Principal.Policy);
-        Assert.Contains($"'{RoleCompiler.AllowAllRoleName}'", alone.Principal.Error);
+        Assert.Contains($"'{roleName}'", alone.Principal.Error);
         Assert.Same(AuthorizationPolicy.DenyAll, withReader.Principal.Policy);
-        Assert.Contains($"'{RoleCompiler.AllowAllRoleName}'", withReader.Principal.Error);
+        Assert.Contains($"'{roleName}'", withReader.Principal.Error);
         Assert.False(alone.CanRead(displayName));
         Assert.False(withReader.CanRead(displayName));
     }

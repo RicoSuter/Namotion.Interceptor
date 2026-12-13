@@ -17,8 +17,8 @@ public class OperationAttribute : SubjectMethodAttribute
     /// <summary>
     /// If true, the operation changes what the application is or who may use it, such as creating subjects or managing
     /// users. Only an administrator runs it, through <c>execute</c>; nobody else does, whatever their roles allow, agents,
-    /// automations and MCP clients included. A method that implements an interface operation or overrides a base class operation
-    /// that sets this keeps the requirement.
+    /// automations and MCP clients included. A method that implements an interface operation or overrides a base class
+    /// operation that sets this keeps the requirement.
     /// </summary>
     public bool RequiresAdministration { get; set; }
 
