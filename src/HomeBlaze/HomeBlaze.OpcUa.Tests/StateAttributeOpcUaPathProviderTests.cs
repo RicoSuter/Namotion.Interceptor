@@ -1,11 +1,9 @@
 using HomeBlaze.Authorization;
-using HomeBlaze.Services.Lifecycle;
+using HomeBlaze.OpcUa.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Xunit;
 
 namespace HomeBlaze.OpcUa.Tests;
@@ -113,16 +111,32 @@ public class StateAttributeOpcUaPathProviderTests
         Assert.Null(resolved);
     }
 
+    [Fact]
+    public void WhenResolvingPathBelowChildOfHiddenSubject_ThenResolvesNothing()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var hidden = new HiddenTestSubject
+        {
+            Children = new Dictionary<string, MemberTestSubject> { ["admin"] = new() { Name = "Admin" } }
+        };
+        var plain = new MemberTestSubject { Name = "Plain" };
+        root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["hidden"] = hidden, ["plain"] = plain };
+        var registeredRoot = root.TryGetRegisteredSubject()!;
+
+        // Act
+        var hiddenResolved = _provider.TryGetPropertyFromPath(registeredRoot, "Children[hidden].Children[admin].Name");
+        var plainResolved = _provider.TryGetPropertyFromPath(registeredRoot, "Children[plain].Name");
+
+        // Assert
+        Assert.Null(hiddenResolved);
+        Assert.NotNull(plainResolved);
+        Assert.Equal("Plain", plainResolved.Value.Property.GetValue());
+    }
+
     private static TestRoot CreateRoot()
     {
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle()
-            .WithService<IPropertyLifecycleHandler>(
-                () => new PropertyAttributeInitializer(),
-                handler => handler is PropertyAttributeInitializer);
-
+        var context = TestContext.Create();
         var authorization = new HomeBlaze.Authorization.Authorization();
         var root = new TestRoot(context)
         {
