@@ -86,7 +86,7 @@ The gateway automatically discovers these sensor types:
 
 | Sensor | Measurements |
 |--------|-------------|
-| Outdoor | Temperature, humidity, dew point, feels-like, wind speed/gust/direction, UV index, solar radiation, illuminance, vapor pressure deficit |
+| Outdoor | Temperature, humidity, dew point, feels-like, wind speed/gust/direction, UV index, illuminance, vapor pressure deficit |
 | Indoor (the gateway's built-in sensor, or a paired WH25/WH32B) | Temperature, humidity, absolute/relative pressure |
 | Rain Gauge | Event, rate, last hour, last 24 hours, daily/weekly/monthly/yearly totals |
 | Piezo Rain (WS90) | Same as rain gauge |
@@ -169,8 +169,8 @@ The Ecowitt gateway exposes an undocumented but stable local HTTP API. Values ar
 | `0x0B` | Wind speed | `ParseWindSpeed` (mph/km/h/knots → m/s) |
 | `0x0C` | Wind gust | `ParseWindSpeed` |
 | `0x19` | Max daily gust | `ParseWindSpeed` |
-| `0x15` | Illuminance | `ParseIlluminance` (Klux/W/m² → lux) |
-| `0x16` | Solar radiation (W/m²) | `ParseDecimal` |
+| `0x15` | Illuminance, the one light sensor in whatever unit the gateway is set to | `ParseIlluminance` (Klux, W/m² at 126.7 lux per W/m², Kfc or lux → lux; an unknown unit gives null) |
+| `0x16` | Not read: a raw UV value, not solar radiation | |
 | `0x17` | UV index | `ParseDecimal` |
 
 ### Sensor type codes and battery classification
