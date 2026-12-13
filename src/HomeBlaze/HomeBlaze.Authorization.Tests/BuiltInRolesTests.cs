@@ -176,7 +176,7 @@ public class BuiltInRolesTests
         // Assert
         Assert.True(canReadStatus);
         Assert.True(canStop);
-        Assert.True(policy.IsVisible(principal));
+        Assert.True(policy.IsReadable(principal));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public class BuiltInRolesTests
             }
         }
 
-        Assert.False(policy.IsVisible(subject));
+        Assert.False(policy.IsReadable(subject));
     }
 
     private static RegisteredSubject CreateSubject() =>
