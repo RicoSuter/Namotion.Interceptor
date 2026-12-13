@@ -14,7 +14,7 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
 /// operations and whether they require confirmation or a user interface, properties holding subjects, attributes and
-/// metadata.
+/// metadata, and every member of an <see cref="Authorization"/> or a <see cref="Role"/> as access control.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -38,7 +38,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Subjects = 1 << 6,
         Attribute = 1 << 7,
         Metadata = 1 << 8,
-        RequiresUserInterface = 1 << 9
+        RequiresUserInterface = 1 << 9,
+        AccessControl = 1 << 10
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -46,10 +47,10 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptOutTags => MemberTags.All;
+    public ImmutableArray<string> OptOutTags => MemberTags.OptOut;
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptInTags => [];
+    public ImmutableArray<string> OptInTags => MemberTags.OptIn;
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
@@ -91,6 +92,11 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         if (member.IsMetadata())
         {
             markers |= Markers.Metadata;
+        }
+
+        if (member.Parent.Subject is Authorization or Role)
+        {
+            markers |= Markers.AccessControl;
         }
 
         return markers;

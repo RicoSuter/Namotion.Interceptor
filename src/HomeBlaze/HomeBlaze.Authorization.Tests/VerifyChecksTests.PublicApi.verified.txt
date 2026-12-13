@@ -58,12 +58,10 @@ namespace HomeBlaze.Authorization
     public static class BuiltInRoles
     {
         public const string AgentName = "agent";
-        public const string EverythingName = "everything";
         public const string OperatorName = "operator";
         public const string ReaderName = "reader";
         public static Namotion.Interceptor.Authorization.AuthorizationRole Agent { get; }
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.AuthorizationRole> All { get; }
-        public static Namotion.Interceptor.Authorization.AuthorizationRole Everything { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationRole Operator { get; }
         public static Namotion.Interceptor.Authorization.AuthorizationRole Reader { get; }
         public static string? GetDescription(string name) { }
@@ -83,6 +81,7 @@ namespace HomeBlaze.Authorization
     }
     public static class MemberTags
     {
+        public const string AccessControl = "access-control";
         public const string Attribute = "attribute";
         public const string Configuration = "configuration";
         public const string Metadata = "metadata";
@@ -94,6 +93,8 @@ namespace HomeBlaze.Authorization
         public const string State = "state";
         public const string Subjects = "subjects";
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
+        public static readonly System.Collections.Immutable.ImmutableArray<string> OptIn;
+        public static readonly System.Collections.Immutable.ImmutableArray<string> OptOut;
     }
     public static class NameRules
     {

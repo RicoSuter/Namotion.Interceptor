@@ -37,7 +37,22 @@ public static class MemberTags
     /// <summary>An operation that only a person at a user interface can complete.</summary>
     public const string RequiresUserInterface = "requires-user-interface";
 
-    /// <summary>Every tag, in the order above.</summary>
-    public static readonly ImmutableArray<string> All =
+    /// <summary>
+    /// A member of an <see cref="Authorization"/> or a <see cref="Role"/>: the roles and their rules. An opt-in tag, see
+    /// <see cref="OptIn"/>.
+    /// </summary>
+    public const string AccessControl = "access-control";
+
+    /// <summary>The tags that an allow rule covers without naming them, in the order above.</summary>
+    public static readonly ImmutableArray<string> OptOut =
         [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface];
+
+    /// <summary>
+    /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
+    /// never covers their members. A member carries at most one of them.
+    /// </summary>
+    public static readonly ImmutableArray<string> OptIn = [AccessControl];
+
+    /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
+    public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];
 }
