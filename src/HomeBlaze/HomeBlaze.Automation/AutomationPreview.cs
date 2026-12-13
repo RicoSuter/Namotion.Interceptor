@@ -35,21 +35,8 @@ public static class AutomationPreview
     /// <param name="permissions">The permissions of the viewer; a value they do not allow to read is missing, as is one the running automation does not read.</param>
     /// <param name="timeZone">The zone of the viewer for dates, or null for the server zone.</param>
     public static ExpressionPreview Evaluate(
-        Automation automation, string? ruleKey, ParsedExpression expression, IUserPermissions permissions, ITimeZoneDisplay? timeZone = null)
-    {
-        try
-        {
-            var evaluation = CreateEvaluation(automation, ruleKey, permissions);
-            var value = evaluation.Evaluate(expression);
-            return value.IsMissing
-                ? new ExpressionPreview(null, null, null)
-                : new ExpressionPreview(value.Value as bool?, value.Value, ExpressionDisplay.ToText(value, timeZone));
-        }
-        catch (Exception exception)
-        {
-            return new ExpressionPreview(null, null, Unreadable(exception));
-        }
-    }
+        Automation automation, string? ruleKey, ParsedExpression expression, IUserPermissions permissions, ITimeZoneDisplay? timeZone = null) =>
+        ExpressionDisplay.ToPreview(() => CreateEvaluation(automation, ruleKey, permissions).Evaluate(expression), timeZone);
 
     /// <summary>
     /// Renders a template from <see cref="AutomationValidator.TryParseTemplate"/> with the current values in the server
@@ -68,7 +55,7 @@ public static class AutomationPreview
         }
         catch (Exception exception)
         {
-            return Unreadable(exception);
+            return ExpressionDisplay.ToUnreadableText(exception);
         }
     }
 
@@ -93,9 +80,6 @@ public static class AutomationPreview
     /// <summary>The saved rule with the key, or a rule outside the graph, from which relative paths lead nowhere.</summary>
     internal static AutomationRule GetAnchor(Automation automation, string? ruleKey) =>
         ruleKey is not null && automation.Rules.TryGetValue(ruleKey, out var rule) ? rule : UnsavedRuleAnchor;
-
-    // A getter or a text of a device value that throws is a fault of that device, which the preview names in place of the value.
-    private static string Unreadable(Exception exception) => $"cannot be read: {exception.Message}";
 
     /// <summary>The permissions that read only what both the viewer and the running automation read.</summary>
     internal static IUserPermissions IntersectWithRun(Automation automation, IUserPermissions viewer) =>
