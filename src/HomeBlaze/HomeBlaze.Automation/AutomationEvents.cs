@@ -38,6 +38,6 @@ public static class AutomationEvents
             return automation;
         }
 
-        return automation.PathResolver.ResolveSubject(subjectPath, AutomationPreview.GetAnchor(automation, ruleKey));
+        return automation.PathResolver.ResolveSubject(subjectPath, AutomationPreview.GetAnchor(automation, ruleKey), UnattendedReadPermissions.For(automation));
     }
 }

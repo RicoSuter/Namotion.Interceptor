@@ -71,11 +71,12 @@ public static class AutomationPreview
     }
 
     /// <summary>
-    /// Resolves the property or operation an action targets, or null when the path leads nowhere. The result is metadata for
+    /// Resolves the property or operation an action targets, or null when the path leads nowhere, as through a member that
+    /// the system rules hide from automations, see <see cref="UnattendedReadPermissions"/>. The result is metadata for
     /// display only: callers must not read or write its value, which may be secret.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveTarget(Automation automation, string? ruleKey, string? path) =>
-        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveTarget(path, GetAnchor(automation, ruleKey));
+        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveTarget(path, GetAnchor(automation, ruleKey), UnattendedReadPermissions.For(automation));
 
     /// <summary>
     /// Resolves the property or operation an action targets for showing it to a viewer: as <see cref="ResolveTarget"/>,

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -158,13 +159,13 @@ public class GraphRoutesTests
         const string path = "/Room/Sensor/Gust";
         await using var fixture = await RouteFixture.CreateAsync();
         var resolver = fixture.Host.Graph.Resolver;
-        Assert.NotNull(resolver.ResolveTarget(path, fixture.Rule));
+        Assert.NotNull(resolver.ResolveTarget(path, fixture.Rule, fixture.Permissions));
 
         // Act
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var index = 0; index < resolutions; index++)
         {
-            resolver.ResolveTarget(path, fixture.Rule);
+            resolver.ResolveTarget(path, fixture.Rule, fixture.Permissions);
         }
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
@@ -188,7 +189,7 @@ public class GraphRoutesTests
         var resolver = fixture.Host.Graph.Resolver;
         fixture.Room.Sensor!.Name = "gauge";
         IInterceptorSubject subject = startsAtTheRoom ? fixture.Room : fixture.Room.Sensor;
-        Assert.Equal("gauge", resolver.ReadFrom(path, subject).Value);
+        Assert.Equal("gauge", resolver.ReadFrom(path, subject, fixture.Permissions).Value);
 
         // Act
         // The smallest of a few batches, so a route that background work of the host rebuilds during one batch does not
@@ -200,7 +201,7 @@ public class GraphRoutesTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             foreach (var instance in paths)
             {
-                resolver.ReadFrom(instance, subject);
+                resolver.ReadFrom(instance, subject, fixture.Permissions);
             }
 
             allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
@@ -215,10 +216,10 @@ public class GraphRoutesTests
         const string path = "/Room/Sensor/Gust";
         var resolver = fixture.Host.Graph.Resolver;
         fixture.Room.Sensor = sensor;
-        resolver.ResolveProperty(path, fixture.Rule, other.BeginRoute());
+        resolver.ResolveProperty(path, fixture.Rule, fixture.Permissions, other.BeginRoute());
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        resolver.ResolveProperty(path, fixture.Rule);
+        resolver.ResolveProperty(path, fixture.Rule, fixture.Permissions);
         var withoutRoute = GC.GetAllocatedBytesForCurrentThread() - before;
 
         before = GC.GetAllocatedBytesForCurrentThread();
@@ -254,7 +255,7 @@ public class GraphRoutesTests
         var slot = new GraphRouteSlot();
 
         // Act
-        var subject = fixture.Host.Graph.Resolver.ResolveSubject(".", fixture.Rule, fixture.Routes.BeginRoute());
+        var subject = fixture.Host.Graph.Resolver.ResolveSubject(".", fixture.Rule, fixture.Permissions, fixture.Routes.BeginRoute());
         fixture.Routes.EndRoute(slot);
 
         // Assert
@@ -272,7 +273,7 @@ public class GraphRoutesTests
         var slot = new GraphRouteSlot();
 
         // Act
-        fixture.Host.Graph.Resolver.ResolveSubject(".", detachedRule, fixture.Routes.BeginRoute());
+        fixture.Host.Graph.Resolver.ResolveSubject(".", detachedRule, fixture.Permissions, fixture.Routes.BeginRoute());
         fixture.Routes.EndRoute(slot);
 
         // Assert
@@ -307,7 +308,7 @@ public class GraphRoutesTests
         var slot = new GraphRouteSlot();
 
         // Act
-        var property = fixture.Host.Graph.Resolver.ResolveProperty("../Rules", hostedRule, fixture.Routes.BeginRoute());
+        var property = fixture.Host.Graph.Resolver.ResolveProperty("../Rules", hostedRule, fixture.Permissions, fixture.Routes.BeginRoute());
         fixture.Routes.EndRoute(slot);
 
         // Assert
@@ -539,12 +540,12 @@ public class GraphRoutesTests
         var isResolvingBefore = changes.Registration!.IsResolving;
 
         // Act
-        fixture.Host.Graph.Resolver.ResolveProperty("/Room/Sensor/Gust", fixture.Rule, routes.BeginRoute());
+        fixture.Host.Graph.Resolver.ResolveProperty("/Room/Sensor/Gust", fixture.Rule, fixture.Permissions, routes.BeginRoute());
         routes.EndRoute(slot);
         var isResolvingWhileResolving = changes.Registration.IsResolving;
         var hasPublished = routes.Publish();
         var isResolvingAfterThePublication = changes.Registration.IsResolving;
-        fixture.Host.Graph.Resolver.ResolveProperty("/Room/Sensor/Gust", fixture.Rule, routes.BeginRoute());
+        fixture.Host.Graph.Resolver.ResolveProperty("/Room/Sensor/Gust", fixture.Rule, fixture.Permissions, routes.BeginRoute());
         routes.EndRoute(slot);
         var hasPublishedTheSameUnion = routes.Publish();
 
@@ -561,7 +562,7 @@ public class GraphRoutesTests
 
     private static void Resolve(RouteFixture fixture, string path, GraphRouteSlot slot)
     {
-        fixture.Host.Graph.Resolver.ResolveProperty(path, fixture.Rule, fixture.Routes.BeginRoute());
+        fixture.Host.Graph.Resolver.ResolveProperty(path, fixture.Rule, fixture.Permissions, fixture.Routes.BeginRoute());
         fixture.Routes.EndRoute(slot);
     }
 
@@ -603,6 +604,9 @@ public class GraphRoutesTests
 
         public GraphRoutes Routes { get; }
 
+        /// <summary>The permissions the automations of the host read with.</summary>
+        public IUserPermissions Permissions => UnattendedReadPermissions.For(Host.AuthorizationService);
+
         public PropertyReference RootChildren => new(Host.Graph.Root, nameof(TestRoot.Children));
 
         public PropertyReference RoomName => new(Host.Graph.Root, "Room");
@@ -611,7 +615,7 @@ public class GraphRoutesTests
 
         public (RegisteredSubjectProperty? Property, GraphRoute Route) ResolveProperty(string path)
         {
-            var property = Host.Graph.Resolver.ResolveProperty(path, Rule, Routes.BeginRoute());
+            var property = Host.Graph.Resolver.ResolveProperty(path, Rule, Permissions, Routes.BeginRoute());
             Routes.EndRoute(_slot);
             return (property, _slot.Route);
         }

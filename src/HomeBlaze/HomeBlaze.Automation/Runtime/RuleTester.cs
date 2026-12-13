@@ -57,7 +57,7 @@ internal static class RuleTester
     private static AutomationTriggerTestResult TestEventTrigger(CompiledEventTrigger trigger, Automation automation) => new()
     {
         Number = trigger.Index + 1,
-        Note = EventTriggerEngine.FindSource(automation.PathResolver, trigger, out _, out _) ??
+        Note = EventTriggerEngine.FindSource(automation.PathResolver, UnattendedReadPermissions.For(automation), trigger, out _, out _) ??
             $"Runs on each {trigger.Configuration.EventType} of {trigger.Configuration.SubjectPath} that passes the filter"
     };
 }

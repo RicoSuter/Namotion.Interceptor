@@ -1,4 +1,5 @@
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Tests.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +53,7 @@ public sealed class AutomationTargetsTests : IDisposable
         string path, bool isWrite, string expected)
     {
         // Arrange
-        var member = _graph.Resolver.ResolveTarget(path, _rule)!;
+        var member = _graph.Resolver.ResolveTarget(path, _rule, FixedPermissions.Unrestricted)!;
         var permissions = Permissions(BuiltInRoles.EverythingName);
 
         // Act
@@ -70,7 +71,7 @@ public sealed class AutomationTargetsTests : IDisposable
     public void WhenTheRolesDenyAnOperation_ThenTheRefusalNamesTheDenialAtRuntimeAndInTheEditor()
     {
         // Arrange
-        var member = _graph.Resolver.ResolveTarget("/Blinds/Close", _rule)!;
+        var member = _graph.Resolver.ResolveTarget("/Blinds/Close", _rule, FixedPermissions.Unrestricted)!;
         var permissions = Permissions(BuiltInRoles.ReaderName);
 
         // Act
@@ -164,7 +165,7 @@ public sealed class AutomationTargetsTests : IDisposable
         var permissions = Permissions(TestAuthorization.StormBlinds);
 
         string? Refusal(string path) =>
-            AutomationTargets.GetRefusal(path, _graph.Resolver.ResolveTarget(path, _rule)!, permissions, isWrite: false);
+            AutomationTargets.GetRefusal(path, _graph.Resolver.ResolveTarget(path, _rule, FixedPermissions.Unrestricted)!, permissions, isWrite: false);
 
         // Act
         var close = Refusal("/Living/Blinds/Close");
@@ -196,7 +197,7 @@ public sealed class AutomationTargetsTests : IDisposable
     {
         // Arrange
         TestAuthorization.AddRoles(_graph);
-        var addRole = _graph.Resolver.ResolveTarget("/Authorization/AddRole", _rule)!;
+        var addRole = _graph.Resolver.ResolveTarget("/Authorization/AddRole", _rule, FixedPermissions.Unrestricted)!;
 
         // Act
         var refusal = AutomationTargets.GetRefusal("/Authorization/AddRole", addRole, Permissions(BuiltInRoles.EverythingName), isWrite: false);

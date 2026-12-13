@@ -197,8 +197,7 @@ public static class AutomationTargets
             return $"{path}: the role '{deniedBy}' denies {verb} it";
         }
 
-        // Allowed by the policy and still refused: shared only with those who may act through other roles, see
-        // IRoleScopedSubject.
+        // Allowed by the policy and still refused by another check of the permissions.
         return decision.IsAllowed ? $"{path}: the automation may not act on it" : $"{path}: no role of the automation allows {verb} it";
     }
 

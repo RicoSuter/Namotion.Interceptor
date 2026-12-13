@@ -41,12 +41,13 @@ internal static class SubjectPathResolverAutomationExtensions
 
     /// <summary>
     /// Resolves the property a path ends at, as <see cref="ResolveTarget"/> does, when an expression may read it: a secret
-    /// or excluded property resolves to null.
+    /// or excluded property, and one that <paramref name="permissions"/> do not allow to read, resolves to null.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveProperty(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null)
+    public static RegisteredSubjectProperty? ResolveProperty(
+        this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder = null)
     {
-        var property = resolver.ResolveTarget(path, rule, recorder);
-        return property is not null && IsReadable(property, recorder) ? property : null;
+        var property = resolver.ResolveTarget(path, rule, permissions, recorder);
+        return property is not null && IsReadable(property, recorder) && permissions.CanRead(property) ? property : null;
     }
 
     private static bool IsReadable(RegisteredSubjectProperty property, GraphRouteBuilder? recorder)
@@ -102,10 +103,12 @@ internal static class SubjectPathResolverAutomationExtensions
     }
 
     /// <summary>
-    /// Resolves the property or operation a path ends at: the last segment names it, the part before it leads to its subject.
+    /// Resolves the property or operation a path ends at: the last segment names it, the part before it leads to its
+    /// subject through members that <paramref name="permissions"/> allow to read.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null) =>
-        ResolveTargetCore(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
+    public static RegisteredSubjectProperty? ResolveTarget(
+        this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder = null) =>
+        ResolveTargetCore(resolver, path, rule, permissions, recorder);
 
     /// <summary>
     /// Resolves the property or operation a path ends at, as <see cref="ResolveTarget"/> does, for showing it to a viewer:
@@ -160,9 +163,13 @@ internal static class SubjectPathResolverAutomationExtensions
         return property;
     }
 
-    /// <summary>Resolves a subject; a path that leads nowhere or is malformed gives null.</summary>
-    public static IInterceptorSubject? ResolveSubject(this SubjectPathResolver resolver, string path, AutomationRule rule, GraphRouteBuilder? recorder = null) =>
-        ResolveSubjectCore(resolver, path, rule, FixedPermissions.Unrestricted, recorder);
+    /// <summary>
+    /// Resolves a subject through members that <paramref name="permissions"/> allow to read; a path that leads nowhere or
+    /// is malformed gives null.
+    /// </summary>
+    public static IInterceptorSubject? ResolveSubject(
+        this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder = null) =>
+        ResolveSubjectCore(resolver, path, rule, permissions, recorder);
 
     private static IInterceptorSubject? ResolveSubjectCore(
         SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder)
@@ -214,18 +221,18 @@ internal static class SubjectPathResolverAutomationExtensions
         }
     }
 
-    /// <summary>Reads the property at a path that starts at the subject, when an expression may read it.</summary>
-    public static ExpressionValue ReadFrom(this SubjectPathResolver resolver, string path, IInterceptorSubject subject)
+    /// <summary>Reads the property at a path that starts at the subject, when an expression may read it with <paramref name="permissions"/>.</summary>
+    public static ExpressionValue ReadFrom(this SubjectPathResolver resolver, string path, IInterceptorSubject subject, IUserPermissions permissions)
     {
-        var property = ResolveFrom(resolver, path, subject);
-        return property is not null && IsReadable(property, recorder: null)
+        var property = ResolveFrom(resolver, path, subject, permissions);
+        return property is not null && IsReadable(property, recorder: null) && permissions.CanRead(property)
             ? ExpressionValue.FromProperty(property, property.GetValue())
             : ExpressionValue.Missing;
     }
 
     // Not through the split cache of ResolveTarget: the callers cut a new string from the expression on each evaluation,
     // which would only add an entry to it every time.
-    private static RegisteredSubjectProperty? ResolveFrom(SubjectPathResolver resolver, string path, IInterceptorSubject subject)
+    private static RegisteredSubjectProperty? ResolveFrom(SubjectPathResolver resolver, string path, IInterceptorSubject subject, IUserPermissions permissions)
     {
         var start = path.StartsWith("./", StringComparison.Ordinal) ? 2 : 0;
         var lastSeparator = path.LastIndexOf(SubjectPathResolver.Separator);
@@ -240,7 +247,7 @@ internal static class SubjectPathResolverAutomationExtensions
         }
 
         var subjectPath = start == 0 ? string.Concat("./", path.AsSpan(0, lastSeparator)) : path[..lastSeparator];
-        var owner = ResolveSubjectFrom(resolver, subjectPath, subject, FixedPermissions.Unrestricted, recorder: null);
+        var owner = ResolveSubjectFrom(resolver, subjectPath, subject, permissions, recorder: null);
         return owner is null ? null : FindProperty(owner, path[(lastSeparator + 1)..], recorder: null);
     }
 
