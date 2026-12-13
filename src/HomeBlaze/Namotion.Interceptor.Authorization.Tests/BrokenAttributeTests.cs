@@ -24,10 +24,10 @@ public class BrokenAttributeTests
         {
             orphanPolicy.CanRead(orphan);
             orphanPolicy.Explain(orphan, PermissionAction.Read);
-            orphanPolicy.IsVisible(orphan.Parent);
+            orphanPolicy.IsReadable(orphan.Parent);
             cyclicPolicy.CanRead(cyclic);
             cyclicPolicy.Explain(cyclic, PermissionAction.Read);
-            cyclicPolicy.IsVisible(cyclic.Parent);
+            cyclicPolicy.IsReadable(cyclic.Parent);
         });
 
         // Assert

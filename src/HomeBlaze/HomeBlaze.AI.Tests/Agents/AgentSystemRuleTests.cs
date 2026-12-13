@@ -31,6 +31,6 @@ public class AgentSystemRuleTests
             }
         }
 
-        Assert.False(policy.IsVisible(subject));
+        Assert.False(policy.IsReadable(subject));
     }
 }

@@ -27,8 +27,10 @@ public class SelectorValidationTests
     [InlineData("action", "execute ")]
     [InlineData("action", " execute")]
     [InlineData("action", "exe\u200Bcute")]
-    [InlineData("known tag", "state ")]
-    [InlineData("known tag", "st\u200Bate")]
+    [InlineData("opt-out tag", "state ")]
+    [InlineData("opt-out tag", "st\u200Bate")]
+    [InlineData("opt-in tag", "unfiltered ")]
+    [InlineData("opt-in tag", "unfil\u200Btered")]
     public void WhenANameOrSelectorHasOuterWhitespaceOrAnInvisibleCharacter_ThenItIsRejectedNamingIt(string place, string value)
     {
         // Arrange
@@ -40,7 +42,8 @@ public class SelectorValidationTests
             "role" => () => Compile(Role(value)),
             "include" => () => Compile([Role("Base"), Role("Agent", includes: [value])], ["Agent"], systemDeny: []),
             "action" => () => AuthorizationDefinition.Create([], [], [new PermissionAction(value)], SlashPaths, new Models.Home(), TestTags.Default),
-            "known tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), TestTags.Default, knownTags: [value]),
+            "opt-out tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => [], [value], [])),
+            "opt-in tag" => () => AuthorizationDefinition.Create([], [], [], SlashPaths, new Models.Home(), new DelegateTagProvider(_ => [], [], [value])),
             _ => throw new ArgumentOutOfRangeException(nameof(place), place, null)
         };
 
@@ -140,9 +143,10 @@ public class SelectorValidationTests
             _ => Rule([PermissionAction.Read], paths: [value])
         };
         var role = Role("Reader", deny: [rule]);
+        var tags = kind == "tag" ? new DelegateTagProvider(_ => [], [value]) : null;
 
         // Act
-        var exception = Record.Exception(() => Compile(role));
+        var exception = Record.Exception(() => Compile([role], [role.Name], systemDeny: [], tags));
 
         // Assert
         Assert.Null(exception);
