@@ -13,7 +13,7 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class AuthorizationPolicy
 {
-    private static readonly ReadDecision NotReadable = new(isReadable: false, isReachable: false, hasReadableMember: false, deniedProperty: null);
+    private static readonly ReadDecision NotReadable = new(isReachable: false, hasReadableMember: false, deniedProperty: null);
 
     private readonly CompiledRule[] _allow;
     private readonly CompiledRule[] _deny;
@@ -111,9 +111,9 @@ public sealed class AuthorizationPolicy
         context.SetMember(member);
         try
         {
-            var allowed = FindAllowMatch(bit, ref context, out var uncoveredOptInTag);
+            var allowed = FindMatch(_allow, bit, isDeny: false, ref context);
             var denied = FindMatch(_deny, bit, isDeny: true, ref context);
-            return new PermissionDecision(allowed, denied, uncoveredOptInTag);
+            return new PermissionDecision(allowed, denied, allowed is null ? FindUncoveredOptInTag(bit, ref context) : null);
         }
         finally
         {
@@ -174,7 +174,7 @@ public sealed class AuthorizationPolicy
 
         RegisteredSubjectProperty? deniedProperty = null;
         var isReachable = IsReachable(subject, state, graph, subjectPaths, ref deniedProperty);
-        return new ReadDecision(hasReadableMember && isReachable, isReachable, hasReadableMember, isReachable ? null : deniedProperty);
+        return new ReadDecision(isReachable, hasReadableMember, isReachable ? null : deniedProperty);
     }
 
     private ulong GetBit(PermissionAction action)
@@ -229,26 +229,16 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
-    // As FindMatch over the allow rules, and also names the opt-in tag that alone kept every allow rule whose selectors
-    // matched from covering the member.
-    private CompiledRule? FindAllowMatch(ulong bit, ref MatchContext context, out string? uncoveredOptInTag)
+    // Called when no allow rule matched, so every allow rule whose selectors match lacks an opt-in tag of the member,
+    // and without opt-in tags none does.
+    private string? FindUncoveredOptInTag(ulong bit, ref MatchContext context)
     {
-        uncoveredOptInTag = null;
         foreach (var rule in _allow)
         {
-            if ((rule.Actions & bit) == 0 || !MatchesSelectors(rule, isDeny: false, ref context))
+            if ((rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny: false, ref context))
             {
-                continue;
+                return _optInTags!.GetName(GetUncoveredOptInTags(rule, ref context));
             }
-
-            var uncovered = GetUncoveredOptInTags(rule, ref context);
-            if (uncovered == 0)
-            {
-                uncoveredOptInTag = null;
-                return rule;
-            }
-
-            uncoveredOptInTag ??= _optInTags!.GetName(uncovered);
         }
 
         return null;

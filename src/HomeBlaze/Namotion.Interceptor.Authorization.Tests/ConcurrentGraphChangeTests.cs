@@ -333,7 +333,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         var decision = policy.ExplainReadable(subject);
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(root, nameof(Person.Father))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(root, nameof(Person.Father))), decision);
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         var decision = policy.ExplainReadable(subject);
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: false, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: false, deniedProperty: null), decision);
     }
 
     [Fact]

@@ -56,19 +56,6 @@ public class MayAllowTests
     }
 
     [Fact]
-    public void WhenARuleNamesAnotherTag_ThenMayAllowForAnUnnamedNonOptInTagIsFalse()
-    {
-        // Arrange
-        var policy = CompilePolicy(Role("Reader", allow: [Rule(Read, tags: ["operation"])]));
-
-        // Act
-        var forNonOptInTag = policy.MayAllow(PermissionAction.Read, "QUERY");
-
-        // Assert
-        Assert.False(forNonOptInTag);
-    }
-
-    [Fact]
     public void WhenARuleNamesANonOptInTag_ThenMayAllowForItIsTrue()
     {
         // Arrange

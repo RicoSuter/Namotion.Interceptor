@@ -77,16 +77,13 @@ public sealed class AuthorizationDefinition
         var rolesByName = RoleClosure.Index(OrEmpty(roles));
         var actionBits = PolicyCompiler.BuildActionBits(OrEmpty(knownActions));
 
-        var optInTags = tagProvider.OptInTags;
-        var tags = KnownTags.Create(tagProvider.OptOutTags, optInTags);
-        var optIn = OptInTags.Create(optInTags);
-
+        var tags = KnownTags.Create(tagProvider.OptOutTags, tagProvider.OptInTags);
         var systemDeny = PolicyCompiler.CompileRules(role: null, [.. OrEmpty(systemDenyRules)], actionBits, pathProvider, tags, optInTags: null);
 
         var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.Ordinal);
         foreach (var role in rolesByName.Values)
         {
-            compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, tags, optIn));
+            compiledRoles.Add(role.Name, CompileRole(role, actionBits, pathProvider, tags));
         }
 
         return new AuthorizationDefinition(
@@ -94,7 +91,7 @@ public sealed class AuthorizationDefinition
             systemDeny,
             actionBits,
             tagProvider,
-            optIn,
+            tags.OptIn,
             pathProvider,
             root);
     }
@@ -135,13 +132,13 @@ public sealed class AuthorizationDefinition
         => items is ImmutableArray<T> { IsDefault: true } ? [] : items;
 
     private static CompiledRole CompileRole(
-        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, KnownTags knownTags, OptInTags? optInTags)
+        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, KnownTags knownTags)
     {
         try
         {
             return new CompiledRole(
                 role,
-                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, knownTags, optInTags),
+                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, knownTags, knownTags.OptIn),
                 PolicyCompiler.CompileRules(role, role.Deny, actionBits, pathProvider, knownTags, optInTags: null),
                 Error: null);
         }

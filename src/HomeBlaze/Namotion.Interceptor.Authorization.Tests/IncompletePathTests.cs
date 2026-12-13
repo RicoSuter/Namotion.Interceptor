@@ -360,7 +360,7 @@ public class IncompletePathTests
         // Assert
         Assert.False(canReadBefore);
         Assert.Empty(kitchen.Parents);
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: false, deniedProperty: null), decisionAfter);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: false, deniedProperty: null), decisionAfter);
     }
 
     [Fact]
@@ -401,7 +401,7 @@ public class IncompletePathTests
         var decision = policy.ExplainReadable(Registered(first));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -442,7 +442,7 @@ public class IncompletePathTests
         var decision = policy.ExplainReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
     }
 
     [Fact]
@@ -466,7 +466,7 @@ public class IncompletePathTests
         var decision = policy.ExplainReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
     }
 
     /// <summary>

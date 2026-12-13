@@ -9,16 +9,20 @@ internal sealed class KnownTags
     private readonly FrozenSet<string> _names;
     private readonly string _list;
 
-    private KnownTags(FrozenSet<string> names, string list)
+    private KnownTags(FrozenSet<string> names, string list, OptInTags? optIn)
     {
         _names = names;
         _list = list;
+        OptIn = optIn;
     }
+
+    /// <summary>Gets the opt-in tags, or null when there are none.</summary>
+    public OptInTags? OptIn { get; }
 
     /// <summary>Validates the names; a default array reads as empty.</summary>
     /// <exception cref="AuthorizationException">
     /// A tag is empty, has leading or trailing whitespace or contains a control or format character, or is both an
-    /// opt-out and an opt-in tag.
+    /// opt-out and an opt-in tag, or there are more than 64 opt-in tags.
     /// </exception>
     public static KnownTags Create(ImmutableArray<string> optOutTags, ImmutableArray<string> optInTags)
     {
@@ -40,7 +44,7 @@ internal sealed class KnownTags
         }
 
         string[] all = [.. optOutTags, .. optInTags];
-        return new KnownTags(all.ToFrozenSet(StringComparer.OrdinalIgnoreCase), string.Join(", ", all));
+        return new KnownTags(all.ToFrozenSet(StringComparer.OrdinalIgnoreCase), string.Join(", ", all), OptInTags.Create(optInTags));
     }
 
     /// <exception cref="AuthorizationException">A tag is not known.</exception>

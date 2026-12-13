@@ -21,10 +21,7 @@ internal sealed class OptInTags
         _names = names;
     }
 
-    /// <summary>
-    /// Assigns the bits of tags that <see cref="KnownTags.Create"/> validated; null when there are none, so a definition
-    /// without opt-in tags skips the check.
-    /// </summary>
+    /// <summary>Assigns the bits of validated tags; null when there are none, so a definition without opt-in tags skips the check.</summary>
     /// <exception cref="AuthorizationException">There are more than 64 opt-in tags.</exception>
     public static OptInTags? Create(ImmutableArray<string> tags)
     {

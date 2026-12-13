@@ -22,7 +22,7 @@ public class SubjectReadTests
         var isReadable = policy.IsReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: true, hasReadableMember: false, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: true, hasReadableMember: false, deniedProperty: null), decision);
         Assert.False(isReadable);
     }
 
@@ -40,7 +40,7 @@ public class SubjectReadTests
         var decision = policy.ExplainReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: false, Member(home, nameof(Home.Rooms))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: false, Member(home, nameof(Home.Rooms))), decision);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class SubjectReadTests
 
         // Assert
         Assert.True(canReadCeiling);
-        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
         Assert.False(canReadCounter);
     }
 
@@ -139,7 +139,7 @@ public class SubjectReadTests
         var decision = policy.ExplainReadable(Registered(ring[20]));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class SubjectReadTests
         var decision = policy.ExplainReadable(Registered(subject));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public class SubjectReadTests
         var canReadKitchenSubject = policy.IsReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(kitchen, nameof(Room.Sensor))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(kitchen, nameof(Room.Sensor))), decision);
         Assert.True(canReadKitchenTemperature);
         Assert.True(canReadKitchenSubject);
     }
@@ -250,7 +250,7 @@ public class SubjectReadTests
 
         // Assert
         Assert.True(openCanReadProbeSubject);
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Attribute(sensor, nameof(Sensor.Temperature), "Probe")), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Attribute(sensor, nameof(Sensor.Temperature), "Probe")), decision);
         Assert.True(probeDeniedCanReadProbeIsOn);
     }
 
@@ -335,7 +335,7 @@ public class SubjectReadTests
 
         // Assert
         Assert.False(canReadOwnerFather);
-        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(owner, nameof(Person.Father))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(owner, nameof(Person.Father))), decision);
     }
 
     [Fact]
@@ -374,7 +374,7 @@ public class SubjectReadTests
 
         // Assert
         Assert.True(canReadOwnerFather);
-        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -440,10 +440,12 @@ public class SubjectReadTests
 
         // Act
         var decisions = policies.SelectMany(policy => subjects.Select(subject => policy.ExplainReadable(subject))).ToList();
+        var isReadable = policies.SelectMany(policy => subjects.Select(subject => policy.IsReadable(subject))).ToList();
 
         // Assert
         var expected = policies.SelectMany(policy => subjects.Select(subject => ExplainFromMembers(policy, subject, root))).ToList();
         Assert.Equal(expected, decisions);
+        Assert.Equal(decisions.Select(decision => decision.IsReadable), isReadable);
         Assert.Contains(decisions, decision => decision.IsReadable);
         Assert.Contains(decisions, decision => decision.DeniedProperty is not null);
     }
@@ -574,7 +576,7 @@ public class SubjectReadTests
         var hasReadableMember = subject.Properties.Any(policy.CanRead);
         RegisteredSubjectProperty? deniedProperty = null;
         var isReachable = IsReachableFromMembers(policy, subject, root, [], ref deniedProperty);
-        return new ReadDecision(hasReadableMember && isReachable, isReachable, hasReadableMember, isReachable ? null : deniedProperty);
+        return new ReadDecision(isReachable, hasReadableMember, isReachable ? null : deniedProperty);
     }
 
     private static bool IsReachableFromMembers(

@@ -13,16 +13,15 @@ namespace Namotion.Interceptor.Authorization;
 /// </remarks>
 public readonly record struct ReadDecision
 {
-    internal ReadDecision(bool isReadable, bool isReachable, bool hasReadableMember, RegisteredSubjectProperty? deniedProperty)
+    internal ReadDecision(bool isReachable, bool hasReadableMember, RegisteredSubjectProperty? deniedProperty)
     {
-        IsReadable = isReadable;
         IsReachable = isReachable;
         HasReadableMember = hasReadableMember;
         DeniedProperty = deniedProperty;
     }
 
     /// <summary>Gets whether at least one member is readable and the subject is reachable.</summary>
-    public bool IsReadable { get; }
+    public bool IsReadable => HasReadableMember && IsReachable;
 
     /// <summary>
     /// Gets whether the subject is reachable from the configured root through readable subject-holding properties,
