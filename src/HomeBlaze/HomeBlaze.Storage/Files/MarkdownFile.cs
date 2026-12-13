@@ -287,7 +287,6 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// blocks (<c>[PageLayout]</c>) must stay exactly as that view shows them, with <c>***</c> where it hides a secret value,
     /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. A
     /// layout block that is new or changed may refer to a subject only by a name that a layout block of the page declares.
-    /// The caller needs <c>edit</c> on <see cref="Content"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The content is larger than <see cref="MaxContentSize"/> bytes, adds, changes,
     /// removes or moves a block other than a layout block (<c>[PageLayout]</c>), adds such content, or adds or changes a
@@ -321,7 +320,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <summary>
     /// Replaces the one occurrence of <paramref name="oldText"/> in the Markdown source of the file as
     /// <see cref="ReadRawContent"/> shows it with <paramref name="newText"/>, under the rules of <see cref="ReplaceContentAsync"/>.
-    /// An occurrence that overlaps a hidden secret value does not count. The caller needs <c>edit</c> on <see cref="Content"/>.
+    /// An occurrence that overlaps a hidden secret value does not count.
     /// </summary>
     /// <exception cref="ArgumentException">The text is empty, not found, found more than once, the result is larger than
     /// <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a block other than a layout block

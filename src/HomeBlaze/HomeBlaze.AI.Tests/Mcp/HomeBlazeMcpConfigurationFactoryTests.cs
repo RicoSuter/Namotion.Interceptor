@@ -353,7 +353,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         return services.BuildServiceProvider();
     }
 
-    // The tools of an agent, with the policy agents have today, or of the external MCP server.
+    // The tools of an agent holding operator, or of a client allowed everything the system rules leave.
     private static Dictionary<string, McpToolInfo> CreateTools(TestThing room, bool isAgent)
     {
         var services = CreateServices();

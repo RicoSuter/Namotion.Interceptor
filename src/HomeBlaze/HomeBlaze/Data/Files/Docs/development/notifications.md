@@ -64,7 +64,7 @@ A [built-in agent](../administration/ai-agents.md) sends a notification with its
 1. `list_types` finds the `INotificationPublisher` interface.
 2. `search` with that interface in its `types` parameter finds the publishers.
 3. `list_methods` shows the operation, registered without the `Async` suffix as `SendNotification` with a `notification` parameter. Its `schema` lists the members with their types and descriptions, for example `{"notification": {"message": "Door open", "priority": "High"}}`. The priority is given by name; a number or an unknown member is rejected.
-4. `invoke_operation` calls it and returns the `NotificationResult`, for example `{"success": true, "result": {"Id": "r1a2b3"}}`. The tool must be in the agent's `AllowedTools` and is off by default; without it, the agent can only report findings on its page.
+4. `invoke_operation` calls it and returns the `NotificationResult`, for example `{"success": true, "result": {"Id": "r1a2b3"}}`. The agent gets the tool when its roles allow running an operation, such as `operator` or a custom role that runs `SendNotification`; a new agent has `reader` and can only report findings on its page.
 
 Do not mark `SendNotificationAsync` with `RequiresConfirmation`, because such operations cannot be called through MCP, see [AI Agents](../administration/ai-agents.md#tools-and-permissions).
 

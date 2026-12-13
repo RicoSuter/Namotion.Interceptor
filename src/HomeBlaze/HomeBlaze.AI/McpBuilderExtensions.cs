@@ -62,5 +62,5 @@ public static class McpBuilderExtensions
         IServiceProvider serviceProvider, Func<IInterceptorSubject> rootSubjectProvider, bool isReadOnly)
         => HomeBlazeMcpConfigurationFactory.Create(
             serviceProvider, rootSubjectProvider, isReadOnly, McpAuthorization.GetAccessPolicy(
-                serviceProvider.GetRequiredService<AuthorizationService>(), McpAuthorization.OperatorRoleNames));
+                serviceProvider.GetRequiredService<AuthorizationService>(), [BuiltInRoles.OperatorName]));
 }

@@ -121,9 +121,9 @@ public partial class LlmAgent
         {
             started = BeginTurn(BackgroundRunStatusMessage);
             var progress = CreateProgress();
-            var allowedTools = AllowedTools;
             var accessPolicy = GetTurnAccessPolicy();
-            tools = CreateToolSet(allowedTools, accessPolicy, progress);
+            var toolNames = GetTurnToolNames();
+            tools = CreateToolSet(toolNames, accessPolicy, progress);
             var message = AgentPromptBuilder.BuildBackgroundMessage(
                 reason,
                 Timeline.GetRecentBackgroundResults(RecentResultCount),
@@ -131,7 +131,7 @@ public partial class LlmAgent
                 await FetchWatchedStateAsync(cancellationToken),
                 started.Value);
 
-            var result = await RunTurnAsync(AgentTurnKind.Background, message, allowedTools, tools, progress, cancellationToken);
+            var result = await RunTurnAsync(AgentTurnKind.Background, message, toolNames, tools, progress, cancellationToken);
             var isQuiet = AgentPromptBuilder.IsQuiet(result.FinalText);
             ClearStreamingText();
             await AppendAsync(new AgentTimelineEntry

@@ -270,7 +270,7 @@
         }
     }
 
-    // Methods are read and executed; values are read, written, edited and have a history.
+    // Methods are read and executed; values are read, written and have a history.
     private static MemberRow CreateRow(
         RegisteredSubjectProperty member, string name, bool isMethod, AuthorizationPolicy policy, PathProviderBase pathProvider)
     {
@@ -312,8 +312,10 @@
     /// <summary>
     /// Gets a decision as text, for example
     /// <c>Denied by kitchen: deny write · paths: Devices/**. It overrides reader: allow read, write.</c>
+    /// When no rule decided but an allow rule matched the member without naming its opt-in tag, it says so:
+    /// <c>No role allows it (not covered: name the opt-in tag 'access-control' in Tags).</c>
     /// </summary>
-    internal static string Explain(PermissionDecision decision)
+    private static string Explain(PermissionDecision decision)
     {
         if (decision.DeniedByRule is { } deniedByRule)
         {
@@ -329,7 +331,10 @@
             return $"Allowed by {allower.Name}: allow {allowingRule}.";
         }
 
-        return "No role allows it.";
+        // A denial or an allow is decided; only here can naming the tag change the result.
+        return decision.UncoveredOptInTag is { } tag
+            ? $"No role allows it (not covered: name the opt-in tag '{tag}' in Tags)."
+            : "No role allows it.";
     }
 
     // The path is the member's path as path patterns spell it, or null when its subject has none.

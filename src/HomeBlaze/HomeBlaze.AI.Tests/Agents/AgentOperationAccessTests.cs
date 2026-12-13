@@ -99,7 +99,7 @@ public class AgentOperationAccessTests
         return (root, agent, services);
     }
 
-    // The tools of an agent, with the policy agents have today, or of the external MCP server.
+    // The tools of an agent holding operator, or of the external MCP server.
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, bool isAgent)
     {
         var configuration = isAgent

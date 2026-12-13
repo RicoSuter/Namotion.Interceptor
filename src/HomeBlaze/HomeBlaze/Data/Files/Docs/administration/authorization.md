@@ -9,31 +9,26 @@ Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the 
 
 On this page:
 
-- [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
-- [Built-in Roles](#built-in-roles): `reader`, `operator` and `agent`
+- [Roles and Tools](#roles-and-tools): the roles decide the tools of an agent and what they reach
+- [Built-in Roles](#built-in-roles): `reader` and `operator`
 - [Custom Roles](#custom-roles): creating the `Authorization` subject and adding, renaming and deleting roles
 - [Editing a Role](#editing-a-role): the rule cards and the [preview](#previewing-a-role) of what a role allows
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
-- [Actions](#actions): `read`, `write`, `execute`, `history` and `edit` in the tools
+- [Actions](#actions): `read`, `write`, `execute` and `history` in the tools
 - [System Rules](#system-rules): the deny rules no role can lift
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting and the "Invalid roles" status
 - [External MCP Clients](#external-mcp-clients), [Watch Paths](#watch-paths) and [Refused Methods](#refused-methods)
-- [File Format](#file-format): the roles in `Authorization.json`
+- [File Format](#file-format): the roles in `Authorization.json`, and [Recipes](#recipes)
 - [Known Limits](#known-limits)
 
 ---
 
-## Roles and Allowed Tools
+## Roles and Tools
 
-An agent passes two gates, and a call needs both:
+The roles of an agent decide everything its tools do: which graph tools a turn gets, such as `invoke_operation` only when some operation may run, and, per call, which members the tools read, write, run and read the history of. [Tools and permissions](ai-agents.md#tools-and-permissions) lists which role allows which tool. Only the web tools `web_search` and `web_fetch`, which touch no member, are switched on per agent in its `AllowedTools`.
 
-| Gate | Decides | Set with |
-|------|---------|----------|
-| `AllowedTools` | Which tools a turn has, such as `invoke_operation` or `set_property` | The agent's `AllowedTools`, see [Tools and permissions](ai-agents.md#tools-and-permissions) |
-| Roles | What those tools may reach: which subjects and properties are readable for them, which properties they write, which methods they run and which history they read | The agent's `Roles` |
-
-An agent with `invoke_operation` and only the role `reader` cannot run an operation, and an agent with the role `operator` but without `invoke_operation` cannot either. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
+An agent with only the role `reader` gets no `invoke_operation` and no `set_property`. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
 
 ---
 
@@ -44,15 +39,14 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | Role | Allows |
 |------|--------|
 | `reader` | `read` and `history` on every member; `execute` on `query` |
-| `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
-| `agent` | Everything `operator` allows, and `edit` on every page |
+| `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation`, including editing page text and layout |
 
-The [system rules](#system-rules) apply to all three, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as the members of the `Authorization` subject and its roles.
+The [system rules](#system-rules) apply to both, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as the members of the `Authorization` subject and its roles.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state. Read on operations lets `list_methods` list them without allowing them to run.
-- **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but they also need `edit` on the page, which `operator` does not allow. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
-- **`agent`** adds `edit` to `operator`: the agent may change the text of pages and their layout blocks. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages). A custom role can give it to people or agents for some pages only, such as `operator` plus `edit` on `Docs/**`.
-- The built-in roles are broad on purpose; restrict an agent with a custom role.
+- **`reader`** is the role of a new agent and of an agent file without `roles`.
+- **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, so `operator` changes the text and the layout blocks of pages, see [Changing pages](ai-agents.md#changing-pages); [Take page editing away](#take-page-editing-away) removes that. Whoever gives an agent `operator` decides that it may act and change pages.
+- The built-in roles are broad on purpose; narrow an agent with a custom role, see [Recipes](#recipes).
 - **`operator`** is also the role of `/mcp`, see [External MCP Clients](#external-mcp-clients).
 
 ### Tags
@@ -152,7 +146,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 4. In the field "Paths", type `**/TurnOn` and press Enter, then do the same for `**/TurnOff`, `**/Toggle` and `**/SetBrightness`. Each pattern becomes a chip of its own and selects the member of that name wherever the light is, see [Path Patterns](#path-patterns).
 5. Under "Actions" of the card, check "execute".
 6. On the tab "Deny", click "Add rule", add `Devices/Bedroom/**` to "Paths" and `HomeBlaze.Abstractions.Devices.Light.ILightbulb` to "Types", and check "execute".
-7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role).
+7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role). A tag marked "(opt-in)" on a card is covered only when the rule checks it, and the preview says so when it is not.
 8. Click "Save". The role is saved into the file of the `Authorization` subject.
 
 [File Format](#file-format) shows the same role as JSON and explains its rules.
@@ -161,7 +155,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 
 The rules are edited on three tabs:
 
-- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, shows as a red chip with the reason as its tooltip, which removes like any other chip. An included role whose rules do not compile shows as a normal chip; its error shows above the tabs as the `Status` of the edited role. Below it, under "Built-in roles", `reader`, `operator` and `agent` are described in one line each, with the note that the system rules apply to every role.
+- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, shows as a red chip with the reason as its tooltip, which removes like any other chip. An included role whose rules do not compile shows as a normal chip; its error shows above the tabs as the `Status` of the edited role. Below it, under "Built-in roles", `reader` and `operator` are described in one line each, with the note that the system rules apply to every role.
 - **"Allow"**: a card per rule whose matches are allowed.
 - **"Deny"**: a card per rule whose matches are denied, whichever role allowed them.
 
@@ -171,8 +165,8 @@ The rules are edited on three tabs:
 |-------|-------|
 | "Paths" | [Path patterns](#path-patterns) of members, written from the root without a leading `/`, such as `Devices/Sonos/*` or `Devices/**/Volume`, and `**/TurnOn` for a member by its name wherever it is. The search button next to the field, named "Browse Paths" for screen readers, opens "Select Path" with the tree of the subjects and their members: properties, methods and attributes. A secret can be picked, so that a deny rule can name it, but its value is not shown, nor is the value of a record or object that has a secret property by its declared property types; a secret held in a property typed as `object`, an interface or a base type, in a field or in a tuple is not detected and is shown. Pick one and click "OK" to put its pattern into the field: a subject, or a property that holds subjects, comes with `/**` appended, so that the pattern covers everything below it, and any other member comes with its own path, such as `Devices/Sonos/Play`; the root comes as `**`. Edit the pattern, such as to end in `/*` for the subject's own members only, and click "Add". A pattern is checked as you type: an invalid one shows its error under the field, such as "Path pattern '/Devices' starts with the path separator '/'; patterns start at the root, so remove the leading separator.", and one that names an entry of a folder shows the warning of the role's `Warning` below the field, see [Status and Usage](#status-and-usage), and a yellow chip once added. |
 | "Types" | Full type names, case-sensitive. While you type, the field suggests the subject types HomeBlaze knows and the device interfaces they implement by full name, such as `HomeBlaze.Abstractions.Devices.Light.ILightbulb` when you type `ILightbulb`; a type that no rule can name, such as a generic one or one in the global namespace, is not suggested. Any other full name can be typed as well; one that matches no known type or interface, such as `HomeBlaze.Abstractions.Devices.Light.ILightBulb`, shows as a yellow chip with the tooltip "No known subject type or interface has this name; check its spelling and case." and can still be saved, for a type of a plugin that is not loaded. A name with whitespace or a comma is rejected with "A type name contains no whitespace or comma; add each type on its own." Any other name is checked as when the role is compiled and rejected with the error of the compile: a name without its namespace, such as `ILightbulb`, with "A rule has the type 'ILightbulb', which is not a full type name; name the type with its namespace, such as 'MyApp.Devices.ILight'.", and likewise a generic type, such as ``System.Collections.Generic.List`1``, a wildcard, such as `HomeBlaze.*`, and a name with an empty segment, such as `HomeBlaze..Light` or one ending in `.`. |
-| "Tags a member must all carry" | A checkbox per [tag](#tags): `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `subjects`, `attribute`, `metadata` and `requires-user-interface`. Tags compare ignoring case, so `STATE` from the file checks `state`, and unchecking a tag removes it in every case. A tag in the file that is not one of them shows as a red chip with the tooltip "Unknown tag" and a cross that removes it, keeps "Save" disabled until it is removed, and the `Status` of the role names it, such as "Tag 'operations' of role 'light-operator' is unknown; the tags are state, configuration, ...". |
-| "Actions" | The checkboxes "read", "write", "execute", "history" and "edit". At least one is required, else the card shows "Select at least one action." |
+| "Tags a member must all carry" | A checkbox per [tag](#tags): `state`, `configuration`, `secret`, `query`, `operation`, `requires-confirmation`, `subjects`, `attribute`, `metadata`, `requires-user-interface` and `access-control`. An [opt-in tag](#tags) is marked "(opt-in)" after its name, as in "access-control (opt-in)": an allow rule covers a member with it only when the rule checks that tag. Tags compare ignoring case, so `STATE` from the file checks `state`, and unchecking a tag removes it in every case. A tag in the file that is not one of them shows as a red chip with the tooltip "Unknown tag" and a cross that removes it, keeps "Save" disabled until it is removed, and the `Status` of the role names it, such as "Tag 'operations' of role 'light-operator' is unknown; the tags are state, configuration, ...". |
+| "Actions" | The checkboxes "read", "write", "execute" and "history". At least one is required, else the card shows "Select at least one action." |
 
 At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click Add or leave the field to add the typed text.". Each value is a chip below its field:
 
@@ -184,7 +178,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 - **Every member**: a card whose three selectors are all empty, or whose only selector is a path such as `**` that matches every member, shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, except members with an [opt-in tag](#tags).
 - **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `Devices/Kitchen/Lights`, shows the warning "Path pattern 'Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use 'Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
 
-"Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action, a value is invalid, or a field holds invalid text; it also stays disabled while "Includes" names a role that saving refuses, see [Editing a Role](#editing-a-role). An action in the file that is not one of the five shows as a red chip with the tooltip "Unknown action" and keeps "Save" disabled until it is removed.
+"Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action, a value is invalid, or a field holds invalid text; it also stays disabled while "Includes" names a role that saving refuses, see [Editing a Role](#editing-a-role). An action in the file that is not one of the four shows as a red chip with the tooltip "Unknown action" and keeps "Save" disabled until it is removed.
 
 ### Previewing a Role
 
@@ -207,7 +201,7 @@ The line below the field reads:
 
 A path that names no subject shows "No subject has this path.". A role that does not compile shows no table, as the dialog shows its error above the tabs, such as "Role 'light-operator' includes 'readers', which is not defined.".
 
-The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, such as `Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute", "history" and "edit". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read" and "execute", a property or attribute "read", "write", "history" and "edit". Only the `Content` of a page is asked for "edit", so the column shows what the rules say on every other property but changes nothing there.
+The table has a row per member: the properties, then the methods, then the attributes, named `Property@Attribute`, such as `Temperature@HomeBlaze:Metadata`. Below its name, a row shows the path a [path pattern](#path-patterns) matches the member by, such as `Devices/Sonos/Play`; a click selects the whole path, to copy it into the field "Paths" of a rule. The columns are the [actions](#actions) "read", "write", "execute" and "history". A cell is a green tick when the action is allowed, a red cross when it is denied, and a gray "–" where the action does not apply: a method has "read" and "execute", a property or attribute "read", "write" and "history".
 
 Hovering over a cell shows its explanation, and clicking it shows the explanation below the table, starting with the member and the action. An explanation names the role and the rule that decided:
 
@@ -215,6 +209,7 @@ Hovering over a cell shows its explanation, and clicking it shows the explanatio
 - "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb."
 - "Denied by a system rule: deny read, write, history · tags: secret. It overrides reader: allow read, history."
 - "No role allows it."
+- "No role allows it (not covered: name the opt-in tag 'access-control' in Tags)." when an allow rule matched the member but does not check its opt-in tag; check that tag under "Tags a member must all carry" on the rule's card, see [Rule Cards](#rule-cards). A denied member shows the denial only, as naming the tag would not change it.
 
 A method that can be executed but not read cannot be used, so its tick under "execute" is yellow, screen readers announce it as "allowed, cannot be used", and its explanation ends with "It cannot be used, as read is denied: A method is listed and run only when it is readable."
 
@@ -279,9 +274,8 @@ An attribute is named by its property's name followed by `@` and its own name, s
 |--------|--------------|
 | `read` | `browse` and `search` list, and `get_property` reads, the property or subject only with `read`. `list_methods` and `$methods` list a method only with `read` on it, `$title` and `$icon` are given only with `read` on the title and the icon when they are members of the subject, such as a derived title, and so is the `title` of a page or notes in `search_markdown` results, and `invoke_query` and `invoke_operation` report a method without it as "Method not found: ...". `search_markdown` notes need it as well |
 | `write` | `set_property` writes the property, else "Property is not writable: /path. The access policy does not allow it.". Metadata cannot be changed through the tools, whatever the roles allow, see [Refused Methods](#refused-methods) |
-| `execute` | `invoke_query` and `invoke_operation` run the method, else "Query 'Name' is not permitted. The access policy does not allow it." or "Operation 'Name' is not permitted. ...". The Markdown tools run `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, and `search_markdown` searches a page only with `execute` on its `ReadRawContent` |
+| `execute` | `invoke_query` and `invoke_operation` run the method, else "Query 'Name' is not permitted. The access policy does not allow it." or "Operation 'Name' is not permitted. ...". The Markdown tools run `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile` with the same check, and `search_markdown` searches a page only with `execute` on its `ReadRawContent`. **Replace Text** and **Replace Content** change only the text and the [layout blocks](ai-agents.md#editing-page-layout) of a page, never another block, and a layout block that is new or changed refers to a subject only by a name that a layout block of the page declares. A new page from `create_markdown` takes text only |
 | `history` | `get_property_history` reads the history of the property, else "History is not available: /path. The access policy does not allow it." A path the roles do not allow to read gives "Path not found: /path" |
-| `edit` | `edit_markdown` and `write_markdown` change a page, and `invoke_operation` runs **Replace Content** and **Replace Text**, only with `edit` on the page's `Content` (as well as `execute` on the operation), else "This page is not editable. The access policy does not allow it.". `edit` allows the text and the [layout blocks](ai-agents.md#editing-page-layout), never another block, and a layout block that is new or changed refers to a subject only by a name that a layout block of the page declares. A new page from `create_markdown` takes text only |
 
 A subject the roles hide gives "Subject not found." in the method and Markdown tools and "Path not found: ..." in `get_property`. The metadata of a folder shows without its `order`, so that it names no hidden child. `list_types`, `update_memory` and the web tools do not touch the graph and are not affected. `create_markdown` can still tell that a hidden child has a name, see [Known Limits](#known-limits).
 
@@ -300,7 +294,7 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Agents (`IAgentPrincipal`) | Every action | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | Every action | Reading or granting themselves roles |
 
-They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role lifts them.
+They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's roles or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role lifts them.
 
 - **Confirmation first**: an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Set Speed** of the sample motor setting `TargetSpeed`, so grant `execute` on operations as carefully as `invoke_operation`.
@@ -327,15 +321,15 @@ Each agent has the setting `Roles`, a list of role names:
   "$type": "HomeBlaze.AI.Agents.LlmAgent",
   "name": "Light Assistant",
   "providerPath": "/Services/ClaudeCli",
-  "roles": ["light-operator"],
-  "allowedTools": ["browse", "search", "get_property", "list_methods", "invoke_query", "invoke_operation"]
+  "roles": ["light-operator"]
 }
 ```
 
-- **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent; `"roles": null` gives no roles. Restrict an agent with `reader` or a custom role.
-- **Edit form**: the field "Roles" offers the built-in roles and the custom roles, and each selected role shows as a chip below it. A name that is no role, such as a deleted custom role or the old name of a renamed one, shows as an error chip with the tooltip "Unknown role" that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for names, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
-- **Settings tab**: lists the roles, and the reason when the agent is denied everything.
-- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations, in its dialog or in `Authorization.json`, applies to the next tool call, also within a running turn and on the agent MCP route of the Claude CLI provider. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
+- **Default**: `["reader"]`, for a new agent and for a file without the setting; `"roles": null` gives no roles. Give an agent `operator` or a custom role to let it act.
+- **Tools**: the roles decide the graph tools of the agent, see [Roles and Tools](#roles-and-tools). `AllowedTools` holds only the web tools; graph tool names in it, such as from an older file, are ignored.
+- **Edit form**: the field "Roles" offers the built-in roles and the custom roles, and each selected role shows as a chip below it. A name that is no role, such as a deleted custom role or the old name of a renamed one, shows as an error chip with the tooltip "Unknown role" that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for names, with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything. The Tools tab shows the graph tools the selected roles give, read-only, the switches of the web tools, and a warning while a web tool is on.
+- **Settings tab**: lists the roles, the graph tools they give and the web tools, and the reason when the agent is denied everything.
+- **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations, in its dialog or in `Authorization.json`, applies to the next tool call, also within a running turn and on the agent MCP route of the Claude CLI provider. The tools a turn offers and the "Invalid roles" status are taken when the turn starts.
 
 ### Invalid Roles
 
@@ -347,13 +341,13 @@ When the roles cannot be used, the agent shows the status Error with "Invalid ro
 - why a custom role does not compile, see [Status and Usage](#status-and-usage),
 - "Role '...' is unavailable: ...", for a role whose name breaks the rule for names or while [several Authorization subjects](#one-authorization-subject) exist.
 
-Turns still run, but every tool call is denied, so the agent can tell you what it cannot do. The status is checked again when the agent starts, when its settings are saved, after each turn and when a role or the `Authorization` subject changes, so it follows a saved role or an edit of `Authorization.json` without waiting for a turn.
+Turns still run with `update_memory` and the web tools only, so the agent can tell you what it cannot do. The status is checked again when the agent starts, when its settings are saved, after each turn and when a role or the `Authorization` subject changes, so it follows a saved role or an edit of `Authorization.json` without waiting for a turn.
 
 ---
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `operator` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, write properties and run operations, but cannot edit pages, read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
+Clients of `/mcp` use the role `operator` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, write properties, run operations and edit page text and layout, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
 
 ---
 
@@ -375,7 +369,7 @@ Agents and `/mcp` clients cannot call these methods yet, whatever their roles al
 | `GetRecentEvents` and `GetRecentLogs` of the host system | They return the events and log entries of every subject, whose paths, payloads and texts can name what the roles hide | Read them in the HomeBlaze UI |
 | `TestNow` of an automation rule | It evaluates the rule against every value it reads and returns the evaluated arguments | Test the rule in the HomeBlaze UI |
 
-`list_methods` and `$methods` leave them out, and each call gives "'Name' cannot be called through MCP" with what to do instead. They are opened up once the methods check the permissions of their caller themselves. For the same reason, a page edit cannot add a reference of a layout block to a subject, see `edit` in [Actions](#actions).
+`list_methods` and `$methods` leave them out, and each call gives "'Name' cannot be called through MCP" with what to do instead. They are opened up once the methods check the permissions of their caller themselves. For the same reason, a page edit cannot add a reference of a layout block to a subject, see `execute` in [Actions](#actions).
 
 ## File Format
 
@@ -398,7 +392,7 @@ The `Authorization` subject is stored as JSON, such as `Files/Authorization.json
 - **`allow`** runs the four operations on every subject that is an `ILightbulb`, such as a Philips Hue light, wherever it is: a pattern `**/Name` selects the member of that name anywhere. A light that does not implement `IBrightnessController` has no `SetBrightness`, so that pattern matches nothing there.
 - **`deny`** removes them again for the lights at and below `/Devices/Bedroom`; `/**` makes the pattern cover the whole branch. A pattern starts at the root and has no leading `/`, so it is `Devices/Bedroom/**`.
 
-Give an agent this role with `"roles": ["light-operator"]` and allow `invoke_operation`, see [Agents](#agents). The role allows no `write`, so the agent cannot write a property even with `set_property` allowed.
+Give an agent this role with `"roles": ["light-operator"]`, see [Agents](#agents). Its turns then get `invoke_operation`, which runs only these operations, and no `set_property`, as the role allows no `write`.
 
 A role has these settings, each optional:
 
@@ -411,6 +405,45 @@ A role has these settings, each optional:
 - A rule is an object with the arrays `paths`, `types`, `tags` and `actions`, the fields of a rule card. Only `actions` is required.
 - Action names and tags compare ignoring case. Role names, types and path patterns compare exactly.
 - An unknown property, such as `path` instead of `paths`, makes the file unreadable rather than widening a rule: it then loads as a plain JSON file without roles, and agents that name its roles get "Role '...' is not defined.".
+
+### Recipes
+
+Add these roles in the edit dialog of a new role, or write them into the `roles` of `Authorization.json`, and give them to agents together with a built-in role.
+
+#### Let an agent edit pages but nothing else
+
+`page-editor` runs **Replace Text** and **Replace Content** of every page. An agent with `["reader", "page-editor"]` reads everything, changes the text and layout blocks of pages, and gets `invoke_operation`, `edit_markdown` and `write_markdown`, but runs no other operation and writes no property:
+
+```json
+"page-editor": {
+  "allow": [ { "types": [ "HomeBlaze.Storage.Files.MarkdownFile" ], "paths": [ "**/ReplaceText", "**/ReplaceContent" ], "actions": [ "read", "execute" ] } ]
+}
+```
+
+Add `paths` such as `Notes/**/ReplaceText` instead of `**/ReplaceText` to limit it to some pages.
+
+#### Take page editing away
+
+`no-page-editing` denies the same two operations. An agent with `["operator", "no-page-editing"]` operates devices and sends notifications but cannot change pages, which keeps a steered agent from planting text that other agents and people read. It is still offered `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every call of them, and of the two operations through `invoke_operation`, is refused:
+
+```json
+"no-page-editing": {
+  "deny": [ { "types": [ "HomeBlaze.Storage.Files.MarkdownFile" ], "paths": [ "**/ReplaceText", "**/ReplaceContent" ], "actions": [ "execute" ] } ]
+}
+```
+
+Give it to agents that read untrusted text, such as web content or pages many people edit.
+
+#### Operator without operations
+
+`write-only-operator` writes properties like `operator` but runs no operation, so it changes state values but sends no notification, changes no page and starts nothing. Its agents get `set_property`, and are still offered `invoke_operation`, `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every operation they call is refused. The edit form may show the stronger web warning for such an agent for the same reason:
+
+```json
+"write-only-operator": {
+  "includes": [ "operator" ],
+  "deny": [ { "tags": [ "operation" ], "actions": [ "execute" ] } ]
+}
+```
 
 ---
 
@@ -433,6 +466,6 @@ A role has these settings, each optional:
 
 ## Related Documentation
 
-- [AI Agents](ai-agents.md) - The agents and their `AllowedTools`
+- [AI Agents](ai-agents.md) - The agents, their tools and the web tools
 - [Configuration](configuration.md#mcpserver) - The external MCP server
 - [Security Design](../architecture/design/security.md) - The design of graph authorization

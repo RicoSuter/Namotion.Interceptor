@@ -61,15 +61,15 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     public async Task WhenRolesAreSelected_ThenTheSelectedOnesKeepTheirOrderAndNewOnesAreAppended()
     {
         // Arrange
-        var component = RenderSelector([BuiltInRoles.AgentName, BuiltInRoles.ReaderName]);
+        var component = RenderSelector(["kitchen", BuiltInRoles.ReaderName]);
         var select = component.FindComponent<MudSelect<string>>();
 
         // Act
         await component.InvokeAsync(() => select.Instance.SelectedValuesChanged.InvokeAsync(
-            [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName, "kitchen"]));
+            [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName]));
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "kitchen"], _changedSelection);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], _changedSelection);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, "kitchen", "ghost"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "kitchen", "ghost"], options);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName, BuiltInRoles.AgentName], options);
+        Assert.Equal([BuiltInRoles.OperatorName], options);
     }
 
     [Fact]

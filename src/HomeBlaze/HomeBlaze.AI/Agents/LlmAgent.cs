@@ -91,8 +91,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         Memory = new AgentMemory(filePath: null, services.TimeProvider, logger);
         Memory.Changed += RaiseStateChanged;
         WatchPaths = [];
-        AllowedTools = [.. AgentToolSet.DefaultAllowedTools];
-        Roles = [BuiltInRoles.OperatorName];
+        AllowedTools = [];
+        Roles = [BuiltInRoles.ReaderName];
         MinRunInterval = TimeSpan.FromMinutes(1);
         TurnTimeout = TimeSpan.FromMinutes(5);
         MaxToolCallsPerTurn = 25;
@@ -119,13 +119,18 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     [Configuration]
     public partial TimeSpan MinRunInterval { get; set; }
 
+    /// <summary>
+    /// The web tools the agent may use, of <see cref="AgentBackendTool.WebTools"/>: none by default, empty when set to
+    /// null, and other names, such as graph tools of older agent files, are dropped. The graph tools follow from
+    /// <see cref="Roles"/>, see <see cref="AgentToolNames.Derive"/>.
+    /// </summary>
     [Configuration]
     public partial string[] AllowedTools { get; set; }
 
     /// <summary>
-    /// The names of the roles that decide what the agent's tools may read, write, execute and read the history of;
-    /// <see cref="AllowedTools"/> decides which tools it has. <see cref="BuiltInRoles.OperatorName"/> by default; empty when
-    /// set to null. Replaced as a whole, never changed in place.
+    /// The names of the roles that decide which graph tools the agent has, see <see cref="AgentToolNames.Derive"/>, and what
+    /// they may read, write, execute and read the history of. <see cref="BuiltInRoles.ReaderName"/> by default, also for
+    /// an agent file without the setting; empty when set to null. Replaced as a whole, never changed in place.
     /// </summary>
     [Configuration]
     public partial string[] Roles { get; set; }
@@ -406,7 +411,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     // A configuration file may hold an explicit null, which the rest of the agent never expects.
     partial void OnWatchPathsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
-    partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
+    partial void OnAllowedToolsChanging(ref string[] newValue, ref bool cancel) =>
+        newValue = newValue is null ? [] : Array.FindAll(newValue, name => AgentBackendTool.WebTools.Any(tool => tool.Name == name));
 
     partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 

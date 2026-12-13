@@ -141,6 +141,25 @@ public sealed class RuleCardTests : RoleEditorTestContext
     }
 
     [Fact]
+    public void WhenTheTagsFieldIsOpened_ThenOptInTagsAreMarked()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Allow = [new PermissionRule { Actions = [PermissionAction.Read] }];
+
+        // Act
+        var component = RenderEditor(role);
+
+        // Assert
+        var card = GetCards(component, "allow")[0];
+        foreach (var tag in MemberTags.All)
+        {
+            var label = card.QuerySelector($"[data-testid='rule-tag-{tag}']")!.Closest("label")!.TextContent;
+            Assert.Equal(MemberTags.OptIn.Contains(tag), label.Contains("opt-in"));
+        }
+    }
+
+    [Fact]
     public async Task WhenATagIsChecked_ThenTheRuleSelectsIt()
     {
         // Arrange

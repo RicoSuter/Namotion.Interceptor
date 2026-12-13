@@ -21,7 +21,7 @@ HomeBlaze treats AI as a first-class concern with two complementary modes: **bui
 | Aspect | Built-in Agent | External Agent (MCP) |
 |--------|---------------|---------------------|
 | Runtime | In-process subject | Remote MCP client |
-| Tool access | `AIFunction` calls in-process (Anthropic and OpenAI providers), or the per-turn MCP route `/mcp/agents` (Claude CLI provider); only the agent's `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
+| Tool access | `AIFunction` calls in-process (Anthropic and OpenAI providers), or the per-turn MCP route `/mcp/agents` (Claude CLI provider); only the tools the agent's roles allow, plus the web tools switched on in `AllowedTools` | MCP protocol on `/mcp`, read-only unless configured otherwise |
 | LLM configuration | Model and effort per mode on the agent; the API key or the CLI path on the provider subject | Client-side |
 | Visibility | Visible as subject in knowledge graph | Not visible in graph |
 | Interaction | Background runs (poll, debounced change under watch paths, Run now) plus a chat | Pull only (push TBD, depends on MCP evolution) |
@@ -114,7 +114,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - **Size**: at most 64 KB of source with hidden values as `***`, so the limit reveals nothing about them.
 - **Write path**: the page editor's, so an open page updates as after a save, see the write lock in [Storage](storage.md). JSON and other files have no such operations.
 
-With `edit` on a page, the agent's Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks; `create_markdown` takes text only.
+Where the agent's roles let it run `ReplaceText` or `ReplaceContent` of a page, its Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks; `create_markdown` takes text only.
 
 - **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.
@@ -177,7 +177,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 - Each turn registers its tool set under a random bearer token. A request lists and calls exactly that turn's tools, with no prompts or resources.
 - Closing the tool set at the end of the turn makes a call that passed the token check just before fail without running.
 
-**Tool scoping.** `AllowedTools` decides which tools a turn has and the agent's `Roles` what they reach, see [Security](security.md#principals). `AllowedTools` is enforced where the tools are served: an API provider's backend receives only the allowed functions, and the agent route lists and calls only the turn's tool set. A per-turn tool-call budget returns an error result once exhausted, so the model answers with what it has; `update_memory` is exempt. Every call is recorded in the timeline with previews of its arguments and result.
+**Tool scoping.** The agent's `Roles` decide which graph tools a turn has and what they reach, see [Security](security.md#principals). When a turn starts, `AgentToolNames.Derive` offers a graph tool only when the policy of the roles may allow its action somewhere (`AuthorizationPolicy.MayAllow`), such as `invoke_operation` for `execute` on an operation, and adds `update_memory` and the web tools switched on in `AllowedTools`, which touch no member and so are the only per-agent switch. `create_markdown` is never offered. The set is enforced where the tools are served, for chats and background runs alike: an API provider's backend receives only its functions, and the agent route lists and calls only the turn's tool set. Each call still asks the policy for the member it touches, so an offered tool can be refused. A per-turn tool-call budget returns an error result once exhausted, so the model answers with what it has; `update_memory` is exempt. Every call is recorded in the timeline with previews of its arguments and result.
 
 **Triggers.** A scheduler starts background runs on the poll interval, on changes of `[State]` properties under the watch paths (buffered briefly, never on properties of agents or providers), and on Run now. Runs never overlap, requests during a run coalesce into one follow-up run, and automatic runs keep `MinRunInterval` between starts. Failures back off, configuration failures pause until the configuration is saved or a turn succeeds, and usage limits pause until the reported reset; the timings are in [Triggers](../../administration/ai-agents.md#triggers).
 
@@ -203,7 +203,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 
 | Stage | Description |
 |-------|-------------|
-| Stage 1 [Implemented] | `LlmAgent` with the Claude CLI, Anthropic and OpenAI-compatible providers. Read-only by default, per-agent `AllowedTools`. Poll and debounced change triggers, chat, agent memory |
+| Stage 1 [Implemented] | `LlmAgent` with the Claude CLI, Anthropic and OpenAI-compatible providers. Read-only by default (role `reader`), tools derived from the roles, per-agent web tools. Poll and debounced change triggers, chat, agent memory |
 | Stage 2 | Partly implemented: provider subjects; open: declarative trigger filters (for example "temperature > 80"), agent-to-agent calls with recursion limits |
 | Stage 3 | Per-agent roles that scope the tools to subjects [Implemented], see [Security](security.md#graph-authorization-in-progress), and an approval workflow for operations that require confirmation |
 
@@ -214,7 +214,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 | Agent runtime | One agent, with a backend per provider: `FunctionInvokingChatClient` for the API, Claude Code for the CLI | Each backend keeps its natural tool loop; no agent framework is needed |
 | Credentials | On the provider subject: the API key as a secret configuration value, or the login of the local CLI, which HomeBlaze never stores; shared by every agent that references it | One place to change a key, and an agent can move between providers |
 | Interaction model | Background runs on poll, debounced change under watch paths and Run now, plus one chat session per agent; pull-only for external agents | Reacts to events without a rule language; background findings reach the chat |
-| Permissions | Per-agent `AllowedTools` and `Roles`, enforced where tools are served; system rules keep secrets, configuration writes, agents, the roles and confirmation-required operations off-limits to every MCP client | CLI flags and prompts alone are not a security boundary |
+| Permissions | Per-agent `Roles`, which also decide the tools, and web tool switches, enforced where tools are served; system rules keep secrets, configuration writes, agents, the roles and confirmation-required operations off-limits to every MCP client | CLI flags and prompts alone are not a security boundary |
 | Session model | Separate background runs, one chat session, agent-owned memory | Continuity at a predictable cost per run; a perpetual session would resend a growing context on every tick |
 | Tool split | Core 5 tools in `Namotion.Interceptor.Mcp`, method tools in `HomeBlaze.AI`, history tool in `HomeBlaze.History.Mcp` | Methods are a HomeBlaze convention, and a tool ships with the feature it exposes |
 | Agent writes | Local writes, no source tagging | Source mechanism is for connector feedback-loop prevention, not attribution |
