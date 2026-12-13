@@ -232,6 +232,7 @@ internal sealed class StorageReconciler
 
                 entry.Key = key;
                 entry.Subject = null;
+                entry.AppliedConfiguration = null;
                 continue;
             }
 
@@ -462,6 +463,7 @@ internal sealed class StorageReconciler
                 entry.Subject = null;
                 entry.Version = default;
                 entry.Hash = null;
+                entry.AppliedConfiguration = null;
             }
         }
     }
@@ -641,6 +643,7 @@ internal sealed class StorageReconciler
             {
                 entry.Hash = hash;
                 entry.Subject = candidates[0].Subject;
+                entry.AppliedConfiguration = candidates[0].AppliedConfiguration;
                 _hasUnappliedMove = true;
             }
             else
@@ -649,6 +652,7 @@ internal sealed class StorageReconciler
                 entry.Hash = converted.Hash;
                 entry.Version = converted.Version;
                 entry.Subject = CreateFromJson(listed.Path, converted.Text, entry.Version);
+                entry.AppliedConfiguration = entry.Subject is IConfigurable ? converted.Text : null;
             }
         }
         else
@@ -912,7 +916,7 @@ internal sealed class StorageReconciler
     {
         // Text that is not valid JSON fails here for a configurable subject, which then keeps what it has:
         // a file that is being written is no reason to stop a device.
-        if (entry.Subject is IConfigurable configurable && (!StoragePath.IsJson(entry.Path) || FileSubjectFactory.DescribesTypeOf(entry.Subject, json)))
+        if (entry.Subject is IConfigurable configurable && (!StoragePath.IsJson(entry.Path) || CanUpdateInPlace(entry, json)))
         {
             // From here on the subject holds neither content until the configuration is applied. Not earlier:
             // text that was rejected above has not touched the subject.
@@ -925,6 +929,7 @@ internal sealed class StorageReconciler
                 // Replaced rather than updated: a key that the file no longer has gets its default, as after a restart.
                 _serializer.ReplaceConfiguration(entry.Subject, json, skipped.Add);
                 _subjectFactory.LogSkippedProperties(entry.Path, skipped);
+                entry.AppliedConfiguration = StoragePath.IsJson(entry.Path) ? json : null;
             }
 
             await configurable.ApplyConfigurationAsync(cancellationToken);
@@ -947,10 +952,23 @@ internal sealed class StorageReconciler
 
         _subjectFactory.Release(entry.Subject);
 
-        _index.Set(new StorageEntry { Path = entry.Path, IsFolder = false, Version = version, Hash = hash, Subject = subject });
+        _index.Set(new StorageEntry
+        {
+            Path = entry.Path,
+            IsFolder = false,
+            Version = version,
+            Hash = hash,
+            Subject = subject,
+            AppliedConfiguration = subject is IConfigurable ? json : null
+        });
         _logger?.LogInformation("Replaced the subject of: {Path}", entry.Path);
         return true;
     }
+
+    private static bool CanUpdateInPlace(StorageEntry entry, string json) =>
+        FileSubjectFactory.DescribesTypeOf(entry.Subject!, json) &&
+        ConfigurationUpdatePolicy.CanUpdateInPlace(
+            entry.Subject!.GetType(), json, entry.AppliedConfiguration, null, ConfigurationNaming.JsonProperty, replaces: true);
 
     private static void SetMetadata(IStorageFile file, StorageVersion version)
     {
