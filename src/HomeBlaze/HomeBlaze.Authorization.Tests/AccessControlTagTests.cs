@@ -43,7 +43,11 @@ public class AccessControlTagTests
             .ToList();
 
         // Assert
-        Assert.All(decisions, decision => Assert.Equal(auditor.Allow[0], decision.AllowedByRule));
+        Assert.All(decisions, decision =>
+        {
+            Assert.Equal(auditor.Allow[0], decision.AllowedByRule);
+            Assert.True(decision.IsAllowed);
+        });
     }
 
     [Fact]
@@ -56,11 +60,17 @@ public class AccessControlTagTests
 
         // Act
         var decisions = authorization.Properties.Concat(role.Properties)
-            .SelectMany(member => AuthorizationActions.All.Select(action => policy.Explain(member, action)))
+            .SelectMany(member => AuthorizationActions.All.Select(action => (Action: action, Decision: policy.Explain(member, action))))
             .ToList();
 
         // Assert
-        Assert.All(decisions, decision => Assert.NotNull(decision.AllowedByRule));
+        // The system rules deny a person without the administrator setting every action on them but read.
+        Assert.All(decisions, item =>
+        {
+            Assert.NotNull(item.Decision.AllowedByRule);
+            Assert.Equal(item.Action == PermissionAction.Read, item.Decision.IsAllowed);
+            Assert.Equal(item.Action != PermissionAction.Read, item.Decision.IsDeniedBySystem);
+        });
     }
 
     [Fact]

@@ -222,6 +222,40 @@ public class OptInTagTests
     }
 
     [Fact]
+    public void WhenAnAllowRuleNamesTheOptInTagButItsPathDoesNotMatch_ThenItIsNotAllowed()
+    {
+        // Arrange
+        var vault = CreateVault();
+        var pathMisses = CompilePolicy(vault, Role("Reader", allow: [Rule(Read, tags: ["unfiltered"], paths: ["Rooms/**"])]));
+        var pathMatches = CompilePolicy(vault, Role("Reader", allow: [Rule(Read, tags: ["unfiltered"], paths: ["Secret"])]));
+        var secret = Member(vault, nameof(Vault.Secret));
+
+        // Act
+        var canReadWhenThePathMisses = pathMisses.CanRead(secret);
+        var canReadWhenThePathMatches = pathMatches.CanRead(secret);
+
+        // Assert
+        Assert.False(canReadWhenThePathMisses);
+        Assert.True(canReadWhenThePathMatches);
+    }
+
+    [Fact]
+    public void WhenAnAllowRuleMissesTheOptInTagAndItsPath_ThenExplainNamesNoUncoveredTag()
+    {
+        // Arrange
+        var vault = CreateVault();
+        var policy = CompilePolicy(vault, Role("Reader", allow: [Rule(Read, paths: ["Rooms/**"])]));
+
+        // Act
+        var decision = policy.Explain(Member(vault, nameof(Vault.Secret)), PermissionAction.Read);
+
+        // Assert
+        Assert.False(decision.IsAllowed);
+        Assert.Null(decision.AllowedByRule);
+        Assert.Null(decision.UncoveredOptInTag);
+    }
+
+    [Fact]
     public void WhenAnotherAllowRuleCoversTheOptInMember_ThenExplainNamesNoUncoveredTag()
     {
         // Arrange
