@@ -24,7 +24,7 @@ On this page:
 
 ## Roles and Tools
 
-The roles of an agent decide everything its tools do. When a turn starts, the agent gets a graph tool only when its roles allow what the tool does somewhere, such as `invoke_operation` only when some operation may run and `set_property` only when something may be written, see [Tools and permissions](ai-agents.md#tools-and-permissions). Each call then asks the roles for the member it touches: which subjects and properties are readable, which properties it writes, which methods it runs and which history it reads. Only the web tools `web_search` and `web_fetch`, which touch no member, are switched on per agent in its `AllowedTools`.
+The roles of an agent decide everything its tools do. When a turn starts, the agent gets a graph tool only when its roles allow what the tool does somewhere, such as `invoke_operation` only when some operation may run and `set_property` only when something may be written; only allow rules count, so a deny role narrows the calls, not the offered tools, see [Tools and permissions](ai-agents.md#tools-and-permissions). Each call then asks the roles for the member it touches: which subjects and properties are readable, which properties it writes, which methods it runs and which history it reads. Only the web tools `web_search` and `web_fetch`, which touch no member, are switched on per agent in its `AllowedTools`.
 
 An agent with only the role `reader` gets no `invoke_operation` and no `set_property`. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
 
@@ -129,7 +129,7 @@ Add `paths` such as `Notes/**/ReplaceText` instead of `**/ReplaceText` to limit 
 
 #### Take page editing away
 
-`no-page-editing` denies the same two operations. An agent with `["operator", "no-page-editing"]` operates devices and sends notifications but cannot change pages, which keeps a steered agent from planting text that other agents and people read:
+`no-page-editing` denies the same two operations. An agent with `["operator", "no-page-editing"]` operates devices and sends notifications but cannot change pages, which keeps a steered agent from planting text that other agents and people read. It is still offered `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every call of them, and of the two operations through `invoke_operation`, is refused:
 
 ```json
 "no-page-editing": {
@@ -141,7 +141,7 @@ Give it to agents that read untrusted text, such as web content or pages many pe
 
 #### Operator without operations
 
-`write-only-operator` writes properties like `operator` but runs no operation, so it changes state values but sends no notification, changes no page and starts nothing. Its agents get `set_property` and no `invoke_operation`:
+`write-only-operator` writes properties like `operator` but runs no operation, so it changes state values but sends no notification, changes no page and starts nothing. Its agents get `set_property`, and are still offered `invoke_operation`, `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every operation they call is refused. The edit form may show the stronger web warning for such an agent for the same reason:
 
 ```json
 "write-only-operator": {

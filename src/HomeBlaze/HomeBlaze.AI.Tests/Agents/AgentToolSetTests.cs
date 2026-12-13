@@ -53,6 +53,23 @@ public class AgentToolSetTests
         Assert.Equal(["update_memory"], toolSet.Tools.Select(tool => tool.Name));
     }
 
+    [Theory]
+    [InlineData(new[] { "browse" }, true)]
+    [InlineData(new[] { "browse", "invoke_operation" }, false)]
+    [InlineData(new[] { "browse", "invoke_query" }, true)]
+    [InlineData(new[] { "set_property" }, false)]
+    [InlineData(new[] { "browse", "edit_markdown" }, false)]
+    [InlineData(new[] { "write_markdown" }, false)]
+    [InlineData(new[] { "create_markdown" }, false)]
+    public void WhenCheckingToolNames_ThenStateChangingToolsDisableReadOnly(string[] toolNames, bool expected)
+    {
+        // Act
+        var isReadOnly = AgentToolNames.IsReadOnly(toolNames);
+
+        // Assert
+        Assert.Equal(expected, isReadOnly);
+    }
+
     [Fact]
     public void WhenAnAgentHoldsReader_ThenItGetsReadToolsAndUpdateMemoryOnly()
     {
