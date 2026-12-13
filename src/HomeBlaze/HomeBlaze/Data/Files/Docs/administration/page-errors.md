@@ -87,6 +87,10 @@ An expression with a mistake does not take a block down. The page shows the mess
 | `use '==' for equality at position 12` | A single `=` in a comparison | Write `==` |
 | `put a space after '-' at position 2` | An operator directly before a value, like `{{ a -5 }}`, which reads as the number `-5` after `a` | Put a space after the operator, like `a - 5` |
 | `put a space before '-' at position 1` | An operator directly after a path, like `{{ a- b }}`, which makes it part of the path `a-` | Put a space before the operator, like `a - b` |
+| `use '??' for a fallback value at position 2` | A single `?`, like `{{ a ? 0 }}` | Write `??`, like `a ?? 0` |
+| `put parentheses around the '??' fallback at position 2` | A `??` next to a comparison, `and`, `or` or `not`, like `{{ a ?? 0 > 5 }}` | Put the fallback in parentheses, like `(a ?? 0) > 5` |
+| `unknown function 'round' at position 0` | A name directly followed by `(` that is neither `min` nor `max` | Use `min` or `max`. For a path before a parenthesis, put an operator between them, like `Total * (5)`, because a space alone, as in `Total (5)`, gives `unexpected '('`. When `(` is part of a name, percent-encode it as `%28`, see [Limitations](paths.md#limitations) |
+| `'max' takes two or more arguments at position 0` | `min` or `max` with one argument or none, like `{{ max(a) }}` | Give two or more arguments divided by commas, like `max(0, a)` |
 | `invalid duration '5M' at position 11` | A duration with an unknown or upper-case unit, or with units that are not from the largest to the smallest | Write the units `d`, `h`, `m`, `s` and `ms` in lower case and in this order, like `1h30m` |
 | `duration out of range '10675200d' at position 11` | A duration longer than about 29,000 years. A number too large for a computer, like `1e999`, gives `number out of range` | Write a smaller value |
 | `The pipe 'map' takes the name of a value map, such as map:wallbox` | The pipe `map` without a name, or with more than one | Write `map:` and the name of the map |
