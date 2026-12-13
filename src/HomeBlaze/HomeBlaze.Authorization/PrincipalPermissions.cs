@@ -174,7 +174,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     public bool IsVisible(RegisteredSubject subject) =>
         Remember(ref _visibleMemo, subject, static (permissions, visibleSubject) => permissions.DecideIsVisible(visibleSubject));
 
-    private bool DecideIsVisible(RegisteredSubject subject) => _policy.IsVisible(subject) || IsVisibleAdministeredUser(subject);
+    private bool DecideIsVisible(RegisteredSubject subject) => _policy.IsReadable(subject) || IsVisibleAdministeredUser(subject);
 
     // Answers from the memo of the current graph version, deciding and remembering on a miss.
     private bool Remember<TKey>(ref DecisionMemo<TKey>? memoField, TKey key, Func<PrincipalPermissions, TKey, bool> decide)
@@ -293,7 +293,7 @@ public sealed class PrincipalPermissions : IUserPermissions
 
         foreach (var parent in parents)
         {
-            if (_policy.CanRead(parent.Property) && _policy.IsVisible(parent.Property.Parent))
+            if (_policy.CanRead(parent.Property) && _policy.IsReadable(parent.Property.Parent))
             {
                 return true;
             }

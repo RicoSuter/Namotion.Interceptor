@@ -14,7 +14,9 @@ public class MemberDescriptionTests
     private static readonly ImmutableArray<string> PropertyTags = ["note"];
     private static readonly ImmutableArray<string> AttributeTags = ["attribute", "note"];
 
-    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags);
+    private static readonly ImmutableArray<string> DeclaredTags = ["note", "attribute", "other"];
+
+    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags, DeclaredTags);
 
     // The state of the subject that holds the member.
     public enum SubjectState
@@ -145,7 +147,7 @@ public class MemberDescriptionTests
         {
             askedMembers.Add(member);
             return [];
-        });
+        }, DeclaredTags);
         var policy = Compile([Role("Writer", allow: [Rule(Write, tags: ["note"])])], ["Writer"], systemDeny: [], tagProvider);
 
         // Act
