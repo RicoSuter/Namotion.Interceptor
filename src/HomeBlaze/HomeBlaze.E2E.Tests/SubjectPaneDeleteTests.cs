@@ -150,11 +150,17 @@ public class SubjectPaneDeleteTests
     [Fact]
     public async Task WhenAnOperatorOpensAStoredSubjectAndARole_ThenNeitherPaneHasADeleteButton()
     {
-        // Arrange
+        // Arrange: operator does not cover the opt-in tag access-control, so a role that names it lets the person read the role.
         var userName = TestNames.Create("operator");
         var roleName = TestNames.Create("deletable");
-        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
-        await SaveRoleAsync(roleName);
+        var auditorName = TestNames.Create("auditor");
+        await SaveRoleAsync(new AuthorizationRole
+        {
+            Name = auditorName,
+            Allow = [new PermissionRule { Tags = [MemberTags.AccessControl], Actions = [PermissionAction.Read] }]
+        });
+        await SaveRoleAsync(new AuthorizationRole { Name = roleName });
+        var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName, auditorName);
         var motor = await _fixture.AddStoredMotorAsync();
         try
         {
@@ -180,7 +186,9 @@ public class SubjectPaneDeleteTests
         finally
         {
             await motor.DisposeAsync();
+            await person.DisposeAsync();
             await DeleteRoleAsync(roleName);
+            await DeleteRoleAsync(auditorName);
         }
     }
 
@@ -204,10 +212,11 @@ public class SubjectPaneDeleteTests
         }
     }
 
-    private async Task SaveRoleAsync(string roleName)
+    private async Task SaveRoleAsync(string roleName) => await SaveRoleAsync(new AuthorizationRole { Name = roleName });
+
+    private async Task SaveRoleAsync(AuthorizationRole role)
     {
-        var result = await _fixture.CreateRoleAdministration()
-            .SaveRoleAsync(null, new AuthorizationRole { Name = roleName }, null, CancellationToken.None);
+        var result = await _fixture.CreateRoleAdministration().SaveRoleAsync(null, role, null, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 
