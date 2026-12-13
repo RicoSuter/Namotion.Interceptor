@@ -3,8 +3,8 @@ using Namotion.Interceptor.Interceptors;
 namespace Namotion.Interceptor.Tests;
 
 /// <summary>
-/// The write terminal stores a value under the subject's lock, while a derived property, which has no backing storage,
-/// runs its setter without it. Both commit under the lock.
+/// The write terminal runs the write delegate and commits under the subject's lock. The registry's dynamic derived
+/// properties rely on that to release the lock around their setter.
 /// </summary>
 public class PropertyWriteSynchronizationTests
 {
@@ -25,28 +25,6 @@ public class PropertyWriteSynchronizationTests
         // Assert
         Assert.True(isWritten);
         Assert.True(isLocked);
-        Assert.Equal(1, ((InterceptorExecutor)executor).Revision);
-        Assert.Equal(hasWriteInterceptor ? 1 : 0, interceptor.Writes);
-        AssertCommitRevision(subject, 1);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenDerivedPropertyValueIsSet_ThenWriteValueRunsWithoutTheSubjectLockAndTheWriteCommits(bool hasWriteInterceptor)
-    {
-        // Arrange
-        var interceptor = new CountingWriteInterceptor();
-        var (subject, executor) = CreateSubject(hasWriteInterceptor ? interceptor : null);
-        bool? isLocked = null;
-
-        // Act
-        var isWritten = executor.SetDerivedPropertyValue(nameof(WideValueSubject.Value), WideValue.Filled(1), default,
-            (writtenSubject, _) => isLocked = Monitor.IsEntered(writtenSubject.SyncRoot));
-
-        // Assert
-        Assert.True(isWritten);
-        Assert.False(isLocked);
         Assert.Equal(1, ((InterceptorExecutor)executor).Revision);
         Assert.Equal(hasWriteInterceptor ? 1 : 0, interceptor.Writes);
         AssertCommitRevision(subject, 1);

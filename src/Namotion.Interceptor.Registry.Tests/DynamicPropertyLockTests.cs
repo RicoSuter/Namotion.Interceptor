@@ -109,6 +109,35 @@ public class DynamicPropertyLockTests
         Assert.True(isLocked);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenDynamicDerivedGetterOrSetterThrows_ThenTheExceptionPropagatesAndTheSubjectLockIsNotHeld(bool isWrite)
+    {
+        // Arrange
+        var person = new Person(CreateContext(hasReadInterceptor: true));
+        var shouldThrow = false;
+        var property = person.TryGetRegisteredSubject()!.AddDerivedProperty("Failing", typeof(string),
+            _ => shouldThrow ? throw new InvalidOperationException("getter") : "A",
+            (_, _) => throw new InvalidOperationException("setter"));
+        shouldThrow = !isWrite;
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+        {
+            if (isWrite)
+            {
+                property.SetValue("B");
+            }
+            else
+            {
+                property.GetValue();
+            }
+        });
+        Assert.Equal(isWrite ? "setter" : "getter", exception.Message);
+        Assert.False(Monitor.IsEntered(((IInterceptorSubject)person).SyncRoot));
+    }
+
     [Fact]
     public void WhenDynamicDerivedPropertyIsReadInARecorderScope_ThenTheReadIsRecorded()
     {

@@ -179,10 +179,8 @@ namespace Namotion.Interceptor.Interceptors
 {
     public interface IInterceptorExecutor : Namotion.Interceptor.IInterceptorSubjectContext
     {
-        TProperty GetDerivedPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue);
         TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue);
         object? InvokeMethod(string methodName, object?[] parameters, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod);
-        bool SetDerivedPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> writeValue);
         bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> writeValue);
     }
     public interface ILifecycleInterceptor
@@ -214,11 +212,9 @@ namespace Namotion.Interceptor.Interceptors
     {
         public InterceptorExecutor(Namotion.Interceptor.IInterceptorSubject subject) { }
         public override bool AddFallbackContext(Namotion.Interceptor.IInterceptorSubjectContext context) { }
-        public TProperty GetDerivedPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         public TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         public object? InvokeMethod(string methodName, object?[] parameters, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod) { }
         public override bool RemoveFallbackContext(Namotion.Interceptor.IInterceptorSubjectContext context) { }
-        public bool SetDerivedPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> writeValue) { }
         public bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> writeValue) { }
         public static Namotion.Interceptor.Interceptors.IInterceptorExecutor GetOrCreate(ref Namotion.Interceptor.Interceptors.IInterceptorExecutor? context, Namotion.Interceptor.IInterceptorSubject subject) { }
         public static TProperty GetPropertyValueWithoutContext<TProperty>(Namotion.Interceptor.IInterceptorSubject subject, string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

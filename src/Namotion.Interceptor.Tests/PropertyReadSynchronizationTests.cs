@@ -91,34 +91,6 @@ public class PropertyReadSynchronizationTests
         Assert.Equal(hasReadInterceptor ? 1 : 0, interceptor.Reads);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenDerivedPropertyValueIsRead_ThenReadValueRunsWithoutTheSubjectLockAndPassesTheObserverAndInterceptors(bool hasReadInterceptor)
-    {
-        // Arrange
-        var interceptor = new CountingReadInterceptor();
-        var observer = new CountingReadObserver();
-        var executor = CreateExecutor(hasReadInterceptor ? interceptor : null);
-
-        // Act
-        bool isLocked;
-        PropertyAccessObservation.ReadObserver = observer;
-        try
-        {
-            isLocked = executor.GetDerivedPropertyValue(nameof(WideValueSubject.Value), subject => Monitor.IsEntered(subject.SyncRoot));
-        }
-        finally
-        {
-            PropertyAccessObservation.ReadObserver = null;
-        }
-
-        // Assert
-        Assert.False(isLocked);
-        Assert.Equal(1, observer.Reads);
-        Assert.Equal(hasReadInterceptor ? 1 : 0, interceptor.Reads);
-    }
-
     private static IInterceptorExecutor CreateExecutor(IReadInterceptor? readInterceptor)
     {
         var context = InterceptorSubjectContext.Create();
@@ -139,13 +111,6 @@ public class PropertyReadSynchronizationTests
             Reads++;
             return next(ref context);
         }
-    }
-
-    private sealed class CountingReadObserver : IPropertyReadObserver
-    {
-        public int Reads { get; private set; }
-
-        public void OnPropertyRead(in PropertyReadObservation read) => Reads++;
     }
 
     private sealed class PassThroughWriteInterceptor : IWriteInterceptor

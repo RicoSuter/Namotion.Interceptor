@@ -20,7 +20,7 @@ public partial class LinkedNode
     public int OtherValue => ReadOtherValue();
 
     /// <summary>Reads <see cref="Value"/> of the other node after <see cref="BeforeReadingOther"/>.</summary>
-    public int ReadOtherValue()
+    private int ReadOtherValue()
     {
         var other = Other;
         BeforeReadingOther?.Invoke();

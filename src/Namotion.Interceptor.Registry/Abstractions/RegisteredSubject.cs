@@ -338,37 +338,21 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
-        Func<IInterceptorSubject, object?>? readValue = null;
-        Action<IInterceptorSubject, object?>? writeValue = null;
+        // The delegates the read and write terminals call under the subject's lock.
+        var readValue = getValue;
+        var writeValue = setValue;
         if (attributes.Any(attribute => attribute is DerivedAttribute))
         {
             if (getValue is not null)
             {
                 // A dynamic getter can read itself through other properties, which would otherwise recurse until the stack overflows.
                 getValue = new DerivedGetterReentrancyGuard(name, type, getValue).GetValue;
-
-                // Without the subject's lock, like a generated derived getter: a getter that reads another subject
-                // would otherwise take that subject's lock inside this one's, and two such subjects deadlock.
-                readValue = s => ((IInterceptorExecutor)s.Context).GetDerivedPropertyValue(name, getValue);
-            }
-
-            // Without the subject's lock for the same reason: a setter writes other properties, and those writes
-            // take the locks of their subjects and of the derived properties they recalculate.
-            if (setValue is not null)
-            {
-                writeValue = (s, v) => ((IInterceptorExecutor)s.Context).SetDerivedPropertyValue(name, v, getValue?.Invoke(s), setValue);
-            }
-        }
-        else
-        {
-            if (getValue is not null)
-            {
-                readValue = s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, getValue);
+                readValue = subject => DerivedAccessorLockRelease.GetValue(subject, getValue);
             }
 
             if (setValue is not null)
             {
-                writeValue = (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), setValue);
+                writeValue = (subject, value) => DerivedAccessorLockRelease.SetValue(subject, value, setValue);
             }
         }
 
@@ -384,8 +368,8 @@ public class RegisteredSubject
                 name,
                 type,
                 attributes,
-                readValue,
-                writeValue,
+                readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
+                writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
                 isIntercepted: true,
                 isDynamic: true));
         }

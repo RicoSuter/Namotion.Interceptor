@@ -34,10 +34,6 @@ public struct PropertyReadContext<TProperty>
     // per-call state belongs on the per-call context, which is also robust against reentrant reads.
     internal Func<IInterceptorSubject, TProperty>? Terminal;
 
-    // Set for a property without backing storage (a derived property): the terminal then runs the read
-    // without the subject's lock, because the read runs user code that locks other subjects.
-    internal readonly bool HasNoBackingStorage;
-
     /// <summary>
     /// Gets the property to read a value from.
     /// </summary>
@@ -45,9 +41,8 @@ public struct PropertyReadContext<TProperty>
 
     // Internal so every meaningfully constructed context comes from the library's execution entry
     // points, which always thread the per-call chain state (such as the terminal) through it.
-    internal PropertyReadContext(PropertyReference property, bool hasNoBackingStorage = false)
+    internal PropertyReadContext(PropertyReference property)
     {
         Property = property;
-        HasNoBackingStorage = hasNoBackingStorage;
     }
 }

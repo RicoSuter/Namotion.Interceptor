@@ -65,10 +65,6 @@ public struct PropertyWriteContext<TProperty>
     // getter at publish time could return a later value that never coexisted with CurrentValue.
     internal readonly bool FinalValueIsNewValue;
 
-    // Set for a property without backing storage (a derived property with a setter): the terminal then runs the
-    // write without the subject's lock, because the write runs user code that writes other subjects.
-    internal readonly bool HasNoBackingStorage;
-
     /// <summary>
     /// Gets whether this write publishes a derived property's calculated value, which is already committed
     /// and returned by the getter. An interceptor must not veto or throw for this write; it may only drop it as
@@ -127,14 +123,13 @@ public struct PropertyWriteContext<TProperty>
     /// Internal so every meaningfully constructed context comes from the library's execution
     /// entry points, which always thread the per-call chain state (such as the terminal) through it.
     /// </summary>
-    internal PropertyWriteContext(InterceptorExecutor executor, PropertyReference property, TProperty currentValue, TProperty newValue, bool hasNoBackingStorage = false)
+    internal PropertyWriteContext(InterceptorExecutor executor, PropertyReference property, TProperty currentValue, TProperty newValue)
     {
         Executor = executor;
         Property = property;
         CurrentValue = currentValue;
         NewValue = newValue;
         IsWritten = false;
-        HasNoBackingStorage = hasNoBackingStorage;
         _writeTimestamp = 0;
         PendingOrigin.TryConsume(in property, out _attempted);
     }
