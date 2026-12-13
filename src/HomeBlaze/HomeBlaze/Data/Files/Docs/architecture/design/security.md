@@ -26,7 +26,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### System Rules
 
-`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. The policy decides an operation that requires confirmation or a user interface through its tag and system rule. `McpMethodInvoker` refuses such an operation as well, before it asks the policy, so the client is told the actual reason and a configuration without the policy, such as `AllowAllMcpAccessPolicy`, still fails closed. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
+`SystemRules` holds the deny rules listed in [System Rules](../../administration/authorization.md#system-rules), which apply to every non-human client. The policy decides an operation that requires confirmation or a user interface through its tag and system rule. `McpMethodInvoker` refuses such an operation as well, before it asks the policy, so the client is told the actual reason and a configuration with another policy still fails closed. `[Browsable(false)]` stays separate: it decides what user interfaces list, not who may reach it.
 
 ### Policies
 

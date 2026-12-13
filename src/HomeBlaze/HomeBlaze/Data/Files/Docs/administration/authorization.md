@@ -146,7 +146,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 4. In the field "Paths", type `**/TurnOn` and press Enter, then do the same for `**/TurnOff`, `**/Toggle` and `**/SetBrightness`. Each pattern becomes a chip of its own and selects the member of that name wherever the light is, see [Path Patterns](#path-patterns).
 5. Under "Actions" of the card, check "execute".
 6. On the tab "Deny", click "Add rule", add `Devices/Bedroom/**` to "Paths" and `HomeBlaze.Abstractions.Devices.Light.ILightbulb` to "Types", and check "execute".
-7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role). A tag marked "(opt-in)" on a card is covered only when the rule checks it, and the preview says so when it is not.
+7. Check the result on the tab "Preview", see [Previewing a Role](#previewing-a-role). A tag marked "(opt-in)" on a card is covered only when the rule checks it, and the preview says so when it is not and no deny applies.
 8. Click "Save". The role is saved into the file of the `Authorization` subject.
 
 [File Format](#file-format) shows the same role as JSON and explains its rules.
@@ -209,7 +209,7 @@ Hovering over a cell shows its explanation, and clicking it shows the explanatio
 - "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb."
 - "Denied by a system rule: deny read, write, history · tags: secret. It overrides reader: allow read, history."
 - "No role allows it."
-- "No role allows it (not covered: name the opt-in tag 'access-control' in Tags)." when an allow rule matched the member but does not check its opt-in tag; check that tag under "Tags a member must all carry" on the rule's card, see [Rule Cards](#rule-cards). A denied member shows the denial only, as naming the tag would not change it.
+- "No role allows it (not covered: name the opt-in tag 'access-control' in Tags)." when an allow rule matched the member but does not check its opt-in tag; check that tag under "Tags a member must all carry" on the rule's card, see [Rule Cards](#rule-cards). A denied member shows the denial only, as naming the tag would not change it. For now a system rule denies every member with `access-control`, so the preview shows that denial.
 
 A method that can be executed but not read cannot be used, so its tick under "execute" is yellow, screen readers announce it as "allowed, cannot be used", and its explanation ends with "It cannot be used, as read is denied: A method is listed and run only when it is readable."
 

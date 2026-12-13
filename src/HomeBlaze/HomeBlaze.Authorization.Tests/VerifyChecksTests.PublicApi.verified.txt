@@ -7,7 +7,7 @@ namespace HomeBlaze.Authorization
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("AdminPanelSettings")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("System")]
-    [System.ComponentModel.Description("Custom roles that grant agents and MCP clients access to the subjects")]
+    [System.ComponentModel.Description("Custom roles that agents hold")]
     [System.ComponentModel.DisplayName("Authorization")]
     public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
