@@ -34,7 +34,7 @@ internal static class ExpressionHints
         for (var index = 0; index < tokens.Length; index++)
         {
             var isRightOfComparison = index >= 2 && ExpressionRows.IsOperator(tokens[index - 1]);
-            var hint = isRightOfComparison && IsBareWord(tokens[index], variables) && !IsFollowedByArithmetic(tokens, index + 1)
+            var hint = isRightOfComparison && IsBareWord(tokens[index], variables) && !IsFollowedByPathOperator(tokens, index + 1)
                 ? GetTextHint(tokens[index - 2], tokens[index], variables)
                 : GetCaseHint(tokens[index], variables);
             if (hint is not null)
@@ -49,12 +49,13 @@ internal static class ExpressionHints
     // Parentheses around a condition are not part of its tokens.
     private static string Unwrap(string token) => token.TrimStart('(').TrimEnd(')');
 
-    // In "x > Now - 5m" the word is an operand of arithmetic, which reads it as a path, not as text.
-    private static bool IsFollowedByArithmetic(string[] tokens, int index) =>
+    // In "x > Now - 5m" the word is an operand of arithmetic, and in "x > Limit ?? 5" one of '??', which read it as a path,
+    // not as text.
+    private static bool IsFollowedByPathOperator(string[] tokens, int index) =>
         index < tokens.Length &&
         tokens[index].Length > 0 &&
-        ExpressionRows.ArithmeticSymbols.Contains(tokens[index][..1]) &&
-        (tokens[index].Length == 1 || tokens[index][1] == '(');
+        (tokens[index].StartsWith("??", StringComparison.Ordinal) ||
+         (ExpressionRows.ArithmeticSymbols.Contains(tokens[index][..1]) && (tokens[index].Length == 1 || tokens[index][1] == '(')));
 
     private static ExpressionHint GetTextHint(string left, string word, ImmutableArray<string> variables)
     {
@@ -85,11 +86,12 @@ internal static class ExpressionHints
             : null;
     }
 
+    // A function call, as in "x > max(a, b)", and a word glued to '??', as in "x > Limit??5", are no bare word.
     private static bool IsBareWord(string token, ImmutableArray<string> variables) =>
         token.Length > 0 &&
         (char.IsLetter(token[0]) || token[0] == '_') &&
-        token.IndexOf(PathSeparator) < 0 &&
-        token.IndexOf('[') < 0 &&
+        token.AsSpan().IndexOfAny(PathSeparator, '[', '(') < 0 &&
+        token.IndexOf('?') < 0 &&
         !ExpressionRows.IsKeyword(token) &&
         !variables.Contains(token, StringComparer.Ordinal);
 

@@ -23,11 +23,13 @@ pipe       := name ( ':' argument )*        an argument is a literal or a name
 or         := and ( ( 'or' | '||' ) and )*
 and        := not ( ( 'and' | '&&' ) not )*
 not        := ( 'not' | '!' ) not | comparison
-comparison := sum ( ( '==' | '!=' | '<' | '<=' | '>' | '>=' ) sum )?
+comparison := coalesce ( ( '==' | '!=' | '<' | '<=' | '>' | '>=' ) coalesce )?
+coalesce   := sum ( '??' sum )*
 sum        := product ( ( '+' | '-' ) product )*
 product    := negation ( ( '*' | '/' ) negation )*
 negation   := '-' negation | operand            unless the '-' is the sign of a number, see the Arithmetic rule below
-operand    := literal | path | '(' or ')'
+operand    := literal | path | function | '(' or ')'
+function   := name '(' coalesce ( ',' coalesce )+ ')'   the name directly followed by '(', see Functions below
 literal    := number | duration | "text" | 'text' | true | false | null
 ```
 
@@ -37,10 +39,10 @@ literal    := number | duration | "text" | 'text' | true | false | null
 - **Bare operands**: an operand without a comparison is a condition. It is true only when its value is the boolean `true`. Any other value is false, and a missing value is unknown. So when `Device` holds a subject, `Device` is false and `not Device` is true; test for a missing value with `Device == null` instead.
 - **Literals**: a number is a token that starts with a digit or with a dot followed by a digit, with or without the sign that the **Arithmetic** rule below describes, unless it holds the path separator: with `/` as separator `5/2` is a path, but with `:` it is an invalid number and `5:2` is a path. A number is read in the invariant culture. Without an exponent and with at most 28 digits, none beyond the 28th decimal place, it is a `decimal`, so `0.1` is exactly one tenth, and it has no trailing zeros, so `1.50` is written as `1.5`; with an exponent, such as `1e3`, or with more digits it is a `double`, and one beyond the range of `double`, such as `1e999`, is the error `number out of range`. When the separator is `.`, a dot is the decimal point, so `1.5` is a number and `1.5.2` is an invalid number. So a path cannot start with a digit when the separator is `.`, but its later segments can, as in `Device.2nd`. A text is in double or single quotes and has no escapes.
 - **Durations**: a duration is a number followed by a unit, `d`, `h`, `m`, `s` or `ms`, or several such pairs from the largest unit to the smallest, each unit at most once, such as `90s`, `1h30m`, `1.5d` or `-5m`. Units are lower case. It is read as a `TimeSpan`, exact to the tick over its whole range. A token that starts like a number and ends with a letter is a duration, so `30m1h` and `5M` are the error `invalid duration`, and a duration beyond the range of `TimeSpan` is the error `duration out of range`.
-- **A bare word after a comparison operator is text**, such as the name of an enum value in `Mode == Away`, unless it holds the path separator or an index (`Device.Mode`, `Devices[a].Mode`) or is a variable, see [Paths and variables](#paths-and-variables), or is an operand of arithmetic: in `Total > Phase1 + Phase2` both words after `>` are paths. Elsewhere, a word is a path.
-- **A path token** ends at white space, a parenthesis, a quote, or one of `| & = ! < >`. Inside brackets everything up to the closing `]` belongs to the token, so a key may hold any of these characters.
-- **Arithmetic**: `+`, `-`, `*` and `/` stand alone between operands, followed by white space, an opening parenthesis or the end of the text, as in `Power - 100` or `a * (b + c)`. `*` and `/` bind tighter than `+` and `-`, and all four bind tighter than comparisons. A `-` at the start of an operand negates it and binds tighter than `*` and `/`: `-Power`, `-(a + b)` and `- 5m`, and in `x > -Limit` the word `Limit` is a path. So a path cannot start with `-` unless the `-` stands before a digit, as in `-5/2` with `/` as separator. A sign directly before a digit, or before a dot followed by a digit, is part of the number, so `-5` and `-.5` are numbers and `a -5` is the error `put a space after '-'`; `a- b` is the error `put a space before '-'`, and these characters inside a path token are part of the path, as in `notes-v2.md`. See [Arithmetic](#arithmetic).
-- **Limits**: an expression is at most 1000 characters long and nests at most 32 levels, counting parentheses, each `not` and each negation.
+- **A bare word after a comparison operator is text**, such as the name of an enum value in `Mode == Away`, unless it holds the path separator or an index (`Device.Mode`, `Devices[a].Mode`) or is a variable, see [Paths and variables](#paths-and-variables), or is an operand of arithmetic: in `Total > Phase1 + Phase2` both words after `>` are paths. A bare word before `??` is a path too, and a bare word at the end of a chain of `??` is text, so `Mode == Target ?? Eco` compares `Mode` with the value of the path `Target`, or with the text `Eco` while `Target` is missing. A function call after the operator is a function call, as in `Power > max(Limit, 5)`. Elsewhere, a word is a path.
+- **A path token** ends at white space, a parenthesis, a quote, or one of `| & = ! < > ?`, and inside the arguments of a function also at a comma. So `B1??0` reads like `B1 ?? 0`, and a single `?` is the error `use '??' for a fallback value`. Inside brackets everything up to the closing `]` belongs to the token, so a key may hold any of these characters.
+- **Arithmetic**: `+`, `-`, `*` and `/` stand alone between operands, followed by white space, an opening parenthesis or the end of the text, as in `Power - 100` or `a * (b + c)`. `*` and `/` bind tighter than `+` and `-`, and all four bind tighter than `??` and comparisons. A `-` at the start of an operand negates it and binds tighter than `*` and `/`: `-Power`, `-(a + b)` and `- 5m`, and in `x > -Limit` the word `Limit` is a path. So a path cannot start with `-` unless the `-` stands before a digit, as in `-5/2` with `/` as separator. A sign directly before a digit, or before a dot followed by a digit, is part of the number, so `-5` and `-.5` are numbers and `a -5` is the error `put a space after '-'`; `a- b` is the error `put a space before '-'`, and these characters inside a path token are part of the path, as in `notes-v2.md`. See [Arithmetic](#arithmetic).
+- **Limits**: an expression is at most 1000 characters long and nests at most 32 levels, counting parentheses, each function call, each `not` and each negation.
 - **Errors**: `ParsedExpression.TryParse` returns false for a mistake in the text, with an error of the form `<message> at position <n>` and a zero-based position, such as `expected ')' at position 16`. It throws an `ArgumentException` for an invalid path separator, which is a mistake of the host.
 
 ## Paths and variables
@@ -51,7 +53,7 @@ A path uses the syntax of the host: its segments are divided by a separator char
 ParsedExpression.TryParse(text, '.', out var expression, out var error);
 ```
 
-The separator cannot be white space, a letter, a digit, a quote, a bracket or one of `| & = ! < > + - *`, and `TryParse` throws an `ArgumentException` for such a character. `ParsedExpression.Paths` lists the distinct paths of an expression in order of first appearance, and `SinglePath` is the path of an expression that is nothing but one path. How a path resolves is up to the host. When it comes from the [registry](registry.md#path-syntax), the host can resolve it with a path provider.
+The separator cannot be white space, a letter, a digit, a quote, a bracket or one of `| & = ! < > + - * ? ,`, and `TryParse` throws an `ArgumentException` for such a character. `ParsedExpression.Paths` lists the distinct paths of an expression in order of first appearance, and `SinglePath` is the path of an expression that is nothing but one path. How a path resolves is up to the host. When it comes from the [registry](registry.md#path-syntax), the host can resolve it with a path provider.
 
 By default two names are variables with a meaning the host gives them:
 
@@ -104,7 +106,28 @@ Two values that are not null compute by these rules:
 - **Negation**: `-` gives a number or a `TimeSpan` the other sign. An integer negates to a `decimal`, and a `float`, a `double` and a `decimal` keep their type.
 - **Every other pair**, such as a text, a boolean, an instant plus an instant or a duration times a number, is missing, and so is a result beyond the range of its type.
 
-A missing operand makes the result missing, like a path that leads nowhere. A computed value has no property, so a host shows it without the unit of a property. Each operator and negation boxes its result, so it allocates one small object per evaluation; comparisons, literals and conditions allocate nothing, and neither does a negated number or duration literal, such as `-(5)` or `- 5m`, which is read as a literal.
+A missing operand makes the result missing, like a path that leads nowhere. A computed value has no property, so a host shows it without the unit of a property. Each operator and negation boxes its result, so it allocates one small object per evaluation; comparisons, literals, conditions, `??`, `min` and `max` allocate nothing, and neither does a negated number or duration literal, such as `-(5)` or `- 5m`, which is read as a literal.
+
+## Fallback values
+
+`a ?? b` is the value of `a` unless it is missing, then the value of `b`. A value is missing when a path leads nowhere, the value is null, a computation gives no value or a condition is unknown. A `false` or a `0` is a value, so `IsOn ?? true` is false while `IsOn` is false. A chain such as `A ?? B ?? 0` reads its operands from left to right and stops at the first value, so the operands after it are not read.
+
+`??` binds looser than `+` and `-` and tighter than comparisons: `B1 ?? 0 > 5` is `(B1 ?? 0) > 5`, and `B1 ?? 0 + 5` is `B1 ?? (0 + 5)`. A missing operand makes a sum missing, so give each operand of a sum its fallback in parentheses: `Inverter + (Battery1 ?? 0) + (Battery2 ?? 0)`.
+
+The result is the value of the chosen operand itself, with its property, so `??` allocates nothing. A text literal used as a fallback keeps its conversion to a date, so `StartsAt > Planned ?? '2026-01-01'` compares dates.
+
+## Functions
+
+A function call is a name directly followed by `(`, with arguments divided by commas. The functions are built in, and their names are read without regard to case:
+
+| Function | Gives |
+|----------|-------|
+| `min(a, b, ...)` | The smallest argument |
+| `max(a, b, ...)` | The largest argument |
+
+Each takes two or more arguments, and each argument is a value with arithmetic and `??`, such as `max(0, Grid)` or `min(1, max(0, Share))`. A comparison or a condition as an argument needs parentheses. The arguments are ordered by the rules of [Comparisons](#comparisons), so numbers of different types, durations and instants compare as `<` compares them. When an argument is missing, or two arguments have no order, such as a number and a text, the result is missing, like the result of arithmetic. Among equal arguments the first one is the result. The result is the chosen argument itself, with its property, so a call allocates nothing.
+
+A name followed by white space or anything other than `(` is no function call, so a path named `max` is still a path, as in `max > 5`. Another name followed by `(` is the error `unknown function 'name'`, and a call with fewer than two arguments is the error `'max' takes two or more arguments`. Paths in arguments are listed in `ParsedExpression.Paths` like any other path. A comma ends a path token only inside the arguments of a function, so `Devices[a,b].Power` keeps its comma inside the brackets and a pipe argument such as `format:#,##0` keeps its commas.
 
 ## Hosting an expression
 

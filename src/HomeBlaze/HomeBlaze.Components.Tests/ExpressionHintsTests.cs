@@ -54,6 +54,20 @@ public class ExpressionHintsTests
     }
 
     [Theory]
+    [InlineData("/Weather/Temperature > Limit ?? 5")]
+    [InlineData("/Weather/Temperature > Limit??5")]
+    [InlineData("/Weather/Temperature > max(Limit, 5)")]
+    [InlineData("/Weather/Temperature > min(Limit,5)")]
+    public void WhenAWordIsAnOperandOfCoalesceOrAFunction_ThenItIsAPathWithoutATextHint(string text)
+    {
+        // Act
+        var hints = GetShownHints(text, Variables, path => path == "/Weather/Temperature" ? 21.5 : null);
+
+        // Assert
+        Assert.Empty(hints);
+    }
+
+    [Theory]
     [InlineData("/Door/OpenedAt < Now - 5m", "Now")]
     [InlineData("/a > Now/Offset", "Now")]
     [InlineData("Now - ./X > 5m", "Now")]
