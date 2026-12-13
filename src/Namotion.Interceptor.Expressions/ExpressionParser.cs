@@ -642,7 +642,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             {
                 depth--;
             }
-            else if (depth == 0 && (IsDelimiter(character) || (character == ',' && _argumentDepth > 0)))
+            else if (depth == 0 && (IsDelimiter(character) || IsArgumentSeparator(character)))
             {
                 break;
             }
@@ -726,7 +726,9 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
     // White space, a parenthesis, a pipe, a comma between arguments or the end follows the operator, so "a -)" reports
     // the missing value after it.
     private bool StandsAlone(int operatorPosition) =>
-        EndsWord(operatorPosition + 1) || text[operatorPosition + 1] is ')' or '|' || (text[operatorPosition + 1] == ',' && _argumentDepth > 0);
+        EndsWord(operatorPosition + 1) || text[operatorPosition + 1] is ')' or '|' || IsArgumentSeparator(text[operatorPosition + 1]);
+
+    private bool IsArgumentSeparator(char character) => character == ',' && _argumentDepth > 0;
 
     private static bool IsArithmeticSymbol(char character) => character is '+' or '-' or '*' or '/';
 
