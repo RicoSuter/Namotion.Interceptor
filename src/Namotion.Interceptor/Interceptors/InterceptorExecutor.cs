@@ -68,6 +68,14 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public TProperty GetDerivedPropertyValue<TProperty>(string propertyName, Func<IInterceptorSubject, TProperty> readValue)
+    {
+        var context = new PropertyReadContext<TProperty>(new PropertyReference(_subject, propertyName), hasNoBackingStorage: true);
+        PropertyAccessObservation.ReadObserver?.OnPropertyRead(new PropertyReadObservation(context.Property));
+        return ExecuteInterceptedRead(ref context, readValue);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, Action<IInterceptorSubject, TProperty> writeValue)
     {
         var context = new PropertyWriteContext<TProperty>(
@@ -75,6 +83,20 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             new PropertyReference(_subject, propertyName),
             currentValue,
             newValue);
+
+        ExecuteObservedWrite(ref context, writeValue);
+        return context.IsWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool SetDerivedPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, Action<IInterceptorSubject, TProperty> writeValue)
+    {
+        var context = new PropertyWriteContext<TProperty>(
+            this,
+            new PropertyReference(_subject, propertyName),
+            currentValue,
+            newValue,
+            hasNoBackingStorage: true);
 
         ExecuteObservedWrite(ref context, writeValue);
         return context.IsWritten;
