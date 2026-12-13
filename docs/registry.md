@@ -138,9 +138,24 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
-Reads and writes of a dynamic property pass the interceptors. A property added with `AddProperty` without `[Derived]` runs its `getValue` under the subject's lock when it is read and its `setValue` when it is written, like the backing field access of a generated partial property, so a value wider than atomic access cannot tear. Both delegates must therefore access only their backing data: a delegate that reads or writes a property of another subject takes that subject's lock inside this one's, and two subjects that do so concurrently can deadlock. The getter and setter of a dynamic derived property, including one added with `AddDerivedAttribute`, run without the subject's lock, like the getter and setter of a `[Derived]` property of a generated subject: each intercepted property they read or write takes the lock of its own subject, so derived properties of subjects that read or write each other do not deadlock. State that they access besides intercepted properties, for example a captured field that the setter writes and the getter reads, is not synchronized by the library and must be synchronized by the delegates. A getter that reads several properties of its own subject can see some of them before and some after a concurrent write, and a setter's writes are not atomic with its own commit; the recalculation after the write brings the derived value back in line, as for a generated `[Derived]` property.
+#### Locking
 
-A read of a dynamic derived property, including one added with `AddDerivedAttribute`, during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property. A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default, which is not supported. A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
+Reads and writes of every dynamic property pass the interceptors. Which lock their delegates run under depends on the kind of property:
+
+| Kind | `getValue` and `setValue` run | The delegates must |
+|---|---|---|
+| With backing data: `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
+| Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
+
+- Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.
+- A derived getter that reads several properties of its own subject can see some of them before and some after a concurrent write. The recalculation after the write brings the derived value back in line, as for a generated `[Derived]` property.
+- A derived setter's writes are not atomic with the setter's own commit.
+
+#### Cycles
+
+- A read of a dynamic derived property during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property.
+- A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default. This is not supported.
+- A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
 
 ### Lifecycle tracking for dynamic properties
 
