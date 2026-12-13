@@ -184,6 +184,27 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
+    public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnRoles_ThenTheRoleAdministrationRefusesTheirChanges()
+    {
+        // Arrange
+        await using var graph = await PermissionsTestGraph.CreateAsync(
+            roles: [BuiltInRoles.ReaderName, UserManagerRole.Name], customRoles: [UserManagerRole]);
+        var roleAdministration = PermissionServiceCollectionExtensions.CreateRoleAdministration(graph.RoleStore, graph.UserStore, graph.CurrentUser);
+
+        // Act
+        var saved = await roleAdministration.SaveRoleAsync(null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
+        var renamed = await roleAdministration.RenameRoleAsync(UserManagerRole.Name, "managers", CancellationToken.None);
+        var deleted = await roleAdministration.DeleteRoleAsync(UserManagerRole.Name, roleAdministration.GetConcurrencyStamp(UserManagerRole.Name), CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Only a full administrator can manage roles.", saved.Error);
+        Assert.Equal("Only a full administrator can manage roles.", renamed.Error);
+        Assert.Equal("Only a full administrator can manage roles.", deleted.Error);
+        Assert.Null(roleAdministration.GetConcurrencyStamp("guests"));
+        Assert.NotNull(roleAdministration.GetConcurrencyStamp(UserManagerRole.Name));
+    }
+
+    [Fact]
     public async Task WhenTheUserIsAnAdministrator_ThenTheyAdministerAnyMemberAndInvokeAnyOperationThatRequiresAdministration()
     {
         // Arrange

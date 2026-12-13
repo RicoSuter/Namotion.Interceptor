@@ -39,8 +39,7 @@ public interface IUserAdministration
 
     /// <summary>
     /// Makes the user an administrator, or no longer one; their open sessions keep going. Only a full administrator may,
-    /// never for a built-in user, and never so that no unlocked administrator is left while one exists, or, while only
-    /// locked administrators exist, none at all.
+    /// never for a built-in user, and never so that no unlocked administrator is left.
     /// </summary>
     Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken);
 

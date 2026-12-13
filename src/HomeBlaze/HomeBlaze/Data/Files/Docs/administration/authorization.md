@@ -10,7 +10,7 @@ Roles decide what people who sign in, visitors who are not signed in, the built-
 On this page:
 
 - [Signing In](#signing-in): the first start, the empty password of `admin`, initial passwords and recovery with `--reset-admin`
-- [People and Users](#people-and-users): the user operations, [names](#names) and display names, adding and managing users, delegating user management, acting through other roles and the roles with deny rules a person passes on
+- [People and Users](#people-and-users): the user operations, which only full administrators run, [names](#names) and display names, and the built-in users
 - [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
 - [Built-in Roles](#built-in-roles): `reader`, `operator`, `agent` and `everything`
 - [Custom Roles](#custom-roles): the `Authorization` subject and adding, renaming and deleting roles with its operations
@@ -86,7 +86,9 @@ The empty password is accepted again until `admin` sets a new one, so sign in at
 
 ## People and Users
 
-Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are an administrator ("Administrator"), whether an administrator locked them ("Locked"), until when signing in is blocked after [wrong passwords](#signing-in-and-out) ("Signing in blocked until"; once that time has passed, they can sign in again), whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for full administrators, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are an administrator ("Administrator"), whether an administrator locked them ("Locked"), until when signing in is blocked after [wrong passwords](#signing-in-and-out) ("Signing in blocked until"; once that time has passed, they can sign in again), whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+
+Only full administrators manage users and the `mcp` key: no role lets anybody else run these operations, as the [system rules](#system-rules) leave the operations of `Authorization` and `User` to administrators, and a person without the setting gets "Only a full administrator can manage users.". A full administrator assigns any role, whichever roles they hold. People change their own password and display name in the Account dialog.
 
 | Operation | What it does |
 |-----------|--------------|
@@ -99,11 +101,11 @@ Users are managed with operations in the subject browser. Select the `Authorizat
 | "Remove" | Removes the user and ends their sessions |
 | "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, which is closed without one, see [Anonymous and MCP](#anonymous-and-mcp) |
 
-The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers the roles you may assign: every role to a full administrator, and only the roles you hold, counting the roles those include, to anybody else, see [Delegating User Management](#delegating-user-management). When the selection lacks one of your roles with deny rules, the field names it, see [Roles With Deny Rules](#roles-with-deny-rules). The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
+The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers every role to a full administrator and none to anybody else. The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
 
 The pane of a user disables the operations that do not apply to the user, with the reason as tooltip: "Remove", "Reset Password", "Lock", "Unlock", "Set Display Name" and "Set Administrator" on the built-in users, and "Create Key" and "Revoke Key" on every user but `mcp`. Passwords, initial passwords included, and security stamps are never part of a user. Every change of a user, role or the `mcp` key is logged without secrets, as are sign-ins, failed sign-ins and lockouts, which is the record available until an audit trail exists.
 
-One rule protects the installation, counting the people with the setting "Administrator", whatever their roles, as roles never make an administrator, so no change of roles is refused for it: while an unlocked administrator exists, removing or locking the last one, or taking the setting from them, is refused, also for themselves; while only locked administrators exist, a change must leave at least one of them; while none exists, it refuses nothing.
+One rule protects the installation, counting the unlocked people with the setting "Administrator", whatever their roles, as roles never make an administrator, so no change of roles is refused for it: removing or locking the last unlocked administrator, or taking the setting from them, is refused, also for themselves.
 
 ### Names
 
@@ -118,29 +120,6 @@ A person sets their own display name in the Account dialog; this needs no admini
 ### Built-in Users
 
 `anonymous` and `mcp` are built in. They have no password and no display name, cannot sign in, be removed, locked or reset, so their panes show these operations disabled, and only a full administrator changes them. See [Anonymous and MCP](#anonymous-and-mcp).
-
-### Delegating User Management
-
-Managing users needs a full administrator, see [Administration](#administration): no role delegates it, as the [system rules](#system-rules) leave the operations of `Authorization` and `User` to administrators. Nobody, a full administrator included, resets their own password, and the user a full administrator unlocks, resets or gives roles, and the roles they assign, hold each of their roles with deny rules; locking, removing and taking roles away are exempt within limits, see [Roles With Deny Rules](#roles-with-deny-rules). A refused change reports the reason and leaves everything as it was.
-
-### Acting Through Other Roles
-
-A person acts through other roles when they assign roles or change a user who holds roles. One rule decides both, which requires:
-
-- the person holds every one of the roles, counting the roles those include, or is a full administrator, and
-- the roles, counting the roles they include, contain each of the person's roles with deny rules.
-
-Only a full administrator acts through no roles at all. A refusal names what is missing, such as "You can assign only roles you hold. Not held: operator.". [Roles With Deny Rules](#roles-with-deny-rules) explains the second part and the changes of users that only take access away and are exempt from it. Chatting with an agent is decided otherwise, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
-
-### Roles With Deny Rules
-
-Deny rules apply across all roles of a principal: a person holding `kid`, which includes `operator` and denies writing below `/Heating`, cannot write `/Heating`, although `operator` allows it. A user or an agent holding only `operator` is not bound by that deny rule. So whenever a person acts through another user, its roles must contain these roles, see [Acting Through Other Roles](#acting-through-other-roles):
-
-- **Managing users**: the roles a person assigns, when adding a user or changing a user's roles, must include them, and the user they give roles, reset or unlock must already hold them. A `kid` who manages users can assign `operator` together with `kid`, but not `operator` alone, and cannot reset a user holding only `operator`. The refusal names the missing role, such as "The assigned roles must include your roles with deny rules: kid." or "This user does not hold your roles with deny rules: kid.". A change that only takes access away is exempt and needs only the usual rules: locking a user, removing a user, changing a user's roles to no roles at all, and changing them so that the new roles, counting the roles they include, are a subset of what the user holds and still include every one of the person's roles with deny rules that the user holds. So the same `kid` can lock, remove or take roles away from a user holding only `operator`, but not reset them, unlock them or give them a role they did not hold through their roles before. From a user holding `kid` and `operator`, they can take `operator` away or take every role away, but not leave `operator` without `kid`, as dropping `kid` would lift its deny rules from the user. A reset is never exempt, as its initial password lets the person sign in as the user.
-
-Chatting with an agent does not follow this rule: the chat acts with the agent's roles, whatever the deny rules of the person, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
-
-This holds for full administrators as well: one who also holds `kid` assigns and manages only along with `kid`, until the role loses its deny rules or the person loses the role through another full administrator. Taking access away stays open to them, such as removing `operator` from `mcp` or `anonymous`. A role that has no rules the application knows, such as one that is not defined or cannot be used, counts as a role with deny rules. A user or an agent without roles may do nothing, so it never needs them. The [system rules](#system-rules) are not roles and do not count.
 
 ---
 

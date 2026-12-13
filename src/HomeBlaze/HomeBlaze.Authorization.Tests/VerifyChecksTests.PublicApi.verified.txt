@@ -28,7 +28,7 @@ namespace HomeBlaze.Authorization
             "s own dialog. Agents and roles that already name it get its rules.", Icon="Add", RequiresAdministration=true, Title="Add Role")]
         public System.Threading.Tasks.Task AddRoleAsync(string name, [HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IRoleStore roleStore, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Adds a user with an initial password, shown next, with which they sign in once to" +
-            " choose their own. Only the roles you hold can be assigned.", Icon="PersonAdd", RequiresAdministration=true, Title="Add User")]
+            " choose their own.", Icon="PersonAdd", RequiresAdministration=true, Title="Add User")]
         public System.Threading.Tasks.Task<HomeBlaze.Abstractions.OneTimeSecret> AddUserAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, string userName, string? email, [HomeBlaze.Abstractions.Attributes.OperationParameter(Editor="HomeBlaze.Authorization.RoleNames")] string[] roles, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
@@ -202,9 +202,6 @@ namespace HomeBlaze.Authorization
         public bool IsFullAdministrator { get; }
         public HomeBlaze.Authorization.PrincipalKind Kind { get; }
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; }
-        public System.Collections.Generic.IReadOnlySet<string> RoleClosure { get; }
-        public System.Collections.Generic.IReadOnlySet<string> RolesWithDenyRules { get; }
-        public System.Collections.Generic.IReadOnlySet<string> GetRoleClosure(System.Collections.Generic.IReadOnlyCollection<string> roleNames) { }
     }
     public readonly struct PrincipalRoleSet : System.IEquatable<HomeBlaze.Authorization.PrincipalRoleSet>
     {
@@ -282,10 +279,6 @@ namespace HomeBlaze.Authorization
         public string? Error { get; init; }
         public bool Succeeded { get; init; }
         public string? Warning { get; init; }
-    }
-    public static class RoleDelegation
-    {
-        public static System.Collections.Generic.IReadOnlyList<string> GetMissingRolesWithDenyRules(System.Collections.Generic.IReadOnlySet<string> rolesWithDenyRules, System.Collections.Generic.IReadOnlySet<string> targetRoleClosure) { }
     }
     public class StateAttributePathProvider : Namotion.Interceptor.Registry.Paths.PathProviderBase
     {
@@ -407,7 +400,7 @@ namespace HomeBlaze.Authorization
             "name. An empty name removes it.", Icon="DriveFileRenameOutline", RequiresAdministration=true, Title="Set Display Name")]
         public System.Threading.Tasks.Task SetDisplayNameAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, [HomeBlaze.Abstractions.Attributes.OperationParameter(InitialValueProperty="DisplayName")] string? displayName, System.Threading.CancellationToken cancellationToken) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Replaces the roles of the user. Only the roles you hold can be assigned.", Icon="Badge", RequiresAdministration=true, Title="Set Roles")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Replaces the roles of the user.", Icon="Badge", RequiresAdministration=true, Title="Set Roles")]
         public System.Threading.Tasks.Task SetRolesAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, [HomeBlaze.Abstractions.Attributes.OperationParameter(Editor="HomeBlaze.Authorization.RoleNames", InitialValueProperty="Roles")] string[] roles, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="LockOpen", RequiresAdministration=true, Title="Unlock")]
         public System.Threading.Tasks.Task UnlockAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, System.Threading.CancellationToken cancellationToken) { }

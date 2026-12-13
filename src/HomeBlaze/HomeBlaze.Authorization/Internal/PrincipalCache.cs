@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Frozen;
 
 namespace HomeBlaze.Authorization.Internal;
 
@@ -19,9 +18,9 @@ internal sealed class PrincipalCache
     public PrincipalCache(AuthorizationSnapshot snapshot) => _snapshot = snapshot;
 
     /// <summary>
-    /// Gets the policy, role closure, roles with deny rules and whether the principal is a full administrator, all from
-    /// the snapshot; cached per distinct set of names, kind and administrator setting, as policies are. Only a
-    /// <see cref="PrincipalKind.Person"/> is ever an administrator.
+    /// Gets the policy and whether the principal is a full administrator, both from the snapshot; cached per distinct set
+    /// of names, kind and administrator setting, as policies are. Only a <see cref="PrincipalKind.Person"/> is ever an
+    /// administrator.
     /// </summary>
     public PrincipalPolicy Get(IReadOnlyCollection<string> roleNames, PrincipalKind kind, bool isAdministrator)
     {
@@ -74,15 +73,10 @@ internal sealed class PrincipalCache
         }
     }
 
-    private PrincipalPolicy Create(IReadOnlyCollection<string> roleNames, PrincipalKind kind, bool isAdministrator)
-    {
-        var roleClosure = AuthorizationServiceRoleExtensions.GetClosureIn(_snapshot, roleNames);
-        return new PrincipalPolicy(
+    private PrincipalPolicy Create(IReadOnlyCollection<string> roleNames, PrincipalKind kind, bool isAdministrator) =>
+        new(
             _snapshot,
             isAdministrator ? _snapshot.GetAdministratorPolicy(roleNames) : _snapshot.GetPolicy(roleNames, kind),
             kind,
-            isAdministrator,
-            roleClosure.ToFrozenSet(StringComparer.Ordinal),
-            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(_snapshot, roleClosure));
-    }
+            isAdministrator);
 }

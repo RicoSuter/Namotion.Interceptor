@@ -277,20 +277,6 @@ internal sealed class AuthorizationSnapshot
     private static readonly AuthorizationResult GraphNotLoaded =
         new(AuthorizationPolicy.DenyAll, AuthorizationService.GraphNotLoadedError);
 
-    /// <summary>Gets the names the role named <paramref name="name"/>, compared ordinally, includes, or null when there is no such role.</summary>
-    public IReadOnlyList<string>? TryGetIncludes(string name)
-    {
-        var index = IndexOfRole(name);
-        return index >= 0 ? _roles[index].Includes : null;
-    }
-
-    /// <summary>Whether the role named <paramref name="name"/> has a deny rule of its own, or null when there is no such usable role.</summary>
-    public bool? HasDenyRules(string name)
-    {
-        var index = IndexOfRole(name);
-        return index >= 0 ? !_roles[index].Deny.IsDefaultOrEmpty : null;
-    }
-
     private int IndexOfRole(string name)
     {
         for (var index = 0; index < _roles.Length; index++)

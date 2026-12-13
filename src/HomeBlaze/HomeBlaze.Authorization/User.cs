@@ -255,7 +255,7 @@ public partial class User : ITitleProvider
     }
 
     /// <summary>Replaces the roles of the user; their open sessions keep going with the new roles.</summary>
-    [Operation(Title = "Set Roles", Description = "Replaces the roles of the user. Only the roles you hold can be assigned.", Icon = "Badge", RequiresAdministration = true)]
+    [Operation(Title = "Set Roles", Description = "Replaces the roles of the user.", Icon = "Badge", RequiresAdministration = true)]
     public async Task SetRolesAsync(
         [FromServices] IUserAdministration administration,
         [OperationParameter(Editor = AuthorizationParameterEditors.RoleNames, InitialValueProperty = nameof(Roles))] string[] roles,

@@ -265,24 +265,8 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         return host;
     }
 
-    /// <summary>
-    /// Stores whether the seeded <c>admin</c> chose a password, without which they may do nothing, without changing their
-    /// security stamp, and reloads them into the store.
-    /// </summary>
-    public async Task SetAdministratorClaimedAsync(bool isClaimed)
-    {
-        string userId;
-        await using (var scope = Services.CreateAsyncScope())
-        {
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var user = (await userManager.FindByNameAsync(AdminSeeding.AdminUserName))!;
-            user.AllowsEmptyPassword = !isClaimed;
-            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
-            userId = user.Id;
-        }
-
-        await UserStore.RefreshUserAsync(userId, CancellationToken.None);
-    }
+    /// <summary>See <see cref="SeededAdministrator.SetClaimedAsync"/>.</summary>
+    public Task SetAdministratorClaimedAsync(bool isClaimed) => SeededAdministrator.SetClaimedAsync(Services, UserStore, isClaimed);
 
     /// <summary>The user administration of the seeded <c>admin</c>, a full administrator who may act once claimed.</summary>
     public IUserAdministration AdministrationAsAdmin =>

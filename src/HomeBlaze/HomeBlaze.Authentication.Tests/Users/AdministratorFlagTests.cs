@@ -135,27 +135,6 @@ public class AdministratorFlagTests
         Assert.Equal(stampBefore, await graph.GetSecurityStampAsync(graph.AdminUserId));
     }
 
-    [Fact]
-    public async Task WhenAPersonWhoIsNotAFullAdministratorSetsTheFlag_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, UserStoreTests.PathUserManagerRole(), null, CancellationToken.None);
-        await graph.AddPersonAsync("manager", ["usermanager"]);
-        await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var kid = await administration.SetAdministratorAsync("kid", true, CancellationToken.None);
-        var own = await administration.SetAdministratorAsync("manager", true, CancellationToken.None);
-
-        // Assert
-        Assert.Equal("You are not allowed to manage the user 'kid'.", kid.Error);
-        Assert.Equal("You are not allowed to manage the user 'manager'.", own.Error);
-        Assert.False(graph.Authorization.Users["kid"].IsAdministrator);
-        Assert.False(graph.Authorization.Users["manager"].IsAdministrator);
-    }
-
     private static Task<UserChangeResult> ApplyAsync(IUserAdministration administration, string userName, string change) => change switch
     {
         "clear" => administration.SetAdministratorAsync(userName, false, CancellationToken.None),

@@ -507,24 +507,22 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenARoleIncludesEverything_ThenTheClosureContainsItButOnlyTheFlagMakesAFullAdministrator()
+    public void WhenARoleIncludesEverything_ThenOnlyTheFlagMakesAFullAdministrator()
     {
         // Arrange
         AddAuthorization(("admins", new Role { Includes = [BuiltInRoles.EverythingName] }));
 
         // Act
-        var closure = _service.GetPrincipal(["admins"], PrincipalKind.Person, isAdministrator: false).RoleClosure;
+        var principal = _service.GetPrincipal(["admins"], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
-        Assert.Contains(BuiltInRoles.EverythingName, closure);
-        Assert.Contains("admins", closure);
-        Assert.False(_service.GetPrincipal(["admins"], PrincipalKind.Person, isAdministrator: false).IsFullAdministrator);
+        Assert.False(principal.IsFullAdministrator);
         Assert.True(_service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: true).IsFullAdministrator);
         Assert.False(_service.GetPrincipal(["ADMINS"], PrincipalKind.Person, isAdministrator: true).IsFullAdministrator);
     }
 
     [Fact]
-    public void WhenAnAdministratorHoldsARoleThatDeniesExecuteSomewhere_ThenTheyStayAFullAdministratorAndTheDenyApplies()
+    public void WhenAnAdministratorHoldsARoleThatDeniesExecuteSomewhere_ThenTheyStayAFullAdministrator()
     {
         // Arrange
         AddAuthorization(("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Execute] }] }));
@@ -535,7 +533,6 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Assert
         Assert.Null(principal.Error);
         Assert.True(principal.IsFullAdministrator);
-        Assert.Contains("noadmin", principal.RolesWithDenyRules);
     }
 
     [Fact]

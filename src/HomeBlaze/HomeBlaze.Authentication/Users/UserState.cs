@@ -30,11 +30,11 @@ internal sealed class UserState
         ByName.TryGetValue(AdminSeeding.AdminUserName, out var admin) && admin.AllowsEmptyPassword;
 
     /// <summary>
-    /// Whether a person other than the user with <paramref name="exceptUserId"/> is an administrator; one an administrator
-    /// locked counts only with <paramref name="includeLocked"/>.
+    /// Whether a person other than the user with <paramref name="exceptUserId"/> is an administrator whom no administrator
+    /// locked.
     /// </summary>
-    public bool HasOtherAdministrator(string exceptUserId, bool includeLocked) =>
-        ById.Values.Any(user => user.Id != exceptUserId && user.IsPersonAdministrator && (includeLocked || !user.IsLockedByAdministrator));
+    public bool HasOtherUnlockedAdministrator(string exceptUserId) =>
+        ById.Values.Any(user => user.Id != exceptUserId && user.IsPersonAdministrator && !user.IsLockedByAdministrator);
 
     /// <summary>The stored hash of the key of the built-in user <see cref="NameRules.McpUserName"/>, or null when it has none.</summary>
     public string? McpKeyHash { get; }

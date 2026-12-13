@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using HomeBlaze.Authorization.Internal;
 using Namotion.Interceptor.Authorization;
 
@@ -33,43 +32,6 @@ public static class AuthorizationServiceRoleExtensions
         }
 
         return service.GetSnapshot().Principals.Get(roles, kind, isAdministrator);
-    }
-
-    internal static HashSet<string> GetClosureIn(AuthorizationSnapshot snapshot, IReadOnlyCollection<string> roleNames)
-    {
-        var closure = new HashSet<string>(StringComparer.Ordinal);
-        var pending = new Stack<string>(roleNames);
-        while (pending.TryPop(out var name))
-        {
-            if (string.IsNullOrWhiteSpace(name) || !closure.Add(name))
-            {
-                continue;
-            }
-
-            if (snapshot.TryGetIncludes(name) is { } includes)
-            {
-                foreach (var include in includes)
-                {
-                    pending.Push(include);
-                }
-            }
-        }
-
-        return closure;
-    }
-
-    internal static FrozenSet<string> GetRolesWithDenyRulesIn(AuthorizationSnapshot snapshot, IReadOnlySet<string> roleClosure)
-    {
-        HashSet<string>? rolesWithDenyRules = null;
-        foreach (var name in roleClosure)
-        {
-            if (snapshot.HasDenyRules(name) is not false)
-            {
-                (rolesWithDenyRules ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
-            }
-        }
-
-        return rolesWithDenyRules?.ToFrozenSet(StringComparer.Ordinal) ?? FrozenSet<string>.Empty;
     }
 
     /// <summary>

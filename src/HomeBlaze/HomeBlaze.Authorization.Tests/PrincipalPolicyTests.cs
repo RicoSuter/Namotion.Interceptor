@@ -19,7 +19,7 @@ public sealed class PrincipalPolicyTests : IDisposable
     public void Dispose() => _service.Dispose();
 
     [Fact]
-    public void WhenAPersonHasTheAdministratorSetting_ThenThePrincipalPolicyHasTheClosureAndIsAFullAdministrator()
+    public void WhenAPersonHasTheAdministratorSetting_ThenThePrincipalPolicyIsAFullAdministrator()
     {
         // Act
         var principal = _service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: true);
@@ -29,8 +29,6 @@ public sealed class PrincipalPolicyTests : IDisposable
         Assert.Equal(PrincipalKind.Person, principal.Kind);
         Assert.True(principal.IsAdministrator);
         Assert.True(principal.IsFullAdministrator);
-        Assert.Contains(BuiltInRoles.ReaderName, principal.RoleClosure);
-        Assert.Empty(principal.RolesWithDenyRules);
     }
 
     [Fact]
@@ -77,16 +75,15 @@ public sealed class PrincipalPolicyTests : IDisposable
             ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["family"] = family } }
         };
         var principal = _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false);
+        var policy = principal.Policy;
 
         // Act
         family.Includes = [BuiltInRoles.OperatorName];
-        var closure = principal.GetRoleClosure(["family"]);
+        var changed = _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
-        Assert.Contains(BuiltInRoles.ReaderName, principal.RoleClosure);
-        Assert.Contains(BuiltInRoles.ReaderName, closure);
-        Assert.DoesNotContain(BuiltInRoles.OperatorName, closure);
-        Assert.Contains(BuiltInRoles.OperatorName, _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false).RoleClosure);
-        Assert.NotSame(principal, _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false));
+        Assert.Same(policy, principal.Policy);
+        Assert.NotSame(principal, changed);
+        Assert.NotSame(policy, changed.Policy);
     }
 }

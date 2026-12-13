@@ -140,7 +140,7 @@ public partial class Authorization : IConfigurable, IIconProvider
         RoleEdits.AddAsync(this, name, roleStore, cancellationToken);
 
     /// <summary>Adds a user holding <paramref name="roles"/> and returns their initial password.</summary>
-    [Operation(Title = "Add User", Description = "Adds a user with an initial password, shown next, with which they sign in once to choose their own. Only the roles you hold can be assigned.", Icon = "PersonAdd", RequiresAdministration = true)]
+    [Operation(Title = "Add User", Description = "Adds a user with an initial password, shown next, with which they sign in once to choose their own.", Icon = "PersonAdd", RequiresAdministration = true)]
     public async Task<OneTimeSecret> AddUserAsync(
         [FromServices] IUserAdministration administration,
         string userName,

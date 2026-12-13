@@ -5,19 +5,20 @@ namespace HomeBlaze.Authentication;
 
 /// <summary>
 /// The role changes of the person whose user id <c>getActingUserId</c> gives at the time of each call: the changes of the
-/// <see cref="RoleStore"/>, logged as made by that person; while it gives null, every change is refused. Thread-safe.
+/// <see cref="RoleStore"/>, logged as made by that person. Every change is refused while it gives null, and unless the
+/// person is a full administrator with an active account who need not change their password. Thread-safe.
 /// </summary>
 public sealed class RoleAdministration : IRoleStore
 {
     private static readonly Task<RoleChangeResult> ActorRefusal =
-        Task.FromResult(new RoleChangeResult(false, "Only a signed-in person with an active account can manage roles."));
+        Task.FromResult(new RoleChangeResult(false, "Only a full administrator can manage roles."));
 
     private readonly RoleStore _roleStore;
     private readonly UserStore _userStore;
     private readonly Func<string?> _getActingUserId;
 
     /// <param name="roleStore">Checks and commits the changes.</param>
-    /// <param name="userStore">Names the acting person in the log.</param>
+    /// <param name="userStore">Decides whether the acting person is a full administrator and names them in the log.</param>
     /// <param name="getActingUserId">Gets the user id of the acting person, or null when nobody may act.</param>
     public RoleAdministration(RoleStore roleStore, UserStore userStore, Func<string?> getActingUserId)
     {
@@ -45,5 +46,5 @@ public sealed class RoleAdministration : IRoleStore
     /// <inheritdoc />
     public string? GetConcurrencyStamp(string name) => _roleStore.GetConcurrencyStamp(name);
 
-    private string? GetActor() => _getActingUserId() is { } actingUserId ? _userStore.GetActorName(actingUserId) : null;
+    private string? GetActor() => _getActingUserId() is { } actingUserId ? _userStore.GetAdministratorName(actingUserId) : null;
 }

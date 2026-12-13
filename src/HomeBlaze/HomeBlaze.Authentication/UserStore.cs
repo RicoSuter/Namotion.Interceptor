@@ -222,8 +222,16 @@ public sealed class UserStore : IMcpClientAccess
         return _state.ByName.TryGetValue(userName, out var user) ? user.Id : null;
     }
 
-    /// <summary>Gets the name of the user with <paramref name="actingUserId"/> as change logs name the actor: the user name, else the id.</summary>
-    internal string GetActorName(string actingUserId) => GetActorName(_state, actingUserId);
+    /// <summary>
+    /// Gets the user name of the person with <paramref name="actingUserId"/> as change logs name the actor, or null when
+    /// they may not manage roles: they must be a person with an active account who need not change their password and is a
+    /// full administrator.
+    /// </summary>
+    internal string? GetAdministratorName(string actingUserId)
+    {
+        var state = _state;
+        return _rules.IsActingAdministrator(state, actingUserId) ? GetActorName(state, actingUserId) : null;
+    }
 
     /// <summary>Gets the display name of the user with <paramref name="userId"/>, or null when they have none or do not exist.</summary>
     public string? GetDisplayName(string userId)

@@ -227,24 +227,8 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         await UserStore.RefreshUserAsync(userId, CancellationToken.None);
     }
 
-    /// <summary>
-    /// Stores whether the seeded <c>admin</c> chose a password, without which they may do nothing, and reloads them into the
-    /// store; the graph claims them, so that they may act.
-    /// </summary>
-    public async Task SetAdministratorClaimedAsync(bool isClaimed)
-    {
-        string userId;
-        await using (var scope = _services.CreateAsyncScope())
-        {
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var user = (await userManager.FindByNameAsync(AdminSeeding.AdminUserName))!;
-            user.AllowsEmptyPassword = !isClaimed;
-            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
-            userId = user.Id;
-        }
-
-        await UserStore.RefreshUserAsync(userId, CancellationToken.None);
-    }
+    /// <summary>See <see cref="SeededAdministrator.SetClaimedAsync"/>; the graph claims them, so that they may act.</summary>
+    public Task SetAdministratorClaimedAsync(bool isClaimed) => SeededAdministrator.SetClaimedAsync(_services, UserStore, isClaimed);
 
     public async ValueTask DisposeAsync()
     {
