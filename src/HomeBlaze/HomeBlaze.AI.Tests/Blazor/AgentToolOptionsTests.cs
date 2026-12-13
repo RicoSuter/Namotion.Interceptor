@@ -16,11 +16,8 @@ public class AgentToolOptionsTests
     [Fact]
     public void WhenTheGraphToolsOfOperatorAreListed_ThenEachHasItsSummaryAndTheStateChangingOnesAreMarked()
     {
-        // Arrange
-        var toolNames = AgentToolNames.Derive(GetPolicy(BuiltInRoles.OperatorName), ["web_search"]);
-
         // Act
-        var options = AgentToolOptions.CreateGraphOptions(toolNames);
+        var options = AgentToolOptions.CreateGraphOptions(GetPolicy(BuiltInRoles.OperatorName));
 
         // Assert
         Assert.Equal(

@@ -44,17 +44,17 @@ internal static class AgentToolOptions
     };
 
     /// <summary>
-    /// Lists the graph tools among <paramref name="toolNames"/>, see <see cref="AgentToolNames.Derive"/>, in their order;
-    /// update_memory and the web tools are left out.
+    /// Lists the graph tools that <paramref name="policy"/> gives an agent, see <see cref="AgentToolNames.Derive"/>, in
+    /// their order; update_memory is left out.
     /// </summary>
-    public static IReadOnlyList<AgentToolOption> CreateGraphOptions(IReadOnlyList<string> toolNames) =>
-        toolNames
-            .Where(name => name != AgentMemory.ToolName && !IsWebTool(name))
+    public static IReadOnlyList<AgentToolOption> CreateGraphOptions(AuthorizationPolicy policy) =>
+        AgentToolNames.Derive(policy, webTools: [])
+            .Where(name => name != AgentMemory.ToolName)
             .Select(name => new AgentToolOption(
                 name,
                 Summaries.GetValueOrDefault(name),
                 IsOffered: true,
-                CanChangeState: !AgentToolNames.IsReadOnly([name]),
+                CanChangeState: AgentToolNames.StateChangingTools.Contains(name),
                 ChangesPages: HomeBlazeMarkdownToolProvider.ToolNames.Contains(name)))
             .ToList();
 

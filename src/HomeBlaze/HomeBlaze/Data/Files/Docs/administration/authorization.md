@@ -24,7 +24,7 @@ On this page:
 
 ## Roles and Tools
 
-The roles of an agent decide everything its tools do. When a turn starts, the agent gets a graph tool only when its roles allow what the tool does somewhere, such as `invoke_operation` only when some operation may run and `set_property` only when something may be written; only allow rules count, so a deny role narrows the calls, not the offered tools, see [Tools and permissions](ai-agents.md#tools-and-permissions). Each call then asks the roles for the member it touches: which subjects and properties are readable, which properties it writes, which methods it runs and which history it reads. Only the web tools `web_search` and `web_fetch`, which touch no member, are switched on per agent in its `AllowedTools`.
+The roles of an agent decide everything its tools do: which graph tools a turn gets, such as `invoke_operation` only when some operation may run, and, per call, which members the tools read, write, run and read the history of. [Tools and permissions](ai-agents.md#tools-and-permissions) lists which role allows which tool. Only the web tools `web_search` and `web_fetch`, which touch no member, are switched on per agent in its `AllowedTools`.
 
 An agent with only the role `reader` gets no `invoke_operation` and no `set_property`. Roles also hide: a subject or property the roles do not allow to read is treated as if it did not exist.
 
