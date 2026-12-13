@@ -1186,7 +1186,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenThePageEditorSavesAfterTheRoleLostExecuteOnReplaceContent_ThenTheSaveIsRefused()
+    public async Task WhenExecuteOnReplaceContentIsTakenAwayAfterASave_ThenTheNextReplaceContentIsRefused()
     {
         // Arrange
         WriteFile("Notes.md", "# Heading");

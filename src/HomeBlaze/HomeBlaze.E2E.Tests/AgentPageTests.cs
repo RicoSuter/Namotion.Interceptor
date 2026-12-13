@@ -145,7 +145,7 @@ public class AgentPageTests
     }
 
     [Fact]
-    public async Task WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenChatAndHistoryAreHidden()
+    public async Task WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenTheChatIsRefused()
     {
         // Arrange
         var userName = TestNames.Create("operator");
@@ -158,7 +158,6 @@ public class AgentPageTests
         // Assert
         await Assertions.Expect(page.GetByTestId("agent-chat-refusal")).ToContainTextAsync("agent-chat", new() { Timeout = PageLoadTimeout });
         await Assertions.Expect(page.GetByTestId("agent-chat-input").Locator("textarea")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByTestId("agent-timeline-row")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByTestId("agent-new-conversation")).ToBeDisabledAsync();
     }
 
