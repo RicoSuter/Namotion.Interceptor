@@ -16,6 +16,7 @@ public sealed class AuthorizationDefinition
     private readonly CompiledRule[] _systemDeny;
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
+    private readonly OptInTags? _optInTags;
     private readonly PathProviderBase _pathProvider;
     private readonly IInterceptorSubject _root;
 
@@ -24,6 +25,7 @@ public sealed class AuthorizationDefinition
         CompiledRule[] systemDeny,
         FrozenDictionary<string, ulong> actionBits,
         IMemberTagProvider tagProvider,
+        OptInTags? optInTags,
         PathProviderBase pathProvider,
         IInterceptorSubject root)
     {
@@ -31,6 +33,7 @@ public sealed class AuthorizationDefinition
         _systemDeny = systemDeny;
         _actionBits = actionBits;
         _tagProvider = tagProvider;
+        _optInTags = optInTags;
         _pathProvider = pathProvider;
         _root = root;
     }
@@ -45,11 +48,14 @@ public sealed class AuthorizationDefinition
     /// <param name="knownActions">Every action a rule may name; <see cref="PermissionAction.Read"/> and <see cref="PermissionAction.Write"/> are always known. At most 64.</param>
     /// <param name="pathProvider">Defines path syntax and builds the paths that patterns are matched against.</param>
     /// <param name="root">The root subject of the application graph. Paths start at this instance while it is registered and parentless.</param>
-    /// <param name="tagProvider">Supplies the tags of members.</param>
-    /// <param name="knownTags">Every tag a rule may name, compared ignoring case; null accepts any tag.</param>
+    /// <param name="tagProvider">
+    /// Supplies the tags of members, and declares the tags a rule may name as its <see cref="IMemberTagProvider.OptOutTags"/>
+    /// and <see cref="IMemberTagProvider.OptInTags"/>, which are read once.
+    /// </param>
     /// <exception cref="AuthorizationException">
     /// A role is null, has an invalid name or is defined more than once.
-    /// A known action or known tag has an invalid name, or there are more than 64 known actions.
+    /// A known action has an invalid name, or there are more than 64 known actions.
+    /// A declared tag has an invalid name or is both an opt-out and an opt-in tag, or there are more than 64 opt-in tags.
     /// A system deny rule is invalid, as for the rules under <see cref="Compile"/>.
     /// Every case is listed under "Compile errors" in docs/authorization.md.
     /// </exception>
@@ -59,8 +65,7 @@ public sealed class AuthorizationDefinition
         IReadOnlyCollection<PermissionAction> knownActions,
         PathProviderBase pathProvider,
         IInterceptorSubject root,
-        IMemberTagProvider tagProvider,
-        IReadOnlyCollection<string>? knownTags = null)
+        IMemberTagProvider tagProvider)
     {
         ArgumentNullException.ThrowIfNull(roles);
         ArgumentNullException.ThrowIfNull(systemDenyRules);
@@ -72,9 +77,8 @@ public sealed class AuthorizationDefinition
         var rolesByName = RoleClosure.Index(OrEmpty(roles));
         var actionBits = PolicyCompiler.BuildActionBits(OrEmpty(knownActions));
 
-        var tags = KnownTags.Create(knownTags is null ? null : OrEmpty(knownTags));
-
-        var systemDeny = PolicyCompiler.CompileRules(role: null, [.. OrEmpty(systemDenyRules)], actionBits, pathProvider, tags);
+        var tags = KnownTags.Create(tagProvider.OptOutTags, tagProvider.OptInTags);
+        var systemDeny = PolicyCompiler.CompileRules(role: null, [.. OrEmpty(systemDenyRules)], actionBits, pathProvider, tags, optInTags: null);
 
         var compiledRoles = new Dictionary<string, CompiledRole>(rolesByName.Count, StringComparer.Ordinal);
         foreach (var role in rolesByName.Values)
@@ -87,6 +91,7 @@ public sealed class AuthorizationDefinition
             systemDeny,
             actionBits,
             tagProvider,
+            tags.OptIn,
             pathProvider,
             root);
     }
@@ -119,7 +124,7 @@ public sealed class AuthorizationDefinition
         }
 
         deny.AddRange(_systemDeny);
-        return new AuthorizationPolicy([.. allow], [.. deny], _actionBits, _tagProvider, _pathProvider, _root);
+        return new AuthorizationPolicy([.. allow], [.. deny], _actionBits, _tagProvider, _optInTags, _pathProvider, _root);
     }
 
     // A default ImmutableArray reads as empty, as the array properties of roles and rules do.
@@ -127,14 +132,14 @@ public sealed class AuthorizationDefinition
         => items is ImmutableArray<T> { IsDefault: true } ? [] : items;
 
     private static CompiledRole CompileRole(
-        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, KnownTags? knownTags)
+        AuthorizationRole role, FrozenDictionary<string, ulong> actionBits, PathProviderBase pathProvider, KnownTags knownTags)
     {
         try
         {
             return new CompiledRole(
                 role,
-                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, knownTags),
-                PolicyCompiler.CompileRules(role, role.Deny, actionBits, pathProvider, knownTags),
+                PolicyCompiler.CompileRules(role, role.Allow, actionBits, pathProvider, knownTags, knownTags.OptIn),
+                PolicyCompiler.CompileRules(role, role.Deny, actionBits, pathProvider, knownTags, optInTags: null),
                 Error: null);
         }
         catch (AuthorizationException exception)

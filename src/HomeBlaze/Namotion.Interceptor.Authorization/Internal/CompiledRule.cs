@@ -27,4 +27,7 @@ internal sealed class CompiledRule
         => Types is null || TypeNames.IsAssignableToAny(subject.GetType(), Types);
 
     public string[]? Tags { get; init; }
+
+    /// <summary>Gets the bits of the opt-in tags that <see cref="Tags"/> names (see <see cref="OptInTags"/>); zero for a deny rule, which opt-in tags do not affect.</summary>
+    public ulong NamedOptInTags { get; init; }
 }

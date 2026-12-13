@@ -28,11 +28,11 @@ public class ConfiguredRootTests
         // Assert
         Assert.True(canReadRoot);
         Assert.False(canReadOther);
-        Assert.False(policy.IsVisible(Registered(other)));
+        Assert.False(policy.IsReadable(Registered(other)));
     }
 
     [Fact]
-    public void WhenAPathFreeRuleAllowsAMemberOfAnotherRoot_ThenItsSubjectIsStillHidden()
+    public void WhenAPathFreeRuleAllowsAMemberOfAnotherRoot_ThenItsSubjectIsStillNotReadable()
     {
         // Arrange
         var context = CreateContext();
@@ -42,12 +42,12 @@ public class ConfiguredRootTests
         var policy = Compile(root, Role("Reader", allow: [Rule([PermissionAction.Read])]));
 
         // Act
-        var decision = policy.ExplainVisibility(member.Parent);
+        var decision = policy.ExplainReadable(member.Parent);
 
         // Assert
         Assert.True(policy.CanRead(member));
         Assert.True(decision.HasReadableMember);
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
     }
 
     [Fact]
@@ -68,9 +68,9 @@ public class ConfiguredRootTests
         // Assert
         Assert.NotSame(first.Parent, current.Parent);
         Assert.False(policy.CanRead(first));
-        Assert.False(policy.IsVisible(first.Parent));
+        Assert.False(policy.IsReadable(first.Parent));
         Assert.True(policy.CanRead(current));
-        Assert.True(policy.IsVisible(current.Parent));
+        Assert.True(policy.IsReadable(current.Parent));
     }
 
     [Fact]
@@ -95,11 +95,11 @@ public class ConfiguredRootTests
         Assert.NotSame(first.Parent, Registered(wifi));
         Assert.Same(Registered(root), Assert.Single(first.Parent.Parents).Property.Parent);
         Assert.False(policy.CanRead(first));
-        Assert.False(policy.IsVisible(first.Parent));
+        Assert.False(policy.IsReadable(first.Parent));
     }
 
     [Fact]
-    public void WhenARegistrationOfAnotherRegistryReachesTheConfiguredRoot_ThenItHasNoPathAndIsHidden()
+    public void WhenARegistrationOfAnotherRegistryReachesTheConfiguredRoot_ThenItHasNoPathAndIsNotReadable()
     {
         // Arrange: the subject's context reaches the first graph's registry first, while the configured root belongs
         // to the second graph, whose registry holds a chain from the subject to it.
@@ -116,13 +116,13 @@ public class ConfiguredRootTests
 
         // Act
         var canReadInRegistry2 = policy.CanRead(inRegistry2.TryGetProperty(nameof(Wifi.Ssid))!);
-        var isVisibleInRegistry2 = policy.IsVisible(inRegistry2);
+        var isReadableInRegistry2 = policy.IsReadable(inRegistry2);
 
         // Assert
         Assert.NotSame(inRegistry1, inRegistry2);
         Assert.Same(root2, Assert.Single(inRegistry2.Parents).Property.Parent.Subject);
         Assert.False(canReadInRegistry2);
-        Assert.False(isVisibleInRegistry2);
+        Assert.False(isReadableInRegistry2);
         Assert.False(policy.CanRead(inRegistry1.TryGetProperty(nameof(Wifi.Ssid))!));
     }
 
@@ -145,7 +145,7 @@ public class ConfiguredRootTests
         // Assert
         Assert.Same(member.Parent, Registered(light));
         Assert.True(policy.CanRead(member));
-        Assert.True(policy.IsVisible(member.Parent));
+        Assert.True(policy.IsReadable(member.Parent));
     }
 
     [RunsAfter(typeof(SubjectRegistry))]
