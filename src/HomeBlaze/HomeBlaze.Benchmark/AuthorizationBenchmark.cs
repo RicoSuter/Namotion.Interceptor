@@ -15,8 +15,9 @@ namespace HomeBlaze.Benchmark;
 #pragma warning disable CS8618
 
 /// <summary>
-/// Evaluates a policy of 24 rules against a graph of 50 floors with 40 lamps each (2050 subjects), the shape a
-/// browse of a building would produce.
+/// Evaluates a policy of 25 rules against a graph of 50 floors with 40 lamps each (2050 subjects), the shape a
+/// browse of a building would produce. Every lamp's <see cref="Lamp.IsOn"/> carries the opt-in tag <c>unfiltered</c>,
+/// so every question an allow rule matches runs the opt-in check.
 /// </summary>
 [MemoryDiagnoser]
 public class AuthorizationBenchmark
@@ -58,6 +59,7 @@ public class AuthorizationBenchmark
         {
             new() { Tags = ["state"], Actions = [PermissionAction.Read] },
             new() { Tags = ["subjects"], Actions = [PermissionAction.Read] },
+            new() { Tags = ["unfiltered"], Actions = [PermissionAction.Read] },
             new() { Types = [typeof(ILamp).FullName!], Paths = ["**.Brightness", "**.IsOn"], Actions = [PermissionAction.Write, Execute] }
         };
         var deny = new List<PermissionRule>();
@@ -160,10 +162,11 @@ public class AuthorizationBenchmark
         private static readonly ImmutableArray<string> State = ["state"];
         private static readonly ImmutableArray<string> Subjects = ["subjects"];
         private static readonly ImmutableArray<string> Secret = ["state", "secret"];
+        private static readonly ImmutableArray<string> Unfiltered = ["state", "unfiltered"];
 
         public ImmutableArray<string> OptOutTags => ["state", "subjects", "secret"];
 
-        public ImmutableArray<string> OptInTags => [];
+        public ImmutableArray<string> OptInTags => ["unfiltered"];
 
         public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
         {
@@ -172,7 +175,12 @@ public class AuthorizationBenchmark
                 return Subjects;
             }
 
-            return member.Name == nameof(Lamp.Secret) ? Secret : State;
+            return member.Name switch
+            {
+                nameof(Lamp.Secret) => Secret,
+                nameof(Lamp.IsOn) => Unfiltered,
+                _ => State
+            };
         }
     }
 }
