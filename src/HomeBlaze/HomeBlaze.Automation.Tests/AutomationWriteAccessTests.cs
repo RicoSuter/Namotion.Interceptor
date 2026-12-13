@@ -75,7 +75,7 @@ public sealed class AutomationWriteAccessTests : IDisposable
         // Assert
         Assert.True(canReset);
         Assert.False(canWriteRoles);
-        Assert.True(policy.IsVisible(_automation.TryGetRegisteredSubject()!));
+        Assert.True(policy.IsReadable(_automation.TryGetRegisteredSubject()!));
         Assert.True(policy.CanRead(_automation.TryGetRegisteredProperty(nameof(Automation.CurrentState))!));
     }
 
