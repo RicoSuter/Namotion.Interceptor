@@ -123,7 +123,7 @@ public class ConditionReadTests
     }
 
     [Fact]
-    public async Task WhenAViewerWhoReadsEverythingIsShownTheOrderOfAFolderInAPreview_ThenItNamesOnlyTheChildrenTheRunReads()
+    public async Task WhenAViewerWhoReadsEverythingPreviewsTheOrderOfAFolderThroughAnExpression_ThenItNamesOnlyTheChildrenTheRunReads()
     {
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
@@ -136,10 +136,11 @@ public class ConditionReadTests
         host.Graph.Add("Folder", folder);
         await host.FlushAsync();
         var childOrder = folder.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestOrderedFolder.ChildOrder))!;
+        Assert.True(AutomationValidator.TryParseExpression("/Folder/ChildOrder", allowsEvent: false, out var expression, out var error), error);
 
         // Act
         var viewerValue = ((IUserPermissions)FixedPermissions.Unrestricted).GetValue(childOrder);
-        var previewValue = AutomationPreview.IntersectWithRun(host.Automation, FixedPermissions.Unrestricted).GetValue(childOrder);
+        var previewValue = AutomationPreview.Evaluate(host.Automation, "gust", expression, FixedPermissions.Unrestricted).Value;
 
         // Assert
         Assert.Equal(["Agent", "Sensor"], Assert.IsType<ImmutableArray<string>>(viewerValue).ToArray());
