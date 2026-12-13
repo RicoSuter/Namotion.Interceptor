@@ -7,7 +7,8 @@ namespace HomeBlaze.Authentication.Roles;
 /// <summary>
 /// The custom roles that a fresh installation starts with: the recipes that need the opt-in tags and the page editing
 /// operations, which no built-in role covers. They are saved as ordinary custom roles, so an administrator edits, renames
-/// or deletes them like any other.
+/// or deletes them like any other. They are seeded again at the next start while no custom role exists, so deleting all
+/// custom roles brings them back.
 /// </summary>
 internal static class StarterRoles
 {
