@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization
     [System.ComponentModel.Category("System")]
     [System.ComponentModel.Description("Custom roles that agents hold")]
     [System.ComponentModel.DisplayName("Authorization")]
-    public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public Authorization() { }
         public Authorization(Namotion.Interceptor.IInterceptorSubjectContext context) { }
@@ -114,7 +114,7 @@ namespace HomeBlaze.Authorization
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Description("Custom role with the rules it allows and denies")]
     [System.ComponentModel.DisplayName("Role")]
-    public class Role : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class Role : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public Role() { }
         public Role(Namotion.Interceptor.IInterceptorSubjectContext context) { }

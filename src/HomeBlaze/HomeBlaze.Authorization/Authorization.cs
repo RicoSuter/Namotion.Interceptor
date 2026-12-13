@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Security;
 using HomeBlaze.Authorization.Internal;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Attributes;
@@ -19,7 +20,7 @@ namespace HomeBlaze.Authorization;
 [SubjectIcon("AdminPanelSettings")]
 [SingleInstance]
 [InterceptorSubject]
-public partial class Authorization : IConfigurable, IIconProvider
+public partial class Authorization : IConfigurable, IIconProvider, IHiddenFromConnectors
 {
     /// <summary>
     /// The custom roles by name, each reachable at the path of this subject followed by its name, see
