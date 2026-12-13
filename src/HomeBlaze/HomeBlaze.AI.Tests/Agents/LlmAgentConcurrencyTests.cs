@@ -437,7 +437,6 @@ public class LlmAgentConcurrencyTests
         var test = await AgentTestContext.StartAsync(
             (agent, provider) =>
             {
-                agent.AllowedTools = ["browse"];
                 agent.TurnTimeout = TimeSpan.Zero;
                 provider.Handler = async (request, _, _) =>
                 {

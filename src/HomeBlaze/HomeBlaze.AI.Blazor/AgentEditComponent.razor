@@ -1,10 +1,10 @@
 @using global::HomeBlaze.Components.Inputs
 @using Namotion.Interceptor.Registry.Abstractions
+@using Namotion.Interceptor.Authorization
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(LlmAgent))]
 @implements ISubjectEditComponent
 
-@inject IAgentToolSource ToolSource
 @inject AuthorizationService AuthorizationService
 
 @if (Agent is not null)
@@ -41,7 +41,7 @@
 
                         <MudText Typo="Typo.subtitle2" Class="mt-6">Roles</MudText>
                         <MudText Typo="Typo.body2" Class="mb-2">
-                            The roles decide what the agent's tools may read, change, run and read the history of. The Authorization documentation page describes the built-in roles and how to add your own.
+                            The roles decide which graph tools the agent gets and what they may read, change, run and read the history of. New agents get reader. The Authorization documentation page describes the built-in roles and how to add your own.
                         </MudText>
                         <div data-testid="agent-edit-roles">
                             <MudSelect T="string" Label="Roles" MultiSelection="true" SelectedValues="@_roles" SelectedValuesChanged="@SelectRoles"
@@ -169,50 +169,55 @@
                 </MudTabPanel>
 
                 <MudTabPanel Text="Tools">
-                    <TabContent><span data-testid="agent-edit-tab-tools">Tools</span></TabContent>
+                    <TabContent>
+                        <span class="d-inline-flex align-center gap-1" data-testid="agent-edit-tab-tools">
+                            Tools
+                            @if (WebWarning is not null)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" data-testid="agent-edit-tab-tools-warning" />
+                            }
+                        </span>
+                    </TabContent>
                     <ChildContent>
+                        <MudText Typo="Typo.subtitle2">Graph tools</MudText>
                         <MudText Typo="Typo.body2" Class="mb-2">
-                            The tools the agent may use. update_memory is always available, so the agent can keep its notes.
+                            The roles on the General tab decide the graph tools: a tool is offered when the roles allow what it does somewhere. update_memory is always available, so the agent can keep its notes.
+                        </MudText>
+                        @{
+                            var graphTools = AgentToolOptions.CreateGraphOptions(ToolNames);
+                        }
+                        @if (graphTools.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Warning" data-testid="agent-edit-derived-tools-none">None: the roles allow no graph tool.</MudText>
+                        }
+                        <MudGrid Spacing="2" data-testid="agent-edit-derived-tools">
+                            @foreach (var tool in graphTools)
+                            {
+                                <MudItem xs="12" md="6" data-testid="@($"agent-edit-derived-tool-{tool.Name}")">
+                                    @ToolDescription(tool)
+                                </MudItem>
+                            }
+                        </MudGrid>
+
+                        <MudText Typo="Typo.subtitle2" Class="mt-4">Web tools</MudText>
+                        <MudText Typo="Typo.body2" Class="mb-2">
+                            The web tools touch no member, so no role decides them; switch them on here.
                         </MudText>
                         <MudGrid Spacing="2">
-                            @foreach (var tool in _toolOptions)
+                            @foreach (var tool in _webToolOptions)
                             {
                                 <MudItem xs="12" md="6" data-testid="@($"agent-edit-tool-{tool.Name}")">
-                                    <MudSwitch T="bool" Value="@_allowedTools.Contains(tool.Name)" ValueChanged="@((bool isAllowed) => ToggleTool(tool.Name, isAllowed))"
+                                    <MudSwitch T="bool" Value="@_webTools.Contains(tool.Name)" ValueChanged="@((bool isOn) => ToggleWebTool(tool.Name, isOn))"
                                                Color="Color.Primary">
-                                        <MudStack Spacing="0" Class="py-1">
-                                            <MudText Typo="Typo.body1">@tool.Name</MudText>
-                                            @if (!tool.IsOffered)
-                                            {
-                                                <MudText Typo="Typo.caption" Color="Color.Warning">@tool.Description</MudText>
-                                            }
-                                            else if (tool.Description is not null)
-                                            {
-                                                <MudText Typo="Typo.caption" Class="mud-text-secondary"
-                                                         Style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">@tool.Description</MudText>
-                                            }
-                                            @if (tool.ChangesPages)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EditNote"
-                                                         Class="ml-0" data-testid="agent-edit-tool-pages-warning">Changes pages and documents</MudChip>
-                                            }
-                                            else if (tool.CanChangeState)
-                                            {
-                                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
-                                                    <MudText Typo="Typo.caption" Color="Color.Warning">Can change devices and send notifications</MudText>
-                                                </MudStack>
-                                            }
-                                            @if (tool.LoadsWebContent)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Public"
-                                                         Class="ml-0" data-testid="agent-edit-tool-web-warning">Loads untrusted web content</MudChip>
-                                            }
-                                        </MudStack>
+                                        @ToolDescription(tool)
                                     </MudSwitch>
                                 </MudItem>
                             }
                         </MudGrid>
+                        @if (WebWarning is { } webWarning)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3" data-testid="agent-edit-web-warning">@webWarning</MudAlert>
+                        }
                     </ChildContent>
                 </MudTabPanel>
             </MudTabs>
@@ -242,8 +247,8 @@
     private string? _pollInterval;
     private string _minRunInterval = string.Empty;
     private string _turnTimeout = string.Empty;
-    private HashSet<string> _allowedTools = new(StringComparer.Ordinal);
-    private IReadOnlyList<AgentToolOption> _toolOptions = [];
+    private HashSet<string> _webTools = new(StringComparer.Ordinal);
+    private IReadOnlyList<AgentToolOption> _webToolOptions = [];
     private IReadOnlyList<string> _roleNames = [];
     private IReadOnlyDictionary<string, string> _unavailableRoles = new Dictionary<string, string>();
     private List<string> _roles = [];
@@ -280,6 +285,13 @@
 
     private string? SelectedProviderTitle => (_selectedProvider as ITitleProvider)?.Title;
 
+    // From the roles being edited, so the tools and the warning follow a change before it is saved.
+    private AuthorizationPolicy RolesPolicy => AuthorizationService.GetPolicy(_roles).Policy;
+
+    private IReadOnlyList<string> ToolNames => AgentToolNames.Derive(RolesPolicy, _webTools);
+
+    private string? WebWarning => AgentToolOptions.GetWebWarning(RolesPolicy, _webTools);
+
     private string ModelHelperText => AgentModelHelpText.Format(_selectedProvider, SelectedProviderTitle);
 
     // An empty or unresolved provider path stays valid, so that the provider can be created after the agent.
@@ -313,8 +325,8 @@
         _minRunInterval = AgentTimeSpanInput.Format(agent.GetEffectiveMinRunInterval());
         // The form writes no limit as 00:00:00.
         _turnTimeout = AgentTimeSpanInput.Format(agent.GetEffectiveTurnTimeout() ?? TimeSpan.Zero);
-        _allowedTools = new HashSet<string>(agent.AllowedTools, StringComparer.Ordinal);
-        _toolOptions = AgentToolOptions.Create(ToolSource, agent.AllowedTools, _selectedProvider?.SupportedBackendTools);
+        _webTools = new HashSet<string>(agent.AllowedTools, StringComparer.Ordinal);
+        _webToolOptions = AgentToolOptions.CreateWebOptions(_selectedProvider?.SupportedBackendTools);
         _maxToolCalls = agent.MaxToolCallsPerTurn;
         _roleNames = AuthorizationService.GetRoleNames();
         _unavailableRoles = AuthorizationService.GetUnavailableRoles();
@@ -345,8 +357,8 @@
         agent.MinRunInterval = minRunInterval;
         AgentTimeSpanInput.TryParseTurnTimeout(_turnTimeout, out var turnTimeout);
         agent.TurnTimeout = turnTimeout;
-        agent.AllowedTools = _toolOptions
-            .Where(tool => _allowedTools.Contains(tool.Name))
+        agent.AllowedTools = _webToolOptions
+            .Where(tool => _webTools.Contains(tool.Name))
             .Select(tool => tool.Name)
             .ToArray();
         agent.MaxToolCallsPerTurn = _maxToolCalls;
@@ -364,21 +376,21 @@
         if (!ReferenceEquals(provider, _selectedProvider))
         {
             _selectedProvider = provider;
-            _toolOptions = AgentToolOptions.Create(ToolSource, _allowedTools, provider?.SupportedBackendTools);
+            _webToolOptions = AgentToolOptions.CreateWebOptions(provider?.SupportedBackendTools);
         }
 
         OnChanged();
     }
 
-    private void ToggleTool(string name, bool isAllowed)
+    private void ToggleWebTool(string name, bool isOn)
     {
-        if (isAllowed)
+        if (isOn)
         {
-            _allowedTools.Add(name);
+            _webTools.Add(name);
         }
         else
         {
-            _allowedTools.Remove(name);
+            _webTools.Remove(name);
         }
 
         OnChanged();
@@ -429,4 +441,35 @@
     private static string? ValidateOptionalTimeSpan(string? text) => string.IsNullOrWhiteSpace(text) ? null : ValidateTimeSpan(text);
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static RenderFragment ToolDescription(AgentToolOption tool) =>
+        @<MudStack Spacing="0" Class="py-1">
+            <MudText Typo="Typo.body1">@tool.Name</MudText>
+            @if (!tool.IsOffered)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning">@tool.Description</MudText>
+            }
+            else if (tool.Description is not null)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary"
+                         Style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">@tool.Description</MudText>
+            }
+            @if (tool.ChangesPages)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EditNote"
+                         Class="ml-0" data-testid="agent-edit-tool-pages-warning">Changes pages and documents</MudChip>
+            }
+            else if (tool.CanChangeState)
+            {
+                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" />
+                    <MudText Typo="Typo.caption" Color="Color.Warning">Can change devices and send notifications</MudText>
+                </MudStack>
+            }
+            @if (tool.LoadsWebContent)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Public"
+                         Class="ml-0" data-testid="agent-edit-tool-web-warning">Loads untrusted web content</MudChip>
+            }
+        </MudStack>;
 }

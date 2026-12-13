@@ -32,9 +32,8 @@ public class AnthropicProviderStateTests
     public async Task WhenATurnHasTwoModelRequests_ThenTheProviderAndTheAgentCountEachOnce()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
-            agent.AllowedTools = ["get_property"];
             provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
                 ? [new ChatResponseUpdate(ChatRole.Assistant, "It is 21.5."), Usage(200)]
                 : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];
@@ -56,9 +55,8 @@ public class AnthropicProviderStateTests
     public async Task WhenATurnFailsAfterAModelRequest_ThenTheProviderCountsItsTokens()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
-            agent.AllowedTools = ["get_property"];
             provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
                 ? throw new InvalidOperationException("The connection was reset.")
                 : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];

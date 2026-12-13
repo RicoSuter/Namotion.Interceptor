@@ -2,33 +2,17 @@ using System.Collections.Immutable;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HomeBlaze.AI.Mcp;
 using Namotion.Interceptor.Mcp;
 
 namespace HomeBlaze.AI.Agents;
 
 /// <summary>
-/// The tools of one turn: the agent's allowed graph tools plus update_memory, each wrapped to enforce the
-/// turn's tool-call budget and record the call. Both backends call tools only through this set. Once the turn ends,
-/// the set is closed and every new call returns an error without running the tool.
+/// The tools of one turn, see <see cref="AgentToolNames.Derive"/>, each wrapped to enforce the turn's tool-call budget
+/// and record the call. Both backends call tools only through this set, so a tool outside it is refused. Once the turn
+/// ends, the set is closed and every new call returns an error without running the tool.
 /// </summary>
 public sealed class AgentToolSet
 {
-    /// <summary>The graph tools a new agent allows by default. An empty allowed list allows no graph tools.</summary>
-    public static readonly IReadOnlyList<string> DefaultAllowedTools =
-    [
-        "browse", "search", HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName, "get_property", "list_types", "list_methods",
-        HomeBlazeMcpToolProvider.InvokeQueryToolName, "get_property_history"
-    ];
-
-    /// <summary>The graph tools that can change state: devices, notifications or pages.</summary>
-    public static readonly IReadOnlyList<string> StateChangingTools =
-    [
-        HomeBlazeMcpToolProvider.InvokeOperationToolName,
-        "set_property",
-        .. HomeBlazeMarkdownToolProvider.ToolNames
-    ];
-
     private const int PreviewLength = 2000;
     private const int ExtraModelRounds = 10;
 
@@ -127,21 +111,11 @@ public sealed class AgentToolSet
         }
     }
 
-    /// <summary>Whether at least one Markdown tool is allowed.</summary>
-    public static bool HasMarkdownTool(IReadOnlyCollection<string> allowedTools) =>
-        HomeBlazeMarkdownToolProvider.ToolNames.Any(allowedTools.Contains);
-
-    /// <summary>
-    /// Whether tools built for these allowed names must run in read-only mode, i.e. none of the <see cref="StateChangingTools"/> is allowed.
-    /// </summary>
-    public static bool IsReadOnly(IReadOnlyCollection<string> allowedTools) =>
-        !StateChangingTools.Any(allowedTools.Contains);
-
     /// <summary>
     /// Creates the tool set of a turn.
     /// </summary>
     /// <param name="availableTools">All tools the configuration offers.</param>
-    /// <param name="allowedTools">The names the agent may use; update_memory is always added.</param>
+    /// <param name="allowedTools">The names the turn may use, see <see cref="AgentToolNames.Derive"/>; update_memory is always added.</param>
     /// <param name="memoryTool">The agent's update_memory tool. Does not count against the call budget, so the
     /// agent can still save memory after exhausting it.</param>
     /// <param name="maxToolCalls">Calls after which further calls return an error.</param>

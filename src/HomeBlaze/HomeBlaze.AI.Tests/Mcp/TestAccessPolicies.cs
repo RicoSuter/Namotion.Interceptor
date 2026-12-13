@@ -15,14 +15,8 @@ internal static class TestAccessPolicies
     /// </summary>
     public static AuthorizationMcpAccessPolicy AllowAll(IInterceptorSubject root) => Create(TestRoles.AllowAllName, root);
 
-    /// <summary>The policy of the default role of agents, operator, over the graph of <paramref name="root"/>.</summary>
+    /// <summary>The policy of the built-in role operator over the graph of <paramref name="root"/>.</summary>
     public static AuthorizationMcpAccessPolicy Operator(IInterceptorSubject root) => Create(BuiltInRoles.OperatorName, root);
-
-    /// <summary>
-    /// The policy of the built-in role agent, which an agent that changes pages gets, over the graph of
-    /// <paramref name="root"/>.
-    /// </summary>
-    public static AuthorizationMcpAccessPolicy Agent(IInterceptorSubject root) => Create(BuiltInRoles.AgentName, root);
 
     /// <summary>
     /// Compiles the policy of the built-in roles, <see cref="TestRoles.AllowAll"/> and <paramref name="customRoles"/> for
