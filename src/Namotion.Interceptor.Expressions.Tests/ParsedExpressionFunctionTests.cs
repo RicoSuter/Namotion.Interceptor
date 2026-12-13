@@ -214,6 +214,7 @@ public class ParsedExpressionFunctionTests
     [InlineData("max(, a)", "expected a value after '(' at position 4")]
     [InlineData("max(a > b, c)", "expected ',' or ')' at position 6")]
     [InlineData("max (a, b)", "unexpected '(' at position 4")]
+    [InlineData("Total (5)", "unexpected '(' at position 6")]
     [InlineData("max(a -, b)", "expected a value after '-' at position 7")]
     public void WhenAFunctionCallIsInvalid_ThenErrorHasMessageAndPosition(string text, string expectedError)
     {
