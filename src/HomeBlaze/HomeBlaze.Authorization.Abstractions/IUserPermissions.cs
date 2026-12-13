@@ -26,7 +26,8 @@ public interface IUserPermissions
     /// <summary>
     /// Whether the user is a full administrator: a signed-in person with the administrator setting, as the user store holds
     /// it now, whose roles compile. A full administrator may do every action on every member that neither their roles nor
-    /// the system rules deny, administer, and act through every principal (see <see cref="GetActThrough"/>).
+    /// the system rules deny, which includes the administration the system rules reserve for administrators (see
+    /// <see cref="CanAdminister"/>), and act through every principal (see <see cref="GetActThrough"/>).
     /// </summary>
     bool IsFullAdministrator { get; }
 
@@ -40,8 +41,8 @@ public interface IUserPermissions
     object? GetValue(RegisteredSubjectProperty member) => member.GetValue();
 
     /// <summary>
-    /// Whether the user may change the value of <paramref name="member"/>; for a configuration member, whether they may
-    /// administer it; false when its subject is not visible.
+    /// Whether the user may change the value of <paramref name="member"/>; a configuration member and a member that holds
+    /// subjects only as an administrator; false when its subject is not visible.
     /// </summary>
     bool CanWrite(RegisteredSubjectProperty member);
 
@@ -53,7 +54,7 @@ public interface IUserPermissions
     /// </summary>
     bool CanWriteMetadata(RegisteredSubject subject, string? propertyName);
 
-    /// <summary>Whether the user may run the method of <paramref name="member"/>: <c>administer</c> when it requires administration, else <c>execute</c>; false when its subject is not visible.</summary>
+    /// <summary>Whether the user may run the method of <paramref name="member"/> (<c>execute</c>); one that requires administration only as an administrator; false when its subject is not visible.</summary>
     bool CanInvoke(RegisteredSubjectProperty member);
 
     /// <summary>
@@ -64,14 +65,12 @@ public interface IUserPermissions
     bool CanEdit(RegisteredSubjectProperty member);
 
     /// <summary>
-    /// Whether the user may administer <paramref name="member"/>, such as change a role or a setting that only an
-    /// administrator changes. Ask it for the member that is changed.
+    /// Whether the user may administer <paramref name="member"/>, such as change a setting or delete a subject that only an
+    /// administrator changes: they are a full administrator, see <see cref="IsFullAdministrator"/>, and may do the action
+    /// the member's administration needs, run a method (<see cref="CanInvoke"/>) and write any other member
+    /// (<see cref="CanWrite"/>); a member of the authorization, a role or a user, which change only through their
+    /// operations, they need only read (<see cref="CanRead"/>). Ask it for the member that is changed.
     /// </summary>
-    /// <remarks>
-    /// Unlike the other questions, it is also true when the subject of the member is not visible, or when the subject shares
-    /// the member only with the holders of roles that the user may not act through. A write or a run of the member, see
-    /// <see cref="CanWrite"/> and <see cref="CanInvoke"/>, also requires both.
-    /// </remarks>
     bool CanAdminister(RegisteredSubjectProperty member);
 
     /// <summary>Whether the user may read the recorded history of <paramref name="member"/>, which requires <see cref="CanRead"/>.</summary>

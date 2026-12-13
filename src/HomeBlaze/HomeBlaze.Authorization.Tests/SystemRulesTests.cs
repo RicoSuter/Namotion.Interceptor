@@ -10,47 +10,41 @@ namespace HomeBlaze.Authorization.Tests;
 
 public class SystemRulesTests
 {
-    [Fact]
-    public void WhenAPersonHoldsEverything_ThenConfigurationWritesAndAdministrationExecutesAreDenied()
+    [Theory]
+    [InlineData(PrincipalKind.Person)]
+    [InlineData(PrincipalKind.Anonymous)]
+    [InlineData(PrincipalKind.NonHuman)]
+    public void WhenAPrincipalWithoutTheFlagHoldsEverything_ThenConfigurationWritesAdministrationExecutesAndSubjectWritesAreDenied(PrincipalKind kind)
     {
         // Arrange
         var subject = new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(PrincipalKind.Person, BuiltInRoles.EverythingName, subject.Subject);
+        var policy = Compile(kind, BuiltInRoles.EverythingName, subject.Subject);
 
         // Act & Assert
         Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
         Assert.False(policy.IsAllowed(subject.TryGetProperty("Configure")!, AuthorizationActions.Execute));
-        Assert.True(policy.IsAllowed(subject.TryGetProperty("Configure")!, AuthorizationActions.Administer));
-        Assert.True(policy.IsAllowed(subject.TryGetProperty("Reset")!, AuthorizationActions.Execute));
+        Assert.False(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Child))!));
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Plain))!));
+        Assert.True(policy.IsAllowed(subject.TryGetProperty("Start")!, AuthorizationActions.Execute));
     }
 
     [Fact]
-    public void WhenAnAgentHoldsEverything_ThenAdministerIsDeniedEverywhere()
+    public void WhenAdministratorRulesAreCompiled_ThenConfigurationWritesAdministrationExecutesAndSubjectWritesAreAllowed()
     {
         // Arrange
         var subject = new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(PrincipalKind.NonHuman, BuiltInRoles.EverythingName, subject.Subject);
+        var policy = AuthorizationDefinition.Create(
+            BuiltInRoles.All, SystemRules.ForAdministrator(), AuthorizationActions.All,
+            new DefaultPathProvider('/'), subject.Subject, new HomeBlazeMemberTagProvider()).Compile([BuiltInRoles.EverythingName]);
 
         // Act & Assert
-        foreach (var member in subject.Properties)
-        {
-            Assert.False(policy.IsAllowed(member, AuthorizationActions.Administer), member.Name);
-        }
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Host))!));
+        Assert.True(policy.IsAllowed(subject.TryGetProperty("Configure")!, AuthorizationActions.Execute));
+        Assert.True(policy.CanWrite(subject.TryGetProperty(nameof(TagTestSubject.Child))!));
     }
 
     [Fact]
-    public void WhenAnonymousHoldsEverything_ThenAdministerIsDeniedEverywhere()
-    {
-        // Arrange
-        var subject = new TagTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(PrincipalKind.Anonymous, BuiltInRoles.EverythingName, subject.Subject);
-
-        // Act & Assert
-        Assert.False(policy.IsAllowed(subject.TryGetProperty("Configure")!, AuthorizationActions.Administer));
-    }
-
-    [Fact]
-    public void WhenAPersonHoldsEverything_ThenUserMembersCannotBeReadButAdministered()
+    public void WhenAPersonHoldsEverything_ThenUserMembersAreNeitherReadNorWritten()
     {
         // Arrange
         var user = new User(TestContext.Create()).TryGetRegisteredSubject()!;
@@ -61,7 +55,6 @@ public class SystemRulesTests
         {
             Assert.False(policy.CanRead(member), member.Name);
             Assert.False(policy.CanWrite(member), member.Name);
-            Assert.True(policy.IsAllowed(member, AuthorizationActions.Administer), member.Name);
         }
     }
 
@@ -143,19 +136,6 @@ public class SystemRulesTests
         {
             Assert.False(policy.IsAllowed(edit, action), action.Name);
         }
-    }
-
-    [Fact]
-    public void WhenAPersonHoldsEverything_ThenTheEditOperationOfARoleIsAdministeredButNotExecuted()
-    {
-        // Arrange
-        var role = new Role(TestContext.Create()).TryGetRegisteredSubject()!;
-        var policy = Compile(PrincipalKind.Person, BuiltInRoles.EverythingName, role.Subject);
-        var edit = role.TryGetProperty("Edit")!;
-
-        // Act & Assert
-        Assert.True(policy.IsAllowed(edit, AuthorizationActions.Administer));
-        Assert.False(policy.IsAllowed(edit, AuthorizationActions.Execute));
     }
 
     private static void AssertNotWrittenOrExecuted(AuthorizationPolicy policy, RegisteredSubject subject)

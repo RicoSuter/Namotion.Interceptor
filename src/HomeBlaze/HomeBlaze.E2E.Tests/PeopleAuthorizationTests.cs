@@ -146,66 +146,6 @@ public class PeopleAuthorizationTests
     }
 
     [Fact]
-    public async Task WhenAUserManagerAddsAUser_ThenTheyCanAssignOnlyRolesTheyHold()
-    {
-        // Arrange: the manager reads everything and administers only the users.
-        var roleName = TestNames.Create("user-manager");
-        var managerName = TestNames.Create("manager");
-        var addedName = TestNames.Create("added");
-        await AddRoleAsync(new AuthorizationRole
-        {
-            Name = roleName,
-            Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["Authorization/AddUser", "Authorization/Users/**"], Actions = [AuthorizationActions.Administer] }]
-        });
-        var userStore = _fixture.ServerServices.GetRequiredService<UserStore>();
-        try
-        {
-            await using var manager = await _fixture.AddPersonAsync(managerName, roleName);
-            var pane = await OpenAuthorizationPaneAsync(SignedInAs.User(managerName));
-
-            // Act: open the role picker of a new user.
-            var dialog = await SubjectBrowserPage.OpenOperationDialogAsync(pane, "Add User");
-            await Assertions.Expect(dialog).ToContainTextAsync("Only the roles you hold can be assigned.");
-            await dialog.Locator("input").First.FillAsync(addedName);
-            await dialog.Locator(".mud-select").First.ClickAsync();
-            var options = pane.Page.Locator(".mud-popover-open .mud-list-item");
-            await Assertions.Expect(options.First).ToBeVisibleAsync();
-
-            // Assert: only the roles the manager holds are offered.
-            var offered = (await options.AllInnerTextsAsync()).Select(text => text.Trim()).ToList();
-            Assert.Contains(BuiltInRoles.ReaderName, offered);
-            Assert.Contains(roleName, offered);
-            Assert.DoesNotContain(BuiltInRoles.OperatorName, offered);
-            Assert.DoesNotContain(BuiltInRoles.EverythingName, offered);
-
-            // Act: add the user with a role the manager holds.
-            await options.Filter(new() { HasTextString = BuiltInRoles.ReaderName }).First.ClickAsync();
-            await Assertions.Expect(dialog.GetByTestId($"parameter-role-{BuiltInRoles.ReaderName}")).ToBeVisibleAsync();
-            await pane.Page.Keyboard.PressAsync("Escape");
-            await Assertions.Expect(options).ToHaveCountAsync(0);
-            await SubjectBrowserPage.ExecuteAsync(dialog);
-
-            // Assert
-            await Assertions.Expect(dialog.Page.GetByTestId("one-time-secret-value")).Not.ToBeEmptyAsync();
-            Assert.Equal(new[] { BuiltInRoles.ReaderName }, userStore.GetRoles(userStore.GetUserId(addedName)!));
-
-            var managerAdministration = new UserAdministration(userStore, () => userStore.GetUserId(managerName));
-            var refused = await managerAdministration.AddUserAsync(TestNames.Create("refused"), null, [BuiltInRoles.OperatorName], CancellationToken.None);
-            Assert.False(refused.Succeeded);
-        }
-        finally
-        {
-            if (userStore.GetUserId(addedName) is not null)
-            {
-                await _fixture.RemovePersonAsync(addedName);
-            }
-
-            await RemoveRoleAsync(roleName);
-        }
-    }
-
-    [Fact]
     public async Task WhenAPersonWithoutRolesSignsIn_ThenHomeShowsTheNoRolesMessage()
     {
         // Arrange
@@ -236,18 +176,6 @@ public class PeopleAuthorizationTests
         // The controls are prerendered, and a click before the circuit is connected is lost.
         await page.WaitUntilInteractiveAsync();
         return page;
-    }
-
-    private async Task<ILocator> OpenAuthorizationPaneAsync(SignedInAs user)
-    {
-        var page = await _fixture.CreatePageAsync(user);
-        await page.GotoAsync($"{_fixture.ServerAddress}browser/Authorization");
-        await page.WaitForFunctionAsync(SubjectBrowserPage.IsInteractive, null, new() { Timeout = AssertionTimeouts.Default });
-
-        // A path that does not resolve ends at an earlier pane, whose operations belong to another subject.
-        var panes = page.Locator("#scrollContainer [data-testid='subject-pane']");
-        await Assertions.Expect(panes).ToHaveCountAsync(2);
-        return panes.Last;
     }
 
     private async Task AddRoleAsync(AuthorizationRole role)

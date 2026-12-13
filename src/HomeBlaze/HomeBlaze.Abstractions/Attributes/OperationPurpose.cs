@@ -23,7 +23,7 @@ public enum OperationPurpose
     /// permission check as any other operation, so that the save is decided by the permissions on this operation. The edit
     /// component writes only through this operation, which also persists the changes: the edit panel persists nothing
     /// after the save of a subject with this operation. It decides the save only for a subject without configuration
-    /// members; one with configuration members needs <c>administer</c> on all of them, as without this operation.
+    /// members; one with configuration members needs to administer all of them, as without this operation.
     /// </summary>
     Edit = 2,
 }

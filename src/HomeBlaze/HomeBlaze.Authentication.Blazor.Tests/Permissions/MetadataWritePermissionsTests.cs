@@ -86,7 +86,7 @@ public class MetadataWritePermissionsTests
     public async Task WhenThePropertyCannotHaveMetadata_ThenEvenAFullAdministratorCannotWriteIt(string propertyName)
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var device = graph.Device.TryGetRegisteredSubject()!;
         MetadataValues.Set(device, PropertyName, ImmutableDictionary<string, JsonElement>.Empty);
 

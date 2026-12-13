@@ -228,14 +228,14 @@ public class AdminSeedingTests
     }
 
     [Fact]
-    public async Task WhenAdminHoldsARoleThatDeniesAdministerAndIsReset_ThenItHoldsNoRoleAndAdministersAgain()
+    public async Task WhenAdminHoldsARoleThatDeniesExecuteAndIsReset_ThenItHoldsNoRoleAndAdministersAgain()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var saved = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole
         {
             Name = "noadmin",
-            Deny = [new PermissionRule { Actions = [AuthorizationActions.Administer] }]
+            Deny = [new PermissionRule { Actions = [AuthorizationActions.Execute] }]
         }, null, CancellationToken.None);
         Assert.True(saved.Succeeded, saved.Error);
         await graph.AddAdministratorAsync("boss", [BuiltInRoles.ReaderName]);
@@ -244,12 +244,15 @@ public class AdminSeedingTests
         Assert.True(denied.Succeeded, denied.Error);
         var refusedBeforeReset = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
-        // Act
+        // Act: admin signs in with the empty password and chooses one, before which they may do nothing
         await graph.ResetAdminAsync();
+        var refusedUntilClaimed = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
+        await graph.SetPasswordAsync(AdminSeeding.AdminUserName, AuthenticationTestGraph.AdminPassword);
         var administered = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
         Assert.False(refusedBeforeReset.Succeeded);
+        Assert.Equal(UserStore.ActorRefusal, refusedUntilClaimed.Error);
         Assert.Empty(graph.UserStore.GetRoles(graph.AdminUserId));
         Assert.True(administered.Succeeded, administered.Error);
     }
@@ -284,12 +287,15 @@ public class AdminSeedingTests
 
         var refusedBeforeReset = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
-        // Act
+        // Act: admin signs in with the empty password and chooses one, before which they may do nothing
         await graph.ResetAdminAsync();
+        var refusedUntilClaimed = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
+        await graph.SetPasswordAsync(AdminSeeding.AdminUserName, AuthenticationTestGraph.AdminPassword);
         var administered = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
         Assert.False(refusedBeforeReset.Succeeded);
+        Assert.Equal(UserStore.ActorRefusal, refusedUntilClaimed.Error);
         Assert.True((await graph.UserManager.FindByNameAsync("admin"))!.IsAdministrator);
         Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
         Assert.True(graph.Authorization.Users["admin"].IsAdministrator);

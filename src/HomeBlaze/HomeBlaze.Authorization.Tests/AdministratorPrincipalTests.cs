@@ -34,7 +34,7 @@ public sealed class AdministratorPrincipalTests : IDisposable
     public void WhenAPersonHasTheFlag_ThenIsFullAdministratorIsTrue()
     {
         // Act
-        var permissions = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
+        var permissions = TestPrincipals.Administrator(_service);
 
         // Assert
         Assert.Null(permissions.Principal.Error);
@@ -66,7 +66,7 @@ public sealed class AdministratorPrincipalTests : IDisposable
     public void WhenAnAdministratorReadsASecret_ThenItIsDenied()
     {
         // Arrange
-        var permissions = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
+        var permissions = TestPrincipals.Administrator(_service);
         var secret = GetDeviceMember(nameof(TagTestSubject.Password));
 
         // Act & Assert
@@ -80,7 +80,7 @@ public sealed class AdministratorPrincipalTests : IDisposable
     public void WhenAnAdministratorWritesUserRolesDirectly_ThenItIsDenied()
     {
         // Arrange
-        var permissions = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
+        var permissions = TestPrincipals.Administrator(_service);
         var user = _authorization.Users["mom"].TryGetRegisteredSubject()!;
         var authorization = _authorization.TryGetRegisteredSubject()!;
 

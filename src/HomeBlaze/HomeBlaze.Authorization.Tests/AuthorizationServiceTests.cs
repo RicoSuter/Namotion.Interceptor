@@ -524,10 +524,10 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenAnAdministratorHoldsARoleThatDeniesAdministerSomewhere_ThenTheyStayAFullAdministratorAndTheDenyApplies()
+    public void WhenAnAdministratorHoldsARoleThatDeniesExecuteSomewhere_ThenTheyStayAFullAdministratorAndTheDenyApplies()
     {
         // Arrange
-        AddAuthorization(("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Administer] }] }));
+        AddAuthorization(("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Execute] }] }));
 
         // Act
         var principal = _service.GetPrincipal(["noadmin"], PrincipalKind.Person, isAdministrator: true);
@@ -549,8 +549,8 @@ public sealed class AuthorizationServiceTests : IDisposable
         var agent = _service.GetPolicy(["admins"], PrincipalKind.NonHuman).Policy;
 
         // Assert
-        Assert.True(person.IsAllowed(Member("Configure"), AuthorizationActions.Administer));
-        Assert.False(agent.IsAllowed(Member("Configure"), AuthorizationActions.Administer));
+        Assert.True(person.IsAllowed(Member("Reset"), AuthorizationActions.Execute));
+        Assert.False(agent.IsAllowed(Member("Reset"), AuthorizationActions.Execute));
     }
 
     [Fact]

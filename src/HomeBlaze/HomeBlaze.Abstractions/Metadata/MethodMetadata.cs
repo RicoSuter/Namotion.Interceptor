@@ -82,7 +82,7 @@ public class MethodMetadata
     public bool RequiresConfirmation { get; init; }
 
     /// <summary>
-    /// Whether the method requires the <c>administer</c> action instead of <c>execute</c>; see
+    /// Whether only an administrator may run the method; see
     /// <see cref="Attributes.OperationAttribute.RequiresAdministration"/>.
     /// </summary>
     public bool RequiresAdministration { get; init; }

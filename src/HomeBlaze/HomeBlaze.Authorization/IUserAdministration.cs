@@ -5,9 +5,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Changes the users of the authentication database as the acting person, under the rules for managing users: the
-/// person's policy must allow <c>administer</c> on the user (or on adding users), and a person who is not a full
-/// administrator assigns only roles they hold and never acts on themselves, on a user holding a role they do not hold,
-/// or on a built-in user. A refused change leaves everything unchanged and reports the reason.
+/// person must be a full administrator who may run the operation of the change on the user (or on adding users). A
+/// refused change leaves everything unchanged and reports the reason.
 /// </summary>
 public interface IUserAdministration
 {

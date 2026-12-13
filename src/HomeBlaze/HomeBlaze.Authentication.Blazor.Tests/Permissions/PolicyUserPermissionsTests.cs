@@ -25,22 +25,15 @@ namespace HomeBlaze.Authentication.Blazor.Tests.Permissions;
 
 public class PolicyUserPermissionsTests
 {
+    // Allows every action on the authorization, its users and the storage, which administers nothing without the flag.
     private static readonly AuthorizationRole UserManagerRole = new()
     {
         Name = "usermanager",
         Allow =
         [
-            new PermissionRule { Paths = ["Authorization/**"], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Paths = ["Storage/**"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Paths = ["Authorization/**"], Actions = AuthorizationActions.All },
+            new PermissionRule { Paths = ["Storage/**"], Actions = AuthorizationActions.All }
         ]
-    };
-
-    // Reads everything and administers the user "kid" only.
-    private static readonly AuthorizationRole KidManagerRole = new()
-    {
-        Name = "kidmanager",
-        Includes = [BuiltInRoles.ReaderName],
-        Allow = [new PermissionRule { Paths = ["Authorization/Users[kid]/*"], Actions = [AuthorizationActions.Administer] }]
     };
 
     [Fact]
@@ -75,12 +68,12 @@ public class PolicyUserPermissionsTests
     [Fact]
     public async Task WhenAMemberIsConfiguration_ThenOnlyAFullAdministratorMayWriteIt()
     {
-        // Arrange: administer on everything without the role everything makes no full administrator, only one of users
+        // Arrange: every action on every member without the flag makes no full administrator
         var userAdministratorRole = new AuthorizationRole
         {
             Name = "useradministrator",
             Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["**"], Actions = [AuthorizationActions.Administer] }]
+            Allow = [new PermissionRule { Paths = ["**"], Actions = AuthorizationActions.All }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [userAdministratorRole]);
         var host = graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestDevice.Host))!;
@@ -91,8 +84,8 @@ public class PolicyUserPermissionsTests
         // Act & Assert
         Assert.True(administrator.CanWrite(host));
         Assert.False(theOperator.CanWrite(host));
-        Assert.True(userAdministrator.Principal.Policy.IsAllowed(host, AuthorizationActions.Administer));
         Assert.False(userAdministrator.CanWrite(host));
+        Assert.False(userAdministrator.CanAdminister(host));
     }
 
     [Fact]
@@ -111,7 +104,7 @@ public class PolicyUserPermissionsTests
         var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [kidRole.Name], PrincipalKind.Person, isAdministrator: true);
         var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
         Assert.True(outsideAdministrator.Principal.IsFullAdministrator);
-        Assert.True(outsideAdministrator.CanAdminister(host));
+        Assert.False(outsideAdministrator.CanAdminister(host));
 
         // Act
         var outsideAdministratorCanWrite = outsideAdministrator.CanWrite(host);
@@ -177,7 +170,7 @@ public class PolicyUserPermissionsTests
     public async Task WhenThePersonMustChangeTheirPassword_ThenTheyMayNeitherSeeNorDoAnythingUntilTheyChangeIt()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
         var administration = PermissionServiceCollectionExtensions.CreateUserAdministration(graph.UserStore, graph.CurrentUser);
         Assert.True(graph.Permissions.CanRead(temperature));
@@ -199,7 +192,7 @@ public class PolicyUserPermissionsTests
     public async Task WhenThePersonMustChangeTheirPasswordOrIsSignedOut_ThenTheRoleAdministrationRefusesTheirChanges()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var roleAdministration = PermissionServiceCollectionExtensions.CreateRoleAdministration(graph.RoleStore, graph.UserStore, graph.CurrentUser);
         var allowed = await roleAdministration.SaveRoleAsync(null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
 
@@ -274,7 +267,7 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserManagesUsersOnly_ThenTheyAdministerUsersButNotOtherAdministration()
+    public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnUsers_ThenTheyAdministerNothing()
     {
         // Arrange: reader shows the authorization and the storage, whose operations run only where they are visible
         await using var graph = await PermissionsTestGraph.CreateAsync(
@@ -285,19 +278,18 @@ public class PolicyUserPermissionsTests
 
         // Act & Assert
         Assert.False(graph.Permissions.CanAdminister(graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("Roles")!));
-        Assert.True(graph.Permissions.CanAdminister(userRoles));
-        Assert.True(graph.Permissions.CanInvoke(addUser));
-        // The policy grants administer on the storage; only the scope of administration refuses it.
-        Assert.True(graph.AuthorizationService.GetPolicy([UserManagerRole.Name], PrincipalKind.Person).Policy.IsAllowed(create, AuthorizationActions.Administer));
+        Assert.False(graph.Permissions.CanAdminister(userRoles));
+        Assert.False(graph.Permissions.CanInvoke(addUser));
+        Assert.False(graph.Permissions.CanAdminister(addUser));
         Assert.False(graph.Permissions.CanInvoke(create));
         Assert.False(graph.Permissions.CanAdminister(create));
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsEverything_ThenTheySeeUsersAndReadButDoNotWriteTheirMembers()
+    public async Task WhenTheUserIsAnAdministrator_ThenTheySeeUsersAndReadButDoNotWriteTheirMembers()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var admin = graph.Authorization.Users[AdminSeeding.AdminUserName].TryGetRegisteredSubject()!;
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
@@ -330,21 +322,17 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserManagesOneUser_ThenTheySeeThatUserButNoOther()
+    public async Task WhenTheUserHoldsEverythingWithoutTheFlag_ThenUsersStayHidden()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [KidManagerRole.Name], customRoles: [KidManagerRole]);
-        await graph.AddUserAsync("kid");
-        await graph.AddUserAsync("other");
-        var kid = graph.Authorization.Users["kid"].TryGetRegisteredSubject()!;
-        var other = graph.Authorization.Users["other"].TryGetRegisteredSubject()!;
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        var kid = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.IsVisible(kid));
-        Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
-        Assert.False(graph.Permissions.CanWrite(kid.TryGetProperty(nameof(User.Roles))!));
-        Assert.False(graph.Permissions.IsVisible(other));
-        Assert.False(graph.Permissions.CanRead(other.TryGetProperty(nameof(User.Roles))!));
+        Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(kid));
+        Assert.False(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
+        Assert.False(graph.Permissions.CanAdminister(kid.TryGetProperty(nameof(User.Roles))!));
     }
 
     [Fact]
@@ -507,18 +495,17 @@ public class PolicyUserPermissionsTests
     public async Task WhenARoleOfTheUserIsRenamed_ThenTheUserKeepsItsPolicyUnderTheNewName()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [UserManagerRole.Name], customRoles: [UserManagerRole]);
-        await graph.AddUserAsync("kid");
+        var family = new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.ReaderName] };
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [family.Name], customRoles: [family]);
+        var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
 
         // Act
-        var renamed = await graph.RoleStore.RenameRoleAsync(null, UserManagerRole.Name, "managers", CancellationToken.None);
+        var renamed = await graph.RoleStore.RenameRoleAsync(null, family.Name, "household", CancellationToken.None);
 
         // Assert
         Assert.True(renamed.Succeeded, renamed.Error);
-        Assert.Equal(["managers"], graph.CurrentUser.Roles);
-        // The users are projected anew with the new role name, so the member is read after the rename.
-        var userRoles = graph.Authorization.Users["kid"].TryGetRegisteredSubject()!.TryGetProperty("Roles")!;
-        await AsyncTestHelpers.WaitUntilAsync(() => graph.Permissions.CanAdminister(userRoles));
+        Assert.Equal(["household"], graph.CurrentUser.Roles);
+        await AsyncTestHelpers.WaitUntilAsync(() => graph.Permissions.CanRead(temperature));
     }
 
     [Fact]
@@ -597,8 +584,10 @@ public class PolicyUserPermissionsTests
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
-        var addedBoss = await host.AdministrationAsAdmin.AddUserAsync("boss", null, [BuiltInRoles.EverythingName], CancellationToken.None);
+        var addedBoss = await host.AdministrationAsAdmin.AddUserAsync("boss", null, [], CancellationToken.None);
         Assert.True(addedBoss.Succeeded, addedBoss.Error);
+        var flaggedBoss = await host.AdministrationAsAdmin.SetAdministratorAsync("boss", true, CancellationToken.None);
+        Assert.True(flaggedBoss.Succeeded, flaggedBoss.Error);
         await using var scope = host.Services.CreateAsyncScope();
         var authenticationState = await AuthenticationTestHost.SignInScopeAsync(scope.ServiceProvider, "boss");
         var administration = scope.ServiceProvider.GetRequiredService<IUserAdministration>();

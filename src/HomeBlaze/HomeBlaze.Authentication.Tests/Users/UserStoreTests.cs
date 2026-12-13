@@ -257,11 +257,11 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAPersonWithoutAdministerChangesAUser_ThenItIsRefused()
+    public async Task WhenAPersonWithoutTheFlagChangesAUser_ThenItIsRefused()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("dad", [BuiltInRoles.OperatorName]);
+        await graph.AddPersonAsync("dad", [BuiltInRoles.OperatorName]);
         await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
 
         // Act
@@ -274,26 +274,29 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAManagerWithATypeRuleAddsUsers_ThenOnlyRolesTheyHoldAreAssigned()
+    public async Task WhenAPersonWithoutTheFlagIsAllowedEveryActionOnUsers_ThenEveryUserChangeIsRefused()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.RoleStore.SaveRoleAsync(null, null, UserManagerRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
+        await graph.AddPersonAsync("manager", ["usermanager"]);
+        await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
         var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
 
         // Act
-        var held = await administration.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        var notHeld = await administration.AddUserAsync("guest", null, [BuiltInRoles.EverythingName], CancellationToken.None);
+        var added = await administration.AddUserAsync("guest", null, [BuiltInRoles.ReaderName], CancellationToken.None);
+        var rolesSet = await administration.SetRolesAsync("kid", [BuiltInRoles.OperatorName], CancellationToken.None);
+        var locked = await administration.SetLockedAsync("kid", true, CancellationToken.None);
         var admin = await administration.ResetPasswordAsync("admin", CancellationToken.None);
 
         // Assert
-        Assert.True(held.Succeeded, held.Error);
-        Assert.False(notHeld.Succeeded);
-        Assert.Equal("You can assign only roles you hold. Not held: everything.", notHeld.Error);
+        Assert.Equal("You are not allowed to add users.", added.Error);
         Assert.Null(graph.UserStore.GetUserId("guest"));
-        Assert.False(admin.Succeeded);
-        Assert.Equal("Only a full administrator can change an administrator.", admin.Error);
+        Assert.Equal("You are not allowed to manage the user 'kid'.", rolesSet.Error);
+        Assert.Equal("You are not allowed to manage the user 'kid'.", locked.Error);
+        Assert.Equal([BuiltInRoles.ReaderName], graph.UserStore.GetRoles(graph.UserStore.GetUserId("kid")!));
+        Assert.False(graph.Authorization.Users["kid"].IsLocked);
+        Assert.Equal("You are not allowed to manage the user 'admin'.", admin.Error);
     }
 
     [Theory]
@@ -590,65 +593,19 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAManagerWithPathRulesManagesUsers_ThenUsersBelowThemCanBeAddedChangedLockedAndRemoved()
+    public async Task WhenOneOperationIsDeniedToAnAdministrator_ThenTheStoreRefusesItButAllowsTheOthers()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, PathUserManagerRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var added = await administration.AddUserAsync("kid", null, [BuiltInRoles.ReaderName], CancellationToken.None);
-        var rolesSet = await administration.SetRolesAsync("kid", [BuiltInRoles.OperatorName], CancellationToken.None);
-        var locked = await administration.SetLockedAsync("kid", true, CancellationToken.None);
-        var isLocked = graph.Authorization.Users["kid"].IsLocked;
-        var removed = await administration.RemoveAsync("kid", CancellationToken.None);
-
-        // Assert
-        Assert.True(added.Succeeded, added.Error);
-        Assert.True(rolesSet.Succeeded, rolesSet.Error);
-        Assert.True(locked.Succeeded, locked.Error);
-        Assert.True(isLocked);
-        Assert.True(removed.Succeeded, removed.Error);
-        Assert.Null(graph.UserStore.GetUserId("kid"));
-    }
-
-    [Fact]
-    public async Task WhenAManagerWithPathRulesChangesTheirOwnRolesOrAdmin_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, PathUserManagerRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var own = await administration.SetRolesAsync("manager", ["usermanager", BuiltInRoles.OperatorName], CancellationToken.None);
-        var adminRoles = await administration.SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-        var adminLock = await administration.SetLockedAsync("admin", true, CancellationToken.None);
-
-        // Assert
-        Assert.Equal("You cannot change your own roles.", own.Error);
-        Assert.Equal("Only a full administrator can change an administrator.", adminRoles.Error);
-        Assert.Equal("Only a full administrator can change an administrator.", adminLock.Error);
-        Assert.Equal(["usermanager"], graph.UserStore.GetRoles(graph.UserStore.GetUserId("manager")!));
-        Assert.False(graph.Authorization.Users["admin"].IsLocked);
-    }
-
-    [Fact]
-    public async Task WhenOneOperationIsDeniedToAManager_ThenTheStoreRefusesItButAllowsTheOthers()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        var role = PathUserManagerRole() with
+        var role = new AuthorizationRole
         {
-            Deny = [new PermissionRule { Paths = ["Authorization/Users/**/Remove"], Actions = [AuthorizationActions.Administer] }]
+            Name = "no-remove",
+            Deny = [new PermissionRule { Paths = ["Authorization/Users/**/Remove"], Actions = [AuthorizationActions.Execute] }]
         };
         await graph.RoleStore.SaveRoleAsync(null, null, role, null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
-        await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
+        await graph.AddAdministratorAsync("boss", ["no-remove"]);
+        await graph.AddUserAsync("kid", ["no-remove"]);
+        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("boss"));
 
         // Act
         var removed = await administration.RemoveAsync("kid", CancellationToken.None);
@@ -661,11 +618,11 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAPersonWithoutAdministerNamesAMissingUser_ThenTheRefusalDoesNotTellWhetherItExists()
+    public async Task WhenAPersonWithoutTheFlagNamesAMissingUser_ThenTheRefusalDoesNotTellWhetherItExists()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("dad", [BuiltInRoles.OperatorName]);
+        await graph.AddPersonAsync("dad", [BuiltInRoles.OperatorName]);
         await graph.AddUserAsync("mom", [BuiltInRoles.ReaderName]);
         var dad = graph.AdministrationAs(graph.UserStore.GetUserId("dad"));
 
@@ -830,7 +787,7 @@ public class UserStoreTests
     public async Task WhenTheAdminIsSeeded_ThenTheSeededAdministratorIsUnclaimed()
     {
         // Arrange & Act
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await using var graph = await AuthenticationTestGraph.CreateAsync(claimsAdministrator: false);
 
         // Assert
         Assert.True(graph.UserStore.IsSeededAdministratorUnclaimed);
@@ -842,6 +799,8 @@ public class UserStoreTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.AddAdministratorAsync("boss");
+        await graph.ResetAdminAsync();
+        Assert.True(graph.UserStore.IsSeededAdministratorUnclaimed);
 
         // Act
         var result = await graph.AdministrationAs(graph.UserStore.GetUserId("boss")).ResetPasswordAsync(AdminSeeding.AdminUserName, CancellationToken.None);
@@ -913,13 +872,12 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAManagerHoldsARoleWithDenyRules_ThenTheUsersTheyAddOrActOnMustHoldIt()
+    public async Task WhenAnAdministratorHoldsARoleWithDenyRules_ThenTheUsersTheyAddOrActOnMustHoldIt()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, PathUserManagerRole(), null, CancellationToken.None);
         await graph.RoleStore.SaveRoleAsync(null, null, KidRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager", "kid"]);
+        await graph.AddAdministratorAsync("manager", ["kid"]);
         await graph.AddUserAsync("peer", [BuiltInRoles.OperatorName]);
         var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
 
@@ -1020,36 +978,11 @@ public class UserStoreTests
     }
 
     [Fact]
-    public async Task WhenAManagerSetsDisplayNames_ThenTheDelegationRulesDecide()
+    public async Task WhenAPersonWithoutTheFlagSetsADisplayName_ThenItIsRefused()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, PathUserManagerRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
-        await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
-
-        // Act
-        var kid = await administration.SetDisplayNameAsync("kid", "Kid", CancellationToken.None);
-        var own = await administration.SetDisplayNameAsync("manager", "Manager", CancellationToken.None);
-        var admin = await administration.SetDisplayNameAsync("admin", "Boss", CancellationToken.None);
-        var mcp = await administration.SetDisplayNameAsync(NameRules.McpUserName, "Clients", CancellationToken.None);
-
-        // Assert
-        Assert.True(kid.Succeeded, kid.Error);
-        Assert.Equal("Kid", graph.Authorization.Users["kid"].DisplayName);
-        Assert.Equal("You cannot do this to your own account.", own.Error);
-        Assert.Equal("Only a full administrator can change an administrator.", admin.Error);
-        Assert.False(mcp.Succeeded);
-        Assert.Null(graph.Authorization.Users["admin"].DisplayName);
-    }
-
-    [Fact]
-    public async Task WhenAPersonWithoutAdministerSetsADisplayName_ThenItIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("mom", [BuiltInRoles.OperatorName]);
+        await graph.AddPersonAsync("mom", [BuiltInRoles.OperatorName]);
         await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
 
         // Act
@@ -1120,8 +1053,8 @@ public class UserStoreTests
         Includes = [BuiltInRoles.OperatorName],
         Allow =
         [
-            new PermissionRule { Paths = ["Authorization/Users/**"], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Paths = ["Authorization/AddUser"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Paths = ["Authorization/Users/**"], Actions = AuthorizationActions.All },
+            new PermissionRule { Paths = ["Authorization/AddUser"], Actions = AuthorizationActions.All }
         ]
     };
 
@@ -1145,8 +1078,8 @@ public class UserStoreTests
         Includes = [BuiltInRoles.OperatorName],
         Allow =
         [
-            new PermissionRule { Types = [typeof(User).FullName!], Actions = [AuthorizationActions.Administer] },
-            new PermissionRule { Types = [typeof(AuthorizationSubject).FullName!], Paths = ["**/AddUser"], Actions = [AuthorizationActions.Administer] }
+            new PermissionRule { Types = [typeof(User).FullName!], Actions = AuthorizationActions.All },
+            new PermissionRule { Types = [typeof(AuthorizationSubject).FullName!], Paths = ["**/AddUser"], Actions = AuthorizationActions.All }
         ]
     };
 }

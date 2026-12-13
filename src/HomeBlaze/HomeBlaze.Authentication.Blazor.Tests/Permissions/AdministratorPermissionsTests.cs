@@ -82,6 +82,7 @@ public class AdministratorPermissionsTests
         // Act
         await graph.SignInTestUserAsync(mustChangePassword: true);
         await AsyncTestHelpers.WaitUntilAsync(() => !graph.Permissions.IsFullAdministrator);
+        await graph.SetAdministratorClaimedAsync(false);
         var adminRequest = factory.Create(unclaimedAdmin);
 
         // Assert
@@ -160,6 +161,7 @@ public class AdministratorPermissionsTests
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        await graph.SetAdministratorClaimedAsync(false);
         var adminId = graph.UserStore.GetUserId(AdminSeeding.AdminUserName)!;
         var factory = graph.Services.GetRequiredService<IRequestUserPermissionsFactory>();
 

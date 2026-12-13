@@ -141,7 +141,7 @@ public class AdministratorFlagTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.RoleStore.SaveRoleAsync(null, null, UserStoreTests.PathUserManagerRole(), null, CancellationToken.None);
-        await graph.AddUserAsync("manager", ["usermanager"]);
+        await graph.AddPersonAsync("manager", ["usermanager"]);
         await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
         var administration = graph.AdministrationAs(graph.UserStore.GetUserId("manager"));
 
@@ -150,8 +150,8 @@ public class AdministratorFlagTests
         var own = await administration.SetAdministratorAsync("manager", true, CancellationToken.None);
 
         // Assert
-        Assert.Equal("Only a full administrator can change whether a user is an administrator.", kid.Error);
-        Assert.Equal("Only a full administrator can change whether a user is an administrator.", own.Error);
+        Assert.Equal("You are not allowed to manage the user 'kid'.", kid.Error);
+        Assert.Equal("You are not allowed to manage the user 'manager'.", own.Error);
         Assert.False(graph.Authorization.Users["kid"].IsAdministrator);
         Assert.False(graph.Authorization.Users["manager"].IsAdministrator);
     }

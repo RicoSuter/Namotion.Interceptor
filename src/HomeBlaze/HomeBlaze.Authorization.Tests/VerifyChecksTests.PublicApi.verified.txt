@@ -41,7 +41,6 @@ namespace HomeBlaze.Authorization
     }
     public static class AuthorizationActions
     {
-        public static readonly Namotion.Interceptor.Authorization.PermissionAction Administer;
         public static readonly System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionAction> All;
         public static readonly Namotion.Interceptor.Authorization.PermissionAction Edit;
         public static readonly Namotion.Interceptor.Authorization.PermissionAction Execute;

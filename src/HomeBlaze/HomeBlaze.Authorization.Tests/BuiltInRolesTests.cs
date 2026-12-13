@@ -261,7 +261,7 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleIsEverything_ThenItAllowsEveryActionButAdministerOnAPlainMember()
+    public void WhenTheRoleIsEverything_ThenItAllowsEveryActionOnAPlainMember()
     {
         // Arrange
         var subject = CreateSubject();
@@ -271,8 +271,7 @@ public class BuiltInRolesTests
         // Act & Assert
         foreach (var action in AuthorizationActions.All)
         {
-            // The system rules of agents, which these tests compile with, deny administering.
-            Assert.Equal(action != AuthorizationActions.Administer, policy.IsAllowed(member, action));
+            Assert.True(policy.IsAllowed(member, action), action.Name);
         }
     }
 

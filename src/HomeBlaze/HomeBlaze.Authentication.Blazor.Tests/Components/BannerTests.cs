@@ -14,6 +14,7 @@ public class BannerTests
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = await host.AddSignedInAdministratorAsync("mom");
+        await host.SetAdministratorClaimedAsync(false);
 
         // Act
         var page = await GetPageAsync(browser);
@@ -29,6 +30,7 @@ public class BannerTests
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
         using var browser = await host.AddSignedInAdministratorAsync("mom");
+        await host.SetAdministratorClaimedAsync(false);
 
         // Act
         var page = await GetPageAsync(browser);

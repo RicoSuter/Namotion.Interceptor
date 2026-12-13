@@ -496,7 +496,7 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public async Task WhenARoleSaveTakesEverythingAndAdministerAwayFromEveryPerson_ThenItIsSavedAsRolesMakeNoAdministrator()
+    public async Task WhenARoleSaveTakesEverythingAndExecuteAwayFromEveryPerson_ThenItIsSavedAsRolesMakeNoAdministrator()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -510,7 +510,7 @@ public class RoleStoreTests
             {
                 Name = "admins",
                 Includes = [BuiltInRoles.OperatorName],
-                Deny = [new PermissionRule { Types = [typeof(Authorization.Authorization).FullName!], Actions = [AuthorizationActions.Administer] }]
+                Deny = [new PermissionRule { Types = [typeof(Authorization.Authorization).FullName!], Actions = [AuthorizationActions.Execute] }]
             },
             graph.RoleStore.GetConcurrencyStamp("admins"),
             CancellationToken.None);

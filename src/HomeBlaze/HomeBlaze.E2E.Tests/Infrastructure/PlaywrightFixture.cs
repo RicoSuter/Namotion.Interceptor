@@ -38,6 +38,10 @@ public class PlaywrightFixture : IAsyncLifetime
     // The cookies of the signed-in administrator, which every page signed in as the administrator starts with.
     private string? _adminStorageState;
 
+    // The administrator the fixture changes users and roles as: the seeded one once claimed, otherwise one of its own, as
+    // the seeded one may do nothing until they choose a password.
+    private string _actingAdministratorName = AdminSeeding.AdminUserName;
+
     // Counts the browser contexts of every fixture, each of which gets a client address of its own.
     private static int _clientCount;
 
@@ -66,7 +70,8 @@ public class PlaywrightFixture : IAsyncLifetime
     /// <summary>
     /// Whether the fixture sets <see cref="Password"/> for the seeded administrator and signs them in, so that the pages of
     /// <see cref="CreatePageAsync(BrowserNewContextOptions?)"/> are signed in as a full administrator. When false, the
-    /// administrator keeps the empty password of seeding and those pages are not signed in.
+    /// administrator keeps the empty password of seeding, those pages are not signed in, and the fixture changes users
+    /// and roles as an administrator of its own.
     /// </summary>
     protected virtual bool ClaimsAdministrator => true;
 
@@ -141,12 +146,18 @@ public class PlaywrightFixture : IAsyncLifetime
                     (child.Value is Authorization.Authorization authorization ? $"[{string.Join(",", authorization.Users.Keys)}]" : ""))),
             TimeSpan.FromSeconds(60));
 
+        await SetPasswordAsync(AdminSeeding.AdminUserName);
         if (ClaimsAdministrator)
         {
-            await SetPasswordAsync(AdminSeeding.AdminUserName);
             var page = await CreatePageAsync(SignedInAs.None);
             await SignInAsync(page, AdminSeeding.AdminUserName, Password);
             _adminStorageState = await page.Context.StorageStateAsync();
+        }
+        else
+        {
+            await AddAdministratorAsync(UnclaimedAdministratorFixture.SetupAdministratorName);
+            _actingAdministratorName = UnclaimedAdministratorFixture.SetupAdministratorName;
+            await RestoreUnclaimedAdministratorAsync();
         }
     }
 
@@ -225,21 +236,24 @@ public class PlaywrightFixture : IAsyncLifetime
         public ValueTask DisposeAsync() => new(fixture.RemovePersonAsync(userName));
     }
 
-    /// <summary>The user administration acting as the seeded administrator, a full administrator.</summary>
+    /// <summary>
+    /// The user administration acting as the administrator of the fixture, a full administrator: the seeded one, or one of
+    /// its own while the seeded one stays unclaimed, see <see cref="ClaimsAdministrator"/>.
+    /// </summary>
     public IUserAdministration CreateAdministration()
     {
         var userStore = ServerServices.GetRequiredService<UserStore>();
-        var adminId = userStore.GetUserId(AdminSeeding.AdminUserName)
-            ?? throw new InvalidOperationException("The seeded administrator does not exist");
+        var adminId = userStore.GetUserId(_actingAdministratorName)
+            ?? throw new InvalidOperationException("The administrator of the fixture does not exist");
         return new UserAdministration(userStore, () => adminId);
     }
 
-    /// <summary>The role changes logged as made by the seeded administrator.</summary>
+    /// <summary>The role changes logged as made by the administrator of the fixture, see <see cref="CreateAdministration"/>.</summary>
     public IRoleStore CreateRoleAdministration()
     {
         var userStore = ServerServices.GetRequiredService<UserStore>();
-        var adminId = userStore.GetUserId(AdminSeeding.AdminUserName)
-            ?? throw new InvalidOperationException("The seeded administrator does not exist");
+        var adminId = userStore.GetUserId(_actingAdministratorName)
+            ?? throw new InvalidOperationException("The administrator of the fixture does not exist");
         return new RoleAdministration(ServerServices.GetRequiredService<RoleStore>(), userStore, () => adminId);
     }
 
@@ -722,10 +736,14 @@ public class PlaywrightCollection : ICollectionFixture<PlaywrightFixture>
 
 /// <summary>
 /// A fixture with a server of its own whose seeded administrator keeps the empty password of seeding, and whose pages
-/// are not signed in by default.
+/// are not signed in by default. It changes users and roles as an administrator of its own, named
+/// <see cref="SetupAdministratorName"/>.
 /// </summary>
 public sealed class UnclaimedAdministratorFixture : PlaywrightFixture
 {
+    /// <summary>The name of the administrator the fixture changes users and roles as.</summary>
+    public const string SetupAdministratorName = "e2e-setup";
+
     protected override bool ClaimsAdministrator => false;
 }
 
