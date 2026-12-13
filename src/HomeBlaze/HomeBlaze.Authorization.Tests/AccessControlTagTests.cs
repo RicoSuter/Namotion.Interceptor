@@ -42,7 +42,12 @@ public class AccessControlTagTests
             .ToList();
 
         // Assert
-        Assert.All(decisions, decision => Assert.Equal(auditor.Allow[0], decision.AllowedByRule));
+        Assert.All(decisions, decision =>
+        {
+            Assert.Equal(auditor.Allow[0], decision.AllowedByRule);
+            Assert.False(decision.IsAllowed);
+            Assert.True(decision.IsDeniedBySystem);
+        });
     }
 
     [Fact]
@@ -59,7 +64,12 @@ public class AccessControlTagTests
             .ToList();
 
         // Assert
-        Assert.All(decisions, decision => Assert.NotNull(decision.AllowedByRule));
+        Assert.All(decisions, decision =>
+        {
+            Assert.NotNull(decision.AllowedByRule);
+            Assert.False(decision.IsAllowed);
+            Assert.True(decision.IsDeniedBySystem);
+        });
     }
 
     private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()
