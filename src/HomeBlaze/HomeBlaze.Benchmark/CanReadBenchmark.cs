@@ -23,13 +23,13 @@ namespace HomeBlaze.Benchmark;
 
 /// <summary>
 /// Asks whether each subject of a folder tree of 3906 subjects (five children per folder, five levels below /Home) is
-/// visible to a person, as a navigation menu or a property panel does on every render: as an administrator, and with
+/// readable for a person, as a navigation menu or a property panel does on every render: as an administrator, and with
 /// a role that reads the subject-holding properties everywhere, every member below /Home/F0 and nothing below /Home/F1,
 /// whose path rules make every member check enumerate the paths of its subject. Also resolves a path in that tree for
 /// the person.
 /// </summary>
 [MemoryDiagnoser]
-public class IsVisibleBenchmark
+public class CanReadBenchmark
 {
     private const int ChildCount = 5;
     private const int Depth = 5;
@@ -100,10 +100,10 @@ public class IsVisibleBenchmark
         }
 
         // The role hides /Home/F1 and the 780 subjects below it. Counting with the kept permissions fills their memo.
-        var expectedVisible = _isAdministrator ? 3906 : 3906 - 781;
-        if (CountVisible(_permissions) is var visible && visible != expectedVisible)
+        var expectedReadable = _isAdministrator ? 3906 : 3906 - 781;
+        if (CountReadable(_permissions) is var readable && readable != expectedReadable)
         {
-            throw new InvalidOperationException($"Expected {expectedVisible} visible subjects, found {visible}.");
+            throw new InvalidOperationException($"Expected {expectedReadable} readable subjects, found {readable}.");
         }
 
         if (ResolveReadableProperty() is null)
@@ -117,15 +117,15 @@ public class IsVisibleBenchmark
 
     /// <summary>Every subject, with the permissions of the person kept, as a render that follows another render.</summary>
     [Benchmark]
-    public int IsVisibleEverySubject() => CountVisible(_permissions);
+    public int CanReadEverySubject() => CountReadable(_permissions);
 
     /// <summary>
     /// Every subject, with new permissions that replace the kept ones, as the first render after the roles of the person
     /// changed; it fills a memo as the first render after a change of the graph does.
     /// </summary>
     [Benchmark]
-    public int IsVisibleEverySubjectWithNewDecisions() =>
-        CountVisible(new PrincipalPermissions(_authorizationService, _authorizationService.GetPrincipal(_roles, PrincipalKind.Person, _isAdministrator)));
+    public int CanReadEverySubjectWithNewDecisions() =>
+        CountReadable(new PrincipalPermissions(_authorizationService, _authorizationService.GetPrincipal(_roles, PrincipalKind.Person, _isAdministrator)));
 
     /// <summary>
     /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of
@@ -134,18 +134,18 @@ public class IsVisibleBenchmark
     [Benchmark]
     public RegisteredSubjectProperty? ResolveReadableProperty() => _resolver.ResolveReadableProperty(PropertyPath, _root, _permissions);
 
-    private int CountVisible(PrincipalPermissions permissions)
+    private int CountReadable(PrincipalPermissions permissions)
     {
-        var visible = 0;
+        var readable = 0;
         foreach (var subject in _subjects)
         {
             if (permissions.CanRead(subject))
             {
-                visible++;
+                readable++;
             }
         }
 
-        return visible;
+        return readable;
     }
 
     private static ShowFolder CreateFolder(int levelsBelow, List<ShowFolder> subjects)

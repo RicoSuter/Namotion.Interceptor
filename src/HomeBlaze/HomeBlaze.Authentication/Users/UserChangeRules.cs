@@ -80,14 +80,9 @@ internal sealed class UserChangeRules(
     /// </summary>
     public string? GetMcpKeyRefusal(UserState state, string actingUserId, UserEntry? mcpUser, bool create)
     {
-        if (GetActor(state, actingUserId) is not { } actor)
+        if (GetAdministrator(state, actingUserId, out var refusal) is not { } actor)
         {
-            return UserStore.ActorRefusal;
-        }
-
-        if (!actor.Permissions.IsFullAdministrator)
-        {
-            return $"Only a full administrator can manage the key of the built-in user '{NameRules.McpUserName}'.";
+            return refusal;
         }
 
         if (mcpUser is null)

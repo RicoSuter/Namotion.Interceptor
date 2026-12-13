@@ -16,30 +16,28 @@ internal static class StarterRoles
 
     private static readonly string[] PageEditingPaths = ["**/ReplaceText", "**/ReplaceContent"];
 
-    private static readonly PermissionAction Execute = new("execute");
-
     /// <summary>Gets the starter roles. A stored role has no description, so the documentation says what each one is for.</summary>
     internal static IReadOnlyList<AuthorizationRole> All { get; } =
     [
         new AuthorizationRole
         {
             Name = "page-editor",
-            Allow = [new PermissionRule { Paths = [.. PageEditingPaths], Types = [MarkdownFileType], Actions = [PermissionAction.Read, Execute] }]
+            Allow = [new PermissionRule { Paths = [.. PageEditingPaths], Types = [MarkdownFileType], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
         },
         new AuthorizationRole
         {
             Name = "no-page-editing",
-            Deny = [new PermissionRule { Paths = [.. PageEditingPaths], Types = [MarkdownFileType], Actions = [Execute] }]
+            Deny = [new PermissionRule { Paths = [.. PageEditingPaths], Types = [MarkdownFileType], Actions = [AuthorizationActions.Execute] }]
         },
         new AuthorizationRole
         {
             Name = "agent-chat",
-            Allow = [new PermissionRule { Tags = [MemberTags.AgentChat], Actions = [PermissionAction.Read, Execute] }]
+            Allow = [new PermissionRule { Tags = [MemberTags.AgentChat], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
         },
         new AuthorizationRole
         {
             Name = "log-reader",
-            Allow = [new PermissionRule { Tags = [MemberTags.Unfiltered], Actions = [PermissionAction.Read, Execute] }]
+            Allow = [new PermissionRule { Tags = [MemberTags.Unfiltered], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
         },
         new AuthorizationRole
         {
