@@ -22,8 +22,6 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
 
     public AgentPageAccessTests()
     {
-        Permissions.IsFullAdministrator = true;
-
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()

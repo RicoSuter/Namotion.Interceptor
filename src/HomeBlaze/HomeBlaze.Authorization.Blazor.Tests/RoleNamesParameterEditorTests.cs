@@ -17,7 +17,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         new() { Name = "roles", Type = typeof(string[]), Editor = AuthorizationParameterEditors.RoleNames };
 
     private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen", "garden");
-    private readonly TestUserPermissions _permissions = new() { IsFullAdministrator = true };
+    private readonly TestUserPermissions _permissions = new();
     private readonly IRenderedComponent<MudPopoverProvider> _popoverProvider;
     private readonly List<object?> _reportedValues = [];
 

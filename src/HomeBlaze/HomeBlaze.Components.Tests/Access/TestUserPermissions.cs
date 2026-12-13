@@ -6,12 +6,12 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
-/// A viewer that may do everything except what the sets name. A member of a subject in <see cref="NotVisible"/> is neither
-/// read, written nor run, and its metadata is not written. A configuration member is written only when the viewer may
-/// administer it. A member it may not read has no readable history either.
-/// A method that requires administration runs only when the viewer may administer its member.
-/// Linked into the test projects that need a viewer with fixed permissions.
-/// The sets may change during a test; <see cref="RaiseChanged"/> then tells the components.
+/// A viewer that may do everything except what the sets name. As in production, every action needs read: a member it may
+/// not read, which includes every member of a subject in <see cref="NotVisible"/>, is neither written, run nor its history
+/// read, and the metadata of a subject in <see cref="NotVisible"/> is not written. A member is administered only while
+/// <see cref="IsFullAdministrator"/> is set. A configuration member is written, and a method that requires administration
+/// runs, only when the viewer may administer its member. Linked into the test projects that need a viewer with fixed
+/// permissions. The sets may change during a test; <see cref="RaiseChanged"/> then tells the components.
 /// </summary>
 public sealed class TestUserPermissions : IUserPermissions
 {
@@ -36,8 +36,8 @@ public sealed class TestUserPermissions : IUserPermissions
     /// <summary>The subjects the viewer may not see.</summary>
     public HashSet<IInterceptorSubject> NotVisible { get; init; } = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Whether the viewer is a full administrator.</summary>
-    public bool IsFullAdministrator { get; set; }
+    /// <summary>Whether the viewer is a full administrator; true by default.</summary>
+    public bool IsFullAdministrator { get; set; } = true;
 
     /// <summary>The members whose value the viewer is shown otherwise than it is, each with the value shown.</summary>
     public Dictionary<RegisteredSubjectProperty, object?> ShownValues { get; init; } = [];
@@ -51,7 +51,7 @@ public sealed class TestUserPermissions : IUserPermissions
     public object? GetValue(RegisteredSubjectProperty member) => ShownValues.TryGetValue(member, out var value) ? value : member.GetValue();
 
     public bool CanWrite(RegisteredSubjectProperty member) =>
-        CanRead(member.Parent) && (member.IsConfigurationProperty() ? CanAdminister(member) : !CannotWrite.Contains(member));
+        CanRead(member) && (member.IsConfigurationProperty() ? CanAdminister(member) : !CannotWrite.Contains(member));
 
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
         !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && CanRead(subject) &&
@@ -64,7 +64,7 @@ public sealed class TestUserPermissions : IUserPermissions
     {
         InvokeChecking?.Invoke(member);
         return !CannotInvoke.Contains(member) &&
-            CanRead(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+            CanRead(member) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
     }
 
     /// <summary>Called with the member right before <see cref="CanAdminister"/> answers, so that a test can change the sets between two checks.</summary>
@@ -73,7 +73,7 @@ public sealed class TestUserPermissions : IUserPermissions
     public bool CanAdminister(RegisteredSubjectProperty member)
     {
         AdministerChecking?.Invoke(member);
-        return !CannotAdminister.Contains(member);
+        return IsFullAdministrator && !CannotAdminister.Contains(member);
     }
 
     public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && !CannotReadHistory.Contains(member);

@@ -27,10 +27,9 @@ public class MarkdownPageStructureEditorTests
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var permissions = new TestUserPermissions { IsFullAdministrator = true };
+        var permissions = new TestUserPermissions();
         var editor = CreateEditor(graph.Page, permissions);
         var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
-        var holdingMember = graph.Storage.TryGetRegisteredSubject()!.TryGetProperty(nameof(FluentStorageContainer.Children))!;
         var content = await graph.ReadTextAsync("page.md");
         var canChangeBefore = editor.GetActions(segment).CanDelete;
 
@@ -41,7 +40,6 @@ public class MarkdownPageStructureEditorTests
             .ReturnsAsync(() =>
             {
                 permissions.IsFullAdministrator = false;
-                permissions.CannotAdminister.Add(holdingMember);
                 return true;
             });
 
@@ -60,7 +58,7 @@ public class MarkdownPageStructureEditorTests
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var editor = CreateEditor(graph.Page, new TestUserPermissions { IsFullAdministrator = true });
+        var editor = CreateEditor(graph.Page, new TestUserPermissions());
         var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
         _dialogService
             .Setup(service => service.ShowMessageBoxAsync(
