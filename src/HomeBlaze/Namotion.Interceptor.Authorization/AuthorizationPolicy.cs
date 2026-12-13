@@ -267,10 +267,14 @@ public sealed class AuthorizationPolicy
         return matchesPaths || MatchesPaths(rule, isDeny, ref context);
     }
 
-    // The opt-in tags of the member that the allow rule does not name; the rule covers the member only when there are none.
+    // The opt-in tags of the member that the allow rule, whose selectors matched, does not name; the rule covers the
+    // member only when there are none. Callers must have matched the rule's selectors; the shortcut below relies on
+    // that and on CompiledRule.Tags being distinct ignoring case.
     private ulong GetUncoveredOptInTags(CompiledRule rule, ref MatchContext context)
     {
-        if (_optInTags is null)
+        // The rule's distinct tags all matched, so a member with no more tags than the rule names has only tags the rule
+        // names, its opt-in tags included, and needs no lookup.
+        if (_optInTags is null || (rule.Tags is not null && context.Tags.Length <= rule.Tags.Length))
         {
             return 0;
         }

@@ -15,10 +15,18 @@ internal sealed class OptInTags
     private readonly FrozenDictionary<string, ulong> _bits;
     private readonly string[] _names;
 
+    // A bit per length, modulo 64, of the opt-in tags; strings equal ignoring case have equal lengths, so a tag whose
+    // bit is clear is no opt-in tag and needs no lookup.
+    private readonly ulong _lengths;
+
     private OptInTags(FrozenDictionary<string, ulong> bits, string[] names)
     {
         _bits = bits;
         _names = names;
+        foreach (var name in names)
+        {
+            _lengths |= 1UL << name.Length;
+        }
     }
 
     /// <summary>Assigns the bits of validated tags; null when there are none, so a definition without opt-in tags skips the check.</summary>
@@ -60,13 +68,28 @@ internal sealed class OptInTags
         var bits = 0UL;
         foreach (var tag in tags)
         {
-            if (_bits.TryGetValue(tag, out var bit))
+            if ((_lengths & (1UL << tag.Length)) != 0)
             {
-                bits |= bit;
+                bits |= GetBit(tag);
             }
         }
 
         return bits;
+    }
+
+    // A tag is usually the instance the definition declared, so comparing references finds it without hashing.
+    private ulong GetBit(string tag)
+    {
+        var names = _names;
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (ReferenceEquals(names[i], tag))
+            {
+                return 1UL << i;
+            }
+        }
+
+        return _bits.GetValueOrDefault(tag);
     }
 
     /// <summary>Gets the name, as declared, of the opt-in tag of the lowest bit set in <paramref name="bits"/>, which must not be zero.</summary>

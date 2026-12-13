@@ -25,7 +25,7 @@ public interface IMemberTagProvider
     ImmutableArray<string> OptInTags { get; }
 
     /// <summary>
-    /// Gets the tags of a member, compared ignoring case; never a default array, an empty one for a member without tags.
+    /// Gets the tags of a member, compared ignoring case; never a default array, an empty one for a member without tags, and never containing a null tag.
     /// </summary>
     /// <remarks>
     /// Called on every evaluation of a rule with tags and, when the definition has opt-in tags, of a question that an

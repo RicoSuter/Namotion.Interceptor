@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Security;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -15,7 +16,7 @@ namespace HomeBlaze.Authorization;
 [SubjectIcon("Person")]
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class User : ITitleProvider
+public partial class User : ITitleProvider, IHiddenFromConnectors
 {
     /// <summary>The name the user signs in with.</summary>
     [State]

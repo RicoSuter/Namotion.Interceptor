@@ -42,6 +42,8 @@ The client prefers an unsecured endpoint and uses a secured one only when the se
 | `BufferTimeMs` | int | 8 | Time window in milliseconds to batch changes before they are published |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |
 
+The server exposes the state and the child subjects of the subject at `Path` and below it. It never exposes the access control subjects, the `Authorization` subject, its roles and its users, whatever `Path` is: none of their members can be read or written over OPC UA. The `Authorization` subject in a storage folder still shows up as an object without members, named by its key in the folder, such as `Authorization.json`, so an OPC UA client sees that it exists but nothing in it.
+
 | State | Description |
 |-------|-------------|
 | `Status`, `StatusMessage` | Service status, and the error when the server could not be set up, such as a path that does not resolve. A failed start, such as a server certificate that cannot be loaded, is retried, and `StatusMessage` shows its error until the server accepts connections |
