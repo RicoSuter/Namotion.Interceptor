@@ -294,9 +294,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
 
         if (!TryConsumeSymbol(")"))
         {
-            throw _position < text.Length
-                ? TryCreateSpacingError() ?? CreateError("expected ',' or ')'")
-                : CreateError("expected ',' or ')'");
+            throw (_position < text.Length ? TryCreateSpacingError() : null) ?? CreateError("expected ',' or ')'");
         }
 
         _argumentDepth--;
