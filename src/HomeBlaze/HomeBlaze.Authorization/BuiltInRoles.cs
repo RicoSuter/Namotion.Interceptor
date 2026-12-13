@@ -24,7 +24,8 @@ public static class BuiltInRoles
     public static AuthorizationRole Reader { get; } = new()
     {
         Name = ReaderName,
-        // Without selectors a rule matches every member, also one without a marker, such as a derived title.
+        // Without selectors an allow rule covers every member without an opt-in tag, also one without a marker, such as a
+        // derived title.
         Allow =
         [
             new PermissionRule { Actions = [PermissionAction.Read, AuthorizationActions.History] },
@@ -63,8 +64,8 @@ public static class BuiltInRoles
     /// <summary>Gets what the built-in role named <paramref name="name"/> allows, for people to read, or null for another name.</summary>
     public static string? GetDescription(string name) => name switch
     {
-        ReaderName => "Reads every member and its history and executes queries.",
-        OperatorName => $"Includes {ReaderName}, writes every member and executes operations.",
+        ReaderName => "Reads every member and its history and executes queries, except members with an opt-in tag.",
+        OperatorName => $"Includes {ReaderName}, writes every member and executes operations, except members with an opt-in tag.",
         AgentName => $"Includes {OperatorName} and edits pages: their text and their layout blocks.",
         _ => null
     };

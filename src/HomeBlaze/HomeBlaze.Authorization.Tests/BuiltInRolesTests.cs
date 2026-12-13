@@ -25,8 +25,8 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries.")]
-    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations.")]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries, except members with an opt-in tag.")]
+    [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations, except members with an opt-in tag.")]
     [InlineData(BuiltInRoles.AgentName, "Includes operator and edits pages: their text and their layout blocks.")]
     [InlineData("custom", null)]
     public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
@@ -45,10 +45,8 @@ public class BuiltInRolesTests
         var names = BuiltInRoles.All.Select(role => role.Name);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName], names);
         Assert.Equal(["reader", "operator", "agent"], names);
         Assert.False(BuiltInRoles.IsBuiltIn("everything"));
-        Assert.Null(BuiltInRoles.GetDescription("everything"));
     }
 
     [Fact]
