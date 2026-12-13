@@ -312,8 +312,17 @@
     /// <summary>
     /// Gets a decision as text, for example
     /// <c>Denied by kitchen: deny write · paths: Devices/**. It overrides reader: allow read, write.</c>
+    /// When an allow rule matched the member but does not name its opt-in tag, the text ends with why: <c>No role allows it (not covered: name the opt-in tag 'access-control' in Tags).</c>
     /// </summary>
     internal static string Explain(PermissionDecision decision)
+    {
+        var text = ExplainDecision(decision);
+        return decision.UncoveredOptInTag is { } tag
+            ? $"{text.TrimEnd('.')} (not covered: name the opt-in tag '{tag}' in Tags)."
+            : text;
+    }
+
+    private static string ExplainDecision(PermissionDecision decision)
     {
         if (decision.DeniedByRule is { } deniedByRule)
         {

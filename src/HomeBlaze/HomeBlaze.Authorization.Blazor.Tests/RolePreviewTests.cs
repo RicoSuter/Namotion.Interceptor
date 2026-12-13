@@ -137,6 +137,24 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     }
 
     [Fact]
+    public async Task WhenThePreviewShowsARoleMemberForReader_ThenItExplainsTheOptInTag()
+    {
+        // Arrange
+        var role = Graph.GetRole("kitchen");
+        role.Includes = [BuiltInRoles.ReaderName];
+        var component = RenderEditor(role);
+        await ChoosePathAsync(component, "/Authorization/kitchen");
+
+        // Act
+        await component.Find("[data-testid='role-preview-cell-Allow-read'] button").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Contains(
+            "not covered: name the opt-in tag 'access-control' in Tags",
+            component.Find("[data-testid='role-preview-explanation']").TextContent);
+    }
+
+    [Fact]
     public async Task WhenNoRoleAllowsAnAction_ThenItsExplanationSaysSo()
     {
         // Arrange

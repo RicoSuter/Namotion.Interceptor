@@ -22,7 +22,7 @@
         <MudText Typo="Typo.body2" Class="mr-2">Tags a member must all carry</MudText>
         @foreach (var tag in MemberTags.All)
         {
-            <MudCheckBox T="bool" Label="@tag" Value="@HasTag(tag)" Color="Color.Primary" Dense="true"
+            <MudCheckBox T="bool" Label="@(IsOptIn(tag) ? $"{tag} (opt-in)" : tag)" Value="@HasTag(tag)" Color="Color.Primary" Dense="true"
                          ValueChanged="@((bool isChecked) => ToggleTagAsync(tag, isChecked))" data-testid="@($"rule-tag-{tag}")" />
         }
         @foreach (var tag in _rule.Tags.Where(tag => !IsKnownTag(tag)))
@@ -135,6 +135,8 @@
     private static bool IsKnownAction(PermissionAction action) => AuthorizationActions.All.Contains(action);
 
     private static bool IsKnownTag(string tag) => MemberTags.All.Contains(tag, StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsOptIn(string tag) => MemberTags.OptIn.Contains(tag);
 
     private bool HasTag(string tag) => _rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
