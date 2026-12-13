@@ -14,13 +14,13 @@ namespace Namotion.Interceptor.Registry;
 /// </remarks>
 internal static class DerivedAccessorLockRelease
 {
-    public static object? GetValue(IInterceptorSubject subject, Func<IInterceptorSubject, object?> getValue)
+    public static object? GetValue(IInterceptorSubject subject, DerivedGetterReentrancyGuard getter)
     {
         var syncRoot = subject.SyncRoot;
         Monitor.Exit(syncRoot);
         try
         {
-            return getValue(subject);
+            return getter.GetValue(subject);
         }
         finally
         {

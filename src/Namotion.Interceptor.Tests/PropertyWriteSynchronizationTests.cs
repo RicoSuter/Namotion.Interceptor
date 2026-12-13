@@ -30,6 +30,28 @@ public class PropertyWriteSynchronizationTests
         AssertCommitRevision(subject, 1);
     }
 
+    [Fact]
+    public void WhenWriteValueRuns_ThenTheWriteIsCommittedOnlyAfterIt()
+    {
+        // Arrange
+        var (subject, executor) = CreateSubject(null);
+        long? revisionDuringWrite = null;
+
+        // Act
+        executor.SetPropertyValue(nameof(WideValueSubject.Value), WideValue.Filled(1), default,
+            (writtenSubject, _) => revisionDuringWrite = ReadCommitRevision(writtenSubject));
+
+        // Assert
+        Assert.Equal(0, revisionDuringWrite);
+        AssertCommitRevision(subject, 1);
+    }
+
+    private static long ReadCommitRevision(IInterceptorSubject subject)
+    {
+        var property = new PropertyReference(subject, nameof(WideValueSubject.Value));
+        return property.TryGetWriteState(includeSourceCommitsInRevision: true, out var revision, out _) ? revision : 0;
+    }
+
     private static void AssertCommitRevision(IInterceptorSubject subject, long expectedRevision)
     {
         var property = new PropertyReference(subject, nameof(WideValueSubject.Value));

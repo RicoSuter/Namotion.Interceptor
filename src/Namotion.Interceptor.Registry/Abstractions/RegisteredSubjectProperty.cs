@@ -293,7 +293,7 @@ public class RegisteredSubjectProperty
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
-    /// <remarks>Without a <c>[Derived]</c> attribute, <paramref name="getValue"/> and <paramref name="setValue"/> run under the subject's lock and must access only the backing data; see docs/registry.md, Add properties.</remarks>
+    /// <remarks>Without a <c>[Derived]</c> attribute, <paramref name="getValue"/> runs under the subject's lock when the property is read and <paramref name="setValue"/> when it is written, so both must access only the backing data; see docs/registry.md, Add properties.</remarks>
     public RegisteredSubjectProperty AddAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
