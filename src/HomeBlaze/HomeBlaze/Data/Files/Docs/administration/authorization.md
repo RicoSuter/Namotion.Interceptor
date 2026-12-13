@@ -583,6 +583,8 @@ In the browser the same rule holds for each viewer: a page expression, and a val
 
 Roles are assigned with the operations "Add User" and "Set Roles", see [People and Users](#people-and-users). These recipes use the built-in roles and a custom role; build custom roles as in [Editing a Role](#editing-a-role).
 
+A fresh installation starts with five of them as custom roles, because no built-in role covers what they allow: `page-editor` and `no-page-editing` (see [Take Page Editing Away](#take-page-editing-away)), `agent-chat` (see [Chat With Agents](#chat-with-agents); chatting acts with the roles of the agent, so give it only to people who may do everything the agent may), `log-reader` (see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events)) and `security-auditor` (see [Security Auditor](#security-auditor)). They are ordinary custom roles: edit, rename or delete them. They are saved at the start only when no custom role exists, so an installation with any custom role gets none added, and one whose custom roles were all deleted gets them again at the next start.
+
 ### Household Member
 
 Give the person the built-in role `operator`. They read everything, switch and set values, and run operations, but change no configuration or subjects: the system rules and [administration](#administration) keep configuration for full administrators. They can edit page text and layout, see [Take Page Editing Away](#take-page-editing-away). For a person who only looks, use `reader`.
