@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Automation.Expressions;
@@ -85,7 +86,8 @@ internal sealed class UnattendedReadPermissions : IUserPermissions
     /// <summary>
     /// Gets the permissions that read only what both these permissions and <paramref name="viewer"/> read, so that a
     /// preview shown to the viewer holds no more than a run reads, and no more than the viewer may see. They show values
-    /// as <paramref name="viewer"/> is shown them and never allow a write, a call or administration.
+    /// as <paramref name="viewer"/> is shown them, an order of a container naming only the children both read, and never
+    /// allow a write, a call or administration.
     /// </summary>
     public IUserPermissions IntersectWith(IUserPermissions viewer)
     {
@@ -125,7 +127,8 @@ internal sealed class UnattendedReadPermissions : IUserPermissions
 
         public bool CanRead(RegisteredSubject subject) => run.CanRead(subject) && viewer.CanRead(subject);
 
-        public object? GetValue(RegisteredSubjectProperty member) => viewer.GetValue(member);
+        // The viewer's value, with an order of a container narrowed to the children both read.
+        public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, viewer.GetValue(member), this);
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 

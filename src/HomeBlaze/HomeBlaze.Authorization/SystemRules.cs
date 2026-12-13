@@ -94,8 +94,9 @@ public static class SystemRules
     /// are never written, and administration operations never run. Agents, automations, MCP clients and visitors
     /// additionally are denied every action on the account state of users (must change password, locked, has a key) and
     /// on agents (see <see cref="IAgentPrincipal"/>), and never run operations that require confirmation. Agents,
-    /// automations and MCP clients never run operations that require a user interface; visitors are denied every action on the members tagged
-    /// <see cref="MemberTags.AccessControl"/> and never run Replace Text and Replace Content of a Markdown page.
+    /// automations and MCP clients never run operations that require a user interface; visitors are denied every action
+    /// on the members tagged <see cref="MemberTags.AccessControl"/> and never run Replace Text and Replace Content of a
+    /// Markdown page.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {

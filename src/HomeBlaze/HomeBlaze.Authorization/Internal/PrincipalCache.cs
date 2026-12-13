@@ -41,8 +41,9 @@ internal sealed class PrincipalCache
     }
 
     /// <summary>
-    /// Gets the unattended reader, a <see cref="PrincipalKind.NonHuman"/> without roles whose policy allows every action
-    /// that the system rules of its kind do not deny, see <see cref="RoleCompiler.CompileUnattendedReader"/>; created once.
+    /// Gets the unattended reader, a <see cref="PrincipalKind.NonHuman"/> without roles whose policy allows read and
+    /// history wherever the system rules of its kind do not deny them, see
+    /// <see cref="RoleCompiler.CompileUnattendedReader"/>; created once.
     /// </summary>
     public PrincipalPolicy GetUnattendedReader()
     {

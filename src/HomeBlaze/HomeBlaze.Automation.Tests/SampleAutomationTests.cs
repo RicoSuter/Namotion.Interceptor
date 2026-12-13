@@ -116,7 +116,7 @@ public partial class SampleAutomationTests
         }
     }
 
-    // Without a graph, the samples are checked with the role everything, without the custom roles of an installation.
+    // Without a graph, the samples are checked with the role operator, without the custom roles of an installation.
     private static ServiceProvider CreateServices(SubjectPathResolver? resolver = null, AuthorizationService? authorizationService = null)
     {
         var services = new ServiceCollection();
