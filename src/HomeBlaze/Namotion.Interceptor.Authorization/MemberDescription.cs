@@ -11,9 +11,9 @@ namespace Namotion.Interceptor.Authorization;
 public readonly struct MemberDescription
 {
     /// <param name="parent">The subject that would hold the member.</param>
-    /// <param name="tags">The tags the tag provider of the policy would give the member; never a default array.</param>
+    /// <param name="tags">The tags the tag provider of the policy would give the member; never a default array and never containing a null tag.</param>
     /// <param name="segment">The segment the path provider of the policy would give the member, or its browse name when the provider would exclude it.</param>
-    /// <exception cref="ArgumentException">The segment is empty, or the tags are a default array.</exception>
+    /// <exception cref="ArgumentException">The segment is empty, or the tags are a default array or contain a null tag.</exception>
     public MemberDescription(RegisteredSubject parent, ImmutableArray<string> tags, string segment)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -21,6 +21,11 @@ public readonly struct MemberDescription
         if (tags.IsDefault)
         {
             throw new ArgumentException("The tags are a default array; pass an empty array for a member without tags.", nameof(tags));
+        }
+
+        if (tags.Contains(null!))
+        {
+            throw new ArgumentException("A tag is null.", nameof(tags));
         }
 
         Parent = parent;
