@@ -30,7 +30,7 @@ internal static class PolicyCompiler
 
     /// <summary>Creates a policy without rules or known actions, which answers no to every action.</summary>
     public static AuthorizationPolicy CreateDenyAll()
-        => new([], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, DefaultPathProvider.Instance, root: null);
+        => new([], [], FrozenDictionary<string, ulong>.Empty, EmptyTagProvider.Instance, optInTags: null, DefaultPathProvider.Instance, root: null);
 
     public static FrozenDictionary<string, ulong> BuildActionBits(IReadOnlyCollection<PermissionAction> knownActions)
     {
@@ -65,15 +65,16 @@ internal static class PolicyCompiler
     public static string DescribeOwner(string? roleName) => roleName is null ? "the system rules" : $"role '{roleName}'";
 
     /// <summary>
-    /// Compiles the rules of a role, or the system deny rules for a null role, in their order; non-null
-    /// <paramref name="knownTags"/> rejects a tag it does not list.
+    /// Compiles the rules of a role, or the system deny rules for a null role, in their order, rejecting a tag that
+    /// <paramref name="knownTags"/> does not list. Pass <paramref name="optInTags"/> for allow rules only.
     /// </summary>
     public static CompiledRule[] CompileRules(
         AuthorizationRole? role,
         ImmutableArray<PermissionRule> rules,
         FrozenDictionary<string, ulong> actionBits,
         PathProviderBase pathProvider,
-        KnownTags? knownTags)
+        KnownTags knownTags,
+        OptInTags? optInTags)
     {
         if (rules.IsDefaultOrEmpty)
         {
@@ -89,7 +90,7 @@ internal static class PolicyCompiler
                 throw new AuthorizationException($"A rule of {DescribeOwner(role?.Name)} is null.");
             }
 
-            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, knownTags);
+            compiled[index] = CompileRule(role, rule, actionBits, pathProvider, knownTags, optInTags);
         }
 
         return compiled;
@@ -100,7 +101,8 @@ internal static class PolicyCompiler
         PermissionRule rule,
         FrozenDictionary<string, ulong> actionBits,
         PathProviderBase pathProvider,
-        KnownTags? knownTags)
+        KnownTags knownTags,
+        OptInTags? optInTags)
     {
         var roleName = role?.Name;
         if (rule.Actions.IsEmpty)
@@ -120,7 +122,14 @@ internal static class PolicyCompiler
         }
 
         var (segmentGlobs, paths) = CompilePaths(Normalize(rule.Paths, roleName, "path"), pathProvider, roleName);
-        var compiled = new CompiledRule
+        var types = GetFullTypeNames(rule.Types, roleName);
+        var tags = Normalize(rule.Tags, roleName, "tag");
+        if (tags is not null)
+        {
+            knownTags.ThrowIfAnyUnknown(tags, roleName);
+        }
+
+        return new CompiledRule
         {
             Role = role,
             Rule = rule,
@@ -128,16 +137,10 @@ internal static class PolicyCompiler
             SegmentGlobs = segmentGlobs,
             Paths = paths,
             MemberGlobs = GetMemberGlobs(paths),
-            Types = GetFullTypeNames(rule.Types, roleName),
-            Tags = Normalize(rule.Tags, roleName, "tag")
+            Types = types,
+            Tags = tags,
+            NamedOptInTags = tags is null || optInTags is null ? 0 : optInTags.GetBits(tags)
         };
-
-        if (compiled.Tags is not null)
-        {
-            knownTags?.ThrowIfAnyUnknown(compiled.Tags, roleName);
-        }
-
-        return compiled;
     }
 
     // Splits the patterns into globs over the member's segment and patterns that need the subject's paths. A glob of

@@ -77,7 +77,7 @@ public class SegmentGlobDifferentialTests
 
             foreach (var subject in members.Select(member => member.Property.Parent).Distinct())
             {
-                Compare(disagreements, subject, fast, "visibility", allowFast.IsVisible(subject), allowSlow.IsVisible(subject));
+                Compare(disagreements, subject, fast, "readable", allowFast.IsReadable(subject), allowSlow.IsReadable(subject));
             }
         }
 
