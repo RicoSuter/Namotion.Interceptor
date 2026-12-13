@@ -11,7 +11,7 @@ namespace HomeBlaze.Authorization
     [System.ComponentModel.Description("Roles and users that grant people, agents, automations and MCP clients access to " +
         "the subjects")]
     [System.ComponentModel.DisplayName("Authorization")]
-    public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class Authorization : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public Authorization() { }
         public Authorization(Namotion.Interceptor.IInterceptorSubjectContext context) { }
@@ -215,7 +215,7 @@ namespace HomeBlaze.Authorization
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Description("Role with the rules it allows and denies")]
     [System.ComponentModel.DisplayName("Role")]
-    public class Role : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class Role : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public Role() { }
         public Role(Namotion.Interceptor.IInterceptorSubjectContext context) { }
@@ -297,7 +297,7 @@ namespace HomeBlaze.Authorization
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Description("A person who signs in, or a built-in principal")]
     [System.ComponentModel.DisplayName("User")]
-    public class User : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class User : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public User() { }
         public User(Namotion.Interceptor.IInterceptorSubjectContext context) { }

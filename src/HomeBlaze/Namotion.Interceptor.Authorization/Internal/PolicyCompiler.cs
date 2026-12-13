@@ -127,6 +127,7 @@ internal static class PolicyCompiler
         if (tags is not null)
         {
             knownTags.ThrowIfAnyUnknown(tags, roleName);
+            tags = tags.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
 
         return new CompiledRule
