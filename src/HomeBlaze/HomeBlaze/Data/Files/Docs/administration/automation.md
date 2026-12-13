@@ -214,7 +214,7 @@ The arguments of an operation:
 
 **Set property** takes one value in the same way and writes the raw value of the property.
 
-Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or a user interface. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
+Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or a user interface. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features). The rules themselves are configuration, so only a full administrator creates and edits automations, see [Administration](authorization.md#administration).
 
 **On error** decides what a failed action does to the rest of the run: **Continue**, the default, runs the remaining actions; **Stop rule** skips them. Neither undoes actions that succeeded, including a state change, and nothing is retried. A failure is logged and recorded in the run of the rule.
 
