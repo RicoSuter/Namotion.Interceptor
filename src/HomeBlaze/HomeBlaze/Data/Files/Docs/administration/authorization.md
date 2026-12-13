@@ -5,12 +5,12 @@ navTitle: Authorization
 
 # Authorization
 
-Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `everything`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
+Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `operator`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
 
 On this page:
 
 - [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
-- [Built-in Roles](#built-in-roles): `reader`, `operator`, `agent` and `everything`
+- [Built-in Roles](#built-in-roles): `reader`, `operator` and `agent`
 - [Custom Roles](#custom-roles): creating the `Authorization` subject and adding, renaming and deleting roles
 - [Editing a Role](#editing-a-role): the rule cards and the [preview](#previewing-a-role) of what a role allows
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
@@ -46,15 +46,14 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | `reader` | `read` and `history` on every member; `execute` on `query` |
 | `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
 | `agent` | Everything `operator` allows, and `edit` on every page |
-| `everything` | Every action on every member |
 
-The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
+The [system rules](#system-rules) apply to all three, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as the members of the `Authorization` subject and its roles.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state. Read on operations lets `list_methods` list them without allowing them to run.
 - **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but they also need `edit` on the page, which `operator` does not allow. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
 - **`agent`** adds `edit` to `operator`: the agent may change the text of pages and their layout blocks. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages). A custom role can give it to people or agents for some pages only, such as `operator` plus `edit` on `Docs/**`.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
-- **`everything`** is the role of `/mcp`.
+- **`operator`** is also the role of `/mcp`, see [External MCP Clients](#external-mcp-clients).
 
 ### Tags
 
@@ -72,6 +71,9 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
+| `access-control` | Every member of the `Authorization` subject and of its roles. An opt-in tag |
+
+An allow rule covers a member with an opt-in tag only when its `tags` name that tag; a rule without tags, a path, a type and the built-in roles never cover it. Deny rules are not affected. The system rules still deny every action on the `Authorization` subject and its roles, so for now a role that names `access-control` changes nothing.
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
@@ -159,7 +161,7 @@ This builds the role `light-operator`, which switches and dims the lights, excep
 
 The rules are edited on three tabs:
 
-- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, shows as a red chip with the reason as its tooltip, which removes like any other chip. An included role whose rules do not compile shows as a normal chip; its error shows above the tabs as the `Status` of the edited role. Below it, under "Built-in roles", `reader`, `operator`, `agent` and `everything` are described in one line each, with the note that the system rules apply to every role.
+- **"Roles"**: the field "Includes", the roles whose rules this role has as well, built-in or custom. The role itself is not offered. A name that is no role, or a custom role that is unavailable because its name breaks the rule or several `Authorization` subjects exist, shows as a red chip with the reason as its tooltip, which removes like any other chip. An included role whose rules do not compile shows as a normal chip; its error shows above the tabs as the `Status` of the edited role. Below it, under "Built-in roles", `reader`, `operator` and `agent` are described in one line each, with the note that the system rules apply to every role.
 - **"Allow"**: a card per rule whose matches are allowed.
 - **"Deny"**: a card per rule whose matches are denied, whichever role allowed them.
 
@@ -179,7 +181,7 @@ At their top, the tabs "Allow" and "Deny" say "In each field, press Enter, click
 - **Invalid text**: an invalid pattern or name is not added. It stays in the field with its error, and "Save" stays disabled until it is corrected or cleared.
 - **Invalid values from the file**: a value from the file that is invalid shows as a red chip with the error as its tooltip, and "Save" stays disabled until it is removed. Besides the errors above, this is a value that has whitespace around it, "Has leading or trailing whitespace.", or is listed a second time in the same field, "Listed twice.".
 - **"any"**: a selector without values shows "any" below its field and matches every value, so a rule with only "Types" applies to every member of every subject of those types.
-- **Every member**: a card whose three selectors are all empty, or whose only selector is a path such as `**` that matches every member, shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, as `everything` does.
+- **Every member**: a card whose three selectors are all empty, or whose only selector is a path such as `**` that matches every member, shows "This rule applies to every member.", in red on an allow rule and as a warning on a deny rule. The rule can still be saved, but an allow rule then grants its actions on every member of every subject, except members with an [opt-in tag](#tags).
 - **Deny of one member**: a deny rule with a path that has no `*` and names a property that can hold subjects, such as `Devices/Kitchen/Lights`, shows the warning "Path pattern 'Devices/Kitchen/Lights' matches only that member, not what is below it: the members of the subjects it holds keep their access when reached by their own paths. Use 'Devices/Kitchen/Lights/**' to deny everything below it as well.", once per such path. A deny of `read` on such a property hides the subjects below it from browsing, but their members stay readable when asked for by their paths. A path that names a value, a method or an attribute shows no such warning, as nothing is below it, and neither does a path with a `*` anywhere, a path that names an entry of a folder, which has the warning described under "Paths" instead, or a path that names nothing in the current graph.
 
 "Save" stays disabled, and the tab of the rule shows a red mark after its number, while a rule has no action, a value is invalid, or a field holds invalid text; it also stays disabled while "Includes" names a role that saving refuses, see [Editing a Role](#editing-a-role). An action in the file that is not one of the five shows as a red chip with the tooltip "Unknown action" and keeps "Save" disabled until it is removed.
@@ -298,7 +300,7 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Agents (`IAgentPrincipal`) | Every action | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | Every action | Reading or granting themselves roles |
 
-They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
+They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role lifts them.
 
 - **Confirmation first**: an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Set Speed** of the sample motor setting `TargetSpeed`, so grant `execute` on operations as carefully as `invoke_operation`.
@@ -351,7 +353,7 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, edit the text and the layout blocks of pages, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
+Clients of `/mcp` use the role `operator` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, write properties and run operations, but cannot edit pages, read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
 
 ---
 

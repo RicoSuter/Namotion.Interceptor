@@ -32,7 +32,7 @@ public static class McpBuilderExtensions
     /// Registers HomeBlaze-specific MCP tools including subject enrichment, type discovery,
     /// and method invocation, and sets <see cref="HomeBlazeMcpInstructions.GetServerInstructions"/> for
     /// <paramref name="isReadOnly"/> as the server instructions unless the host already set them. Configuration is resolved lazily from the service provider.
-    /// The tools decide access with the policy of the <see cref="BuiltInRoles.EverythingName"/> role from the
+    /// The tools decide access with the policy of the <see cref="BuiltInRoles.OperatorName"/> role from the
     /// <see cref="AuthorizationService"/>, so the system rules apply.
     /// </summary>
     /// <remarks>
@@ -56,11 +56,11 @@ public static class McpBuilderExtensions
 
     /// <summary>
     /// Creates the configuration of the tools of the external MCP server, which decide access with the policy of the
-    /// <see cref="BuiltInRoles.EverythingName"/> role from the <see cref="AuthorizationService"/>.
+    /// <see cref="BuiltInRoles.OperatorName"/> role from the <see cref="AuthorizationService"/>.
     /// </summary>
     internal static McpServerConfiguration CreateServerConfiguration(
         IServiceProvider serviceProvider, Func<IInterceptorSubject> rootSubjectProvider, bool isReadOnly)
         => HomeBlazeMcpConfigurationFactory.Create(
             serviceProvider, rootSubjectProvider, isReadOnly, McpAuthorization.GetAccessPolicy(
-                serviceProvider.GetRequiredService<AuthorizationService>(), McpAuthorization.EverythingRoleNames));
+                serviceProvider.GetRequiredService<AuthorizationService>(), McpAuthorization.OperatorRoleNames));
 }

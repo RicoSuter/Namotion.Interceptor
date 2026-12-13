@@ -64,15 +64,15 @@ public class NameRulesTests
     public void WhenTheBuiltInNamesAreChecked_ThenEachFollowsTheRule()
     {
         // Arrange
-        string[] names = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName];
+        string[] names = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName];
 
         // Act & Assert
-        Assert.Equal(["reader", "operator", "agent", "everything"], names);
+        Assert.Equal(["reader", "operator", "agent"], names);
         Assert.All(names, name => Assert.Null(NameRules.GetNameError(name, "name")));
     }
 
     [Theory]
-    [InlineData("Everything")]
+    [InlineData("Operator")]
     [InlineData("READER")]
     public void WhenARoleNameDiffersFromABuiltInRoleInCase_ThenItIsNotBuiltIn(string name)
     {

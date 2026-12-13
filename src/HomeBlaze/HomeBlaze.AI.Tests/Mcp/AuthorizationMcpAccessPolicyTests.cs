@@ -59,7 +59,7 @@ public class AuthorizationMcpAccessPolicyTests
     {
         // Arrange
         var member = GetStateMember();
-        var accessPolicy = TestAccessPolicies.Everything(member.Parent.Subject);
+        var accessPolicy = TestAccessPolicies.AllowAll(member.Parent.Subject);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(member, action);

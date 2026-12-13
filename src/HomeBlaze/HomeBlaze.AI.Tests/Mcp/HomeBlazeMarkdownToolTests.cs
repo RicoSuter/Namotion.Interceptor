@@ -29,6 +29,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
 
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-markdown-tools-");
     private readonly List<FluentStorageContainer> _storages = [];
+    private readonly List<ServiceProvider> _serviceProviders = [];
 
     [Fact]
     public async Task WhenEditingAMarkdownFile_ThenTheUniquePassageIsReplaced()
@@ -89,6 +90,27 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
         var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Operator(root));
+        object input = toolName == "edit_markdown"
+            ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
+            : new { path = NotesPath, content = "# Rewritten" };
+
+        // Act
+        var result = await CallAsync(tools[toolName], input);
+
+        // Assert
+        Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
+        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+    }
+
+    [Theory]
+    [InlineData("edit_markdown")]
+    [InlineData("write_markdown")]
+    public async Task WhenTheExternalServerUsesAPageWritingTool_ThenItIsRefusedAsForAnOperator(string toolName)
+    {
+        // Arrange
+        var (root, storage, services) = await CreateGraphAsync();
+        var tools = new McpToolFactory(root, McpBuilderExtensions.CreateServerConfiguration(services, () => root, isReadOnly: false))
+            .CreateTools().ToDictionary(tool => tool.Name);
         object input = toolName == "edit_markdown"
             ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
             : new { path = NotesPath, content = "# Rewritten" };
@@ -332,7 +354,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Act
         var readOnlyTools = CreateTools(services, root, isReadOnly: true);
         var writableTools = CreateTools(services, root, isReadOnly: false);
-        var externalTools = new McpToolFactory(root, HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly: false, TestAccessPolicies.Everything(root)))
+        var externalTools = new McpToolFactory(root, HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly: false, TestAccessPolicies.AllowAll(root)))
             .CreateTools().ToDictionary(tool => tool.Name);
 
         // Assert
@@ -408,7 +430,9 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         services.AddSingleton(new SubjectPathResolver(context, () => root));
         services.AddSingleton<MarkdownContentParser>();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddSingleton(_ => new AuthorizationService(context, () => root));
         var serviceProvider = services.BuildServiceProvider();
+        _serviceProviders.Add(serviceProvider);
 
         var storage = new FluentStorageContainer(typeRegistry, serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(), serviceProvider)
         {
@@ -457,6 +481,11 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         foreach (var storage in _storages)
         {
             storage.Dispose();
+        }
+
+        foreach (var serviceProvider in _serviceProviders)
+        {
+            serviceProvider.Dispose();
         }
 
         _directory.Delete(recursive: true);
