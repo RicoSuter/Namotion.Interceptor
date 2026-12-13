@@ -290,6 +290,18 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         return browser;
     }
 
+    /// <summary>Adds an administrator without roles and returns a browser signed in as them, without their password.</summary>
+    public async Task<TestBrowser> AddSignedInAdministratorAsync(string userName)
+    {
+        var added = await AdministrationAsAdmin.AddUserAsync(userName, null, [], CancellationToken.None);
+        Assert.True(added.Succeeded, added.Error);
+        var flagged = await AdministrationAsAdmin.SetAdministratorAsync(userName, true, CancellationToken.None);
+        Assert.True(flagged.Succeeded, flagged.Error);
+        var browser = CreateBrowser();
+        await SignInAsync(browser, userName);
+        return browser;
+    }
+
     /// <summary>Gives the user <paramref name="password"/> and signs <paramref name="browser"/> in as them through the sign-in form.</summary>
     public async Task SignInWithPasswordAsync(TestBrowser browser, string userName, string password)
     {

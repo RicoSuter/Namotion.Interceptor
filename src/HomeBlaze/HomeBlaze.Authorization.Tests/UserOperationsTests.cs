@@ -23,10 +23,10 @@ public sealed class UserOperationsTests
         };
         _authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: "Mom M\u00fcller"),
-            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false),
-            new UserSnapshot(NameRules.AnonymousUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false),
-            new UserSnapshot(NameRules.McpUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false)
+            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: "Mom M\u00fcller", IsAdministrator: false),
+            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: false),
+            new UserSnapshot(NameRules.AnonymousUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false),
+            new UserSnapshot(NameRules.McpUserName, null, [], false, null, false, null, IsBuiltIn: true, HasKey: false, DisplayName: null, IsAdministrator: false)
         ]);
     }
 
@@ -212,8 +212,8 @@ public sealed class UserOperationsTests
         // Act
         _authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, IsAdministrator: true),
-            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false)
+            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: true),
+            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: false)
         ]);
 
         // Assert

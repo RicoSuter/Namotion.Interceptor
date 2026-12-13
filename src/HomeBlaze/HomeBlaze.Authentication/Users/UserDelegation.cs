@@ -6,7 +6,7 @@ namespace HomeBlaze.Authentication.Users;
 /// <summary>
 /// The rules for a person who manages users: nobody resets their own password. A person who is not a full administrator
 /// also assigns and removes only roles they hold, never changes their own account, never acts on a user holding a role
-/// they do not hold, and never touches built-in users.
+/// they do not hold, and never touches built-in users or administrators.
 /// Every person, full administrators included, follows <see cref="RoleDelegation"/>: the user they act on and the roles
 /// they assign hold each of their roles with deny rules, except for a change that only takes access away: locking,
 /// removing, taking the administrator flag away, or changing the roles to none or to a subset of the role closure the
@@ -45,6 +45,12 @@ internal static class UserDelegation
         if (target.IsBuiltIn)
         {
             return "Only a full administrator can change the built-in users.";
+        }
+
+        // An administrator holds more than any role gives, so a manager who could reset their password could take it.
+        if (target.IsAdministrator)
+        {
+            return "Only a full administrator can change an administrator.";
         }
 
         if (isOwnAccount)

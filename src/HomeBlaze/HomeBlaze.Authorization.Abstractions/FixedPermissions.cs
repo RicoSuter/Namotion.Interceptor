@@ -16,6 +16,9 @@ public sealed class FixedPermissions : IUserPermissions
     public static FixedPermissions DenyAll { get; } = new(false);
 
     /// <inheritdoc />
+    public bool IsFullAdministrator => _isAllowed;
+
+    /// <inheritdoc />
     public bool CanRead(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />

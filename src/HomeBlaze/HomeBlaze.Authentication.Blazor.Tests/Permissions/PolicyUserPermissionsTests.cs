@@ -84,9 +84,9 @@ public class PolicyUserPermissionsTests
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [userAdministratorRole]);
         var host = graph.Device.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestDevice.Host))!;
-        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
-        var theOperator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.OperatorName], PrincipalKind.Person);
-        var userAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [userAdministratorRole.Name], PrincipalKind.Person);
+        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
+        var theOperator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: false);
+        var userAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [userAdministratorRole.Name], PrincipalKind.Person, isAdministrator: false);
 
         // Act & Assert
         Assert.True(administrator.CanWrite(host));
@@ -108,8 +108,8 @@ public class PolicyUserPermissionsTests
         var scoped = new PermissionsTestScopedDevice { ScopedMemberName = nameof(PermissionsTestScopedDevice.Host), ScopeRoles = [BuiltInRoles.OperatorName] };
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Scoped"] = scoped };
         var host = scoped.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestScopedDevice.Host))!;
-        var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName, kidRole.Name], PrincipalKind.Person);
-        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.Person);
+        var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [kidRole.Name], PrincipalKind.Person, isAdministrator: true);
+        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
         Assert.True(outsideAdministrator.Principal.IsFullAdministrator);
         Assert.True(outsideAdministrator.CanAdminister(host));
 
@@ -235,10 +235,10 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsEverything_ThenTheyHoldAnyRole()
+    public async Task WhenTheUserIsAnAdministrator_ThenTheyHoldAnyRole()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
 
         // Act
         var result = graph.Permissions.GetActThrough(["somecustomrole", "other"]);
@@ -260,10 +260,10 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsEverything_ThenTheyAdministerAnyMemberAndInvokeAnyOperationThatRequiresAdministration()
+    public async Task WhenTheUserIsAnAdministrator_ThenTheyAdministerAnyMemberAndInvokeAnyOperationThatRequiresAdministration()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var create = graph.Storage.TryGetRegisteredSubject()!.TryGetProperty("Create")!;
         var roles = graph.Authorization.TryGetRegisteredSubject()!.TryGetProperty("Roles")!;
 
@@ -312,7 +312,7 @@ public class PolicyUserPermissionsTests
     public async Task WhenAnotherUserSignsInWhileAUserOperationIsPending_ThenTheOperationStillRuns()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var kid = await graph.AddUserAsync("kid");
         await graph.AddUserAsync("other");
         var setDisplayName = kid.TryGetRegisteredSubject()!.TryGetProperty("SetDisplayName")!;
@@ -399,7 +399,7 @@ public class PolicyUserPermissionsTests
 
         // Act
         var policy = graph.AuthorizationService.GetPolicy([BuiltInRoles.EverythingName]).Policy;
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Assert
         Assert.False(policy.CanRead(userName));
@@ -415,7 +415,7 @@ public class PolicyUserPermissionsTests
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
         var user = await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Act
         var canAdminister = permissions.CanAdminister(user.TryGetRegisteredSubject()!.TryGetProperty(nameof(User.Roles))!);
@@ -636,7 +636,8 @@ public class PolicyUserPermissionsTests
         Assert.True(permissions.CanAdminister(host.AuthorizationSubjects.Single().TryGetRegisteredSubject()!.TryGetProperty("Roles")!));
         Assert.Equal(host.UserStore.GetUserId(AdminSeeding.AdminUserName), currentUser.UserId);
         Assert.Equal(PrincipalKind.Person, currentUser.Kind);
-        Assert.Contains(BuiltInRoles.EverythingName, currentUser.Roles);
+        Assert.Empty(currentUser.Roles);
+        Assert.True(permissions.IsFullAdministrator);
     }
 
     [Fact]

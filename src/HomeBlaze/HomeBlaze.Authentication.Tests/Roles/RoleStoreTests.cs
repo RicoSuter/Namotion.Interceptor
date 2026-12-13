@@ -496,128 +496,29 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public async Task WhenTheRoleOfTheOnlyFullAdministratorWouldDenyAdminister_ThenTheChangeIsRefused()
+    public async Task WhenARoleSaveTakesEverythingAndAdministerAwayFromEveryPerson_ThenItIsSavedAsRolesMakeNoAdministrator()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
-        var demoted = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, 
+        var result = await graph.RoleStore.SaveRoleAsync(null,
             "admins",
             new AuthorizationRole
             {
                 Name = "admins",
-                Includes = [BuiltInRoles.EverythingName],
+                Includes = [BuiltInRoles.OperatorName],
                 Deny = [new PermissionRule { Types = [typeof(Authorization.Authorization).FullName!], Actions = [AuthorizationActions.Administer] }]
             },
             graph.RoleStore.GetConcurrencyStamp("admins"),
             CancellationToken.None);
 
         // Assert
-        Assert.True(demoted.Succeeded, demoted.Error);
-        Assert.False(result.Succeeded);
-        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
-        Assert.Empty(graph.Authorization.Roles["admins"].Deny);
-    }
-
-    [Fact]
-    public async Task WhenARoleSaveDropsEverythingWhileAnotherFullAdministratorIsDemoted_ThenExactlyOneIsRefused()
-    {
-        // Arrange: boss is a full administrator through admins, and admin demotes themselves
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
-        await graph.AddUserAsync("boss", ["admins"]);
-        var stamp = graph.RoleStore.GetConcurrencyStamp("admins");
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var save = Task.Run(async () =>
-        {
-            await start.Task;
-            return await graph.RoleStore.SaveRoleAsync(null, 
-                "admins", new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] }, stamp, CancellationToken.None);
-        });
-        var demotion = Task.Run(async () =>
-        {
-            await start.Task;
-            return await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-        });
-
-        // Act
-        start.SetResult();
-        var saved = await save;
-        var demoted = await demotion;
-
-        // Assert
-        Assert.NotEqual(saved.Succeeded, demoted.Succeeded);
-        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, saved.Succeeded ? demoted.Error : saved.Error);
-        var isAdminStillFullAdministrator = graph.UserStore.GetRoles(graph.AdminUserId).SequenceEqual([BuiltInRoles.EverythingName]);
-        var doAdminsStillIncludeEverything = graph.Authorization.Roles["admins"].Includes.SequenceEqual([BuiltInRoles.EverythingName]);
-        Assert.NotEqual(isAdminStillFullAdministrator, doAdminsStillIncludeEverything);
-    }
-
-    [Fact]
-    public async Task WhenAnotherFullAdministratorIsLockedOutAfterFailedSignIns_ThenTheyCountAsUnlocked()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
-        await graph.AddUserAsync("boss", ["admins"]);
-        await graph.SetLockoutEndAsync("admin", graph.Time.GetUtcNow().AddMinutes(5));
-
-        // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, 
-            "admins",
-            new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] },
-            graph.RoleStore.GetConcurrencyStamp("admins"),
-            CancellationToken.None);
-
-        // Assert
-        Assert.NotNull(graph.Authorization.Users["admin"].SignInLockedOutUntil);
         Assert.True(result.Succeeded, result.Error);
-    }
-
-    [Fact]
-    public async Task WhenTheOnlyFullAdministratorIsTemporarilyLockedOut_ThenRemovingEverythingFromTheirRoleIsRefused()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
-        await graph.AddUserAsync("boss", ["admins"]);
-        var demoted = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-        await graph.SetLockoutEndAsync("boss", graph.Time.GetUtcNow().AddMinutes(5));
-
-        // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, 
-            "admins",
-            new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.OperatorName] },
-            graph.RoleStore.GetConcurrencyStamp("admins"),
-            CancellationToken.None);
-
-        // Assert
-        Assert.True(demoted.Succeeded, demoted.Error);
-        Assert.NotNull(graph.Authorization.Users["boss"].SignInLockedOutUntil);
-        Assert.False(result.Succeeded);
-        Assert.Equal(FullAdministratorRefusals.NoUnlockedAdministrator, result.Error);
-        Assert.Equal([BuiltInRoles.EverythingName], graph.Authorization.Roles["admins"].Includes);
-    }
-
-    [Fact]
-    public async Task WhenTheOnlyFullAdministratorIsTemporarilyLockedOut_ThenAnUnrelatedRoleCanStillBeSaved()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
-        var demoted = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("admin", [BuiltInRoles.OperatorName], CancellationToken.None);
-        await graph.SetLockoutEndAsync("boss", graph.Time.GetUtcNow().AddMinutes(5));
-
-        // Act
-        var result = await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "guests", Includes = [BuiltInRoles.ReaderName] }, null, CancellationToken.None);
-
-        // Assert
-        Assert.True(demoted.Succeeded, demoted.Error);
-        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal([BuiltInRoles.OperatorName], graph.Authorization.Roles["admins"].Includes);
+        Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
     }
 
     private static IEnumerable<string> GetCustomRoleNames(AuthenticationTestGraph graph) =>

@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using HomeBlaze.Authentication.Data;
-using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
 
 namespace HomeBlaze.Authentication.Users;
@@ -64,8 +63,6 @@ internal sealed record UserEntry
         IsAdministrator = user.IsAdministrator,
         SecurityStamp = user.SecurityStamp
     };
-
-    public PersonRoleSet ToPersonRoleSet() => new(Roles, IsLockedByAdministrator);
 
     public UserSnapshot ToSnapshot(DateTimeOffset now, bool hasKey) =>
         new(UserName, Email, Roles, IsLockedByAdministrator, GetSignInLockedOutUntil(now), MustChangePassword, LastLogin, IsBuiltIn, hasKey, DisplayName, IsPersonAdministrator);

@@ -66,7 +66,7 @@ public class AgentFindingsPermissionsTests
     {
         // Arrange
         await using var operatorGraph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
-        await using var administratorGraph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var administratorGraph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var operatorAgent = AddAgent(operatorGraph, []);
         var administratorAgent = AddAgent(administratorGraph, []);
 
@@ -135,33 +135,12 @@ public class AgentFindingsPermissionsTests
     public async Task WhenAFullAdministratorHoldsARoleWithDenyRules_ThenTheyChatOnlyWithAgentsHoldingIt()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName, KidRole.Name], customRoles: [KidRole]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [KidRole.Name], customRoles: [KidRole], isAdministrator: true);
 
         // Act & Assert
         Assert.False(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).IsAllowed);
         Assert.True(graph.Permissions.GetActThrough([KidRole.Name]).IsAllowed);
         Assert.True(graph.Permissions.GetActThrough([]).IsAllowed); // an agent without roles may do nothing
-    }
-
-    [Fact]
-    public async Task WhenAPersonWithEverythingHoldsARoleThatDeniesAdminister_ThenTheyAreNoFullAdministrator()
-    {
-        // Arrange
-        var noAdministrationRole = new AuthorizationRole
-        {
-            Name = "noadmin",
-            Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [AuthorizationActions.Administer] }]
-        };
-        await using var graph = await PermissionsTestGraph.CreateAsync(
-            roles: [BuiltInRoles.EverythingName, noAdministrationRole.Name], customRoles: [noAdministrationRole]);
-
-        // Act
-        var canActThroughNoRoles = graph.Permissions.GetActThrough([]).IsAllowed;
-        var missingKid = graph.Permissions.GetActThrough([KidRole.Name]).MissingRoles;
-
-        // Assert
-        Assert.False(canActThroughNoRoles);
-        Assert.Equal([KidRole.Name], missingKid);
     }
 
     [Fact]
@@ -182,7 +161,7 @@ public class AgentFindingsPermissionsTests
     public async Task WhenAFullAdministratorHoldsARoleWithDenyRulesTheAgentLacks_ThenTheyCannotRunItNow()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName, KidRole.Name], customRoles: [KidRole]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [KidRole.Name], customRoles: [KidRole], isAdministrator: true);
         var operatorAgent = AddAgent(graph, [BuiltInRoles.OperatorName]);
 
         // Act

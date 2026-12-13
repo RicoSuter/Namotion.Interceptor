@@ -13,10 +13,10 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// What a principal may see and do, decided with the policy of its roles and kind from one authorization snapshot: people,
-/// visitors, agents, the <c>/mcp</c> client and automations. The rules that make a full administrator and that show a person
-/// the users they may administer apply to <see cref="PrincipalKind.Person"/> only. The system rules already refuse
-/// administration, and agents with their role-scoped members, to non-human principals. Its answers never change; the
+/// What a principal may see and do, decided with the policy of its roles, kind and administrator setting from one
+/// authorization snapshot: people, visitors, agents, the <c>/mcp</c> client and automations. Only a
+/// <see cref="PrincipalKind.Person"/> is a full administrator or is shown the users they may administer. The system rules
+/// already refuse administration, and agents with their role-scoped members, to non-human principals. Its answers never change; the
 /// answers about subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
 /// </summary>
 public sealed class PrincipalPermissions : IUserPermissions
@@ -52,21 +52,26 @@ public sealed class PrincipalPermissions : IUserPermissions
     public PrincipalPolicy Principal => _principal;
 
     /// <summary>
-    /// Gets the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, all from the
-    /// <see cref="PrincipalPolicy"/> of the current snapshot, which holds them; they deny everything when the roles do not
-    /// compile.
+    /// Gets the permissions of a principal of <paramref name="kind"/> holding <paramref name="roles"/>, with the
+    /// administrator setting when <paramref name="isAdministrator"/> is true, all from the <see cref="PrincipalPolicy"/> of
+    /// the current snapshot, which holds them; they deny everything when the roles do not compile, see
+    /// <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>.
     /// </summary>
     /// <remarks>
-    /// Every caller with the same roles and kind gets the same instance until the roles or the authorization change, so
-    /// they share what it remembers.
+    /// Every caller with the same roles, kind and setting gets the same instance until the roles or the authorization
+    /// change, so they share what it remembers.
     /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="isAdministrator"/> is true for a kind other than <see cref="PrincipalKind.Person"/>.</exception>
     public static PrincipalPermissions Create(
-        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind)
+        AuthorizationService authorizationService, IReadOnlyCollection<string> roles, PrincipalKind kind, bool isAdministrator)
     {
         ArgumentNullException.ThrowIfNull(authorizationService);
 
-        return authorizationService.GetPrincipal(roles, kind).GetPermissions(authorizationService);
+        return authorizationService.GetPrincipal(roles, kind, isAdministrator).GetPermissions(authorizationService);
     }
+
+    /// <inheritdoc />
+    public bool IsFullAdministrator => _principal.IsFullAdministrator;
 
     /// <summary>
     /// Gets the value of the member as the principal is shown it: the order in the metadata of a folder and its

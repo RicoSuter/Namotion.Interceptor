@@ -23,7 +23,7 @@ namespace HomeBlaze.Benchmark;
 
 /// <summary>
 /// Asks whether each subject of a folder tree of 3906 subjects (five children per folder, five levels below /Home) is
-/// visible to a person, as a navigation menu or a property panel does on every render: with <c>Everything</c>, and with
+/// visible to a person, as a navigation menu or a property panel does on every render: as an administrator, and with
 /// a role that reads the subject-holding properties everywhere, every member below /Home/F0 and nothing below /Home/F1,
 /// whose path rules make every member check enumerate the paths of its subject. Also resolves a path in that tree for
 /// the person.
@@ -38,12 +38,13 @@ public class IsVisibleBenchmark
 
     private AuthorizationService _authorizationService;
     private IReadOnlyCollection<string> _roles;
+    private bool _isAdministrator;
     private PrincipalPermissions _permissions;
     private RegisteredSubject[] _subjects;
     private ShowFolder _root;
     private SubjectPathResolver _resolver;
 
-    [Params("Everything", "PathScoped")]
+    [Params("Administrator", "PathScoped")]
     public string Role { get; set; }
 
     [GlobalSetup]
@@ -84,8 +85,9 @@ public class IsVisibleBenchmark
             }
         ]);
 
-        _roles = Role == "Everything" ? [BuiltInRoles.EverythingName] : [ScopedRoleName];
-        _permissions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person);
+        _isAdministrator = Role == "Administrator";
+        _roles = _isAdministrator ? [] : [ScopedRoleName];
+        _permissions = PrincipalPermissions.Create(_authorizationService, _roles, PrincipalKind.Person, _isAdministrator);
         if (_permissions.Principal.Error is { } error)
         {
             throw new InvalidOperationException(error);
@@ -98,7 +100,7 @@ public class IsVisibleBenchmark
         }
 
         // The role hides /Home/F1 and the 780 subjects below it. Counting with the kept permissions fills their memo.
-        var expectedVisible = Role == "Everything" ? 3906 : 3906 - 781;
+        var expectedVisible = _isAdministrator ? 3906 : 3906 - 781;
         if (CountVisible(_permissions) is var visible && visible != expectedVisible)
         {
             throw new InvalidOperationException($"Expected {expectedVisible} visible subjects, found {visible}.");
@@ -123,7 +125,7 @@ public class IsVisibleBenchmark
     /// </summary>
     [Benchmark]
     public int IsVisibleEverySubjectWithNewDecisions() =>
-        CountVisible(new PrincipalPermissions(_authorizationService, _authorizationService.GetPrincipal(_roles, PrincipalKind.Person)));
+        CountVisible(new PrincipalPermissions(_authorizationService, _authorizationService.GetPrincipal(_roles, PrincipalKind.Person, _isAdministrator)));
 
     /// <summary>
     /// The property of a page expression, as every render of a page with an unchanged graph: the path is in the cache of

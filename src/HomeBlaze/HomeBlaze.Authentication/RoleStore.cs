@@ -13,9 +13,9 @@ namespace HomeBlaze.Authentication;
 /// <summary>
 /// Stores custom roles in the authentication database and projects them into <see cref="AuthorizationSubject.Roles"/>.
 /// A change is validated against the roles of every principal: the users, and the principals in the graph (see
-/// <see cref="IPrincipal"/>), and committed before the projection changes. A change is also refused when it would
-/// take the last full administrator away, as for a change of users, see <see cref="FullAdministrators"/>. Changes run one
-/// at a time, together with the changes of users, through the <see cref="AuthorizationChangeGate"/>. Thread-safe.
+/// <see cref="IPrincipal"/>), and committed before the projection changes. Roles never make an administrator, so no change
+/// of roles takes one away. Changes run one at a time, together with the changes of users, through the
+/// <see cref="AuthorizationChangeGate"/>. Thread-safe.
 /// </summary>
 /// <remarks>
 /// A rename is validated as if every principal had the new name. Users hold their roles by database row, so the rename
@@ -29,7 +29,6 @@ public sealed class RoleStore
     private readonly AuthorizationService _authorizationService;
     private readonly RootManager? _rootManager;
     private readonly Func<IEnumerable<PrincipalRoleSet>> _userRoleSets;
-    private readonly Func<IReadOnlyCollection<PersonRoleSet>> _personRoleSets;
     private readonly AuthorizationProjection _projection;
     private readonly AuthorizationChangeGate _gate;
 
@@ -43,7 +42,6 @@ public sealed class RoleStore
     /// a rename then names each principal it could not save.
     /// </param>
     /// <param name="userRoleSets">Gets the role names of every user.</param>
-    /// <param name="personRoleSets">Gets the role names of every user who is a person, and whether they are locked out.</param>
     /// <param name="projection">Shows the stored roles in the graph.</param>
     /// <param name="gate">Runs the changes of roles and users one at a time.</param>
     internal RoleStore(
@@ -51,14 +49,12 @@ public sealed class RoleStore
         AuthorizationService authorizationService,
         RootManager? rootManager,
         Func<IEnumerable<PrincipalRoleSet>> userRoleSets,
-        Func<IReadOnlyCollection<PersonRoleSet>> personRoleSets,
         AuthorizationProjection projection,
         AuthorizationChangeGate gate)
     {
         ArgumentNullException.ThrowIfNull(contextFactory);
         ArgumentNullException.ThrowIfNull(authorizationService);
         ArgumentNullException.ThrowIfNull(userRoleSets);
-        ArgumentNullException.ThrowIfNull(personRoleSets);
         ArgumentNullException.ThrowIfNull(projection);
         ArgumentNullException.ThrowIfNull(gate);
 
@@ -66,7 +62,6 @@ public sealed class RoleStore
         _authorizationService = authorizationService;
         _rootManager = rootManager;
         _userRoleSets = userRoleSets;
-        _personRoleSets = personRoleSets;
         _projection = projection;
         _gate = gate;
     }
@@ -198,9 +193,7 @@ public sealed class RoleStore
             updated.Remove(name);
             var current = roles.Values.Select(entry => entry.Role).ToList();
             var candidate = updated.Values.Select(entry => entry.Role).ToList();
-            var people = _personRoleSets();
-            var validationError = _authorizationService.ValidateRoles(current, candidate, GetPrincipalRoleSets())
-                ?? FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, people);
+            var validationError = _authorizationService.ValidateRoles(current, candidate, GetPrincipalRoleSets());
             if (validationError is not null)
             {
                 return new RoleChangeResult(false, validationError);
@@ -334,21 +327,8 @@ public sealed class RoleStore
             : _authorizationService.ValidateRoles(current, candidate, principalRoleSets, renamedFrom, savedName);
 
         // Also when nobody holds the role, which breaks no principal.
-        error ??= _authorizationService.GetRoleError(savedName, candidate);
-        if (error is not null)
-        {
-            return error;
-        }
-
-        var people = _personRoleSets();
-        return FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, renamedFrom is null ? people : Rename(people, renamedFrom, savedName));
+        return error ?? _authorizationService.GetRoleError(savedName, candidate);
     }
-
-    private static List<PersonRoleSet> Rename(IReadOnlyCollection<PersonRoleSet> people, string oldName, string newName) =>
-        [.. people.Select(person => person with
-        {
-            RoleNames = [.. person.RoleNames.Select(name => string.Equals(name, oldName, StringComparison.Ordinal) ? newName : name)]
-        })];
 
     // The saved role and, for a rename, every other custom role whose includes name the old name, with the new name.
     private static List<(string? OriginalName, AuthorizationRole Role)> GetChanges(

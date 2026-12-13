@@ -72,7 +72,7 @@ public class RevalidationTests
     }
 
     [Fact]
-    public async Task WhenTheRolesOfTheUserChange_ThenTheCircuitStaysSignedInAndTheNewPolicyApplies()
+    public async Task WhenTheRolesAndTheAdministratorSettingOfTheUserChange_ThenTheCircuitStaysSignedInAndTheNewPolicyApplies()
     {
         // Arrange
         await using var host = await AuthenticationTestHost.StartAsync();
@@ -84,14 +84,16 @@ public class RevalidationTests
         permissions.Changed += () => changed.TrySetResult();
 
         // Act
-        var result = await host.AdministrationAsAdmin.SetRolesAsync(UserName, [BuiltInRoles.EverythingName], CancellationToken.None);
+        var rolesSet = await host.AdministrationAsAdmin.SetRolesAsync(UserName, [BuiltInRoles.OperatorName], CancellationToken.None);
+        var flagSet = await host.AdministrationAsAdmin.SetAdministratorAsync(UserName, true, CancellationToken.None);
         await circuit.Provider.LastRevalidation;
 
         // Assert
-        Assert.True(result.Succeeded, result.Error);
+        Assert.True(rolesSet.Succeeded, rolesSet.Error);
+        Assert.True(flagSet.Succeeded, flagSet.Error);
         await changed.Task.WaitAsync(TestTimeouts.Default);
         Assert.Same(circuit.Principal, (await circuit.Provider.GetAuthenticationStateAsync()).User);
-        Assert.True(permissions.CanAdminister(roles));
+        await AsyncTestHelpers.WaitUntilAsync(() => permissions.CanAdminister(roles));
     }
 
     [Fact]

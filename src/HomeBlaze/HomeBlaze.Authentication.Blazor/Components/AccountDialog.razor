@@ -14,6 +14,10 @@
             {
                 <MudText Typo="Typo.body2" Class="mb-3">Signed in as <strong data-testid="account-name">@_userName</strong>.</MudText>
             }
+            @if (_isAdministrator)
+            {
+                <MudText Typo="Typo.body2" Class="mb-3" data-testid="account-administrator">You are an administrator.</MudText>
+            }
             <MudText Typo="Typo.subtitle2">Roles</MudText>
             @if (_roles.Count > 0)
             {
@@ -23,6 +27,10 @@
                         <li>@role</li>
                     }
                 </ul>
+            }
+            else if (_isAdministrator)
+            {
+                <MudText Typo="Typo.body2" Class="mb-3" data-testid="account-no-roles">None.</MudText>
             }
             else
             {
@@ -50,6 +58,7 @@
     private string? _userName;
     private string? _displayName;
     private IReadOnlyList<string> _roles = [];
+    private bool _isAdministrator;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -74,7 +83,9 @@
     {
         _userName = AuthenticationState is null ? null : (await AuthenticationState).User.Identity?.Name;
         _displayName = CurrentUser.DisplayName;
-        _roles = [.. CurrentUser.Roles.Order(StringComparer.Ordinal)];
+        var inputs = CurrentUser.GetPolicyInputs();
+        _roles = [.. inputs.Roles.Order(StringComparer.Ordinal)];
+        _isAdministrator = inputs.IsAdministrator;
     }
 
     private void Close() => MudDialog?.Close();

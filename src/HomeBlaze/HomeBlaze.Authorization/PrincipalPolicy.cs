@@ -4,10 +4,10 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// What one version of the roles knows about a principal holding a set of roles of a <see cref="PrincipalKind"/>: its
-/// policy, role closure, roles with deny rules and whether it is a full administrator, all from the same version, see
-/// <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>. Its answers never change; it creates its
-/// <see cref="PrincipalPermissions"/> when first asked and keeps them. Thread-safe.
+/// What one version of the roles knows about a principal holding a set of roles of a <see cref="PrincipalKind"/>, with or
+/// without the administrator setting: its policy, role closure, roles with deny rules and whether it is a full
+/// administrator, all from the same version, see <see cref="AuthorizationServiceRoleExtensions.GetPrincipal"/>. Its
+/// answers never change; it creates its <see cref="PrincipalPermissions"/> when first asked and keeps them. Thread-safe.
 /// </summary>
 public sealed class PrincipalPolicy
 {
@@ -19,27 +19,38 @@ public sealed class PrincipalPolicy
         AuthorizationSnapshot snapshot,
         AuthorizationResult result,
         PrincipalKind kind,
+        bool isAdministrator,
         IReadOnlySet<string> roleClosure,
-        IReadOnlySet<string> rolesWithDenyRules,
-        bool isFullAdministrator)
+        IReadOnlySet<string> rolesWithDenyRules)
     {
         _snapshot = snapshot;
         Policy = result.Policy;
         Error = result.Error;
         Kind = kind;
+        IsAdministrator = isAdministrator;
         RoleClosure = roleClosure;
         RolesWithDenyRules = rolesWithDenyRules;
-        IsFullAdministrator = isFullAdministrator;
     }
 
-    /// <summary>The policy of the principal, or <see cref="AuthorizationPolicy.DenyAll"/> when <see cref="Error"/> is set.</summary>
+    /// <summary>
+    /// The policy of the principal, or <see cref="AuthorizationPolicy.DenyAll"/> when <see cref="Error"/> is set. With
+    /// <see cref="IsAdministrator"/>, every action on every member that neither the deny rules of the roles nor
+    /// <see cref="SystemRules.ForAdministrator"/> deny; otherwise what the roles allow and <see cref="SystemRules.For"/>
+    /// does not deny.
+    /// </summary>
     public AuthorizationPolicy Policy { get; }
 
     /// <summary>Why the roles do not compile into a policy, or null, see <see cref="AuthorizationService.GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/>.</summary>
     public string? Error { get; }
 
-    /// <summary>The kind of the principal, which selected the system rules of <see cref="Policy"/>.</summary>
+    /// <summary>The kind of the principal, which selected the system rules of <see cref="Policy"/> without <see cref="IsAdministrator"/>.</summary>
     public PrincipalKind Kind { get; }
+
+    /// <summary>
+    /// Whether the principal is a signed-in person with the administrator setting, as the caller read it from the user
+    /// store; only a <see cref="PrincipalKind.Person"/> has it.
+    /// </summary>
+    public bool IsAdministrator { get; }
 
     /// <summary>
     /// The roles of the principal and every role they include, directly or through other roles. A name without a role is
@@ -55,13 +66,10 @@ public sealed class PrincipalPolicy
     public IReadOnlySet<string> RolesWithDenyRules { get; }
 
     /// <summary>
-    /// Whether the principal is a full administrator: <see cref="RoleClosure"/> contains
-    /// <see cref="BuiltInRoles.EverythingName"/>, no role of it has a deny rule naming
-    /// <see cref="AuthorizationActions.Administer"/>, and the roles compile into the policy of a person, so that a set naming
-    /// an unknown or broken role, whose policy denies everything, never counts. False unless <see cref="Kind"/> is
-    /// <see cref="PrincipalKind.Person"/>.
+    /// Whether the principal is a full administrator: it has <see cref="IsAdministrator"/> and its roles compile, so that a
+    /// set naming an unknown or broken role, whose policy denies everything, never counts.
     /// </summary>
-    public bool IsFullAdministrator { get; }
+    public bool IsFullAdministrator => IsAdministrator && Error is null;
 
     /// <summary>
     /// Gets the role closure of <paramref name="roleNames"/>, as <see cref="RoleClosure"/> is built, from the same version

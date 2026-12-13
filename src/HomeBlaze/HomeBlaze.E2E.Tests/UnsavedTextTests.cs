@@ -123,7 +123,7 @@ public class UnsavedTextTests
     {
         // Arrange
         var userName = TestNames.Create("unsaved");
-        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.EverythingName);
+        await using var person = await _fixture.AddAdministratorAsync(userName);
         await _fixture.WriteDemoPageAsync(PageName, Content);
         var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
         var otherPage = await page.Context.NewPageAsync();

@@ -139,7 +139,6 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
             authorizationService,
             rootManager,
             () => userStore!.GetAllRoleSets(),
-            () => userStore!.GetPersonRoleSets(),
             projection,
             gate);
         userStore = new UserStore(
@@ -238,6 +237,14 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     public async Task AddUserAsync(string userName, IReadOnlyCollection<string> roleNames)
     {
         var result = await AdministrationAs(AdminUserId).AddUserAsync(userName, null, roleNames, CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    /// <summary>Adds a user holding <paramref name="roleNames"/> and makes them an administrator, both as the seeded <c>admin</c>.</summary>
+    public async Task AddAdministratorAsync(string userName, IReadOnlyCollection<string>? roleNames = null)
+    {
+        await AddUserAsync(userName, roleNames ?? []);
+        var result = await AdministrationAs(AdminUserId).SetAdministratorAsync(userName, true, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
     }
 

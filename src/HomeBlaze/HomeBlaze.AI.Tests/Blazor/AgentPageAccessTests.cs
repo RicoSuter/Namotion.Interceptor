@@ -22,7 +22,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
 
     public AgentPageAccessTests()
     {
-        Permissions.HeldRoles.Add(BuiltInRoles.EverythingName);
+        Permissions.IsFullAdministrator = true;
 
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -104,7 +104,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     public void WhenTheRolesOfTheAgentChangeWhileItsPageIsOpen_ThenTheActivityAndTheMemoryFollow()
     {
         // Arrange
-        Permissions.HeldRoles.Clear();
+        Permissions.IsFullAdministrator = false;
         Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
         _agent.Roles = [BuiltInRoles.OperatorName];
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));

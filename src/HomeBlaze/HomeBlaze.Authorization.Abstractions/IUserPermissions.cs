@@ -23,6 +23,13 @@ public interface IUserPermissions
         }
     }
 
+    /// <summary>
+    /// Whether the user is a full administrator: a signed-in person with the administrator setting, as the user store holds
+    /// it now, whose roles compile. A full administrator may do every action on every member that neither their roles nor
+    /// the system rules deny, administer, and act through every principal (see <see cref="GetActThrough"/>).
+    /// </summary>
+    bool IsFullAdministrator { get; }
+
     /// <summary>Whether the user may read the value of <paramref name="member"/>; false when its subject is not visible.</summary>
     bool CanRead(RegisteredSubjectProperty member);
 

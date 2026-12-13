@@ -193,6 +193,23 @@ public class PlaywrightFixture : IAsyncLifetime
         return new PersonRegistration(this, userName);
     }
 
+    /// <summary>
+    /// Adds a person without roles as <see cref="AddPersonAsync"/> does and makes them an administrator, as the seeded
+    /// administrator does. Disposing the returned registration removes the person again.
+    /// </summary>
+    public async Task<IAsyncDisposable> AddAdministratorAsync(string userName)
+    {
+        var registration = await AddPersonAsync(userName);
+        var result = await CreateAdministration().SetAdministratorAsync(userName, true, CancellationToken.None);
+        if (!result.Succeeded)
+        {
+            await registration.DisposeAsync();
+            throw new InvalidOperationException($"The person {userName} could not be made an administrator: {result.Error}");
+        }
+
+        return registration;
+    }
+
     /// <summary>Removes a person of <see cref="AddPersonAsync"/>, or one added through the UI, as the seeded administrator.</summary>
     public async Task RemovePersonAsync(string userName)
     {

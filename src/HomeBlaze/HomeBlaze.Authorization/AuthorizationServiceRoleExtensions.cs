@@ -11,30 +11,28 @@ public static class AuthorizationServiceRoleExtensions
 {
     /// <summary>
     /// Gets what one snapshot of the roles knows about a principal holding <paramref name="roles"/> of
-    /// <paramref name="kind"/>, see <see cref="PrincipalPolicy"/>. Results are cached as those of
+    /// <paramref name="kind"/>, with the administrator setting when <paramref name="isAdministrator"/> is true, see
+    /// <see cref="PrincipalPolicy"/>. Results are cached as those of
     /// <see cref="AuthorizationService.GetPolicy(IReadOnlyCollection{string}, PrincipalKind)"/> are.
     /// </summary>
-    public static PrincipalPolicy GetPrincipal(this AuthorizationService service, IReadOnlyCollection<string> roles, PrincipalKind kind)
+    /// <param name="service">The authorization service.</param>
+    /// <param name="roles">The role names of the principal.</param>
+    /// <param name="kind">The kind of the principal.</param>
+    /// <param name="isAdministrator">
+    /// Whether the principal is a signed-in person with the administrator setting, as the user store holds it now; never
+    /// read from a claim of a session.
+    /// </param>
+    /// <exception cref="ArgumentException"><paramref name="isAdministrator"/> is true for a kind other than <see cref="PrincipalKind.Person"/>.</exception>
+    public static PrincipalPolicy GetPrincipal(this AuthorizationService service, IReadOnlyCollection<string> roles, PrincipalKind kind, bool isAdministrator)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(roles);
+        if (isAdministrator && kind != PrincipalKind.Person)
+        {
+            throw new ArgumentException($"Only a {nameof(PrincipalKind.Person)} can be an administrator, not a principal of the kind {kind}.", nameof(isAdministrator));
+        }
 
-        return service.GetSnapshot().Principals.Get(roles, kind);
-    }
-
-    /// <summary>
-    /// Gets a test of whether a person holding the role names it is given is a full administrator, as
-    /// <see cref="PrincipalPolicy.IsFullAdministrator"/> decides, with <paramref name="customRoles"/>, the complete set of
-    /// custom roles, in place of the current ones. The roles are compiled once per test, so a test is reused for every
-    /// person of the same set of roles.
-    /// </summary>
-    public static Func<IReadOnlyCollection<string>, bool> GetFullAdministratorTest(this AuthorizationService service, IReadOnlyList<AuthorizationRole> customRoles)
-    {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(customRoles);
-
-        var snapshot = AuthorizationSnapshot.BuildCandidate(customRoles, service.PathProvider);
-        return roleNames => IsFullAdministratorIn(snapshot, roleNames, GetClosureIn(snapshot, roleNames));
+        return service.GetSnapshot().Principals.Get(roles, kind, isAdministrator);
     }
 
     internal static HashSet<string> GetClosureIn(AuthorizationSnapshot snapshot, IReadOnlyCollection<string> roleNames)
@@ -72,24 +70,6 @@ public static class AuthorizationServiceRoleExtensions
         }
 
         return rolesWithDenyRules?.ToFrozenSet(StringComparer.Ordinal) ?? FrozenSet<string>.Empty;
-    }
-
-    internal static bool IsFullAdministratorIn(AuthorizationSnapshot snapshot, IReadOnlyCollection<string> roleNames, IReadOnlySet<string> roleClosure)
-    {
-        if (!roleClosure.Contains(BuiltInRoles.EverythingName))
-        {
-            return false;
-        }
-
-        foreach (var name in roleClosure)
-        {
-            if (snapshot.DeniesAdminister(name))
-            {
-                return false;
-            }
-        }
-
-        return snapshot.GetPolicy(roleNames, PrincipalKind.Person).Error is null;
     }
 
     /// <summary>

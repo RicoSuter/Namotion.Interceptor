@@ -1,5 +1,4 @@
 using HomeBlaze.Authentication.Internal;
-using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -10,10 +9,10 @@ namespace HomeBlaze.Authentication.Users;
 
 /// <summary>
 /// Decides whether an acting person may make a change of users: they must be a person with an active account whose
-/// policy allows <c>administer</c> on the members the change goes through (the operation, and the roles of the user it
-/// changes), the change must pass the delegation rules, must not take the last full administrator away, see
-/// <see cref="FullAdministrators"/>, nor the last administrator, and must assign only known roles that compile. Only a
-/// full administrator makes a person an administrator or no longer one.
+/// policy, with their administrator setting, allows <c>administer</c> on the members the change goes through (the
+/// operation, and the roles of the user it changes), the change must pass the delegation rules, must not take the last
+/// administrator away, and must assign only known roles that compile. Only a full administrator makes a person an
+/// administrator or no longer one.
 /// Every check denies when its input is missing. Called under the <see cref="AuthorizationChangeGate"/>.
 /// </summary>
 internal sealed class UserChangeRules(
@@ -34,7 +33,7 @@ internal sealed class UserChangeRules(
             return "You are not allowed to add users.";
         }
 
-        var newUser = new UserTarget(string.Empty, false, []);
+        var newUser = new UserTarget(string.Empty, IsBuiltIn: false, IsAdministrator: false, []);
         return GetUserNameError(state, userName)
             ?? UserDelegation.GetRefusal(actor.UserId, actor.Permissions, newUser, UserAction.SetRoles, roles)
             ?? GetRolesError(userName, roles);
@@ -61,7 +60,7 @@ internal sealed class UserChangeRules(
             return GetBuiltInRefusal(target.UserName, change.Action);
         }
 
-        var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.Roles);
+        var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.IsPersonAdministrator, target.Roles);
         return GetAdministratorChangeRefusal(actor, change)
             ?? UserDelegation.GetRefusal(actor.UserId, actor.Permissions, userTarget, change.Action, change.Roles)
             ?? (change.Roles is { } roles ? GetRolesError(target.UserName, roles) : null)
@@ -131,7 +130,7 @@ internal sealed class UserChangeRules(
             return null;
         }
 
-        return new ActingUser(user.Id, PrincipalPermissions.Create(authorizationService, user.Roles, PrincipalKind.Person));
+        return new ActingUser(user.Id, PrincipalPermissions.Create(authorizationService, user.Roles, PrincipalKind.Person, user.IsPersonAdministrator));
     }
 
     private static bool MayAdminister(ActingUser actor, RegisteredSubjectProperty? member) =>
@@ -169,25 +168,10 @@ internal sealed class UserChangeRules(
         _ => nameof(User.SetRolesAsync)
     };
 
-    private string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change) =>
-        GetLastFullAdministratorRefusal(state, target, change) ?? GetLastFlagHolderRefusal(state, target, change);
-
-    // Only removing, locking or setting the roles of a person can take a full administrator away.
-    private string? GetLastFullAdministratorRefusal(UserState state, UserEntry target, UserChange change)
-    {
-        if (target.IsBuiltIn || change.Action is not (UserAction.Remove or UserAction.Lock or UserAction.SetRoles))
-        {
-            return null;
-        }
-
-        var roles = roleStore.GetCustomRoles();
-        return FullAdministrators.GetRemovalError(authorizationService, roles, roles, state.PersonRoleSets, GetCandidatePeople(state, target, change));
-    }
-
     // Counts the people with the flag, whatever their roles: while an unlocked one exists, a change must leave one; while
     // only locked ones exist, it must leave one of them; while none exists, nothing is refused. Only removing or locking
     // an administrator, or clearing their flag, can take one away.
-    private static string? GetLastFlagHolderRefusal(UserState state, UserEntry target, UserChange change)
+    private static string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change)
     {
         if (!TakesAdministratorAway(target, change) || state.HasOtherAdministrator(target.Id, includeLocked: false))
         {
@@ -207,33 +191,6 @@ internal sealed class UserChangeRules(
 
     private static bool TakesAdministratorAway(UserEntry target, UserChange change) =>
         target.IsPersonAdministrator && change.Action is UserAction.Remove or UserAction.Lock or UserAction.ClearAdministrator;
-
-    private static List<PersonRoleSet> GetCandidatePeople(UserState state, UserEntry target, UserChange change)
-    {
-        var people = new List<PersonRoleSet>(state.PersonRoleSets.Length);
-        foreach (var user in state.ById.Values)
-        {
-            if (user.IsBuiltIn)
-            {
-                continue;
-            }
-
-            if (user.Id != target.Id)
-            {
-                people.Add(user.ToPersonRoleSet());
-            }
-            else if (change.Action == UserAction.Lock)
-            {
-                people.Add(new PersonRoleSet(user.Roles, IsLockedByAdministrator: true));
-            }
-            else if (change.Action == UserAction.SetRoles)
-            {
-                people.Add(new PersonRoleSet(change.Roles ?? [], user.IsLockedByAdministrator));
-            }
-        }
-
-        return people;
-    }
 
     private static string? GetUserNameError(UserState state, string userName)
     {

@@ -39,6 +39,9 @@ public sealed class TestUserPermissions : IUserPermissions
     /// <summary>The subjects the viewer may not see.</summary>
     public HashSet<IInterceptorSubject> NotVisible { get; init; } = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Whether the viewer is a full administrator, who acts through every principal, see <see cref="GetActThrough"/>.</summary>
+    public bool IsFullAdministrator { get; set; }
+
     /// <summary>The roles the viewer holds, including the roles they include; <see cref="GetActThrough"/> answers from it.</summary>
     public HashSet<string> HeldRoles { get; init; } = [];
 
@@ -84,17 +87,17 @@ public sealed class TestUserPermissions : IUserPermissions
     public bool IsVisible(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
 
     /// <summary>
-    /// Allowed when <see cref="HeldRoles"/> holds every role, or everything, and the roles name each of
-    /// <see cref="RolesWithDenyRules"/>; for an empty set, when the viewer holds everything.
+    /// Allowed when <see cref="HeldRoles"/> holds every role, or the viewer is a full administrator, and the roles name each
+    /// of <see cref="RolesWithDenyRules"/>; for an empty set, when the viewer is a full administrator.
     /// </summary>
     public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
     {
         if (roles.Count == 0)
         {
-            return new ActThroughResult(IsHeld("everything"), [], []);
+            return new ActThroughResult(IsFullAdministrator, [], []);
         }
 
-        var missingRoles = IsHeld("everything") ? [] : roles.Where(role => !IsHeld(role)).ToList();
+        var missingRoles = IsFullAdministrator ? [] : roles.Where(role => !IsHeld(role)).ToList();
         var missingRolesWithDenyRules = RolesWithDenyRules.Where(role => !roles.Contains(role, StringComparer.Ordinal)).ToList();
         return new ActThroughResult(missingRoles.Count == 0 && missingRolesWithDenyRules.Count == 0, missingRoles, missingRolesWithDenyRules);
     }

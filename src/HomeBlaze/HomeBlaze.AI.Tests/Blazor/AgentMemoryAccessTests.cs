@@ -111,7 +111,7 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
     public void WhenThePersonHoldsEveryRoleOfTheAgent_ThenTheMemoryTabCanBeEdited()
     {
         // Arrange
-        var editor = CreateEditor(personRoles: [BuiltInRoles.EverythingName], agentRoles: [BuiltInRoles.OperatorName]);
+        var editor = CreateEditor(personRoles: [BuiltInRoles.OperatorName], agentRoles: [BuiltInRoles.OperatorName]);
 
         // Act
         var tab = Render<AgentMemoryTab>(parameters => parameters.Add(component => component.MemoryEditor, editor));

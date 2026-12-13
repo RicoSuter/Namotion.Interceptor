@@ -19,16 +19,17 @@ public sealed class PrincipalPolicyTests : IDisposable
     public void Dispose() => _service.Dispose();
 
     [Fact]
-    public void WhenAPersonHoldsEverything_ThenThePrincipalPolicyHasTheClosureAndIsAFullAdministrator()
+    public void WhenAPersonHasTheAdministratorSetting_ThenThePrincipalPolicyHasTheClosureAndIsAFullAdministrator()
     {
         // Act
-        var principal = _service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.Person);
+        var principal = _service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: true);
 
         // Assert
         Assert.Null(principal.Error);
         Assert.Equal(PrincipalKind.Person, principal.Kind);
+        Assert.True(principal.IsAdministrator);
         Assert.True(principal.IsFullAdministrator);
-        Assert.Contains(BuiltInRoles.EverythingName, principal.RoleClosure);
+        Assert.Contains(BuiltInRoles.ReaderName, principal.RoleClosure);
         Assert.Empty(principal.RolesWithDenyRules);
     }
 
@@ -36,7 +37,7 @@ public sealed class PrincipalPolicyTests : IDisposable
     public void WhenANonHumanPrincipalHoldsEverything_ThenItIsNoFullAdministrator()
     {
         // Act
-        var principal = _service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.NonHuman);
+        var principal = _service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Assert
         Assert.Null(principal.Error);
@@ -47,7 +48,7 @@ public sealed class PrincipalPolicyTests : IDisposable
     public void WhenTheRolesDoNotCompile_ThenThePolicyDeniesAllWithTheReason()
     {
         // Act
-        var principal = _service.GetPrincipal(["ghost"], PrincipalKind.Person);
+        var principal = _service.GetPrincipal(["ghost"], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
         Assert.Same(AuthorizationPolicy.DenyAll, principal.Policy);
@@ -59,8 +60,8 @@ public sealed class PrincipalPolicyTests : IDisposable
     public void WhenTheSameRolesAreAskedTwice_ThenTheSamePrincipalPolicyIsReturned()
     {
         // Act
-        var first = _service.GetPrincipal([BuiltInRoles.ReaderName], PrincipalKind.Person);
-        var second = _service.GetPrincipal([BuiltInRoles.ReaderName], PrincipalKind.Person);
+        var first = _service.GetPrincipal([BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
+        var second = _service.GetPrincipal([BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
         Assert.Same(first, second);
@@ -75,7 +76,7 @@ public sealed class PrincipalPolicyTests : IDisposable
         {
             ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["family"] = family } }
         };
-        var principal = _service.GetPrincipal(["family"], PrincipalKind.Person);
+        var principal = _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false);
 
         // Act
         family.Includes = [BuiltInRoles.OperatorName];
@@ -85,7 +86,7 @@ public sealed class PrincipalPolicyTests : IDisposable
         Assert.Contains(BuiltInRoles.ReaderName, principal.RoleClosure);
         Assert.Contains(BuiltInRoles.ReaderName, closure);
         Assert.DoesNotContain(BuiltInRoles.OperatorName, closure);
-        Assert.Contains(BuiltInRoles.OperatorName, _service.GetPrincipal(["family"], PrincipalKind.Person).RoleClosure);
-        Assert.NotSame(principal, _service.GetPrincipal(["family"], PrincipalKind.Person));
+        Assert.Contains(BuiltInRoles.OperatorName, _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false).RoleClosure);
+        Assert.NotSame(principal, _service.GetPrincipal(["family"], PrincipalKind.Person, isAdministrator: false));
     }
 }

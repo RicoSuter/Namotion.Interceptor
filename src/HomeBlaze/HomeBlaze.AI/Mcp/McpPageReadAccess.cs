@@ -163,6 +163,9 @@ internal sealed class McpPageReadAccess
         public object? GetValue(RegisteredSubjectProperty member) =>
             _access._configuration.ApplyValueTransformations(member, _principal.GetValue(member));
 
+        // Pages read for MCP tools never administer, see CanAdminister.
+        public bool IsFullAdministrator => false;
+
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
         public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>

@@ -17,7 +17,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         new() { Name = "roles", Type = typeof(string[]), Editor = AuthorizationParameterEditors.RoleNames };
 
     private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen", "garden");
-    private readonly TestUserPermissions _permissions = new() { HeldRoles = [BuiltInRoles.EverythingName] };
+    private readonly TestUserPermissions _permissions = new() { IsFullAdministrator = true };
     private readonly IRenderedComponent<MudPopoverProvider> _popoverProvider;
     private readonly List<object?> _reportedValues = [];
 
@@ -57,7 +57,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
     public async Task WhenAUserManagerAssignsRoles_ThenOnlyTheRolesTheyHoldAreOffered()
     {
         // Arrange
-        _permissions.HeldRoles.Clear();
+        _permissions.IsFullAdministrator = false;
         _permissions.HeldRoles.UnionWith([BuiltInRoles.ReaderName, "kitchen"]);
         var editor = RenderEditor(null);
 
@@ -72,7 +72,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
     public async Task WhenTheRolesOfThePersonChange_ThenTheOfferedRolesFollow()
     {
         // Arrange
-        _permissions.HeldRoles.Clear();
+        _permissions.IsFullAdministrator = false;
         _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
         var editor = RenderEditor(null);
 
@@ -113,7 +113,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         // Arrange
         _graph.Authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false)
+            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: false)
         ]);
         var setRoles = _graph.Authorization.Users["mom"].TryGetRegisteredSubject()!.TryGetProperty("SetRoles")!;
         var dialogProvider = Render<MudDialogProvider>();
@@ -161,7 +161,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
     public void WhenTheValueNamesARoleThePersonDoesNotHold_ThenTheEditorNamesIt()
     {
         // Arrange
-        _permissions.HeldRoles.Clear();
+        _permissions.IsFullAdministrator = false;
         _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
 
         // Act

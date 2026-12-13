@@ -86,8 +86,7 @@ namespace HomeBlaze.Authorization
     }
     public static class AuthorizationServiceRoleExtensions
     {
-        public static System.Func<System.Collections.Generic.IReadOnlyCollection<string>, bool> GetFullAdministratorTest(this HomeBlaze.Authorization.AuthorizationService service, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> customRoles) { }
-        public static HomeBlaze.Authorization.PrincipalPolicy GetPrincipal(this HomeBlaze.Authorization.AuthorizationService service, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind) { }
+        public static HomeBlaze.Authorization.PrincipalPolicy GetPrincipal(this HomeBlaze.Authorization.AuthorizationService service, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind, bool isAdministrator) { }
         public static string? GetRoleError(this HomeBlaze.Authorization.AuthorizationService service, string name, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> customRoles) { }
         public static string? ValidateRoles(this HomeBlaze.Authorization.AuthorizationService service, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> currentRoles, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> candidateRoles, System.Collections.Generic.IEnumerable<HomeBlaze.Authorization.PrincipalRoleSet> principalRoleSets) { }
         public static string? ValidateRoles(this HomeBlaze.Authorization.AuthorizationService service, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> currentRoles, System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Authorization.AuthorizationRole> candidateRoles, System.Collections.Generic.IEnumerable<HomeBlaze.Authorization.PrincipalRoleSet> principalRoleSets, string oldName, string newName) { }
@@ -187,6 +186,7 @@ namespace HomeBlaze.Authorization
     }
     public sealed class PrincipalPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
+        public bool IsFullAdministrator { get; }
         public HomeBlaze.Authorization.PrincipalPolicy Principal { get; }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
@@ -198,11 +198,12 @@ namespace HomeBlaze.Authorization
         public HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
-        public static HomeBlaze.Authorization.PrincipalPermissions Create(HomeBlaze.Authorization.AuthorizationService authorizationService, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind) { }
+        public static HomeBlaze.Authorization.PrincipalPermissions Create(HomeBlaze.Authorization.AuthorizationService authorizationService, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind, bool isAdministrator) { }
     }
     public sealed class PrincipalPolicy
     {
         public string? Error { get; }
+        public bool IsAdministrator { get; }
         public bool IsFullAdministrator { get; }
         public HomeBlaze.Authorization.PrincipalKind Kind { get; }
         public Namotion.Interceptor.Authorization.AuthorizationPolicy Policy { get; }
@@ -300,6 +301,7 @@ namespace HomeBlaze.Authorization
     public static class SystemRules
     {
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> For(HomeBlaze.Authorization.PrincipalKind kind) { }
+        public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Authorization.PermissionRule> ForAdministrator() { }
     }
     [HomeBlaze.Abstractions.Attributes.ExcludeFromCreation]
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Person")]
@@ -426,7 +428,7 @@ namespace HomeBlaze.Authorization
     }
     public sealed class UserSnapshot : System.IEquatable<HomeBlaze.Authorization.UserSnapshot>
     {
-        public UserSnapshot(string UserName, string? Email, System.Collections.Generic.IReadOnlyList<string> Roles, bool IsLocked, System.DateTimeOffset? SignInLockedOutUntil, bool MustChangePassword, System.DateTimeOffset? LastLogin, bool IsBuiltIn, bool HasKey, string? DisplayName = null, bool IsAdministrator = false) { }
+        public UserSnapshot(string UserName, string? Email, System.Collections.Generic.IReadOnlyList<string> Roles, bool IsLocked, System.DateTimeOffset? SignInLockedOutUntil, bool MustChangePassword, System.DateTimeOffset? LastLogin, bool IsBuiltIn, bool HasKey, string? DisplayName, bool IsAdministrator) { }
         public string? DisplayName { get; init; }
         public string? Email { get; init; }
         public bool HasKey { get; init; }

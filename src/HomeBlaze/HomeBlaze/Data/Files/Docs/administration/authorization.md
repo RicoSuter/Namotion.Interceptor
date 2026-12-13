@@ -40,7 +40,7 @@ Users and their roles live in the authentication database, `authentication.db` i
 
 ### First Start
 
-On the first start, with no user other than the built-in ones, HomeBlaze creates the user `admin` as an administrator with the role `everything` and an empty password:
+On the first start, with no user other than the built-in ones, HomeBlaze creates the user `admin` with the setting "Administrator", no roles and an empty password:
 
 1. Open HomeBlaze and sign in as `admin` with an empty password.
 2. HomeBlaze asks for a new password before anything else, in a dialog that only signing out leaves. A password has at least 10 characters.
@@ -66,7 +66,7 @@ After 24 hours the initial password is refused. A wrong password gives the usual
 
 ### Recovery
 
-`--reset-admin` creates `admin` when it is missing, makes it an administrator, sets its roles to `everything` alone, so that no other role, such as one that denies `administer`, keeps it from administering, removes its password, an initial password included, so that it signs in with an empty password and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
+`--reset-admin` creates `admin` when it is missing, gives it the setting "Administrator", removes all its roles, so that no role, such as one with deny rules or one that cannot be used, narrows it, removes its password, an initial password included, so that it signs in with an empty password and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
 
 ```bash
 dotnet run --project src/HomeBlaze/HomeBlaze -- --reset-admin
@@ -103,9 +103,7 @@ The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with
 
 The pane of a user disables the operations that do not apply to the user, with the reason as tooltip: "Remove", "Reset Password", "Lock", "Unlock", "Set Display Name" and "Set Administrator" on the built-in users, and "Create Key" and "Revoke Key" on every user but `mcp`. Passwords, initial passwords included, and security stamps are never part of a user. Every change of a user, role or the `mcp` key is logged without secrets, as are sign-ins, failed sign-ins and lockouts, which is the record available until an audit trail exists.
 
-One rule protects the installation, for user operations and changes of roles alike, counting only full administrators, people with `everything`, no role that denies `administer` and no role that is not defined or cannot be used, see [Administration](#administration). While an unlocked full administrator exists, a change that would leave none is refused, such as removing or locking the last one, taking `everything` from them, giving them a role that denies `administer`, or adding a deny rule on `administer` to a role every one of them holds. While only locked full administrators exist, a change must leave at least one of them. While none exists, the rule refuses nothing, so that a change can repair that state. Unlocked means not locked by an administrator; a lockout after wrong passwords does not count.
-
-A second rule of the same kind keeps an administrator, counting the people with the setting "Administrator", whatever their roles: while an unlocked administrator exists, removing or locking the last one, or taking the setting from them, is refused, also for themselves; while only locked administrators exist, a change must leave at least one of them; while none exists, it refuses nothing.
+One rule protects the installation, counting the people with the setting "Administrator", whatever their roles, as roles never make an administrator, so no change of roles is refused for it: while an unlocked administrator exists, removing or locking the last one, or taking the setting from them, is refused, also for themselves; while only locked administrators exist, a change must leave at least one of them; while none exists, it refuses nothing.
 
 ### Names
 
@@ -427,7 +425,7 @@ Changing configuration can run code or point the application at its own data, su
 **Who may administer**
 
 - **Users**: a role that allows `administer` on the users, `Authorization.Users`, `Add User` and `User`, lets a person manage users under the rules of [Delegating User Management](#delegating-user-management).
-- **Everything else** needs a full administrator, a person whose roles include `everything`, none of whose roles, counting the roles those include, has a deny rule on `administer`, whatever it selects, and all of whose roles are defined and can be used: changing configuration, creating and deleting subjects, editing pages beyond text and layout blocks, and files, the other administration operations, role definitions, and the roles and key of `anonymous` and `mcp`. A grant of `administer` on any other member does not make a person an administrator of it; scoped administration of configuration and pages is not available yet.
+- **Everything else** needs a full administrator, a signed-in person with the setting "Administrator", as the user store holds it now, all of whose roles are defined and can be used, also one without roles: changing configuration, creating and deleting subjects, editing pages beyond text and layout blocks, and files, the other administration operations, role definitions, and the roles and key of `anonymous` and `mcp`. A grant of `administer` on any other member does not make a person an administrator of it; scoped administration of configuration and pages is not available yet.
 - **Agents and `/mcp` clients** never administer, whatever their roles say, because what an agent does is steered by text it reads, such as pages and device values.
 
 **What the browser checks**

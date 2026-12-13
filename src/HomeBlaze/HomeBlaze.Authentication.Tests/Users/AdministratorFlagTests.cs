@@ -8,8 +8,6 @@ public class AdministratorFlagTests
 {
     private const string NoUnlockedAdministrator = "This change would leave no unlocked administrator; make another user an administrator first.";
 
-    private const string NoAdministrator = "This change would leave no administrator; make another user an administrator first.";
-
     public static TheoryData<string> TakingAwayChanges => ["clear", "lock", "remove"];
 
     [Fact]
@@ -83,9 +81,8 @@ public class AdministratorFlagTests
     [MemberData(nameof(TakingAwayChanges))]
     public async Task WhenTheLastUnlockedAdministratorClearsLocksOrRemovesThemselves_ThenItIsRefused(string change)
     {
-        // Arrange: boss keeps full administration by roles, so only the flag rule refuses
+        // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
         var administration = graph.AdministrationAs(graph.AdminUserId);
 
         // Act
@@ -102,10 +99,9 @@ public class AdministratorFlagTests
     [MemberData(nameof(TakingAwayChanges))]
     public async Task WhenTheOnlyOtherAdministratorIsLocked_ThenTheyDoNotCount(string change)
     {
-        // Arrange: dad keeps full administration by roles, so only the flag rule refuses
+        // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
-        await graph.AddUserAsync("dad", [BuiltInRoles.EverythingName]);
+        await graph.AddUserAsync("boss", [BuiltInRoles.ReaderName]);
         var administration = graph.AdministrationAs(graph.AdminUserId);
         await AssertSucceededAsync(administration.SetAdministratorAsync("boss", true, CancellationToken.None));
         await AssertSucceededAsync(administration.SetLockedAsync("boss", true, CancellationToken.None));
@@ -115,46 +111,6 @@ public class AdministratorFlagTests
 
         // Assert
         Assert.Equal(NoUnlockedAdministrator, result.Error);
-    }
-
-    [Theory]
-    [InlineData("clear")]
-    [InlineData("remove")]
-    public async Task WhenOnlyALockedAdministratorIsLeft_ThenClearingOrRemovingThemIsRefused(string change)
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
-        await graph.SetLockoutEndAsync("admin", ApplicationUser.AdministratorLockoutEnd);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("boss"));
-
-        // Act
-        var result = await ApplyAsync(administration, "admin", change);
-
-        // Assert
-        Assert.Equal(NoAdministrator, result.Error);
-        Assert.NotNull(graph.UserStore.GetUserId("admin"));
-        Assert.True(graph.Authorization.Users["admin"].IsAdministrator);
-    }
-
-    [Fact]
-    public async Task WhenAnotherLockedAdministratorIsLeft_ThenALockedOneCanBeCleared()
-    {
-        // Arrange
-        await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
-        await graph.AddUserAsync("dad", [BuiltInRoles.ReaderName]);
-        await graph.SetAdministratorFlagAsync("dad", true);
-        await graph.SetLockoutEndAsync("dad", ApplicationUser.AdministratorLockoutEnd);
-        await graph.SetLockoutEndAsync("admin", ApplicationUser.AdministratorLockoutEnd);
-        var administration = graph.AdministrationAs(graph.UserStore.GetUserId("boss"));
-
-        // Act
-        var result = await administration.SetAdministratorAsync("dad", false, CancellationToken.None);
-
-        // Assert
-        Assert.True(result.Succeeded, result.Error);
-        Assert.False(graph.Authorization.Users["dad"].IsAdministrator);
     }
 
     [Fact]

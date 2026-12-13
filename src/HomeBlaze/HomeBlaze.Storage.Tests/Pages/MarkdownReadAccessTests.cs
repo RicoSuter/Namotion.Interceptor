@@ -234,7 +234,7 @@ public class MarkdownReadAccessTests
         var context = ((IInterceptorSubject)fixture.Storage).Context;
         new Authorization.Authorization(context).ReplaceRoles([role]);
         using var service = new AuthorizationService(context, () => fixture.Storage);
-        var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person);
+        var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person, isAdministrator: false);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);

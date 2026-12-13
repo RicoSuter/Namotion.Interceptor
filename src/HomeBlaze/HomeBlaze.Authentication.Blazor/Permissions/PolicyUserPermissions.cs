@@ -40,6 +40,9 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public event Action? Changed;
 
     /// <inheritdoc />
+    public bool IsFullAdministrator => _permissions.IsFullAdministrator;
+
+    /// <inheritdoc />
     public bool CanRead(RegisteredSubjectProperty member) => _permissions.CanRead(member);
 
     /// <inheritdoc />

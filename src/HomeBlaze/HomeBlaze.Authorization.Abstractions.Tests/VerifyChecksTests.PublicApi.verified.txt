@@ -16,6 +16,7 @@ namespace HomeBlaze.Authorization.Abstractions
     }
     public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
+        public bool IsFullAdministrator { get; }
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions DenyAll { get; }
         public static HomeBlaze.Authorization.Abstractions.FixedPermissions Unrestricted { get; }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
@@ -34,6 +35,7 @@ namespace HomeBlaze.Authorization.Abstractions
     }
     public interface IUserPermissions
     {
+        bool IsFullAdministrator { get; }
         event System.Action? Changed;
         bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanEdit(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);

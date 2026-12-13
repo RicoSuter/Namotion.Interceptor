@@ -23,12 +23,12 @@ public sealed class PrincipalPermissionsTests : IDisposable
     public void WhenTheSameRolesAndKindAreAskedTwice_ThenTheSamePermissionsAreReturned()
     {
         // Act
-        var first = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person);
-        var second = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person);
+        var first = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
+        var second = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
         Assert.Same(first, second);
-        Assert.NotSame(first, PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.NonHuman));
+        Assert.NotSame(first, PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.NonHuman, isAdministrator: false));
     }
 
     [Fact]
@@ -40,15 +40,15 @@ public sealed class PrincipalPermissionsTests : IDisposable
         {
             ["Authorization"] = new Authorization { Roles = new Dictionary<string, Role> { ["family"] = family } }
         };
-        var before = PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person);
+        var before = PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person, isAdministrator: false);
 
         // Act
         family.Includes = [BuiltInRoles.OperatorName];
-        var after = PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person);
+        var after = PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
         Assert.NotSame(before, after);
-        Assert.Same(after, PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person));
+        Assert.Same(after, PrincipalPermissions.Create(_service, ["family"], PrincipalKind.Person, isAdministrator: false));
     }
 
     [Fact]
@@ -58,17 +58,17 @@ public sealed class PrincipalPermissionsTests : IDisposable
         var device = new PathTestSubject { Name = "Device" };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var everything = PrincipalPermissions.Create(_service, [BuiltInRoles.EverythingName], PrincipalKind.Person);
-        var reader = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person);
-        Assert.True(everything.IsVisible(registeredDevice));
-        Assert.True(everything.RemembersVisibility(registeredDevice));
+        var administrator = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
+        var reader = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
+        Assert.True(administrator.IsVisible(registeredDevice));
+        Assert.True(administrator.RemembersVisibility(registeredDevice));
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject>();
         reader.IsVisible(_root.TryGetRegisteredSubject()!);
 
         // Assert
-        Assert.False(everything.RemembersVisibility(registeredDevice));
+        Assert.False(administrator.RemembersVisibility(registeredDevice));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class PrincipalPermissionsTests : IDisposable
         var device = new PathTestSubject { Name = "Device" };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var permissions = PrincipalPermissions.Create(_service, [BuiltInRoles.EverythingName], PrincipalKind.Person);
+        var permissions = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
         permissions.IsVisible(_root.TryGetRegisteredSubject()!);
         permissions.DropStaleMemos(_service.GraphVersion + 1);
 
@@ -97,7 +97,7 @@ public sealed class PrincipalPermissionsTests : IDisposable
         var device = new PathTestSubject { Name = "Device" };
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var permissions = PrincipalPermissions.Create(_service, [BuiltInRoles.EverythingName], PrincipalKind.Person);
+        var permissions = PrincipalPermissions.Create(_service, [], PrincipalKind.Person, isAdministrator: true);
         permissions.IsVisible(registeredDevice);
 
         // Act

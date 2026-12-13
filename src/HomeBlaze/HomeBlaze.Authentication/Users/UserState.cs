@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
 
 namespace HomeBlaze.Authentication.Users;
@@ -18,7 +17,6 @@ internal sealed class UserState
         ById = users.ToDictionary(user => user.Id, StringComparer.Ordinal);
         ByName = users.ToDictionary(user => user.UserName, StringComparer.Ordinal);
         RoleSets = [.. users.Select(user => new PrincipalRoleSet(user.UserName, user.Roles))];
-        PersonRoleSets = [.. users.Where(user => !user.IsBuiltIn).Select(user => user.ToPersonRoleSet())];
     }
 
     public Dictionary<string, UserEntry> ById { get; }
@@ -26,9 +24,6 @@ internal sealed class UserState
     public Dictionary<string, UserEntry> ByName { get; }
 
     public PrincipalRoleSet[] RoleSets { get; }
-
-    /// <summary>The role names of every user who is a person, not a built-in user, and whether an administrator locked them.</summary>
-    public PersonRoleSet[] PersonRoleSets { get; }
 
     /// <summary>Whether the seeded administrator <see cref="AdminSeeding.AdminUserName"/> signs in with an empty password.</summary>
     public bool IsSeededAdministratorUnclaimed =>

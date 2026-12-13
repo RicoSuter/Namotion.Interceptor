@@ -317,6 +317,8 @@ public class UserPermissionsReadExtensionsTests
 
         public HashSet<IInterceptorSubject> HiddenSubjects { get; } = [];
 
+        public bool IsFullAdministrator => false;
+
         public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && IsVisible(member.Parent);
 
         public bool IsVisible(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);

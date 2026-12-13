@@ -87,7 +87,7 @@ public sealed class UserDelegationTests : IDisposable
     public void WhenAPersonResetsTheirOwnPassword_ThenItIsRefusedWithAPointerToTheAccountDialog(bool isFullAdministrator)
     {
         // Arrange
-        var actor = Person(isFullAdministrator ? [BuiltInRoles.EverythingName] : ManagerRoles);
+        var actor = isFullAdministrator ? Administrator() : Person(ManagerRoles);
 
         // Act
         var refusal = UserDelegation.GetRefusal("me", actor, Target("me", [isFullAdministrator ? BuiltInRoles.EverythingName : "usermanager"]), UserAction.Reset, null);
@@ -107,7 +107,7 @@ public sealed class UserDelegationTests : IDisposable
 
         // Act
         var refusal = UserDelegation.GetRefusal(
-            "me", Person(BuiltInRoles.EverythingName), Target("me", [BuiltInRoles.EverythingName]), action,
+            "me", Administrator(), Target("me", [BuiltInRoles.EverythingName]), action,
             action == UserAction.SetRoles ? [BuiltInRoles.ReaderName] : null);
 
         // Assert
@@ -133,6 +133,26 @@ public sealed class UserDelegationTests : IDisposable
         Assert.NotNull(refusal);
     }
 
+    [Theory]
+    [InlineData(nameof(UserAction.Remove))]
+    [InlineData(nameof(UserAction.Lock))]
+    [InlineData(nameof(UserAction.Unlock))]
+    [InlineData(nameof(UserAction.Reset))]
+    [InlineData(nameof(UserAction.SetRoles))]
+    [InlineData(nameof(UserAction.SetDisplayName))]
+    public void WhenAManagerActsOnAnAdministratorWithoutRoles_ThenEveryActionIsRefused(string actionName)
+    {
+        // Arrange
+        var action = Enum.Parse<UserAction>(actionName);
+
+        // Act
+        var refusal = UserDelegation.GetRefusal(
+            "manager", Person(ManagerRoles), Target("admin", [], isAdministrator: true), action, action == UserAction.SetRoles ? [] : null);
+
+        // Assert
+        Assert.Equal("Only a full administrator can change an administrator.", refusal);
+    }
+
     [Fact]
     public void WhenAManagerActsOnAUserHoldingARoleTheManagerLacks_ThenTheRefusalNamesTheAssignedRole()
     {
@@ -140,7 +160,7 @@ public sealed class UserDelegationTests : IDisposable
         var manager = Person(ManagerRoles);
 
         // Act
-        var refusal = UserDelegation.GetRefusal("manager-id", manager, new UserTarget("kid-id", false, ["kitchen"]), UserAction.Lock, null);
+        var refusal = UserDelegation.GetRefusal("manager-id", manager, new UserTarget("kid-id", IsBuiltIn: false, IsAdministrator: false, ["kitchen"]), UserAction.Lock, null);
 
         // Assert
         Assert.Equal("This user holds roles you do not hold: kitchen.", refusal);
@@ -161,7 +181,7 @@ public sealed class UserDelegationTests : IDisposable
     {
         // Act
         var refusal = UserDelegation.GetRefusal(
-            "admin", Person(BuiltInRoles.EverythingName), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["guest"]);
+            "admin", Administrator(), Target("anonymous-id", [], isBuiltIn: true), UserAction.SetRoles, ["guest"]);
 
         // Assert
         Assert.Null(refusal);
@@ -274,7 +294,7 @@ public sealed class UserDelegationTests : IDisposable
     public void WhenAFullAdministratorWithADenyingRoleDropsItFromTheirOwnRoles_ThenItIsRefused()
     {
         // Arrange
-        var administrator = Person(BuiltInRoles.EverythingName, "kid");
+        var administrator = Administrator("kid");
         var self = Target("admin", [BuiltInRoles.EverythingName, "kid"]);
 
         // Act
@@ -301,7 +321,7 @@ public sealed class UserDelegationTests : IDisposable
     public void WhenAFullAdministratorWithADenyingRoleRemovesRolesOfABuiltInUser_ThenItIsAllowed()
     {
         // Arrange
-        var administrator = Person(BuiltInRoles.EverythingName, "kid");
+        var administrator = Administrator("kid");
         var mcp = Target("mcp-id", [BuiltInRoles.OperatorName], isBuiltIn: true);
 
         // Act
@@ -342,7 +362,7 @@ public sealed class UserDelegationTests : IDisposable
     public void WhenAFullAdministratorWithADenyingRoleAssignsRolesWithoutIt_ThenItIsRefused()
     {
         // Arrange
-        var administrator = Person(BuiltInRoles.EverythingName, "kid");
+        var administrator = Administrator("kid");
 
         // Act
         var assignWithout = UserDelegation.GetRefusal(
@@ -366,7 +386,9 @@ public sealed class UserDelegationTests : IDisposable
         Assert.Null(refusal); // a user without roles may do nothing
     }
 
-    private PrincipalPermissions Person(params string[] roles) => PrincipalPermissions.Create(_service, roles, PrincipalKind.Person);
+    private PrincipalPermissions Person(params string[] roles) => PrincipalPermissions.Create(_service, roles, PrincipalKind.Person, isAdministrator: false);
 
-    private static UserTarget Target(string id, string[] roles, bool isBuiltIn = false) => new(id, isBuiltIn, roles);
+    private PrincipalPermissions Administrator(params string[] roles) => PrincipalPermissions.Create(_service, roles, PrincipalKind.Person, isAdministrator: true);
+
+    private static UserTarget Target(string id, string[] roles, bool isBuiltIn = false, bool isAdministrator = false) => new(id, isBuiltIn, isAdministrator, roles);
 }

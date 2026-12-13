@@ -67,7 +67,7 @@ public class AgentChatAccessTests
 
         // Act
         var personRefusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName] }, agent);
-        var administratorRefusal = AgentChatAccess.GetRefusal(new TestUserPermissions { HeldRoles = [BuiltInRoles.EverythingName] }, agent);
+        var administratorRefusal = AgentChatAccess.GetRefusal(new TestUserPermissions { IsFullAdministrator = true }, agent);
 
         // Assert
         Assert.Equal("You can chat with this agent only if it has roles; ask a full administrator to assign them.", personRefusal);

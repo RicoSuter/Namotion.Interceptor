@@ -7,14 +7,20 @@ namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
 /// Compiles the policies of principals from one set of roles. The rules of every role are compiled once per
-/// <see cref="PrincipalKind"/>, on the first use of that kind, since each kind has its own system rules, and shared by
-/// all principals of the kind; an error that every principal depends on becomes the error of each result.
+/// <see cref="PrincipalKind"/>, and once for administrators, on the first use, since each has its own system rules, and
+/// shared by all principals of it; an error that every principal depends on becomes the error of each result.
 /// </summary>
 internal sealed class RoleCompiler
 {
+    // Not a valid role name, so that no custom role can take it, and only in the definition of administrators.
+    private const string AllowAllRoleName = "(administrator)";
+
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
+    private static readonly AuthorizationRole AllowAllRole = CreateAllowAllRole();
+
     private readonly Lazy<AuthorizationDefinition>[] _definitions;
+    private readonly Lazy<AuthorizationDefinition> _administratorDefinition;
 
     /// <summary>
     /// The root of a compile that only checks the roles for errors and discards the policy. Compiling resolves no path,
@@ -31,18 +37,43 @@ internal sealed class RoleCompiler
             _definitions[(int)kind] = new Lazy<AuthorizationDefinition>(() =>
                 AuthorizationDefinition.Create(roles, SystemRules.For(kind), AuthorizationActions.All, pathProvider, root, TagProvider));
         }
+
+        _administratorDefinition = new Lazy<AuthorizationDefinition>(() =>
+            AuthorizationDefinition.Create(roles.Add(AllowAllRole), SystemRules.ForAdministrator(), AuthorizationActions.All, pathProvider, root, TagProvider));
     }
 
     /// <summary>Compiles the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>
-    public AuthorizationResult Compile(string[] roleNames, PrincipalKind kind)
+    public AuthorizationResult Compile(string[] roleNames, PrincipalKind kind) => Compile(_definitions[(int)kind], roleNames);
+
+    /// <summary>
+    /// Compiles the policy of a signed-in person with the administrator setting holding <paramref name="roleNames"/>: every
+    /// action on every member, opt-in members included, narrowed by the deny rules of their roles and
+    /// <see cref="SystemRules.ForAdministrator"/>; or denies everything with the reason, as for any other principal.
+    /// </summary>
+    public AuthorizationResult CompileAdministrator(string[] roleNames) => Compile(_administratorDefinition, [.. roleNames, AllowAllRoleName]);
+
+    private static AuthorizationResult Compile(Lazy<AuthorizationDefinition> definition, string[] roleNames)
     {
         try
         {
-            return new AuthorizationResult(_definitions[(int)kind].Value.Compile(roleNames), null);
+            return new AuthorizationResult(definition.Value.Compile(roleNames), null);
         }
         catch (AuthorizationException exception)
         {
             return new AuthorizationResult(AuthorizationPolicy.DenyAll, exception.Message);
         }
+    }
+
+    // Allows every action without a selector, and once per opt-in tag, which only a rule naming it covers.
+    private static AuthorizationRole CreateAllowAllRole()
+    {
+        var allow = ImmutableArray.CreateBuilder<PermissionRule>(1 + TagProvider.OptInTags.Length);
+        allow.Add(new PermissionRule { Actions = AuthorizationActions.All });
+        foreach (var tag in TagProvider.OptInTags)
+        {
+            allow.Add(new PermissionRule { Tags = [tag], Actions = AuthorizationActions.All });
+        }
+
+        return new AuthorizationRole { Name = AllowAllRoleName, Allow = allow.MoveToImmutable() };
     }
 }

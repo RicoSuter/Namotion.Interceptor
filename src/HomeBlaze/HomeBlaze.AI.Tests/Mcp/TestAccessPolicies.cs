@@ -49,7 +49,7 @@ internal static class TestAccessPolicies
 
         // The service observes the graph until the test's context ends; it is not disposed.
         var service = new AuthorizationService(root.Context, () => root);
-        return PrincipalPermissions.Create(service, [roleName], kind);
+        return PrincipalPermissions.Create(service, [roleName], kind, isAdministrator: false);
     }
 
     // Only one Authorization subject is allowed, so the roles go to the one the graph has, next to its own.

@@ -25,5 +25,5 @@ public sealed record UserSnapshot(
     DateTimeOffset? LastLogin,
     bool IsBuiltIn,
     bool HasKey,
-    string? DisplayName = null,
-    bool IsAdministrator = false);
+    string? DisplayName,
+    bool IsAdministrator);

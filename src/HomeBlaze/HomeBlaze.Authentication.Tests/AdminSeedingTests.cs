@@ -29,7 +29,8 @@ public class AdminSeedingTests
         Assert.True(admin.MustChangePassword);
         Assert.Null(admin.PasswordHash);
         Assert.True(admin.LockoutEnabled);
-        Assert.Contains(BuiltInRoles.EverythingName, await graph.UserManager.GetRolesAsync(admin));
+        Assert.True(admin.IsAdministrator);
+        Assert.Empty(await graph.UserManager.GetRolesAsync(admin));
         Assert.True(File.Exists(AdminSeeding.MarkerPath(graph.DatabasePath)));
         Assert.True(graph.Database.IsAvailable);
     }
@@ -198,15 +199,15 @@ public class AdminSeedingTests
     }
 
     [Fact]
-    public async Task WhenAnAdminWithAPasswordLockedOutWithoutEverythingIsReset_ThenItCanSignInWithAnEmptyPasswordAsAFullAdministrator()
+    public async Task WhenAnAdminWithAPasswordLockedOutWithoutTheFlagIsReset_ThenItCanSignInWithAnEmptyPasswordAsAnAdministrator()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
-        await graph.SetAdministratorFlagAsync("boss", true);
+        await graph.AddAdministratorAsync("boss", [BuiltInRoles.ReaderName]);
         await graph.SetPasswordAsync("admin", "Secret-Password-1");
         var bossId = graph.UserStore.GetUserId("boss")!;
-        var demoted = await graph.AdministrationAs(bossId).SetRolesAsync("admin", [BuiltInRoles.ReaderName], CancellationToken.None);
+        var demoted = await graph.AdministrationAs(bossId).SetAdministratorAsync("admin", false, CancellationToken.None);
+        var given = await graph.AdministrationAs(bossId).SetRolesAsync("admin", [BuiltInRoles.ReaderName], CancellationToken.None);
         var locked = await graph.AdministrationAs(bossId).SetLockedAsync("admin", true, CancellationToken.None);
 
         // Act
@@ -214,18 +215,20 @@ public class AdminSeedingTests
 
         // Assert
         Assert.True(demoted.Succeeded, demoted.Error);
+        Assert.True(given.Succeeded, given.Error);
         Assert.True(locked.Succeeded, locked.Error);
         var admin = (await graph.UserManager.FindByNameAsync("admin"))!;
         Assert.Null(admin.PasswordHash);
         Assert.True(admin.AllowsEmptyPassword);
         Assert.True(admin.MustChangePassword);
         Assert.False(await graph.UserManager.IsLockedOutAsync(admin));
-        Assert.Contains(BuiltInRoles.EverythingName, graph.UserStore.GetRoles(admin.Id));
+        Assert.Empty(graph.UserStore.GetRoles(admin.Id));
+        Assert.True(graph.UserStore.IsAdministrator(admin.Id));
         Assert.False(graph.Authorization.Users["admin"].IsLocked);
     }
 
     [Fact]
-    public async Task WhenAdminHoldsARoleThatDeniesAdministerAndIsReset_ThenItHoldsOnlyEverythingAndAdministersAgain()
+    public async Task WhenAdminHoldsARoleThatDeniesAdministerAndIsReset_ThenItHoldsNoRoleAndAdministersAgain()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
@@ -235,17 +238,19 @@ public class AdminSeedingTests
             Deny = [new PermissionRule { Actions = [AuthorizationActions.Administer] }]
         }, null, CancellationToken.None);
         Assert.True(saved.Succeeded, saved.Error);
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        await graph.AddAdministratorAsync("boss", [BuiltInRoles.ReaderName]);
         var bossId = graph.UserStore.GetUserId("boss")!;
-        var denied = await graph.AdministrationAs(bossId).SetRolesAsync("admin", [BuiltInRoles.EverythingName, "noadmin", BuiltInRoles.ReaderName], CancellationToken.None);
+        var denied = await graph.AdministrationAs(bossId).SetRolesAsync("admin", ["noadmin", BuiltInRoles.ReaderName], CancellationToken.None);
         Assert.True(denied.Succeeded, denied.Error);
+        var refusedBeforeReset = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Act
         await graph.ResetAdminAsync();
         var administered = await graph.AdministrationAs(graph.AdminUserId).SetRolesAsync("boss", [BuiltInRoles.OperatorName], CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
+        Assert.False(refusedBeforeReset.Succeeded);
+        Assert.Empty(graph.UserStore.GetRoles(graph.AdminUserId));
         Assert.True(administered.Succeeded, administered.Error);
     }
 
@@ -257,10 +262,9 @@ public class AdminSeedingTests
         // Arrange: boss takes the flag from admin and gives it a role that keeps it from managing users: a deny role hiding
         // the branch of the Authorization subject, as one hiding the folder of its file does, or a role that does not compile
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        await graph.AddAdministratorAsync("boss", [BuiltInRoles.ReaderName]);
         var bossId = graph.UserStore.GetUserId("boss")!;
         var boss = graph.AdministrationAs(bossId);
-        Assert.True((await graph.AdministrationAs(graph.AdminUserId).SetAdministratorAsync("boss", true, CancellationToken.None)).Succeeded);
         Assert.True((await boss.SetAdministratorAsync("admin", false, CancellationToken.None)).Succeeded);
         if (lockout == "deny role")
         {
@@ -270,7 +274,7 @@ public class AdminSeedingTests
                 Deny = [new PermissionRule { Paths = ["Authorization/**"], Actions = AuthorizationActions.All }]
             }, null, CancellationToken.None);
             Assert.True(saved.Succeeded, saved.Error);
-            var assigned = await boss.SetRolesAsync("admin", [BuiltInRoles.EverythingName, "hide-authorization", BuiltInRoles.ReaderName], CancellationToken.None);
+            var assigned = await boss.SetRolesAsync("admin", ["hide-authorization", BuiltInRoles.ReaderName], CancellationToken.None);
             Assert.True(assigned.Succeeded, assigned.Error);
         }
         else
@@ -289,8 +293,7 @@ public class AdminSeedingTests
         Assert.True((await graph.UserManager.FindByNameAsync("admin"))!.IsAdministrator);
         Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
         Assert.True(graph.Authorization.Users["admin"].IsAdministrator);
-        // Principals still take administration from everything, so the reset keeps it until they take it from the flag.
-        Assert.Equal([BuiltInRoles.EverythingName], graph.UserStore.GetRoles(graph.AdminUserId));
+        Assert.Empty(graph.UserStore.GetRoles(graph.AdminUserId));
         Assert.True(administered.Succeeded, administered.Error);
     }
 
@@ -299,7 +302,7 @@ public class AdminSeedingTests
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        await graph.AddAdministratorAsync("boss");
         var reset = await graph.AdministrationAs(graph.UserStore.GetUserId("boss")).ResetPasswordAsync("admin", CancellationToken.None);
 
         // Act
@@ -329,7 +332,7 @@ public class AdminSeedingTests
         Assert.NotNull(admin);
         Assert.True(admin.AllowsEmptyPassword);
         Assert.True(admin.IsAdministrator);
-        Assert.Contains(BuiltInRoles.EverythingName, await graph.UserManager.GetRolesAsync(admin));
+        Assert.Empty(await graph.UserManager.GetRolesAsync(admin));
         Assert.Equal(SeedOutcome.AlreadyHasUsers, outcome);
         Assert.True(File.Exists(AdminSeeding.MarkerPath(graph.DatabasePath)));
     }
@@ -353,7 +356,8 @@ public class AdminSeedingTests
         Assert.True(admin.AllowsEmptyPassword);
         Assert.True(admin.MustChangePassword);
         Assert.Null(admin.PasswordHash);
-        Assert.Contains(BuiltInRoles.EverythingName, await userManager.GetRolesAsync(admin));
+        Assert.True(admin.IsAdministrator);
+        Assert.Empty(await userManager.GetRolesAsync(admin));
         Assert.True(File.Exists(AdminSeeding.MarkerPath(database.Path)));
     }
 
