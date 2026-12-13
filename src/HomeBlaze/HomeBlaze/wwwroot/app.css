@@ -1,3 +1,11 @@
+/* Mobile browsers enlarge text they consider too small in a block wider than the screen (text autosizing). A layout
+   with fixed sizes, such as a canvas scaled to the screen, then overflows. The pages set width=device-width and size
+   their text themselves; 100% rather than none keeps page zoom working. */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 /* FocusOnNavigate (Routes.razor) focuses the title for screen readers, which gives it tabindex="-1". Tab never reaches
    it, so the outline only marks this programmatic focus, which Chrome treats as :focus-visible after a full page load. */
 h1[tabindex="-1"]:focus {

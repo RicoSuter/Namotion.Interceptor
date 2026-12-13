@@ -345,8 +345,77 @@ public class EcowittValueParserTests
         var result = EcowittValueParser.ParseIlluminance("100.0 W/m²");
 
         // Assert
-        Assert.NotNull(result);
-        Assert.InRange(result.Value, 12000m, 13000m);
+        Assert.Equal(12670m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceInWm2WithPlainTwo_ThenConvertsToLux()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("790.77 W/m2");
+
+        // Assert
+        Assert.Equal(100191m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceInLowercaseWm2_ThenConvertsToLux()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("100.0 w/m2");
+
+        // Assert
+        Assert.Equal(12670m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceInKiloFootCandles_ThenConvertsToLux()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("0.05 Kfc");
+
+        // Assert
+        Assert.Equal(538m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceInLux_ThenReturnsLux()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("500 lux");
+
+        // Assert
+        Assert.Equal(500m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceIsPlainNumber_ThenReturnsLux()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("500");
+
+        // Assert
+        Assert.Equal(500m, result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceHasUnknownUnit_ThenReturnsNull()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("12.5 klx");
+
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public void WhenIlluminanceIsPlaceholderWithUnit_ThenReturnsNull()
+    {
+        // Act
+        var result = EcowittValueParser.ParseIlluminance("-- W/m2");
+
+        // Assert
+        Assert.Null(result);
     }
 
     [Fact]

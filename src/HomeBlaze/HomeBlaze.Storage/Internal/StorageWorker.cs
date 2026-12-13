@@ -92,6 +92,11 @@ internal sealed class StorageWorker : IDisposable
                 // An item reports its own outcome to its caller. Reaching this means that reporting failed.
                 _logger?.LogError(exception, "Storage work item failed outside of its own error handling");
             }
+            finally
+            {
+                // The flows of the item keep it; the loop would keep it, and all it captured, until the next item.
+                _itemOfFlow.Value = null;
+            }
         }
 
         try

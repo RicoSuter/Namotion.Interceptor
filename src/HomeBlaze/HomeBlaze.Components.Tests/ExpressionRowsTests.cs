@@ -63,6 +63,8 @@ public class ExpressionRowsTests
     [InlineData("-x > 1")]
     [InlineData("-/a/B > 1")]
     [InlineData("/a/B > 1 and -c == 2")]
+    [InlineData("/a/B > /c/D??0")]
+    [InlineData("/a/B > max(/c/D,0)")]
     public void WhenTheExpressionHasAnotherForm_ThenItIsNotSimple(string text)
     {
         // Act
