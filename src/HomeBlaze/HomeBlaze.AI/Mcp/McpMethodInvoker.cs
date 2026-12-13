@@ -91,8 +91,9 @@ internal sealed class McpMethodInvoker
     /// or a property on its path is not readable or a subject on its path is hidden, renders empty, and one over a
     /// readable property renders the value the tools return, after the value transformations of the configuration. An
     /// operation that takes <see cref="IUserPermissions"/> gets permissions that write only the metadata the policy allows,
-    /// run what the policy allows to run and read only what the tools list, except the text of the page whose operation
-    /// runs, which they read as the policy allows, so that it checks what it changes, such as SetMetadata and ReplaceText.
+    /// run only that operation as the policy allows and read only what the tools list, except the text of the page whose
+    /// operation runs, which they read as the policy allows, so that it checks what it changes, such as SetMetadata and
+    /// ReplaceText.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -124,7 +125,7 @@ internal sealed class McpMethodInvoker
 
         try
         {
-            var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), forOperation: method.Kind == MethodKind.Operation, subject);
+            var permissions = _pageReadAccess.CreatePermissions(_rootSubjectProvider(), forOperation: method.Kind == MethodKind.Operation, methodProperty);
             var result = await method.InvokeAsync(arguments, new ReaderServiceProvider(_serviceProvider, permissions), cancellationToken);
 
             result = MethodResultLimit.Apply(result);

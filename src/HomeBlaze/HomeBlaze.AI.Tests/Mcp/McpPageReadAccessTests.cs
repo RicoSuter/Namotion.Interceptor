@@ -78,7 +78,7 @@ public class McpPageReadAccessTests
             PathProvider = new StateAttributePathProvider(),
             AccessPolicy = new AuthorizationMcpAccessPolicy(() => principal)
         };
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation, operation: member);
 
         // Act
         var canInvoke = permissions.CanInvoke(member);
@@ -87,6 +87,30 @@ public class McpPageReadAccessTests
         Assert.Equal(expected, canInvoke);
         Assert.False(permissions.CanWrite(member));
         Assert.False(permissions.CanAdminister(member));
+    }
+
+    [Fact]
+    public void WhenAnOperationAsksToRunAnotherMethodOfItsSubject_ThenItIsRefused()
+    {
+        // Arrange
+        var (thing, root) = CreateThing();
+        var registered = thing.TryGetRegisteredSubject()!;
+        var operation = registered.TryGetProperty(nameof(TestThing.Temperature))!;
+        var otherMember = registered.TryGetProperty(nameof(TestThing.TargetTemperature))!;
+        var configuration = new McpServerConfiguration
+        {
+            PathProvider = new StateAttributePathProvider(),
+            AccessPolicy = new AuthorizationMcpAccessPolicy(() => new TestUserPermissions())
+        };
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true, operation);
+
+        // Act
+        var canInvokeOperation = permissions.CanInvoke(operation);
+        var canInvokeOtherMember = permissions.CanInvoke(otherMember);
+
+        // Assert
+        Assert.True(canInvokeOperation);
+        Assert.False(canInvokeOtherMember);
     }
 
     [Fact]
@@ -100,7 +124,7 @@ public class McpPageReadAccessTests
             PathProvider = new StateAttributePathProvider(),
             AccessPolicy = AllowAllMcpAccessPolicy.Instance
         };
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true, operation: member);
 
         // Act
         var canRead = permissions.CanRead(member);

@@ -167,13 +167,15 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         var readme = Assert.IsType<MarkdownFile>(Assert.IsType<VirtualFolder>(storage.Children["Docs"]).Children["Readme.md"]).TryGetRegisteredSubject()!;
 
         // Act
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true, notes);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(
+            root, forOperation: true, notes.TryGetProperty(HomeBlazeMarkdownToolProvider.ReplaceTextMethodName));
 
         // Assert
         Assert.True(permissions.CanRead(notes.TryGetProperty(nameof(MarkdownFile.Content))!));
         Assert.False(permissions.CanRead(readme.TryGetProperty(nameof(MarkdownFile.Content))!));
         Assert.False(permissions.CanRead(notes.TryGetProperty(nameof(MarkdownFile.Frontmatter))!));
         Assert.True(permissions.CanInvoke(notes.TryGetProperty(HomeBlazeMarkdownToolProvider.ReplaceTextMethodName)!));
+        Assert.False(permissions.CanInvoke(notes.TryGetProperty(HomeBlazeMarkdownToolProvider.ReplaceContentMethodName)!));
     }
 
     [Theory]

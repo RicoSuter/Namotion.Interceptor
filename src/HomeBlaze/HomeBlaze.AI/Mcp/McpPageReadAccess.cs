@@ -22,9 +22,9 @@ namespace HomeBlaze.AI.Mcp;
 /// that an expression may read a member the tools do not list, such as a derived title; a member that holds metadata, of
 /// its subject or of a property, only when the tools list it; and no member of a subject that is not readable. A subject is
 /// readable when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
-/// configuration is not readable. For an operation, a member is readable only when the tools list it, and
-/// the permissions forward the questions an operation asks about its caller: whether it may write metadata, run a method,
-/// and read the <see cref="MarkdownFile.Content"/> of the page the operation runs on; for a query, nothing is writable and
+/// configuration is not readable. For an operation, a member is readable only when the tools list it, and the permissions
+/// forward the questions an operation asks about its caller: whether it may write metadata, run the operation itself, and
+/// read the <see cref="MarkdownFile.Content"/> of the page the operation runs on; for a query, nothing is writable and
 /// nothing runs. They never write a member or administer. With an access policy that is no
 /// <see cref="AuthorizationMcpAccessPolicy"/>, they write no metadata, run nothing, read no page text for an operation
 /// and read no history.
@@ -56,23 +56,24 @@ internal sealed class McpPageReadAccess
     /// </summary>
     /// <param name="root">The root of the tools.</param>
     /// <param name="forOperation">
-    /// Whether they are those of the caller of an operation, which reads only the members the tools list, writes the
-    /// metadata the principal may write, such as SetMetadata, and runs the methods the principal may run, such as
-    /// ReplaceContent; false for the reader of a query.
+    /// Whether they are those of the caller of an operation, which reads only the members the tools list and writes the
+    /// metadata the principal may write, such as SetMetadata; false for the reader of a query.
     /// </param>
-    /// <param name="operationSubject">
-    /// The subject whose operation runs, or null. For an operation of a <see cref="MarkdownFile"/>, its
-    /// <see cref="MarkdownFile.Content"/> is readable as the principal may read it, even though the tools do not list it.
+    /// <param name="operation">
+    /// The member of the operation that runs, or null. It runs as the principal may run it, such as ReplaceContent, and no
+    /// other method runs. For an operation of a <see cref="MarkdownFile"/>, its <see cref="MarkdownFile.Content"/> is
+    /// readable as the principal may read it, even though the tools do not list it.
     /// </param>
-    public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation, RegisteredSubject? operationSubject = null)
+    public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation, RegisteredSubjectProperty? operation = null)
     {
         var principal = _configuration.AccessPolicy is AuthorizationMcpAccessPolicy authorization
             ? authorization.Permissions
             : FixedPermissions.DenyAll;
-        var pageText = forOperation && operationSubject?.Subject is MarkdownFile
-            ? operationSubject.TryGetProperty(nameof(MarkdownFile.Content))
+        var ownOperation = forOperation ? operation : null;
+        var pageText = ownOperation?.Subject is MarkdownFile
+            ? ownOperation.Parent.TryGetProperty(nameof(MarkdownFile.Content))
             : null;
-        return new Permissions(this, principal, root, forOperation, pageText);
+        return new Permissions(this, principal, root, ownOperation, pageText, forOperation);
     }
 
     /// <summary>
@@ -152,23 +153,29 @@ internal sealed class McpPageReadAccess
     }
 
     private sealed class Permissions(
-        McpPageReadAccess access, IUserPermissions principal, IInterceptorSubject root, bool forOperation, RegisteredSubjectProperty? pageText) : IUserPermissions
+        McpPageReadAccess access,
+        IUserPermissions principal,
+        IInterceptorSubject root,
+        RegisteredSubjectProperty? operation,
+        RegisteredSubjectProperty? pageText,
+        bool forOperation) : IUserPermissions
     {
         private readonly McpPageReadAccess _access = access;
         private readonly IUserPermissions _principal = principal;
         private readonly IInterceptorSubject _root = root;
-        private readonly bool _forOperation = forOperation;
+        private readonly RegisteredSubjectProperty? _operation = operation;
         private readonly RegisteredSubjectProperty? _pageText = pageText;
+        private readonly bool _forOperation = forOperation;
         private readonly Dictionary<RegisteredSubjectProperty, bool> _canRead = [];
         private readonly Dictionary<RegisteredSubject, bool> _canReadSubject = [];
         private readonly Lock _lock = new();
 
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
         // The path of a member names every member, so a member of a subject the tools hide may resolve; whether its subject
-        // can be read is checked as well. The listing only filters what the tools show, so the page operations' question
-        // whether the roles of the caller allow reading the text of their own page goes to the principal.
+        // can be read is checked as well.
         public bool CanRead(RegisteredSubjectProperty member)
         {
+            // The listing filters what the tools output, not what the caller is authorized to do, so it is left out here.
             if (_pageText is not null && ReferenceEquals(member, _pageText))
             {
                 return _principal.CanRead(member);
@@ -194,9 +201,10 @@ internal sealed class McpPageReadAccess
         public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
             _forOperation && CanRead(subject) && _principal.CanWriteMetadata(subject, propertyName);
 
-        // A query runs nothing; an operation, such as ReplaceText, asks whether its caller may run it.
+        // A query runs nothing; an operation, such as ReplaceText, asks whether its caller may run it, and no other method.
+        // As for the page text, the listing is an output filter, not authorization, so it is left out for this member.
         public bool CanInvoke(RegisteredSubjectProperty member) =>
-            _forOperation && CanRead(member.Parent) && _principal.CanInvoke(member);
+            ReferenceEquals(member, _operation) && _principal.CanInvoke(member);
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
