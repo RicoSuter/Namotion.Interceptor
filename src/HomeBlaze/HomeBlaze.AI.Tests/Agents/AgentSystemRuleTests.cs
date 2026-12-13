@@ -1,4 +1,6 @@
+using HomeBlaze.AI.Tests.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -9,7 +11,7 @@ namespace HomeBlaze.AI.Tests.Agents;
 public class AgentSystemRuleTests
 {
     [Fact]
-    public void WhenTheRoleIsEverything_ThenTheSystemRulesDenyEveryActionOnAnAgent()
+    public void WhenTheRoleAllowsAll_ThenTheSystemRulesDenyEveryActionOnAnAgent()
     {
         // Arrange
         var root = new AgentTestRoot(AgentTestContext.CreateContext());
@@ -19,7 +21,7 @@ public class AgentSystemRuleTests
         var subject = agent.TryGetRegisteredSubject()!;
 
         // Act
-        var policy = services.AuthorizationService.GetPolicy([BuiltInRoles.EverythingName]).Policy;
+        var policy = TestAccessPolicies.CreatePolicy(TestRoles.AllowAllName, root);
 
         // Assert
         Assert.NotEmpty(subject.Properties);

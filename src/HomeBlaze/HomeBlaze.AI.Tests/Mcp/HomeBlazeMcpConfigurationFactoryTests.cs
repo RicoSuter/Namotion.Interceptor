@@ -27,7 +27,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var services = CreateServices(services => services.AddHomeBlazeMcpToolProvider(_ => new StubToolProvider()));
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.AllowAll(room));
         var toolNames = new McpToolFactory(room, configuration).CreateTools().Select(tool => tool.Name).ToArray();
 
         // Assert
@@ -250,7 +250,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.AllowAll(room));
 
         // Assert
         Assert.Contains(typeof(NonBrowsableThing), configuration.ExcludeTypes);
@@ -273,7 +273,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(NonBrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, isReadOnly: false, TestAccessPolicies.AllowAll(room));
         var invokeQuery = new McpToolFactory(room, configuration).CreateTools().First(tool => tool.Name == "invoke_query");
 
         // Act
@@ -299,7 +299,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
     {
         var services = CreateServices();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            services, () => room, isReadOnly: false, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.Everything(room));
+            services, () => room, isReadOnly: false, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.AllowAll(room));
         return new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

@@ -5,12 +5,12 @@ navTitle: Authorization
 
 # Authorization
 
-Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `everything`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
+Roles decide what the built-in [AI agents](ai-agents.md) and the clients of the external `/mcp` endpoint may read, change, run and read the history of. Each agent names its roles, and `/mcp` uses the built-in role `operator`. Fixed system rules apply on top of every role. People in the browser have no roles yet and are not affected. The design is in [Security Design](../architecture/design/security.md#graph-authorization-in-progress).
 
 On this page:
 
 - [Roles and Allowed Tools](#roles-and-allowed-tools): the two gates of an agent
-- [Built-in Roles](#built-in-roles): `reader`, `operator`, `agent` and `everything`
+- [Built-in Roles](#built-in-roles): `reader`, `operator` and `agent`
 - [Custom Roles](#custom-roles): creating `Authorization.json`
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
 - [Actions](#actions): `read`, `write`, `execute`, `history` and `edit` in the tools
@@ -44,15 +44,14 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | `reader` | `read` and `history` on every member; `execute` on `query` |
 | `operator` | Everything `reader` allows, and `write` on every member and `execute` on `operation` |
 | `agent` | Everything `operator` allows, and `edit` on every page |
-| `everything` | Every action on every member |
 
-The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent.
+The [system rules](#system-rules) apply to all three, so none of them reads a secret, writes configuration, runs an operation that requires confirmation or reaches an agent. They never cover a member with an [opt-in tag](#tags), such as the members of the `Authorization` subject and its roles.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state. Read on operations lets `list_methods` list them without allowing them to run.
 - **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but they also need `edit` on the page, which `operator` does not allow. This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach.
 - **`agent`** adds `edit` to `operator`: the agent may change the text of pages and their layout blocks. Give it to an agent whose page tools you enable, see [Changing pages](ai-agents.md#changing-pages). A custom role can give it to people or agents for some pages only, such as `operator` plus `edit` on `Docs/**`.
 - The built-in roles are broad on purpose; restrict an agent with a custom role.
-- **`everything`** is the role of `/mcp`.
+- **`operator`** is also the role of `/mcp`, see [External MCP Clients](#external-mcp-clients).
 
 ### Tags
 
@@ -70,6 +69,9 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `subjects` | A property that can hold subjects, such as the children of a folder |
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
+| `access-control` | Every member of the `Authorization` subject and of its roles. An opt-in tag |
+
+An allow rule covers a member with an opt-in tag only when its `tags` name that tag; a rule without tags, a path, a type and the built-in roles never cover it. Deny rules are not affected. The system rules still deny every action on the `Authorization` subject and its roles, so for now a role that names `access-control` changes nothing.
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
 
@@ -201,7 +203,7 @@ These deny rules apply to every agent and to `/mcp`, whatever the roles allow:
 | Agents (`IAgentPrincipal`) | Every action | Reading, starting, resetting or changing agents, including themselves |
 | `Authorization` and `Role` | Every action | Reading or granting themselves roles |
 
-They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role, `everything` included, lifts them.
+They cannot be changed, because each closes a way for a client to gain more than its roles grant: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents or the roles could raise its own permissions. A deny always wins, so no role lifts them.
 
 - **Confirmation first**: an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Set Speed** of the sample motor setting `TargetSpeed`, so grant `execute` on operations as carefully as `invoke_operation`.
@@ -254,7 +256,7 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ## External MCP Clients
 
-Clients of `/mcp` use the role `everything` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, edit the text and the layout blocks of pages, but cannot read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
+Clients of `/mcp` use the role `operator` with the system rules, and `McpServer:ReadOnly` still applies, see [Configuration](configuration.md#mcpserver). They therefore reach every subject and, unless the server is read-only, write properties and run operations, but cannot edit pages, read secrets, write configuration, run operations that require confirmation, reach agents, or read or change the `Authorization` subject and its roles. The methods of [Refused Methods](#refused-methods) are refused to them as well. A role per client is not available yet.
 
 ---
 

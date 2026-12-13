@@ -38,14 +38,14 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenTheAgentHasRoles_ThenTheyAreShownAsChips()
     {
         // Arrange
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName] };
 
         // Act
         var component = RenderEditComponent(agent);
 
         // Assert
         Assert.Equal(
-            [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName],
+            [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName],
             component.FindAll("[data-testid^='agent-edit-role-']").Select(chip => chip.TextContent.Trim()));
     }
 

@@ -74,7 +74,7 @@ public class GetPropertyHistoryAccessTests
     public async Task WhenThePropertyIsSecret_ThenTheSystemRuleHidesItWithoutAQuery()
     {
         // Arrange
-        var graph = CreateGraph(root => TestAccessPolicies.Everything(root));
+        var graph = CreateGraph(root => TestAccessPolicies.AllowAll(root));
 
         // Act
         var json = await InvokeAsync(graph, "/Password");

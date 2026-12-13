@@ -717,7 +717,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
 
     // The tools of an agent, with the policy agents have today, or of the external MCP server.
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, bool isAgent) =>
-        CreateTools(services, root, isAgent ? TestAccessPolicies.Operator(root) : TestAccessPolicies.Everything(root));
+        CreateTools(services, root, isAgent ? TestAccessPolicies.Operator(root) : TestAccessPolicies.AllowAll(root));
 
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, IMcpAccessPolicy accessPolicy)
     {
