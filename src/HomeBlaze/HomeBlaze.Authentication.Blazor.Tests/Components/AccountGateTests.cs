@@ -41,7 +41,7 @@ public sealed class AccountGateTests : AccountComponentsTestContext
     public async Task WhenAPersonMustChangeTheirPassword_ThenOnlyTheSetPasswordDialogShowsAndItCannotBeClosed()
     {
         // Arrange
-        var graph = await UseGraphAsync(roles: [BuiltInRoles.EverythingName]);
+        var graph = await UseGraphAsync(roles: [BuiltInRoles.OperatorName]);
         await graph.SignInTestUserAsync(mustChangePassword: true);
 
         // Act

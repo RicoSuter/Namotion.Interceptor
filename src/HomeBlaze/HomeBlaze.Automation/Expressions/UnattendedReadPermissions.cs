@@ -56,7 +56,13 @@ internal sealed class UnattendedReadPermissions : IUserPermissions
     }
 
     /// <inheritdoc />
+    public bool IsFullAdministrator => false;
+
+    /// <inheritdoc />
     public bool CanRead(RegisteredSubjectProperty member) => GetPermissions().CanRead(member);
+
+    /// <inheritdoc />
+    public bool CanRead(RegisteredSubject subject) => GetPermissions().CanRead(subject);
 
     /// <inheritdoc />
     public object? GetValue(RegisteredSubjectProperty member) => GetPermissions().GetValue(member);
@@ -71,19 +77,10 @@ internal sealed class UnattendedReadPermissions : IUserPermissions
     public bool CanInvoke(RegisteredSubjectProperty member) => GetPermissions().CanInvoke(member);
 
     /// <inheritdoc />
-    public bool CanEdit(RegisteredSubjectProperty member) => GetPermissions().CanEdit(member);
-
-    /// <inheritdoc />
     public bool CanAdminister(RegisteredSubjectProperty member) => GetPermissions().CanAdminister(member);
 
     /// <inheritdoc />
     public bool CanReadHistory(RegisteredSubjectProperty member) => GetPermissions().CanReadHistory(member);
-
-    /// <inheritdoc />
-    public bool IsVisible(RegisteredSubject subject) => GetPermissions().IsVisible(subject);
-
-    /// <inheritdoc />
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => GetPermissions().GetActThrough(roles);
 
     private PrincipalPermissions GetPermissions()
     {

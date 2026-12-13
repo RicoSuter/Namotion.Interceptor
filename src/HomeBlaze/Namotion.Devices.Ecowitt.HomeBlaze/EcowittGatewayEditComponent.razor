@@ -176,7 +176,7 @@
         return keys.ToArray();
     }
 
-    private bool IsVisible(IInterceptorSubject? sensor) => sensor is not null && Permissions.IsVisible(sensor);
+    private bool IsVisible(IInterceptorSubject? sensor) => sensor is not null && Permissions.CanRead(sensor);
 
     private void ToggleSensor(string key, bool hidden)
     {

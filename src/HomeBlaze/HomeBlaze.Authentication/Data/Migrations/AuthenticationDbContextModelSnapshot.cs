@@ -15,7 +15,7 @@ namespace HomeBlaze.Authentication.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("HomeBlaze.Authentication.Data.ApplicationRole", b =>
                 {
@@ -78,6 +78,9 @@ namespace HomeBlaze.Authentication.Data.Migrations
 
                     b.Property<DateTimeOffset?>("InitialPasswordExpiry")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAdministrator")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("INTEGER");

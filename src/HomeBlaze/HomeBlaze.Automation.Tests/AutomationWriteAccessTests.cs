@@ -41,13 +41,11 @@ public sealed class AutomationWriteAccessTests : IDisposable
         _service.Dispose();
     }
 
-    [Theory]
-    [InlineData(BuiltInRoles.OperatorName)]
-    [InlineData(BuiltInRoles.EverythingName)]
-    public void WhenAPrincipalHasABroadRole_ThenItCannotWriteTheConfigurationOfAnAutomationOrOfItsRules(string role)
+    [Fact]
+    public void WhenAPrincipalHasABroadRole_ThenItCannotWriteTheConfigurationOfAnAutomationOrOfItsRules()
     {
         // Arrange
-        var policy = _service.GetPolicy([role]).Policy;
+        var policy = _service.GetPolicy([BuiltInRoles.OperatorName]).Policy;
         var rule = _automation.Rules["retract"];
 
         // Act

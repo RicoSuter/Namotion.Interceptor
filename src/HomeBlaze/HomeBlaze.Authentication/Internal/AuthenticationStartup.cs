@@ -1,3 +1,4 @@
+using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -97,6 +98,7 @@ internal sealed class AuthenticationStartup : BackgroundService
             if (_database.IsAvailable)
             {
                 await _roleStore.LoadAsync(cancellationToken);
+                await StarterRoles.SeedAsync(_roleStore, _logger, cancellationToken);
                 await _userStore.LoadAsync(cancellationToken);
                 if (_userStore.IsSeededAdministratorUnclaimed)
                 {

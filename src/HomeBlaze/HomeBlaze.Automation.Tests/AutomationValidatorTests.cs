@@ -37,7 +37,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule(), ["b"] = Rule("Rain") };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, ["Day", "Night"], "Day", rules, ["b"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, ["Day", "Night"], "Day", rules, ["b"]);
 
         // Assert
         Assert.Empty(errors);
@@ -53,7 +53,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [], null, rules, []);
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey == "a" && error.Message.Contains("the arguments are missing", StringComparison.Ordinal));
@@ -66,7 +66,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule(onlyIf: "/Weather/Gust >", actions: []) };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [], null, rules, []);
 
         // Assert
         Assert.Equal(2, errors.Length);
@@ -82,7 +82,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = null! };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, null!, null, rules, null!);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, null!, null, rules, null!);
 
         // Assert
         Assert.Equal(["it has no trigger", "it has no action"], errors.Select(error => error.Message).ToArray());
@@ -100,7 +100,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, ["b", "a"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [], null, rules, ["b", "a"]);
 
         // Assert
         Assert.Equal(["b", "a"], errors.Select(error => error.RuleKey!).ToArray());
@@ -110,7 +110,7 @@ public sealed class AutomationValidatorTests : IDisposable
     public void WhenAStateIsDefinedTwice_ThenTheErrorBelongsToTheAutomation()
     {
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, ["Day", "Day"], "Day", new Dictionary<string, AutomationRule>(), []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, ["Day", "Day"], "Day", new Dictionary<string, AutomationRule>(), []);
 
         // Assert
         var error = Assert.Single(errors);
@@ -122,7 +122,7 @@ public sealed class AutomationValidatorTests : IDisposable
     public void WhenAStateNameStartsOrEndsWithWhiteSpace_ThenItIsAnError()
     {
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [" Day", "Night"], " Day", new Dictionary<string, AutomationRule>(), []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [" Day", "Night"], " Day", new Dictionary<string, AutomationRule>(), []);
 
         // Assert
         var error = Assert.Single(errors);
@@ -137,7 +137,7 @@ public sealed class AutomationValidatorTests : IDisposable
         var rules = new Dictionary<string, AutomationRule> { ["a"] = Rule("Storm"), ["b"] = Rule("storm ") };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, ["a", "b"]);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [], null, rules, ["a", "b"]);
 
         // Assert
         var error = Assert.Single(errors);
@@ -157,7 +157,7 @@ public sealed class AutomationValidatorTests : IDisposable
         };
 
         // Act
-        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Everything, [], null, rules, []);
+        var errors = AutomationValidator.Validate(_automation, TestAuthorization.Operator, [], null, rules, []);
 
         // Assert
         var error = Assert.Single(errors);

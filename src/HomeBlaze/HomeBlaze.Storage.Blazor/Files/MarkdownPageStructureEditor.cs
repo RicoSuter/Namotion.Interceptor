@@ -16,8 +16,9 @@ namespace HomeBlaze.Storage.Blazor.Files;
 
 /// <summary>
 /// Changes the blocks of a markdown page that is edited inline, with the dialogs that ask for them. Every change requires
-/// that the viewer may administer the content of the page, see <see cref="EditPermissions.CanAdministerFileContent"/>; without
-/// it the editor offers no action and refuses every edit.
+/// that the viewer may administer the file, see <see cref="EditPermissions.CanAdministerFileContent"/>, checked again right
+/// before every write, so that a cleared administrator setting stops an open editor; without it the editor offers no
+/// action and refuses every edit.
 /// </summary>
 internal sealed class MarkdownPageStructureEditor : PageStructureEditor
 {
@@ -223,7 +224,7 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
         }
 
         var pageContent = _file.Content;
-        var result = await SubjectSetupDialog.ShowAsync(_dialogService, new SubjectSetupOptions { Type = itemType, AdministerMember = ContentMember });
+        var result = await SubjectSetupDialog.ShowAsync(_dialogService, new SubjectSetupOptions { Type = itemType, AdministerMember = HoldingMember });
         if (result is null)
         {
             return;
@@ -275,7 +276,7 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
                     ? result.Refusal
                     : TextChangedWhileEditingMessage;
             },
-            ContentMember);
+            HoldingMember);
     }
 
     // Whether the item that takes the place of the removed block of the subject takes the selection and the focus: on the page,
@@ -304,7 +305,7 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
         var result = await SubjectSetupDialog.ShowAsync(_dialogService, new SubjectSetupOptions
         {
             NameField = MarkdownBlockNames.CreateNameOptions(pageContent ?? string.Empty),
-            AdministerMember = ContentMember
+            AdministerMember = HoldingMember
         });
 
         if (result is null)
@@ -354,11 +355,11 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
                 var result = await RunAsync(() => write(text), reportsInSnackbar: false);
                 return result.Refusal;
             },
-            ContentMember);
+            HoldingMember);
     }
 
-    // A widget configured in a dialog goes into the page, so creating it is an edit of the page.
-    private RegisteredSubjectProperty? ContentMember => EditPermissions.TryGetContentMember(_file);
+    // A widget configured in a dialog goes into the page, so creating it is a write of the file.
+    private RegisteredSubjectProperty? HoldingMember => EditPermissions.TryGetHoldingMember(_file);
 
     // A dialog asked about the blocks as they were. A reload while it was open can have given an unnamed subject another
     // block, so the edit would hit a block the user did not choose. The same text means the same blocks.

@@ -20,8 +20,8 @@ public class AnthropicProviderStateTests
         ];
 
         // Act
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal(240, test.Provider.InputTokenCount);
@@ -32,16 +32,15 @@ public class AnthropicProviderStateTests
     public async Task WhenATurnHasTwoModelRequests_ThenTheProviderAndTheAgentCountEachOnce()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
-            agent.AllowedTools = ["get_property"];
             provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
                 ? [new ChatResponseUpdate(ChatRole.Assistant, "It is 21.5."), Usage(200)]
                 : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];
         });
 
         // Act
-        await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
+        await test.Agent.ChatAsync("How warm is it?", CancellationToken.None);
 
         // Assert
         Assert.Equal(300, test.Provider.InputTokenCount);
@@ -56,16 +55,15 @@ public class AnthropicProviderStateTests
     public async Task WhenATurnFailsAfterAModelRequest_ThenTheProviderCountsItsTokens()
     {
         // Arrange
-        await using var test = await StartAsync((agent, provider) =>
+        await using var test = await StartAsync((_, provider) =>
         {
-            agent.AllowedTools = ["get_property"];
             provider.Client.Respond = (messages, _) => messages[^1].Contents.OfType<FunctionResultContent>().Any()
                 ? throw new InvalidOperationException("The connection was reset.")
                 : [new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call1", "get_property", new Dictionary<string, object?> { ["path"] = "/Temperature" })]), Usage(100)];
         });
 
         // Act
-        await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
+        await test.Agent.ChatAsync("How warm is it?", CancellationToken.None);
 
         // Assert
         Assert.Equal(AgentTimelineEntryKind.Error, test.Agent.Timeline.Entries[^1].Kind);
@@ -78,15 +76,15 @@ public class AnthropicProviderStateTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         test.Provider.Client.SummaryUsage = new UsageDetails { InputTokenCount = 300, OutputTokenCount = 40 };
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
         var afterSummary = (test.Provider.InputTokenCount, test.Provider.OutputTokenCount);
 
         // Act: the next turn reports the summary to the agent, which the provider already counted.
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -104,8 +102,8 @@ public class AnthropicProviderStateTests
         var countBeforeTurn = test.Provider.ActiveAgentCount;
 
         // Act
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         var countAfterTurns = test.Provider.ActiveAgentCount;
         await test.StopAgentAsync();
 
@@ -120,13 +118,13 @@ public class AnthropicProviderStateTests
     {
         // Arrange
         await using var test = await StartAsync();
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         var other = new TestableAnthropicProvider { ApiKey = ApiKey };
         test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
 
         // Act
         test.Agent.ProviderPath = "/Other";
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal(0, test.Provider.ActiveAgentCount);

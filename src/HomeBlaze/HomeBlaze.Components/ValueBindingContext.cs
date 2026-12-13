@@ -61,7 +61,7 @@ internal readonly struct ValueBindingContext(
 
         if (memberPath is null)
         {
-            return permissions.IsVisible(subject) ? ExpressionValue.FromValue(subject) : ExpressionValue.Missing;
+            return permissions.CanRead(subject) ? ExpressionValue.FromValue(subject) : ExpressionValue.Missing;
         }
 
         try

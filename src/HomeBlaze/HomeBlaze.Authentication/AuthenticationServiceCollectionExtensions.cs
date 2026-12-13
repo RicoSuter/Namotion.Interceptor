@@ -42,7 +42,6 @@ public static class AuthenticationServiceCollectionExtensions
             serviceProvider.GetRequiredService<AuthorizationService>(),
             serviceProvider.GetService<RootManager>(),
             () => serviceProvider.GetRequiredService<UserStore>().GetAllRoleSets(),
-            () => serviceProvider.GetRequiredService<UserStore>().GetPersonRoleSets(),
             serviceProvider.GetRequiredService<AuthorizationProjection>(),
             serviceProvider.GetRequiredService<AuthorizationChangeGate>())
         {

@@ -81,12 +81,8 @@ internal sealed class CurrentUser : IDisposable
         _userStore.UserChanged -= OnUserChanged;
     }
 
-    /// <summary>
-    /// Gets the roles and the kind of one identity, and whether that person must change their password, so that they never
-    /// belong to different people.
-    /// </summary>
-    internal (IReadOnlyCollection<string> Roles, PrincipalKind Kind, bool MustChangePassword) GetPolicyInputs() =>
-        _identity.GetPolicyInputs(_userStore);
+    /// <summary>Gets what the policy of the current identity is decided from, see <see cref="UserIdentity.GetPolicyInputs"/>.</summary>
+    internal PolicyInputs GetPolicyInputs() => _identity.GetPolicyInputs(_userStore);
 
     private bool TryGetState([NotNullWhen(true)] out Task<AuthenticationState>? state)
     {

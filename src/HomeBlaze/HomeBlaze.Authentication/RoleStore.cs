@@ -13,9 +13,9 @@ namespace HomeBlaze.Authentication;
 /// <summary>
 /// Stores custom roles in the authentication database and projects them into <see cref="AuthorizationSubject.Roles"/>.
 /// A change is validated against the roles of every principal: the users, and the principals in the graph (see
-/// <see cref="IPrincipal"/>), and committed before the projection changes. A change is also refused when it would
-/// take the last full administrator away, as for a change of users, see <see cref="FullAdministrators"/>. Changes run one
-/// at a time, together with the changes of users, through the <see cref="AuthorizationChangeGate"/>. Thread-safe.
+/// <see cref="IPrincipal"/>), and committed before the projection changes. Roles never make an administrator, so no change
+/// of roles takes one away. Changes run one at a time, together with the changes of users, through the
+/// <see cref="AuthorizationChangeGate"/>. Thread-safe.
 /// </summary>
 /// <remarks>
 /// A rename is validated as if every principal had the new name. Users hold their roles by database row, so the rename
@@ -29,7 +29,6 @@ public sealed class RoleStore
     private readonly AuthorizationService _authorizationService;
     private readonly RootManager? _rootManager;
     private readonly Func<IEnumerable<PrincipalRoleSet>> _userRoleSets;
-    private readonly Func<IReadOnlyCollection<PersonRoleSet>> _personRoleSets;
     private readonly AuthorizationProjection _projection;
     private readonly AuthorizationChangeGate _gate;
 
@@ -43,7 +42,6 @@ public sealed class RoleStore
     /// a rename then names each principal it could not save.
     /// </param>
     /// <param name="userRoleSets">Gets the role names of every user.</param>
-    /// <param name="personRoleSets">Gets the role names of every user who is a person, and whether they are locked out.</param>
     /// <param name="projection">Shows the stored roles in the graph.</param>
     /// <param name="gate">Runs the changes of roles and users one at a time.</param>
     internal RoleStore(
@@ -51,14 +49,12 @@ public sealed class RoleStore
         AuthorizationService authorizationService,
         RootManager? rootManager,
         Func<IEnumerable<PrincipalRoleSet>> userRoleSets,
-        Func<IReadOnlyCollection<PersonRoleSet>> personRoleSets,
         AuthorizationProjection projection,
         AuthorizationChangeGate gate)
     {
         ArgumentNullException.ThrowIfNull(contextFactory);
         ArgumentNullException.ThrowIfNull(authorizationService);
         ArgumentNullException.ThrowIfNull(userRoleSets);
-        ArgumentNullException.ThrowIfNull(personRoleSets);
         ArgumentNullException.ThrowIfNull(projection);
         ArgumentNullException.ThrowIfNull(gate);
 
@@ -66,10 +62,12 @@ public sealed class RoleStore
         _authorizationService = authorizationService;
         _rootManager = rootManager;
         _userRoleSets = userRoleSets;
-        _personRoleSets = personRoleSets;
         _projection = projection;
         _gate = gate;
     }
+
+    /// <summary>The refusal of a change whose actor getter names no actor, see <see cref="SaveRoleAsActorAsync"/>.</summary>
+    internal const string ActorRefusal = "Only a full administrator can manage roles.";
 
     /// <summary>Logs every committed change.</summary>
     internal AuthenticationEventLog EventLog { get; init; } = AuthenticationEventLog.Silent;
@@ -126,8 +124,59 @@ public sealed class RoleStore
     }
 
     /// <summary>Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal async Task<RoleChangeResult> SaveRoleAsync(
-        string? actor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
+    internal Task<RoleChangeResult> SaveRoleAsync(
+        string? actor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
+        SaveRoleCoreAsync(ToActorGetter(actor), originalName, role, concurrencyStamp, cancellationToken);
+
+    /// <summary>
+    /// Saves <paramref name="role"/> as <see cref="IRoleStore.SaveRoleAsync"/> does, logged as changed by the actor that
+    /// <paramref name="getActor"/> names once no other change runs; refused with <see cref="ActorRefusal"/> when it names none.
+    /// </summary>
+    internal Task<RoleChangeResult> SaveRoleAsActorAsync(
+        Func<string?> getActor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getActor);
+
+        return SaveRoleCoreAsync(getActor, originalName, role, concurrencyStamp, cancellationToken);
+    }
+
+    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
+    internal Task<RoleChangeResult> RenameRoleAsync(string? actor, string oldName, string newName, CancellationToken cancellationToken) =>
+        RenameRoleCoreAsync(ToActorGetter(actor), oldName, newName, cancellationToken);
+
+    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, with the actor as <see cref="SaveRoleAsActorAsync"/> takes it.</summary>
+    internal Task<RoleChangeResult> RenameRoleAsActorAsync(Func<string?> getActor, string oldName, string newName, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getActor);
+
+        return RenameRoleCoreAsync(getActor, oldName, newName, cancellationToken);
+    }
+
+    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
+    internal Task<RoleChangeResult> DeleteRoleAsync(string? actor, string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
+        DeleteRoleCoreAsync(ToActorGetter(actor), name, concurrencyStamp, cancellationToken);
+
+    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, with the actor as <see cref="SaveRoleAsActorAsync"/> takes it.</summary>
+    internal Task<RoleChangeResult> DeleteRoleAsActorAsync(Func<string?> getActor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(getActor);
+
+        return DeleteRoleCoreAsync(getActor, name, concurrencyStamp, cancellationToken);
+    }
+
+    // A null getter changes as nobody and refuses nothing.
+    private static Func<string?>? ToActorGetter(string? actor) => actor is null ? null : () => actor;
+
+    // The caller holds _gate, so that the actor is decided on the users and roles the change commits against. False when
+    // getActor names no actor.
+    private static bool TryGetActor(Func<string?>? getActor, out string? actor)
+    {
+        actor = getActor?.Invoke();
+        return getActor is null || actor is not null;
+    }
+
+    private async Task<RoleChangeResult> SaveRoleCoreAsync(
+        Func<string?>? getActor, string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(role);
 
@@ -139,7 +188,9 @@ public sealed class RoleStore
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            return await SaveCoreAsync(actor, originalName, role, concurrencyStamp, cancellationToken);
+            return TryGetActor(getActor, out var actor)
+                ? await SaveCoreAsync(actor, originalName, role, concurrencyStamp, cancellationToken)
+                : new RoleChangeResult(false, ActorRefusal);
         }
         finally
         {
@@ -147,8 +198,7 @@ public sealed class RoleStore
         }
     }
 
-    /// <summary>Renames the role as <see cref="IRoleStore.RenameRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal async Task<RoleChangeResult> RenameRoleAsync(string? actor, string oldName, string newName, CancellationToken cancellationToken)
+    private async Task<RoleChangeResult> RenameRoleCoreAsync(Func<string?>? getActor, string oldName, string newName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(oldName);
         ArgumentNullException.ThrowIfNull(newName);
@@ -161,6 +211,11 @@ public sealed class RoleStore
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (!TryGetActor(getActor, out var actor))
+            {
+                return new RoleChangeResult(false, ActorRefusal);
+            }
+
             if (!_roles.TryGetValue(oldName, out var stored))
             {
                 return new RoleChangeResult(false, $"The role '{oldName}' no longer exists.");
@@ -174,14 +229,18 @@ public sealed class RoleStore
         }
     }
 
-    /// <summary>Deletes the role as <see cref="IRoleStore.DeleteRoleAsync"/> does, logged as changed by <paramref name="actor"/>.</summary>
-    internal async Task<RoleChangeResult> DeleteRoleAsync(string? actor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
+    private async Task<RoleChangeResult> DeleteRoleCoreAsync(Func<string?>? getActor, string name, string? concurrencyStamp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (!TryGetActor(getActor, out var actor))
+            {
+                return new RoleChangeResult(false, ActorRefusal);
+            }
+
             var roles = _roles;
             if (!roles.TryGetValue(name, out var loaded) || loaded.Stamp != concurrencyStamp)
             {
@@ -198,9 +257,7 @@ public sealed class RoleStore
             updated.Remove(name);
             var current = roles.Values.Select(entry => entry.Role).ToList();
             var candidate = updated.Values.Select(entry => entry.Role).ToList();
-            var people = _personRoleSets();
-            var validationError = _authorizationService.ValidateRoles(current, candidate, GetPrincipalRoleSets())
-                ?? FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, people);
+            var validationError = _authorizationService.ValidateRoles(current, candidate, GetPrincipalRoleSets());
             if (validationError is not null)
             {
                 return new RoleChangeResult(false, validationError);
@@ -334,21 +391,8 @@ public sealed class RoleStore
             : _authorizationService.ValidateRoles(current, candidate, principalRoleSets, renamedFrom, savedName);
 
         // Also when nobody holds the role, which breaks no principal.
-        error ??= _authorizationService.GetRoleError(savedName, candidate);
-        if (error is not null)
-        {
-            return error;
-        }
-
-        var people = _personRoleSets();
-        return FullAdministrators.GetRemovalError(_authorizationService, current, candidate, people, renamedFrom is null ? people : Rename(people, renamedFrom, savedName));
+        return error ?? _authorizationService.GetRoleError(savedName, candidate);
     }
-
-    private static List<PersonRoleSet> Rename(IReadOnlyCollection<PersonRoleSet> people, string oldName, string newName) =>
-        [.. people.Select(person => person with
-        {
-            RoleNames = [.. person.RoleNames.Select(name => string.Equals(name, oldName, StringComparison.Ordinal) ? newName : name)]
-        })];
 
     // The saved role and, for a rename, every other custom role whose includes name the old name, with the new name.
     private static List<(string? OriginalName, AuthorizationRole Role)> GetChanges(

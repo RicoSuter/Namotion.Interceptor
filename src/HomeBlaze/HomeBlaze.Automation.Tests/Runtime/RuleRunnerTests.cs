@@ -229,7 +229,7 @@ public sealed class RuleRunnerTests : IDisposable
 
         public string? CurrentState { get; private set; }
 
-        public IReadOnlyList<string> Roles { get; } = TestAuthorization.Everything;
+        public IReadOnlyList<string> Roles { get; } = TestAuthorization.Operator;
 
         public bool RunUnlessAbandoned(Action write)
         {

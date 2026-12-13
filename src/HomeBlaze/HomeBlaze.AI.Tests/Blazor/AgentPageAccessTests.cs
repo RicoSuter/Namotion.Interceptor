@@ -3,9 +3,9 @@ using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Authorization;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,8 +22,6 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
 
     public AgentPageAccessTests()
     {
-        Permissions.HeldRoles.Add(BuiltInRoles.EverythingName);
-
         var context = InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()
@@ -57,7 +55,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     public void WhenTheUserMayNotAdministerRunNow_ThenRunNowIsDisabledWithTheReason()
     {
         // Arrange: Run Now requires administration.
-        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty("RunNow")!);
+        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty(nameof(LlmAgent.RunNow))!);
 
         // Act
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
@@ -73,7 +71,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     public void WhenTheUserMayNotStartANewConversation_ThenItIsDisabledWithTheReason()
     {
         // Arrange
-        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("NewConversation")!);
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!);
 
         // Act
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
@@ -93,7 +91,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
 
         // Act
-        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty("RunNow")!);
+        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty(nameof(LlmAgent.RunNow))!);
         Permissions.RaiseChanged();
 
         // Assert
@@ -101,18 +99,17 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenTheRolesOfTheAgentChangeWhileItsPageIsOpen_ThenTheActivityAndTheMemoryFollow()
+    public void WhenAgentChatIsTakenAwayWhileThePageIsOpen_ThenTheActivityAndTheMemoryFollow()
     {
         // Arrange
-        Permissions.HeldRoles.Clear();
-        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
-        _agent.Roles = [BuiltInRoles.OperatorName];
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
         page.FindAll(".mud-tab").First(tab => tab.TextContent.Contains("Activity", StringComparison.Ordinal)).Click();
         var refusedBefore = page.FindAll("[data-testid='agent-activity-refusal']").Count;
 
         // Act
-        _agent.Roles = [BuiltInRoles.EverythingName];
+        Permissions.CannotInvoke.Add(_agent.TryGetMethodMember(nameof(LlmAgent.ChatAsync))!);
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!);
+        Permissions.RaiseChanged();
 
         // Assert
         Assert.Equal(0, refusedBefore);

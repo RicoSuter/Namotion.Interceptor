@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using Microsoft.Extensions.Logging;
 
@@ -34,15 +35,19 @@ public partial class LlmAgent
     }
 
     /// <summary>
-    /// Sends a chat message and waits for the reply, which is appended to the timeline. Failures are recorded in
-    /// the timeline instead of thrown. A message cancelled through <paramref name="cancellationToken"/> or by the
+    /// Sends a chat message and waits for the reply, which is appended to the timeline. The turn runs with the agent's
+    /// roles, whoever sends the message. Like every member of the agent that is not configuration, the operation carries
+    /// the opt-in tag <see cref="Authorization.MemberTags.AgentChat"/>; it is not shown as an operation button. Failures
+    /// are recorded in the timeline instead of thrown. A message cancelled through <paramref name="cancellationToken"/> or by the
     /// agent stopping is recorded as an error entry with <see cref="CancelledText"/>, so background findings
     /// stay pending for the next message; only cancellation through <paramref name="cancellationToken"/> throws.
     /// Returns once the reply is recorded; <see cref="IAgentBackend.OnChatTurnCompletedAsync"/> may still run, and the
     /// next turn and a stop of the agent wait for it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The agent is not running; the message is not recorded.</exception>
-    public async Task SendMessageAsync(string text, CancellationToken cancellationToken)
+    [Operation(Title = "Chat", Icon = "Chat")]
+    [Browsable(false)]
+    public async Task ChatAsync(string message, CancellationToken cancellationToken)
     {
         CancellationTokenSource? turnCancellation = null;
         var lifetimeToken = CancellationToken.None;
@@ -69,15 +74,15 @@ public partial class LlmAgent
             {
                 Kind = AgentTimelineEntryKind.User,
                 Timestamp = _services.TimeProvider.GetUtcNow(),
-                Text = text
+                Text = message
             });
 
-            await RunChatTurnAsync(text, turnCancellation.Token, lifetimeToken, cancellationToken);
+            await RunChatTurnAsync(message, turnCancellation.Token, lifetimeToken, cancellationToken);
         }
     }
 
     /// <summary>
-    /// Enters the turn gate and answers a chat message whose user entry is recorded; see <see cref="SendMessageAsync"/>.
+    /// Enters the turn gate and answers a chat message whose user entry is recorded; see <see cref="ChatAsync"/>.
     /// </summary>
     private async Task RunChatTurnAsync(string text, CancellationToken turnToken, CancellationToken lifetimeToken, CancellationToken cancellationToken)
     {
@@ -96,11 +101,11 @@ public partial class LlmAgent
             var started = BeginTurn(AnsweringStatusMessage);
             await WriteRunStatisticsAsync();
             var progress = CreateProgress();
-            var allowedTools = AllowedTools;
             var accessPolicy = GetTurnAccessPolicy();
-            tools = CreateToolSet(allowedTools, accessPolicy, progress);
+            var toolNames = GetTurnToolNames();
+            tools = CreateToolSet(toolNames, accessPolicy, progress);
             var message = AgentPromptBuilder.BuildChatMessage(text, Timeline.GetFindingsSinceLastReply());
-            var result = await RunTurnAsync(AgentTurnKind.Chat, message, allowedTools, tools, progress, turnToken);
+            var result = await RunTurnAsync(AgentTurnKind.Chat, message, toolNames, tools, progress, turnToken);
             ClearStreamingText();
             await AppendAsync(new AgentTimelineEntry
             {

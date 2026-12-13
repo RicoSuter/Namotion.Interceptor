@@ -245,7 +245,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var includingResult = _service.GetPolicy(["including"]);
 
         // Assert
-        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, requires-user-interface, administration.";
+        var expected = $"Tag '{tag}' of role 'custom' is unknown; the tags are state, configuration, secret, query, operation, requires-confirmation, subjects, attribute, metadata, requires-user-interface, administration, access-control, agent-chat, unfiltered.";
         Assert.Same(AuthorizationPolicy.DenyAll, result.Policy);
         Assert.Equal(expected, result.Error);
         Assert.Same(AuthorizationPolicy.DenyAll, includingResult.Policy);
@@ -281,7 +281,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         Assert.Null(result.Error);
         Assert.False(result.Policy.CanWrite(Member(nameof(TagTestSubject.Plain))));
         await StatusAssert.EqualAsync("The name 'reader' is reserved for a built-in role.", () => reserved.Status);
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName], _service.GetRoleNames());
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], _service.GetRoleNames());
     }
 
     [Theory]
@@ -291,7 +291,7 @@ public sealed class AuthorizationServiceTests : IDisposable
     public async Task WhenACustomRoleIsNamedSystem_ThenItIsUsedAndTheSystemRulesStillDeny(PrincipalKind kind)
     {
         // Arrange
-        var system = WithUnsetStatuses(new Role { Includes = [BuiltInRoles.EverythingName] });
+        var system = WithUnsetStatuses(new Role { Allow = TestRoles.AllowAll().Allow });
         AddAuthorization(("system", system));
 
         // Act
@@ -507,70 +507,47 @@ public sealed class AuthorizationServiceTests : IDisposable
     }
 
     [Fact]
-    public void WhenARoleIncludesEverything_ThenTheClosureContainsItAndTheHolderIsAFullAdministrator()
+    public void WhenARoleAllowsAll_ThenOnlyTheFlagMakesAFullAdministrator()
     {
         // Arrange
-        AddAuthorization(("admins", new Role { Includes = [BuiltInRoles.EverythingName] }));
+        AddAuthorization(("admins", new Role { Allow = TestRoles.AllowAll().Allow }));
 
         // Act
-        var closure = _service.GetPrincipal(["admins"], PrincipalKind.Person).RoleClosure;
+        var principal = _service.GetPrincipal(["admins"], PrincipalKind.Person, isAdministrator: false);
 
         // Assert
-        Assert.Contains(BuiltInRoles.EverythingName, closure);
-        Assert.Contains("admins", closure);
-        Assert.True(_service.GetPrincipal(["admins"], PrincipalKind.Person).IsFullAdministrator);
-        Assert.False(_service.GetPrincipal(["ADMINS"], PrincipalKind.Person).IsFullAdministrator);
-        Assert.False(_service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person).IsFullAdministrator);
+        Assert.False(principal.IsFullAdministrator);
+        Assert.True(_service.GetPrincipal([BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: true).IsFullAdministrator);
+        Assert.False(_service.GetPrincipal(["ADMINS"], PrincipalKind.Person, isAdministrator: true).IsFullAdministrator);
     }
 
     [Fact]
-    public void WhenRolesWithEverythingDoNotCompile_ThenTheHolderIsNoFullAdministrator()
+    public void WhenAnAdministratorHoldsARoleThatDeniesExecuteSomewhere_ThenTheyStayAFullAdministrator()
     {
         // Arrange
-        AddAuthorization();
+        AddAuthorization(("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Execute] }] }));
 
         // Act
-        var isFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "unknown"], PrincipalKind.Person).IsFullAdministrator;
+        var principal = _service.GetPrincipal(["noadmin"], PrincipalKind.Person, isAdministrator: true);
 
         // Assert
-        Assert.Contains(BuiltInRoles.EverythingName, _service.GetPrincipal([BuiltInRoles.EverythingName, "unknown"], PrincipalKind.Person).RoleClosure);
-        Assert.False(isFullAdministrator);
-        Assert.True(_service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.Person).IsFullAdministrator);
-    }
-
-    [Fact]
-    public void WhenARoleInTheClosureDeniesAdminister_ThenTheHolderIsNoFullAdministrator()
-    {
-        // Arrange
-        AddAuthorization(
-            ("noadmin", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.Administer] }] }),
-            ("admins", new Role { Includes = [BuiltInRoles.EverythingName, "noadmin"] }),
-            ("nowrite", new Role { Deny = [new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Write] }] }));
-
-        // Act
-        var isDirectlyFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "noadmin"], PrincipalKind.Person).IsFullAdministrator;
-        var isIncludedFullAdministrator = _service.GetPrincipal(["admins"], PrincipalKind.Person).IsFullAdministrator;
-        var isWithOtherDenyFullAdministrator = _service.GetPrincipal([BuiltInRoles.EverythingName, "nowrite"], PrincipalKind.Person).IsFullAdministrator;
-
-        // Assert
-        Assert.False(isDirectlyFullAdministrator);
-        Assert.False(isIncludedFullAdministrator);
-        Assert.True(isWithOtherDenyFullAdministrator);
+        Assert.Null(principal.Error);
+        Assert.True(principal.IsFullAdministrator);
     }
 
     [Fact]
     public void WhenThePolicyOfTheSameRolesIsAskedForDifferentKinds_ThenTheyDiffer()
     {
         // Arrange
-        AddAuthorization(("admins", new Role { Includes = [BuiltInRoles.EverythingName] }));
+        AddAuthorization(("admins", new Role { Allow = TestRoles.AllowAll().Allow }));
 
         // Act
         var person = _service.GetPolicy(["admins"], PrincipalKind.Person).Policy;
         var agent = _service.GetPolicy(["admins"], PrincipalKind.NonHuman).Policy;
 
         // Assert
-        Assert.True(person.IsAllowed(Member("Configure"), AuthorizationActions.Administer));
-        Assert.False(agent.IsAllowed(Member("Configure"), AuthorizationActions.Administer));
+        Assert.True(person.IsAllowed(Member("Reset"), AuthorizationActions.Execute));
+        Assert.False(agent.IsAllowed(Member("Reset"), AuthorizationActions.Execute));
     }
 
     [Fact]
@@ -662,7 +639,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         AddAuthorization(
             ("zeta", new Role()),
             ("alpha", new Role()),
-            ("everything", new Role()),
+            ("operator", new Role()),
             ("twin", new Role()),
             ("Twin", new Role()));
 
@@ -670,7 +647,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         var names = _service.GetRoleNames();
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "alpha", "twin", "zeta"], names);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "alpha", "twin", "zeta"], names);
     }
 
     [Fact]
@@ -679,7 +656,7 @@ public sealed class AuthorizationServiceTests : IDisposable
         // Arrange
         AddAuthorization(
             ("zeta", new Role()),
-            ("everything", new Role()),
+            ("operator", new Role()),
             ("twin", new Role()),
             ("Twin", new Role()));
 

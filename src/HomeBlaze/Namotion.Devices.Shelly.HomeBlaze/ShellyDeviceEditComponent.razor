@@ -115,7 +115,7 @@
         {
             <MudText>WiFi Signal: @DeviceSubject.SignalStrength dBm</MudText>
         }
-        @if (DeviceSubject?.PhaseNettedEnergyScript is { } script && Permissions.IsVisible(script))
+        @if (DeviceSubject?.PhaseNettedEnergyScript is { } script && Permissions.CanRead(script))
         {
             <MudText>Phase netted energy script: @script.State</MudText>
             @if (!string.IsNullOrEmpty(script.StatusMessage))
@@ -123,7 +123,7 @@
                 <MudAlert Severity="@GetSeverity(script.State)" Class="mt-2">@script.StatusMessage</MudAlert>
             }
         }
-        @if (DeviceSubject?.BluetoothRelayScript is { } relayScript && Permissions.IsVisible(relayScript))
+        @if (DeviceSubject?.BluetoothRelayScript is { } relayScript && Permissions.CanRead(relayScript))
         {
             <MudText>Bluetooth relay script: @relayScript.State</MudText>
             @if (!string.IsNullOrEmpty(relayScript.StatusMessage))

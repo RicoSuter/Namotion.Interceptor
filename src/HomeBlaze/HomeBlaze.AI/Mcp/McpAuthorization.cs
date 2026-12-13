@@ -14,7 +14,7 @@ internal static class McpAuthorization
     /// </summary>
     public static AuthorizationMcpAccessPolicy GetAccessPolicy(AuthorizationService authorizationService, IReadOnlyCollection<string> roleNames)
     {
-        var permissions = PrincipalPermissions.Create(authorizationService, roleNames, PrincipalKind.NonHuman);
+        var permissions = PrincipalPermissions.Create(authorizationService, roleNames, PrincipalKind.NonHuman, isAdministrator: false);
         return new(() => permissions);
     }
 }

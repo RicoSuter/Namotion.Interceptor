@@ -74,7 +74,7 @@ public partial class SampleAutomationTests
             using var automation = Deserialize(json, provider);
             var written = CreateSerializer(provider).Serialize(automation);
             errors.AddRange(FindUnreadMembers(JsonDocument.Parse(json).RootElement, JsonDocument.Parse(written).RootElement, automation.Name ?? "?"));
-            errors.AddRange(AutomationValidator.Validate(automation, TestAuthorization.Everything, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
+            errors.AddRange(AutomationValidator.Validate(automation, TestAuthorization.Operator, automation.States, automation.InitialState, automation.Rules, automation.RuleOrder)
                 .Select(error => $"{automation.Name}: {error.Message}"));
         }
 

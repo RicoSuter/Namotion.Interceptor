@@ -17,7 +17,7 @@ internal static class FritzBoxClientCounts
         var present = 0;
         foreach (var client in clients)
         {
-            if (!permissions.IsVisible(client))
+            if (!permissions.CanRead(client))
             {
                 continue;
             }

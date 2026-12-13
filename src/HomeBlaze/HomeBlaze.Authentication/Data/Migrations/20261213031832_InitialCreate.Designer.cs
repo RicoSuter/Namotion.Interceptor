@@ -11,14 +11,14 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace HomeBlaze.Authentication.Data.Migrations
 {
     [DbContext(typeof(AuthenticationDbContext))]
-    [Migration("20261203191850_InitialCreate")]
+    [Migration("20261213031832_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("HomeBlaze.Authentication.Data.ApplicationRole", b =>
                 {
@@ -81,6 +81,9 @@ namespace HomeBlaze.Authentication.Data.Migrations
 
                     b.Property<DateTimeOffset?>("InitialPasswordExpiry")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAdministrator")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("INTEGER");

@@ -760,28 +760,34 @@ public class MethodPropertyInitializerTests
         Assert.True(method.IsUnfiltered);
     }
 
-    [Fact]
-    public void WhenAnOperationImplementsAnUnfilteredInterfaceQuery_ThenAttachingTheSubjectThrows()
+    [Theory]
+    [InlineData(typeof(UnfilteredQueryAsOperationSubject))]
+    [InlineData(typeof(UnfilteredQueryOperationOverrideSubject))]
+    public void WhenAnOperationImplementsOrOverridesAnUnfilteredQuery_ThenItKeepsTheMarkerAndRunsAsAnOperation(Type subjectType)
     {
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryAsOperationSubject(CreateContext()));
-        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+        // Arrange
+        var subject = (IInterceptorSubject)Activator.CreateInstance(subjectType, CreateContext())!;
+
+        // Act
+        var method = GetMethod(subject, "GetEntries");
+
+        // Assert
+        Assert.Equal(MethodKind.Operation, method.Kind);
+        Assert.True(method.IsUnfiltered);
     }
 
     [Fact]
-    public void WhenAnOperationOverridesAnUnfilteredBaseQuery_ThenAttachingTheSubjectThrows()
+    public void WhenAnUnfilteredQueryImplementsAnInterfaceOperationThatRequiresConfirmation_ThenItRunsAsAnOperationAndKeepsTheMarker()
     {
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryOperationOverrideSubject(CreateContext()));
-        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
-    }
+        // Arrange
+        var subject = new UnfilteredQueryConfirmedOperationSubject(CreateContext());
 
-    [Fact]
-    public void WhenAnUnfilteredQueryImplementsAnInterfaceOperationThatRequiresConfirmation_ThenAttachingTheSubjectThrows()
-    {
-        // Act & Assert
-        var exception = Assert.Throws<InvalidOperationException>(() => new UnfilteredQueryConfirmedOperationSubject(CreateContext()));
-        Assert.Contains("IsUnfiltered", exception.Message, StringComparison.Ordinal);
+        // Act
+        var method = GetMethod(subject, "Export");
+
+        // Assert
+        Assert.Equal(MethodKind.Operation, method.Kind);
+        Assert.True(method.IsUnfiltered);
     }
 
     [Fact]

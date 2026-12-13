@@ -231,7 +231,7 @@ public class AutomationDraftTests
             new ServiceCollection().BuildServiceProvider(),
             NullLogger<Automation>.Instance)
         {
-            Roles = [BuiltInRoles.EverythingName]
+            Roles = [BuiltInRoles.OperatorName]
         };
         root = automation;
         ((IInterceptorSubject)automation).Context.AddFallbackContext(context);

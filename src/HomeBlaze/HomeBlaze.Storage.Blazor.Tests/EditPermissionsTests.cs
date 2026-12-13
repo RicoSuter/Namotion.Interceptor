@@ -77,20 +77,19 @@ public class EditPermissionsTests
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]
     [InlineData(false, true, true)]
-    public async Task WhenTheViewerMayEditOrAdministerTheContentOfAPage_ThenTheyMayOpenItsEditor(bool canEdit, bool canAdminister, bool expected)
+    public async Task WhenTheViewerMayRunReplaceContentOrAdministerTheFolderOfAPage_ThenTheyMayOpenItsEditor(bool canInvoke, bool canAdminister, bool expected)
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var content = GetMember(graph.Page, nameof(MarkdownFile.Content));
         var permissions = new TestUserPermissions();
-        if (!canEdit)
+        if (!canInvoke)
         {
-            permissions.CannotEdit.Add(content);
+            permissions.CannotInvoke.Add(graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!);
         }
 
         if (!canAdminister)
         {
-            permissions.CannotAdminister.Add(content);
+            permissions.CannotAdminister.Add(graph.HoldingMember);
         }
 
         // Act
@@ -103,12 +102,12 @@ public class EditPermissionsTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task WhenTheViewerMayEditAPageButNotReadOrRunItsReadRawContent_ThenTheyMayNotOpenItsEditor(bool cannotRead, bool cannotInvoke)
+    public async Task WhenTheViewerMayRunReplaceContentButNotReadOrRunItsReadRawContent_ThenTheyMayNotOpenItsEditor(bool cannotRead, bool cannotInvoke)
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var readRawContent = graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReadRawContent))!;
-        var permissions = new TestUserPermissions { CannotAdminister = [GetMember(graph.Page, nameof(MarkdownFile.Content))] };
+        var permissions = new TestUserPermissions { CannotAdminister = [graph.HoldingMember] };
         if (cannotRead)
         {
             permissions.CannotRead.Add(readRawContent);
@@ -127,14 +126,13 @@ public class EditPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheViewerMayEditAPageButNotRunItsReplaceContent_ThenTheyMayNotEditItsText()
+    public async Task WhenTheViewerMayNotRunReplaceContent_ThenTheyMayNotEditItsText()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        var content = GetMember(graph.Page, nameof(MarkdownFile.Content));
         var permissions = new TestUserPermissions
         {
-            CannotAdminister = [content],
+            CannotAdminister = [graph.HoldingMember],
             CannotInvoke = [graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!]
         };
 
@@ -143,9 +141,42 @@ public class EditPermissionsTests
         var canOpen = permissions.CanOpenEditor(graph.Page, hasEditComponent: true);
 
         // Assert
-        Assert.True(permissions.CanEdit(content));
         Assert.False(canEditText);
         Assert.False(canOpen);
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayNotReadTheContentOfAPage_ThenTheyMayNotEditItsText()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var permissions = new TestUserPermissions
+        {
+            CannotAdminister = [graph.HoldingMember],
+            CannotRead = [GetMember(graph.Page, nameof(MarkdownFile.Content))]
+        };
+
+        // Act
+        var canEditText = permissions.CanEditPageText(graph.Page);
+
+        // Assert
+        Assert.True(permissions.CanInvoke(graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!));
+        Assert.False(canEditText);
+    }
+
+    [Fact]
+    public async Task WhenTheViewerMayAdministerTheContentMemberButNotTheFolderThatHoldsThePage_ThenTheyMayNotChangeTheFile()
+    {
+        // Arrange
+        var graph = await PageTestGraph.CreateAsync("Some text.");
+        var permissions = new TestUserPermissions { CannotAdminister = [graph.HoldingMember] };
+
+        // Act
+        var canChange = permissions.CanAdministerFileContent(graph.Page);
+
+        // Assert
+        Assert.True(permissions.CanAdminister(GetMember(graph.Page, nameof(MarkdownFile.Content))));
+        Assert.False(canChange);
     }
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>

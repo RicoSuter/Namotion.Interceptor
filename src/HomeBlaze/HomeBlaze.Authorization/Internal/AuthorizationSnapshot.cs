@@ -23,6 +23,7 @@ internal sealed class AuthorizationSnapshot
     private readonly Dictionary<string, string> _unavailableRoles;
     private readonly string? _customRolesError;
     private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult>[] _policies = CreateCaches<AuthorizationResult>();
+    private readonly ConcurrentDictionary<RoleNameSet, AuthorizationResult> _administratorPolicies = new();
 
     // Null while the root of the graph is not loaded.
     private readonly RoleCompiler? _compiler;
@@ -214,6 +215,26 @@ internal sealed class AuthorizationSnapshot
     }
 
     /// <summary>
+    /// Gets the cached or newly compiled policy of a signed-in person with the administrator setting holding the role
+    /// names, which may be none, see <see cref="RoleCompiler.CompileAdministrator"/>.
+    /// </summary>
+    public AuthorizationResult GetAdministratorPolicy(IReadOnlyCollection<string> roleNames)
+    {
+        var key = RoleNameSet.TryCreate(roleNames);
+        if (key is null)
+        {
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, "A role name is empty.");
+        }
+
+        if (_administratorPolicies.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        return _administratorPolicies.GetOrAdd(key, CompileAdministrator(key.Names));
+    }
+
+    /// <summary>
     /// Compiles the policy of a principal holding only <paramref name="editedRole"/>, which replaces the custom role of
     /// the same name, or is added. Its error is the status the role would have once saved, or that the root of the graph
     /// is not loaded.
@@ -232,7 +253,13 @@ internal sealed class AuthorizationSnapshot
         return Root is null ? GraphNotLoaded : new RoleCompiler(roles, _pathProvider, Root).Compile([name], kind);
     }
 
-    private AuthorizationResult Compile(string[] roleNames, PrincipalKind kind)
+    private AuthorizationResult Compile(string[] roleNames, PrincipalKind kind) =>
+        GetUnavailableRoleResult(roleNames) ?? _compiler?.Compile(roleNames, kind) ?? GraphNotLoaded;
+
+    private AuthorizationResult CompileAdministrator(string[] roleNames) =>
+        GetUnavailableRoleResult(roleNames) ?? _compiler?.CompileAdministrator(roleNames) ?? GraphNotLoaded;
+
+    private AuthorizationResult? GetUnavailableRoleResult(string[] roleNames)
     {
         foreach (var name in roleNames)
         {
@@ -244,49 +271,11 @@ internal sealed class AuthorizationSnapshot
             }
         }
 
-        return _compiler?.Compile(roleNames, kind) ?? GraphNotLoaded;
+        return null;
     }
 
     private static readonly AuthorizationResult GraphNotLoaded =
         new(AuthorizationPolicy.DenyAll, AuthorizationService.GraphNotLoadedError);
-
-    /// <summary>Gets the names the role named <paramref name="name"/>, compared ordinally, includes, or null when there is no such role.</summary>
-    public IReadOnlyList<string>? TryGetIncludes(string name)
-    {
-        var index = IndexOfRole(name);
-        return index >= 0 ? _roles[index].Includes : null;
-    }
-
-    /// <summary>Whether the role named <paramref name="name"/> has a deny rule of its own, or null when there is no such usable role.</summary>
-    public bool? HasDenyRules(string name)
-    {
-        var index = IndexOfRole(name);
-        return index >= 0 ? !_roles[index].Deny.IsDefaultOrEmpty : null;
-    }
-
-    /// <summary>
-    /// Whether the usable role named <paramref name="name"/> has a deny rule that names
-    /// <see cref="AuthorizationActions.Administer"/>, whatever it selects, which keeps a person holding it, directly or
-    /// through includes, from being a full administrator.
-    /// </summary>
-    public bool DeniesAdminister(string name)
-    {
-        var index = IndexOfRole(name);
-        if (index < 0)
-        {
-            return false;
-        }
-
-        foreach (var rule in _roles[index].Deny)
-        {
-            if (rule.Actions.Contains(AuthorizationActions.Administer))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     private int IndexOfRole(string name)
     {

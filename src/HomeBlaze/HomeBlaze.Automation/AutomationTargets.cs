@@ -29,7 +29,7 @@ public static class AutomationTargets
     }
 
     internal static PrincipalPermissions GetPermissions(AuthorizationService authorizationService, IReadOnlyCollection<string> roles) =>
-        PrincipalPermissions.Create(authorizationService, roles, PrincipalKind.NonHuman);
+        PrincipalPermissions.Create(authorizationService, roles, PrincipalKind.NonHuman, isAdministrator: false);
 
     /// <summary>
     /// Gets whether an automation with the permissions may call the operation that the property holds: never one that
@@ -66,7 +66,7 @@ public static class AutomationTargets
     internal static string? GetRefusal(string path, RegisteredSubjectProperty member, PrincipalPermissions permissions, bool isWrite)
     {
         // First, so that the refusal of a hidden target tells nothing about it, such as that it is configuration.
-        if (permissions.Principal.Error is null && !permissions.IsVisible(member.Parent))
+        if (permissions.Principal.Error is null && !permissions.CanRead(member.Parent))
         {
             return DescribeMissing(path, isWrite);
         }
@@ -93,7 +93,7 @@ public static class AutomationTargets
             return null;
         }
 
-        return permissions.IsVisible(member.Parent)
+        return permissions.CanRead(member.Parent)
             ? GetRoleRefusal(path, member, permissions, isWrite)
             : $"{path} is not visible to the roles of the automation";
     }

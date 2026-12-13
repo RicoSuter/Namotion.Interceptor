@@ -14,7 +14,9 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
 /// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
-/// attributes and metadata. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag
+/// attributes and metadata, every member of an <see cref="Authorization"/>, a <see cref="Role"/> or a <see cref="User"/>
+/// as access control, and every member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration as agent
+/// chat. A method marked <see cref="QueryAttribute.IsUnfiltered"/> is tagged <see cref="MemberTags.Unfiltered"/> besides
 /// <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
@@ -40,7 +42,10 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Attribute = 1 << 7,
         Metadata = 1 << 8,
         RequiresUserInterface = 1 << 9,
-        Administration = 1 << 10
+        Administration = 1 << 10,
+        AccessControl = 1 << 11,
+        AgentChat = 1 << 12,
+        Unfiltered = 1 << 13
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -48,13 +53,18 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptOutTags => MemberTags.All;
+    public ImmutableArray<string> OptOutTags => MemberTags.OptOut;
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptInTags => [];
+    public ImmutableArray<string> OptInTags => MemberTags.OptIn;
 
     /// <inheritdoc />
-    public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
+    public ImmutableArray<string> GetTags(RegisteredSubjectProperty member) => GetCachedTags(member);
+
+    /// <summary>Gets whether <see cref="GetTags"/> tags the member <see cref="MemberTags.Secret"/>.</summary>
+    internal static bool IsSecret(RegisteredSubjectProperty member) => GetCachedTags(member).Contains(MemberTags.Secret);
+
+    private static ImmutableArray<string> GetCachedTags(RegisteredSubjectProperty member)
     {
         var attributeCount = member.Attributes.Length;
         if (TagsByMember.TryGetValue(member, out var cached) && cached.AttributeCount == attributeCount)
@@ -68,11 +78,15 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     }
 
     /// <summary>
-    /// Gets the tags of the metadata of a subject, or of a property when <paramref name="isAttribute"/> is true, as
-    /// <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
+    /// Gets the tags of the metadata of <paramref name="subject"/>, or of its property when <paramref name="isAttribute"/>
+    /// is true, as <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
     /// </summary>
-    internal static ImmutableArray<string> GetMetadataTags(bool isAttribute) =>
-        GetSharedTags(isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata);
+    internal static ImmutableArray<string> GetMetadataTags(RegisteredSubject subject, bool isAttribute)
+    {
+        var markers = isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata;
+        markers = subject.Subject is Authorization or Role or User ? markers | Markers.AccessControl : markers;
+        return GetSharedTags(subject.Subject is IAgentPrincipal ? markers | Markers.AgentChat : markers);
+    }
 
     private static ImmutableArray<string> GetSharedTags(Markers markers)
     {
@@ -107,6 +121,17 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             markers |= Markers.Metadata;
         }
 
+        if (member.Parent.Subject is Authorization or Role or User)
+        {
+            markers |= Markers.AccessControl;
+        }
+
+        // By the type of the subject rather than per member, so that a member added to an agent later is covered too.
+        if (member.Parent.Subject is IAgentPrincipal && (markers & Markers.Configuration) == 0)
+        {
+            markers |= Markers.AgentChat;
+        }
+
         return markers;
     }
 
@@ -134,13 +159,13 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.None;
         }
 
-        // An unfiltered query is without the tag, so that the built-in roles, which select queries by it, never run it.
+        var markers = method.IsUnfiltered ? Markers.Unfiltered : Markers.None;
         if (method.Kind == MethodKind.Query)
         {
-            return method.IsUnfiltered ? Markers.None : Markers.Query;
+            return markers | Markers.Query;
         }
 
-        var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
+        markers |= method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
         markers = method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
         return method.RequiresAdministration ? markers | Markers.Administration : markers;
     }

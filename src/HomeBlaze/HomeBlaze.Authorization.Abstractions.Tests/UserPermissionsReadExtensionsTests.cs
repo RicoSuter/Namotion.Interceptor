@@ -317,9 +317,11 @@ public class UserPermissionsReadExtensionsTests
 
         public HashSet<IInterceptorSubject> HiddenSubjects { get; } = [];
 
-        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && IsVisible(member.Parent);
+        public bool IsFullAdministrator => false;
 
-        public bool IsVisible(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
+        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && CanRead(member.Parent);
+
+        public bool CanRead(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
@@ -327,13 +329,9 @@ public class UserPermissionsReadExtensionsTests
 
         public bool CanInvoke(RegisteredSubjectProperty member) => false;
 
-        public bool CanEdit(RegisteredSubjectProperty member) => false;
-
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => false;
-
-        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
     }
 }
 

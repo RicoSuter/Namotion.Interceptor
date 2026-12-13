@@ -25,7 +25,7 @@ public sealed class ActionExecutorTests : IDisposable
     private ActionExecutor CreateExecutor() => new(_graph.Resolver, _authorization, serviceProvider: null, _time);
 
     private ActionScope CreateScope(IReadOnlyList<string>? roles = null) =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: roles ?? TestAuthorization.Everything);
+        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: roles ?? TestAuthorization.Operator);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };
@@ -105,16 +105,16 @@ public sealed class ActionExecutorTests : IDisposable
         var label = blinds.TryGetProperty(nameof(TestBlinds.Label))!;
 
         // Act
-        var everything = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope(), CancellationToken.None);
-        var everythingPermissions = _graph.Blinds.InspectedPermissions;
+        var withReader = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope([BuiltInRoles.OperatorName, BuiltInRoles.ReaderName]), CancellationToken.None);
+        var withReaderPermissions = _graph.Blinds.InspectedPermissions;
         var custom = await executor.InvokeOperationAsync(Invoke("/Blinds/Inspect"), CreateScope([BuiltInRoles.OperatorName]), CancellationToken.None);
         var operatorPermissions = _graph.Blinds.InspectedPermissions;
 
         // Assert
-        Assert.True(everything.IsSuccess, everything.Message);
+        Assert.True(withReader.IsSuccess, withReader.Message);
         Assert.True(custom.IsSuccess, custom.Message);
-        Assert.IsType<PrincipalPermissions>(everythingPermissions);
-        Assert.NotSame(everythingPermissions, operatorPermissions);
+        Assert.IsType<PrincipalPermissions>(withReaderPermissions);
+        Assert.NotSame(withReaderPermissions, operatorPermissions);
         Assert.NotNull(operatorPermissions);
         Assert.True(operatorPermissions.CanWrite(position));
         Assert.True(operatorPermissions.CanInvoke(open));

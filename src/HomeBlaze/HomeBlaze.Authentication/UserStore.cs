@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using HomeBlaze.Authentication.Internal;
-using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authentication.Users;
 using HomeBlaze.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -128,6 +127,36 @@ public sealed class UserStore : IMcpClientAccess
     }
 
     /// <summary>
+    /// Whether the user with <paramref name="userId"/> is an administrator; false when there is no such user, it is a
+    /// built-in user, or an administrator locked them.
+    /// </summary>
+    public bool IsAdministrator(string userId)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+
+        return _state.ById.TryGetValue(userId, out var user) && user.IsPersonAdministrator && !user.IsLockedByAdministrator;
+    }
+
+    /// <summary>
+    /// Gets what the policy of a session of the person with <paramref name="userId"/> is decided from, all from the same
+    /// state of the store: their roles as <see cref="GetRoles"/> gives them, whether they are an administrator as
+    /// <see cref="IsAdministrator"/> says, and whether they must change their password as
+    /// <see cref="RequiresPasswordChange"/> says.
+    /// </summary>
+    public (IReadOnlyCollection<string> Roles, bool IsAdministrator, bool MustChangePassword) GetPolicyInputs(string userId)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+
+        if (!_state.ById.TryGetValue(userId, out var user))
+        {
+            return ([], false, true);
+        }
+
+        var isActive = !user.IsLockedByAdministrator;
+        return (isActive ? user.Roles : [], isActive && user.IsPersonAdministrator, user.MustChangePassword);
+    }
+
+    /// <summary>
     /// Whether a session of the user with <paramref name="userId"/> may go on, as the store knows without reading the
     /// database: the user exists, is a person, no administrator locked them, and the session carries their security stamp
     /// as stored now. A session of a person who must change their password goes on, confined by
@@ -193,8 +222,16 @@ public sealed class UserStore : IMcpClientAccess
         return _state.ByName.TryGetValue(userName, out var user) ? user.Id : null;
     }
 
-    /// <summary>Gets the name of the user with <paramref name="actingUserId"/> as change logs name the actor: the user name, else the id.</summary>
-    internal string GetActorName(string actingUserId) => GetActorName(_state, actingUserId);
+    /// <summary>
+    /// Gets the user name of the person with <paramref name="actingUserId"/> as change logs name the actor, or null when
+    /// they may not manage roles: they must be a person with an active account who need not change their password and is a
+    /// full administrator.
+    /// </summary>
+    internal string? GetAdministratorName(string actingUserId)
+    {
+        var state = _state;
+        return _rules.IsActingAdministrator(state, actingUserId) ? GetActorName(state, actingUserId) : null;
+    }
 
     /// <summary>Gets the display name of the user with <paramref name="userId"/>, or null when they have none or do not exist.</summary>
     public string? GetDisplayName(string userId)
@@ -224,9 +261,6 @@ public sealed class UserStore : IMcpClientAccess
 
     /// <summary>Gets the role names of every user, including the built-in users, each labeled with the user name.</summary>
     public IEnumerable<PrincipalRoleSet> GetAllRoleSets() => _state.RoleSets;
-
-    /// <summary>Gets the role names of every user who is a person, not a built-in user, and whether an administrator locked them.</summary>
-    internal IReadOnlyCollection<PersonRoleSet> GetPersonRoleSets() => _state.PersonRoleSets;
 
     /// <summary>
     /// Stores now as the last sign-in of the user with <paramref name="userId"/> and reloads what the sign-in changed, as

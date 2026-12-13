@@ -1,5 +1,6 @@
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
+using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Tests.Subjects;
 using HomeBlaze.Services;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Xunit;
 using AuthorizationSubject = HomeBlaze.Authorization.Authorization;
 
@@ -16,7 +18,7 @@ namespace HomeBlaze.Authentication.Tests;
 
 /// <summary>
 /// A migrated <see cref="TestDatabase"/> seeded by <see cref="AdminSeeding"/> with the built-in roles and users and an
-/// <c>admin</c> with <see cref="BuiltInRoles.EverythingName"/>, with a graph holding an <see cref="AuthorizationSubject"/>, the
+/// <c>admin</c> with the administrator setting, with a graph holding an <see cref="AuthorizationSubject"/>, the
 /// <see cref="AuthorizationService"/> over it, a <see cref="RootManager"/> and a loaded <see cref="RoleStore"/> and
 /// <see cref="UserStore"/> projecting into it.
 /// </summary>
@@ -94,11 +96,26 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
     /// <summary>The id of the seeded <c>admin</c>, a full administrator.</summary>
     public string AdminUserId => UserStore.GetUserId(AdminSeeding.AdminUserName)!;
 
-    /// <summary>Creates a graph over a seeded database.</summary>
-    public static async Task<AuthenticationTestGraph> CreateAsync()
+    /// <summary>The password <see cref="CreateAsync"/> gives the seeded <c>admin</c> when it claims them.</summary>
+    public const string AdminPassword = "admin-test-password";
+
+    /// <summary>The password of the users of <see cref="AddPersonAsync"/>.</summary>
+    public const string PersonPassword = "person-test-password";
+
+    /// <summary>
+    /// Creates a graph over a seeded database. With <paramref name="claimsAdministrator"/>, the seeded <c>admin</c> has set
+    /// <see cref="AdminPassword"/>, so that they may act; otherwise they keep the empty password of seeding and must change
+    /// it first.
+    /// </summary>
+    public static async Task<AuthenticationTestGraph> CreateAsync(bool claimsAdministrator = true)
     {
         var graph = await CreateEmptyAsync();
         Assert.Equal(SeedOutcome.Seeded, await graph.SeedAsync());
+        if (claimsAdministrator)
+        {
+            await graph.SetPasswordAsync(AdminSeeding.AdminUserName, AdminPassword);
+        }
+
         return graph;
     }
 
@@ -137,7 +154,6 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
             authorizationService,
             rootManager,
             () => userStore!.GetAllRoleSets(),
-            () => userStore!.GetPersonRoleSets(),
             projection,
             gate);
         userStore = new UserStore(
@@ -193,6 +209,31 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         await UserStore.LoadAsync(CancellationToken.None);
     }
 
+    /// <summary>Stores whether the user named <paramref name="userName"/> is an administrator directly in the database, bypassing the user store's rules, and reloads the users.</summary>
+    public async Task SetAdministratorFlagAsync(string userName, bool isAdministrator)
+    {
+        var userManager = UserManager;
+        var user = (await userManager.FindByNameAsync(userName))!;
+        user.IsAdministrator = isAdministrator;
+        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        await UserStore.LoadAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Creates a custom role named <paramref name="roleName"/> whose definition does not compile directly in the database,
+    /// bypassing the role store's validation, assigns it to the user named <paramref name="userName"/>, and reloads the
+    /// roles and users.
+    /// </summary>
+    public async Task AssignRoleThatDoesNotCompileAsync(string userName, string roleName)
+    {
+        var definition = new RoleDefinition([], [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }], []);
+        Assert.True((await RoleManager.CreateAsync(new ApplicationRole { Name = roleName, Definition = definition.Serialize() })).Succeeded);
+        var userManager = UserManager;
+        Assert.True((await userManager.AddToRoleAsync((await userManager.FindByNameAsync(userName))!, roleName)).Succeeded);
+        await RoleStore.LoadAsync(CancellationToken.None);
+        await UserStore.LoadAsync(CancellationToken.None);
+    }
+
     /// <summary>Creates a context of the database.</summary>
     public AuthenticationDbContext CreateDbContext() => _database.CreateContext();
 
@@ -214,11 +255,42 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         Assert.True(result.Succeeded, result.Error);
     }
 
+    /// <summary>
+    /// Adds a user holding <paramref name="roleNames"/> as the seeded <c>admin</c>, who then replaced their initial password
+    /// with <see cref="PersonPassword"/>, so that they may act.
+    /// </summary>
+    public async Task AddPersonAsync(string userName, IReadOnlyCollection<string> roleNames)
+    {
+        await AddUserAsync(userName, roleNames);
+        await SetPasswordAsync(userName, PersonPassword);
+    }
+
+    /// <summary>
+    /// Adds a user holding <paramref name="roleNames"/> who may act, see <see cref="AddPersonAsync"/>, and makes them an
+    /// administrator as the seeded <c>admin</c>.
+    /// </summary>
+    public async Task AddAdministratorAsync(string userName, IReadOnlyCollection<string>? roleNames = null)
+    {
+        await AddPersonAsync(userName, roleNames ?? []);
+        var result = await AdministrationAs(AdminUserId).SetAdministratorAsync(userName, true, CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
     /// <summary>Makes Identity refuse to store a user for which the predicate holds; null stores every user.</summary>
     public Func<ApplicationUser, bool>? FailUserUpdatesWhen
     {
         get => _services.GetRequiredService<TestUserValidator>().FailWhen;
         set => _services.GetRequiredService<TestUserValidator>().FailWhen = value;
+    }
+
+    /// <summary>
+    /// Awaited before Identity stores a user, so that a store write holds the <see cref="AuthorizationChangeGate"/>
+    /// until the task completes; null holds nothing.
+    /// </summary>
+    public Func<ApplicationUser, Task>? HoldUserUpdatesWhile
+    {
+        get => _services.GetRequiredService<TestUserValidator>().HoldWhile;
+        set => _services.GetRequiredService<TestUserValidator>().HoldWhile = value;
     }
 
     /// <summary>Detaches the projection from the authorization subject, as when no such subject exists.</summary>

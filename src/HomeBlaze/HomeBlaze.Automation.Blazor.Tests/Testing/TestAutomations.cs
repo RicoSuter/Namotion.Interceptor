@@ -50,7 +50,7 @@ internal static class TestAutomations
         new ServiceCollection().BuildServiceProvider(),
         NullLogger<Automation>.Instance)
     {
-        Roles = [BuiltInRoles.EverythingName]
+        Roles = [BuiltInRoles.OperatorName]
     };
 
     /// <summary>The expressions of a rule with the key <c>rule</c> of a new automation.</summary>

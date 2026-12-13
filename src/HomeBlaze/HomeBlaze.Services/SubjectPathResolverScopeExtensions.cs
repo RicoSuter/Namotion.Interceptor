@@ -132,7 +132,7 @@ public static class SubjectPathResolverScopeExtensions
     /// or a value widget: the displayable property that
     /// <see cref="ResolveScopedDisplayableProperty"/> finds, when the viewer may read every member the path reads through,
     /// see <see cref="ResolveScopedSubject"/>,
-    /// and is shown its value, see <see cref="IUserPermissions.CanRead"/>; otherwise null. The one place
+    /// and is shown its value, see <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>; otherwise null. The one place
     /// where a path that shows a value to a viewer is checked.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>

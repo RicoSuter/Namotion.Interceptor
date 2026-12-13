@@ -8,7 +8,7 @@ namespace HomeBlaze.Authorization.Abstractions;
 /// <summary>
 /// Reads a property of a subject for a user: the getter runs only when the user is shown the property, see
 /// <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject, string)"/>, and a subject that
-/// is the value is also checked with <see cref="UserPermissionsExtensions.IsVisible(IUserPermissions, IInterceptorSubject)"/>.
+/// is the value is also checked with <see cref="UserPermissionsExtensions.CanRead(IUserPermissions, IInterceptorSubject)"/>.
 /// </summary>
 /// <remarks>
 /// The getter is a lambda that reads one property of its parameter, such as <c>static device => device.Title</c>. The
@@ -77,7 +77,7 @@ public static class UserPermissionsReadExtensions
         if (CanRead(permissions, subject, getterText))
         {
             var candidate = getter(subject);
-            if (candidate is not IInterceptorSubject child || permissions.IsVisible(child))
+            if (candidate is not IInterceptorSubject child || permissions.CanRead(child))
             {
                 value = candidate;
                 return true;
@@ -209,7 +209,7 @@ public static class UserPermissionsReadExtensions
     {
         foreach (var child in children)
         {
-            if (child is IInterceptorSubject childSubject && permissions.IsVisible(childSubject))
+            if (child is IInterceptorSubject childSubject && permissions.CanRead(childSubject))
             {
                 yield return child;
             }
@@ -221,7 +221,7 @@ public static class UserPermissionsReadExtensions
     {
         foreach (var child in children)
         {
-            if (child.Value is IInterceptorSubject childSubject && permissions.IsVisible(childSubject))
+            if (child.Value is IInterceptorSubject childSubject && permissions.CanRead(childSubject))
             {
                 yield return child.Value;
             }

@@ -17,7 +17,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         new() { Name = "roles", Type = typeof(string[]), Editor = AuthorizationParameterEditors.RoleNames };
 
     private readonly TestAuthorizationGraph _graph = TestAuthorizationGraph.Create("kitchen", "garden");
-    private readonly TestUserPermissions _permissions = new() { HeldRoles = [BuiltInRoles.EverythingName] };
+    private readonly TestUserPermissions _permissions = new();
     private readonly IRenderedComponent<MudPopoverProvider> _popoverProvider;
     private readonly List<object?> _reportedValues = [];
 
@@ -50,39 +50,37 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden", "kitchen"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "garden", "kitchen"], options);
     }
 
     [Fact]
-    public async Task WhenAUserManagerAssignsRoles_ThenOnlyTheRolesTheyHoldAreOffered()
+    public async Task WhenAPersonWithoutTheAdministratorSettingAssignsRoles_ThenNoRoleIsOffered()
     {
         // Arrange
-        _permissions.HeldRoles.Clear();
-        _permissions.HeldRoles.UnionWith([BuiltInRoles.ReaderName, "kitchen"]);
+        _permissions.IsFullAdministrator = false;
         var editor = RenderEditor(null);
 
         // Act
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, "kitchen"], options);
+        Assert.Empty(options);
     }
 
     [Fact]
-    public async Task WhenTheRolesOfThePersonChange_ThenTheOfferedRolesFollow()
+    public async Task WhenThePersonBecomesAnAdministrator_ThenTheOfferedRolesFollow()
     {
         // Arrange
-        _permissions.HeldRoles.Clear();
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+        _permissions.IsFullAdministrator = false;
         var editor = RenderEditor(null);
 
         // Act
-        _permissions.HeldRoles.Add("garden");
+        _permissions.IsFullAdministrator = true;
         await editor.InvokeAsync(_permissions.RaiseChanged);
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, "garden"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "garden", "kitchen"], options);
     }
 
     [Fact]
@@ -113,7 +111,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         // Arrange
         _graph.Authorization.ReplaceUsers(
         [
-            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false)
+            new UserSnapshot("mom", null, ["kitchen", BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false, DisplayName: null, IsAdministrator: false)
         ]);
         var setRoles = _graph.Authorization.Users["mom"].TryGetRegisteredSubject()!.TryGetProperty("SetRoles")!;
         var dialogProvider = Render<MudDialogProvider>();
@@ -142,46 +140,6 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Equal([BuiltInRoles.ReaderName, "kitchen"], Assert.IsType<string[]>(_reportedValues[^1]));
-    }
-
-    [Fact]
-    public void WhenTheSelectedRolesLackARoleWithDenyRulesOfThePerson_ThenTheEditorNamesIt()
-    {
-        // Arrange
-        _permissions.RolesWithDenyRules.Add("garden");
-
-        // Act
-        var editor = RenderEditor(new[] { BuiltInRoles.ReaderName });
-
-        // Assert
-        Assert.Contains("must include your roles with deny rules: garden", editor.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WhenTheValueNamesARoleThePersonDoesNotHold_ThenTheEditorNamesIt()
-    {
-        // Arrange
-        _permissions.HeldRoles.Clear();
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
-
-        // Act
-        var editor = RenderEditor(new[] { BuiltInRoles.ReaderName, "kitchen" });
-
-        // Assert
-        Assert.Contains("You can assign only roles you hold. Not held: kitchen.", editor.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WhenTheSelectedRolesIncludeTheRolesWithDenyRulesOfThePerson_ThenTheEditorNamesNone()
-    {
-        // Arrange
-        _permissions.RolesWithDenyRules.Add("garden");
-
-        // Act
-        var editor = RenderEditor(new[] { "garden" });
-
-        // Assert
-        Assert.DoesNotContain("deny rules", editor.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

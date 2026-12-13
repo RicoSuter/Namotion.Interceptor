@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;
+using HomeBlaze.Storage.Files;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
@@ -17,14 +18,16 @@ namespace HomeBlaze.AI.Mcp;
 /// (see <see cref="AuthorizationMcpAccessPolicy.Permissions"/>), narrowed to what the tools list, and with values as the
 /// tools return them, after the value transformations of the configuration. A property may be read when its path from the
 /// root resolves back to it through the readable resolution of the tools, so every property on the path must be readable
-/// and every subject it passes visible as well, as for get_property. Unlike the tools, every member is named on a path, so
+/// and every subject it passes readable as well, as for get_property. Unlike the tools, every member is named on a path, so
 /// that an expression may read a member the tools do not list, such as a derived title; a member that holds metadata, of
-/// its subject or of a property, only when the tools list it; and no member of a subject that is not visible. A subject is
-/// visible when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
-/// configuration is neither readable nor visible. For an operation, a member is readable only when the tools list it, and
-/// the permissions forward the questions an operation asks about its caller, whether it may write metadata and edit a
-/// page; for a query, nothing is writable. They never write a member, run or administer. With an access policy that is no
-/// <see cref="AuthorizationMcpAccessPolicy"/>, they write no metadata, edit no page and read no history.
+/// its subject or of a property, only when the tools list it; and no member of a subject that is not readable. A subject is
+/// readable when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
+/// configuration is not readable. For an operation, a member is readable only when the tools list it, and the permissions
+/// forward the questions an operation asks about its caller: whether it may write metadata, run the operation itself, and
+/// read the <see cref="MarkdownFile.Content"/> of the page the operation runs on; for a query, nothing is writable and
+/// nothing runs. They never write a member or administer. With an access policy that is no
+/// <see cref="AuthorizationMcpAccessPolicy"/>, they write no metadata, run nothing, read no page text for an operation
+/// and read no history.
 /// </summary>
 internal sealed class McpPageReadAccess
 {
@@ -53,16 +56,24 @@ internal sealed class McpPageReadAccess
     /// </summary>
     /// <param name="root">The root of the tools.</param>
     /// <param name="forOperation">
-    /// Whether they are those of the caller of an operation, which reads only the members the tools list, writes the
-    /// metadata the principal may write, such as SetMetadata, and edits the pages the principal may edit, such as
-    /// ReplaceContent; false for the reader of a query.
+    /// Whether they are those of the caller of an operation, which reads only the members the tools list and writes the
+    /// metadata the principal may write, such as SetMetadata; false for the reader of a query.
     /// </param>
-    public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation)
+    /// <param name="operation">
+    /// The member of the operation that runs, or null. It runs as the principal may run it, such as ReplaceContent, and no
+    /// other method runs. For an operation of a <see cref="MarkdownFile"/>, its <see cref="MarkdownFile.Content"/> is
+    /// readable as the principal may read it, even though the tools do not list it.
+    /// </param>
+    public IUserPermissions CreatePermissions(IInterceptorSubject root, bool forOperation, RegisteredSubjectProperty? operation = null)
     {
         var principal = _configuration.AccessPolicy is AuthorizationMcpAccessPolicy authorization
             ? authorization.Permissions
             : FixedPermissions.DenyAll;
-        return new Permissions(this, principal, root, forOperation);
+        var ownOperation = forOperation ? operation : null;
+        var pageText = ownOperation?.Subject is MarkdownFile
+            ? ownOperation.Parent.TryGetProperty(nameof(MarkdownFile.Content))
+            : null;
+        return new Permissions(this, principal, root, ownOperation, pageText, forOperation);
     }
 
     /// <summary>
@@ -89,9 +100,9 @@ internal sealed class McpPageReadAccess
         !IsOfExcludedType(property.Parent, root, _configuration.ExcludeTypes) &&
         IsReadableByPath(_memberConfiguration, root, property);
 
-    // A subject is visible when the tools build a path for it, which is exactly when search lists it, and browse lists it
+    // A subject is readable when the tools build a path for it, which is exactly when search lists it, and browse lists it
     // in the tree, which leaves out what is below a subject of an excluded type.
-    private bool IsVisible(RegisteredSubject subject, IInterceptorSubject root) =>
+    private bool CanRead(RegisteredSubject subject, IInterceptorSubject root) =>
         ReferenceEquals(subject.Subject, root) ||
         (root.TryGetRegisteredSubject() is { } registeredRoot &&
             !IsOfExcludedType(subject, root, _configuration.ExcludeTypes) &&
@@ -141,46 +152,63 @@ internal sealed class McpPageReadAccess
                     container, state.Access.CreatePermissions(state.RootSubjectProvider(), forOperation: false)));
     }
 
-    private sealed class Permissions(McpPageReadAccess access, IUserPermissions principal, IInterceptorSubject root, bool forOperation) : IUserPermissions
+    private sealed class Permissions(
+        McpPageReadAccess access,
+        IUserPermissions principal,
+        IInterceptorSubject root,
+        RegisteredSubjectProperty? operation,
+        RegisteredSubjectProperty? pageText,
+        bool forOperation) : IUserPermissions
     {
         private readonly McpPageReadAccess _access = access;
         private readonly IUserPermissions _principal = principal;
         private readonly IInterceptorSubject _root = root;
+        private readonly RegisteredSubjectProperty? _operation = operation;
+        private readonly RegisteredSubjectProperty? _pageText = pageText;
         private readonly bool _forOperation = forOperation;
         private readonly Dictionary<RegisteredSubjectProperty, bool> _canRead = [];
-        private readonly Dictionary<RegisteredSubject, bool> _isVisible = [];
+        private readonly Dictionary<RegisteredSubject, bool> _canReadSubject = [];
         private readonly Lock _lock = new();
 
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
-        // The path of a member names every member, so a member of a subject the tools hide may resolve; the visibility of
-        // its subject is checked as well.
-        public bool CanRead(RegisteredSubjectProperty member) =>
-            (!_forOperation || _access._configuration.PathProvider.IsPropertyEffectivelyIncluded(member)) &&
-            IsVisible(member.Parent) &&
-            GetCached(_canRead, member, static (access, property, root) => access.CanRead(property, root));
+        // The path of a member names every member, so a member of a subject the tools hide may resolve; whether its subject
+        // can be read is checked as well.
+        public bool CanRead(RegisteredSubjectProperty member)
+        {
+            // The listing filters what the tools output, not what the caller is authorized to do, so it is left out here.
+            if (_pageText is not null && ReferenceEquals(member, _pageText))
+            {
+                return _principal.CanRead(member);
+            }
+
+            return (!_forOperation || _access._configuration.PathProvider.IsPropertyEffectivelyIncluded(member)) &&
+                CanRead(member.Parent) &&
+                GetCached(_canRead, member, static (access, property, root) => access.CanRead(property, root));
+        }
+
+        public bool CanRead(RegisteredSubject subject) =>
+            GetCached(_canReadSubject, subject, static (access, readSubject, root) => access.CanRead(readSubject, root));
 
         // The value the tools return for the member, so that a page shows no more than get_property.
         public object? GetValue(RegisteredSubjectProperty member) =>
             _access._configuration.ApplyValueTransformations(member, _principal.GetValue(member));
 
+        // Pages read for MCP tools never administer, see CanAdminister.
+        public bool IsFullAdministrator => false;
+
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
         public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-            _forOperation && IsVisible(subject) && _principal.CanWriteMetadata(subject, propertyName);
+            _forOperation && CanRead(subject) && _principal.CanWriteMetadata(subject, propertyName);
 
-        public bool CanInvoke(RegisteredSubjectProperty member) => false;
-
-        public bool CanEdit(RegisteredSubjectProperty member) =>
-            _forOperation && IsVisible(member.Parent) && _principal.CanEdit(member);
+        // A query runs nothing; an operation, such as ReplaceText, asks whether its caller may run it, and no other method.
+        // As for the page text, the listing is an output filter, not authorization, so it is left out for this member.
+        public bool CanInvoke(RegisteredSubjectProperty member) =>
+            ReferenceEquals(member, _operation) && _principal.CanInvoke(member);
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && _principal.CanReadHistory(member);
-
-        public bool IsVisible(RegisteredSubject subject) =>
-            GetCached(_isVisible, subject, static (access, visibleSubject, root) => access.IsVisible(visibleSubject, root));
-
-        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
 
         private bool GetCached<TKey>(
             Dictionary<TKey, bool> cache, TKey key, Func<McpPageReadAccess, TKey, IInterceptorSubject, bool> decide)

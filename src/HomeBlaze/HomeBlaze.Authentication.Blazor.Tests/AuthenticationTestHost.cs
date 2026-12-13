@@ -75,7 +75,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     /// <summary>The root storage.</summary>
     public FluentStorageContainer Root => (FluentStorageContainer)Services.GetRequiredService<RootManager>().Root!;
 
-    /// <summary>Starts the host and, unless told otherwise, waits until the authentication startup completed.</summary>
+    /// <summary>
+    /// Starts the host and, unless told otherwise, waits until the authentication startup completed; the seeded <c>admin</c>
+    /// is claimed, see <see cref="SetAdministratorClaimedAsync"/>, so that <see cref="AdministrationAsAdmin"/> may act.
+    /// </summary>
     /// <param name="anonymousRoles">The roles given to the built-in user of visitors who are not signed in.</param>
     /// <param name="databaseUnavailable">Whether the seed marker exists without users, which makes the database unavailable.</param>
     /// <param name="settings">Settings of the <c>Authentication</c> section by key, such as <c>Database</c>; null for none.</param>
@@ -112,6 +115,15 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     /// <summary>Starts the host with <paramref name="timeProvider"/> as its clock, such as of initial passwords, and waits until the authentication startup completed.</summary>
     public static Task<AuthenticationTestHost> StartAsync(TimeProvider timeProvider) =>
         StartCoreAsync(new HostSetup { TimeProvider = timeProvider });
+
+    /// <summary>
+    /// Starts the host and waits until the authentication startup completed, leaving the seeded <c>admin</c> unclaimed: they
+    /// sign in with an empty password and must change it first. Every other start claims them, see
+    /// <see cref="SetAdministratorClaimedAsync"/>.
+    /// </summary>
+    public static Task<AuthenticationTestHost> StartUnclaimedAsync(
+        IReadOnlyDictionary<string, string>? settings = null, RecordingLogger? logger = null, TimeProvider? timeProvider = null) =>
+        StartCoreAsync(new HostSetup { Settings = settings, Logger = logger, TimeProvider = timeProvider, ClaimsAdministrator = false });
 
     private static async Task<AuthenticationTestHost> StartCoreAsync(HostSetup setup)
     {
@@ -232,6 +244,12 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
                 await AsyncTestHelpers.WaitUntilAsync(() => host.UserStore.GetUserId(AdminSeeding.AdminUserName) is not null);
             }
 
+            // The seeded admin may act only once claimed, see SetAdministratorClaimedAsync.
+            if (setup.ClaimsAdministrator && host.UserStore.GetUserId(AdminSeeding.AdminUserName) is not null)
+            {
+                await host.SetAdministratorClaimedAsync(true);
+            }
+
             if (setup.AnonymousRoles is not null)
             {
                 var result = await host.AdministrationAsAdmin.SetRolesAsync(NameRules.AnonymousUserName, setup.AnonymousRoles, CancellationToken.None);
@@ -247,7 +265,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         return host;
     }
 
-    /// <summary>The user administration of the seeded <c>admin</c>, a full administrator.</summary>
+    /// <summary>See <see cref="SeededAdministrator.SetClaimedAsync"/>.</summary>
+    public Task SetAdministratorClaimedAsync(bool isClaimed) => SeededAdministrator.SetClaimedAsync(Services, UserStore, isClaimed);
+
+    /// <summary>The user administration of the seeded <c>admin</c>, a full administrator who may act once claimed.</summary>
     public IUserAdministration AdministrationAsAdmin =>
         new UserAdministration(UserStore, () => UserStore.GetUserId(AdminSeeding.AdminUserName));
 
@@ -285,6 +306,18 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     {
         var added = await AdministrationAsAdmin.AddUserAsync(userName, null, roles, CancellationToken.None);
         Assert.True(added.Succeeded, added.Error);
+        var browser = CreateBrowser();
+        await SignInAsync(browser, userName);
+        return browser;
+    }
+
+    /// <summary>Adds an administrator without roles and returns a browser signed in as them, without their password.</summary>
+    public async Task<TestBrowser> AddSignedInAdministratorAsync(string userName)
+    {
+        var added = await AdministrationAsAdmin.AddUserAsync(userName, null, [], CancellationToken.None);
+        Assert.True(added.Succeeded, added.Error);
+        var flagged = await AdministrationAsAdmin.SetAdministratorAsync(userName, true, CancellationToken.None);
+        Assert.True(flagged.Succeeded, flagged.Error);
         var browser = CreateBrowser();
         await SignInAsync(browser, userName);
         return browser;
@@ -392,6 +425,8 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
         public Type? RootType { get; init; }
 
         public bool WaitForStartup { get; init; } = true;
+
+        public bool ClaimsAdministrator { get; init; } = true;
 
         public TimeProvider? TimeProvider { get; init; }
 

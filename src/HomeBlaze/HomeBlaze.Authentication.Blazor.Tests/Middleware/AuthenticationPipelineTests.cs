@@ -417,7 +417,7 @@ public class AuthenticationPipelineTests
     public async Task WhenAPersonMustChangeTheirPassword_ThenOnlyTheAppAndTheAccountEndpointsAnswer(string method, string path, HttpStatusCode expected)
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
         await AccountTestForms.SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
 

@@ -140,6 +140,8 @@ internal static class UserDatabase
             UserAction.Lock => new CommitResult(await SetLockedAsync(userManager, user, true)),
             UserAction.Unlock => new CommitResult(await SetLockedAsync(userManager, user, false)),
             UserAction.SetDisplayName => new CommitResult(await SetDisplayNameAsync(userManager, user, change.DisplayName)),
+            UserAction.SetAdministrator => new CommitResult(await SetAdministratorAsync(userManager, user, true)),
+            UserAction.ClearAdministrator => new CommitResult(await SetAdministratorAsync(userManager, user, false)),
             _ => new CommitResult(await SetRolesAsync(userManager, user, roles))
         };
 
@@ -201,6 +203,13 @@ internal static class UserDatabase
     private static async Task<string?> SetDisplayNameAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, string? displayName)
     {
         user.DisplayName = displayName;
+        return IdentityStorage.GetError(await userManager.UpdateAsync(user));
+    }
+
+    // The stamp stays, so that open sessions keep going and take the change from the store at once, as for roles.
+    private static async Task<string?> SetAdministratorAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isAdministrator)
+    {
+        user.IsAdministrator = isAdministrator;
         return IdentityStorage.GetError(await userManager.UpdateAsync(user));
     }
 

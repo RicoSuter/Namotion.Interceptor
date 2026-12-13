@@ -40,7 +40,13 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public event Action? Changed;
 
     /// <inheritdoc />
+    public bool IsFullAdministrator => _permissions.IsFullAdministrator;
+
+    /// <inheritdoc />
     public bool CanRead(RegisteredSubjectProperty member) => _permissions.CanRead(member);
+
+    /// <inheritdoc />
+    public bool CanRead(RegisteredSubject subject) => _permissions.CanRead(subject);
 
     /// <inheritdoc />
     public object? GetValue(RegisteredSubjectProperty member) => _permissions.GetValue(member);
@@ -55,24 +61,10 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public bool CanInvoke(RegisteredSubjectProperty member) => _permissions.CanInvoke(member);
 
     /// <inheritdoc />
-    public bool CanEdit(RegisteredSubjectProperty member) => _permissions.CanEdit(member);
-
-    /// <inheritdoc />
     public bool CanAdminister(RegisteredSubjectProperty member) => _permissions.CanAdminister(member);
 
     /// <inheritdoc />
     public bool CanReadHistory(RegisteredSubjectProperty member) => _permissions.CanReadHistory(member);
-
-    /// <inheritdoc />
-    public bool IsVisible(RegisteredSubject subject) => _permissions.IsVisible(subject);
-
-    /// <inheritdoc />
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-
-        return _permissions.GetActThrough(roles);
-    }
 
     public void Dispose()
     {

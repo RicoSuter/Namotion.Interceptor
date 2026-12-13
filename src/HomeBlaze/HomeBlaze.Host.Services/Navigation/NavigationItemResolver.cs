@@ -37,7 +37,7 @@ public class NavigationItemResolver
     /// <summary>
     /// Gets navigation items for direct children of a subject, in the order of <see cref="ChildOrdering"/>. A child whose
     /// type is not browsable is left out with what it holds, and so is a child that the viewer may not see
-    /// (<see cref="IUserPermissions.IsVisible"/>) or that leads to no page the viewer may see.
+    /// (<see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject)"/>) or that leads to no page the viewer may see.
     /// </summary>
     public IEnumerable<NavigationItem> GetChildItems(IInterceptorSubject parent, IUserPermissions permissions)
     {
@@ -62,7 +62,7 @@ public class NavigationItemResolver
             foreach (var childInfo in prop.Children)
             {
                 var child = childInfo.Subject;
-                if (child == null || !child.IsBrowsable() || !permissions.IsVisible(child))
+                if (child == null || !child.IsBrowsable() || !permissions.CanRead(child))
                     continue;
 
                 var key = childInfo.Index?.ToString() ?? prop.Name;
@@ -166,7 +166,7 @@ public class NavigationItemResolver
         return items;
     }
 
-    // One pass that asks IsVisible once per item. The builder is only created at the first item the viewer may not see, so
+    // One pass that asks CanRead once per item. The builder is only created at the first item the viewer may not see, so
     // a viewer who sees all of them gets the shared array itself, and one who sees the items of previous gets previous.
     private static ImmutableArray<NavigationItem> FilterVisible(
         ImmutableArray<NavigationItem> items, IUserPermissions permissions, ImmutableArray<NavigationItem> previous)
@@ -177,7 +177,7 @@ public class NavigationItemResolver
         for (var index = 0; index < items.Length; index++)
         {
             var item = items[index];
-            if (permissions.IsVisible(item.Subject))
+            if (permissions.CanRead(item.Subject))
             {
                 isPrevious = isPrevious && shownCount < previous.Length && ReferenceEquals(previous[shownCount], item);
                 shownCount++;
@@ -262,9 +262,9 @@ public class NavigationItemResolver
                 if (sidebarOnly && child.GetNavigationLocation() != NavigationLocation.NavBar)
                     continue;
 
-                // Only a page is asked about: the subjects on the way to it are in the chain that IsVisible checks for it.
+                // Only a page is asked about: the subjects on the way to it are in the chain that CanRead checks for it.
                 if (_componentRegistry.HasComponent(child.GetType(), SubjectComponentType.Page) &&
-                    permissions.IsVisible(child) ||
+                    permissions.CanRead(child) ||
                     HasPageDescendants(child, sidebarOnly, visited, permissions))
                     return true;
             }

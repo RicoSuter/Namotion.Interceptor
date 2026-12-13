@@ -6,7 +6,7 @@ namespace HomeBlaze.Components;
 internal static class VisibleSubjects
 {
     /// <summary>
-    /// Gets the items the viewer may see, see <see cref="IUserPermissions.IsVisible"/>, in their order. Returns
+    /// Gets the items the viewer may see, see <see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject)"/>, in their order. Returns
     /// <paramref name="items"/> itself, not a copy, when every item is visible.
     /// </summary>
     public static T[] GetVisible<T>(this IUserPermissions permissions, T[] items)
@@ -14,9 +14,9 @@ internal static class VisibleSubjects
     {
         foreach (var item in items)
         {
-            if (!permissions.IsVisible(item))
+            if (!permissions.CanRead(item))
             {
-                return items.Where(shown => permissions.IsVisible(shown)).ToArray();
+                return items.Where(shown => permissions.CanRead(shown)).ToArray();
             }
         }
 

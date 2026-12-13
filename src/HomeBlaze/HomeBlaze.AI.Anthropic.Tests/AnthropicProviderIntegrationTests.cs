@@ -27,13 +27,12 @@ public class AnthropicProviderIntegrationTests
             {
                 agent.Model = "claude-sonnet-5";
                 agent.Effort = AgentEffort.Low;
-                agent.AllowedTools = ["get_property"];
                 agent.Instructions = "Answer with the numeric value only.";
             });
         test.Root.Temperature = 21.5m;
 
         // Act
-        await test.Agent.SendMessageAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
+        await test.Agent.ChatAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
 
         // Assert
         test.WriteTimeline(_output);

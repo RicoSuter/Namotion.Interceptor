@@ -64,7 +64,7 @@ public class ConditionReadTests
         var authorization = new global::HomeBlaze.Authorization.Authorization();
         authorization.ReplaceUsers(
         [
-            new UserSnapshot("alice", "alice@example.com", [BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false)
+            new UserSnapshot("alice", "alice@example.com", [BuiltInRoles.ReaderName], IsLocked: false, SignInLockedOutUntil: null, MustChangePassword: false, LastLogin: null, IsBuiltIn: false, HasKey: false, DisplayName: "Alice", IsAdministrator: false)
         ]);
         host.Graph.Add("Authorization", authorization);
         await host.FlushAsync();

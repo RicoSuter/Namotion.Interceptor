@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
@@ -17,7 +18,12 @@ public sealed class DenyRuleMatcher
 
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
-    private static readonly PermissionRule AllowEverything = new() { Actions = AuthorizationActions.All };
+    // A rule without tags does not cover a member with an opt-in tag, so each opt-in tag gets an allow rule of its own.
+    private static readonly ImmutableArray<PermissionRule> AllowEverything =
+    [
+        new PermissionRule { Actions = AuthorizationActions.All },
+        .. TagProvider.OptInTags.Select(tag => new PermissionRule { Tags = [tag], Actions = AuthorizationActions.All })
+    ];
 
     private readonly AuthorizationPolicy _policy;
     private readonly PermissionAction _action;
@@ -45,7 +51,7 @@ public sealed class DenyRuleMatcher
 
         // Allowed everything and denied the rule alone, without system rules, a member is denied exactly when the rule
         // matches it; the selectors are the same for each action of the rule, so one action answers for all.
-        var role = new AuthorizationRole { Name = ProbeRoleName, Allow = [AllowEverything], Deny = [rule] };
+        var role = new AuthorizationRole { Name = ProbeRoleName, Allow = AllowEverything, Deny = [rule] };
         try
         {
             var definition = AuthorizationDefinition.Create([role], [], AuthorizationActions.All, pathProvider, root, TagProvider);

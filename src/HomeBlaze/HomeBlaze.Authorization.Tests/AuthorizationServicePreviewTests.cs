@@ -126,7 +126,7 @@ public sealed class AuthorizationServicePreviewTests : IDisposable
     [InlineData("")]
     [InlineData(" ")]
     [InlineData(BuiltInRoles.ReaderName)]
-    [InlineData("everything")]
+    [InlineData(BuiltInRoles.OperatorName)]
     [InlineData("Custom")]
     [InlineData("System")]
     public void WhenTheEditedRoleHasAnUnusableName_ThenThePreviewReturnsTheReason(string name)

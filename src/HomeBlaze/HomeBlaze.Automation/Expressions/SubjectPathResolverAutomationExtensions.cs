@@ -117,7 +117,7 @@ internal static class SubjectPathResolverAutomationExtensions
     /// </summary>
     public static RegisteredSubjectProperty? ResolveVisibleTarget(this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions)
     {
-        if (ResolveTargetCore(resolver, path, rule, permissions, recorder: null) is not { } target || !permissions.IsVisible(target.Parent))
+        if (ResolveTargetCore(resolver, path, rule, permissions, recorder: null) is not { } target || !permissions.CanRead(target.Parent))
         {
             return null;
         }

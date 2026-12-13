@@ -1,6 +1,6 @@
 using HomeBlaze.Authentication.Internal;
-using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -9,10 +9,11 @@ using AuthorizationSubject = HomeBlaze.Authorization.Authorization;
 namespace HomeBlaze.Authentication.Users;
 
 /// <summary>
-/// Decides whether an acting person may make a change of users: they must be a person with an active account whose
-/// policy allows <c>administer</c> on the members the change goes through (the operation, and the roles of the user it
-/// changes), the change must pass the delegation rules, must not take the last full administrator away, see
-/// <see cref="FullAdministrators"/>, and must assign only known roles that compile.
+/// Decides whether an acting person may make a change of users: they must be a person with an active account who need not
+/// change their password, and a full administrator who may administer the members the change goes through (the
+/// operation, and the roles of the user it changes), see <see cref="PrincipalPermissions.CanAdminister"/>; the change
+/// must not reset their own password, must not take the last unlocked administrator away, and must assign only known
+/// roles that compile.
 /// Every check denies when its input is missing. Called under the <see cref="AuthorizationChangeGate"/>.
 /// </summary>
 internal sealed class UserChangeRules(
@@ -20,12 +21,18 @@ internal sealed class UserChangeRules(
     RoleStore roleStore,
     AuthorizationProjection projection)
 {
+    /// <summary>The refusal of every change of users by a person who is not a full administrator.</summary>
+    public const string AdministratorRefusal = "Only a full administrator can manage users.";
+
+    /// <summary>The refusal of resetting one's own password, which full administrators get as well.</summary>
+    public const string OwnPasswordResetRefusal = "You cannot reset your own password. Change it in the user menu under Account > Change your password.";
+
     /// <summary>Gets why the acting person may not add a user named <paramref name="userName"/> holding <paramref name="roles"/>, or null.</summary>
     public string? GetAddRefusal(UserState state, string actingUserId, string userName, IReadOnlyCollection<string> roles)
     {
-        if (GetActor(state, actingUserId) is not { } actor)
+        if (GetAdministrator(state, actingUserId, out var refusal) is not { } actor)
         {
-            return UserStore.ActorRefusal;
+            return refusal;
         }
 
         if (!MayAdminister(actor, GetMember(projection.Target, nameof(AuthorizationSubject.AddUserAsync))))
@@ -33,10 +40,7 @@ internal sealed class UserChangeRules(
             return "You are not allowed to add users.";
         }
 
-        var newUser = new UserTarget(string.Empty, false, []);
-        return GetUserNameError(state, userName)
-            ?? UserDelegation.GetRefusal(actor.UserId, actor.Permissions, newUser, UserAction.SetRoles, roles)
-            ?? GetRolesError(userName, roles);
+        return GetUserNameError(state, userName) ?? GetRolesError(userName, roles);
     }
 
     /// <summary>
@@ -45,9 +49,9 @@ internal sealed class UserChangeRules(
     /// </summary>
     public string? GetChangeRefusal(UserState state, string actingUserId, string userName, UserEntry? target, UserChange change)
     {
-        if (GetActor(state, actingUserId) is not { } actor)
+        if (GetAdministrator(state, actingUserId, out var refusal) is not { } actor)
         {
-            return UserStore.ActorRefusal;
+            return refusal;
         }
 
         if (GetAccessRefusal(actor, userName, target, change) is { } accessRefusal)
@@ -60,9 +64,13 @@ internal sealed class UserChangeRules(
             return GetBuiltInRefusal(target.UserName, change.Action);
         }
 
-        var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.Roles);
-        return UserDelegation.GetRefusal(actor.UserId, actor.Permissions, userTarget, change.Action, change.Roles)
-            ?? (change.Roles is { } roles ? GetRolesError(target.UserName, roles) : null)
+        // The reset would end the session of the person before its initial password is shown, leaving them with neither.
+        if (change.Action == UserAction.Reset && string.Equals(actor.UserId, target.Id, StringComparison.Ordinal))
+        {
+            return OwnPasswordResetRefusal;
+        }
+
+        return (change.Roles is { } roles ? GetRolesError(target.UserName, roles) : null)
             ?? GetLastAdministratorRefusal(state, target, change);
     }
 
@@ -77,7 +85,7 @@ internal sealed class UserChangeRules(
             return UserStore.ActorRefusal;
         }
 
-        if (!actor.Permissions.Principal.IsFullAdministrator)
+        if (!actor.Permissions.IsFullAdministrator)
         {
             return $"Only a full administrator can manage the key of the built-in user '{NameRules.McpUserName}'.";
         }
@@ -97,10 +105,30 @@ internal sealed class UserChangeRules(
     /// <summary>
     /// Gets why the person with <paramref name="userId"/> may not change their own account, or null: they must be a person
     /// with an active account who does not have to change their password first. Changing one's own account needs no
-    /// <c>administer</c>.
+    /// administration.
     /// </summary>
     public string? GetOwnChangeRefusal(UserState state, string userId) =>
-        GetActor(state, userId) is null || state.ById[userId].MustChangePassword ? UserStore.OwnAccountRefusal : null;
+        GetActor(state, userId) is null ? UserStore.OwnAccountRefusal : null;
+
+    /// <summary>
+    /// Whether the person with <paramref name="userId"/> may manage users and roles: a person with an active account who
+    /// need not change their password and is a full administrator, see <see cref="PrincipalPolicy.IsFullAdministrator"/>.
+    /// </summary>
+    public bool IsActingAdministrator(UserState state, string userId) => GetAdministrator(state, userId, out _) is not null;
+
+    // The acting person when they are a full administrator, else null with the refusal.
+    private ActingUser? GetAdministrator(UserState state, string actingUserId, out string refusal)
+    {
+        var actor = GetActor(state, actingUserId);
+        if (actor is null)
+        {
+            refusal = UserStore.ActorRefusal;
+            return null;
+        }
+
+        refusal = AdministratorRefusal;
+        return actor.Permissions.IsFullAdministrator ? actor : null;
+    }
 
     // Whether a user exists is told only to a person who may manage the users.
     private string? GetAccessRefusal(ActingUser actor, string userName, UserEntry? target, UserChange change)
@@ -119,34 +147,34 @@ internal sealed class UserChangeRules(
                 : GetNotAllowedRefusal(target.UserName);
     }
 
-    // An actor is a person: a user who exists, is not built in and is not locked by an administrator. A lockout after
+    // An actor is a person: a user who exists, is not built in, is not locked by an administrator and need not change
+    // their password, the gates under which the policy inputs give a person their roles and setting. A lockout after
     // failed sign-ins only stops guessing the password, so it neither refuses a session that is signed in already nor
     // lets anyone who fails to sign in as a user take administration away from them.
     private ActingUser? GetActor(UserState state, string actingUserId)
     {
-        if (!state.ById.TryGetValue(actingUserId, out var user) || user.IsBuiltIn || user.IsLockedByAdministrator)
+        if (!state.ById.TryGetValue(actingUserId, out var user) || user.IsBuiltIn || user.IsLockedByAdministrator || user.MustChangePassword)
         {
             return null;
         }
 
-        return new ActingUser(user.Id, PrincipalPermissions.Create(authorizationService, user.Roles, PrincipalKind.Person));
+        return new ActingUser(user.Id, PrincipalPermissions.Create(authorizationService, user.Roles, PrincipalKind.Person, user.IsPersonAdministrator));
     }
 
     private static bool MayAdminister(ActingUser actor, RegisteredSubjectProperty? member) =>
-        member is not null &&
-        actor.Permissions.Principal.Error is null &&
-        actor.Permissions.Principal.Policy.IsAllowed(member, AuthorizationActions.Administer);
+        member is not null && actor.Permissions.CanAdminister(member);
 
-    private static string GetBuiltInRefusal(string userName, UserAction action) =>
-        action == UserAction.SetDisplayName
-            ? $"The built-in user '{userName}' has no display name."
-            : $"The built-in user '{userName}' cannot be removed, locked or have its password reset.";
+    private static string GetBuiltInRefusal(string userName, UserAction action) => action switch
+    {
+        UserAction.SetDisplayName => $"The built-in user '{userName}' has no display name.",
+        UserAction.SetAdministrator or UserAction.ClearAdministrator => $"The built-in user '{userName}' cannot be an administrator.",
+        _ => $"The built-in user '{userName}' cannot be removed, locked or have its password reset."
+    };
 
     private static string GetNotAllowedRefusal(string userName) => $"You are not allowed to manage the user '{userName}'.";
 
-    // A method property is named after its method without the Async suffix.
     private static RegisteredSubjectProperty? GetMember(IInterceptorSubject? subject, string methodName) =>
-        subject?.TryGetRegisteredSubject()?.TryGetProperty(methodName[..^"Async".Length]);
+        subject?.TryGetMethodMember(methodName);
 
     private static string GetOperationMethodName(UserChange change) => change.Action switch
     {
@@ -155,47 +183,20 @@ internal sealed class UserChangeRules(
         UserAction.Lock => nameof(User.LockAsync),
         UserAction.Unlock => nameof(User.UnlockAsync),
         UserAction.SetDisplayName => nameof(User.SetDisplayNameAsync),
+        UserAction.SetAdministrator or UserAction.ClearAdministrator => nameof(User.SetAdministratorAsync),
         _ => nameof(User.SetRolesAsync)
     };
 
-    // Only removing, locking or setting the roles of a person can take a full administrator away.
-    private string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change)
-    {
-        if (target.IsBuiltIn || change.Action is not (UserAction.Remove or UserAction.Lock or UserAction.SetRoles))
-        {
-            return null;
-        }
+    // Counts the unlocked people with the flag, whatever their roles. Only removing or locking an administrator, or
+    // clearing their flag, can take one away; as the actor is an unlocked administrator, this refuses only the actor's
+    // own change while nobody else is one.
+    private static string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change) =>
+        TakesAdministratorAway(target, change) && !state.HasOtherUnlockedAdministrator(target.Id)
+            ? "This change would leave no unlocked administrator; make another user an administrator first."
+            : null;
 
-        var roles = roleStore.GetCustomRoles();
-        return FullAdministrators.GetRemovalError(authorizationService, roles, roles, state.PersonRoleSets, GetCandidatePeople(state, target, change));
-    }
-
-    private static List<PersonRoleSet> GetCandidatePeople(UserState state, UserEntry target, UserChange change)
-    {
-        var people = new List<PersonRoleSet>(state.PersonRoleSets.Length);
-        foreach (var user in state.ById.Values)
-        {
-            if (user.IsBuiltIn)
-            {
-                continue;
-            }
-
-            if (user.Id != target.Id)
-            {
-                people.Add(user.ToPersonRoleSet());
-            }
-            else if (change.Action == UserAction.Lock)
-            {
-                people.Add(new PersonRoleSet(user.Roles, IsLockedByAdministrator: true));
-            }
-            else if (change.Action == UserAction.SetRoles)
-            {
-                people.Add(new PersonRoleSet(change.Roles ?? [], user.IsLockedByAdministrator));
-            }
-        }
-
-        return people;
-    }
+    private static bool TakesAdministratorAway(UserEntry target, UserChange change) =>
+        target.IsPersonAdministrator && change.Action is UserAction.Remove or UserAction.Lock or UserAction.ClearAdministrator;
 
     private static string? GetUserNameError(UserState state, string userName)
     {

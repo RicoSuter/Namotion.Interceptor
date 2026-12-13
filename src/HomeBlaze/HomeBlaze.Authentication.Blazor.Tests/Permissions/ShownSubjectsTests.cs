@@ -36,7 +36,7 @@ public class ShownSubjectsTests
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.ReaderName], customRoles: [NoDeviceRole]);
         var device = graph.Device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.IsVisible(device);
+        var shownBefore = graph.Permissions.CanRead(device);
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         graph.Permissions.Changed += () => changed.TrySetResult();
 
@@ -46,7 +46,7 @@ public class ShownSubjectsTests
         // Assert
         Assert.True(shownBefore);
         await changed.Task.WaitAsync(TestTimeouts.Default);
-        Assert.False(graph.Permissions.IsVisible(device));
+        Assert.False(graph.Permissions.CanRead(device));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class ShownSubjectsTests
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Hidden"] = hidden };
         var device = graph.Device;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.IsVisible(registeredDevice);
+        var shownBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         hidden.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
@@ -68,7 +68,7 @@ public class ShownSubjectsTests
 
         // Assert
         Assert.True(shownBefore);
-        Assert.False(graph.Permissions.IsVisible(registeredDevice));
+        Assert.False(graph.Permissions.CanRead(registeredDevice));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class ShownSubjectsTests
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [NoHiddenRole.Name], customRoles: [NoHiddenRole]);
         var device = graph.Device;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.IsVisible(registeredDevice);
+        var shownBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         var children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children);
@@ -89,7 +89,7 @@ public class ShownSubjectsTests
         // Assert
         Assert.True(shownBefore);
         Assert.Same(registeredDevice, device.TryGetRegisteredSubject());
-        Assert.False(graph.Permissions.IsVisible(registeredDevice));
+        Assert.False(graph.Permissions.CanRead(registeredDevice));
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class ShownSubjectsTests
         children.Remove("Device");
         graph.Root.Children = children;
         var registeredDevice = device.TryGetRegisteredSubject()!;
-        var shownBefore = graph.Permissions.IsVisible(registeredDevice);
+        var shownBefore = graph.Permissions.CanRead(registeredDevice);
 
         // Act
         graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Device"] = device };
@@ -111,7 +111,7 @@ public class ShownSubjectsTests
 
         // Assert
         Assert.False(shownBefore);
-        Assert.True(graph.Permissions.IsVisible(registeredDevice));
+        Assert.True(graph.Permissions.CanRead(registeredDevice));
     }
 
     [Fact]

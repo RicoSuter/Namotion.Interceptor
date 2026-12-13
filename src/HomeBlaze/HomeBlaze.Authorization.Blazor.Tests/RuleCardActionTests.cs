@@ -6,43 +6,43 @@ using Xunit;
 
 namespace HomeBlaze.Authorization.Blazor.Tests;
 
-public sealed class RuleCardAdministerTests : RoleEditorTestContext
+public sealed class RuleCardActionTests : RoleEditorTestContext
 {
     private PermissionRule? _changedRule;
 
     [Fact]
-    public void WhenARuleAllowsAdminister_ThenItsAdministerCheckboxIsChecked()
+    public void WhenARuleAllowsHistory_ThenTheActionsAreOfferedAndOnlyHistoryIsChecked()
     {
         // Arrange
-        var rule = new PermissionRule { Paths = ["Authorization/Users/**"], Actions = [AuthorizationActions.Administer] };
+        var rule = new PermissionRule { Paths = ["Devices/**"], Actions = [AuthorizationActions.History] };
 
         // Act
         var component = RenderCard(rule);
 
         // Assert
         Assert.Equal(
-            [.. MemberTags.All, "read", "write", "execute", "history", "administer", "edit"],
+            [.. MemberTags.OptOut, .. MemberTags.OptIn.Select(tag => $"{tag} (opt-in)"), "read", "write", "execute", "history"],
             component.FindComponents<MudCheckBox<bool>>().Select(box => box.Instance.Label ?? string.Empty).ToArray());
-        Assert.True(GetCheckBox(component, AuthorizationActions.Administer).Instance.GetState(box => box.Value));
+        Assert.True(GetCheckBox(component, AuthorizationActions.History).Instance.GetState(box => box.Value));
         Assert.False(GetCheckBox(component, PermissionAction.Read).Instance.GetState(box => box.Value));
     }
 
     [Fact]
-    public async Task WhenTheAdministerCheckboxIsToggled_ThenTheRuleGainsAndLosesTheAction()
+    public async Task WhenTheHistoryCheckboxIsToggled_ThenTheRuleGainsAndLosesTheAction()
     {
         // Arrange
-        var component = RenderCard(new PermissionRule { Paths = ["Authorization/AddUser"], Actions = [PermissionAction.Read] });
-        var administer = GetCheckBox(component, AuthorizationActions.Administer);
+        var component = RenderCard(new PermissionRule { Paths = ["Devices/**"], Actions = [PermissionAction.Read] });
+        var history = GetCheckBox(component, AuthorizationActions.History);
 
         // Act
-        await component.InvokeAsync(() => administer.Instance.ValueChanged.InvokeAsync(true));
+        await component.InvokeAsync(() => history.Instance.ValueChanged.InvokeAsync(true));
 
         // Assert
-        Assert.Equal([PermissionAction.Read, AuthorizationActions.Administer], _changedRule!.Actions.ToArray());
-        Assert.Equal(["Authorization/AddUser"], _changedRule.Paths.ToArray());
+        Assert.Equal([PermissionAction.Read, AuthorizationActions.History], _changedRule!.Actions.ToArray());
+        Assert.Equal(["Devices/**"], _changedRule.Paths.ToArray());
 
         // Act
-        await component.InvokeAsync(() => GetCheckBox(component, AuthorizationActions.Administer).Instance.ValueChanged.InvokeAsync(false));
+        await component.InvokeAsync(() => GetCheckBox(component, AuthorizationActions.History).Instance.ValueChanged.InvokeAsync(false));
 
         // Assert
         Assert.Equal([PermissionAction.Read], _changedRule.Actions.ToArray());

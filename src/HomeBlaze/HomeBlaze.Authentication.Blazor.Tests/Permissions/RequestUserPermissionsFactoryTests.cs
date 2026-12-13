@@ -47,7 +47,7 @@ public class RequestUserPermissionsFactoryTests
         // Assert
         Assert.Same(FixedPermissions.DenyAll, person);
         Assert.False(person.CanRead(temperature));
-        Assert.False(person.IsVisible(graph.Device));
+        Assert.False(person.CanRead(graph.Device));
     }
 
     [Fact]
