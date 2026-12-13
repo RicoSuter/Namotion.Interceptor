@@ -18,7 +18,7 @@ public static class ConfigurationUpdatePolicy
     /// and no property marked <see cref="ConfigurationAttribute.RecreateOnChange"/> changed its value.
     /// </summary>
     /// <param name="type">The type of the subject, which <paramref name="json"/> describes.</param>
-    /// <param name="json">The new configuration, a JSON object.</param>
+    /// <param name="json">The new configuration, a JSON object; the result is unspecified for anything else.</param>
     /// <param name="appliedJson">
     /// The configuration applied last, or null when it is not known. The <see cref="ConfigurationAttribute.RecreateOnChange"/>
     /// comparison needs it: without it only the keys are checked.
@@ -29,7 +29,7 @@ public static class ConfigurationUpdatePolicy
     /// Whether the subject takes <paramref name="json"/> by replacing its configuration, so that a missing key takes its
     /// default, instead of updating it, so that a missing key keeps its value.
     /// </param>
-    /// <exception cref="JsonException">A configuration is not valid JSON.</exception>
+    /// <exception cref="JsonException">A configuration that has to be read is not valid JSON.</exception>
     public static bool CanUpdateInPlace(
         Type type,
         string json,
@@ -38,7 +38,11 @@ public static class ConfigurationUpdatePolicy
         ConfigurationNaming naming,
         bool replaces = false)
     {
-        if (appliedJson is null && appliedKeys is null)
+        // Equal text changes no value, but the keys are still checked: they can be newer than the applied text.
+        var isUnchangedText = string.Equals(json, appliedJson, StringComparison.Ordinal);
+        var recreateOnChangeNames = GetRecreateOnChangeNames(type);
+        var comparesValues = appliedJson is not null && !isUnchangedText && recreateOnChangeNames.Length > 0;
+        if (appliedKeys is null && !comparesValues)
         {
             return true;
         }
@@ -59,19 +63,19 @@ public static class ConfigurationUpdatePolicy
             }
         }
 
-        if (appliedJson is null)
+        if (!comparesValues)
         {
             return true;
         }
 
-        using var appliedDocument = JsonDocument.Parse(appliedJson);
+        using var appliedDocument = JsonDocument.Parse(appliedJson!);
         var appliedRoot = appliedDocument.RootElement;
         if (appliedRoot.ValueKind != JsonValueKind.Object)
         {
             return true;
         }
 
-        foreach (var declaredName in GetRecreateOnChangeNames(type))
+        foreach (var declaredName in recreateOnChangeNames)
         {
             var name = ConfigurableSubjectSerializer.GetJsonName(declaredName, naming);
             var hasValue = root.TryGetProperty(name, out var value);

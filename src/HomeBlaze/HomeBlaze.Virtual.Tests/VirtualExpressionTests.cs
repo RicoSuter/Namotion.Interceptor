@@ -107,4 +107,23 @@ public class VirtualExpressionTests
         // Assert
         Assert.Equal(42m, value.Value);
     }
+
+    [Theory]
+    [InlineData("Power", true)]
+    [InlineData("Host", false)]
+    [InlineData("Energy", false)]
+    public void WhenABindingTargetIsChecked_ThenOnlyAWritablePropertyThatIsNoConfigurationIsAllowed(string name, bool expected)
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var meter = new TestMeter();
+        graph.Add("Meter", meter);
+        var property = meter.TryGetRegisteredProperty(name)!;
+
+        // Act
+        var canBind = VirtualExpression.CanBind(property);
+
+        // Assert
+        Assert.Equal(expected, canBind);
+    }
 }

@@ -54,6 +54,7 @@ namespace HomeBlaze.Virtual.Runtime
 {
     public static class VirtualExpression
     {
+        public static bool CanBind(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static Namotion.Interceptor.Expressions.ExpressionValue Evaluate(Namotion.Interceptor.Expressions.ParsedExpression expression, HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject scope) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject scope) { }
         public static bool TryParse(string text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Namotion.Interceptor.Expressions.ParsedExpression? expression, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }

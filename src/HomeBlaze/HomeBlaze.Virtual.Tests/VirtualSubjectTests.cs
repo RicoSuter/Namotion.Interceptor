@@ -161,6 +161,38 @@ public class VirtualSubjectTests
         Assert.Equal(3, meter.Mode);
     }
 
+    [Fact]
+    public void WhenABindingTargetsAConfigurationProperty_ThenAWriteThrowsAndTheTargetKeepsItsValue()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var meter = new TestMeter { Host = "meter.local" };
+        graph.Add("Meter", meter);
+        var solar = AddSolar(graph, ("Host", Binding("/Meter/Host", VirtualDataType.Text)));
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => solar.TryGetRegisteredProperty("Host")!.SetValue("other.local"));
+        Assert.Contains("configuration", exception.Message);
+        Assert.Equal("meter.local", meter.Host);
+    }
+
+    [Fact]
+    public void WhenAValueHoldsASecretMember_ThenAnExpressionAndABindingThatReadItHaveNoValue()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        graph.Add("Meter", new TestMeter { Credentials = new TestCredentials("bob", "hunter2") });
+
+        // Act
+        var solar = AddSolar(graph,
+            ("Expression", Expression("/Meter/Credentials", VirtualDataType.Text)),
+            ("Binding", Binding("/Meter/Credentials", VirtualDataType.Text)));
+
+        // Assert
+        Assert.Null(solar.TryGetRegisteredProperty("Expression")!.GetValue());
+        Assert.Null(solar.TryGetRegisteredProperty("Binding")!.GetValue());
+    }
+
     [Theory]
     [InlineData("/Other/Power")]
     [InlineData("/Meter/Energy")]
@@ -355,6 +387,31 @@ public class VirtualSubjectTests
         Assert.Null(solar.StatusMessage);
     }
 
+    [Fact]
+    public void WhenAChainOfEntriesIsLongerThanTheLimit_ThenItsFirstEntryIsRejectedAndTheOthersApply()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        var meter = new TestMeter { Power = 100 };
+        graph.Add("Meter", meter);
+        // E0 reads through 65 entries, E1 through 64.
+        var entries = Enumerable.Range(0, 66)
+            .Select(index => ($"E{index}", Expression(index == 65 ? "/Meter/Power" : $"E{index + 1} + 1")))
+            .Append(("Double", Expression("/Meter/Power * 2")))
+            .ToArray();
+
+        // Act
+        var solar = AddSolar(graph, entries);
+        meter.Power = 1;
+
+        // Assert
+        Assert.Equal(ServiceStatus.Error, solar.Status);
+        Assert.Equal("E0: The entry reads through more than 64 other entries in a row.", solar.StatusMessage);
+        Assert.Null(solar.TryGetRegisteredProperty("E0"));
+        Assert.Equal(65m, solar.TryGetRegisteredProperty("E1")!.GetValue());
+        Assert.Equal(2m, solar.TryGetRegisteredProperty("Double")!.GetValue());
+    }
+
     [Theory]
     [InlineData("B + 1", "A + 1")]
     [InlineData("/Solar/B + 1", "/Solar/A + 1")]
@@ -387,7 +444,9 @@ public class VirtualSubjectTests
         graph.Add("Second", second);
         var statuses = new[] { first.Status, second.Status };
         var cyclicValues = new[] { first.TryGetRegisteredProperty("A")!.GetValue(), second.TryGetRegisteredProperty("B")!.GetValue() };
-        var reading = breaksItInTheFirst ? second.TryGetRegisteredProperty("B")! : first.TryGetRegisteredProperty("A")!;
+        // Every read runs the getter of an expression, so only a published change shows that it was recalculated.
+        var changes = RecordChanges(graph, breaksItInTheFirst ? "B" : "A", out var subscription);
+        using var _ = subscription;
 
         // Act
         if (breaksItInTheFirst)
@@ -402,7 +461,7 @@ public class VirtualSubjectTests
         // Assert
         Assert.All(statuses, status => Assert.Equal(ServiceStatus.Running, status));
         Assert.All(cyclicValues, Assert.Null);
-        await AsyncTestHelpers.WaitUntilAsync(() => reading.GetValue() is 2m, message: "The value did not appear once the cycle was broken");
+        await AsyncTestHelpers.WaitUntilAsync(() => changes.Contains(2m), message: "The value did not appear once the cycle was broken");
     }
 
     [Fact]

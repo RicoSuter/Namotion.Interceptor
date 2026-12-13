@@ -104,7 +104,7 @@
                             </MudToggleGroup>
                             @if (selected.Kind == VirtualEntryKind.Binding)
                             {
-                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@CanBind"
+                                <SubjectPathField Label="Path" Variant="Variant.Outlined" Value="@selected.Path" CanSelectProperty="@VirtualExpression.CanBind"
                                                   ValueChanged="@((string? path) => Edit(() => selected.Path = path))" />
                                 <MudText Typo="Typo.caption">Reads from the target and writes through to it, converted to the target's type.</MudText>
                                 @if (ResolveTarget(selected) is { } target)
@@ -436,15 +436,12 @@
     {
         var state = target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
         var unit = state is { Unit: not StateUnit.Default } ? $", {state.Unit}" : string.Empty;
-        var access = target.HasPublicSetter ? "writable" : "read-only";
+        var access = VirtualExpression.CanBind(target) ? "writable" : "read-only";
         return $"{state?.Title ?? target.Name}: {target.Type.Name}{unit}, {access}";
     }
 
     private static void UseTarget(VirtualEntryDraft entry, RegisteredSubjectProperty target) =>
         entry.TakeOver(target.Type, target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata);
-
-    private static bool CanBind(RegisteredSubjectProperty property) =>
-        !property.CanContainSubjects && property.HasPublicSetter && property.IsDisplayable();
 
     private static string? ValidateExpression(string text) => VirtualExpression.TryParse(text, out _, out var error) ? null : error;
 

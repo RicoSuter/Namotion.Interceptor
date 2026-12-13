@@ -17,4 +17,12 @@ public partial class TestMeter
 
     [Configuration(IsSecret = true)]
     public partial string? ApiKey { get; set; }
+
+    [Configuration]
+    public partial string? Host { get; set; }
+
+    [State]
+    public partial TestCredentials? Credentials { get; set; }
 }
+
+public record TestCredentials(string User, [property: Configuration(IsSecret = true)] string Password);

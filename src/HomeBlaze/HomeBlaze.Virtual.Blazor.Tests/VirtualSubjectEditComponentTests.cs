@@ -3,11 +3,13 @@ using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Model;
+using HomeBlaze.Virtual.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
 
@@ -80,6 +82,23 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(() => editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None)));
         Assert.Same(properties, _subject.Properties);
         Assert.True(editor.Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task WhenABindingIsSelected_ThenItsPathPickerOffersTheTargetsABindingCanWrite()
+    {
+        // Arrange
+        _subject.Properties = new Dictionary<string, VirtualProperty>
+        {
+            ["Target"] = new() { Path = "/Meter/Power", DataType = VirtualDataType.Number }
+        };
+        var editor = _context.Render<VirtualSubjectEditComponent>(parameters => parameters.Add(component => component.Subject, _subject));
+
+        // Act
+        await editor.Find("[data-testid=virtual-entry-Target] > .mud-treeview-item-content").ClickAsync();
+
+        // Assert
+        Assert.Equal<Func<RegisteredSubjectProperty, bool>?>(VirtualExpression.CanBind, editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty);
     }
 
     [Fact]

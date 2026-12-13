@@ -11,10 +11,17 @@ namespace HomeBlaze.Virtual.Runtime;
 /// </summary>
 internal readonly struct VirtualExpressionContext(SubjectPathResolver resolver, IInterceptorSubject scope) : IExpressionContext
 {
-    public ExpressionValue ResolvePath(string path) =>
-        VirtualExpression.ResolveProperty(resolver, path, scope) is { } property
-            ? ExpressionValue.FromProperty(property, property.GetValue())
-            : ExpressionValue.Missing;
+    public ExpressionValue ResolvePath(string path)
+    {
+        if (VirtualExpression.ResolveProperty(resolver, path, scope) is not { } property)
+        {
+            return ExpressionValue.Missing;
+        }
+
+        // As on every path that shows a value: the text of a value that holds a secret member could show the secret.
+        var value = property.GetValue();
+        return value is not null && SecretValueTypes.HoldsSecret(value) ? ExpressionValue.Missing : ExpressionValue.FromProperty(property, value);
+    }
 
     public ExpressionValue ResolveVariable(string variable, string? memberPath) => ExpressionValue.Missing;
 

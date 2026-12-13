@@ -40,6 +40,13 @@ public static class VirtualExpression
     }
 
     /// <summary>
+    /// Gets whether a binding can target the property: it is readable, has a public setter, holds no subjects and is no
+    /// configuration property, which only the configuration of its subject sets.
+    /// </summary>
+    public static bool CanBind(RegisteredSubjectProperty property) =>
+        property.IsDisplayable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
+
+    /// <summary>
     /// Resolves the readable property a path leads to: a property of <paramref name="scope"/> for a name without
     /// <c>/</c>, otherwise relative to it, upwards with <c>../</c>, or from the root with a leading <c>/</c>. A secret or
     /// a property excluded from expressions is not readable. Null for a path that leads nowhere or is malformed.

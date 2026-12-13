@@ -34,6 +34,8 @@ public class ConfigurationUpdatePolicyTests
     [Theory]
     // An applied key is missing.
     [InlineData("""{ "connectionMode": "opcua" }""", """{ "name": "a", "connectionMode": "opcua" }""", ConfigurationNaming.JsonProperty, new[] { "name", "connectionMode" })]
+    // An applied key is missing, also when the text equals the applied text.
+    [InlineData("""{ "connectionMode": "opcua" }""", """{ "connectionMode": "opcua" }""", ConfigurationNaming.JsonProperty, new[] { "name", "connectionMode" })]
     // A RecreateOnChange value changes.
     [InlineData("""{ "name": "a", "connectionMode": "modbus" }""", """{ "name": "a", "connectionMode": "opcua" }""", ConfigurationNaming.JsonProperty)]
     // A RecreateOnChange value changes and is compared by its declared name.

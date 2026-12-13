@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
 
@@ -10,6 +11,13 @@ public static class VirtualPropertyValidator
     private const string CycleMessage = "The entry reads itself through other entries.";
     private const string NameMessage = "A name has letters, digits and underscores only and does not start with a digit.";
 
+    // A much longer chain can overflow a small thread stack when a source changes, as each entry recalculates the
+    // entries that read it; 64 leaves a wide margin.
+    private const int MaximumChainLength = 64;
+
+    // The editor passes the same dictionary on every keystroke, so its entries are parsed once and released with it.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?>, Dictionary<string, GraphEntry>> OtherSubjectGraphs = [];
+
     /// <summary>
     /// Gets the issues of a tree: each invalid entry, without the entries below it, and each entry that reads itself
     /// through other entries of the same subject or, with <paramref name="ownPath"/> and
@@ -18,6 +26,10 @@ public static class VirtualPropertyValidator
     /// <param name="properties">The entries of the virtual subject.</param>
     /// <param name="ownPath">The canonical path of the virtual subject, to follow absolute paths into it; null when it has none.</param>
     /// <param name="otherSubjects">The entries of the other virtual subjects by their canonical paths; see <see cref="VirtualSubject.GetOtherVirtualSubjects"/>.</param>
+    /// <remarks>
+    /// The entries of <paramref name="otherSubjects"/> are read on the first call with that dictionary and reused on
+    /// later calls with the same instance, so pass a new dictionary instead of changing one that was passed.
+    /// </remarks>
     public static ImmutableArray<VirtualPropertyIssue> Validate(
         IReadOnlyDictionary<string, VirtualProperty>? properties,
         string? ownPath = null,
@@ -36,28 +48,31 @@ public static class VirtualPropertyValidator
         var rejectedPaths = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         var computed = new Dictionary<string, ComputedEntry>(StringComparer.Ordinal);
         Walk(properties, VirtualEntryPlace.Root, parentPath: null, level: [], issues, rejectedPaths, computed);
-        var graph = new Dictionary<string, (string? SubjectPath, ComputedEntry Entry)>(StringComparer.Ordinal);
+        var graph = new Dictionary<string, GraphEntry>(StringComparer.Ordinal);
         AddEntries(graph, ownPath, computed);
-        foreach (var (path, _) in FindCycles(graph, computed, ownPath))
+        foreach (var (path, _) in FindCycles(graph, otherGraph: null, computed, ownPath))
         {
             issues.Add(new VirtualPropertyIssue(path, CycleMessage));
             rejectedPaths.Add(path);
         }
 
+        // The entries rejected so far are left out, so the graph has no cycle, and a cycle found below leaves the subject.
+        foreach (var path in rejectedPaths)
+        {
+            graph.Remove(ToAbsolutePath(path, [], ownPath)!);
+        }
+
+        foreach (var path in FindLongChains(graph, computed, ownPath))
+        {
+            issues.Add(new VirtualPropertyIssue(path, $"The entry reads through more than {MaximumChainLength} other entries in a row."));
+            rejectedPaths.Add(path);
+            graph.Remove(ToAbsolutePath(path, [], ownPath)!);
+        }
+
         if (ownPath is not null && otherSubjects is { Count: > 0 })
         {
-            // The entries rejected so far are not added, so a cycle found now leaves the subject.
-            foreach (var path in rejectedPaths)
-            {
-                graph.Remove(ToAbsolutePath(path, [], ownPath)!);
-            }
-
-            foreach (var (subjectPath, entries) in otherSubjects)
-            {
-                AddEntries(graph, subjectPath, Collect(entries));
-            }
-
-            foreach (var (path, chain) in FindCycles(graph, computed, ownPath))
+            var otherGraph = OtherSubjectGraphs.GetValue(otherSubjects, CreateOtherSubjectGraph);
+            foreach (var (path, chain) in FindCycles(graph, otherGraph, computed, ownPath))
             {
                 issues.Add(new VirtualPropertyIssue(path, $"The entry reads itself through {string.Join(" -> ", chain)}."));
                 rejectedPaths.Add(path);
@@ -195,14 +210,30 @@ public static class VirtualPropertyValidator
         return property.Expression is { } text && VirtualExpression.TryParse(text, out var expression, out _) ? [.. expression.Paths] : [];
     }
 
-    private static void AddEntries(
-        Dictionary<string, (string? SubjectPath, ComputedEntry Entry)> graph, string? subjectPath, Dictionary<string, ComputedEntry> computed)
+    private static void AddEntries(Dictionary<string, GraphEntry> graph, string? subjectPath, Dictionary<string, ComputedEntry> computed)
     {
         foreach (var (path, entry) in computed)
         {
-            graph.TryAdd(ToAbsolutePath(path, [], subjectPath)!, (subjectPath, entry));
+            graph.TryAdd(ToAbsolutePath(path, [], subjectPath)!, new GraphEntry(subjectPath, entry));
         }
     }
+
+    private static Dictionary<string, GraphEntry> CreateOtherSubjectGraph(
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, VirtualProperty>?> otherSubjects)
+    {
+        var graph = new Dictionary<string, GraphEntry>(StringComparer.Ordinal);
+        foreach (var (subjectPath, entries) in otherSubjects)
+        {
+            AddEntries(graph, subjectPath, Collect(entries));
+        }
+
+        return graph;
+    }
+
+    // The subject's own entries take precedence over those of other subjects at the same absolute path.
+    private static bool TryGetEntry(
+        Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, string path, out GraphEntry entry) =>
+        graph.TryGetValue(path, out entry) || (otherGraph is not null && otherGraph.TryGetValue(path, out entry));
 
     private static Dictionary<string, ComputedEntry> Collect(IReadOnlyDictionary<string, VirtualProperty>? properties)
     {
@@ -213,23 +244,77 @@ public static class VirtualPropertyValidator
 
     // The entries of the subject that read themselves through the graph, with the entries in between.
     private static IEnumerable<(string Path, List<string> Chain)> FindCycles(
-        Dictionary<string, (string? SubjectPath, ComputedEntry Entry)> graph, Dictionary<string, ComputedEntry> computed, string? ownPath)
+        Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, Dictionary<string, ComputedEntry> computed, string? ownPath)
     {
         foreach (var path in computed.Keys)
         {
             var start = ToAbsolutePath(path, [], ownPath)!;
-            if (graph.ContainsKey(start) && FindChain(graph, start, start, []) is { } chain)
+            if (TryGetEntry(graph, otherGraph, start, out var entry) && FindChain(graph, otherGraph, entry, start, []) is { } chain)
             {
                 yield return (path, chain);
             }
         }
     }
 
-    // The entries from current back to start, without start; null when there is no way back.
-    private static List<string>? FindChain(
-        Dictionary<string, (string? SubjectPath, ComputedEntry Entry)> graph, string current, string start, HashSet<string> visited)
+    // The entries of the subject that read through more than MaximumChainLength entries of the subject in a row. Without
+    // recursion, as the chains can be long; the graph has no cycle.
+    private static List<string> FindLongChains(Dictionary<string, GraphEntry> graph, Dictionary<string, ComputedEntry> computed, string? ownPath)
+    {
+        var lengths = new Dictionary<string, int>(StringComparer.Ordinal);
+        var pending = new Stack<string>();
+        foreach (var start in graph.Keys)
+        {
+            pending.Push(start);
+            while (pending.TryPeek(out var current))
+            {
+                if (lengths.ContainsKey(current) || TryMeasureChain(graph, lengths, pending, current))
+                {
+                    pending.Pop();
+                }
+            }
+        }
+
+        return [.. computed.Keys.Where(path => lengths.TryGetValue(ToAbsolutePath(path, [], ownPath)!, out var length) && length > MaximumChainLength)];
+    }
+
+    // Sets the length of the longest chain below current once those of the entries it reads are known, and otherwise
+    // pushes the entries it reads that are not measured yet.
+    private static bool TryMeasureChain(Dictionary<string, GraphEntry> graph, Dictionary<string, int> lengths, Stack<string> pending, string current)
     {
         var (subjectPath, entry) = graph[current];
+        var length = 0;
+        var isReady = true;
+        foreach (var read in entry.ReadPaths)
+        {
+            if (ToAbsolutePath(read, entry.Level, subjectPath) is not { } next || !graph.ContainsKey(next))
+            {
+                continue;
+            }
+
+            if (lengths.TryGetValue(next, out var nextLength))
+            {
+                length = Math.Max(length, nextLength + 1);
+            }
+            else
+            {
+                pending.Push(next);
+                isReady = false;
+            }
+        }
+
+        if (isReady)
+        {
+            lengths[current] = length;
+        }
+
+        return isReady;
+    }
+
+    // The entries from current back to start, without start; null when there is no way back.
+    private static List<string>? FindChain(
+        Dictionary<string, GraphEntry> graph, Dictionary<string, GraphEntry>? otherGraph, GraphEntry current, string start, HashSet<string> visited)
+    {
+        var (subjectPath, entry) = current;
         foreach (var read in entry.ReadPaths)
         {
             var next = ToAbsolutePath(read, entry.Level, subjectPath);
@@ -238,7 +323,8 @@ public static class VirtualPropertyValidator
                 return [];
             }
 
-            if (next is not null && graph.ContainsKey(next) && visited.Add(next) && FindChain(graph, next, start, visited) is { } chain)
+            if (next is not null && TryGetEntry(graph, otherGraph, next, out var nextEntry) && visited.Add(next) &&
+                FindChain(graph, otherGraph, nextEntry, start, visited) is { } chain)
             {
                 chain.Insert(0, next);
                 return chain;
@@ -294,4 +380,7 @@ public static class VirtualPropertyValidator
 
     // An expression or binding entry: the level of the subject it is on, as path segments, and the paths it reads.
     private sealed record ComputedEntry(string[] Level, string[] ReadPaths);
+
+    // An entry in the graph of absolute paths: the canonical path of its subject and the entry.
+    private readonly record struct GraphEntry(string? SubjectPath, ComputedEntry Entry);
 }
