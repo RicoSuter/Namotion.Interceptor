@@ -288,7 +288,7 @@ public class IncompletePathTests
         var allowCanReadBefore = allow.CanRead(password);
         home.Wifi = null;
         var denyCanReadAfter = deny.CanRead(password);
-        var denyCanReadParentAfter = deny.IsVisible(password.Parent);
+        var denyCanReadParentAfter = deny.IsReadable(password.Parent);
         var allowCanReadAfter = allow.CanRead(password);
 
         // Assert
@@ -345,7 +345,7 @@ public class IncompletePathTests
     }
 
     [Fact]
-    public void WhenASubjectHiddenByALinkDenyIsDetached_ThenItStaysHidden()
+    public void WhenASubjectCutOffByALinkDenyIsDetached_ThenItStaysNotReadable()
     {
         // Arrange
         var home = Create();
@@ -353,14 +353,14 @@ public class IncompletePathTests
         var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
-        var canReadBefore = policy.IsVisible(kitchen);
+        var canReadBefore = policy.IsReadable(kitchen);
         home.Rooms = [];
-        var decisionAfter = policy.ExplainVisibility(kitchen);
+        var decisionAfter = policy.ExplainReadable(kitchen);
 
         // Assert
         Assert.False(canReadBefore);
         Assert.Empty(kitchen.Parents);
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null), decisionAfter);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: false, deniedProperty: null), decisionAfter);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public class IncompletePathTests
         var denyCanReadUnattachedSsid = deny.CanRead(Member(unattached, nameof(Wifi.Ssid)));
         var allowCanReadRooms = allow.CanRead(Member(home, nameof(Home.Rooms)));
         var allowCanReadUnattachedSsid = allow.CanRead(Member(unattached, nameof(Wifi.Ssid)));
-        var denyCanReadUnattachedSubject = deny.IsVisible(Registered(unattached));
+        var denyCanReadUnattachedSubject = deny.IsReadable(Registered(unattached));
 
         // Assert
         Assert.True(denyCanReadRooms);
@@ -398,10 +398,10 @@ public class IncompletePathTests
         var policy = Compile(first, Role("Reader", allow: [Rule(Read)]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(first));
+        var decision = policy.ExplainReadable(Registered(first));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -439,10 +439,10 @@ public class IncompletePathTests
         var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(kitchen));
+        var decision = policy.ExplainReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
     }
 
     [Fact]
@@ -463,10 +463,10 @@ public class IncompletePathTests
         var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Rooms"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(kitchen));
+        var decision = policy.ExplainReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
+        Assert.Equal(new ReadDecision(isReachable: false, hasReadableMember: true, Member(home, nameof(Home.Rooms))), decision);
     }
 
     /// <summary>

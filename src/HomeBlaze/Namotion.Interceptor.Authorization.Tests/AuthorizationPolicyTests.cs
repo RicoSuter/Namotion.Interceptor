@@ -333,7 +333,7 @@ public class AuthorizationPolicyTests
     {
         // Arrange
         var home = Create();
-        var provider = new DelegateTagProvider(_ => default);
+        var provider = new DelegateTagProvider(_ => default, ["state"]);
         var policy = Policies.Compile([Role("Reader", allow: [Rule(Read, tags: ["state"])])], ["Reader"], [], provider);
 
         // Act & Assert
@@ -351,7 +351,7 @@ public class AuthorizationPolicyTests
         var member = Member(home.Wifi!, nameof(Wifi.Ssid));
         var throws = false;
         ImmutableArray<string> tags = ["state"];
-        var provider = new DelegateTagProvider(_ => throws ? throw new InvalidOperationException("tags") : tags);
+        var provider = new DelegateTagProvider(_ => throws ? throw new InvalidOperationException("tags") : tags, ["state", "secret"]);
         var policy = Policies.Compile(
             [Role("Reader", allow: [Rule(Read, paths: ["*/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider, root: home);
         Assert.True(policy.CanRead(member));
@@ -399,7 +399,7 @@ public class AuthorizationPolicyTests
         // Act
         var canReadMember = AuthorizationPolicy.DenyAll.CanRead(member);
         var isAnythingAllowed = AuthorizationPolicy.DenyAll.IsAllowed(member, new PermissionAction("anything"));
-        var canReadSubject = AuthorizationPolicy.DenyAll.IsVisible(Registered(home));
+        var canReadSubject = AuthorizationPolicy.DenyAll.IsReadable(Registered(home));
 
         // Assert
         Assert.False(canReadMember);
