@@ -27,7 +27,7 @@ public class RoleStoreTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "family", Includes = [BuiltInRoles.OperatorName] }, null, CancellationToken.None);
-        graph.AddPrincipal(["family", BuiltInRoles.EverythingName]);
+        graph.AddPrincipal(["family", BuiltInRoles.ReaderName]);
 
         // Act
         var result = await graph.RoleStore.SaveRoleAsync(null, 
@@ -496,11 +496,11 @@ public class RoleStoreTests
     }
 
     [Fact]
-    public async Task WhenARoleSaveTakesEverythingAndExecuteAwayFromEveryPerson_ThenItIsSavedAsRolesMakeNoAdministrator()
+    public async Task WhenARoleSaveTakesAllowAllAndExecuteAwayFromEveryPerson_ThenItIsSavedAsRolesMakeNoAdministrator()
     {
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
-        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Includes = [BuiltInRoles.EverythingName] }, null, CancellationToken.None);
+        await graph.RoleStore.SaveRoleAsync(null, null, new AuthorizationRole { Name = "admins", Allow = [new PermissionRule { Actions = AuthorizationActions.All }] }, null, CancellationToken.None);
         await graph.AddUserAsync("boss", ["admins"]);
 
         // Act

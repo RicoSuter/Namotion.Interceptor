@@ -2,6 +2,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
@@ -51,9 +52,8 @@ public class HomeBlazeMcpMethodAccessTests
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, false)]
     [InlineData(BuiltInRoles.OperatorName, false)]
-    [InlineData(BuiltInRoles.AgentName, false)]
-    [InlineData(BuiltInRoles.EverythingName, true)]
-    public async Task WhenABuiltInRoleInvokesAnUnfilteredQuery_ThenOnlyEverythingInvokesIt(string roleName, bool expected)
+    [InlineData(TestRoles.AllowAllName, true)]
+    public async Task WhenARoleInvokesAnUnfilteredQuery_ThenOnlyAllowAllInvokesIt(string roleName, bool expected)
     {
         // Arrange
         var graph = CreateGraph(root => TestAccessPolicies.Create(roleName, root));
@@ -158,7 +158,7 @@ public class HomeBlazeMcpMethodAccessTests
 
     [Theory]
     [InlineData(BuiltInRoles.OperatorName)]
-    [InlineData(BuiltInRoles.EverythingName)]
+    [InlineData(TestRoles.AllowAllName)]
     public async Task WhenAnOperationRequiresConfirmation_ThenTheConfirmationRefusalIsReturnedWithoutInvoking(string roleName)
     {
         // Arrange

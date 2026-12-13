@@ -1,5 +1,6 @@
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -12,21 +13,18 @@ namespace HomeBlaze.AI.Tests.Mcp;
 /// </summary>
 internal static class TestAccessPolicies
 {
-    /// <summary>The policy of the external MCP server over the graph of <paramref name="root"/>.</summary>
-    public static AuthorizationMcpAccessPolicy Everything(IInterceptorSubject root) => Create(BuiltInRoles.EverythingName, root);
+    /// <summary>
+    /// The policy of <see cref="TestRoles.AllowAll"/>, everything the system rules leave, over the graph of
+    /// <paramref name="root"/>.
+    /// </summary>
+    public static AuthorizationMcpAccessPolicy AllowAll(IInterceptorSubject root) => Create(TestRoles.AllowAllName, root);
 
-    /// <summary>The policy of the default role of agents, operator, over the graph of <paramref name="root"/>.</summary>
+    /// <summary>The policy of the built-in role operator over the graph of <paramref name="root"/>.</summary>
     public static AuthorizationMcpAccessPolicy Operator(IInterceptorSubject root) => Create(BuiltInRoles.OperatorName, root);
 
     /// <summary>
-    /// The policy of the built-in role agent, which an agent that changes pages gets, over the graph of
-    /// <paramref name="root"/>.
-    /// </summary>
-    public static AuthorizationMcpAccessPolicy Agent(IInterceptorSubject root) => Create(BuiltInRoles.AgentName, root);
-
-    /// <summary>
-    /// Creates the access policy of a principal holding <paramref name="roleName"/> of the built-in roles and
-    /// <paramref name="customRoles"/> over the graph of <paramref name="root"/>.
+    /// Creates the access policy of a non-human principal holding <paramref name="roleName"/> of the built-in roles,
+    /// <see cref="TestRoles.AllowAll"/> and <paramref name="customRoles"/> over the graph of <paramref name="root"/>.
     /// </summary>
     public static AuthorizationMcpAccessPolicy Create(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
@@ -34,14 +32,23 @@ internal static class TestAccessPolicies
         return new(() => permissions);
     }
 
+    /// <summary>The authorization policy of the permissions that <see cref="Create"/> wraps.</summary>
+    public static AuthorizationPolicy CreatePolicy(string roleName, IInterceptorSubject root, params AuthorizationRole[] customRoles) =>
+        CreatePermissions(roleName, root, PrincipalKind.NonHuman, customRoles).Principal.Policy;
+
     /// <summary>
     /// Creates the permissions of a principal of <paramref name="kind"/> holding <paramref name="roleName"/> of the built-in
-    /// roles and <paramref name="customRoles"/> over the graph of <paramref name="root"/>, whose context then also holds an
-    /// <see cref="Authorization"/> subject with the custom roles.
+    /// roles, <see cref="TestRoles.AllowAll"/> and <paramref name="customRoles"/> over the graph of <paramref name="root"/>,
+    /// whose context then also holds an <see cref="Authorization"/> subject with the custom roles.
     /// </summary>
     public static PrincipalPermissions CreatePermissions(
         string roleName, IInterceptorSubject root, PrincipalKind kind, params AuthorizationRole[] customRoles)
     {
+        if (roleName == TestRoles.AllowAllName)
+        {
+            customRoles = [TestRoles.AllowAll(), .. customRoles];
+        }
+
         if (customRoles.Length > 0)
         {
             AddRoles(root, customRoles);
@@ -52,8 +59,11 @@ internal static class TestAccessPolicies
         return PrincipalPermissions.Create(service, [roleName], kind, isAdministrator: false);
     }
 
-    // Only one Authorization subject is allowed, so the roles go to the one the graph has, next to its own.
-    private static void AddRoles(IInterceptorSubject root, AuthorizationRole[] customRoles)
+    /// <summary>
+    /// Adds <paramref name="customRoles"/> to the <see cref="Authorization"/> subject of the context of
+    /// <paramref name="root"/>, next to its own, or to a new one; only one Authorization subject is allowed.
+    /// </summary>
+    public static void AddRoles(IInterceptorSubject root, params AuthorizationRole[] customRoles)
     {
         var authorization = root.Context.GetService<ISubjectRegistry>().KnownSubjects.Keys
             .OfType<Authorization.Authorization>().SingleOrDefault() ?? new Authorization.Authorization(root.Context);

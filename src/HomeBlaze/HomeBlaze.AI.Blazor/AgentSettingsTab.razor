@@ -1,5 +1,6 @@
-@* Read-only sections; the edit dialog changes them. On phones each label sits above its value. The roles, the
-   instructions, the watch paths and the provider show only when the viewer may read them. *@
+@* Read-only sections; the edit dialog changes them. On phones each label sits above its value. The roles and the
+   graph tools they give, the web tools, the instructions, the watch paths and the provider show only when the viewer
+   may read them. *@
 @using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Components
 @using global::HomeBlaze.Services.Navigation
@@ -59,13 +60,25 @@
     <section class="mb-5">
         <MudText Typo="Typo.subtitle1" Class="mb-1" Style="font-weight: 500;">Tools</MudText>
         <MudGrid Spacing="0">
-            @SettingRow("Allowed tools", @<text>
-                @if (Agent.AllowedTools.Length > 0)
+            @{
+                // The graph tools and the warning follow from the roles, so they show only when the viewer may read them.
+                var policy = Permissions.TryRead(Agent, static agent => agent.Roles, out var toolRoles)
+                    ? AuthorizationService.GetPolicy(toolRoles).Policy
+                    : null;
+                var webTools = Permissions.TryRead(Agent, static agent => agent.AllowedTools, out var readWebTools) ? readWebTools : null;
+                var webWarning = policy is not null && webTools is not null ? AgentToolOptions.GetWebWarning(policy, webTools) : null;
+            }
+            @SettingRow("Graph tools", @<div data-testid="agent-settings-tools">
+                @if (policy is null)
+                {
+                    @ValueReader.MissingText
+                }
+                else if (AgentToolOptions.CreateGraphOptions(policy) is { Count: > 0 } graphTools)
                 {
                     <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                        @foreach (var tool in Agent.AllowedTools)
+                        @foreach (var tool in graphTools)
                         {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@tool</MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@tool.Name</MudChip>
                         }
                     </MudStack>
                 }
@@ -73,7 +86,31 @@
                 {
                     <text>none (memory only)</text>
                 }
-            </text>)
+                <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary mt-1">From the roles; update_memory is always available.</MudText>
+            </div>)
+            @SettingRow("Web tools", @<div data-testid="agent-settings-web-tools">
+                @if (webTools is null)
+                {
+                    @ValueReader.MissingText
+                }
+                else if (webTools.Length > 0)
+                {
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                        @foreach (var tool in webTools)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@tool</MudChip>
+                        }
+                    </MudStack>
+                }
+                else
+                {
+                    <text>none</text>
+                }
+                @if (webWarning is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning" HtmlTag="div" Class="mt-1" data-testid="agent-settings-web-warning">@webWarning</MudText>
+                }
+            </div>)
             @SettingRow("Roles", @<div data-testid="agent-settings-roles">
                 @if (Permissions.TryRead(Agent, static agent => agent.Roles, out var roles))
                 {

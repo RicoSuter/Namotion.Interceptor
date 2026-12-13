@@ -19,7 +19,7 @@ public partial class LlmAgent
     private async Task<AgentTurnResult> RunTurnAsync(
         AgentTurnKind kind,
         string message,
-        string[] allowedTools,
+        IReadOnlyList<string> toolNames,
         AgentToolSet tools,
         IProgress<AgentTurnUpdate> progress,
         CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ public partial class LlmAgent
         {
             var provider = ResolveProvider();
             var backend = await GetBackendAsync(provider, cancellationToken);
-            var request = CreateTurnRequest(kind, message, allowedTools, tools, provider);
+            var request = CreateTurnRequest(kind, message, toolNames, tools, provider);
 
             // Started after the backend exists, so creating it and loading its session do not count against the turn.
             if (turnTimeout is { } limit)
@@ -71,10 +71,10 @@ public partial class LlmAgent
     private void LogLateToolCall(string toolName) =>
         _logger.LogWarning("A {Tool} call of agent {Agent} ended after its turn was recorded, so the timeline misses it.", toolName, Title);
 
-    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, string[] allowedTools, AgentToolSet tools, ILlmProvider provider)
+    private AgentTurnRequest CreateTurnRequest(AgentTurnKind kind, string message, IReadOnlyList<string> toolNames, AgentToolSet tools, ILlmProvider provider)
     {
         var isBackground = kind == AgentTurnKind.Background;
-        var backendTools = provider.SupportedBackendTools.Where(tool => allowedTools.Contains(tool.Name)).ToList();
+        var backendTools = provider.SupportedBackendTools.Where(tool => toolNames.Contains(tool.Name)).ToList();
         return new AgentTurnRequest(
             kind,
             AgentPromptBuilder.BuildSystemPrompt(
@@ -82,8 +82,8 @@ public partial class LlmAgent
                 Instructions,
                 Memory.GetSnapshot(),
                 backendTools.Exists(tool => tool.LoadsWebContent),
-                AgentToolSet.HasMarkdownTool(allowedTools),
-                allowedTools.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName)),
+                AgentToolNames.HasMarkdownTool(toolNames),
+                toolNames.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName)),
             message,
             isBackground ? BackgroundModel ?? Model : Model,
             isBackground ? BackgroundEffort ?? Effort : Effort,
@@ -111,12 +111,19 @@ public partial class LlmAgent
         return new AuthorizationMcpAccessPolicy(() => PrincipalPermissions.Create(_services.AuthorizationService, Roles, PrincipalKind.NonHuman, isAdministrator: false));
     }
 
-    private AgentToolSet CreateToolSet(string[] allowedTools, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)
+    /// <summary>
+    /// Gets the tool names of a turn from the agent's roles as they are when the turn starts, see
+    /// <see cref="AgentToolNames.Derive"/>; a tool call still asks the policy of the roles at the time of the call.
+    /// </summary>
+    private IReadOnlyList<string> GetTurnToolNames() =>
+        AgentToolNames.Derive(_services.AuthorizationService.GetPolicy(Roles).Policy, AllowedTools);
+
+    private AgentToolSet CreateToolSet(IReadOnlyList<string> toolNames, AuthorizationMcpAccessPolicy accessPolicy, IProgress<AgentTurnUpdate> progress)
     {
         var available = _services.ToolSource.CreateTools(accessPolicy)
             .Select(tool => WithCallScope(tool, accessPolicy))
             .ToList();
-        return AgentToolSet.Create(available, allowedTools, Memory.CreateUpdateTool(), MaxToolCallsPerTurn, progress);
+        return AgentToolSet.Create(available, toolNames, Memory.CreateUpdateTool(), MaxToolCallsPerTurn, progress);
     }
 
     // A backend may call tools on a flow that does not descend from RunTurnAsync, such as an HTTP request of

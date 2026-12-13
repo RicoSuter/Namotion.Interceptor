@@ -101,11 +101,11 @@ public partial class LlmAgent
             var started = BeginTurn(AnsweringStatusMessage);
             await WriteRunStatisticsAsync();
             var progress = CreateProgress();
-            var allowedTools = AllowedTools;
             var accessPolicy = GetTurnAccessPolicy();
-            tools = CreateToolSet(allowedTools, accessPolicy, progress);
+            var toolNames = GetTurnToolNames();
+            tools = CreateToolSet(toolNames, accessPolicy, progress);
             var message = AgentPromptBuilder.BuildChatMessage(text, Timeline.GetFindingsSinceLastReply());
-            var result = await RunTurnAsync(AgentTurnKind.Chat, message, allowedTools, tools, progress, turnToken);
+            var result = await RunTurnAsync(AgentTurnKind.Chat, message, toolNames, tools, progress, turnToken);
             ClearStreamingText();
             await AppendAsync(new AgentTimelineEntry
             {

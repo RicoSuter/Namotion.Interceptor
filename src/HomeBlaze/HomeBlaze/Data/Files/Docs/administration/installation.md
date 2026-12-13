@@ -119,7 +119,7 @@ HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS 
 A version with sign-in changes what a running installation does on the first start:
 
 - **Signing in is required.** Every page needs a user. Wall tablets, kiosks and bookmarks that opened HomeBlaze without a login show the sign-in dialog after the upgrade: sign in once on the device with "Keep me signed in", or give the built-in user `anonymous` a role on a network you trust, see [the wall tablet recipe](authorization.md#wall-tablet). A visitor who is not signed in sees nothing until then.
-- **`admin` is created** with an empty password and the role `everything` on the first start. Set its password at once, see [First start](#first-start).
+- **`admin` is created** with an empty password, the setting "Administrator" and no roles on the first start. Set its password at once, see [First start](#first-start).
 - **`/mcp` requires a key.** It refuses every client until you create the key of the built-in user `mcp` with "Create Key". Then add the key to each client, see [Connecting MCP Clients](authorization.md#connecting-mcp-clients).
 - **The `ReadOnly` setting of `McpServer` is gone.** The roles of the built-in user `mcp` decide what `/mcp` clients may do, `reader` by default, which keeps them read-only. If you set it to false to allow writes, in `appsettings` or in your compose file, give `mcp` the role `operator` instead; the setting is ignored, so remove it.
 - **Back up the authentication database**, see [Data folder](#data-folder). It is part of the data folder by default.

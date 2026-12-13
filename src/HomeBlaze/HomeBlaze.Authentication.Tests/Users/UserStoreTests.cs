@@ -431,7 +431,7 @@ public class UserStoreTests
         // Arrange
         await using var graph = await AuthenticationTestGraph.CreateAsync();
         var administration = graph.AdministrationAs(graph.AdminUserId);
-        await graph.AddUserAsync("boss", [BuiltInRoles.EverythingName]);
+        await graph.AddUserAsync("boss", [BuiltInRoles.OperatorName]);
         await graph.SetPasswordAsync("admin", "Secret-Password-1");
         await graph.SetLockoutEndAsync("admin", graph.Time.GetUtcNow().AddMinutes(5));
 

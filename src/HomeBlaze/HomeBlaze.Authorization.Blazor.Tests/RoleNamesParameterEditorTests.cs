@@ -50,7 +50,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden", "kitchen"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "garden", "kitchen"], options);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden", "kitchen"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "garden", "kitchen"], options);
     }
 
     [Fact]

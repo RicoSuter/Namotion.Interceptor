@@ -1146,7 +1146,7 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 
 ### Page Layout Types
 
-A type whose blocks only lay out a page, such as a card or a tab layout, is marked with `[PageLayout]`. Its blocks act on nothing and hold no secret, so an AI agent that may run Replace Text and Replace Content of a page may add, change, remove and move them, see [AI Agents](../administration/ai-agents.md#editing-page-layout). The attributes of its properties decide what such a block may hold:
+A type whose blocks only lay out a page, such as a card or a tab layout, is marked with `[PageLayout]`. Its blocks act on nothing and hold no secret, so an AI agent whose roles let it run Replace Text or Replace Content of a page may add, change, remove and move them, see [AI Agents](../administration/ai-agents.md#editing-page-layout). The attributes of its properties decide what such a block may hold:
 
 - A `[SubjectPath]` with a subject type must lead to an existing subject.
 - A `[LinkAddress]` may only hold a relative address or one with http, https or mailto.

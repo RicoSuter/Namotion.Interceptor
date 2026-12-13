@@ -37,13 +37,13 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     public void WhenNamesAreRepeatedOrBlank_ThenChipsShowEachNameOnceAsItIsWritten()
     {
         // Arrange
-        IReadOnlyList<string> selected = ["everything", " ", "kitchen", "everything", "READER"];
+        IReadOnlyList<string> selected = ["operator", " ", "kitchen", "operator", "READER"];
 
         // Act
         var component = RenderSelector(selected);
 
         // Assert
-        Assert.Equal(["everything", "kitchen", "READER"], GetChipNames(component));
+        Assert.Equal(["operator", "kitchen", "READER"], GetChipNames(component));
         Assert.Contains("mud-chip-color-error", component.Find("[data-testid='role-READER']").ClassName);
     }
 
@@ -61,15 +61,15 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
     public async Task WhenRolesAreSelected_ThenTheSelectedOnesKeepTheirOrderAndNewOnesAreAppended()
     {
         // Arrange
-        var component = RenderSelector([BuiltInRoles.EverythingName, BuiltInRoles.ReaderName]);
+        var component = RenderSelector(["kitchen", BuiltInRoles.ReaderName]);
         var select = component.FindComponent<MudSelect<string>>();
 
         // Act
         await component.InvokeAsync(() => select.Instance.SelectedValuesChanged.InvokeAsync(
-            [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName, "kitchen"]));
+            [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName]));
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "kitchen"], _changedSelection);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], _changedSelection);
     }
 
     [Fact]
@@ -107,20 +107,20 @@ public sealed class RoleSelectorTests : BunitContext, IAsyncLifetime
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "kitchen", "ghost"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "kitchen", "ghost"], options);
     }
 
     [Fact]
     public async Task WhenNamesAreExcluded_ThenExactlyTheseAreNotOffered()
     {
         // Arrange
-        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", BuiltInRoles.EverythingName, "READER"]));
+        var component = RenderSelector([], parameters => parameters.Add(selector => selector.Excluded, ["kitchen", BuiltInRoles.OperatorName, "READER"]));
 
         // Act
         var options = await GetOfferedNamesAsync(component);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName], options);
+        Assert.Equal([BuiltInRoles.ReaderName], options);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Abstractions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -48,10 +49,10 @@ public sealed class RolePreviewTests : RoleEditorTestContext
             ["Temperature", "Password", "Child", "Start", "Temperature@Minimum"],
             GetMemberNames(component).ToArray());
 
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Temperature"));
-        Assert.Equal([Allowed, null, Denied, null, null], GetCellStates(component, "Start"));
-        Assert.Equal([Denied, Denied, null, Denied, Denied], GetCellStates(component, "Password"));
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Temperature@Minimum"));
+        Assert.Equal([Allowed, Denied, null, Allowed], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, null, Denied, null], GetCellStates(component, "Start"));
+        Assert.Equal([Denied, Denied, null, Denied], GetCellStates(component, "Password"));
+        Assert.Equal([Allowed, Denied, null, Allowed], GetCellStates(component, "Temperature@Minimum"));
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         await component.Find("[data-testid='role-preview-cell-Start-execute'] button").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Equal([Denied, null, Allowed, null, null], GetCellStates(component, "Start"));
+        Assert.Equal([Denied, null, Allowed, null], GetCellStates(component, "Start"));
         Assert.Equal("execute-without-read", component.Find("[data-testid='role-preview-cell-Start-execute']").GetAttribute("data-note"));
         Assert.Equal("Start, execute: allowed, cannot be used",
             component.Find("[data-testid='role-preview-cell-Start-execute'] button").GetAttribute("aria-label"));
@@ -150,6 +151,24 @@ public sealed class RolePreviewTests : RoleEditorTestContext
             component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData(PrincipalKind.Person, "Allow, read: No role allows it (not covered: name the opt-in tag 'access-control' in Tags).")]
+    [InlineData(PrincipalKind.NonHuman, "Allow, read: Denied by a system rule: deny read, write, execute, history · types: HomeBlaze.Authorization.Authorization, HomeBlaze.Authorization.Role, HomeBlaze.Authorization.User.")]
+    public async Task WhenAnOptInMemberIsPreviewed_ThenOnlyAMemberThatNoRuleDecidedGetsTheOptInHint(PrincipalKind kind, string expected)
+    {
+        // Arrange
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]);
+        var component = RenderEditor(role);
+        await ChoosePathAsync(component, "/Authorization/kitchen");
+        await ChooseKindAsync(component, kind);
+
+        // Act
+        await component.Find("[data-testid='role-preview-cell-Allow-read'] button").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal(expected, component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
+    }
+
     [Fact]
     public async Task WhenNoRoleAllowsAnAction_ThenItsExplanationSaysSo()
     {
@@ -194,7 +213,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         var savedAllow = role.Allow;
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Devices");
-        Assert.Equal([Allowed, Denied, null, Denied, Denied], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, Denied, null, Denied], GetCellStates(component, "Temperature"));
 
         // Act
         await ActivateTabAsync(component, AllowTabIndex);
@@ -204,7 +223,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal("/Devices", component.Find("[data-testid='role-preview-path'] input").GetAttribute("value"));
-        Assert.Equal([Allowed, Allowed, null, Denied, Denied], GetCellStates(component, "Temperature"));
+        Assert.Equal([Allowed, Allowed, null, Denied], GetCellStates(component, "Temperature"));
         Assert.Same(savedAllow, role.Allow);
     }
 
@@ -237,7 +256,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         await component.WaitForAssertionAsync(
-            () => Assert.Equal([Denied, Allowed, null, Denied, Denied], GetCellStates(component, "Temperature")));
+            () => Assert.Equal([Denied, Allowed, null, Denied], GetCellStates(component, "Temperature")));
     }
 
     [Fact]
@@ -256,7 +275,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Contains("Broken", GetMemberNames(component));
-        Assert.Equal([Allowed, Denied, null, Allowed, Denied], GetCellStates(component, "Broken"));
+        Assert.Equal([Allowed, Denied, null, Allowed], GetCellStates(component, "Broken"));
     }
 
     [Fact]
@@ -341,7 +360,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     public async Task WhenTheRoleIsPreviewedAsAKindOfPrincipal_ThenReadingTheAuthorizationFollowsTheSystemRulesOfThatKind(PrincipalKind kind, string expectedRead)
     {
         // Arrange
-        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.EverythingName]);
+        var role = Graph.SetRole("kitchen", allow: TestRoles.AllowAll().Allow);
         var component = RenderEditor(role);
         await ChoosePathAsync(component, "/Authorization");
 
@@ -462,7 +481,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     private static IReadOnlyList<string> GetMemberNames(IRenderedComponent<RoleEditComponent> component) =>
         component.FindAll("[data-testid='role-preview-matrix'] [data-member]").Select(row => row.GetAttribute("data-member")!).ToList();
 
-    // In the order read, write, execute, history, edit; null where the action does not apply.
+    // In the order read, write, execute, history; null where the action does not apply.
     private static IReadOnlyList<string?> GetCellStates(IRenderedComponent<RoleEditComponent> component, string member) =>
         AuthorizationActions.All
             .Select(action => component.Find($"[data-testid='role-preview-cell-{member}-{action.Name}']").GetAttribute("data-decision"))

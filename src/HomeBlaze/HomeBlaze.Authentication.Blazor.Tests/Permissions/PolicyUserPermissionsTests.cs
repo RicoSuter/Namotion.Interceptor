@@ -7,6 +7,7 @@ using HomeBlaze.Authentication.Blazor.Sessions;
 using HomeBlaze.Authentication.Blazor.Tests.Permissions.TestGraph;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -274,10 +275,10 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsEverythingWithoutTheFlag_ThenUsersStayHidden()
+    public async Task WhenTheUserIsAllowedAllWithoutTheFlag_ThenUsersStayHidden()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [TestRoles.AllowAllName], customRoles: [TestRoles.AllowAll()]);
         var kid = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!;
 
         // Act & Assert
@@ -315,10 +316,10 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenNoUserIsSignedInAndAnonymousHoldsEverything_ThenUsersStayHidden()
+    public async Task WhenNoUserIsSignedInAndAnonymousIsAllowedAll_ThenUsersStayHidden()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, anonymousRoles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()], anonymousRoles: [TestRoles.AllowAllName]);
         var admin = graph.Authorization.Users[AdminSeeding.AdminUserName].TryGetRegisteredSubject()!;
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
@@ -330,16 +331,16 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenAnAgentHoldsEverything_ThenItNeitherSeesUsersNorReadsTheirMembers()
+    public async Task WhenAnAgentIsAllowedAll_ThenItNeitherSeesUsersNorReadsTheirMembers()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()]);
         var admin = graph.Authorization.Users[AdminSeeding.AdminUserName].TryGetRegisteredSubject()!;
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
         // Act
-        var policy = graph.AuthorizationService.GetPolicy([BuiltInRoles.EverythingName]).Policy;
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
+        var policy = graph.AuthorizationService.GetPolicy([TestRoles.AllowAllName]).Policy;
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Assert
         Assert.False(policy.CanRead(userName));
@@ -350,12 +351,12 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenANonHumanPrincipalHoldsEverything_ThenItCannotAdministerUsers()
+    public async Task WhenANonHumanPrincipalIsAllowedAll_ThenItCannotAdministerUsers()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()]);
         var user = await graph.AddUserAsync("kid", [BuiltInRoles.ReaderName]);
-        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
+        var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Act
         var canAdminister = permissions.CanAdminister(user.TryGetRegisteredSubject()!.TryGetProperty(nameof(User.Roles))!);

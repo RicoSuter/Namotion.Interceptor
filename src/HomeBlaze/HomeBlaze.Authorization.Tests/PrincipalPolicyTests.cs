@@ -32,10 +32,14 @@ public sealed class PrincipalPolicyTests : IDisposable
     }
 
     [Fact]
-    public void WhenANonHumanPrincipalHoldsEverything_ThenItIsNoFullAdministrator()
+    public void WhenANonHumanPrincipalIsAllowedAll_ThenItIsNoFullAdministrator()
     {
+        // Arrange
+        var authorization = new Authorization(_context);
+        authorization.ReplaceRoles([TestRoles.AllowAll()]);
+
         // Act
-        var principal = _service.GetPrincipal([BuiltInRoles.EverythingName], PrincipalKind.NonHuman, isAdministrator: false);
+        var principal = _service.GetPrincipal([TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Assert
         Assert.Null(principal.Error);

@@ -41,6 +41,12 @@ public static class MemberTags
     public const string Administration = "administration";
 
     /// <summary>
+    /// A member of an <see cref="Authorization"/> or a <see cref="Role"/>: the roles and their rules. An opt-in tag, see
+    /// <see cref="OptIn"/>.
+    /// </summary>
+    public const string AccessControl = "access-control";
+
+    /// <summary>
     /// A member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration: the chat operation and the shared
     /// history of its runs and conversation. An opt-in tag, see <see cref="OptIn"/>.
     /// </summary>
@@ -54,7 +60,7 @@ public static class MemberTags
     /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
     /// never covers their members. A member carries at most one of them.
     /// </summary>
-    public static readonly ImmutableArray<string> OptIn = [AgentChat];
+    public static readonly ImmutableArray<string> OptIn = [AccessControl, AgentChat];
 
     /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
     public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];

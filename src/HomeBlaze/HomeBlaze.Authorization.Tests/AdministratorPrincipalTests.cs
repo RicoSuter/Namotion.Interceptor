@@ -47,9 +47,12 @@ public sealed class AdministratorPrincipalTests : IDisposable
 
     [Theory]
     [InlineData(BuiltInRoles.OperatorName)]
-    [InlineData(BuiltInRoles.EverythingName)]
-    public void WhenAPersonHoldsOnlyOperator_ThenIsFullAdministratorIsFalse(string roleName)
+    [InlineData(TestRoles.AllowAllName)]
+    public void WhenAPersonWithoutTheFlagHoldsOperatorOrAllowAll_ThenIsFullAdministratorIsFalse(string roleName)
     {
+        // Arrange
+        _authorization.ReplaceRoles([TestRoles.AllowAll()]);
+
         // Act
         var permissions = PrincipalPermissions.Create(_service, [roleName], PrincipalKind.Person, isAdministrator: false);
 
@@ -95,6 +98,27 @@ public sealed class AdministratorPrincipalTests : IDisposable
         Assert.True(permissions.CanRead(user.TryGetProperty(nameof(User.Roles))!));
         Assert.True(permissions.CanInvoke(user.TryGetProperty("SetRoles")!));
         Assert.True(permissions.CanInvoke(user.TryGetProperty("SetAdministrator")!));
+    }
+
+    [Fact]
+    public void WhenAnAdministratorReadsTheAuthorizationAndARole_ThenTheyReadTheirMembersWithoutTheTagButNeverWriteThem()
+    {
+        // Arrange
+        _authorization.ReplaceRoles([new AuthorizationRole { Name = "kitchen" }]);
+        var permissions = TestPrincipals.Administrator(_service);
+        var authorization = _authorization.TryGetRegisteredSubject()!;
+        var role = _authorization.Roles["kitchen"].TryGetRegisteredSubject()!;
+        var tagProvider = new HomeBlazeMemberTagProvider();
+
+        // Act & Assert
+        foreach (var member in authorization.Properties.Concat(role.Properties))
+        {
+            Assert.Contains(MemberTags.AccessControl, tagProvider.GetTags(member));
+            Assert.True(permissions.CanRead(member), member.Name);
+            Assert.False(permissions.Principal.Policy.CanWrite(member), member.Name);
+        }
+
+        Assert.True(permissions.CanInvoke(role.TryGetProperty("Edit")!));
     }
 
     [Theory]

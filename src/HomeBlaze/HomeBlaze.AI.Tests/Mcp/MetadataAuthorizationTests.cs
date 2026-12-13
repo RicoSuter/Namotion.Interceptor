@@ -12,6 +12,7 @@ using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Xunit;
+using HomeBlaze.Authorization.Tests;
 
 namespace HomeBlaze.AI.Tests.Mcp;
 
@@ -81,7 +82,7 @@ public class MetadataAuthorizationTests
         // Arrange
         var (subject, root) = CreateThing();
         AddMetadata(subject);
-        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Principal.Policy;
+        var policy = TestAccessPolicies.CreatePermissions(TestRoles.AllowAllName, root, PrincipalKind.NonHuman).Principal.Policy;
 
         // Act
         var canWrite = policy.CanWriteMetadata(subject, propertyName);
@@ -102,7 +103,7 @@ public class MetadataAuthorizationTests
         var stale = thing.TryGetRegisteredSubject()!;
         root.Children = new Dictionary<string, IInterceptorSubject>();
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Thing"] = thing };
-        var policy = TestAccessPolicies.CreatePermissions(BuiltInRoles.EverythingName, root, PrincipalKind.NonHuman).Principal.Policy;
+        var policy = TestAccessPolicies.CreatePermissions(TestRoles.AllowAllName, root, PrincipalKind.NonHuman).Principal.Policy;
 
         // Act
         var canWriteStale = policy.CanWriteMetadata(stale, propertyName);

@@ -16,6 +16,7 @@ using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
 using Xunit;
+using HomeBlaze.Authorization.Tests;
 
 namespace HomeBlaze.AI.Tests.Agents;
 
@@ -235,6 +236,7 @@ public class AgentOperationAccessTests
         var agentServices = AgentTestContext.CreateServices(root);
         var agent = AgentTestContext.CreateAgent(agentServices);
         root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = agent };
+        TestAccessPolicies.AddRoles(root, TestRoles.AllowAll());
 
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes(types);
@@ -243,7 +245,7 @@ public class AgentOperationAccessTests
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton<IInterceptorSubjectContext>(context)
             .AddSingleton(agentServices.AuthorizationService)
-            .AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(BuiltInRoles.EverythingName))
+            .AddSingleton<IMcpClientAccess>(new TestMcpClientAccess(TestRoles.AllowAllName))
             .BuildServiceProvider();
         return (root, agent, services);
     }
@@ -255,7 +257,7 @@ public class AgentOperationAccessTests
         return new FluentStorageContainer(typeRegistry, new ConfigurableSubjectSerializer(new TypeProvider(), services), services);
     }
 
-    // The tools of an agent, with the policy agents have today, or of the external MCP server.
+    // The tools of an agent holding operator, or of the external MCP server.
     private static Dictionary<string, McpToolInfo> CreateTools(IServiceProvider services, AgentTestRoot root, bool isAgent)
     {
         var configuration = isAgent

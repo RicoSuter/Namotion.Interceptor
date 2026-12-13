@@ -73,7 +73,7 @@ public class BannerTests
     public async Task WhenAVisitorIsNotSignedIn_ThenNoBannerShows()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync(anonymousRoles: [BuiltInRoles.EverythingName]);
+        await using var host = await AuthenticationTestHost.StartAsync(anonymousRoles: [BuiltInRoles.ReaderName]);
         using var browser = host.CreateBrowser();
 
         // Act

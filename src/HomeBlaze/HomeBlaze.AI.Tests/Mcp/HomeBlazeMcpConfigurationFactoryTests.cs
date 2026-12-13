@@ -27,7 +27,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup();
         var services = CreateServices(services => services.AddHomeBlazeMcpToolProvider(_ => new StubToolProvider()));
-        var accessPolicy = TestAccessPolicies.Everything(room);
+        var accessPolicy = TestAccessPolicies.AllowAll(room);
 
         // Act
         var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, accessPolicy);
@@ -242,7 +242,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
 
         // Act
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.AllowAll(room));
 
         // Assert
         Assert.Contains(typeof(NonBrowsableThing), configuration.ExcludeTypes);
@@ -265,7 +265,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(NonBrowsableThing)]);
         var services = CreateServices(services => services.AddSingleton(new SubjectTypeRegistry(typeProvider)));
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.Everything(room));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => room, TestAccessPolicies.AllowAll(room));
         var invokeQuery = new McpToolFactory(room, configuration).CreateTools().First(tool => tool.Name == "invoke_query");
 
         // Act
@@ -350,12 +350,12 @@ public class HomeBlazeMcpConfigurationFactoryTests
         return services.BuildServiceProvider();
     }
 
-    // The tools of an agent, with the policy agents have today, or of the external MCP server.
+    // The tools of an agent holding operator, or of a client allowed everything the system rules leave.
     private static Dictionary<string, McpToolInfo> CreateTools(TestThing room, bool isAgent)
     {
         var services = CreateServices();
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            services, () => room, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.Everything(room));
+            services, () => room, isAgent ? TestAccessPolicies.Operator(room) : TestAccessPolicies.AllowAll(room));
         return new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

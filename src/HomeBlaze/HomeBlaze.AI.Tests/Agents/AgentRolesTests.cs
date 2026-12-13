@@ -40,13 +40,38 @@ public sealed class AgentRolesTests : IAsyncLifetime
     private readonly List<IAsyncDisposable> _disposables = [];
 
     [Fact]
-    public void WhenAnAgentIsCreated_ThenItsRolesAreOperator()
+    public void WhenANewAgentIsCreated_ThenItsRolesAreReader()
     {
         // Act
         var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(new AgentTestRoot()));
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.ReaderName], agent.Roles);
+        Assert.Empty(agent.AllowedTools);
+    }
+
+    [Fact]
+    public void WhenAnAgentFileHasNoRolesAndGraphToolsInAllowedTools_ThenRolesAreReaderAndOnlyWebSearchStays()
+    {
+        // Arrange
+        var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(AgentTestContext.CreateServices(new AgentTestRoot()))
+            .BuildServiceProvider();
+        _disposables.Add(services);
+        var typeProvider = new TypeProvider();
+        typeProvider.AddAssembly(typeof(LlmAgent).Assembly);
+        var serializer = new ConfigurableSubjectSerializer(typeProvider, services);
+        var json = $$"""
+            { "$type": "{{typeof(LlmAgent).FullName}}", "allowedTools": ["browse", "set_property", "web_search", "invoke_operation", "edit_markdown"] }
+            """;
+
+        // Act
+        var agent = Assert.IsType<LlmAgent>(serializer.Deserialize(json));
+
+        // Assert
+        Assert.Equal([BuiltInRoles.ReaderName], agent.Roles);
+        Assert.Equal(["web_search"], agent.AllowedTools);
     }
 
     [Fact]
@@ -63,10 +88,15 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAReaderAgentInvokesAnOperation_ThenItIsRefused()
+    public async Task WhenAnAgentMayRunOnlyOtherOperations_ThenReplaceContentIsRefused()
     {
         // Arrange
-        var graph = await CreateGraphAsync("# Notes");
+        var graph = await CreateGraphAsync("# Notes", new AuthorizationRole
+        {
+            Name = "restarter",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["**/Restart"], Actions = [AuthorizationActions.Execute] }]
+        });
         string? error = null;
         graph.Provider.Handler = async (request, _, cancellationToken) =>
         {
@@ -77,11 +107,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             error = result.GetProperty("error").GetString();
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = [BuiltInRoles.ReaderName],
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeOperationToolName]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["restarter"] };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -93,39 +119,43 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAReaderAgentSetsAState_ThenTheWriteIsRefused()
+    public async Task WhenAnAgentMayWriteOnlyAnotherState_ThenTheWriteIsRefused()
     {
         // Arrange
+        var graph = await CreateGraphAsync("# Notes", new AuthorizationRole
+        {
+            Name = "humidity-writer",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = [nameof(AgentTestRoot.Humidity)], Actions = [PermissionAction.Write] }]
+        });
         string? setPropertyResult = null;
-        await using var test = await AgentTestContext.StartAsync(
-            (agent, provider) =>
-            {
-                agent.Roles = [BuiltInRoles.ReaderName];
-                agent.AllowedTools = ["get_property", "set_property"];
-                provider.Handler = async (request, _, cancellationToken) =>
-                {
-                    var setProperty = request.Tools.Tools.First(tool => tool.Name == "set_property");
-                    setPropertyResult = JsonSerializer.Serialize(await setProperty.Handler(
-                        JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 30 }), cancellationToken));
-                    return new AgentTurnResult("Done.", null, null);
-                };
-            });
-        test.Root.Temperature = 20;
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var setProperty = request.Tools.Tools.First(tool => tool.Name == "set_property");
+            setPropertyResult = JsonSerializer.Serialize(await setProperty.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Temperature", value = 30 }), cancellationToken));
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["humidity-writer"] };
+        await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await test.Agent.ChatAsync("Make it warmer.", CancellationToken.None);
+        await agent.ChatAsync("Make it warmer.", CancellationToken.None);
 
         // Assert
         Assert.Contains(RefusalSentence, setPropertyResult);
-        Assert.Equal(20, test.Root.Temperature);
+        Assert.Equal(21.5m, graph.Root.Temperature);
     }
 
     [Fact]
     public async Task WhenAWatchPathPointsAtTheStateOfAnotherAgent_ThenItIsNotDeliveredWhileAnOrdinaryStateIs()
     {
         // Arrange
-        await using var test = await AgentTestContext.StartAsync(
-            agent => agent.WatchPaths = ["/Humidity", "/Other/Status"]);
+        await using var test = await AgentTestContext.StartAsync(agent =>
+        {
+            agent.Roles = [BuiltInRoles.OperatorName];
+            agent.WatchPaths = ["/Humidity", "/Other/Status"];
+        });
         var other = AgentTestContext.CreateAgent(test.Services);
         test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
         test.Root.Humidity = 55;
@@ -233,18 +263,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Contains("/Devices/Kitchen", runRequest.Message);
     }
 
+
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, false)]
     [InlineData(BuiltInRoles.OperatorName, true)]
-    public async Task WhenAnAgentRunsATurn_ThenItsToolsGetThePolicyOfItsRolesWhateverItsAllowedTools(string roleName, bool isAllowed)
+    public async Task WhenAnAgentRunsATurn_ThenItsToolsGetThePolicyOfItsRoles(string roleName, bool isAllowed)
     {
         // Arrange
-        await using var test = await AgentTestContext.StartAsync(
-            (agent, provider) =>
-            {
-                agent.Roles = [roleName];
-                agent.AllowedTools = ["set_property", HomeBlazeMcpToolProvider.InvokeOperationToolName];
-            });
+        await using var test = await AgentTestContext.StartAsync(agent => agent.Roles = [roleName]);
         var root = test.Root.TryGetRegisteredSubject()!;
         var operation = root.AddProperty<MethodMetadata>("Restart", _ => new MethodMetadata(_ => null)
         {
@@ -263,54 +289,19 @@ public sealed class AgentRolesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnAgentWithTheDefaultAllowedToolsHasARoleAllowingExecute_ThenItsToolSetHasNoStateChangingTool()
-    {
-        // Arrange
-        var graph = await CreateGraphAsync("# Notes");
-        string[]? turnToolNames = null;
-        graph.Provider.Handler = (request, _, _) =>
-        {
-            turnToolNames = request.Tools.Tools.Select(tool => tool.Name).ToArray();
-            return Task.FromResult(new AgentTurnResult("Done.", null, null));
-        };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = [BuiltInRoles.OperatorName]
-        };
-        await AttachAndWaitForStartAsync(graph, agent);
-        var offeredToolNames = graph.AgentServices.ToolSource
-            .CreateTools(McpAuthorization.GetAccessPolicy(graph.Services.GetRequiredService<AuthorizationService>(), [BuiltInRoles.OperatorName]))
-            .Select(tool => tool.Name)
-            .ToArray();
-
-        // Act
-        await agent.ChatAsync("Hello", CancellationToken.None);
-
-        // Assert
-        Assert.Equal(AgentToolSet.DefaultAllowedTools, agent.AllowedTools);
-        Assert.Contains(HomeBlazeMcpToolProvider.InvokeOperationToolName, offeredToolNames);
-        Assert.Contains("set_property", offeredToolNames);
-        Assert.NotNull(turnToolNames);
-        Assert.Contains(HomeBlazeMcpToolProvider.InvokeQueryToolName, turnToolNames);
-        Assert.All(AgentToolSet.StateChangingTools, name => Assert.DoesNotContain(name, turnToolNames));
-    }
-
-    [Fact]
     public async Task WhenARoleIsUnknown_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError()
     {
         // Arrange
-        string? getPropertyResult = null;
+        IReadOnlyList<string>? toolNames = null;
         await using var test = await AgentTestContext.StartAsync(
             (agent, provider) =>
             {
                 agent.Roles = ["missing"];
-                agent.AllowedTools = ["get_property"];
-                provider.Handler = async (request, _, cancellationToken) =>
+                agent.AllowedTools = ["web_search"];
+                provider.Handler = (request, _, _) =>
                 {
-                    var getProperty = request.Tools.Tools.First(tool => tool.Name == "get_property");
-                    getPropertyResult = JsonSerializer.Serialize(await getProperty.Handler(
-                        JsonSerializer.SerializeToElement(new { path = "/Temperature" }), cancellationToken));
-                    return new AgentTurnResult("Done.", null, null);
+                    toolNames = request.Tools.Tools.Select(tool => tool.Name).ToList();
+                    return Task.FromResult(new AgentTurnResult("Done.", null, null));
                 };
             });
         var statusAfterStart = (test.Agent.Status, test.Agent.StatusMessage);
@@ -322,7 +313,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(ServiceStatus.Error, statusAfterStart.Status);
         Assert.Contains("'missing'", statusAfterStart.StatusMessage);
         Assert.Equal(AgentTimelineEntryKind.Assistant, test.Agent.Timeline.Entries[^1].Kind);
-        Assert.Contains("Path not found", getPropertyResult);
+        Assert.Equal([AgentMemory.ToolName], toolNames);
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
         Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Principal.Policy);
         Assert.Equal(ServiceStatus.Error, test.Agent.Status);
@@ -403,11 +394,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             results.Add(JsonSerializer.Serialize(await getProperty.Handler(input, cancellationToken)));
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = ["custom"],
-            AllowedTools = ["get_property"]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -446,11 +433,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             results.Add(JsonSerializer.Serialize(result));
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = ["custom"],
-            AllowedTools = ["list_methods"]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["custom"] };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -505,11 +488,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             evaluated = result.GetProperty("result").GetString();
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = ["page-reader"],
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["page-reader"] };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
@@ -536,17 +515,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
             evaluated = result.GetProperty("result").GetString();
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            AllowedTools = [HomeBlazeMcpToolProvider.InvokeQueryToolName]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance);
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
         await agent.ChatAsync("Read the notes.", CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.ReaderName], agent.Roles);
         Assert.Equal("Device: [Pump]", evaluated?.Trim());
     }
 
@@ -629,7 +605,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(AuthorizationBlocks))]
-    public async Task WhenAnAgentThatEditsPagesWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesIt(string block)
+    public async Task WhenAnOperatorAgentWritesAnAuthorizationOrRoleBlock_ThenEveryPageWriteRefusesIt(string block)
     {
         // Arrange
         var graph = await CreateGraphAsync("# Notes");
@@ -652,18 +628,14 @@ public sealed class AgentRolesTests : IAsyncLifetime
             });
             return new AgentTurnResult("Done.", null, null);
         };
-        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance)
-        {
-            Roles = [BuiltInRoles.AgentName],
-            AllowedTools = [.. HomeBlazeMarkdownToolProvider.ToolNames, HomeBlazeMcpToolProvider.InvokeOperationToolName]
-        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
         await agent.ChatAsync("Add a role.", CancellationToken.None);
 
         // Assert
-        Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
+        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
         Assert.Equal(4, results.Count);
 
         // Creating a page is administration, which agents never have; the other writes refuse the block.
@@ -674,8 +646,77 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var authorization = Assert.Single(knownSubjects.OfType<Authorization.Authorization>());
         Assert.True(knownSubjects.OfType<Role>().ToHashSet().SetEquals(authorization.Roles.Values), "Only the roles of the Authorization exist.");
         Assert.Equal("# Notes", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
-        Assert.False(File.Exists(Path.Combine(_directory.FullName, "Roles.md")));
     }
+
+    [Fact]
+    public async Task WhenAnAgentWithReaderAndPageEditorReplacesContentThroughInvokeOperation_ThenThePageIsReplaced()
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes", CreatePageEditorRole());
+        IReadOnlyList<string>? toolNames = null;
+        string? result = null;
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            toolNames = request.Tools.Tools.Select(tool => tool.Name).ToList();
+            var invokeOperation = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeOperationToolName);
+            result = JsonSerializer.Serialize(await invokeOperation.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Changed" } }),
+                cancellationToken));
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, "page-editor"] };
+        await AttachAndWaitForStartAsync(graph, agent);
+
+        // Act
+        await agent.ChatAsync("Rewrite the notes.", CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain("set_property", toolNames!);
+        Assert.Contains(HomeBlazeMarkdownToolProvider.WriteMarkdownToolName, toolNames!);
+        Assert.DoesNotContain("error", result);
+        Assert.Equal("# Changed", await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorRemovesASubjectBlockThroughReplaceContent_ThenItIsRefused()
+    {
+        // Arrange
+        var notes = $"# Notes\n\n:: {typeof(Role).FullName}#role\n::\n";
+        var graph = await CreateGraphAsync(notes);
+        string? result = null;
+        graph.Provider.Handler = async (request, _, cancellationToken) =>
+        {
+            var invokeOperation = request.Tools.Tools.First(tool => tool.Name == HomeBlazeMcpToolProvider.InvokeOperationToolName);
+            result = JsonSerializer.SerializeToElement(await invokeOperation.Handler(
+                JsonSerializer.SerializeToElement(new { path = "/Storage/Notes.md", method = "ReplaceContent", parameters = new { content = "# Notes" } }),
+                cancellationToken)).GetProperty("error").GetString();
+            return new AgentTurnResult("Done.", null, null);
+        };
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
+        await AttachAndWaitForStartAsync(graph, agent);
+
+        // Act
+        await agent.ChatAsync("Clean up the notes.", CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith("Only layout blocks can be added", result);
+        Assert.Equal(notes, await File.ReadAllTextAsync(Path.Combine(_directory.FullName, "Notes.md")));
+    }
+
+    // The starter role page-editor: runs Replace Text and Replace Content of pages.
+    private static AuthorizationRole CreatePageEditorRole() => new()
+    {
+        Name = "page-editor",
+        Allow =
+        [
+            new PermissionRule
+            {
+                Paths = ["**/ReplaceText", "**/ReplaceContent"],
+                Types = [typeof(MarkdownFile).FullName!],
+                Actions = [PermissionAction.Read, AuthorizationActions.Execute]
+            }
+        ]
+    };
 
     [Theory]
     [InlineData("/Devices/Cellar")]
@@ -776,7 +817,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     private static AuthorizationRole CreateNoCellarEditorRole() => new()
     {
         Name = "no-cellar",
-        Includes = [BuiltInRoles.AgentName],
+        Includes = [BuiltInRoles.OperatorName],
         Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
     };
 
@@ -784,7 +825,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
     private static AuthorizationRole CreateNoCellarChildEditorRole() => new()
     {
         Name = "no-cellar-child",
-        Includes = [BuiltInRoles.AgentName],
+        Includes = [BuiltInRoles.OperatorName],
         Deny = [new PermissionRule { Paths = ["Devices/Cellar/" + nameof(TestThing.Child)], Actions = [PermissionAction.Read] }]
     };
 

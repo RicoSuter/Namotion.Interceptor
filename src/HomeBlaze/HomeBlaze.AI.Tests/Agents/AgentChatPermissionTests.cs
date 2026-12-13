@@ -36,6 +36,13 @@ public class AgentChatPermissionTests
         Allow = [new PermissionRule { Tags = [MemberTags.AgentChat], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
     };
 
+    // Every action on every member, with no rule that names an opt-in tag.
+    private static readonly AuthorizationRole AllowAllWithoutTags = new()
+    {
+        Name = "allow-all-without-tags",
+        Allow = [new PermissionRule { Actions = AuthorizationActions.All }]
+    };
+
     [Fact]
     public async Task WhenAnOperatorReadsLastAnalysisOrItsHistory_ThenItIsDenied()
     {
@@ -83,12 +90,12 @@ public class AgentChatPermissionTests
     public async Task WhenAnAdministratorOpensAnAgent_ThenTheyChatAndReadItsHistoryWithoutARoleNamingAgentChat()
     {
         // Arrange
-        await using var test = await StartAsync(agentRoles: [BuiltInRoles.OperatorName]);
+        await using var test = await StartAsync(agentRoles: [BuiltInRoles.OperatorName], AllowAllWithoutTags);
         var lastAnalysis = test.Agent.TryGetRegisteredSubject()!.TryGetProperty(nameof(LlmAgent.LastAnalysis))!;
 
         // Act
         var administrator = PrincipalPermissions.Create(test.Services.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
-        var everything = CreatePerson(test, [BuiltInRoles.EverythingName]);
+        var everything = CreatePerson(test, [AllowAllWithoutTags.Name]);
 
         // Assert
         Assert.True(administrator.CanInvoke(test.Agent, nameof(LlmAgent.ChatAsync)));

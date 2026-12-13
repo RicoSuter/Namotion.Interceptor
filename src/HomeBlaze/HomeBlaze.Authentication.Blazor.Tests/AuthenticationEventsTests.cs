@@ -63,7 +63,7 @@ public class AuthenticationEventsTests
         // Arrange
         var logger = new RecordingLogger();
         await using var host = await AuthenticationTestHost.StartAsync(logger: logger);
-        var added = await host.AdministrationAsAdmin.AddUserAsync("alice", null, [BuiltInRoles.EverythingName], CancellationToken.None);
+        var added = await host.AdministrationAsAdmin.AddUserAsync("alice", null, [BuiltInRoles.ReaderName], CancellationToken.None);
         Assert.True(added.Succeeded, added.Error);
         var flagged = await host.AdministrationAsAdmin.SetAdministratorAsync("alice", true, CancellationToken.None);
         Assert.True(flagged.Succeeded, flagged.Error);

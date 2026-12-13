@@ -8,6 +8,7 @@ using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Registry;
 using Xunit;
+using HomeBlaze.Authorization.Tests;
 
 namespace HomeBlaze.AI.Tests.Mcp;
 
@@ -25,7 +26,7 @@ public class McpPageReadAccessTests
         var role = new AuthorizationRole
         {
             Name = "no-thing-state",
-            Includes = [BuiltInRoles.EverythingName],
+            Allow = TestRoles.AllowAll().Allow,
             Deny =
             [
                 new PermissionRule

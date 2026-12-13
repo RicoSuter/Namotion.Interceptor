@@ -423,8 +423,10 @@
     /// <summary>
     /// Gets a decision as text, for example
     /// <c>Denied by kitchen: deny write · paths: Devices/**. It overrides reader: allow read, write.</c>
+    /// When no rule decided but an allow rule matched the member without naming its opt-in tag, it says so:
+    /// <c>No role allows it (not covered: name the opt-in tag 'access-control' in Tags).</c>
     /// </summary>
-    internal static string Explain(PermissionDecision decision)
+    private static string Explain(PermissionDecision decision)
     {
         if (decision.DeniedByRule is { } deniedByRule)
         {
@@ -440,7 +442,10 @@
             return $"Allowed by {allower.Name}: allow {allowingRule}.";
         }
 
-        return "No role allows it.";
+        // A denial or an allow is decided; only here can naming the tag change the result.
+        return decision.UncoveredOptInTag is { } tag
+            ? $"No role allows it (not covered: name the opt-in tag '{tag}' in Tags)."
+            : "No role allows it.";
     }
 
     // A member as listed, by the name the matrix shows it with.

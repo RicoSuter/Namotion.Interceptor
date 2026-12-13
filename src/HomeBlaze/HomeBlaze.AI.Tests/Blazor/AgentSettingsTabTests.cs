@@ -68,7 +68,8 @@ public sealed class AgentSettingsTabTests : WidgetAccessTestBase
     {
         // Arrange: the roles of the agent cannot be used either, so their error would name them.
         var agent = AddAgent(["Ghost"]);
-        foreach (var name in new[] { nameof(LlmAgent.Instructions), nameof(LlmAgent.WatchPaths), nameof(LlmAgent.Roles), nameof(LlmAgent.ProviderPath) })
+        agent.AllowedTools = ["web_search"];
+        foreach (var name in new[] { nameof(LlmAgent.Instructions), nameof(LlmAgent.WatchPaths), nameof(LlmAgent.Roles), nameof(LlmAgent.ProviderPath), nameof(LlmAgent.AllowedTools) })
         {
             Permissions.CannotRead.Add(Member(agent, name));
         }
@@ -81,8 +82,62 @@ public sealed class AgentSettingsTabTests : WidgetAccessTestBase
         Assert.DoesNotContain(WatchPath, component.Markup);
         Assert.DoesNotContain("Ghost", component.Markup);
         Assert.DoesNotContain(ProviderPath, component.Markup);
+        Assert.DoesNotContain("memory only", component.Find("[data-testid='agent-settings-tools']").TextContent);
+        Assert.DoesNotContain("web_search", component.Find("[data-testid='agent-settings-web-tools']").TextContent);
         Assert.Empty(component.FindAll("[data-testid='agent-settings-roles-error']"));
         Assert.Contains("Tool calls per turn", component.Markup);
+    }
+
+    [Fact]
+    public void WhenTheViewerCannotReadTheAgentsRoles_ThenTheSettingsTabHidesItsGraphToolsAndTheWarning()
+    {
+        // Arrange
+        var agent = AddAgent([BuiltInRoles.OperatorName]);
+        agent.AllowedTools = ["web_search"];
+        Permissions.CannotRead.Add(Member(agent, nameof(LlmAgent.Roles)));
+
+        // Act
+        var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
+
+        // Assert
+        Assert.DoesNotContain("invoke_operation", component.Find("[data-testid='agent-settings-tools']").TextContent);
+        Assert.Contains("web_search", component.Find("[data-testid='agent-settings-web-tools']").TextContent);
+        Assert.Empty(component.FindAll("[data-testid='agent-settings-web-warning']"));
+    }
+
+    [Fact]
+    public void WhenTheAgentHoldsOperatorAndAWebTool_ThenTheSettingsShowItsGraphToolsAndTheActingWarning()
+    {
+        // Arrange
+        var agent = AddAgent([BuiltInRoles.OperatorName]);
+        agent.AllowedTools = ["web_search"];
+
+        // Act
+        var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
+
+        // Assert
+        var tools = component.Find("[data-testid='agent-settings-tools']").TextContent;
+        Assert.Contains("invoke_operation", tools);
+        Assert.Contains("edit_markdown", tools);
+        Assert.Contains("web_search", component.Find("[data-testid='agent-settings-web-tools']").TextContent);
+        Assert.Equal(AgentToolOptions.ActingWarning, component.Find("[data-testid='agent-settings-web-warning']").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenTheAgentHoldsReaderWithoutAWebTool_ThenTheSettingsShowNoStateChangingToolAndNoWarning()
+    {
+        // Arrange
+        var agent = AddAgent([BuiltInRoles.ReaderName]);
+
+        // Act
+        var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
+
+        // Assert
+        var tools = component.Find("[data-testid='agent-settings-tools']").TextContent;
+        Assert.Contains("get_property", tools);
+        Assert.DoesNotContain("set_property", tools);
+        Assert.DoesNotContain("invoke_operation", tools);
+        Assert.Empty(component.FindAll("[data-testid='agent-settings-web-warning']"));
     }
 
     private LlmAgent AddAgent(string[] roles)

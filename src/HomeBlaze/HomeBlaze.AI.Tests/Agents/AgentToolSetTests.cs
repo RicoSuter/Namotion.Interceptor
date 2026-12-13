@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Mcp;
 using Namotion.Interceptor.Mcp;
 using Xunit;
 
@@ -39,43 +38,6 @@ public class AgentToolSetTests
 
         // Assert
         Assert.Equal(["update_memory"], toolSet.Tools.Select(tool => tool.Name));
-    }
-
-    [Theory]
-    [InlineData("browse", false)]
-    [InlineData("invoke_query", false)]
-    [InlineData("invoke_operation", true)]
-    [InlineData("set_property", true)]
-    [InlineData("edit_markdown", true)]
-    [InlineData("write_markdown", true)]
-    public void WhenCheckingATool_ThenOnlyTheWriteToolsChangeState(string toolName, bool expected)
-    {
-        // Act
-        var changesState = AgentToolSet.StateChangingTools.Contains(toolName);
-
-        // Assert
-        Assert.Equal(expected, changesState);
-    }
-
-    [Fact]
-    public void WhenUsingTheDefaultAllowedTools_ThenInvokeQueryIsAllowedAndNoToolChangesState()
-    {
-        // Act
-        var stateChangingTools = AgentToolSet.DefaultAllowedTools.Intersect(AgentToolSet.StateChangingTools);
-
-        // Assert
-        Assert.Contains("invoke_query", AgentToolSet.DefaultAllowedTools);
-        Assert.Empty(stateChangingTools);
-    }
-
-    [Fact]
-    public void WhenUsingTheDefaultAllowedTools_ThenSearchMarkdownIsAllowed()
-    {
-        // Act
-        var allowedTools = AgentToolSet.DefaultAllowedTools;
-
-        // Assert
-        Assert.Contains(HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName, allowedTools);
     }
 
     [Fact]

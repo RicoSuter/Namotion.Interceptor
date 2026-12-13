@@ -13,9 +13,9 @@ Built-in AI agents are subjects that watch parts of the graph, run in the backgr
 
 1. Install Claude Code for the user HomeBlaze runs as and run `claude` once as that user to log in, see [Setting up the Claude CLI](#setting-up-the-claude-cli).
 2. Create a Claude CLI provider in the subject browser, for example at `Services/ClaudeCli`, see [Providers](#providers).
-3. Create an agent and choose that provider. The defaults only allow reading tools and start no background runs.
+3. Create an agent and choose that provider. A new agent gets the role `reader`, so it only reads, and starts no background runs.
 4. Open the agent's page and ask it something in the chat.
-5. Add `WatchPaths` or a `PollInterval` for background runs, and allow `invoke_operation` so the agent can send notifications.
+5. Add `WatchPaths` or a `PollInterval` for background runs, and give it the role `operator`, or a custom role that runs `SendNotification`, so the agent can send notifications.
 
 ---
 
@@ -27,8 +27,7 @@ An agent is a JSON file in the `Files` storage, for example `Files/Agents/Energy
 - answers **chat** messages on its page,
 - records both on one **timeline**, so the chat shows what the background runs found,
 - keeps a **memory** of key-value notes from run to run,
-- can only read by default. Changing devices or pages and sending notifications must be allowed per agent, see [Tools and permissions](#tools-and-permissions),
-- reaches only what its **roles** allow, see [Authorization](authorization.md).
+- reaches only what its **roles** allow, see [Authorization](authorization.md), and gets the tools that its roles can use. A new agent has the role `reader` and only reads; changing devices or pages and sending notifications needs a role that allows it, see [Tools and permissions](#tools-and-permissions).
 
 ---
 
@@ -79,7 +78,7 @@ The key belongs in `ApiKey`, never in the URL: an `Endpoint` with credentials, s
 
 - HomeBlaze starts `claude -p` per turn in the agent's own working directory. The message goes on standard input; the system prompt and MCP configuration are in two temporary files only the HomeBlaze user can read (file permissions on Linux and macOS, an access list on Windows), deleted after the turn.
 - The CLI gets no built-in tools (no shell or files, no web unless [web tools](#web-tools) are allowed), none of the user's MCP servers, settings, hooks or plugins, and no `CLAUDE.md` of the working directory or above.
-- It reaches only the agent's allowed tools, on the agent route `/mcp/agents`, which HomeBlaze serves on its own listener on `127.0.0.1` with a port the operating system assigns at each start. The web server's bindings, HTTPS settings, published ports and reverse proxy neither expose nor affect it.
+- It reaches only the tools of the turn, on the agent route `/mcp/agents`, which HomeBlaze serves on its own listener on `127.0.0.1` with a port the operating system assigns at each start. The web server's bindings, HTTPS settings, published ports and reverse proxy neither expose nor affect it.
 - Any local process can connect to the port, but the route accepts only the token of a running turn. Under WSL in mirrored mode, Windows processes share this localhost too.
 - The token is revoked when the turn ends, and a later tool call returns an error and runs nothing. It never reaches the tools of another agent or of `/mcp`, and the route works when `/mcp` is off.
 
@@ -192,7 +191,7 @@ Create an agent (category AI) in the subject browser and choose its provider. Cr
   "backgroundEffort": "Low",
   "watchPaths": ["/Energy"],
   "pollInterval": "00:15:00",
-  "allowedTools": ["browse", "search", "search_markdown", "get_property", "list_types", "list_methods", "invoke_query", "get_property_history", "invoke_operation"]
+  "roles": ["operator"]
 }
 ```
 
@@ -285,8 +284,8 @@ All settings of the agent are `[Configuration]` properties in the agent's JSON f
 | `WatchPaths` | none | Paths whose changes start a background run and whose state is included in it |
 | `PollInterval` | none | Starts a background run at this interval; at most 365 days |
 | `MinRunInterval` | `00:01:00` | Minimum time between the starts of two automatic runs; at most 365 days |
-| `AllowedTools` | read-only tools | See [Tools and permissions](#tools-and-permissions). An empty list leaves only `update_memory` |
-| `Roles` | `["operator"]` | The roles that decide what the tools may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles`. A chat turn runs with these roles, whoever chats; who may chat is decided by the opt-in tag `agent-chat`, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent) |
+| `AllowedTools` | `[]` | The [web tools](#web-tools) of the agent, `web_search` and `web_fetch`; other names are ignored. The graph tools follow from `Roles`, see [Tools and permissions](#tools-and-permissions) |
+| `Roles` | `["reader"]` | The roles that decide which graph tools the agent gets and what they may read, change, run and read the history of, see [Authorization](authorization.md#agents). Also the default when the file has no `Roles`. A chat turn runs with these roles, whoever chats; who may chat is decided by the opt-in tag `agent-chat`, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent) |
 | `TurnTimeout` | `00:05:00` | Time one turn may take; `00:00:00` for no limit, at most about 24 days |
 | `MaxToolCallsPerTurn` | `25` | Tool calls of one turn, see below |
 
@@ -375,24 +374,26 @@ The header has a status chip, **Run now** and **New conversation** (disabled whi
 
 ## Tools and permissions
 
-Each turn offers exactly the tools in `AllowedTools`, plus `update_memory`. What these tools may reach, which subjects and properties are readable for them, which properties they write, which methods they run and which history they read, is decided by the agent's `Roles`, see [Authorization](authorization.md). A call needs both: `invoke_operation` with the role `reader` runs no operation. Both are enforced where the tools are served, not by what the model is told.
+The agent's `Roles` decide everything a turn may do, see [Authorization](authorization.md). When a turn starts, it gets a graph tool only when the roles allow what the tool does somewhere, plus `update_memory` and the [web tools](#web-tools) switched on in `AllowedTools`. Each call then asks the roles again for the member it touches, which subjects and properties are readable, which properties it writes, which methods it runs and which history it reads, so a tool can be offered and a call of it still refused. Both are enforced where the tools are served, for chats and background runs alike, not by what the model is told: a tool outside the turn's set is refused. The edit form and the Settings tab show the tools the roles give.
 
-| Tool | Default | What it does |
+| Tool | Offered when the roles allow | What it does |
 |---|---|---|
-| `browse` | on | Browses the subject tree and reads property values |
-| `search` | on | Finds subjects by title, path, type or property values |
-| `search_markdown` | on | Finds text in Markdown pages and documents and in the [notes of metadata](metadata.md#notes-links-and-tags), with line and snippet |
-| `get_property` | on | Reads one property value |
-| `list_types` | on | Lists interfaces and concrete types, to find subjects by capability |
-| `list_methods` | on | Lists a subject's methods with their kind (`query` or `operation`) and whether they require confirmation |
-| `invoke_query` | on | Calls a `[Query]` method, which only reads |
-| `get_property_history` | on | Reads the recorded history of a property |
-| `invoke_operation` | off | Calls an `[Operation]` method, which can change devices or send something |
-| `set_property` | off | Writes a property value |
-| `edit_markdown` | off | Replaces one passage of a page, see [Changing pages](#changing-pages) |
-| `write_markdown` | off | Replaces the whole text of a page |
+| `browse` | `read` | Browses the subject tree and reads property values |
+| `search` | `read` | Finds subjects by title, path, type or property values |
+| `search_markdown` | `read` | Finds text in Markdown pages and documents and in the [notes of metadata](metadata.md#notes-links-and-tags), with line and snippet |
+| `get_property` | `read` | Reads one property value |
+| `list_types` | `read` | Lists interfaces and concrete types, to find subjects by capability |
+| `list_methods` | `read` | Lists a subject's methods with their kind (`query` or `operation`) and whether they require confirmation |
+| `invoke_query` | `execute` on a query | Calls a `[Query]` method, which only reads |
+| `get_property_history` | `history` | Reads the recorded history of a property |
+| `set_property` | `write` | Writes a property value |
+| `invoke_operation` | `execute` on an operation | Calls an `[Operation]` method, which can change devices, pages or send something |
+| `edit_markdown` | `execute` on an operation | Replaces one passage of a page, see [Changing pages](#changing-pages) |
+| `write_markdown` | `execute` on an operation | Replaces the whole text of a page |
 | `update_memory` | always | Changes the agent's memory |
-| `web_search`, `web_fetch` | off | Search the web and load pages, see [Web tools](#web-tools) |
+| `web_search`, `web_fetch` | switched on per agent | Search the web and load pages, see [Web tools](#web-tools) |
+
+The role `reader` gives the tools down to `get_property_history`, and `operator` all of them. "Somewhere" is generous: a role that allows `execute` only on `SendNotification` gets `invoke_operation`, which then runs only that operation. The tools follow the allow rules of the roles only, so a deny role narrows what the calls may do, not which tools are offered: an agent with `operator` and a role that denies every operation is still offered `invoke_operation` and the page tools, and each of their calls is refused. Agents never create pages: `CreateMarkdownFile` of a folder is administration, which the system rules keep from agents.
 
 Only methods marked `[Query]` or `[Operation]` are visible to the tools, including those that are not [browsable](../development/building-subjects.md#operations) in the UI. A string result longer than 64K characters is cut and ends with a `[truncated: N characters]` line. How agents read, find and change metadata, such as [notes, links and tags](metadata.md#notes-links-and-tags), and the order of folders is in [Metadata: Agents](metadata.md#agents).
 
@@ -407,7 +408,7 @@ Pages and documents, such as these docs under `/Docs`, are the main context abou
 
 ### Changing devices
 
-With `invoke_operation` or `set_property` allowed, the edit form marks the agent as able to change devices and send notifications. The preamble tells it to change something only when asked or when its instructions call for it, and to say what it changed. The [system rules](authorization.md#system-rules) apply whatever the roles allow, to agents and external MCP clients alike:
+With `invoke_operation` or `set_property`, the edit form marks the agent as able to change devices and send notifications. The preamble tells it to change something only when asked or when its instructions call for it, and to say what it changed. The [system rules](authorization.md#system-rules) apply whatever the roles allow, to agents and external MCP clients alike:
 
 - **`set_property` never writes configuration**. It writes only `[State]` properties and refuses one that is also `[Configuration]`, such as `IsEnabled` of an OPC UA server or the mode of a GPIO pin: "Property is not writable: path. The access policy does not allow it." The `set_property` description tells the client that an operation of the subject may change configuration.
 - **Agents are not reachable at all**, including the agent itself: their settings and state are hidden from every tool, and no tool runs their operations, such as Run now, or changes their metadata. A call that names an agent gets the answer for a missing subject, such as "Subject not found." from `invoke_operation` or "No subject at '...' in this storage." from `SetMetadata`, and [`SearchMetadata`](metadata.md#agents) and `search_markdown` leave out their metadata and notes.
@@ -430,7 +431,7 @@ An agent with `invoke_operation` finds `INotificationPublisher` with `list_types
 | `edit_markdown` | `ReplaceText` | Replaces one exact passage that occurs once in the source |
 | `write_markdown` | `ReplaceContent` | Replaces the whole source |
 
-Each tool can be allowed on its own; the edit form marks them "Changes pages and documents". Agents edit existing pages only, because creating a subject or a file is administration, which agents never do, see [System Rules](authorization.md#system-rules). A person creates the page and the agent edits it. `invoke_operation` reaches the operations too, so it can change pages with both tools off. `ReplaceText` and `ReplaceContent` need `execute` on them and `read` on the page's `Content`, which the default role `operator` allows: an agent whose tools include them, or `invoke_operation`, may change pages. To limit an agent to some pages, give it a custom role with `execute` only on the operations below them, and give an agent that reads untrusted text a role that denies `execute` on `**/ReplaceText` and `**/ReplaceContent`, see [Authorization](authorization.md#actions). Everyone who may chat with it can then have it change pages, as a chat turn acts with its roles, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent). People normally change a page in the page editor: the text and layout blocks with `execute` on **Replace Content**, everything else as a full administrator, see [Administration](authorization.md#administration). The browser does not list these operations. They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
+`ReplaceText` and `ReplaceContent` are ordinary operations of a page: running one needs `execute` on it and `read` on the page's `Content`, which `operator` allows, so an agent with `operator` changes pages. `edit_markdown` and `write_markdown` are a convenience for them with the same check, and `invoke_operation` runs them as well; the edit form marks the two tools "Changes pages and documents". Agents edit existing pages only, because creating a subject or a file is administration, which agents never do, see [System Rules](authorization.md#system-rules): a person creates the page and the agent edits it. To let an agent change pages but nothing else, give it `reader` and a custom role that runs only these two operations, and to take page changes from an agent with `operator`, add a role that denies them, see the recipes [page editor](authorization.md#let-an-agent-edit-pages-but-nothing-else) and [no page editing](authorization.md#take-page-editing-away). Everyone who may chat with an agent can have it change pages, as a chat turn acts with its roles, see [Who May Chat With an Agent](authorization.md#who-may-chat-with-an-agent). People normally change a page in the page editor: the text and layout blocks with `execute` on **Replace Content**, everything else as a full administrator, see [Administration](authorization.md#administration). The browser does not list these operations. They write like the page editor, and an open page updates as after a save. JSON and other files cannot be changed.
 
 The operations change the text and the layout blocks and refuse:
 
@@ -448,7 +449,7 @@ Before you allow page changes:
 
 #### Editing page layout
 
-With `execute` on **Replace Text** or **Replace Content** of a page, the Markdown tools and `invoke_operation` may add, change, remove and move its layout blocks.
+Where its roles let it run `ReplaceText` or `ReplaceContent` of a page, an agent may add, change, remove and move the page's layout blocks through the Markdown tools and `invoke_operation`.
 
 - **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
@@ -460,7 +461,7 @@ With `execute` on **Replace Text** or **Replace Content** of a page, the Markdow
 
 ### Web tools
 
-`web_search` and `web_fetch` let an agent search the web and load pages, such as a forecast or a device manual. Both are off by default and carry the warning "Loads untrusted web content" in the edit form. The model's backend runs them, not HomeBlaze, so HomeBlaze cannot refuse a call.
+`web_search` and `web_fetch` let an agent search the web and load pages, such as a forecast or a device manual. They touch no member, so no role decides them: they are the only tools switched on and off per agent, in `AllowedTools` and on the Tools tab of the edit form, and are off by default. The edit form marks them "Loads untrusted web content" and, while one is on, warns that text from the web can steer the agent, more strongly when its roles may also write, run operations or read members with an opt-in tag, see [Security](#security). The model's backend runs them, not HomeBlaze, so HomeBlaze cannot refuse a call.
 
 | | Claude CLI provider | Anthropic provider |
 |---|---|---|
@@ -476,11 +477,12 @@ With `execute` on **Replace Text** or **Replace Content** of a page, the Markdow
 
 ## Security
 
-- **Prompt injection**: names and values from the graph, pages and documents reach the model and can try to steer it. The prompt calls them data, but the real defense is the tool scope: allow `invoke_operation` and `set_property` only to agents whose inputs you trust, and narrow what they reach with a [custom role](authorization.md#custom-roles).
-- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. Allow page changes, including through `invoke_operation`, only to agents whose inputs you trust. No agent can add HTML, scripts or other active content, and with `execute` on the page operations it can rearrange the page and show any subject on it, but not create, change or remove a device.
-- **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Do not combine them with `invoke_operation`, `set_property` or the page tools unless you accept that risk; a read-only agent can at worst report something wrong.
+- **Prompt injection**: names and values from the graph, pages and documents reach the model and can try to steer it. The prompt calls them data, but the real defense is the roles: give `operator`, or any role that writes or runs operations, only to agents whose inputs you trust, and narrow what they reach with a [custom role](authorization.md#custom-roles), such as [operator without operations](authorization.md#operator-without-operations).
+- **Pages**: pages are the main context of people and other agents, and a `{{ path }}` expression is evaluated whenever a page is shown or read. An agent with `operator` changes page text that other agents and people read, so a steered agent can plant instructions that persist. Give agents that read untrusted text a role that denies page editing, see [no page editing](authorization.md#take-page-editing-away). No agent can add HTML, scripts or other active content; where it may edit a page, it can rearrange the page and show any subject on it, but not create, change or remove a device.
+- **Memory**: `update_memory` is always offered, so text the agent read, from the web or the graph, can persist in its memory and steer later runs. Review the memory of agents with web tools on the Memory tab.
+- **Web content**: with web tools, anyone who controls a page or search result the agent reads can try to steer it, a far larger group than those who can change your graph. Even an agent that only reads can be steered to send what it reads out: in the address of a fetched page or a search query, or through an operation that sends data, such as a notification or Play URI or a stream of a Sonos player. Give an agent with web tools only the roles it needs to read, and do not combine them with roles that write, run operations or edit pages unless you accept that risk.
 - **Privacy and local network**: a web request tells the site or search provider what the agent looked up. An agent on the Claude CLI provider with `web_fetch` can be steered into loading pages from your local network; allow it only for agents whose instructions and inputs you trust.
-- **Recent logs and events**: `Get Recent Logs` and `Get Recent Events` of the host system return entries of every subject that are not filtered by roles, so they can show values the roles otherwise hide. No built-in role but `everything` runs them; allow them to an agent or external MCP client that analyzes the system with a custom role, see [Let an Agent Read the Logs and Events](authorization.md#let-an-agent-read-the-logs-and-events).
+- **Recent logs and events**: `Get Recent Logs` and `Get Recent Events` of the host system return entries of every subject that are not filtered by roles, so they can show values the roles otherwise hide. No built-in role runs them; allow them to an agent or external MCP client that analyzes the system with a custom role, see [Let an Agent Read the Logs and Events](authorization.md#let-an-agent-read-the-logs-and-events).
 - **Secrets**: tools expose only state, which a secret cannot be, and pages and page tools never show a secret value (see [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages)). The API key of a provider is stored in `Data/Secrets.json`, like other secrets, and its JSON file holds a reference; protect the data folder.
 - **Audit**: every tool call is recorded in the timeline with previews of its arguments and result.
 - **CLI isolation**: see [How a turn runs the CLI](#how-a-turn-runs-the-cli).
@@ -543,7 +545,7 @@ Each agent keeps its data in the `Agents` folder of the [data folder](configurat
 | The request is too long for the model | Start a new conversation, or lower `HistoryTokenBudget` of the provider |
 | The agent is not running. | The agent is stopped or still starting. Check the status and the log |
 | Invalid configuration: ... | An interval is out of range, such as a poll interval above 365 days. Correct it in the edit form |
-| Invalid roles: ... | A role of the agent cannot be used, such as "Role 'X' is not defined." for a name in the agent's file that is no role. Every tool call is denied until the roles are fixed in the edit form or with the operations of the `Authorization` subject and its roles; the status clears as soon as they are, see [Invalid Roles](authorization.md#invalid-roles) |
+| Invalid roles: ... | A role of the agent cannot be used, such as "Role 'X' is not defined." for a name in the agent's file that is no role. The agent gets no graph tools and every tool call is denied until the roles are fixed in the edit form or with the operations of the `Authorization` subject and its roles; the status clears as soon as they are, see [Invalid Roles](authorization.md#invalid-roles) |
 | ... is not permitted. The access policy does not allow it. | The agent's roles do not allow the call. Give it a role that does, see [Authorization](authorization.md). `CreateMarkdownFile` is never allowed to an agent |
 | You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator. | No role of the person allows `execute` on the chat of the agent. Give them a role with the tag `agent-chat`, see [Chat With Agents](authorization.md#chat-with-agents) |
 | Set the endpoint of the provider to an http or https URL without credentials, query or fragment, or leave it empty for OpenAI. | Fix `Endpoint` of the provider, see [OpenAI-compatible endpoints](#openai-compatible-endpoints) |
