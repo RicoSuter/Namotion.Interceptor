@@ -177,6 +177,20 @@ public class AutomationRuleTestNowTests
     }
 
     [Fact]
+    public async Task WhenTheCallerMayNotReadTheEventSource_ThenTestNowReportsItAsMissing()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(("retract", Retract())));
+        var permissions = new TestUserPermissions { NotVisible = { host.Button } };
+
+        // Act
+        var result = host.Rule("retract").TestNow(permissions);
+
+        // Assert
+        Assert.Equal("No subject at /Button", result.Triggers[1].Note);
+    }
+
+    [Fact]
     public async Task WhenTestNowGetsPermissionsThatDenyAll_ThenItTreatsEveryValueAsMissing()
     {
         // Arrange
