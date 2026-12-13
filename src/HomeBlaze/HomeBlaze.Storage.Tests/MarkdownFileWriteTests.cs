@@ -1452,6 +1452,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => markdown.ReplaceContentAsync(
             view.Replace("***", newJson).Replace("Title=A", "Title=B"), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("Only layout blocks can be added", exception.Message);
+        Assert.Contains("references to existing subjects that the roles let the caller read", exception.Message);
         Assert.Equal(content, ReadFile("Plant.md"));
     }
 
