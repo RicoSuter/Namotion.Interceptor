@@ -9,7 +9,7 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// What a principal may see and do, decided with the policy of its roles, kind and administrator setting from one
-/// authorization snapshot: people, visitors, agents, the <c>/mcp</c> client and automations. Only a
+/// authorization snapshot: people, visitors, agents and the <c>/mcp</c> client. Only a
 /// <see cref="PrincipalKind.Person"/> is a full administrator; the system rules reserve administration for administrators
 /// and refuse agents to non-human principals and visitors. Its answers never change; the answers about
 /// subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.

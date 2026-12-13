@@ -28,7 +28,6 @@ On this page:
 - [Agents](#agents): the `Roles` setting, the tools they give, the "Invalid roles" status and [who may chat with an agent](#who-may-chat-with-an-agent)
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths), [Page Expressions](#page-expressions) and [Remote Access](#remote-access)
-- [Changes From Earlier Builds](#changes-from-earlier-builds): what replaces the removed roles and actions
 - [Known Limits](#known-limits) and the [follow-ups](#follow-ups)
 
 ---
@@ -403,7 +402,7 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 A deny rule narrows what the roles of its holder allow, and nothing else. A role with deny rules, such as one that keeps a person or an agent away from the cameras, therefore also needs:
 
 1. **No page editing**: add the starter role [`no-page-editing`](#no-page-editing) when its holders must not steer agents with broader roles. `operator` edits the text of pages, and an agent that reads such a page can act on text placed there with its own roles.
-2. **No other text that agents read**: `no-page-editing` closes only the text of pages. Metadata notes (**Set Metadata**, and `write` on the tag `metadata`), writable text state and operations that send text, such as notifications, stay open to `operator`. Deny them as well when its holders must not place text that agents with broader roles read, see [Known Limits](#known-limits).
+2. **No other text that agents read**: `no-page-editing` closes only the text of pages. Metadata notes (**Set Metadata**, and `write` on the tag `metadata`), writable text state and operations that send text, such as notifications, stay open to `operator`. Deny them as well when its holders must not place text that agents with broader roles read.
 3. **No chat with broader agents**: do not combine it with [`agent-chat`](#agent-chat) for agents whose roles lack its deny rules, as chatting acts with the agent's roles, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 4. **No raw source of pages that show what it denies**: **Read Raw Content** of a page shows the non-secret configuration of its blocks, also of subjects the roles hide, and the page editor and `search_markdown` use it. Deny `execute` on `ReadRawContent`, or `read`, on such pages, see [Known Limits](#known-limits).
 
@@ -583,7 +582,7 @@ Only full administrators manage users and the `mcp` key: no role lets anybody el
 | "Remove" | Removes the user and ends their sessions |
 | "Create Key", "Revoke Key" of `mcp` | Create and remove the key of the external MCP endpoint, which is closed without one, see [Anonymous and MCP](#anonymous-and-mcp) |
 
-The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers every role to a full administrator and none to anybody else. The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
+The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers every role to a full administrator and none to anybody else. The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove a user and reset a password ask for confirmation first and say what they do.
 
 The pane of a user disables the operations that do not apply to the user, with the reason as tooltip: "Remove", "Reset Password", "Lock", "Unlock", "Set Display Name" and "Set Administrator" on the built-in users, and "Create Key" and "Revoke Key" on every user but `mcp`. Passwords, initial passwords included, and security stamps are never part of a user. Every change of a user, role or the `mcp` key is logged without secrets, as are sign-ins, failed sign-ins and lockouts, which is the record available until an audit trail exists.
 
@@ -750,25 +749,6 @@ In the browser the same rule holds for each viewer: a page expression, and a val
 
 ---
 
-## Changes From Earlier Builds
-
-Earlier builds of this authorization model had roles, actions and rules that are removed. Nothing is migrated automatically. The authentication database was created anew, so HomeBlaze cannot open one of an earlier build: stop HomeBlaze, delete `authentication.db` and `authentication.db.seeded` in the [data folder](configuration.md#data-folder), start it, claim `admin` as on the [First Start](#first-start), and create the users and custom roles again as the table below describes. An agent or another file that names `everything` or `agent` is denied everything, as these roles are not defined any more, until the role is removed from it.
-
-| Removed | Use instead |
-|---------|-------------|
-| The built-in role `everything` | The setting "Administrator" for the people who administer, set with "Set Administrator", see [Administrator](#administrator). Remove `everything` from their roles |
-| The built-in role `agent` | `reader`, the default roles of a new agent, or `operator` with [`no-page-editing`](#no-page-editing) for an agent that acts but changes no page |
-| `operator` as the default roles of a new agent and of an agent file without `roles` | `reader` is the default now; give an agent `operator` where it should act |
-| The action `edit` | `execute` on **Replace Text** and **Replace Content** of pages, which `operator` and [`page-editor`](#page-editor) allow |
-| The action `administer` | The setting "Administrator": the [system rules](#system-rules) reserve configuration, the members that hold subjects and the operations tagged `administration` for administrators |
-| Delegated user management (`administer` on users, assigning only the roles you hold) | Only full administrators manage users. Others read roles and users with [`security-auditor`](#security-auditor) |
-| `write`, `execute` or `history` without `read` | Add `read` on the same members, as every action needs read, see [Five Rules](#five-rules) |
-| Graph tool names in the `AllowedTools` of an agent | Nothing: the roles decide the graph tools, and these names are ignored. `AllowedTools` holds only `web_search` and `web_fetch`, see [Agents](#agents) |
-| Chatting with an agent by holding every role of the agent | The opt-in tag `agent-chat`, see [Agent Chat](#agent-chat) |
-| Allowing an unfiltered query by its path or type | Name the tag `unfiltered` in the rule, see [Log Reader](#log-reader) |
-
----
-
 ## Known Limits
 
 - **Derived properties**: a rule on a derived property applies to that property, even when it is computed from properties the roles do not allow to read. Deny the derived property as well.
@@ -801,8 +781,7 @@ Earlier builds of this authorization model had roles, actions and rules that are
 - **Chatting acts as the agent**: see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 - **Logs and events are not filtered**: the entries of `Get Recent Logs` and `Get Recent Events` are not filtered by roles, so only roles that name `unfiltered` get them, and those get every entry, see [Unfiltered Queries](#unfiltered-queries).
 - **Deny rules and invalid roles bind administrators as well**: an administrator who hides users and roles from themselves with a deny rule, or holds a role that cannot be used, recovers with `--reset-admin`, see [Recovery](#recovery).
-- **Page editing is part of `operator`**: whoever may edit a page can place text that agents with broader roles read and act on, so a role with deny rules whose holders must not steer such agents needs [`no-page-editing`](#no-page-editing) as well, see [Narrowing Checklist](#narrowing-checklist).
-- **`no-page-editing` closes pages only**: metadata notes, writable text state and operations that send text stay open to `operator`, so a holder can still place text that agents read there, see [Narrowing Checklist](#narrowing-checklist).
+- **Page editing and other text that agents read**: `operator` can place text that agents with broader roles read and act on, in pages and elsewhere, and `no-page-editing` closes pages only, see [Narrowing Checklist](#narrowing-checklist).
 - **The `Authorization` subject over OPC UA**: a started OPC UA server never exposes the members of the access control subjects, but the `Authorization` subject in a storage folder still shows up there as an object without members, named by its key in the folder, such as `Authorization.json`. An OPC UA client therefore sees that it exists, though nothing in it, see [OPC UA](opc-ua.md#opc-ua-server).
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 
