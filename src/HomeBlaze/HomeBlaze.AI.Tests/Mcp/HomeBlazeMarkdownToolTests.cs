@@ -150,7 +150,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, TestAccessPolicies.Everything(root));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, TestAccessPolicies.AllowAll(root));
         // The read-only server offers neither the Markdown tools nor invoke_operation, so the call goes to the invoker they share.
         var invoker = new McpMethodInvoker(() => root, configuration, services, NullLogger.Instance, isReadOnly);
         var arguments = methodName == HomeBlazeMarkdownToolProvider.ReplaceContentMethodName

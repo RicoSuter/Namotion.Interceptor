@@ -205,7 +205,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         // Arrange
         var (room, _) = HomeBlazeMcpToolProviderTests.CreateTestSetup(isReadOnly: false);
         var configuration = HomeBlazeMcpConfigurationFactory.Create(
-            CreateServices(), () => room, isReadOnly: true, allowsAll ? AllowAllMcpAccessPolicy.Instance : TestAccessPolicies.Everything(room));
+            CreateServices(), () => room, isReadOnly: true, allowsAll ? AllowAllMcpAccessPolicy.Instance : TestAccessPolicies.AllowAll(room));
         var tools = new McpToolFactory(room, configuration).CreateTools().ToDictionary(tool => tool.Name);
 
         // Act
@@ -242,7 +242,7 @@ public class HomeBlazeMcpConfigurationFactoryTests
         var subject = room.TryGetRegisteredSubject()!;
         var property = subject.TryGetProperty(nameof(TestThing.Temperature))!;
         IMcpAccessPolicy CreatePolicy() => policyAllowsAll
-            ? TestAccessPolicies.Everything(room)
+            ? TestAccessPolicies.AllowAll(room)
             : new AuthorizationMcpAccessPolicy(() => AuthorizationPolicy.DenyAll);
 
         // Act
