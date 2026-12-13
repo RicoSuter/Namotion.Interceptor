@@ -355,6 +355,12 @@ Because each add and remove is O(1) once the collection is large, attaching or d
 - **Lifecycle lock before `lock(data)`**: the attach and the detach of a derived property take `lock(data)` briefly under the lifecycle lock. Nothing under `lock(data)` takes the lifecycle lock, because getters and publications, which may write subject-typed properties and so enter the lifecycle, never run under `lock(data)`.
 - **`lock(data)` before the used-by leaf lock**: the commit and the detach change used-by collections under `lock(data)`, and the leaf lock takes nothing further. The detach also reads the subject's attachments under `lock(data)`, lock-free.
 - **No two data locks nest**: a commit sets its dependencies without taking the locks of their sources, so [dependency cycles](#dependency-cycles) between derived properties cannot form a lock cycle.
+- **A derived getter or setter takes no subject lock of its own**: a derived property has no backing storage that a concurrent access could tear. Each access inside its getter or setter takes and releases the lock of the subject it accesses, so derived properties add no lock nesting between subjects.
+  - Generated `[Derived]` getters and setters are not intercepted.
+  - Dynamic ones (registry) are read and written through `IInterceptorExecutor.GetPropertyValue` and `SetPropertyValue`, so the observer and the interceptors see them. The terminal calls the registry's delegate under the subject's lock; the delegate releases it around the getter or setter and takes it again before returning, so a write still commits under the lock after the setter.
+  - The delegate releases only the terminal's hold, so a getter or setter whose caller already holds the subject's lock runs under it, as a generated `[Derived]` getter does.
+  - A write of a subject-typed property reads the value back under the lifecycle lock, which takes the subject's lock inside the lifecycle lock, always in this order. The same holds for the recalculations and publications that a write inside a setter triggers.
+  - Nesting comes only from code that runs under a subject's lock, such as the delegates of a dynamic property with backing data, see [Add properties](../registry.md#add-properties).
 
 The design avoids two lock-order inversions with the lifecycle lock that holding `lock(data)` during a getter or a publication would cause:
 

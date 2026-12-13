@@ -138,7 +138,25 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
-A read of a dynamic derived property, including one added with `AddDerivedAttribute`, during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property. A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default, which is not supported. A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
+#### Locking
+
+Reads and writes of every dynamic property pass the interceptors. Which lock their delegates run under depends on the kind of property:
+
+| Kind | `getValue` and `setValue` run | The delegates must |
+|---|---|---|
+| With backing data: `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
+| Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock unless the caller already holds it, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
+
+- Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.
+- A caller that already holds the subject's lock, such as code that locks `SyncRoot` to take a snapshot, keeps it through the getter or setter, so the deadlock above is possible again.
+- A derived getter that reads several properties of its own subject can see some of them before and some after a concurrent write. The recalculation after the write brings the derived value back in line, as for a generated `[Derived]` property.
+- A derived setter's writes are not atomic with the setter's own commit.
+
+#### Cycles
+
+- A read of a dynamic derived property during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property.
+- A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default. This is not supported.
+- A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
 
 ### Lifecycle tracking for dynamic properties
 
