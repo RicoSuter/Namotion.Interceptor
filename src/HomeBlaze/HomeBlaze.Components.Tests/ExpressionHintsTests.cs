@@ -58,7 +58,9 @@ public class ExpressionHintsTests
     [InlineData("/Weather/Temperature > (Limit??5)")]
     [InlineData("/Weather/Temperature > max(Limit, 5)")]
     [InlineData("/Weather/Temperature > min(Limit,5)")]
-    public void WhenAWordIsAnOperandOfCoalesceOrAFunction_ThenItIsAPathWithoutATextHint(string text)
+    [InlineData("/Weather/Temperature > Limit ?? 5")]
+    [InlineData("/Weather/Temperature > Limit??5")]
+    public void WhenAWordIsInParenthesesInAFunctionOrBeforeCoalesce_ThenItGetsNoTextHint(string text)
     {
         // Act
         var hints = GetShownHints(text, Variables, path => path == "/Weather/Temperature" ? 21.5 : null);
