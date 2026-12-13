@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Security;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Authorization;
 
@@ -15,7 +16,7 @@ namespace HomeBlaze.Authorization;
 [SubjectIcon("Badge")]
 [ExcludeFromCreation]
 [InterceptorSubject]
-public partial class Role : IConfigurable
+public partial class Role : IConfigurable, IHiddenFromConnectors
 {
     /// <summary>
     /// The names of the built-in or custom roles whose rules this role includes.
