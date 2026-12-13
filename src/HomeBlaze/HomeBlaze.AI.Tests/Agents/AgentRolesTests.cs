@@ -144,6 +144,86 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.Equal(21.5m, graph.Root.Temperature);
     }
 
+    [Fact]
+    public async Task WhenAWatchPathPointsAtTheStateOfAnotherAgent_ThenItIsNotDeliveredWhileAnOrdinaryStateIs()
+    {
+        // Arrange
+        await using var test = await AgentTestContext.StartAsync(agent =>
+        {
+            agent.Roles = [BuiltInRoles.OperatorName];
+            agent.WatchPaths = ["/Humidity", "/Other/Status"];
+        });
+        var other = AgentTestContext.CreateAgent(test.Services);
+        test.Root.Children = new Dictionary<string, IInterceptorSubject>(test.Root.Children) { ["Other"] = other };
+        test.Root.Humidity = 55;
+
+        // Act
+        await test.RunNowAndWaitAsync();
+
+        // Assert
+        var lines = test.Provider.Requests[^1].UserMessage.ReplaceLineEndings("\n").Split('\n');
+        var stateLines = lines.SkipWhile(line => line != "```jsonl").Skip(1).TakeWhile(line => line != "```")
+            .Select(line => JsonDocument.Parse(line).RootElement)
+            .ToList();
+        Assert.Equal(2, stateLines.Count);
+        Assert.Equal("/Humidity", stateLines[0].GetProperty("path").GetString());
+        Assert.Equal(55, stateLines[0].GetProperty("property").GetProperty("value").GetDecimal());
+        Assert.Equal("/Other/Status", stateLines[1].GetProperty("path").GetString());
+        Assert.False(stateLines[1].TryGetProperty("property", out _));
+        Assert.Contains("not found", stateLines[1].GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task WhenTheRolesHideAPartOfAWatchedBranch_ThenTheBackgroundMessageLeavesItOut()
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes", ("nocellar", new Role
+        {
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+        }));
+        AddDevices(graph);
+        var agent = new LlmAgent(graph.AgentServices, NullLogger<LlmAgent>.Instance) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        await AttachAndWaitForStartAsync(graph, agent);
+
+        // Act
+        var runCount = agent.RunCount;
+        agent.RunNow();
+        await AsyncTestHelpers.WaitUntilAsync(() => agent.RunCount > runCount && !agent.IsBusy, message: "The background run should finish.");
+
+        // Assert
+        var message = graph.Provider.Requests[^1].UserMessage;
+        Assert.Contains("/Devices/Kitchen", message);
+        Assert.DoesNotContain("Cellar", message);
+    }
+
+    [Fact]
+    public async Task WhenAWatchedChangeIsHiddenByTheRoles_ThenItStartsNoRunWhileAReadableOneDoes()
+    {
+        // Arrange
+        var graph = await CreateGraphAsync("# Notes", ("nocellar", new Role
+        {
+            Includes = [BuiltInRoles.OperatorName],
+            Deny = [new PermissionRule { Paths = ["Devices/Cellar/**"], Actions = [PermissionAction.Read] }]
+        }));
+        AddDevices(graph);
+        var logger = new RecordingLogger<LlmAgent>();
+        var agent = new LlmAgent(graph.AgentServices, logger) { Roles = ["nocellar"], WatchPaths = ["/Devices"], MinRunInterval = TimeSpan.Zero };
+        await AttachAndWaitForStartAsync(graph, agent);
+        var devices = (AgentTestRoot)graph.Root.Children["Devices"];
+
+        // Act
+        ((TestThing)devices.Children["Cellar"]).Temperature = 5;
+        ((TestThing)devices.Children["Kitchen"]).Temperature = 25;
+        await AsyncTestHelpers.WaitUntilAsync(() => agent.RunCount == 1, message: "The readable change should start a run.");
+
+        // Assert
+        // Changes are evaluated in order, so once the later readable change has started a run, the hidden one was evaluated too.
+        var runRequest = Assert.Single(logger.Entries, entry => entry.Message.Contains("requests a background run", StringComparison.Ordinal));
+        Assert.Contains("/Devices/Kitchen", runRequest.Message);
+    }
+
+
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, false)]
     [InlineData(BuiltInRoles.OperatorName, true)]

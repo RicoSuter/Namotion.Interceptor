@@ -1,6 +1,5 @@
 @using global::HomeBlaze.Components.Inputs
 @using Namotion.Interceptor.Registry.Abstractions
-@using Namotion.Interceptor.Authorization
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(LlmAgent))]
 @implements ISubjectEditComponent
@@ -9,6 +8,10 @@
 
 @if (Agent is not null)
 {
+    // Once per render, from the roles being edited, so the tools and the warning follow a change before it is saved.
+    var rolesPolicy = AuthorizationService.GetPolicy(_roles).Policy;
+    var graphTools = AgentToolOptions.CreateGraphOptions(AgentToolNames.Derive(rolesPolicy, _webTools));
+    var webWarning = AgentToolOptions.GetWebWarning(rolesPolicy, _webTools);
     <MudForm>
         <div class="agent-edit">
             <MudTabs Elevation="0" KeepPanelsAlive="true" MinimumTabWidth="0" Class="agent-edit-tabs" TabPanelsClass="agent-edit-panels">
@@ -140,7 +143,7 @@
                     <TabContent>
                         <span class="d-inline-flex align-center gap-1" data-testid="agent-edit-tab-tools">
                             Tools
-                            @if (WebWarning is not null)
+                            @if (webWarning is not null)
                             {
                                 <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" data-testid="agent-edit-tab-tools-warning" />
                             }
@@ -151,9 +154,6 @@
                         <MudText Typo="Typo.body2" Class="mb-2">
                             The roles on the General tab decide the graph tools: a tool is offered when the roles allow what it does somewhere. update_memory is always available, so the agent can keep its notes.
                         </MudText>
-                        @{
-                            var graphTools = AgentToolOptions.CreateGraphOptions(ToolNames);
-                        }
                         @if (graphTools.Count == 0)
                         {
                             <MudText Typo="Typo.body2" Color="Color.Warning" data-testid="agent-edit-derived-tools-none">None: the roles allow no graph tool.</MudText>
@@ -182,7 +182,7 @@
                                 </MudItem>
                             }
                         </MudGrid>
-                        @if (WebWarning is { } webWarning)
+                        @if (webWarning is not null)
                         {
                             <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3" data-testid="agent-edit-web-warning">@webWarning</MudAlert>
                         }
@@ -247,13 +247,6 @@
     private LlmAgent? Agent => Subject as LlmAgent;
 
     private string? SelectedProviderTitle => (_selectedProvider as ITitleProvider)?.Title;
-
-    // From the roles being edited, so the tools and the warning follow a change before it is saved.
-    private AuthorizationPolicy RolesPolicy => AuthorizationService.GetPolicy(_roles).Policy;
-
-    private IReadOnlyList<string> ToolNames => AgentToolNames.Derive(RolesPolicy, _webTools);
-
-    private string? WebWarning => AgentToolOptions.GetWebWarning(RolesPolicy, _webTools);
 
     private string ModelHelperText => AgentModelHelpText.Format(_selectedProvider, SelectedProviderTitle);
 
