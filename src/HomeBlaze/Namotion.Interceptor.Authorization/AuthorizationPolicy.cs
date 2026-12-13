@@ -239,11 +239,17 @@ public sealed class AuthorizationPolicy
     // and without opt-in tags none does.
     private string? FindUncoveredOptInTag(ulong bit, ref MatchContext context)
     {
+        if (_optInTags is null)
+        {
+            return null;
+        }
+
         foreach (var rule in _allow)
         {
             if ((rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny: false, ref context))
             {
-                return _optInTags!.GetName(GetUncoveredOptInTags(rule, ref context));
+                var uncovered = GetUncoveredOptInTags(rule, ref context);
+                return uncovered == 0 ? null : _optInTags.GetName(uncovered);
             }
         }
 
