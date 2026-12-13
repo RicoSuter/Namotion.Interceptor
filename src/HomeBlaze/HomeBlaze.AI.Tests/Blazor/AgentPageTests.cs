@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Abstractions;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
@@ -16,7 +17,8 @@ namespace HomeBlaze.AI.Tests.Blazor;
 
 /// <summary>
 /// The agent page shows the chat, the timeline, the activity and the memory, and saves the memory, only to a person who may
-/// run the chat operation of the agent, checked again on every send and save.
+/// run the chat operation of the agent, checked again on every send and save. A test changes the permissions of a rendered
+/// component through its renderer, which reads them while it renders.
 /// </summary>
 public sealed class AgentPageTests : WidgetAccessTestBase
 {
@@ -31,6 +33,11 @@ public sealed class AgentPageTests : WidgetAccessTestBase
             options: new AgentTestOptions { HasMethodProperties = true, CustomRoles = [AgentChatPermissionTests.AgentChatRole] });
         await _test.Agent.ChatAsync(SecretText, CancellationToken.None);
         await _test.Agent.Memory.UpdateAsync([AgentMemoryChange.Set("secret/key", "secret value")], CancellationToken.None);
+
+        // The work after the chat turn holds the turn gate; once it is done and the agent is idle, no state change of the
+        // agent renders a page again behind the back of a test that changes the permissions.
+        await _test.Agent.WaitForTurnGateAsync();
+        await _test.WaitUntilTurnEndedAsync(ServiceStatus.Running);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(_test.Services.AuthorizationService);
     }
@@ -90,15 +97,15 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenAgentChatIsRevokedWhileTheChatIsOpen_ThenSendingIsRefused()
+    public async Task WhenAgentChatIsRevokedWhileTheChatIsOpen_ThenSendingIsRefused()
     {
         // Arrange
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, Agent));
-        tab.Find("textarea").Input("open the door");
-        Permissions.CannotInvoke.Add(ChatMember);
+        await tab.Find("textarea").InputAsync(new() { Value = "open the door" });
+        await tab.InvokeAsync(() => Permissions.CannotInvoke.Add(ChatMember));
 
         // Act
-        tab.Find("[data-testid='agent-chat-send']").Click();
+        await tab.Find("[data-testid='agent-chat-send']").ClickAsync(new());
 
         // Assert
         Assert.Equal([SecretText, "[quiet] nothing new"], Agent.Timeline.Entries.Select(entry => entry.Text));
@@ -159,18 +166,18 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenTheMemoryEditorSavesWithoutAgentChat_ThenItIsRefused()
+    public async Task WhenTheMemoryEditorSavesWithoutAgentChat_ThenItIsRefused()
     {
         // Arrange
         var page = RenderPage();
         SelectTab(page, "Memory");
-        page.Find("[data-testid='agent-memory-add']").Click();
-        page.Find("[data-testid='agent-memory-key'] input").Input("preferences/quiet-hours");
-        page.Find("[data-testid='agent-memory-value'] textarea").Input("22:00 to 07:00");
-        Permissions.CannotInvoke.Add(ChatMember);
+        await page.Find("[data-testid='agent-memory-add']").ClickAsync(new());
+        await page.Find("[data-testid='agent-memory-key'] input").InputAsync(new() { Value = "preferences/quiet-hours" });
+        await page.Find("[data-testid='agent-memory-value'] textarea").InputAsync(new() { Value = "22:00 to 07:00" });
+        await page.InvokeAsync(() => Permissions.CannotInvoke.Add(ChatMember));
 
         // Act
-        page.Find("[data-testid='agent-memory-save']").Click();
+        await page.Find("[data-testid='agent-memory-save']").ClickAsync(new());
 
         // Assert
         Assert.Equal(["secret/key"], Agent.Memory.GetSnapshot().Entries.Select(entry => entry.Key));
@@ -193,17 +200,20 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenAgentChatIsTakenAway_ThenTheChatInputFollows()
+    public async Task WhenAgentChatIsTakenAway_ThenTheChatInputFollows()
     {
         // Arrange
         var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, Agent));
 
         // Act
-        Permissions.CannotInvoke.Add(ChatMember);
-        Permissions.RaiseChanged();
+        await tab.InvokeAsync(() =>
+        {
+            Permissions.CannotInvoke.Add(ChatMember);
+            Permissions.RaiseChanged();
+        });
 
         // Assert
-        tab.WaitForAssertion(() => Assert.Empty(tab.FindAll("textarea")));
+        await tab.WaitForAssertionAsync(() => Assert.Empty(tab.FindAll("textarea")));
         Assert.Contains(AgentChatTab.RefusalText, tab.Markup);
     }
 
@@ -222,25 +232,27 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenNewConversationIsClickedAfterItWasTakenAwayWithoutANotification_ThenItIsRefusedAndNothingIsReset()
+    public async Task WhenNewConversationIsClickedAfterItWasTakenAwayWithoutANotification_ThenItIsRefusedAndNothingIsReset()
     {
         // Arrange
         var dialogs = Render<MudDialogProvider>();
         var page = RenderPage();
         var button = page.Find("[data-testid='agent-new-conversation']");
         Assert.False(button.HasAttribute("disabled"));
-        Permissions.CannotInvoke.Add(Agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!);
+        await page.InvokeAsync(() => Permissions.CannotInvoke.Add(Agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!));
 
-        // Act
-        button.Click();
+        // Act: the click completes once the refusal is closed.
+        var click = button.ClickAsync(new());
 
         // Assert
-        dialogs.WaitForAssertion(() => Assert.Contains(AccessDeniedTexts.Title, dialogs.Markup));
+        await dialogs.WaitForAssertionAsync(() => Assert.Contains(AccessDeniedTexts.Title, dialogs.Markup));
+        await dialogs.FindAll("button").First(candidate => candidate.TextContent.Contains("OK", StringComparison.Ordinal)).ClickAsync(new());
+        await click;
         Assert.DoesNotContain(Agent.Timeline.Entries, entry => entry.Kind == AgentTimelineEntryKind.Divider);
     }
 
     [Fact]
-    public void WhenTheRefusalClears_ThenTheEnterListenerIsAttachedAgain()
+    public async Task WhenTheRefusalClears_ThenTheEnterListenerIsAttachedAgain()
     {
         // Arrange
         var module = JSInterop.SetupModule("./_content/HomeBlaze.AI.Blazor/AgentChatTab.razor.js");
@@ -251,13 +263,16 @@ public sealed class AgentPageTests : WidgetAccessTestBase
         var attachCallsWhileRefused = module.Invocations["attachEnterToSend"].Count;
 
         // Act
-        Permissions.CannotInvoke.Clear();
-        Permissions.RaiseChanged();
-        tab.WaitForAssertion(() => Assert.NotEmpty(tab.FindAll("textarea")));
+        await tab.InvokeAsync(() =>
+        {
+            Permissions.CannotInvoke.Clear();
+            Permissions.RaiseChanged();
+        });
+        await tab.WaitForAssertionAsync(() => Assert.NotEmpty(tab.FindAll("textarea")));
 
         // Assert
         Assert.Equal(0, attachCallsWhileRefused);
-        tab.WaitForAssertion(() => Assert.Single(module.Invocations["attachEnterToSend"]));
+        await tab.WaitForAssertionAsync(() => Assert.Single(module.Invocations["attachEnterToSend"]));
     }
 
     // Decides as a signed-in person holding the roles, with the roles of this graph.
