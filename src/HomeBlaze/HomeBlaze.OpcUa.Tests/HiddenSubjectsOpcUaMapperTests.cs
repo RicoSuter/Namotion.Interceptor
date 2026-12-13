@@ -1,0 +1,112 @@
+using HomeBlaze.OpcUa.Tests.Subjects;
+using Namotion.Interceptor;
+using Namotion.Interceptor.OpcUa.Mapping;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
+using Xunit;
+
+namespace HomeBlaze.OpcUa.Tests;
+
+public class HiddenSubjectsOpcUaMapperTests
+{
+    private readonly HiddenSubjectsOpcUaMapper _mapper = HiddenSubjectsOpcUaMapper.CreateServerMapper();
+
+    [Fact]
+    public void WhenPropertyIsState_ThenServerMapperMapsIt()
+    {
+        // Arrange
+        var root = CreateRoot();
+
+        // Act
+        var isMapped = _mapper.TryGetMapping(GetProperty(root, nameof(TestRoot.Temperature)), root, out var mapping);
+
+        // Assert
+        Assert.True(isMapped);
+        Assert.Equal(nameof(TestRoot.Temperature), mapping!.BrowseName);
+    }
+
+    [Fact]
+    public void WhenMemberOfOrdinarySubjectHasOpcUaAttribute_ThenServerMapperMapsIt()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var property = GetProperty(root.Children["plain"], nameof(MemberTestSubject.Secret));
+
+        // Act
+        var isMapped = _mapper.TryGetMapping(property, root, out var mapping);
+
+        // Assert
+        Assert.True(isMapped);
+        Assert.Equal("Secret", mapping!.BrowseName);
+    }
+
+    [Theory]
+    [InlineData(nameof(HiddenTestSubject.Name))]
+    [InlineData(nameof(HiddenTestSubject.Secret))]
+    [InlineData(nameof(HiddenTestSubject.Children))]
+    public void WhenPropertyBelongsToHiddenSubject_ThenServerMapperDoesNotMapIt(string propertyName)
+    {
+        // Arrange
+        var root = CreateRoot();
+        var property = GetProperty(root.Children["hidden"], propertyName);
+
+        // Act
+        var isMapped = _mapper.TryGetMapping(property, root, out var mapping);
+
+        // Assert
+        Assert.False(isMapped);
+        Assert.Null(mapping);
+    }
+
+    [Fact]
+    public void WhenAttributedMemberOfHiddenSubject_ThenOnlyTheWrapperKeepsItUnmapped()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var property = GetProperty(root.Children["hidden"], nameof(HiddenTestSubject.Secret));
+
+        // Act
+        var isMappedByAttributes = new OpcUaAttributeMapper().TryGetMapping(property, root, out _);
+        var isMappedByServer = _mapper.TryGetMapping(property, root, out _);
+
+        // Assert
+        Assert.True(isMappedByAttributes);
+        Assert.False(isMappedByServer);
+    }
+
+    [Fact]
+    public void WhenHolderTypeIsHiddenAndHasOpcUaNodeAttribute_ThenServerMapperDoesNotMapIt()
+    {
+        // Arrange
+        var root = CreateRoot();
+        var property = GetProperty(root, nameof(TestRoot.AttributedHidden));
+
+        // Act
+        var isMappedByAttributes = new OpcUaAttributeMapper().TryGetMapping(property, root, out _);
+        var isMappedByServer = _mapper.TryGetMapping(property, root, out _);
+
+        // Assert
+        Assert.True(isMappedByAttributes);
+        Assert.False(isMappedByServer);
+    }
+
+    private static TestRoot CreateRoot()
+    {
+        var root = new TestRoot(TestContext.Create())
+        {
+            Temperature = 21.5,
+            AttributedHidden = new AttributedHiddenTestSubject { Name = "Hidden" }
+        };
+
+        root.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["hidden"] = new HiddenTestSubject { Name = "Hidden", Secret = "secret" },
+            ["plain"] = new MemberTestSubject { Name = "Plain", Secret = "secret" }
+        };
+
+        return root;
+    }
+
+    private static RegisteredSubjectProperty GetProperty(IInterceptorSubject subject, string propertyName) =>
+        subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
+}
