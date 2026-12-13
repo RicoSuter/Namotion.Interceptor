@@ -90,8 +90,7 @@ internal static class ExpressionHints
     private static bool IsBareWord(string token, ImmutableArray<string> variables) =>
         token.Length > 0 &&
         (char.IsLetter(token[0]) || token[0] == '_') &&
-        token.AsSpan().IndexOfAny(PathSeparator, '[', '(') < 0 &&
-        token.IndexOf('?') < 0 &&
+        token.AsSpan().IndexOfAny([PathSeparator, '[', '(', '?']) < 0 &&
         !ExpressionRows.IsKeyword(token) &&
         !variables.Contains(token, StringComparer.Ordinal);
 
