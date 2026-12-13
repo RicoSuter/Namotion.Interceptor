@@ -19,5 +19,11 @@ internal enum UserAction
     Unlock,
 
     /// <summary>Setting the display name of the user.</summary>
-    SetDisplayName
+    SetDisplayName,
+
+    /// <summary>Making the user an administrator.</summary>
+    SetAdministrator,
+
+    /// <summary>Making the user no longer an administrator.</summary>
+    ClearAdministrator
 }

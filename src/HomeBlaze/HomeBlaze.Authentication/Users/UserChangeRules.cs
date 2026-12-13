@@ -12,7 +12,8 @@ namespace HomeBlaze.Authentication.Users;
 /// Decides whether an acting person may make a change of users: they must be a person with an active account whose
 /// policy allows <c>administer</c> on the members the change goes through (the operation, and the roles of the user it
 /// changes), the change must pass the delegation rules, must not take the last full administrator away, see
-/// <see cref="FullAdministrators"/>, and must assign only known roles that compile.
+/// <see cref="FullAdministrators"/>, nor the last administrator, and must assign only known roles that compile. Only a
+/// full administrator makes a person an administrator or no longer one.
 /// Every check denies when its input is missing. Called under the <see cref="AuthorizationChangeGate"/>.
 /// </summary>
 internal sealed class UserChangeRules(
@@ -61,7 +62,8 @@ internal sealed class UserChangeRules(
         }
 
         var userTarget = new UserTarget(target.Id, target.IsBuiltIn, target.Roles);
-        return UserDelegation.GetRefusal(actor.UserId, actor.Permissions, userTarget, change.Action, change.Roles)
+        return GetAdministratorChangeRefusal(actor, change)
+            ?? UserDelegation.GetRefusal(actor.UserId, actor.Permissions, userTarget, change.Action, change.Roles)
             ?? (change.Roles is { } roles ? GetRolesError(target.UserName, roles) : null)
             ?? GetLastAdministratorRefusal(state, target, change);
     }
@@ -137,10 +139,18 @@ internal sealed class UserChangeRules(
         actor.Permissions.Principal.Error is null &&
         actor.Permissions.Principal.Policy.IsAllowed(member, AuthorizationActions.Administer);
 
-    private static string GetBuiltInRefusal(string userName, UserAction action) =>
-        action == UserAction.SetDisplayName
-            ? $"The built-in user '{userName}' has no display name."
-            : $"The built-in user '{userName}' cannot be removed, locked or have its password reset.";
+    private static string GetBuiltInRefusal(string userName, UserAction action) => action switch
+    {
+        UserAction.SetDisplayName => $"The built-in user '{userName}' has no display name.",
+        UserAction.SetAdministrator or UserAction.ClearAdministrator => $"The built-in user '{userName}' cannot be an administrator.",
+        _ => $"The built-in user '{userName}' cannot be removed, locked or have its password reset."
+    };
+
+    // Only a full administrator changes the flag, so that delegated user management never hands out administration.
+    private static string? GetAdministratorChangeRefusal(ActingUser actor, UserChange change) =>
+        change.Action is UserAction.SetAdministrator or UserAction.ClearAdministrator && !actor.Permissions.Principal.IsFullAdministrator
+            ? "Only a full administrator can change whether a user is an administrator."
+            : null;
 
     private static string GetNotAllowedRefusal(string userName) => $"You are not allowed to manage the user '{userName}'.";
 
@@ -155,11 +165,15 @@ internal sealed class UserChangeRules(
         UserAction.Lock => nameof(User.LockAsync),
         UserAction.Unlock => nameof(User.UnlockAsync),
         UserAction.SetDisplayName => nameof(User.SetDisplayNameAsync),
+        UserAction.SetAdministrator or UserAction.ClearAdministrator => nameof(User.SetAdministratorAsync),
         _ => nameof(User.SetRolesAsync)
     };
 
+    private string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change) =>
+        GetLastFullAdministratorRefusal(state, target, change) ?? GetLastFlagHolderRefusal(state, target, change);
+
     // Only removing, locking or setting the roles of a person can take a full administrator away.
-    private string? GetLastAdministratorRefusal(UserState state, UserEntry target, UserChange change)
+    private string? GetLastFullAdministratorRefusal(UserState state, UserEntry target, UserChange change)
     {
         if (target.IsBuiltIn || change.Action is not (UserAction.Remove or UserAction.Lock or UserAction.SetRoles))
         {
@@ -169,6 +183,30 @@ internal sealed class UserChangeRules(
         var roles = roleStore.GetCustomRoles();
         return FullAdministrators.GetRemovalError(authorizationService, roles, roles, state.PersonRoleSets, GetCandidatePeople(state, target, change));
     }
+
+    // Counts the people with the flag, whatever their roles: while an unlocked one exists, a change must leave one; while
+    // only locked ones exist, it must leave one of them; while none exists, nothing is refused. Only removing or locking
+    // an administrator, or clearing their flag, can take one away.
+    private static string? GetLastFlagHolderRefusal(UserState state, UserEntry target, UserChange change)
+    {
+        if (!TakesAdministratorAway(target, change) || state.HasOtherAdministrator(target.Id, includeLocked: false))
+        {
+            return null;
+        }
+
+        if (!target.IsLockedByAdministrator)
+        {
+            return "This change would leave no unlocked administrator; make another user an administrator first.";
+        }
+
+        // Only locked administrators exist; locking one of them again keeps them.
+        return change.Action == UserAction.Lock || state.HasOtherAdministrator(target.Id, includeLocked: true)
+            ? null
+            : "This change would leave no administrator; make another user an administrator first.";
+    }
+
+    private static bool TakesAdministratorAway(UserEntry target, UserChange change) =>
+        target.IsPersonAdministrator && change.Action is UserAction.Remove or UserAction.Lock or UserAction.ClearAdministrator;
 
     private static List<PersonRoleSet> GetCandidatePeople(UserState state, UserEntry target, UserChange change)
     {

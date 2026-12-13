@@ -128,6 +128,17 @@ public sealed class UserStore : IMcpClientAccess
     }
 
     /// <summary>
+    /// Whether the user with <paramref name="userId"/> is an administrator; false when there is no such user, it is a
+    /// built-in user, or an administrator locked them.
+    /// </summary>
+    public bool IsAdministrator(string userId)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+
+        return _state.ById.TryGetValue(userId, out var user) && user.IsPersonAdministrator && !user.IsLockedByAdministrator;
+    }
+
+    /// <summary>
     /// Whether a session of the user with <paramref name="userId"/> may go on, as the store knows without reading the
     /// database: the user exists, is a person, no administrator locked them, and the session carries their security stamp
     /// as stored now. A session of a person who must change their password goes on, confined by

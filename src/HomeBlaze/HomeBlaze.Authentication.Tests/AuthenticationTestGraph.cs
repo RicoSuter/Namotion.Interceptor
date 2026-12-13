@@ -1,5 +1,6 @@
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
+using HomeBlaze.Authentication.Roles;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Tests.Subjects;
 using HomeBlaze.Services;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Xunit;
 using AuthorizationSubject = HomeBlaze.Authorization.Authorization;
 
@@ -190,6 +192,31 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         var userManager = UserManager;
         var user = (await userManager.FindByNameAsync(userName))!;
         Assert.True((await userManager.SetLockoutEndDateAsync(user, lockoutEnd)).Succeeded);
+        await UserStore.LoadAsync(CancellationToken.None);
+    }
+
+    /// <summary>Stores whether the user named <paramref name="userName"/> is an administrator directly in the database, bypassing the user store's rules, and reloads the users.</summary>
+    public async Task SetAdministratorFlagAsync(string userName, bool isAdministrator)
+    {
+        var userManager = UserManager;
+        var user = (await userManager.FindByNameAsync(userName))!;
+        user.IsAdministrator = isAdministrator;
+        Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        await UserStore.LoadAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Creates a custom role named <paramref name="roleName"/> whose definition does not compile directly in the database,
+    /// bypassing the role store's validation, assigns it to the user named <paramref name="userName"/>, and reloads the
+    /// roles and users.
+    /// </summary>
+    public async Task AssignRoleThatDoesNotCompileAsync(string userName, string roleName)
+    {
+        var definition = new RoleDefinition([], [new PermissionRule { Paths = ["/Home/**"], Actions = [PermissionAction.Read] }], []);
+        Assert.True((await RoleManager.CreateAsync(new ApplicationRole { Name = roleName, Definition = definition.Serialize() })).Succeeded);
+        var userManager = UserManager;
+        Assert.True((await userManager.AddToRoleAsync((await userManager.FindByNameAsync(userName))!, roleName)).Succeeded);
+        await RoleStore.LoadAsync(CancellationToken.None);
         await UserStore.LoadAsync(CancellationToken.None);
     }
 

@@ -23,16 +23,24 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
     {
         var description = change.Action switch
         {
-            UserAction.Remove => "removed",
-            UserAction.Reset => "password reset",
-            UserAction.Lock => "locked",
-            UserAction.Unlock => "unlocked",
             UserAction.SetDisplayName => change.DisplayName is { } displayName ? $"display name set to '{displayName}'" : "display name removed",
-            _ => $"roles set to {FormatRoles(roleNames ?? [])}"
+            UserAction.SetRoles => $"roles set to {FormatRoles(roleNames ?? [])}",
+            _ => DescribeAccountChange(change.Action)
         };
 
         AuthenticationEvents.UserChanged(logger, userName, description, actor);
     }
+
+    private static string DescribeAccountChange(UserAction action) => action switch
+    {
+        UserAction.Remove => "removed",
+        UserAction.Reset => "password reset",
+        UserAction.Lock => "locked",
+        UserAction.Unlock => "unlocked",
+        UserAction.SetAdministrator => "made an administrator",
+        UserAction.ClearAdministrator => "no longer an administrator",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
+    };
 
     public void McpKeyChanged(bool isCreated, string actor) =>
         AuthenticationEvents.McpKeyChanged(logger, isCreated ? "created" : "revoked", actor);

@@ -19,6 +19,12 @@ public class ApplicationUser : IdentityUser
     /// </summary>
     public bool AllowsEmptyPassword { get; set; }
 
+    /// <summary>
+    /// Whether the user is an administrator, the setting "Administrator"; it only counts for a person, never for a built-in
+    /// user.
+    /// </summary>
+    public bool IsAdministrator { get; set; }
+
     /// <summary>Whether this is a built-in user (<c>anonymous</c>, <c>mcp</c>), which cannot sign in, be removed, locked or reset.</summary>
     public bool IsBuiltIn { get; set; }
 

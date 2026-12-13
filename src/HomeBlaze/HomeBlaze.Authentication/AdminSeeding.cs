@@ -31,8 +31,8 @@ public static class AdminSeeding
     }
 
     /// <summary>
-    /// Creates the missing built-in role rows and built-in users, then seeds <see cref="AdminUserName"/> with
-    /// <see cref="BuiltInRoles.EverythingName"/> and an empty password and writes the seed marker when no person exists
+    /// Creates the missing built-in role rows and built-in users, then seeds <see cref="AdminUserName"/> as an administrator
+    /// with <see cref="BuiltInRoles.EverythingName"/> and an empty password and writes the seed marker when no person exists
     /// and no marker does. When the marker exists but no person does, nothing is seeded and <paramref name="database"/>
     /// is marked unavailable. Nothing is done while <paramref name="database"/> is unavailable.
     /// </summary>
@@ -71,7 +71,7 @@ public static class AdminSeeding
                     return SeedOutcome.MarkerWithoutUsers;
                 }
 
-                var admin = new ApplicationUser { UserName = AdminUserName, AllowsEmptyPassword = true, LockoutEnabled = true };
+                var admin = new ApplicationUser { UserName = AdminUserName, AllowsEmptyPassword = true, IsAdministrator = true, LockoutEnabled = true };
                 IdentityStorage.ThrowIfFailed(await userManager.CreateAsync(admin));
                 IdentityStorage.ThrowIfFailed(await userManager.AddToRoleAsync(admin, BuiltInRoles.EverythingName));
                 // Before the commit: a marker that cannot be written rolls the admin back, and a commit that fails
@@ -101,10 +101,10 @@ public static class AdminSeeding
     }
 
     /// <summary>
-    /// Creates <see cref="AdminUserName"/> when missing, sets its roles to <see cref="BuiltInRoles.EverythingName"/> alone, removes its
-    /// password, an initial password included, so that it signs in with an empty password and must set one, unlocks it, updates the security stamp
-    /// of every user so that every session ends, and writes the seed marker. The missing built-in roles and users are
-    /// created too.
+    /// Creates <see cref="AdminUserName"/> when missing, makes it an administrator, sets its roles to
+    /// <see cref="BuiltInRoles.EverythingName"/> alone, removes its password, an initial password included, so that it
+    /// signs in with an empty password and must set one, unlocks it, updates the security stamp of every user so that
+    /// every session ends, and writes the seed marker. The missing built-in roles and users are created too.
     /// </summary>
     /// <param name="scopeFactory">Creates the scope of Identity's user and role managers and the database context.</param>
     /// <param name="database">The initialized authentication database.</param>
@@ -130,6 +130,7 @@ public static class AdminSeeding
 
             admin.InitialPasswordExpiry = null;
             admin.AllowsEmptyPassword = true;
+            admin.IsAdministrator = true;
             // Also stores the user.
             IdentityStorage.ThrowIfFailed(await userManager.RemovePasswordAsync(admin));
             // Identity refuses to change the lockout end of a user whose lockout is disabled.

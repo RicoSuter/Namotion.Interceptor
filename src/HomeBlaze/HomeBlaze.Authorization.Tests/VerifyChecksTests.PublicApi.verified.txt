@@ -144,6 +144,7 @@ namespace HomeBlaze.Authorization
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> RemoveAsync(string userName, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> ResetPasswordAsync(string userName, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> RevokeMcpKeyAsync(System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> SetDisplayNameAsync(string userName, string? displayName, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> SetLockedAsync(string userName, bool isLocked, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task<HomeBlaze.Authorization.UserChangeResult> SetRolesAsync(string userName, System.Collections.Generic.IReadOnlyCollection<string> roles, System.Threading.CancellationToken cancellationToken);
@@ -318,6 +319,8 @@ namespace HomeBlaze.Authorization
         public string? Email { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public bool HasKey { get; }
+        [HomeBlaze.Abstractions.Attributes.State("Administrator")]
+        public bool IsAdministrator { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public bool IsBuiltIn { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -337,6 +340,9 @@ namespace HomeBlaze.Authorization
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("RevokeKey", "IsEnabled")]
         public bool IsRevokeKeyEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetAdministrator", "IsEnabled")]
+        public bool IsSetAdministratorEnabled { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetDisplayName", "IsEnabled")]
         public bool IsSetDisplayNameEnabled { get; }
@@ -361,6 +367,9 @@ namespace HomeBlaze.Authorization
         public string? RevokeKeyDisabledReason { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.Collections.Generic.IReadOnlyList<string> Roles { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetAdministrator", "DisabledReason")]
+        public string? SetAdministratorDisabledReason { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("SetDisplayName", "DisabledReason")]
         public string? SetDisplayNameDisabledReason { get; }
@@ -394,6 +403,9 @@ namespace HomeBlaze.Authorization
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Closes the external MCP endpoint: every client is refused until a key is created " +
             "again.", Icon="KeyOff", RequiresAdministration=true, RequiresConfirmation=true, Title="Revoke Key")]
         public System.Threading.Tasks.Task RevokeKeyAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets whether the user is an administrator. The last unlocked administrator stays " +
+            "one.", Icon="AdminPanelSettings", RequiresAdministration=true, Title="Set Administrator")]
+        public System.Threading.Tasks.Task SetAdministratorAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, [HomeBlaze.Abstractions.Attributes.OperationParameter(InitialValueProperty="IsAdministrator")] bool isAdministrator, System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Sets the name shown for the user in place of their user name, such as their full " +
             "name. An empty name removes it.", Icon="DriveFileRenameOutline", RequiresAdministration=true, Title="Set Display Name")]
         public System.Threading.Tasks.Task SetDisplayNameAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Authorization.IUserAdministration administration, [HomeBlaze.Abstractions.Attributes.OperationParameter(InitialValueProperty="DisplayName")] string? displayName, System.Threading.CancellationToken cancellationToken) { }
@@ -414,10 +426,11 @@ namespace HomeBlaze.Authorization
     }
     public sealed class UserSnapshot : System.IEquatable<HomeBlaze.Authorization.UserSnapshot>
     {
-        public UserSnapshot(string UserName, string? Email, System.Collections.Generic.IReadOnlyList<string> Roles, bool IsLocked, System.DateTimeOffset? SignInLockedOutUntil, bool MustChangePassword, System.DateTimeOffset? LastLogin, bool IsBuiltIn, bool HasKey, string? DisplayName = null) { }
+        public UserSnapshot(string UserName, string? Email, System.Collections.Generic.IReadOnlyList<string> Roles, bool IsLocked, System.DateTimeOffset? SignInLockedOutUntil, bool MustChangePassword, System.DateTimeOffset? LastLogin, bool IsBuiltIn, bool HasKey, string? DisplayName = null, bool IsAdministrator = false) { }
         public string? DisplayName { get; init; }
         public string? Email { get; init; }
         public bool HasKey { get; init; }
+        public bool IsAdministrator { get; init; }
         public bool IsBuiltIn { get; init; }
         public bool IsLocked { get; init; }
         public System.DateTimeOffset? LastLogin { get; init; }

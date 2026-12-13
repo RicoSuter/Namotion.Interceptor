@@ -14,6 +14,7 @@ namespace HomeBlaze.Authorization;
 /// <param name="IsBuiltIn">Whether this is a built-in user, such as <see cref="NameRules.AnonymousUserName"/>.</param>
 /// <param name="HasKey">Whether this is the built-in user <see cref="NameRules.McpUserName"/> and it has a key.</param>
 /// <param name="DisplayName">The name shown for the user in place of <paramref name="UserName"/>, or null.</param>
+/// <param name="IsAdministrator">Whether the user is a person who is an administrator, locked or not; never a built-in user.</param>
 public sealed record UserSnapshot(
     string UserName,
     string? Email,
@@ -24,4 +25,5 @@ public sealed record UserSnapshot(
     DateTimeOffset? LastLogin,
     bool IsBuiltIn,
     bool HasKey,
-    string? DisplayName = null);
+    string? DisplayName = null,
+    bool IsAdministrator = false);

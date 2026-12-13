@@ -39,6 +39,13 @@ public interface IUserAdministration
     Task<UserChangeResult> SetDisplayNameAsync(string userName, string? displayName, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Makes the user an administrator, or no longer one; their open sessions keep going. Only a full administrator may,
+    /// never for a built-in user, and never so that no unlocked administrator is left while one exists, or, while only
+    /// locked administrators exist, none at all.
+    /// </summary>
+    Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Creates the key of the built-in user <see cref="NameRules.McpUserName"/>, replacing an earlier one, which clients of
     /// the external MCP endpoint must present. Only a full administrator may.
     /// </summary>

@@ -40,7 +40,7 @@ Users and their roles live in the authentication database, `authentication.db` i
 
 ### First Start
 
-On the first start, with no user other than the built-in ones, HomeBlaze creates the user `admin` with the role `everything` and an empty password:
+On the first start, with no user other than the built-in ones, HomeBlaze creates the user `admin` as an administrator with the role `everything` and an empty password:
 
 1. Open HomeBlaze and sign in as `admin` with an empty password.
 2. HomeBlaze asks for a new password before anything else, in a dialog that only signing out leaves. A password has at least 10 characters.
@@ -66,7 +66,7 @@ After 24 hours the initial password is refused. A wrong password gives the usual
 
 ### Recovery
 
-`--reset-admin` creates `admin` when it is missing, sets its roles to `everything` alone, so that no other role, such as one that denies `administer`, keeps it from administering, removes its password, an initial password included, so that it signs in with an empty password and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
+`--reset-admin` creates `admin` when it is missing, makes it an administrator, sets its roles to `everything` alone, so that no other role, such as one that denies `administer`, keeps it from administering, removes its password, an initial password included, so that it signs in with an empty password and must set a new one, unlocks it, ends every session of every user and writes the seed marker. It then exits without starting the server, so it can run while no one can sign in. Stop HomeBlaze first, then run it once:
 
 ```bash
 dotnet run --project src/HomeBlaze/HomeBlaze -- --reset-admin
@@ -86,13 +86,14 @@ The empty password is accepted again until `admin` sets a new one, so sign in at
 
 ## People and Users
 
-Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether an administrator locked them ("Locked"), until when signing in is blocked after [wrong passwords](#signing-in-and-out) ("Signing in blocked until"; once that time has passed, they can sign in again), whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
+Users are managed with operations in the subject browser. Select the `Authorization` subject: its pane lists the users under "Users", only for people who may administer them, as described in [Administration](#administration), and has the operation "Add User". The pane of a user shows their roles, whether they are an administrator ("Administrator"), whether an administrator locked them ("Locked"), until when signing in is blocked after [wrong passwords](#signing-in-and-out) ("Signing in blocked until"; once that time has passed, they can sign in again), whether they still have to set a password, when they last signed in, for `mcp`, whether it has a key, and for `anonymous`, a `Warning` while it has roles, and has the operations below. Each operation runs at once and reports a refusal with its reason.
 
 | Operation | What it does |
 |-----------|--------------|
 | "Add User" of the `Authorization` subject | Adds a user with a name, see [Names](#names), an optional email address and roles, and shows their [initial password](#initial-passwords). A name with uppercase letters is refused, not lowercased; `anonymous` and `mcp` are taken |
 | "Set Roles" | Replaces the roles of the user. Open sessions switch to the new roles at once |
 | "Set Display Name" | Sets the [display name](#display-names) of the user, or removes it when empty. Their sessions keep going |
+| "Set Administrator" | Sets whether the user is an administrator. Only a full administrator may, and not for `anonymous` and `mcp`. Their sessions keep going |
 | "Reset Password" | Replaces the password with a new [initial password](#initial-passwords), which it shows, and ends the sessions of the user. Nobody resets their own password, full administrators included: the reset would end the session before the initial password is shown. Change your own password in the Account dialog instead |
 | "Lock", "Unlock" | A locked user cannot sign in and their sessions end. "Unlock" also ends a lockout after wrong passwords; when the user was not locked by an administrator, their sessions keep going |
 | "Remove" | Removes the user and ends their sessions |
@@ -100,9 +101,11 @@ Users are managed with operations in the subject browser. Select the `Authorizat
 
 The field "Roles" of "Add User" and "Set Roles" picks the roles from a list with a chip per selected role. It offers the roles you may assign: every role to a full administrator, and only the roles you hold, counting the roles those include, to anybody else, see [Delegating User Management](#delegating-user-management). When the selection lacks one of your roles with deny rules, the field names it, see [Roles With Deny Rules](#roles-with-deny-rules). The roles are checked again when the operation runs, and a refusal reports the reason. "Add User" starts without roles, and "Set Roles" starts with the roles the user holds now, when you may read them. The operations that remove, reset, lock and unlock ask for confirmation first and say what they do.
 
-The pane of a user disables the operations that do not apply to the user, with the reason as tooltip: "Remove", "Reset Password", "Lock", "Unlock" and "Set Display Name" on the built-in users, and "Create Key" and "Revoke Key" on every user but `mcp`. Passwords, initial passwords included, and security stamps are never part of a user. Every change of a user, role or the `mcp` key is logged without secrets, as are sign-ins, failed sign-ins and lockouts, which is the record available until an audit trail exists.
+The pane of a user disables the operations that do not apply to the user, with the reason as tooltip: "Remove", "Reset Password", "Lock", "Unlock", "Set Display Name" and "Set Administrator" on the built-in users, and "Create Key" and "Revoke Key" on every user but `mcp`. Passwords, initial passwords included, and security stamps are never part of a user. Every change of a user, role or the `mcp` key is logged without secrets, as are sign-ins, failed sign-ins and lockouts, which is the record available until an audit trail exists.
 
 One rule protects the installation, for user operations and changes of roles alike, counting only full administrators, people with `everything`, no role that denies `administer` and no role that is not defined or cannot be used, see [Administration](#administration). While an unlocked full administrator exists, a change that would leave none is refused, such as removing or locking the last one, taking `everything` from them, giving them a role that denies `administer`, or adding a deny rule on `administer` to a role every one of them holds. While only locked full administrators exist, a change must leave at least one of them. While none exists, the rule refuses nothing, so that a change can repair that state. Unlocked means not locked by an administrator; a lockout after wrong passwords does not count.
+
+A second rule of the same kind keeps an administrator, counting the people with the setting "Administrator", whatever their roles: while an unlocked administrator exists, removing or locking the last one, or taking the setting from them, is refused, also for themselves; while only locked administrators exist, a change must leave at least one of them; while none exists, it refuses nothing.
 
 ### Names
 

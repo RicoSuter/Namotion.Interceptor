@@ -166,6 +166,62 @@ public sealed class UserOperationsTests
         Assert.Equal("Refused.", refusal.Message);
     }
 
+    [Fact]
+    public void WhenTheUserIsBuiltIn_ThenSetAdministratorIsDisabledWithTheReason()
+    {
+        // Act
+        var anonymous = GetOperation(NameRules.AnonymousUserName, "SetAdministrator");
+        var mcp = GetOperation(NameRules.McpUserName, "SetAdministrator");
+        var person = GetOperation("mom", "SetAdministrator");
+
+        // Assert
+        Assert.False(anonymous.IsMethodEnabled());
+        Assert.False(mcp.IsMethodEnabled());
+        Assert.Equal("Built-in users cannot be administrators.", GetDisabledReason(anonymous));
+        Assert.Equal("Built-in users cannot be administrators.", GetDisabledReason(mcp));
+        Assert.True(person.IsMethodEnabled());
+        Assert.Null(GetDisabledReason(person));
+        var metadata = person.TryGetMethodMetadata()!;
+        Assert.True(metadata.RequiresAdministration);
+        Assert.Equal(nameof(User.IsAdministrator), metadata.Parameters.Single(parameter => parameter.Name == "isAdministrator").InitialValueProperty);
+    }
+
+    [Fact]
+    public async Task WhenSetAdministratorRuns_ThenTheAdministrationSetsItForTheUser()
+    {
+        // Arrange
+        var administration = new RecordingUserAdministration();
+
+        // Act
+        await _authorization.Users["dad"].SetAdministratorAsync(administration, true, CancellationToken.None);
+        administration.Error = "Refused.";
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _authorization.Users["dad"].SetAdministratorAsync(administration, false, CancellationToken.None));
+
+        // Assert
+        Assert.Equal(["dad administrator True", "dad administrator False"], administration.Calls);
+        Assert.Equal("Refused.", refusal.Message);
+    }
+
+    [Fact]
+    public void WhenAUserIsAnAdministrator_ThenItIsShown()
+    {
+        // Arrange
+        var mom = _authorization.Users["mom"];
+
+        // Act
+        _authorization.ReplaceUsers(
+        [
+            new UserSnapshot("mom", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false, IsAdministrator: true),
+            new UserSnapshot("dad", null, [], false, null, false, null, IsBuiltIn: false, HasKey: false)
+        ]);
+
+        // Assert
+        Assert.Same(mom, _authorization.Users["mom"]);
+        Assert.True(mom.IsAdministrator);
+        Assert.False(_authorization.Users["dad"].IsAdministrator);
+    }
+
     private RegisteredSubjectProperty GetOperation(string userName, string operationName) =>
         _authorization.Users[userName].TryGetRegisteredSubject()!.TryGetProperty(operationName)!;
 
@@ -181,6 +237,12 @@ public sealed class UserOperationsTests
         public Task<UserChangeResult> SetDisplayNameAsync(string userName, string? displayName, CancellationToken cancellationToken)
         {
             Calls.Add($"{userName} {displayName}");
+            return Task.FromResult(new UserChangeResult(Error is null, Error));
+        }
+
+        public Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken)
+        {
+            Calls.Add($"{userName} administrator {isAdministrator}");
             return Task.FromResult(new UserChangeResult(Error is null, Error));
         }
 

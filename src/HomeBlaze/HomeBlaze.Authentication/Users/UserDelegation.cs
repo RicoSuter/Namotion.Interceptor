@@ -9,8 +9,8 @@ namespace HomeBlaze.Authentication.Users;
 /// they do not hold, and never touches built-in users.
 /// Every person, full administrators included, follows <see cref="RoleDelegation"/>: the user they act on and the roles
 /// they assign hold each of their roles with deny rules, except for a change that only takes access away: locking,
-/// removing, or changing the roles to none or to a subset of the role closure the user holds that keeps the roles with
-/// deny rules of the person that the user holds.
+/// removing, taking the administrator flag away, or changing the roles to none or to a subset of the role closure the
+/// user holds that keeps the roles with deny rules of the person that the user holds.
 /// </summary>
 internal static class UserDelegation
 {
@@ -73,7 +73,7 @@ internal static class UserDelegation
     {
         switch (action)
         {
-            case UserAction.Lock or UserAction.Remove:
+            case UserAction.Lock or UserAction.Remove or UserAction.ClearAdministrator:
                 return true;
 
             case UserAction.SetRoles when newRoles is not null:
