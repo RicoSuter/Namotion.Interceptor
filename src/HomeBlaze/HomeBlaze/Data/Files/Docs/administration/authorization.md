@@ -340,7 +340,7 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 
 ## Opt-in Tags
 
-Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, or let whoever uses them act as someone else, such as the chat of an agent. They carry an opt-in tag and stay closed until a role names that tag: an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
+Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, or let whoever uses them act as someone else, such as the chat of an agent. They carry an opt-in tag and stay closed until a role names that tag (automation conditions aside, see [Automations](#automations)): an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
 
 | Opt-in tag | Members | Grant |
 |------------|---------|-------|
@@ -451,7 +451,7 @@ Granting these queries is the decision that the role reads every entry unfiltere
 
 ### Security Auditor
 
-Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control`. The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
+Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control` (automation conditions aside, see [Automations](#automations)). The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
 
 ### Household Member
 
@@ -665,7 +665,7 @@ The conversation, the timeline, the memory and the session of the LLM are kept w
 
 ## Automations
 
-An automation names its roles in `Roles`, as an agent does, and has none by default; see [Authorization](automation.md#authorization) of the automation guide.
+An automation names its roles in `Roles`, as an agent does, and has none by default. Its conditions, filters and action arguments read every value, opt-in members included, except what the system rules deny, whatever its roles; what a rule renders is readable to whoever reads the rule. See [Authorization](automation.md#authorization) of the automation guide.
 
 ---
 
