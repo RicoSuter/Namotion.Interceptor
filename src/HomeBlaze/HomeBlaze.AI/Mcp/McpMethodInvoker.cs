@@ -87,7 +87,8 @@ internal sealed class McpMethodInvoker
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client.
+    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client and
+    /// every operation in read-only mode.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -103,7 +104,8 @@ internal sealed class McpMethodInvoker
             return new { error = $"Method not found: {methodName}" };
         }
 
-        if (method.Kind != allowedKind)
+        // The access policy of read-only mode denies only write, so operations, page rewrites included, are refused here.
+        if (method.Kind != allowedKind || (_isReadOnly && method.Kind == MethodKind.Operation))
         {
             return new { error = DescribeWrongKind(methodName, method.Kind) };
         }

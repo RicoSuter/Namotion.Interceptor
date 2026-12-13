@@ -126,7 +126,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     [InlineData(true, HomeBlazeMarkdownToolProvider.ReplaceTextMethodName)]
     [InlineData(false, HomeBlazeMarkdownToolProvider.ReplaceContentMethodName)]
     [InlineData(false, HomeBlazeMarkdownToolProvider.ReplaceTextMethodName)]
-    public async Task WhenTheServerHoldsEverything_ThenItRewritesAPageOnlyWhenItIsNotReadOnly(bool isReadOnly, string methodName)
+    public async Task WhenThePolicyAllowsAll_ThenAPageIsRewrittenOnlyWhenTheServerIsNotReadOnly(bool isReadOnly, string methodName)
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
@@ -144,7 +144,9 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         // Assert
         if (isReadOnly)
         {
-            Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
+            Assert.Equal(
+                $"'{methodName}' is an operation; it can only be called with invoke_operation, which is not available in read-only mode.",
+                result.GetProperty("error").GetString());
             Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
         }
         else

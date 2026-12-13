@@ -50,7 +50,7 @@ Authorization is role-based, with roles as data. The generic engine is the libra
 
 ### Enforcement
 
-`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, with `McpServer:ReadOnly` wrapped in `ReadOnlyModeAccessPolicy`, which also denies `write` and `edit`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.AccessPolicy.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered.
+`HomeBlazeMcpConfigurationFactory.Create` takes the access policy and sets it on the `McpServerConfiguration`, with `McpServer:ReadOnly` wrapped in `ReadOnlyModeAccessPolicy`, which also denies `write`, so every tool provider, including the one of `HomeBlaze.History.Mcp`, decides with `configuration.AccessPolicy.IsAllowed`, `TryGetReadableProperty` and `TryGetReadableSubject`. The agent route of the Claude CLI provider serves the turn's tool set, so it is covered. Read-only mode leaves out `invoke_operation` and the page tools, and `McpMethodInvoker` refuses every operation in it, page edits through Replace Text and Replace Content included, as they are operations under `execute`.
 
 The action each tool needs and the text it refuses with are in [Actions](../../administration/authorization.md#actions). The mechanisms:
 
