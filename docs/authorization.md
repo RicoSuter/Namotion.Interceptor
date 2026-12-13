@@ -4,7 +4,7 @@ The `Namotion.Interceptor.Authorization` library decides role-based permissions 
 
 ## Model
 
-A **rule** has three selectors and a list of actions. It applies to an action on a member when the action is listed and every selector that is not empty matches, so a rule without selectors applies to every member:
+A **rule** has three selectors and a list of actions. It applies to an action on a member when the action is listed and every selector that is not empty matches, so a rule without selectors applies to every member, except that an allow rule covers a member with an [opt-in tag](#opt-in-tags) only when it names every opt-in tag of the member:
 
 | Property | Matches when |
 |---|---|
@@ -15,7 +15,23 @@ A **rule** has three selectors and a list of actions. It applies to an action on
 
 An **action** is a name. `PermissionAction.Read` and `PermissionAction.Write` are built in; an application defines others, such as `execute` or `history`, and passes every action a rule may name as the known actions of `AuthorizationDefinition.Create`. At most 64 actions are supported, `read` and `write` included.
 
-The known tags of `AuthorizationDefinition.Create` list the tags a rule may name, compared ignoring case; a rule naming another tag fails its role, as an unknown action does. Without them, any tag is accepted.
+The tag provider declares every tag a rule may name, in two lists that `AuthorizationDefinition.Create` reads once, compared ignoring case:
+
+- `IMemberTagProvider.OptOutTags`: tags an allow rule covers without naming them, such as `state` or `configuration`.
+- `IMemberTagProvider.OptInTags`: tags only an allow rule naming them covers, see [Opt-in tags](#opt-in-tags).
+
+```csharp
+public sealed class MyTagProvider : IMemberTagProvider
+{
+    public ImmutableArray<string> OptOutTags { get; } = ["state", "secret"];
+
+    public ImmutableArray<string> OptInTags { get; } = ["unfiltered"];
+
+    public ImmutableArray<string> GetTags(RegisteredSubjectProperty member) => ...; // a shared array per combination of tags
+}
+```
+
+A rule naming a tag in neither list fails its role, as an unknown action does, so a misspelled tag cannot silently match nothing. A tag in both lists fails `Create`. A member may carry tags in neither list; no rule can select them.
 
 A **member** is any registered property of a subject: a property, a method an application registers as a property, or an attribute, which is evaluated on its own with its own tags.
 
@@ -30,7 +46,7 @@ Action names and tags compare ignoring case. Role names, type names and path pat
 For one principal, conceptually over the whole graph:
 
 1. Start empty: nothing is allowed.
-2. Add everything every allow rule of the principal's roles matches. Order does not matter; it is a union.
+2. Add everything every allow rule of the principal's roles matches. Order does not matter; it is a union. A member with an opt-in tag is added only by an allow rule that names every opt-in tag of the member, see [Opt-in tags](#opt-in-tags).
 3. Remove everything any deny rule of those roles, or any system deny rule of the application, matches. A deny removes what it matches whatever role allowed it.
 
 What is left is allowed. `IsAllowed` computes `any allow matches && no deny matches` per question, which gives the same answer without materializing the set. Consequences:
@@ -39,7 +55,26 @@ What is left is allowed. `IsAllowed` computes `any allow matches && no deny matc
 - Naming several roles for a principal is the same as one role that includes them all.
 - No matching allow means denied.
 
-A **subject** is visible (`IsVisible(RegisteredSubject)`) when at least one of its members is readable and some chain of parents leads from it to the configured root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `Home.Cameras`, therefore hides the subjects it holds and every branch beneath them from browsing, while their members stay readable when asked for directly; `Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so hiding one entry takes `Home.Rooms[Kitchen].**`, which denies the entry's members and hides the entry with them.
+A **subject** is readable (`IsReadable(RegisteredSubject)`) when at least one of its members is readable and it is reachable: some chain of parents leads from it to the configured root supplied by the application (see [Subjects with several paths](#subjects-with-several-paths)) on which every subject-holding property is readable. A deny with `read` on a subject-holding property, such as `Home.Cameras`, therefore makes the subjects it holds and every branch beneath them unreachable, so they are not readable as subjects and browsing leaves them out, while their members stay readable when asked for directly; `Home.Cameras.**` denies the members as well. The link is the property itself: a pattern naming one entry of a collection or dictionary, such as `Home.Rooms[Kitchen]`, names no member and fails compilation (see [Path patterns](#path-patterns)), so excluding one entry takes `Home.Rooms[Kitchen].**`, which denies the entry's members and makes the entry and every subject beneath it not readable.
+
+## Opt-in tags
+
+Some members must stay closed to roles that allow broadly, such as an operation that returns entries no role filters, or members whose use is a capability of its own. The tag provider's `OptInTags` mark them: an allow rule covers a member carrying an opt-in tag only when its `Tags` selector names every opt-in tag of the member. A rule without selectors, or one that selects the member only by its path or type, does not cover it. Deny rules are unaffected, so a deny matches a member with an opt-in tag as any other. `PermissionRule` and its JSON form are the same as for any other tag.
+
+For a member `Logs.GetRecent` tagged `unfiltered`, with `unfiltered` an opt-in tag:
+
+| Allow rule | Covers `Logs.GetRecent` |
+|---|---|
+| No selectors | No |
+| `Paths = ["Logs.GetRecent"]` or `Types = ["MyApp.Logs"]` | No |
+| `Tags = ["unfiltered"]` | Yes |
+| `Tags = ["unfiltered"]`, `Paths = ["Logs.**"]` | Yes, and only the members under `Logs` |
+
+Each rule is checked on its own, so a member with two opt-in tags is covered only by a rule naming both; an application that wants one grant per capability gives each member at most one opt-in tag. A role covers the member when one of its own rules or a rule of a role it includes names the opt-in tags. A tag is either opt-out or opt-in, never both, and at most 64 opt-in tags are supported.
+
+### Asking whether a policy may allow an action
+
+`MayAllow(action, tag)` answers whether some allow rule of the policy lists the action and could cover a member with the tag, so an application can derive what to offer from a policy without a member at hand. It ignores deny rules and selectors other than tags, and it is not an authorization check: use `IsAllowed` for a member. With no tag, any allow rule that lists the action counts. With a tag that is not an opt-in tag, a rule counts when it names no tag or names that tag. With an opt-in tag, only a rule that names it counts. The answer is precomputed when the policy compiles, and a call allocates nothing.
 
 ## Path patterns
 
@@ -71,7 +106,7 @@ A member's segment is:
 
 A member has no index, so a pattern whose last segment has an index, such as `Line.Machines[CNC1]`, would match no member; it fails compilation, so that a deny cannot silently match nothing. A rule for a branch ends in `**`: a deny on `Line.Machines[CNC1].**` covers the machine's members and everything below, and `Line.Machines[CNC1].*` only the machine's own members.
 
-Compilation cannot catch every pattern that matches nothing, because it does not see the graph. Besides a misspelled name, the case to know is the bare key of an `[InlinePaths]` entry as the last segment. The registry builds the path of the subject at `Security.Roles[Reader]` as `Security.Reader`, but the member holding that subject is `Roles`, so the pattern `Security.Reader` names no member: it compiles, matches nothing, and as a deny hides nothing. Write `Security.Reader.**` for the subject and everything below it. An application that lets people write patterns can check each pattern against its graph and warn about one that matches no member.
+Compilation cannot catch every pattern that matches nothing, because it does not see the graph. Besides a misspelled name, the case to know is the bare key of an `[InlinePaths]` entry as the last segment. The registry builds the path of the subject at `Security.Roles[Reader]` as `Security.Reader`, but the member holding that subject is `Roles`, so the pattern `Security.Reader` names no member: it compiles, matches nothing, and as a deny denies nothing. Write `Security.Reader.**` for the subject and everything below it. An application that lets people write patterns can check each pattern against its graph and warn about one that matches no member.
 
 - A pattern matches the spellings the path provider builds plus the bare key of an `[InlinePaths]` entry, so `Security.FullReader.Name` and `Security.Roles[FullReader].Name` both match and `Security.Roles.**` covers every key. A provider that also resolves other spellings, such as names in another case, is matched only in the spelling it builds. A deny matches every structural spelling of a key, the explicit form always and the bare key whenever it is one non-empty name without the separator or the index-open character that differs from the property's own segment, whether or not a property shadows that spelling: a deny on `Security.Reader.**` also covers `Security.Roles[Reader]` while a declared property `Reader` of `Security` shadows the bare key, and keeps applying when such a property is added later. An allow matches only the spellings that resolve. A pattern segment with an index never matches the bare spelling, which is a name only.
 - Segment text is taken as written, and a segment name or index with leading or trailing whitespace, such as `Home. Kitchen`, fails compilation; a quoted key may contain inner spaces, as in `Rooms['Living Room'].*`.
@@ -100,7 +135,7 @@ The policy enumerates every path of a member's subject, at most 64, and an allow
 
 A path deny that fails closed this way still needs its other selectors to match, so giving it one, such as a type or a tag, or ending its patterns in a segment other than `**`, keeps it from denying members it was not written for.
 
-Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts at that exact instance while it is registered and has no parents. Its own members have one-segment paths. An ordinary child that loses its last parent during a detach cannot become a new root. If the configured root acquires a parent, no path can end at it until it is parentless again. A subject that does not reach the configured root is never visible, and its paths cannot all be listed, as described above.
+Pass the graph's root subject to `AuthorizationDefinition.Create`. A path starts at that exact instance while it is registered and has no parents. Its own members have one-segment paths. An ordinary child that loses its last parent during a detach cannot become a new root. If the configured root acquires a parent, no path can end at it until it is parentless again. A subject that does not reach the configured root is never reachable, so never readable, and its paths cannot all be listed, as described above.
 
 ### Known limits
 
@@ -114,7 +149,7 @@ In this example, `applicationRoot` is the subject instance that owns the graph c
 
 ```csharp
 var execute = new PermissionAction("execute");
-IMemberTagProvider tagProvider = new MyTagProvider();       // maps your markers to tags
+IMemberTagProvider tagProvider = new MyTagProvider();       // maps your markers to tags and declares them
 PathProviderBase pathProvider = DefaultPathProvider.Instance; // the provider your paths are built with
 
 var roles = new[]
@@ -146,10 +181,10 @@ var policy = definition.Compile(["LightOperator"]);
 
 policy.CanRead(member);                // read
 policy.IsAllowed(member, execute);     // any known action
-policy.IsVisible(registeredSubject);   // visible at all
+policy.IsReadable(registeredSubject);  // readable as a subject
 ```
 
-Each definition serves one graph. All policies compiled from it use the same root instance. An application without tags passes a tag provider that returns an empty array for every member and `knownTags: []`, so a rule that names a tag fails compilation instead of never matching.
+Each definition serves one graph. All policies compiled from it use the same root instance. An application without tags passes a tag provider that returns an empty array for every member and declares no tags, so a rule that names a tag fails compilation instead of never matching.
 
 `IsAllowed(new MemberDescription(parent, tags, segment), action)` answers the question for a member that the registry does not hold yet, such as a dynamic property that its first write adds, without adding it: a permission check should never change the graph. The description gives what the policy would otherwise read of the member, its tags and its path segment; types and paths come from the subject that would hold it. The answer is the one about the added member as long as the tags and segment are what the tag and path provider give that member, so derive them in one place and test them against the added member.
 
@@ -163,19 +198,19 @@ A default `ImmutableArray` passed to `Create` or `Compile` reads as empty, so a 
 
 - `Create`, for the names of all roles: a role that is null, has no name, has a name with leading or trailing whitespace or a control or format character, or has a name defined more than once.
 - `Create`, for the known actions: one without a name, one with leading or trailing whitespace or a control or format character, or more than 64 in total.
-- `Create`, for the known tags: one without a name, or one with leading or trailing whitespace or a control or format character.
-- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, names a tag that is not among the known tags when they are given, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, a type that is not a full type name as described for `Types` under [Model](#model), or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
+- `Create`, for the tags the tag provider declares: one without a name, one with leading or trailing whitespace or a control or format character, one that is both an opt-out and an opt-in tag, or more than 64 opt-in tags.
+- `Create`, for the system deny rules, and `Compile`, for the rules of the principal's roles and every role they include: a rule that is null, has no actions, names an unknown action, names a tag the tag provider declares neither as an opt-out nor as an opt-in tag, or has a selector value that is empty, has leading or trailing whitespace or contains a control or format character, a type that is not a full type name as described for `Types` under [Model](#model), or a path pattern that starts with the provider's separator, is malformed, has an empty segment, has a segment with leading or trailing whitespace, or matches no member because its last segment has an index.
 - `Compile`, for the principal's role names and the includes of their roles: an unknown or empty name or one with leading or trailing whitespace or a control or format character (an include is reported with the including role), a cycle of includes, or includes nested more than 64 levels deep.
 
 ### Failures and explanations
 
 Give a principal `AuthorizationPolicy.DenyAll` when the definition cannot be created or its policy cannot be compiled, which denies every action, known or not; a policy must never partially apply. A role with an invalid rule or include fails only the principals that hold or include it; the others compile from the same definition.
 
-`Explain(member, action)` returns a `PermissionDecision` naming the first allowing and the first denying role and rule, in the order of the principal's roles and every role they include, included roles first, with the system deny rules last. When a system deny rule denies first, `IsDeniedBySystem` is true, `DeniedBy` is null and `DeniedByRule` is that rule. `ExplainVisibility(subject)` returns a `VisibilityDecision`: whether the subject is visible, whether it has a readable member and, when it is hidden although it has one, the unreadable subject-holding property on the way in `DeniedProperty`. `DeniedProperty` is null when the subject is visible and also when the walk meets no unreadable link, as for subjects that only hold each other in a cycle without a root. Both are for user interfaces and tests, not hot paths. They return whole roles and rules and the live subject-holding property, so show them only to principals who may see the policy and the graph.
+`Explain(member, action)` returns a `PermissionDecision` naming the first allowing and the first denying role and rule, in the order of the principal's roles and every role they include, included roles first, with the system deny rules last. When a system deny rule denies first, `IsDeniedBySystem` is true, `DeniedBy` is null and `DeniedByRule` is that rule. When at least one allow rule matched the member by its selectors and every such rule was rejected only because it does not name an opt-in tag of the member, `UncoveredOptInTag` names that tag (the first such tag of the first such rule), so a tester can say which tag a rule must name; otherwise it is null. `ExplainReadable(subject)` returns a `ReadDecision`: whether the subject is readable (`IsReadable`), whether it is reachable through readable subject-holding properties (`IsReachable`, determined also when none of its members is readable), whether it has a readable member (`HasReadableMember`) and, when it is not reachable, the unreadable subject-holding property on the way in `DeniedProperty`. `DeniedProperty` is null when the subject is reachable and also when the walk meets no unreadable link, as for subjects that only hold each other in a cycle without a root. `IsReadable(subject)` does not walk to the root for a subject without a readable member, so only `ExplainReadable` tells whether such a subject is reachable. Both are for user interfaces and tests, not hot paths. They return whole roles and rules and the live subject-holding property, so show them only to principals who may see the policy and the graph.
 
 ## Performance and threading
 
-A definition and a compiled policy are immutable and safe to share across threads. Path and visibility checks read parent links and current registrations at one registry structure version, retrying while the registry changes. If it changes throughout all attempts, anywhere in the graph, no paths are available for matching, and the subject is hidden with neither a readable member nor a denied property; a subject that the registry of its context does not hold is hidden the same way. Tags, member segments and which `[InlinePaths]` spellings resolve are read live rather than as of that instant, so an allow using a bare key can still match while a property that shadows the key is being added; a deny matches the structural spellings either way. The common questions allocate nothing, path rules over a chain of single parents included; the exceptions and the measured allocations are in the [design](design/authorization.md#performance). Path patterns that depend on the location are the expensive selector: a deny rule with only such patterns makes a member that an allow matched enumerate its subject's paths to prove the deny does not apply, whenever a pattern's last segment is `**` or matches the member's segment. Give a path deny rule another selector (a type or a tag) or end its patterns in a segment other than `**` when you can, use a location-independent pattern such as `**.Secret` where the location does not matter, and put path rules into the roles that need them rather than into a reusable base role. Callers that evaluate many members of one subject, such as a tree browser, should keep their own memo of `IsVisible(subject)` for one pass and discard it after, since the policy caches no paths between calls. `IMemberTagProvider.GetTags` is called on every evaluation of a rule with tags, possibly concurrently, so it should return cached arrays; it must never return a default array, for which evaluation throws `InvalidOperationException` naming the provider.
+A definition and a compiled policy are immutable and safe to share across threads. Path and subject read checks read parent links and current registrations at one registry structure version, retrying while the registry changes. If it changes throughout all attempts, anywhere in the graph, no paths are available for matching, and the subject is neither readable nor reachable, with neither a readable member nor a denied property; a subject that the registry of its context does not hold is answered the same way. Tags, member segments and which `[InlinePaths]` spellings resolve are read live rather than as of that instant, so an allow using a bare key can still match while a property that shadows the key is being added; a deny matches the structural spellings either way. The common questions allocate nothing, path rules over a chain of single parents included; the exceptions and the measured allocations are in the [design](design/authorization.md#performance). Path patterns that depend on the location are the expensive selector: a deny rule with only such patterns makes a member that an allow matched enumerate its subject's paths to prove the deny does not apply, whenever a pattern's last segment is `**` or matches the member's segment. Give a path deny rule another selector (a type or a tag) or end its patterns in a segment other than `**` when you can, use a location-independent pattern such as `**.Secret` where the location does not matter, and put path rules into the roles that need them rather than into a reusable base role. Callers that evaluate many members of one subject, such as a tree browser, should keep their own memo of `IsReadable(subject)` for one pass and discard it after, since the policy caches no paths between calls. `IMemberTagProvider.GetTags` is called on every evaluation of a rule with tags and, when the definition has opt-in tags, once per question in which an allow rule matched by its selectors other than location-dependent path patterns, possibly concurrently, so it should return cached arrays; it must never return a default array, for which evaluation throws `InvalidOperationException` naming the provider.
 
 ## JSON
 

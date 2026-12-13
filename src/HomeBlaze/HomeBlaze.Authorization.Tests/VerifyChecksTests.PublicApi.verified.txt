@@ -113,6 +113,8 @@ namespace HomeBlaze.Authorization
     public sealed class HomeBlazeMemberTagProvider : Namotion.Interceptor.Authorization.IMemberTagProvider
     {
         public HomeBlazeMemberTagProvider() { }
+        public System.Collections.Immutable.ImmutableArray<string> OptInTags { get; }
+        public System.Collections.Immutable.ImmutableArray<string> OptOutTags { get; }
         public System.Collections.Immutable.ImmutableArray<string> GetTags(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
     }
     public interface IAgentPrincipal : HomeBlaze.Authorization.IPrincipal { }

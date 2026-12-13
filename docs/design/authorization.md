@@ -11,8 +11,8 @@ A subject graph exposed to principals other than its owner (AI agents, remote cl
 1. **Default deny.** Nothing is allowed unless a rule allows it.
 2. **Roles are data.** An application stores and edits roles like any other configuration; nothing about a role is compiled into code.
 3. **Application-agnostic.** The library knows the graph through the registry and nothing else. The application supplies the configured root, tags and actions beyond `read` and `write`, and chooses where to store roles.
-4. **Cheap enough per member.** Browsing a tree asks one question per member of every visible subject, so the common question allocates nothing and takes nanoseconds.
-5. **Explainable.** A permission tester can show which role and rule allowed or denied a question, and why a subject is hidden.
+4. **Cheap enough per member.** Browsing a tree asks one question per member of every readable subject, so the common question allocates nothing and takes nanoseconds.
+5. **Explainable.** A permission tester can show which role and rule allowed or denied a question, and why a subject is not readable.
 6. **Fail closed.** Whatever the library cannot decide, a role it cannot compile or a path it cannot list, never widens what a principal may do.
 
 ## Model
@@ -29,9 +29,15 @@ Names are resolved once, at compilation: `read` is bit 0, `write` bit 1, and eve
 
 ### Tags come from the application
 
-A rule selects members by meaning (state, configuration, secret, an operation that needs confirmation) through tags. The library does not define attributes for these. Code already carries semantic markers of its own, and permission attributes would duplicate them and put role decisions into libraries that cannot know the installation. `IMemberTagProvider` maps whatever an application has (attributes, registry attributes, naming conventions) to tag names, and the mapping can change without touching rules or device code.
+A rule selects members by meaning (state, configuration, secret, an operation that needs confirmation) through tags. The library does not define attributes for these. Code already carries semantic markers of its own, and permission attributes would duplicate them and put role decisions into libraries that cannot know the installation. `IMemberTagProvider` maps whatever an application has (attributes, registry attributes, naming conventions) to tag names, and the mapping can change without touching rules or device code. The provider also declares its tags, as opt-out and opt-in tags, because it is the one place that knows which tags exist: a rule naming any other tag fails compilation, so a typo cannot silently grant or deny nothing, and the declaration cannot drift from the mapping as a separate list passed to the definition could.
 
 The provider returns an `ImmutableArray<string>` rather than an interface, so comparing tags never allocates an enumerator, whatever collection a provider would otherwise have chosen.
+
+### Opt-in tags close members to broad allows
+
+Some members, such as an operation returning data no role filters, must not be opened by a role that allows an action everywhere. The rules alone cannot say "everything except these": a deny in the broad role would also bind a principal who holds it together with a role meant to grant the members, since a deny cannot be undone. [Opt-in tags](../authorization.md#opt-in-tags) turn the default around for those members: an allow rule covers them only when it names the tag, so a grant names exactly the capability it opens, and a broad role, a path or a type never opens it by accident. Requiring every opt-in tag of a member keeps a grant for one capability from opening a member that also belongs to another. Deny rules ignore opt-in tags, so a deny still removes everything it matches.
+
+Each opt-in tag is a bit, at most 64 as for actions. A compiled allow rule keeps the bits of the opt-in tags it names; a question computes the bits of the member's tags once, when an allow rule first matches by its selectors other than the location-dependent path patterns, which it checks after the opt-in tags, and the rule covers the member when the member has no bit the rule lacks. A definition without opt-in tags skips the check. The member's bits come from a lookup per tag in a frozen dictionary rather than from a cache per tag array: measured, one to three lookups (about 1 to 5 ns) cost less than one reference-keyed lookup in a weak table (5 to 7 ns), and they allocate nothing for a provider that returns a new array per call and need no rule about how a provider shares its arrays.
 
 ## Evaluation
 
@@ -43,9 +49,9 @@ System deny rules use the same mechanism with one difference: they are not data 
 
 ### Selector order and the match context
 
-`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns, the tags, the type, the other path patterns. A rule fails at the first selector that does not match; when the other path patterns list paths is described under [Patterns match member paths exactly](#patterns-match-member-paths-exactly). Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
+`Matches` checks a rule's selectors cheapest first: the action bit, the location-independent path patterns, the tags, the type, for an allow rule whether it names every opt-in tag of the member, and the other path patterns. A rule fails at the first selector that does not match; when the other path patterns list paths is described under [Patterns match member paths exactly](#patterns-match-member-paths-exactly). Denies are evaluated only after an allow matched, which keeps a denied-by-default question cheap.
 
-One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, a string the provider already holds, the tags from the provider, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
+One question can test many rules, and several of them may need the same derived facts about the member. A `MatchContext` struct, passed by reference through the allow and the deny pass, computes each fact at most once per call and only when a rule needs it: the member's segment, a string the provider already holds, the tags from the provider, the bits of the member's opt-in tags, and the subject's paths. Type names are cached process-wide per runtime type, since they never change.
 
 ### A member that does not exist yet
 
@@ -53,7 +59,7 @@ A check before the first write of a dynamic property has no `RegisteredSubjectPr
 
 ### Explain
 
-`Explain(member, action)` runs the same passes and returns the first matching rule of each side. The compiled rules are kept in closure order, each role's rules in their written order, with the system deny rules last, so finding the first match needs no sorting; what it reports is under [Failures and explanations](../authorization.md#failures-and-explanations).
+`Explain(member, action)` runs the same passes and returns the first matching rule of each side, and the opt-in tag that alone kept every allow rule whose selectors matched from covering the member. The compiled rules are kept in closure order, each role's rules in their written order, with the system deny rules last, so finding the first match needs no sorting; what it reports is under [Failures and explanations](../authorization.md#failures-and-explanations).
 
 ## Paths
 
@@ -104,17 +110,17 @@ The limits a rule author must know are listed under [Known limits](../authorizat
 - **A subject held twice in one collection or dictionary.** The registry records one parent per property, so the second occurrence is not enumerated. The fix belongs in the registry, which should keep one parent per occurrence; scanning the container for every occurrence here would duplicate registry logic and cost a scan per indexed link.
 - **Patterns that match nothing.** Compilation sees no graph, so it rejects only patterns that can match no member in any graph; a misspelled name compiles, and so do the other cases listed under [Path patterns](../authorization.md#path-patterns). A check of patterns against a live graph, such as a role editor would run, is the place to report them.
 
-## Subject visibility
+## Subject reads
 
-`CanRead(member)` answers for one member. Browsing needs a different question, whether the subject itself is visible (`IsVisible(subject)`), defined under [How allow and deny combine](../authorization.md#how-allow-and-deny-combine). The holding properties on the way are members of the parents and are matched by their own member paths, so one `read` deny on a holding property hides a branch from browsing without a rule of its own for visibility.
+`CanRead(member)` answers for one member. Browsing needs a different question, whether the subject itself is readable (`IsReadable(subject)`), defined under [How allow and deny combine](../authorization.md#how-allow-and-deny-combine). The holding properties on the way are members of the parents and are matched by their own member paths, so one `read` deny on a holding property makes a branch unreachable without a rule of its own for subjects.
 
-The link of a chain is a member of the parent subject, not of the child. A rule that allows reading `Rooms[Kitchen].**` makes the kitchen's members readable but not `Home.Rooms`, which belongs to the root; the kitchen stays hidden until some rule makes the links on its way readable. An application usually tags subject-holding properties so one rule grants them.
+The link of a chain is a member of the parent subject, not of the child. A rule that allows reading `Rooms[Kitchen].**` makes the kitchen's members readable but not `Home.Rooms`, which belongs to the root; the kitchen stays unreachable, and so not readable, until some rule makes the links on its way readable. An application usually tags subject-holding properties so one rule grants them.
 
-Visibility uses reachability through any parent rather than the first parent, for the same reason paths use every chain. The registry's first parent depends on attach order, which must not decide visibility, and a subject a principal can reach by browsing through readable links must not be hidden from it. The two notions do not conflict: a `read` deny on the path `Rooms[Bedroom].**` makes every member of a light there unreadable, so the light is hidden whatever other parent it has, while a deny on one link only cuts that route.
+Reachability goes through any parent rather than the first parent, for the same reason paths use every chain. The registry's first parent depends on attach order, which must not decide whether a subject is readable, and a subject a principal can reach by browsing through readable links must not be withheld from it. The two notions do not conflict: a `read` deny on the path `Rooms[Bedroom].**` makes every member of a light there unreadable, so the light is not readable whatever other parent it has, while a deny on one link only cuts that route.
 
 `IsReachable` walks parents depth first and stops at the first route to the parentless configured root. The walk is iterative, so no depth of graph can overflow the stack. Along a chain of single parents it allocates nothing. At a subject with several parents, or deeper than 32 levels, it adds the subject to a visited set shared by the whole walk. A subject already in the set is not explored again: its readable links and parents do not depend on how the walk arrived, so a second visit cannot find a route the first missed. Every subject with several parents, and every subject past depth 32, is therefore explored at most once, which bounds the walk and ends cycles of any shape, including two rooms that hold each other twice or three rooms that point at each other.
 
-`ExplainVisibility(subject)` reports the first unreadable subject-holding property the walk met, for a tester to say why a path is hidden; what it returns is under [Failures and explanations](../authorization.md#failures-and-explanations).
+`IsReadable(subject)` checks the members first and walks only when one is readable. `ExplainReadable(subject)` always walks, so it also reports whether a subject without a readable member is reachable, and it reports the first unreadable subject-holding property the walk met, for a tester to say why a subject is unreachable; what it returns is under [Failures and explanations](../authorization.md#failures-and-explanations).
 
 ## Compilation and failure
 
@@ -123,7 +129,7 @@ Visibility uses reachability through any parent rather than the first parent, fo
 | Reported by | Why there |
 |---|---|
 | `Create`: the names of all roles | Names must resolve unambiguously before any closure can be computed. |
-| `Create`: the known actions, the known tags and the system deny rules | Every principal depends on them. |
+| `Create`: the known actions, the tags the tag provider declares and the system deny rules | Every principal depends on them. |
 | `Compile`: the rules of the closure | A role's rules are parsed once by `Create`, which keeps the error; only principals whose closure contains the role get it, so a broken role does not lock out principals that do not use it. |
 | `Compile`: the principal's names and the includes of the closure | Only these roles take part. The includes are checked by the walk that resolves the closure, so an unknown include, a cycle or a chain nested too deep fails exactly the principals whose walk reaches it. |
 
@@ -139,9 +145,9 @@ A policy is built for many cheap questions. The common question, a member decide
 
 The allocations that remain each have a reason:
 
-- **Path rules.** When a rule with paths survives its other selectors, the subject's paths are enumerated into lists the thread reuses, so a chain of single parents allocates nothing once they have grown. A search over several parents keeps its stack and the set of subjects on the current chain in the same reused state, and an instance whose lists have grown past their caps is dropped after the call instead of being kept by the thread. The paths are memoized for the rest of the call, and `IsVisible(subject)` carries them from member to member. When every ancestor of a subject up to a root has a single parent, the subject has one path, found without a search, and the walk takes each owner's path from it by dropping the last link, so such a chain of any depth is enumerated once. Elsewhere each owner's paths are enumerated for its link, because a derived list could differ from the owner's own in whether the search budget lasted, so a long chain below a subject with several parents still costs one enumeration per link.
+- **Path rules.** When a rule with paths survives its other selectors, the subject's paths are enumerated into lists the thread reuses, so a chain of single parents allocates nothing once they have grown. A search over several parents keeps its stack and the set of subjects on the current chain in the same reused state, and an instance whose lists have grown past their caps is dropped after the call instead of being kept by the thread. The paths are memoized for the rest of the call, and `IsReadable(subject)` carries them from member to member. When every ancestor of a subject up to a root has a single parent, the subject has one path, found without a search, and the walk takes each owner's path from it by dropping the last link, so such a chain of any depth is enumerated once. Elsewhere each owner's paths are enumerated for its link, because a derived list could differ from the owner's own in whether the search budget lasted, so a long chain below a subject with several parents still costs one enumeration per link.
 - **Types.** The first type rule evaluated for a runtime type caches the full names of that type, its base types and its interfaces.
-- **Visibility.** `IsVisible(subject)` allocates the visited set when a subject on the way has several parents or the chain is deeper than 32 levels, and the list of parents still to try at a subject with several parents.
+- **Subject reads.** `IsReadable(subject)` and `ExplainReadable(subject)` allocate the visited set when a subject on the way has several parents or the chain is deeper than 32 levels, and the list of parents still to try at a subject with several parents.
 
 A deny rule with only location-dependent patterns is reached by every member that an allow matched, and proving it does not apply requires the paths, which is why the [user documentation](../authorization.md#performance-and-threading) advises how to write path denies.
 
@@ -152,18 +158,18 @@ A deny rule with only location-dependent patterns is reached by every member tha
 | A read decided by a tag rule | `ReadByTag` | nothing |
 | A write where the deny rules have only path selectors and none matches | `WriteNotUnderDeniedPath` | nothing |
 | A write denied by a path rule | `WriteDeniedByPath` | nothing |
-| `IsVisible(subject)`, no path rule applies to `read` | `CanReadSubject` | nothing |
-| `IsVisible(subject)` with a `read` deny with paths, so its members and every link to the root need paths | `CanReadSubjectUnderReadPathDeny` | nothing |
-| A browse-shaped pass: `IsVisible` of every subject and `CanRead` of the members of the visible ones | `BrowseShapedEvaluation` | nothing on the calling thread, see below |
+| `IsReadable(subject)`, no path rule applies to `read` | `CanReadSubject` | nothing |
+| `IsReadable(subject)` with a `read` deny with paths, so its members and every link to the root need paths | `CanReadSubjectUnderReadPathDeny` | nothing |
+| A browse-shaped pass: `IsReadable` of every subject and `CanRead` of the members of the readable ones | `BrowseShapedEvaluation` | nothing on the calling thread, see below |
 | The same pass with a `read` deny with paths | `BrowseShapedEvaluationUnderReadPathDeny` | nothing on the calling thread, see below |
 
 The writes allocate nothing because the lamp's single path is built into the lists the thread reuses. For the browse-shaped passes BenchmarkDotNet reports a few dozen bytes per pass. Its counter is process-wide, while a count of the calling thread's own allocations (`GC.GetAllocatedBytesForCurrentThread`) over 1,000 passes after warm-up is zero for both, as it is for every other row over 100,000 calls, so those bytes come from other threads of the process.
 
 ### Threading
 
-A definition and its compiled policies are immutable. Path and visibility checks use the registry in the subject's context. The registration being evaluated must be current in that registry. The reader validates this check and the parent links against `ISubjectRegistry.StructureVersion`, including when the subject itself has no parents. It accepts a read only when the version before and after is the same even value. The registrations on a route are not checked one by one: the registry removes a subject's properties from the parents of its children before it unregisters it, so in a read the version validates, every subject reached through the parents of a current registration is current too (see [Parents and children](../registry.md#parents-and-children)). One registry change can finish partway through a larger operation such as detaching a subtree. The configured-root check still applies at each of these intermediate states. See [Structure version](../registry.md#structure-version).
+A definition and its compiled policies are immutable. Path and subject read checks use the registry in the subject's context. The registration being evaluated must be current in that registry. The reader validates this check and the parent links against `ISubjectRegistry.StructureVersion`, including when the subject itself has no parents. It accepts a read only when the version before and after is the same even value. The registrations on a route are not checked one by one: the registry removes a subject's properties from the parents of its children before it unregisters it, so in a read the version validates, every subject reached through the parents of a current registration is current too (see [Parents and children](../registry.md#parents-and-children)). One registry change can finish partway through a larger operation such as detaching a subtree. The configured-root check still applies at each of these intermediate states. See [Structure version](../registry.md#structure-version).
 
-A check retries an overlapping registry change up to forty attempts, waiting with `SpinWait` between them, and fails closed when none succeeds, see [Performance and threading](../authorization.md#performance-and-threading). A visibility check reads the members, walks to the configured root and checks every holding property on that route within one attempt, so its answer rests on one instant. The structure version covers only parent links and registrations; tags, member segments and the lookups for bare `[InlinePaths]` keys are read live, which is safe for denies because they match the structural spellings.
+A check retries an overlapping registry change up to forty attempts, waiting with `SpinWait` between them, and fails closed when none succeeds, see [Performance and threading](../authorization.md#performance-and-threading). A subject read check reads the members, walks to the configured root and checks every holding property on that route within one attempt, so its answer rests on one instant. The structure version covers only parent links and registrations; tags, member segments and the lookups for bare `[InlinePaths]` keys are read live, which is safe for denies because they match the structural spellings.
 
 ## Integration points
 
@@ -171,16 +177,16 @@ An application supplies:
 
 - **Roles**, stored and edited wherever it keeps configuration, and the role names each principal holds. It creates one definition from the roles, compiles one policy per distinct set of role names, caches it, and swaps both atomically when a role or the set changes, since neither changes after it is built.
 - **Known actions**: `read`, `write` and its own, such as `execute` for methods or `history` for recorded values.
-- **A tag provider** that maps its semantic markers to tags, including a tag for subject-holding properties so that a role can grant the links visibility depends on.
-- **The root subject** for paths and visibility. Replacing a root instance requires a new definition and policies compiled from it.
+- **A tag provider** that maps its semantic markers to tags, including a tag for subject-holding properties so that a role can grant the links reachability depends on, and declares those tags as opt-out or opt-in tags.
+- **The root subject** for paths and reachability. Replacing a root instance requires a new definition and policies compiled from it.
 - **The path provider its tools use**, so patterns mean what request paths mean.
 - **System deny rules** for invariants no role may break, and `DenyAll` for any principal whose definition cannot be created or whose policy cannot be compiled.
 
-It enforces at every entry point where a principal touches the graph: every read, write and method or operation call checks the member and the action; browsing and search check `IsVisible(subject)` and leave out what is hidden, typically answering a request for a hidden member as not found so that a denial does not reveal what exists; expressions or templates evaluated on behalf of a principal resolve values through that principal's policy. An operation whose argument names another subject asks two ordinary questions, one for the operation's member and one for the target's member.
+It enforces at every entry point where a principal touches the graph: every read, write and method or operation call checks the member and the action; browsing and search check `IsReadable(subject)` and leave out what is not readable, typically answering a request for an unreadable member as not found so that a denial does not reveal what exists; expressions or templates evaluated on behalf of a principal resolve values through that principal's policy. An operation whose argument names another subject asks two ordinary questions, one for the operation's member and one for the target's member.
 
 The MCP library's tools consult an `IMcpAccessPolicy` per member and action name (see [Access Policy](../mcp.md#access-policy)), so an application connects a policy to them through a small adapter, without the MCP library referencing this one.
 
-The library ships no role storage, role editor or operator documentation. An application provides them, and can build a permission tester for a role on `Explain` and `ExplainVisibility`.
+The library ships no role storage, role editor or operator documentation. An application provides them, and can build a permission tester for a role on `Explain` and `ExplainReadable`.
 
 A server can expose a subtree and resolve request paths relative to it. Authorization patterns still start at the parentless configured root, so the server's rules must include the graph path to that subtree.
 
@@ -202,4 +208,4 @@ A server can expose a subtree and resolve request paths relative to it. Authoriz
 
 **Fail open for incomplete path sets.** Matching denies only against the listed paths would keep an excluded property or a dense graph from denying unrelated members. It would also let exactly those cases bypass a deny, and neither is visible to the person writing rules. Failing closed makes the failure show up as a denial a tester can explain.
 
-**A path memo per subject across calls.** Caching each subject's paths would save the enumeration on repeated questions, but needs invalidation on every structural change of any ancestor, and a stale entry could miss the deny of a branch the subject has just moved into. The memo is per call instead: per member for `IsAllowed`, and per subject across its members inside `IsVisible(subject)`, where all members share the subject's paths.
+**A path memo per subject across calls.** Caching each subject's paths would save the enumeration on repeated questions, but needs invalidation on every structural change of any ancestor, and a stale entry could miss the deny of a branch the subject has just moved into. The memo is per call instead: per member for `IsAllowed`, and per subject across its members inside `IsReadable(subject)`, where all members share the subject's paths.

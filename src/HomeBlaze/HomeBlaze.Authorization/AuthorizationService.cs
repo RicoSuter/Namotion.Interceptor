@@ -87,7 +87,7 @@ public sealed class AuthorizationService : IDisposable
 
     /// <summary>
     /// Changes after every change of the graph that can change whether a subject is shown, see
-    /// <see cref="AuthorizationPolicy.IsVisible(RegisteredSubject)"/>, or whether a member is readable, as a path pattern
+    /// <see cref="AuthorizationPolicy.IsReadable(RegisteredSubject)"/>, or whether a member is readable, as a path pattern
     /// resolves differently: a subject attached or detached, a reference to a subject added or removed, a kept subject
     /// moved to another key or position, a property or attribute added or removed, and a value of metadata, which decides
     /// whether the paths spell an attribute of metadata. A decision about subjects or members made after reading it stays
