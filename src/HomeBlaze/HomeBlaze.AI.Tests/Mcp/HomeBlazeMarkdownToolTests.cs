@@ -83,27 +83,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     [Theory]
     [InlineData("edit_markdown")]
     [InlineData("write_markdown")]
-    public async Task WhenAnAgentIsAnOperator_ThenThePageWritingToolsAreRefusedAndNothingIsWritten(string toolName)
-    {
-        // Arrange
-        var (root, storage, services) = await CreateGraphAsync();
-        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Operator(root));
-        object input = toolName == "edit_markdown"
-            ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
-            : new { path = NotesPath, content = "# Rewritten" };
-
-        // Act
-        var result = await CallAsync(tools[toolName], input);
-
-        // Assert
-        Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
-    }
-
-    [Theory]
-    [InlineData("edit_markdown")]
-    [InlineData("write_markdown")]
-    public async Task WhenTheExternalServerUsesAPageWritingTool_ThenItIsRefusedAsForAnOperator(string toolName)
+    public async Task WhenTheExternalServerUsesAPageWritingTool_ThenItChangesThePageAsAnOperator(string toolName)
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
@@ -117,12 +97,12 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         var result = await CallAsync(tools[toolName], input);
 
         // Assert
-        Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+        Assert.True(result.GetProperty("success").GetBoolean(), result.ToString());
+        Assert.NotEqual("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
     }
 
     [Fact]
-    public async Task WhenAnOperatorRunsReplaceContentThroughInvokeOperation_ThenItIsRefusedAndNothingIsWritten()
+    public async Task WhenAnOperatorRunsReplaceContentThroughInvokeOperation_ThenThePageIsReplaced()
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
@@ -135,22 +115,22 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
         });
 
         // Assert
-        Assert.Equal("This page is not editable. The access policy does not allow it.", result.GetProperty("error").GetString());
-        Assert.Equal("# Notes\n\nThe freezer is cold.", GetNotes(storage).Content);
+        Assert.True(result.GetProperty("success").GetBoolean(), result.ToString());
+        Assert.Equal("# Rewritten", GetNotes(storage).Content);
     }
 
     [Theory]
     [InlineData("/Storage/Docs/Readme.md", "Docs/Readme.md", true)]
     [InlineData(NotesPath, "Notes.md", false)]
-    public async Task WhenACustomRoleAllowsEditOnlyBelowDocs_ThenOnlyPagesThereAreWritten(string path, string file, bool isAllowed)
+    public async Task WhenACustomRoleRunsReplaceContentOnlyBelowDocs_ThenOnlyPagesThereAreWritten(string path, string file, bool isAllowed)
     {
         // Arrange
         var (root, _, services) = await CreateGraphAsync();
         var docsEditor = new AuthorizationRole
         {
             Name = "docs-editor",
-            Includes = [BuiltInRoles.OperatorName],
-            Allow = [new PermissionRule { Paths = ["Storage/Docs/**"], Actions = [AuthorizationActions.Edit] }]
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Paths = ["Storage/Docs/**/ReplaceContent"], Actions = [AuthorizationActions.Execute] }]
         };
         var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Create(docsEditor.Name, root, docsEditor));
         var before = ReadFile(file);
@@ -166,11 +146,11 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     [Theory]
     [InlineData("edit_markdown", "# Notes\n\nThe freezer is too warm.")]
     [InlineData("write_markdown", "# Notes\n\nThe freezer is cold.\n\n:: HomeBlaze.Components.Card Title=New\nNew card.\n::")]
-    public async Task WhenAnAgentHasTheRoleAgent_ThenThePageWritingToolsChangeTextAndLayoutBlocks(string toolName, string expected)
+    public async Task WhenAnAgentIsAnOperator_ThenThePageWritingToolsChangeTextAndLayoutBlocks(string toolName, string expected)
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
-        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Create(BuiltInRoles.AgentName, root));
+        var tools = CreateTools(services, root, accessPolicy: TestAccessPolicies.Operator(root));
         object input = toolName == "edit_markdown"
             ? new { path = NotesPath, old_text = "cold", new_text = "too warm" }
             : new { path = NotesPath, content = expected };
@@ -334,7 +314,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     {
         // Arrange
         var (root, _, services) = await CreateGraphAsync();
-        var available = CreateTools(services, root, isReadOnly: AgentToolSet.IsReadOnly(["edit_markdown"])).Values.ToList();
+        var available = CreateTools(services, root, isReadOnly: AgentToolNames.IsReadOnly(["edit_markdown"])).Values.ToList();
         var toolSet = AgentToolSet.Create(available, ["edit_markdown"], CreateMemoryTool(), maxToolCalls: 1, progress: null);
         var edit = toolSet.Tools.Single(tool => tool.Name == "edit_markdown");
 
@@ -356,7 +336,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     {
         // Arrange
         var (root, storage, services) = await CreateGraphAsync();
-        var available = CreateTools(services, root, isReadOnly: AgentToolSet.IsReadOnly(["invoke_operation"])).Values.ToList();
+        var available = CreateTools(services, root, isReadOnly: AgentToolNames.IsReadOnly(["invoke_operation"])).Values.ToList();
         var toolSet = AgentToolSet.Create(available, ["invoke_operation"], CreateMemoryTool(), maxToolCalls: 5, progress: null);
         var invokeOperation = toolSet.Tools.Single(tool => tool.Name == "invoke_operation");
 
@@ -414,8 +394,7 @@ public sealed class HomeBlazeMarkdownToolTests : IDisposable
     private static Dictionary<string, McpToolInfo> CreateTools(
         IServiceProvider services, AgentTestRoot root, bool isReadOnly = false, IMcpAccessPolicy? accessPolicy = null)
     {
-        // An agent that changes pages holds agent, as operator does not allow edit.
-        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, accessPolicy ?? TestAccessPolicies.Agent(root));
+        var configuration = HomeBlazeMcpConfigurationFactory.Create(services, () => root, isReadOnly, accessPolicy ?? TestAccessPolicies.Operator(root));
         return new McpToolFactory(root, configuration).CreateTools().ToDictionary(tool => tool.Name);
     }
 

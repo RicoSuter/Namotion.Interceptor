@@ -57,4 +57,39 @@ public sealed class AgentSettingsTabTests : BunitContext, IAsyncLifetime
         Assert.Contains("Ghost", error);
         Assert.Contains("denied everything", error);
     }
+
+    [Fact]
+    public void WhenTheAgentHoldsOperatorAndAWebTool_ThenTheSettingsShowItsGraphToolsAndTheActingWarning()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName], AllowedTools = ["web_search"] };
+
+        // Act
+        var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
+
+        // Assert
+        var tools = component.Find("[data-testid='agent-settings-tools']").TextContent;
+        Assert.Contains("invoke_operation", tools);
+        Assert.Contains("edit_markdown", tools);
+        Assert.DoesNotContain("create_markdown", tools);
+        Assert.Contains("web_search", component.Find("[data-testid='agent-settings-web-tools']").TextContent);
+        Assert.Equal(AgentToolOptions.ActingWarning, component.Find("[data-testid='agent-settings-web-warning']").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenTheAgentHoldsReaderWithoutAWebTool_ThenTheSettingsShowNoStateChangingToolAndNoWarning()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
+
+        // Act
+        var component = Render<AgentSettingsTab>(parameters => parameters.Add(tab => tab.Agent, agent));
+
+        // Assert
+        var tools = component.Find("[data-testid='agent-settings-tools']").TextContent;
+        Assert.Contains("get_property", tools);
+        Assert.DoesNotContain("set_property", tools);
+        Assert.DoesNotContain("invoke_operation", tools);
+        Assert.Empty(component.FindAll("[data-testid='agent-settings-web-warning']"));
+    }
 }

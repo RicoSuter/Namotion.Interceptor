@@ -141,6 +141,33 @@ public sealed class AgentMcpListenerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheClaudeCliRouteIsAskedForAToolOutsideTheSet_ThenItIsRefused()
+    {
+        // Arrange - set_property is available but not in the turn's set, as for an agent whose roles allow no write.
+        var setPropertyCalls = 0;
+        var setProperty = new McpToolInfo
+        {
+            Name = "set_property",
+            Description = "Set",
+            InputSchema = JsonSerializer.SerializeToElement(new { type = "object" }),
+            Handler = (_, _) => Task.FromResult<object?>(Interlocked.Increment(ref setPropertyCalls))
+        };
+        var memory = new AgentMemory(filePath: null, TimeProvider.System);
+        var toolSet = AgentToolSet.Create([setProperty], ["browse"], memory.CreateUpdateTool(), maxToolCalls: 10, progress: null);
+        using var registration = _registry.Register(toolSet);
+        await using var client = await ConnectToAgentRouteAsync("Bearer " + registration.Token);
+
+        // Act
+        var result = await client.CallToolAsync("set_property", new Dictionary<string, object?> { ["path"] = "/Temperature" });
+
+        // Assert
+        Assert.True(result.IsError);
+        Assert.Equal("Unknown tool: set_property", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        Assert.Equal(0, setPropertyCalls);
+        Assert.Empty(toolSet.Calls);
+    }
+
+    [Fact]
     public async Task WhenConnectingToTheAgentRoute_ThenTheServerInstructionsOfTheExternalRouteAreNotSent()
     {
         // Arrange
