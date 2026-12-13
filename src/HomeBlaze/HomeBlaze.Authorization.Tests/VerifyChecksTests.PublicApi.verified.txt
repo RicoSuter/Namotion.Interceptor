@@ -194,6 +194,7 @@ namespace HomeBlaze.Authorization
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public static HomeBlaze.Authorization.PrincipalPermissions Create(HomeBlaze.Authorization.AuthorizationService authorizationService, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind, bool isAdministrator) { }
+        public static HomeBlaze.Authorization.PrincipalPermissions CreateUnattendedReader(HomeBlaze.Authorization.AuthorizationService authorizationService) { }
     }
     public sealed class PrincipalPolicy
     {

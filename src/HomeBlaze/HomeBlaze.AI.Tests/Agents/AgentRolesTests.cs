@@ -323,6 +323,27 @@ public sealed class AgentRolesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task WhenAnAgentFileNamesTheInternalAllowAllRole_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(bool withReader)
+    {
+        // Arrange
+        // The internal name of the role that only the administrator setting and automation conditions use.
+        const string allowAllRoleName = "(administrator)";
+        await using var test = await AgentTestContext.StartAsync(
+            agent => agent.Roles = withReader ? [BuiltInRoles.ReaderName, allowAllRoleName] : [allowAllRoleName]);
+
+        // Act
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
+
+        // Assert
+        var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
+        Assert.Same(AuthorizationPolicy.DenyAll, Assert.IsType<PrincipalPermissions>(policy.Permissions).Principal.Policy);
+        Assert.Equal(ServiceStatus.Error, test.Agent.Status);
+        Assert.Contains($"'{allowAllRoleName}'", test.Agent.StatusMessage);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task WhenNoRolesAreAssigned_ThenTheAgentRunsItsTurnsWithDenyAllAndShowsTheError(bool setToNull)
     {
         // Arrange

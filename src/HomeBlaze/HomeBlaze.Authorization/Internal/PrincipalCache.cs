@@ -11,6 +11,7 @@ internal sealed class PrincipalCache
     private readonly AuthorizationSnapshot _snapshot;
     private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy>[] _principals = AuthorizationSnapshot.CreateCaches<PrincipalPolicy>();
     private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy> _administrators = new();
+    private PrincipalPolicy? _unattendedReader;
 
     // The newest graph version DropStaleMemos ran for; compared and exchanged so that it runs once per version.
     private long _memosDroppedGraphVersion;
@@ -40,6 +41,22 @@ internal sealed class PrincipalCache
     }
 
     /// <summary>
+    /// Gets the unattended reader, a <see cref="PrincipalKind.NonHuman"/> without roles whose policy allows every action
+    /// that the system rules of its kind do not deny, see <see cref="RoleCompiler.CompileUnattendedReader"/>; created once.
+    /// </summary>
+    public PrincipalPolicy GetUnattendedReader()
+    {
+        var principal = Volatile.Read(ref _unattendedReader);
+        if (principal is not null)
+        {
+            return principal;
+        }
+
+        var created = new PrincipalPolicy(_snapshot, _snapshot.CompileUnattendedReader(), PrincipalKind.NonHuman, isAdministrator: false);
+        return Interlocked.CompareExchange(ref _unattendedReader, created, null) ?? created;
+    }
+
+    /// <summary>
     /// Drops the memos older than <paramref name="graphVersion"/> of the permissions of every cached principal, once per
     /// graph version, so that permissions nobody checks anymore do not hold the registrations of an older graph.
     /// </summary>
@@ -57,6 +74,7 @@ internal sealed class PrincipalCache
                 }
 
                 DropStaleMemosOf(_administrators, graphVersion);
+                Volatile.Read(ref _unattendedReader)?.DropStaleMemos(graphVersion);
                 return;
             }
 

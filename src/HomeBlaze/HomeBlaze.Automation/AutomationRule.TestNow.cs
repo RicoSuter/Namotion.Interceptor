@@ -9,7 +9,8 @@ public partial class AutomationRule
 {
     /// <summary>
     /// Evaluates the triggers and Only if against the current values and renders the actions with their arguments, in
-    /// every mode. Executes nothing and records nothing. A value the caller may not read is missing.
+    /// every mode. Executes nothing and records nothing. A value the caller may not read is missing, as is one the running
+    /// automation does not read.
     /// </summary>
     /// <param name="permissions">The permissions of the caller, such as a person or an agent that calls this query through MCP.</param>
     [Query(

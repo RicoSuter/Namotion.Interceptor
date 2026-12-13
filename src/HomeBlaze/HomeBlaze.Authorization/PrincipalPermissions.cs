@@ -56,6 +56,22 @@ public sealed class PrincipalPermissions : IUserPermissions
         return authorizationService.GetPrincipal(roles, kind, isAdministrator).GetPermissions(authorizationService);
     }
 
+    /// <summary>
+    /// Gets the permissions to read what trusted configuration names, such as the conditions of automations: every
+    /// action on every member, opt-in members included, that the system rules of <see cref="PrincipalKind.NonHuman"/> do
+    /// not deny, whatever any role allows, from the current snapshot. No role name gives them.
+    /// </summary>
+    /// <remarks>
+    /// Use them only to read: they also allow writes and calls that no role grants. Every caller gets the same instance
+    /// until the roles or the authorization change.
+    /// </remarks>
+    public static PrincipalPermissions CreateUnattendedReader(AuthorizationService authorizationService)
+    {
+        ArgumentNullException.ThrowIfNull(authorizationService);
+
+        return authorizationService.GetSnapshot().Principals.GetUnattendedReader().GetPermissions(authorizationService);
+    }
+
     /// <inheritdoc />
     public bool IsFullAdministrator => _principal.IsFullAdministrator;
 

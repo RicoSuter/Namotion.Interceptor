@@ -1,5 +1,5 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Automation.Expressions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Persistence;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging;
@@ -52,8 +52,9 @@ internal sealed class CheckpointLocation
     /// <summary>Deletes the file unless another automation has <see cref="AutomationPath"/> now; logs an I/O error.</summary>
     public void DeleteIfOrphaned(Automation automation, ILogger logger)
     {
+        // Unrestricted: only asks which automation has the path now, and reads no value of it.
         if (AutomationPath is null ||
-            automation.PathResolver.ResolveSubject(AutomationPath, PathStyle.Canonical, relativeTo: null, UnattendedReadPermissions.For(automation)) is Automation other && !ReferenceEquals(other, automation))
+            automation.PathResolver.ResolveSubject(AutomationPath, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted) is Automation other && !ReferenceEquals(other, automation))
         {
             return;
         }

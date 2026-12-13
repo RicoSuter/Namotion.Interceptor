@@ -8,12 +8,14 @@ namespace HomeBlaze.Authorization.Internal;
 /// <summary>
 /// Compiles the policies of principals from one set of roles. The rules of every role are compiled once per
 /// <see cref="PrincipalKind"/>, and once for administrators, on the first use, since each has its own system rules, and
-/// shared by all principals of it; an error that every principal depends on becomes the error of each result.
+/// shared by all principals of it; an error that every principal depends on becomes the error of each result. The
+/// unattended reader, see <see cref="CompileUnattendedReader"/>, has a definition of its own.
 /// </summary>
 internal sealed class RoleCompiler
 {
-    // Not a valid role name, so that no custom role can take it, and only in the definition of administrators.
-    private const string AllowAllRoleName = "(administrator)";
+    // Not a valid role name, so that no custom role can take it, and only in the definitions of administrators and of the
+    // unattended reader, so that no role list of another principal reaches it.
+    internal const string AllowAllRoleName = "(administrator)";
 
     private static readonly HomeBlazeMemberTagProvider TagProvider = new();
 
@@ -21,6 +23,7 @@ internal sealed class RoleCompiler
 
     private readonly Lazy<AuthorizationDefinition>[] _definitions;
     private readonly Lazy<AuthorizationDefinition> _administratorDefinition;
+    private readonly Lazy<AuthorizationDefinition> _unattendedReaderDefinition;
 
     /// <summary>
     /// The root of a compile that only checks the roles for errors and discards the policy. Compiling resolves no path,
@@ -40,6 +43,10 @@ internal sealed class RoleCompiler
 
         _administratorDefinition = new Lazy<AuthorizationDefinition>(() =>
             AuthorizationDefinition.Create(roles.Add(AllowAllRole), SystemRules.ForAdministrator(), AuthorizationActions.All, pathProvider, root, TagProvider));
+
+        // The allow-all role alone, so that the policy depends on no role that can change or be named.
+        _unattendedReaderDefinition = new Lazy<AuthorizationDefinition>(() =>
+            AuthorizationDefinition.Create([AllowAllRole], SystemRules.For(PrincipalKind.NonHuman), AuthorizationActions.All, pathProvider, root, TagProvider));
     }
 
     /// <summary>Compiles the policy of a principal of <paramref name="kind"/> holding <paramref name="roleNames"/>, or denies everything with the reason.</summary>
@@ -51,6 +58,12 @@ internal sealed class RoleCompiler
     /// <see cref="SystemRules.ForAdministrator"/>; or denies everything with the reason, as for any other principal.
     /// </summary>
     public AuthorizationResult CompileAdministrator(string[] roleNames) => Compile(_administratorDefinition, [.. roleNames, AllowAllRoleName]);
+
+    /// <summary>
+    /// Compiles the policy of the unattended reader: every action on every member, opt-in members included, narrowed by
+    /// the system rules of <see cref="PrincipalKind.NonHuman"/>, whatever any role allows.
+    /// </summary>
+    public AuthorizationResult CompileUnattendedReader() => Compile(_unattendedReaderDefinition, [AllowAllRoleName]);
 
     private static AuthorizationResult Compile(Lazy<AuthorizationDefinition> definition, string[] roleNames)
     {

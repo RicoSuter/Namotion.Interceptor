@@ -1,6 +1,8 @@
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Tests.Testing;
+using Namotion.Interceptor.Registry;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests;
@@ -8,10 +10,12 @@ namespace HomeBlaze.Automation.Tests;
 /// <summary>
 /// What the conditions and action arguments of a running automation read: every value its paths name, whatever its
 /// roles, except what the system rules of non-human principals deny, such as secrets and the private details of users.
+/// Previews and Test now read only what both the run and the viewer read.
 /// </summary>
 public class ConditionReadTests
 {
     private const string EmailPath = "/Authorization/Users[alice]/Email";
+    private const string DisplayNamePath = "/Authorization/Users[alice]/DisplayName";
 
     [Fact]
     public async Task WhenAConditionReadsAUsersEmailOrASecret_ThenItReadsNothing()
@@ -29,7 +33,7 @@ public class ConditionReadTests
         await host.FlushAsync();
 
         // Assert
-        Assert.Equal("alice@example.com", AutomationPreview.ResolveVisibleTarget(host.Automation, "email", EmailPath, FixedPermissions.Unrestricted)?.GetValue());
+        Assert.Equal("alice@example.com", host.Graph.Resolver.ResolveTarget(EmailPath, host.Rule("email"), FixedPermissions.Unrestricted)?.GetValue());
         Assert.Equal(5, host.Blinds.Position);
         Assert.Equal(0, host.Blinds.CloseCount);
         Assert.Null(host.Blinds.Tilt);
@@ -57,6 +61,88 @@ public class ConditionReadTests
 
         // Assert
         Assert.Equal("Email [] key [] gust [9]", Assert.Single(host.Notifier.Sent).Message);
+    }
+
+    [Fact]
+    public async Task WhenAConditionReadsTheDisplayNameOfAUser_ThenItFiresWhileAConditionOnTheEmailDoesNot()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation =>
+        {
+            automation.Roles = [BuiltInRoles.OperatorName];
+            automation.Rules = Keyed(
+                ("name", On("Name", When(DisplayNamePath + " == 'Alice'"), Set("/Blinds/Position", "5"))),
+                ("email", On("Email", When(EmailPath + " == 'alice@example.com'"), Invoke("/Blinds/Close"))));
+        });
+
+        // Act
+        await AddUserAsync(host);
+
+        // Assert
+        Assert.Equal(5, host.Blinds.Position);
+        Assert.Equal(1L, host.Rule("name").RunCount);
+        Assert.Equal(0, host.Blinds.CloseCount);
+        Assert.Equal(0L, host.Rule("email").RunCount);
+    }
+
+    [Fact]
+    public async Task WhenAViewerWhoReadsEverythingPreviewsOrTestsARule_ThenTheyGetOnlyWhatTheRunReads()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
+            ("notify", On(
+                "Notify",
+                When("/Weather/Gust > 8"),
+                Invoke("/Notifier/SendNotification", ("notification.Message", "Email [{{ " + EmailPath + " | raw }}] name [{{ " + DisplayNamePath + " | raw }}]"))))));
+        await AddUserAsync(host);
+        host.Weather.ApiKey = "secret";
+        host.Weather.Gust = 9;
+        Assert.True(AutomationValidator.TryParseExpression(EmailPath, allowsEvent: false, out var email, out var emailError), emailError);
+        Assert.True(AutomationValidator.TryParseExpression(DisplayNamePath, allowsEvent: false, out var name, out var nameError), nameError);
+        Assert.True(AutomationValidator.TryParseTemplate("key [{{ /Weather/ApiKey | raw }}] name [{{ " + DisplayNamePath + " | raw }}]", allowsEvent: false, out var template, out var templateError), templateError);
+
+        // Act
+        var emailPreview = AutomationPreview.Evaluate(host.Automation, "notify", email, FixedPermissions.Unrestricted);
+        var namePreview = AutomationPreview.Evaluate(host.Automation, "notify", name, FixedPermissions.Unrestricted);
+        var rendered = AutomationPreview.Render(host.Automation, "notify", template, FixedPermissions.Unrestricted);
+        var emailTarget = AutomationPreview.ResolveVisibleTarget(host.Automation, "notify", EmailPath, FixedPermissions.Unrestricted);
+        var nameTarget = AutomationPreview.ResolveVisibleTarget(host.Automation, "notify", DisplayNamePath, FixedPermissions.Unrestricted);
+        var test = host.Rule("notify").TestNow(FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Null(emailPreview.Value);
+        Assert.Equal("Alice", namePreview.Value);
+        Assert.Equal("key [] name [Alice]", rendered);
+        Assert.Null(emailTarget);
+        Assert.NotNull(nameTarget);
+        Assert.Equal(["/Notifier/SendNotification(notification.Message: \"Email [] name [Alice]\")"], test.Actions.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenThePermissionsThatAutomationsReadWithAreAskedToWriteOrCall_ThenTheyRefuseWhileTheyRead()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
+            ("gust", On("Gust", When("/Weather/Gust > 8"), Set("/Blinds/Position", "5")))));
+        var permissions = UnattendedReadPermissions.For(host.Automation);
+        var blinds = host.Blinds.TryGetRegisteredSubject()!;
+        var position = blinds.TryGetProperty(nameof(TestBlinds.Position))!;
+        var close = blinds.TryGetProperty(nameof(TestBlinds.Close))!;
+
+        // Act
+        var canRead = permissions.CanRead(position);
+        var canWrite = permissions.CanWrite(position);
+        var canInvoke = permissions.CanInvoke(close);
+        var canWriteMetadata = permissions.CanWriteMetadata(blinds, nameof(TestBlinds.Position));
+        var canAdminister = permissions.CanAdminister(position);
+
+        // Assert
+        Assert.True(canRead);
+        Assert.False(canWrite);
+        Assert.False(canInvoke);
+        Assert.False(canWriteMetadata);
+        Assert.False(canAdminister);
+        Assert.False(permissions.IsFullAdministrator);
     }
 
     private static async Task AddUserAsync(AutomationTestHost host)
