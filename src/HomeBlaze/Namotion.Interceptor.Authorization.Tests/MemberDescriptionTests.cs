@@ -208,6 +208,7 @@ public class MemberDescriptionTests
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() => new MemberDescription(null!, [], PropertyName));
         Assert.Throws<ArgumentException>(() => new MemberDescription(parent, default, PropertyName));
+        Assert.Throws<ArgumentException>(() => new MemberDescription(parent, ["note", null!], PropertyName));
         Assert.Throws<ArgumentException>(() => new MemberDescription(parent, [], string.Empty));
         Assert.Throws<ArgumentException>(() => AuthorizationPolicy.DenyAll.IsAllowed(default(MemberDescription), PermissionAction.Write));
     }

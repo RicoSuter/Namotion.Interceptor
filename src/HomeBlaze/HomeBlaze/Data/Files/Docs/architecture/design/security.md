@@ -69,7 +69,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 - The raw source of a page (`ReadRawContent`) includes the non-secret configuration values of its blocks, whatever the roles allow on their subjects.
 - With a policy, the history of a path that does not resolve is not available.
 - A subject whose only members other than attributes are secrets is empty for every policy and hidden from every agent and `/mcp` client.
-- A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. Starting it is an `execute` of **Start**, which requires confirmation, so agents and `/mcp` clients cannot start it.
+- A started OPC UA server (`HomeBlaze.OpcUa`) is an anonymous read-write gateway over what it exposes and ignores roles. It never exposes the access control subjects (`Authorization` and `Role`, which implement `IHiddenFromConnectors`), but the `Authorization` subject in a storage folder still shows up as an object node without members, because the server has no filter per dictionary entry. Starting it is an `execute` of **Start**, which requires confirmation, so agents and `/mcp` clients cannot start it.
 
 ## Inter-Node Authentication [Planned]
 
