@@ -154,7 +154,7 @@ public sealed class RuleCardTests : RoleEditorTestContext
         var card = GetCards(component, "allow")[0];
         foreach (var tag in MemberTags.All)
         {
-            var label = card.QuerySelector($"[data-testid='rule-tag-{tag}']")!.ParentElement!.ParentElement!.TextContent;
+            var label = card.QuerySelector($"[data-testid='rule-tag-{tag}']")!.Closest("label")!.TextContent;
             Assert.Equal(MemberTags.OptIn.Contains(tag), label.Contains("opt-in"));
         }
     }

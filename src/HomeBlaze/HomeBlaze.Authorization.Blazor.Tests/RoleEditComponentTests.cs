@@ -56,8 +56,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
             component.Find("[data-testid='role-edit-builtin-role-reader']").TextContent.Trim());
         Assert.Equal($"operator: {BuiltInRoles.GetDescription(BuiltInRoles.OperatorName)}",
             component.Find("[data-testid='role-edit-builtin-role-operator']").TextContent.Trim());
-        Assert.Empty(component.FindAll("[data-testid='role-edit-builtin-role-agent']"));
-        Assert.Empty(component.FindAll("[data-testid='role-edit-builtin-role-everything']"));
+        Assert.Equal(BuiltInRoles.All.Length, component.FindAll("[data-testid^='role-edit-builtin-role-']").Count);
     }
 
     [Fact]
