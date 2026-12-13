@@ -26,6 +26,7 @@ internal sealed class CompiledRule
     public bool MatchesType(IInterceptorSubject subject)
         => Types is null || TypeNames.IsAssignableToAny(subject.GetType(), Types);
 
+    /// <summary>Gets the tags a member must all carry, distinct ignoring case, or null when there are none.</summary>
     public string[]? Tags { get; init; }
 
     /// <summary>Gets the bits of the opt-in tags that <see cref="Tags"/> names (see <see cref="OptInTags"/>); zero for a deny rule, which opt-in tags do not affect.</summary>
