@@ -81,6 +81,12 @@ public sealed class AuthorizationPolicy
     /// and <paramref name="tag"/> is not an opt-in tag. Tags compare ignoring case. Computed when the policy compiles, so a
     /// call allocates nothing.
     /// </summary>
+    /// <remarks>
+    /// An approximation for deciding what to offer, never a substitute for the per-member check. For an opt-in tag, false
+    /// means no allow rule names it. For another tag, a rule that names a different tag of a member can still allow that
+    /// member, so false does not mean that no member with the tag is allowed; never use a false answer to skip a check or
+    /// a filter.
+    /// </remarks>
     /// <exception cref="ArgumentException">The action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>
     public bool MayAllow(PermissionAction action, string? tag = null) => _allowCoverage.MayAllow(GetBit(action), tag);
 

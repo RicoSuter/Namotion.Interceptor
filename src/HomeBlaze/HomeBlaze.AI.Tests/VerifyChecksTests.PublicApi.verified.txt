@@ -407,11 +407,6 @@ namespace HomeBlaze.AI.Agents
 }
 namespace HomeBlaze.AI.Mcp
 {
-    public sealed class AllowAllMcpAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
-    {
-        public static HomeBlaze.AI.Mcp.AllowAllMcpAccessPolicy Instance { get; }
-        public bool IsAllowed(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member, string action) { }
-    }
     public sealed class AuthorizationMcpAccessPolicy : Namotion.Interceptor.Mcp.Abstractions.IMcpAccessPolicy
     {
         public AuthorizationMcpAccessPolicy(System.Func<Namotion.Interceptor.Authorization.AuthorizationPolicy> getPolicy) { }
