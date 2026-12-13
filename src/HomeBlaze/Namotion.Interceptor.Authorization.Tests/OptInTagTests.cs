@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Authorization.Tests.Models;
+using Namotion.Interceptor.Registry.Abstractions;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
@@ -314,6 +315,106 @@ public class OptInTagTests
         // Assert
         Assert.Equal(101, expectedAnswers);
         Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void WhenARuleRepeatsATagInAnotherCase_ThenItStillDoesNotCoverAnOptInTagItDoesNotName()
+    {
+        // Arrange: the rule names as many tags as the member carries, but only one distinct tag
+        var vault = CreateVault();
+        ImmutableArray<string> plainAndUnfiltered = ["plain", "unfiltered"];
+        var provider = new DelegateTagProvider(_ => plainAndUnfiltered, ["plain"], ["unfiltered"]);
+        var policy = AuthorizationDefinition.Create([Role("Reader", allow: [Rule(Read, tags: ["plain", "PLAIN"])])], [], KnownActions, SlashPaths, vault, provider).Compile(["Reader"]);
+
+        // Act
+        var canRead = policy.CanRead(Member(vault, nameof(Vault.Secret)));
+
+        // Assert
+        Assert.False(canRead);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenADefinitionHasOptInTags_ThenABrowseOfTheGraphAllocatesNothing(bool withReadPathDeny)
+    {
+        // Arrange: IsOn carries the opt-in tag, so the allow rule naming state is rejected for it and the next rule
+        // naming the opt-in tag covers it; a read deny with paths also builds the paths of every subject on the walk
+        var home = TestGraph.Create();
+        ImmutableArray<string> state = ["state"];
+        ImmutableArray<string> subjects = ["subjects"];
+        ImmutableArray<string> unfiltered = ["state", "unfiltered"];
+        var provider = new DelegateTagProvider(
+            member =>
+            {
+                if (member.CanContainSubjects)
+                {
+                    return subjects;
+                }
+
+                return member.Name == nameof(Light.IsOn) ? unfiltered : state;
+            },
+            ["state", "subjects"],
+            ["unfiltered"]);
+        var role = Role(
+            "Reader",
+            allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"]), Rule(Read, tags: ["unfiltered"])],
+            deny: withReadPathDeny ? [Rule(Read, paths: ["Rooms[Garage]/**"])] : []);
+        var policy = Policies.Compile([role], ["Reader"], [], provider, root: home);
+        var graph = GetSubjects(home);
+        var expectedReadable = Browse(policy, graph);
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var matchingBrowses = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            matchingBrowses += Browse(policy, graph) == expectedReadable ? 1 : 0;
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.True(policy.CanRead(Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.IsOn))));
+        Assert.True(expectedReadable > graph.Length);
+        Assert.Equal(10, matchingBrowses);
+        Assert.Equal(0, allocated);
+    }
+
+    private static RegisteredSubject[] GetSubjects(Home home)
+    {
+        var subjects = new List<RegisteredSubject> { Registered(home), Registered(home.Wifi!) };
+        foreach (var room in home.Rooms.Values)
+        {
+            subjects.Add(Registered(room));
+            if (room.Sensor is not null)
+            {
+                subjects.Add(Registered(room.Sensor));
+            }
+
+            subjects.AddRange(room.Lights.Values.Select(light => Registered(light)));
+        }
+
+        return [.. subjects];
+    }
+
+    private static int Browse(AuthorizationPolicy policy, RegisteredSubject[] subjects)
+    {
+        var readable = 0;
+        foreach (var subject in subjects)
+        {
+            if (!policy.IsReadable(subject))
+            {
+                continue;
+            }
+
+            foreach (var member in subject.Properties)
+            {
+                readable += policy.CanRead(member) ? 1 : 0;
+            }
+        }
+
+        return readable;
     }
 
     private static Vault CreateVault() => new(CreateContext());
