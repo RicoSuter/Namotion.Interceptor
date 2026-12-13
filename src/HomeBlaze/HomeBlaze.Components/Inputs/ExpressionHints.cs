@@ -33,9 +33,9 @@ internal static class ExpressionHints
         List<ExpressionHint>? hints = null;
         for (var index = 0; index < tokens.Length; index++)
         {
-            var isRightOfComparison = index >= 2 && ExpressionRows.IsOperator(tokens[index - 1]);
-            var hint = isRightOfComparison && IsBareWord(tokens[index], variables) && !IsFollowedByPathOperator(tokens, index + 1)
-                ? GetTextHint(tokens[index - 2], tokens[index], variables)
+            var comparison = FindComparisonOperator(tokens, index);
+            var hint = comparison > 0 && IsBareWord(tokens[index], variables) && !IsFollowedByPathOperator(tokens, index + 1)
+                ? GetTextHint(tokens[comparison - 1], tokens[index], variables)
                 : GetCaseHint(tokens[index], variables);
             if (hint is not null)
             {
@@ -44,6 +44,19 @@ internal static class ExpressionHints
         }
 
         return hints ?? [];
+    }
+
+    // The comparison operator the word is right of, or -1. The last word of a '??' chain right of a comparison is read as
+    // text too, as in "x > Limit ?? Fallback", so the chain is skipped back to its comparison.
+    private static int FindComparisonOperator(string[] tokens, int index)
+    {
+        var operatorIndex = index - 1;
+        while (operatorIndex >= 2 && tokens[operatorIndex] == "??")
+        {
+            operatorIndex -= 2;
+        }
+
+        return operatorIndex >= 1 && ExpressionRows.IsOperator(tokens[operatorIndex]) ? operatorIndex : -1;
     }
 
     // Parentheses around a condition are not part of its tokens.

@@ -68,6 +68,20 @@ public class ExpressionHintsTests
     }
 
     [Theory]
+    [InlineData("/Weather/Temperature > Limit ?? Fallback")]
+    [InlineData("/Weather/Temperature > /Weather/Limit ?? Other ?? Fallback")]
+    public void WhenTheLastWordOfACoalesceChainIsBare_ThenTheHintSaysItNeverMatches(string text)
+    {
+        // Act
+        var hints = GetShownHints(text, Variables, path => path == "/Weather/Temperature" ? 21.5 : null);
+
+        // Assert
+        Assert.Equal(
+            ["'Fallback' is read as the text \"Fallback\", which never equals the value of /Weather/Temperature. Write a path with '/', or a number."],
+            hints.ToArray());
+    }
+
+    [Theory]
     [InlineData("/Door/OpenedAt < Now - 5m", "Now")]
     [InlineData("/a > Now/Offset", "Now")]
     [InlineData("Now - ./X > 5m", "Now")]
