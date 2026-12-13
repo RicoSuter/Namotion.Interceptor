@@ -190,7 +190,7 @@ Each definition serves one graph. All policies compiled from it use the same roo
 
 `IsAllowed(new MemberDescription(parent, tags, segment), action)` answers the question for a member that the registry does not hold yet, such as a dynamic property that its first write adds, without adding it: a permission check should never change the graph. The description gives what the policy would otherwise read of the member, its tags and its path segment; types and paths come from the subject that would hold it. The answer is the one about the added member as long as the tags and segment are what the tag and path provider give that member, so derive them in one place and test them against the added member.
 
-`IsAllowed` and `Explain(member, action)` throw `ArgumentException` for an action that was not among the known actions of the definition.
+`IsAllowed`, `Explain(member, action)` and `MayAllow` throw `ArgumentException` for an action that was not among the known actions of the definition, except on `DenyAll`, which answers no.
 
 A default `ImmutableArray` passed to `Create` or `Compile` reads as empty, so a principal whose role names were never set gets no roles and is denied everything.
 
