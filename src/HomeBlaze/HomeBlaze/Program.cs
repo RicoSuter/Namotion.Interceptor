@@ -32,6 +32,8 @@ using Namotion.Devices.Sonos;
 using Namotion.Devices.Sonos.HomeBlaze;
 using Namotion.Devices.FritzBox;
 using Namotion.Devices.FritzBox.HomeBlaze;
+using Namotion.Devices.UniFi;
+using Namotion.Devices.UniFi.HomeBlaze;
 using Namotion.Devices.SunSpec;
 using Namotion.Devices.SunSpec.HomeBlaze;
 using Namotion.Devices.Wallbox;
@@ -166,10 +168,14 @@ typeProvider
     .AddAssembly(typeof(SonosSystemWidget).Assembly)                                        // Namotion.Devices.Sonos.HomeBlaze
     .AddAssembly(typeof(FritzBox).Assembly)                                                 // Namotion.Devices.FritzBox
     .AddAssembly(typeof(FritzBoxWidget).Assembly)                                           // Namotion.Devices.FritzBox.HomeBlaze
+    .AddAssembly(typeof(UniFiConsole).Assembly)                                             // Namotion.Devices.UniFi
+    .AddAssembly(typeof(UniFiConsoleSetupComponent).Assembly)                               // Namotion.Devices.UniFi.HomeBlaze
     .AddAssembly(typeof(ZWaveHub).Assembly)                                                 // Namotion.Devices.ZWave
     .AddAssembly(typeof(ZWaveHubWidget).Assembly)                                           // Namotion.Devices.ZWave.HomeBlaze
     .AddAssembly(typeof(HomeBlaze.Automation.Automation).Assembly)                          // HomeBlaze.Automation
     .AddAssembly(typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly)               // HomeBlaze.Automation.Blazor
+    .AddAssembly(typeof(HomeBlaze.Virtual.VirtualSubject).Assembly)                             // HomeBlaze.Virtual
+    .AddAssembly(typeof(HomeBlaze.Virtual.Blazor.VirtualSubjectEditComponent).Assembly)         // HomeBlaze.Virtual.Blazor
     .AddAssembly(typeof(LlmAgent).Assembly)                                                     // HomeBlaze.AI
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly)                     // HomeBlaze.AI.ClaudeCli
     .AddAssembly(typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly) // HomeBlaze.AI.ClaudeCli.Blazor

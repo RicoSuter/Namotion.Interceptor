@@ -2,6 +2,11 @@ namespace Namotion.Devices.Ecowitt.Models;
 
 internal static class EcowittValueParser
 {
+    // Ecowitt's own factor: the gateway shows its one light reading as lux or W/m² by its unit setting.
+    private const decimal LuxPerWattPerSquareMeter = 126.7m;
+
+    private const decimal LuxPerKiloFootCandle = 10764m;
+
     /// <summary>
     /// Parses a plain numeric value, stripping any non-numeric suffix.
     /// Returns null for null, empty, or disconnected sensor placeholders.
@@ -197,33 +202,33 @@ internal static class EcowittValueParser
     }
 
     /// <summary>
-    /// Parses illuminance. Converts to lux.
-    /// Supported: "0.00 Klux" (Klux × 1000 = lux), "123.45 W/m²" (W/m² ÷ 0.0079 ≈ lux)
+    /// Parses illuminance in the gateway's light unit and converts it to lux, rounded to whole lux.
+    /// Supported: "0.50 Klux", "123.45 W/m²" or "W/m2" (× 126.7), "0.05 Kfc" (× 10764), "500 lux" and a plain number in lux.
+    /// Returns null for an unknown unit rather than a value in the wrong scale.
     /// </summary>
     public static decimal? ParseIlluminance(string? value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.StartsWith("--"))
             return null;
 
-        var trimmed = value.Trim();
+        var trimmed = value.AsSpan().Trim();
+        return
+            TryConvert(trimmed, "Klux", 1000m) ??
+            TryConvert(trimmed, "Kfc", LuxPerKiloFootCandle) ??
+            TryConvert(trimmed, "W/m²", LuxPerWattPerSquareMeter) ??
+            TryConvert(trimmed, "W/m2", LuxPerWattPerSquareMeter) ??
+            TryConvert(trimmed, "lux", 1m) ??
+            TryConvert(trimmed, "", 1m);
+    }
 
-        if (trimmed.EndsWith("Klux", StringComparison.OrdinalIgnoreCase))
-        {
-            var parsed = ParseDecimal(trimmed);
-            return parsed != null ? parsed.Value * 1000m : null;
-        }
+    private static decimal? TryConvert(ReadOnlySpan<char> value, string unit, decimal luxPerUnit)
+    {
+        if (!value.EndsWith(unit, StringComparison.OrdinalIgnoreCase))
+            return null;
 
-        if (trimmed.EndsWith("W/m²", StringComparison.Ordinal) ||
-            trimmed.EndsWith("W/m2", StringComparison.OrdinalIgnoreCase))
-        {
-            var parsed = ParseDecimal(trimmed);
-            return parsed != null ? Math.Round(parsed.Value / 0.0079m, 0) : null;
-        }
-
-        if (trimmed.EndsWith("lux", StringComparison.OrdinalIgnoreCase))
-            return ParseDecimal(trimmed);
-
-        // Plain number, assume lux
-        return ParseDecimal(trimmed);
+        return decimal.TryParse(value[..^unit.Length].TrimEnd(), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var number)
+            ? Math.Round(number * luxPerUnit, 0)
+            : null;
     }
 }

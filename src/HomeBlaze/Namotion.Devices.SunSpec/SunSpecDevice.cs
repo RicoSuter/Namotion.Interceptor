@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -8,6 +8,8 @@ using HomeBlaze.Abstractions.Networking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.SunSpec.Blocks;
+using Namotion.Devices.SunSpec.Blocks.Definitions;
 using Namotion.Devices.SunSpec.Discovery;
 using Namotion.Devices.SunSpec.Models;
 using Namotion.Interceptor;
@@ -49,21 +51,18 @@ public partial class SunSpecDevice :
     public const int MaximumPollingIntervalSeconds = 3600;
 
     // Bridges the ID and length registers between models and pad registers; a SunSpec map is contiguous.
-    private const int MaximumRegisterGap = 2;
-
-    private const string ConnectionRefusedMessage = "Connection refused: the device may accept only one Modbus TCP client";
+    internal const int MaximumRegisterGap = 2;
 
     // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
     private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
 
     private static readonly TimeSpan MaximumRediscoveryInterval = TimeSpan.FromHours(1);
 
-    // Gives a device that accepts a single client time to release the previous connection.
-    private static readonly TimeSpan RediscoveryReconnectDelay = TimeSpan.FromSeconds(1);
 
     private readonly ILogger<SunSpecDevice> _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
     private readonly SunSpecDefinitionDirectory _definitionDirectory = new();
+    private readonly SunSpecBlockDefinitionDirectory _blockDefinitionDirectory = new();
 
     // Set before a source starts; read by its discovery on the source's thread.
     private byte[] _unitIds = [];
@@ -74,15 +73,50 @@ public partial class SunSpecDevice :
     // Written by a discovery, read by the next one; reset on a configuration change.
     private HashSet<byte> _missingUnitIds = [];
 
+    // The blocks switched off until their configuration or definition changes; in memory only, so a restart of the
+    // application probes them again. Written and read by the discovery on the source's thread; replaced before the next
+    // source starts.
+    private Dictionary<(byte UnitId, string Name), SunSpecBlockState> _blockStates = [];
+
+    // The configured endpoint _blockStates were found on; another endpoint may be another device.
+    private (string? HostAddress, int Port) _blockStatesEndpoint;
+
     // Written by the discovery, read by the status loop: false while a discovery replaces model subjects, whose
     // polled model IDs would otherwise look like a chain change.
     private bool _isChainGuardArmed;
 
     // Written by the discovery, read by the status loop.
     private string? _discoveryStatusMessage;
-    private bool _hasMissingUnits;
+    private bool _hasMissingParts;
     private long _lastDiscoveryTimestamp;
     private long _rediscoveryIntervalTicks;
+
+    // Written and read by the run loop; tests read it through ReconnectBackOffDelay.
+    private long _reconnectBackOffDelayTicks;
+
+    // The poll time the current source reported once its initial load completed, and whether it was read yet; run loop only.
+    private DateTimeOffset? _pollTimeAtInitialLoad;
+    private bool _hasPollTimeAtInitialLoad;
+
+    // Set by a discovery, cleared by a configuration change, read by the run loop when a source starts.
+    private bool _hasDiscoveredSinceConfigurationChange;
+
+    // The source's last error when its first discovery started, boxed because that error may be null; null until then.
+    // Set by the run loop when a source starts, by that source's first discovery while still null, read by the status loop.
+    private StrongBox<Exception?>? _errorAtFirstDiscovery;
+    private bool _hasSource;
+
+    private int _discoveryCount;
+
+    // The last poll time with data that the run loop saw, and when it saw it; run loop only.
+    private DateTimeOffset? _lastPollTime;
+    private long _lastDataTimestamp;
+
+    // Written by the run loop and by a discovery that finds no unit, read by the run loop and tests. Set under
+    // _unclearedValuesLock together with the check for a unit, so a poll observed late cannot set it after a discovery
+    // that found no unit cleared it.
+    private bool _hasUnclearedValues;
+    private readonly Lock _unclearedValuesLock = new();
 
     /// <summary>
     /// Why a source stopped, which decides how the next one starts.
@@ -92,22 +126,91 @@ public partial class SunSpecDevice :
         ConfigurationChanged,
         Failed,
         ChainChanged,
-        Rediscovery
+        Rediscovery,
+
+        // A connection failure after a discovery: reconnect after a growing delay.
+        Unreachable,
+
+        // No data for the value expiry since the later of the source's start and the last data: reconnect after a
+        // growing delay, like Unreachable.
+        NoData
     }
+
+    /// <summary>
+    /// The longest reconnect back-off delay.
+    /// </summary>
+    internal static readonly TimeSpan MaximumReconnectBackOffDelay = TimeSpan.FromMinutes(10);
 
     // Protects a device from a hand-edited configuration that would poll it continuously; only tests lower it.
     internal TimeSpan MinimumPollingInterval { get; init; } = TimeSpan.FromSeconds(MinimumPollingIntervalSeconds);
 
     /// <summary>
-    /// Gets or sets the first interval between discoveries while a configured unit is missing; the effective polling
-    /// interval applies when it is longer. Only tests lower it.
+    /// Gets or sets the first interval between discoveries while a configured unit is missing or a block is pending; the
+    /// effective polling interval applies when it is longer. Only tests lower it.
     /// </summary>
     internal TimeSpan MinimumRediscoveryInterval { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// Gets how often <see cref="DiscoverAsync"/> ran.
+    /// Gets or sets how long a request may take before it counts as not answered. Only tests lower it.
     /// </summary>
-    internal int DiscoveryCount { get; private set; }
+    internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Gets or sets the shortest first reconnect back-off delay, the retry time of the Modbus source
+    /// (<see cref="ModbusClientConfiguration.RetryTime"/>, 10 seconds). Only tests lower it.
+    /// </summary>
+    internal TimeSpan MinimumReconnectBackOffDelay { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Gets the last reconnect back-off delay, after a connection failure that followed a discovery or a source that
+    /// delivered no data; zero until then, and again once a source read data after its initial load or the configuration
+    /// changed.
+    /// </summary>
+    internal TimeSpan ReconnectBackOffDelay => TimeSpan.FromTicks(Volatile.Read(ref _reconnectBackOffDelayTicks));
+
+    /// <summary>
+    /// Gets or sets the delay before reconnecting after a planned rediscovery, which gives a device that accepts a single
+    /// client time to release the previous connection. Only tests change it.
+    /// </summary>
+    internal TimeSpan RediscoveryReconnectDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Gets or sets the clock of the device's deadlines: the value expiry, the reconnect delays and the rediscovery
+    /// interval. The status refresh and the Modbus source run in real time. Only tests replace it.
+    /// </summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>
+    /// Gets or sets the shortest time without data after which the polled values are cleared (see
+    /// <see cref="GetValueExpiry"/>). Only tests lower it.
+    /// </summary>
+    internal TimeSpan MinimumValueExpiry { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Gets whether no polled value is left to clear: before the first poll that read data, and after the values were
+    /// cleared until a poll reads data again.
+    /// </summary>
+    internal bool AreValuesCleared => !Volatile.Read(ref _hasUnclearedValues);
+
+    /// <summary>
+    /// Gets whether a Modbus source exists: from its start until it is released, before the reconnect delay.
+    /// </summary>
+    internal bool HasSource => Volatile.Read(ref _hasSource);
+
+    /// <summary>
+    /// Gets the validated blocks of the current source, each with its effective unit ID. Set before a source starts.
+    /// </summary>
+    internal SunSpecBlockConfiguration[] BlockConfigurations { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the block definitions of the current source: the built-in ones overridden by the definitions folder. Set before a source starts.
+    /// </summary>
+    internal IReadOnlyDictionary<string, SunSpecBlockDefinition> BlockDefinitions { get; private set; } = SunSpecBlockDefinitions.GetBuiltIn();
+
+    /// <summary>
+    /// Gets how often <see cref="DiscoverAsync"/> started.
+    /// </summary>
+    internal int DiscoveryCount => Volatile.Read(ref _discoveryCount);
 
     [Configuration]
     public partial string Name { get; set; }
@@ -143,6 +246,18 @@ public partial class SunSpecDevice :
     /// </summary>
     [Configuration]
     public partial bool IsRegisterDumpEnabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets the vendor blocks to read next to the SunSpec chain. Empty means none; nothing outside the chain is
+    /// read unless it is configured here.
+    /// </summary>
+    [Configuration]
+    public partial SunSpecBlockConfiguration[] Blocks { get; set; }
+
+    /// <summary>
+    /// Gets the known blocks that fit the discovered devices and are not configured. Nothing is read for them.
+    /// </summary>
+    public partial SunSpecBlockSuggestion[] SuggestedBlocks { get; internal set; }
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
@@ -180,6 +295,8 @@ public partial class SunSpecDevice :
         PollingInterval = TimeSpan.FromSeconds(10);
         ModelDefinitionsPath = null;
         IsRegisterDumpEnabled = false;
+        Blocks = [];
+        SuggestedBlocks = [];
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -189,29 +306,58 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Walks the model chain of every configured unit ID, creates or keeps the model subjects, and excludes registers
-    /// beyond a model's reported length.
+    /// Walks the model chain of every configured unit ID, creates or keeps the model subjects, excludes registers
+    /// beyond a model's reported length, and probes the configured blocks, of which only those that answered are polled.
     /// </summary>
     public async Task DiscoverAsync(ModbusDiscoveryContext context, CancellationToken cancellationToken)
     {
-        DiscoveryCount++;
+        RecordErrorAtFirstDiscovery(context);
+        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, true);
+        Interlocked.Increment(ref _discoveryCount);
         Volatile.Write(ref _isChainGuardArmed, false);
 
-        var units = new Dictionary<int, SunSpecUnit>();
-        foreach (var unitId in _unitIds)
-        {
-            var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
-            if (await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false))
-            {
-                units[unitId] = unit;
-            }
-        }
+        var (units, missingMarkerCauses) = await DiscoverUnitsAsync(context, cancellationToken).ConfigureAwait(false);
+        var unitStatusMessage = SunSpecDiscoveryStatus.GetStatusMessage(_unitIds, units, missingMarkerCauses);
 
         var haveFoundUnitsChanged = !SunSpecDiscovery.HaveSameUnitIds(Units, units);
         if (!SunSpecDiscovery.HaveSameUnits(Units, units))
         {
             Units = units;
         }
+
+        // No unit is left whose values could look current, so a source that polls nothing is not ended for it.
+        if (units.Count == 0)
+        {
+            lock (_unclearedValuesLock)
+            {
+                Volatile.Write(ref _hasUnclearedValues, false);
+            }
+        }
+
+        SunSpecDiscovery.CompleteModels(units.Values, context);
+        foreach (var unit in units.Values)
+        {
+            SunSpecBlockDiscovery.UpdateBlocks(unit, BlockConfigurations, BlockDefinitions);
+        }
+
+        try
+        {
+            await SunSpecBlockDiscovery.ProbeAsync(units.Values, _blockStates, context, MaximumRegisterGap, _logger, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The status during the reconnect delay names the block the device did not answer.
+            Volatile.Write(ref _discoveryStatusMessage, JoinMessages(unitStatusMessage, SunSpecBlockDiscovery.GetStatusMessage(units.Values)));
+            throw;
+        }
+
+        var suggestions = SunSpecBlockSuggestions.Get(units.Values, BlockConfigurations, BlockDefinitions);
+        if (!suggestions.SequenceEqual(SuggestedBlocks))
+        {
+            SuggestedBlocks = suggestions;
+        }
+
+        var suggestionMessage = suggestions.Length switch { 0 => null, 1 => "1 known block available", _ => $"{suggestions.Length} known blocks available" };
 
         _missingUnitIds = _unitIds.Where(unitId => !units.ContainsKey(unitId)).ToHashSet();
         var rediscoveryInterval = GetNextRediscoveryInterval(
@@ -221,10 +367,11 @@ public partial class SunSpecDevice :
         _isPlannedRediscovery = false;
 
         Volatile.Write(ref _rediscoveryIntervalTicks, rediscoveryInterval.Ticks);
-        Volatile.Write(ref _discoveryStatusMessage, SunSpecDiscovery.GetStatusMessage(_unitIds, units));
-        Volatile.Write(ref _hasMissingUnits, _missingUnitIds.Count > 0);
-        Volatile.Write(ref _lastDiscoveryTimestamp, Stopwatch.GetTimestamp());
-        SunSpecDiscovery.CompleteModels(units.Values, context);
+        Volatile.Write(ref _discoveryStatusMessage, JoinMessages(unitStatusMessage, SunSpecBlockDiscovery.GetStatusMessage(units.Values), suggestionMessage));
+        // A block left pending by busy answers is probed again by the rediscovery, like a missing unit is searched again.
+        var hasPendingBlocks = units.Values.Any(unit => unit.Blocks.Values.Any(block => block.State == SunSpecBlockState.Pending));
+        Volatile.Write(ref _hasMissingParts, _missingUnitIds.Count > 0 || hasPendingBlocks);
+        Volatile.Write(ref _lastDiscoveryTimestamp, Clock.GetTimestamp());
         Volatile.Write(ref _isChainGuardArmed, true);
     }
 
@@ -284,6 +431,39 @@ public partial class SunSpecDevice :
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
     }
 
+    private async Task<(Dictionary<int, SunSpecUnit> Units, Dictionary<byte, string> MissingMarkerCauses)> DiscoverUnitsAsync(
+        ModbusDiscoveryContext context, CancellationToken cancellationToken)
+    {
+        var units = new Dictionary<int, SunSpecUnit>();
+        var missingMarkerCauses = new Dictionary<byte, string>();
+        foreach (var unitId in _unitIds)
+        {
+            var unit = Units.GetValueOrDefault(unitId) ?? new SunSpecUnit(unitId);
+            var (isFound, missingMarkerCause) = await SunSpecDiscovery.DiscoverUnitAsync(unit, _missingUnitIds.Contains(unitId), context, _catalog, IsRegisterDumpEnabled, _logger, cancellationToken).ConfigureAwait(false);
+            if (isFound)
+            {
+                units[unitId] = unit;
+            }
+            else if (missingMarkerCause is not null)
+            {
+                missingMarkerCauses[unitId] = missingMarkerCause;
+            }
+        }
+
+        return (units, missingMarkerCauses);
+    }
+
+    /// <summary>
+    /// Gets the folder of user block definitions: the sibling folder "Blocks" of the model definitions folder, or
+    /// <c>null</c> without a model definitions folder.
+    /// </summary>
+    internal string? GetBlockDefinitionsDirectory()
+    {
+        var modelDirectory = GetModelDefinitionsDirectory();
+        var parent = modelDirectory is null ? null : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(modelDirectory));
+        return parent is null ? null : Path.Combine(parent, "Blocks");
+    }
+
     /// <summary>
     /// Gets the configured <see cref="PollingInterval"/>, raised to <see cref="MinimumPollingInterval"/> and lowered to
     /// <see cref="MaximumPollingIntervalSeconds"/>.
@@ -312,7 +492,7 @@ public partial class SunSpecDevice :
         else if (diagnostics.LastError is { } lastError)
         {
             Status = ServiceStatus.Error;
-            StatusMessage = IsConnectionRefused(lastError) ? ConnectionRefusedMessage : lastError.Message;
+            StatusMessage = SunSpecConnectionFailure.IsConnectionRefused(lastError) ? SunSpecConnectionFailure.ConnectionRefusedMessage : lastError.Message;
         }
         else
         {
@@ -331,7 +511,7 @@ public partial class SunSpecDevice :
             {
                 Status = ServiceStatus.Stopped;
                 StatusMessage = "No host address configured";
-                await WaitForConfigurationChangeAsync(Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
+                await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, GetValueExpiry(GetEffectivePollingInterval(), MinimumValueExpiry), stoppingToken).ConfigureAwait(false);
                 restart = SourceRestart.ConfigurationChanged;
                 continue;
             }
@@ -348,6 +528,7 @@ public partial class SunSpecDevice :
     {
         // Captured once, so a configuration edit applies only through the restart it signals.
         var pollingInterval = GetEffectivePollingInterval();
+        var valueExpiry = GetValueExpiry(pollingInterval, MinimumValueExpiry);
         if (previousRestart == SourceRestart.ConfigurationChanged)
         {
             ResetDiscoveryState(pollingInterval);
@@ -355,7 +536,7 @@ public partial class SunSpecDevice :
 
         var isPlannedRediscovery = previousRestart == SourceRestart.Rediscovery;
         _isPlannedRediscovery = isPlannedRediscovery;
-        var source = await TryCreateSourceAsync(hostAddress, pollingInterval, stoppingToken).ConfigureAwait(false);
+        var source = await TryCreateSourceAsync(hostAddress, pollingInterval, valueExpiry, stoppingToken).ConfigureAwait(false);
         if (source is null)
         {
             return SourceRestart.ConfigurationChanged;
@@ -370,8 +551,15 @@ public partial class SunSpecDevice :
                 StatusMessage = "Connecting...";
             }
 
+            // See HasFailedAfterDiscovery; a source after a planned rediscovery starts with the grace instead.
+            Volatile.Write(
+                ref _errorAtFirstDiscovery,
+                Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) && !isPlannedRediscovery ? new StrongBox<Exception?>(null) : null);
+            Volatile.Write(ref _hasSource, true);
+            _hasPollTimeAtInitialLoad = false;
+            var sourceStartTimestamp = Clock.GetTimestamp();
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
-            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, stoppingToken).ConfigureAwait(false);
+            restart = await MonitorSourceAsync(source, hostAddress, isPlannedRediscovery, valueExpiry, sourceStartTimestamp, stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -387,16 +575,22 @@ public partial class SunSpecDevice :
         finally
         {
             await ReleaseSourceAsync(source, hostAddress, isConnectionStateKept: restart == SourceRestart.Rediscovery, stoppingToken).ConfigureAwait(false);
+            Volatile.Write(ref _hasSource, false);
         }
 
-        var reconnectDelay = GetReconnectDelay(restart, pollingInterval);
-        if (reconnectDelay > TimeSpan.Zero &&
-            await WaitForConfigurationChangeAsync(reconnectDelay, stoppingToken).ConfigureAwait(false))
-        {
-            restart = SourceRestart.ConfigurationChanged;
-        }
+        // A poll the source completed after the last status update.
+        ObservePolledData(source.Diagnostics.Polling.LastPollTime);
 
-        return restart;
+        var reconnectDelay = restart is SourceRestart.Unreachable or SourceRestart.NoData
+            ? BackOff(SunSpecConnectionFailure.GetBackOffCause(restart, source.Diagnostics.LastError, valueExpiry), pollingInterval)
+            : GetReconnectDelay(restart, pollingInterval, RediscoveryReconnectDelay);
+
+        // A planned rediscovery reconnects within a moment and keeps the values, so it never clears them.
+        var hasConfigurationChanged = restart == SourceRestart.Rediscovery
+            ? await WaitForConfigurationChangeOnClockAsync(reconnectDelay, stoppingToken).ConfigureAwait(false)
+            : await WaitWithoutSourceAsync(reconnectDelay, valueExpiry, stoppingToken).ConfigureAwait(false);
+
+        return hasConfigurationChanged ? SourceRestart.ConfigurationChanged : restart;
     }
 
     /// <summary>
@@ -404,7 +598,8 @@ public partial class SunSpecDevice :
     /// restart or the configuration changes.
     /// </summary>
     private async Task<SourceRestart> MonitorSourceAsync(
-        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, CancellationToken stoppingToken)
+        ModbusSubjectClientSource source, string hostAddress, bool isPlannedRediscovery, TimeSpan valueExpiry, long sourceStartTimestamp,
+        CancellationToken stoppingToken)
     {
         // A planned rediscovery keeps the previous connection's state until this one is up or fails, so the device does
         // not appear to restart.
@@ -417,6 +612,22 @@ public partial class SunSpecDevice :
             if (!isKeepingStatus)
             {
                 UpdateStatus(diagnostics);
+            }
+
+            ObservePolledData(diagnostics.Polling.LastPollTime);
+            ResetReconnectBackOffOncePolled(diagnostics);
+            ArmFailureCountingAfterRediscoveryGrace(isPlannedRediscovery, sourceStartTimestamp, diagnostics);
+            if (HasFailedAfterDiscovery(diagnostics))
+            {
+                return SourceRestart.Unreachable;
+            }
+
+            // Values are only cleared while no source exists, so a source that cannot deliver ends: one that keeps
+            // retrying its connect, or a connected one whose requests all fail, such as a gateway whose device is offline.
+            if (HasSourceDeliveredNoData(sourceStartTimestamp, valueExpiry))
+            {
+                _logger.LogDebug("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; ending the connection to clear its values.", hostAddress, valueExpiry.TotalSeconds);
+                return SourceRestart.NoData;
             }
 
             if (HasChainChanged(hostAddress))
@@ -441,12 +652,13 @@ public partial class SunSpecDevice :
     /// <summary>
     /// Gets how long to wait before the next connect: one polling interval after a failure or a chain change, which
     /// may come from a device still rebuilding its chain, a short moment after a planned rediscovery, and none after a
-    /// configuration change.
+    /// configuration change. <see cref="SourceRestart.Unreachable"/> and <see cref="SourceRestart.NoData"/> wait
+    /// <see cref="GetNextReconnectBackOffDelay"/> instead.
     /// </summary>
-    internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval) => restart switch
+    internal static TimeSpan GetReconnectDelay(SourceRestart restart, TimeSpan pollingInterval, TimeSpan rediscoveryReconnectDelay) => restart switch
     {
         SourceRestart.Failed or SourceRestart.ChainChanged => pollingInterval,
-        SourceRestart.Rediscovery => RediscoveryReconnectDelay,
+        SourceRestart.Rediscovery => rediscoveryReconnectDelay,
         _ => TimeSpan.Zero
     };
 
@@ -471,11 +683,52 @@ public partial class SunSpecDevice :
         return doubled < MaximumRediscoveryInterval ? doubled : MaximumRediscoveryInterval;
     }
 
+    /// <summary>
+    /// Gets the next reconnect back-off delay: the longer of <paramref name="pollingInterval"/> and
+    /// <paramref name="minimumDelay"/> first, then twice the previous delay, at most <see cref="MaximumReconnectBackOffDelay"/>.
+    /// </summary>
+    internal static TimeSpan GetNextReconnectBackOffDelay(TimeSpan previous, TimeSpan pollingInterval, TimeSpan minimumDelay)
+    {
+        var first = pollingInterval > minimumDelay ? pollingInterval : minimumDelay;
+        var next = previous > TimeSpan.Zero ? previous * 2 : first;
+        return next < MaximumReconnectBackOffDelay ? next : MaximumReconnectBackOffDelay;
+    }
+
+    /// <summary>
+    /// Gets whether a source delivered no data for <paramref name="valueExpiry"/>, measured from the later of the last
+    /// data and the source's start, so a source never ends for the time before it started.
+    /// </summary>
+    internal static bool HasDeliveredNoData(TimeSpan sinceLastData, TimeSpan sinceSourceStart, TimeSpan valueExpiry)
+        => (sinceLastData < sinceSourceStart ? sinceLastData : sinceSourceStart) >= valueExpiry;
+
+    /// <summary>
+    /// Gets how long the device may deliver no data before its values are cleared: three polling intervals, at least
+    /// <paramref name="minimum"/>.
+    /// </summary>
+    internal static TimeSpan GetValueExpiry(TimeSpan pollingInterval, TimeSpan minimum)
+    {
+        var expiry = pollingInterval * 3;
+        return expiry > minimum ? expiry : minimum;
+    }
+
+    /// <summary>
+    /// Gets after how many poll cycles in a row without a current value the connector sets a value to <c>null</c>
+    /// (<see cref="ModbusClientConfiguration.MaximumUnreadCycles"/>): <paramref name="valueExpiry"/> in polling
+    /// intervals, rounded up, at least 3.
+    /// </summary>
+    internal static int GetMaximumUnreadCycles(TimeSpan pollingInterval, TimeSpan valueExpiry)
+    {
+        var cycles = (valueExpiry.Ticks + pollingInterval.Ticks - 1) / pollingInterval.Ticks;
+        return (int)Math.Max(cycles, 3);
+    }
+
     // A configuration change starts the rediscovery back-off over and reports missing units and chains again.
     private void ResetDiscoveryState(TimeSpan pollingInterval)
     {
         _initialRediscoveryInterval = pollingInterval > MinimumRediscoveryInterval ? pollingInterval : MinimumRediscoveryInterval;
         Volatile.Write(ref _rediscoveryIntervalTicks, _initialRediscoveryInterval.Ticks);
+        Volatile.Write(ref _reconnectBackOffDelayTicks, 0);
+        Volatile.Write(ref _hasDiscoveredSinceConfigurationChange, false);
         _missingUnitIds = [];
         foreach (var unit in Units.Values)
         {
@@ -484,25 +737,26 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets whether a configured unit is missing while connected and the rediscovery interval passed since the last
-    /// discovery.
+    /// Gets whether a configured unit is missing or a block is still pending while connected, and the rediscovery interval
+    /// passed since the last discovery.
     /// </summary>
     private bool IsRediscoveryDue(string hostAddress, bool isOperational)
     {
-        if (!isOperational || !Volatile.Read(ref _hasMissingUnits) ||
-            Stopwatch.GetElapsedTime(Volatile.Read(ref _lastDiscoveryTimestamp)) < TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)))
+        if (!isOperational || !Volatile.Read(ref _hasMissingParts) ||
+            Clock.GetElapsedTime(Volatile.Read(ref _lastDiscoveryTimestamp)) < TimeSpan.FromTicks(Volatile.Read(ref _rediscoveryIntervalTicks)))
         {
             return false;
         }
 
-        _logger.LogDebug("SunSpec device {HostAddress} misses configured units; discovering its units again.", hostAddress);
+        _logger.LogDebug("SunSpec device {HostAddress} misses configured units or has blocks still to probe; discovering again.", hostAddress);
         return true;
     }
 
     /// <summary>
     /// Prepares the discovery and creates the source, or reports an invalid configuration and waits for a change to it.
     /// </summary>
-    private async Task<ModbusSubjectClientSource?> TryCreateSourceAsync(string hostAddress, TimeSpan pollingInterval, CancellationToken stoppingToken)
+    private async Task<ModbusSubjectClientSource?> TryCreateSourceAsync(
+        string hostAddress, TimeSpan pollingInterval, TimeSpan valueExpiry, CancellationToken stoppingToken)
     {
         if (TryGetUnitIds(UnitIds, out var unitIds, out var error))
         {
@@ -510,6 +764,32 @@ public partial class SunSpecDevice :
             {
                 _unitIds = unitIds;
                 _catalog = new SunSpecModelCatalog(_definitionDirectory.Load(GetModelDefinitionsDirectory(), SunSpecModelFactory.IsGenerated, _logger));
+
+                var blockDefinitions = _blockDefinitionDirectory.Load(GetBlockDefinitionsDirectory(), _logger, out var definitionError);
+
+                // A skipped file may be meant to replace a built-in layout that stalls the device, so no block is read
+                // with the built-in in its place.
+                if (definitionError is not null && Blocks is { Length: > 0 })
+                {
+                    throw new InvalidDataException(definitionError);
+                }
+
+                if (!SunSpecBlockConfigurationValidator.TryValidate(Blocks, unitIds, blockDefinitions, out var blocks, out var blockError))
+                {
+                    throw new InvalidDataException(blockError);
+                }
+
+                // Not reset with the other discovery state: changing an unrelated setting must not probe a block that may
+                // stall the device again.
+                if (_blockStatesEndpoint != (HostAddress, Port))
+                {
+                    _blockStatesEndpoint = (HostAddress, Port);
+                    _blockStates = [];
+                }
+
+                _blockStates = SunSpecBlockDiscovery.KeepUnchangedStates(_blockStates, BlockConfigurations, BlockDefinitions, blocks, blockDefinitions);
+                BlockDefinitions = blockDefinitions;
+                BlockConfigurations = blocks;
 
                 // The models still hold the previous source's polls, so they are only compared again after this source's discovery.
                 Volatile.Write(ref _isChainGuardArmed, false);
@@ -521,7 +801,9 @@ public partial class SunSpecDevice :
                         Port = Port,
                         UnitId = unitIds[0],
                         PollingInterval = pollingInterval,
-                        MaximumRegisterGap = MaximumRegisterGap
+                        RequestTimeout = RequestTimeout,
+                        MaximumRegisterGap = MaximumRegisterGap,
+                        MaximumUnreadCycles = GetMaximumUnreadCycles(pollingInterval, valueExpiry)
                     },
                     _logger);
             }
@@ -534,7 +816,7 @@ public partial class SunSpecDevice :
 
         Status = ServiceStatus.Error;
         StatusMessage = error;
-        await WaitForConfigurationChangeAsync(Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
+        await WaitWithoutSourceAsync(Timeout.InfiniteTimeSpan, valueExpiry, stoppingToken).ConfigureAwait(false);
         return null;
     }
 
@@ -553,7 +835,8 @@ public partial class SunSpecDevice :
         {
             foreach (var model in unit.Devices.SelectMany(device => device.GetModels()))
             {
-                if (model.ModelIdRegister is { } polledModelId && polledModelId != model.ModelId)
+                // A device that is starting may answer with zeros for a moment, which is no chain change.
+                if (model.ModelIdRegister is { } polledModelId && polledModelId != 0 && polledModelId != model.ModelId)
                 {
                     _logger.LogWarning(
                         "SunSpec device {HostAddress} unit {UnitId} reports model {PolledModelId} at {Address} instead of {ModelId}; discovering its model chain again.",
@@ -566,18 +849,64 @@ public partial class SunSpecDevice :
         return false;
     }
 
-    private static bool IsConnectionRefused(Exception exception)
+    private static string? JoinMessages(params string?[] messages)
     {
-        for (var current = exception; current is not null; current = current.InnerException)
+        var parts = messages.Where(message => !string.IsNullOrEmpty(message)).ToArray();
+        return parts.Length == 0 ? null : string.Join("; ", parts);
+    }
+
+    // A completed discovery or initial load alone does not reset the delay, because a device may answer them and fail
+    // every poll. TotalPolls counts the initial load once it completed and is read before the poll time, which the
+    // poller writes before counting the cycle, so a poll time that differs from the one read then is data of a later poll.
+    private void ResetReconnectBackOffOncePolled(ModbusClientDiagnostics diagnostics)
+    {
+        if (!_hasPollTimeAtInitialLoad)
         {
-            if (current is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
+            if (diagnostics.Polling.TotalPolls > 0)
             {
-                return true;
+                _pollTimeAtInitialLoad = diagnostics.Polling.LastPollTime;
+                _hasPollTimeAtInitialLoad = true;
             }
         }
-
-        return false;
+        else if (diagnostics.Polling.LastPollTime != _pollTimeAtInitialLoad)
+        {
+            Volatile.Write(ref _reconnectBackOffDelayTicks, 0);
+        }
     }
+
+    private void RecordErrorAtFirstDiscovery(ModbusDiscoveryContext context)
+    {
+        if (Volatile.Read(ref _errorAtFirstDiscovery) is null)
+        {
+            var lastError = (context.Source as ModbusSubjectClientSource)?.Diagnostics.LastError;
+            Volatile.Write(ref _errorAtFirstDiscovery, new StrongBox<Exception?>(lastError));
+        }
+    }
+
+    // A source after a planned rediscovery is exempt from the backoff until its own discovery, because a single-client
+    // device may still hold the previous connection for a moment, but only for one retry time of the source: a device
+    // that is gone by then escalates like after any other discovery.
+    private void ArmFailureCountingAfterRediscoveryGrace(bool isPlannedRediscovery, long sourceStartTimestamp, ModbusClientDiagnostics diagnostics)
+    {
+        if (isPlannedRediscovery &&
+            Volatile.Read(ref _errorAtFirstDiscovery) is null &&
+            Volatile.Read(ref _hasDiscoveredSinceConfigurationChange) &&
+            Clock.GetElapsedTime(sourceStartTimestamp) >= MinimumReconnectBackOffDelay)
+        {
+            Interlocked.CompareExchange(ref _errorAtFirstDiscovery, new StrongBox<Exception?>(diagnostics.LastError), null);
+        }
+    }
+
+    // Before the device's first discovery since a configuration change, a failed connect keeps the normal retry: another
+    // client may hold a single-client device's only connection. Afterwards every connection failure backs off, also a
+    // refused connect of a later source before its own discovery and one of the source's own reconnects, so a device
+    // that drops off after a backoff keeps escalating. The source keeps its last error until it stops, so an error that
+    // was already there when its first discovery started is no new failure.
+    private bool HasFailedAfterDiscovery(ModbusClientDiagnostics diagnostics)
+        => Volatile.Read(ref _errorAtFirstDiscovery) is { } errorAtFirstDiscovery &&
+           diagnostics.LastError is { } lastError &&
+           !ReferenceEquals(lastError, errorAtFirstDiscovery.Value) &&
+           SunSpecConnectionFailure.IsConnectionFailure(lastError);
 
     private async Task ReleaseSourceAsync(ModbusSubjectClientSource source, string hostAddress, bool isConnectionStateKept, CancellationToken stoppingToken)
     {
@@ -609,6 +938,116 @@ public partial class SunSpecDevice :
         }
     }
 
+    /// <summary>
+    /// Waits like <see cref="WaitForConfigurationChangeAsync"/> while no source exists, and clears the values once
+    /// <paramref name="valueExpiry"/> passed since the last data, also when that falls inside the wait.
+    /// </summary>
+    private async Task<bool> WaitWithoutSourceAsync(TimeSpan timeout, TimeSpan valueExpiry, CancellationToken cancellationToken)
+    {
+        var isInfinite = timeout == Timeout.InfiniteTimeSpan;
+        var startTimestamp = Clock.GetTimestamp();
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            ClearExpiredValues(valueExpiry);
+
+            var remaining = isInfinite ? timeout : timeout - Clock.GetElapsedTime(startTimestamp);
+            if (!isInfinite && remaining <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            var untilExpiry = GetTimeUntilValueExpiry(valueExpiry);
+            var isWaitingForExpiry = untilExpiry is { } value && (isInfinite || value < remaining);
+            if (await WaitForConfigurationChangeOnClockAsync(isWaitingForExpiry ? untilExpiry.GetValueOrDefault() : remaining, cancellationToken).ConfigureAwait(false))
+            {
+                return true;
+            }
+
+            if (!isWaitingForExpiry)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    // Null while no value is left to clear; never negative, because a wait of exactly minus one millisecond never ends.
+    private TimeSpan? GetTimeUntilValueExpiry(TimeSpan valueExpiry)
+        => Volatile.Read(ref _hasUnclearedValues)
+            ? TimeSpan.FromTicks(Math.Max(0, (valueExpiry - Clock.GetElapsedTime(_lastDataTimestamp)).Ticks))
+            : null;
+
+    /// <summary>
+    /// Records a poll time that differs from the last one seen as new data, which marks the values as not cleared while
+    /// a unit exists. Each source has its own diagnostics, so a poll time from another source is new data too.
+    /// </summary>
+    internal void ObservePolledData(DateTimeOffset? lastPollTime)
+    {
+        if (lastPollTime is null || lastPollTime == _lastPollTime)
+        {
+            return;
+        }
+
+        _lastPollTime = lastPollTime;
+        _lastDataTimestamp = Clock.GetTimestamp();
+        lock (_unclearedValuesLock)
+        {
+            if (Units.Count > 0)
+            {
+                Volatile.Write(ref _hasUnclearedValues, true);
+            }
+        }
+    }
+
+    private bool HaveValuesExpired(TimeSpan valueExpiry)
+        => Volatile.Read(ref _hasUnclearedValues) && Clock.GetElapsedTime(_lastDataTimestamp) >= valueExpiry;
+
+    private bool HasSourceDeliveredNoData(long sourceStartTimestamp, TimeSpan valueExpiry)
+        => Volatile.Read(ref _hasUnclearedValues) &&
+           HasDeliveredNoData(Clock.GetElapsedTime(_lastDataTimestamp), Clock.GetElapsedTime(sourceStartTimestamp), valueExpiry);
+
+    /// <summary>
+    /// Sets the next growing reconnect delay and an error status naming <paramref name="cause"/> and the next attempt.
+    /// </summary>
+    private TimeSpan BackOff(string cause, TimeSpan pollingInterval)
+    {
+        var delay = GetNextReconnectBackOffDelay(ReconnectBackOffDelay, pollingInterval, MinimumReconnectBackOffDelay);
+        Volatile.Write(ref _reconnectBackOffDelayTicks, delay.Ticks);
+        Status = ServiceStatus.Error;
+        StatusMessage = JoinMessages($"{cause}; next attempt in {delay.TotalSeconds:0} seconds", Volatile.Read(ref _discoveryStatusMessage));
+        return delay;
+    }
+
+    // Only called while no source exists: a source applies its fresh bindings once it is operational, and a clear after
+    // that apply would leave unchanged values null until their registers change.
+    private void ClearExpiredValues(TimeSpan valueExpiry)
+    {
+        if (!HaveValuesExpired(valueExpiry))
+        {
+            return;
+        }
+
+        // Reset also when clearing fails, so the wait does not retry it without pause.
+        Volatile.Write(ref _hasUnclearedValues, false);
+        try
+        {
+            SunSpecValueClearing.ClearValues(Units.Values, this);
+            _logger.LogWarning("SunSpec device {HostAddress} delivered no data for {Seconds} seconds; its values are cleared until it answers again.", GetLoggedHostAddress(), valueExpiry.TotalSeconds);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to clear the values of SunSpec device {HostAddress}.", GetLoggedHostAddress());
+        }
+    }
+
+    // Values are also cleared while no host address is configured.
+    private string GetLoggedHostAddress()
+    {
+        var hostAddress = HostAddress;
+        return string.IsNullOrWhiteSpace(hostAddress) ? $"{Title} (no host)" : hostAddress;
+    }
+
     private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
@@ -616,6 +1055,31 @@ public partial class SunSpecDevice :
             return await _configurationChanged.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    // Like WaitForConfigurationChangeAsync, but the timeout runs on Clock, so a test can advance it.
+    private async Task<bool> WaitForConfigurationChangeOnClockAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (ReferenceEquals(Clock, TimeProvider.System) || timeout == Timeout.InfiniteTimeSpan || timeout <= TimeSpan.Zero)
+        {
+            return await WaitForConfigurationChangeAsync(timeout == Timeout.InfiniteTimeSpan ? timeout : TimeSpan.FromTicks(Math.Max(0, timeout.Ticks)), cancellationToken).ConfigureAwait(false);
+        }
+
+        using var timeoutSource = new CancellationTokenSource(timeout, Clock);
+        using var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
+        try
+        {
+            await _configurationChanged.WaitAsync(linkedSource.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (timeoutSource.IsCancellationRequested || cancellationToken.IsCancellationRequested)
         {
             return false;
         }

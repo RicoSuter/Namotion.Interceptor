@@ -7,6 +7,7 @@ namespace HomeBlaze.Abstractions.Attributes
     {
         public ConfigurationAttribute() { }
         public bool IsSecret { get; set; }
+        public bool RecreateOnChange { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class ExcludeFromCreationAttribute : System.Attribute
@@ -143,6 +144,7 @@ namespace HomeBlaze.Abstractions.Attributes
         Bar = 39,
         PartsPerMillion = 40,
         MicrogramPerCubicMeter = 41,
+        Megahertz = 42,
     }
     [System.AttributeUsage(System.AttributeTargets.Interface)]
     public class SubjectAbstractionAttribute : System.Attribute
@@ -1068,6 +1070,21 @@ namespace HomeBlaze.Abstractions.Networking
         string? SubnetMask { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Entry a router or controller lists for a device it sees on the network, with its " +
+        "IP and MAC address.")]
+    public interface INetworkClient
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=860)]
+        [System.ComponentModel.Category("Network")]
+        string? IpAddress { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=864)]
+        [System.ComponentModel.Category("Network")]
+        bool? IsWireless { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=861)]
+        [System.ComponentModel.Category("Network")]
+        string? MacAddress { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Device reached at a configured host name or IP address.")]
     public interface INetworkHost
     {
@@ -1076,6 +1093,11 @@ namespace HomeBlaze.Abstractions.Networking
     public static class MacAddressComparison
     {
         public static bool AreEqual(string? macAddress, string? otherMacAddress) { }
+    }
+    public static class MacAddresses
+    {
+        public static bool IsLocallyAdministered(string? macAddress) { }
+        public static string? Normalize(string? macAddress) { }
     }
 }
 namespace HomeBlaze.Abstractions.Security

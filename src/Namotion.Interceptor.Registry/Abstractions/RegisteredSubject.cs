@@ -266,6 +266,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>A read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -307,6 +308,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>A read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,
@@ -327,6 +329,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
+    /// <remarks>With a <see cref="DerivedAttribute"/>, a read of this property during its own getter's evaluation gets <c>default</c>; see docs/registry.md, Add properties.</remarks>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,
@@ -334,6 +337,12 @@ public class RegisteredSubject
         Action<IInterceptorSubject, object?>? setValue,
         params Attribute[] attributes)
     {
+        // A dynamic getter can read itself through other properties, which would otherwise recurse until the stack overflows.
+        if (getValue is not null && attributes.Any(attribute => attribute is DerivedAttribute))
+        {
+            getValue = new DerivedGetterReentrancyGuard(name, type, getValue).GetValue;
+        }
+
         // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
         lock (Subject.SyncRoot)
         {

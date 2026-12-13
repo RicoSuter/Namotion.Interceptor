@@ -52,7 +52,7 @@ internal sealed class FakeRegisterReader : IModbusRegisterReader
             if (_rejected.TryGetValue((unitId, space, address + index), out var exceptionCode))
             {
                 return Task.FromException<ReadOnlyMemory<byte>>(
-                    new ModbusResponseException(exceptionCode, $"Exception code {exceptionCode}", new InvalidOperationException()));
+                    new ModbusResponseException(exceptionCode, $"Exception code {exceptionCode}"));
             }
         }
 

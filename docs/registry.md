@@ -138,6 +138,8 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
+A read of a dynamic derived property, including one added with `AddDerivedAttribute`, during its own evaluation gives `default(T)` for that read, so a cycle in such getters does not end the process. A trace warning is reported once per property. A side effect of the getter that reads the same property synchronously, for example a change handler triggered by a write inside the getter, also gets the default, which is not supported. A host that lets users define getters should detect cycles itself and report them. [Dependency cycles](design/tracking-derived-properties.md#dependency-cycles) describes the mechanism and the values a cycle settles to.
+
 ### Lifecycle tracking for dynamic properties
 
 Dynamic properties (including derived) fully participate in lifecycle tracking when `WithLifecycle()` or `WithFullPropertyTracking()` is enabled. If a dynamic property holds a reference to another subject, that subject is automatically attached to the lifecycle graph with proper reference counting. For example, a `AddDerivedProperty<Tire>("FirstTire", ...)` that returns the first tire from a collection would give that tire a reference count of 2, one from the collection property and one from the derived property. This holds because dynamic properties are intercepted. A generated non-partial `[Derived]` getter is not intercepted, so it never attaches the subject it returns and never adds a reference.

@@ -37,6 +37,7 @@ public sealed class ModbusDiscoveryContext
     /// Reads 1 to 125 holding registers, from the configured unit unless <paramref name="unitId"/> is given.
     /// </summary>
     /// <exception cref="ModbusResponseException">The device rejected the request.</exception>
+    /// <exception cref="ModbusProtocolException">The device answered with a reply that does not fit the request.</exception>
     public async Task<ushort[]> ReadHoldingRegistersAsync(int address, int count, byte? unitId = null, CancellationToken cancellationToken = default)
         => ToRegisters(await ReadAsync(ModbusAddressSpace.HoldingRegister, address, count, ModbusReadPlanner.MaximumRegistersPerRequest, unitId, cancellationToken).ConfigureAwait(false), count);
 
@@ -44,6 +45,7 @@ public sealed class ModbusDiscoveryContext
     /// Reads 1 to 125 input registers, from the configured unit unless <paramref name="unitId"/> is given.
     /// </summary>
     /// <exception cref="ModbusResponseException">The device rejected the request.</exception>
+    /// <exception cref="ModbusProtocolException">The device answered with a reply that does not fit the request.</exception>
     public async Task<ushort[]> ReadInputRegistersAsync(int address, int count, byte? unitId = null, CancellationToken cancellationToken = default)
         => ToRegisters(await ReadAsync(ModbusAddressSpace.InputRegister, address, count, ModbusReadPlanner.MaximumRegistersPerRequest, unitId, cancellationToken).ConfigureAwait(false), count);
 
@@ -51,6 +53,7 @@ public sealed class ModbusDiscoveryContext
     /// Reads 1 to 2000 coils, from the configured unit unless <paramref name="unitId"/> is given.
     /// </summary>
     /// <exception cref="ModbusResponseException">The device rejected the request.</exception>
+    /// <exception cref="ModbusProtocolException">The device answered with a reply that does not fit the request.</exception>
     public async Task<bool[]> ReadCoilsAsync(int address, int count, byte? unitId = null, CancellationToken cancellationToken = default)
         => ToBits(await ReadAsync(ModbusAddressSpace.Coil, address, count, ModbusReadPlanner.MaximumBitsPerRequest, unitId, cancellationToken).ConfigureAwait(false), count);
 
@@ -58,6 +61,7 @@ public sealed class ModbusDiscoveryContext
     /// Reads 1 to 2000 discrete inputs, from the configured unit unless <paramref name="unitId"/> is given.
     /// </summary>
     /// <exception cref="ModbusResponseException">The device rejected the request.</exception>
+    /// <exception cref="ModbusProtocolException">The device answered with a reply that does not fit the request.</exception>
     public async Task<bool[]> ReadDiscreteInputsAsync(int address, int count, byte? unitId = null, CancellationToken cancellationToken = default)
         => ToBits(await ReadAsync(ModbusAddressSpace.DiscreteInput, address, count, ModbusReadPlanner.MaximumBitsPerRequest, unitId, cancellationToken).ConfigureAwait(false), count);
 

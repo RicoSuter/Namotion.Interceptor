@@ -57,6 +57,8 @@
     <Project Path="HomeBlaze/HomeBlaze.OpcUa.Blazor/HomeBlaze.OpcUa.Blazor.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.ServiceDefaults/HomeBlaze.ServiceDefaults.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Services/HomeBlaze.Services.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Virtual/HomeBlaze.Virtual.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Virtual.Blazor/HomeBlaze.Virtual.Blazor.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Storage.Blazor/HomeBlaze.Storage.Blazor.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Storage/HomeBlaze.Storage.csproj" />
     <Project Path="HomeBlaze/HomeBlaze/HomeBlaze.csproj" />
@@ -109,6 +111,8 @@
     <Project Path="HomeBlaze/Namotion.Devices.SunSpec.Tests/Namotion.Devices.SunSpec.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp/Namotion.Devices.Upnp.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Upnp.Tests/Namotion.Devices.Upnp.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Networking/Namotion.Devices.Networking.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.Networking.Tests/Namotion.Devices.Networking.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave/Namotion.ZWave.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave.Generator/Namotion.ZWave.Generator.csproj" />
     <Project Path="HomeBlaze/Namotion.ZWave.Probe/Namotion.ZWave.Probe.csproj" />
@@ -119,6 +123,9 @@
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox/Namotion.Devices.FritzBox.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.Tests/Namotion.Devices.FritzBox.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze/Namotion.Devices.FritzBox.HomeBlaze.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.UniFi/Namotion.Devices.UniFi.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.UniFi.Tests/Namotion.Devices.UniFi.Tests.csproj" />
+    <Project Path="HomeBlaze/Namotion.Devices.UniFi.HomeBlaze/Namotion.Devices.UniFi.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover/Namotion.Services.Pushover.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover.Tests/Namotion.Services.Pushover.Tests.csproj" />
     <Project Path="HomeBlaze/Namotion.Services.Pushover.HomeBlaze/Namotion.Services.Pushover.HomeBlaze.csproj" />
@@ -165,6 +172,8 @@
     <Project Path="HomeBlaze/HomeBlaze.Storage.Abstractions.Tests/HomeBlaze.Storage.Abstractions.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Storage.Blazor.Tests/HomeBlaze.Storage.Blazor.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Storage.Tests/HomeBlaze.Storage.Tests.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Virtual.Tests/HomeBlaze.Virtual.Tests.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Virtual.Blazor.Tests/HomeBlaze.Virtual.Blazor.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Plugins.Tests/HomeBlaze.Plugins.Tests.csproj" />
   </Folder>
   <Folder Name="/Samples/">

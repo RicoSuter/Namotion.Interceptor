@@ -1,0 +1,230 @@
+@attribute [SubjectComponent(SubjectComponentType.Setup, typeof(UniFiConsole))]
+@implements ISubjectEditComponent
+@implements ISubjectDiscoveryComponent
+@implements IDisposable
+
+<MudStack Spacing="3">
+    @if (_discovered != null)
+    {
+        <MudAlert Severity="Severity.Info">Found @_discovered.DisplayName at @_discovered.HostAddress.</MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.body1">Enter the address of the UniFi console and an API key.</MudText>
+    }
+
+    <MudTextField @bind-Value="_hostAddress"
+                  @bind-Value:after="ResetCheck"
+                  Label="Host Address (IP or hostname)"
+                  HelperText="An IP address or host name, without https:// and with a port only when it is not 443"
+                  Error="@IsHostAddressRejected"
+                  ErrorText="@UniFiConnectionCheck.InvalidHostAddressMessage"
+                  Immediate="true" />
+
+    <MudTextField @bind-Value="_apiKey"
+                  @bind-Value:after="ResetCheck"
+                  Label="API Key"
+                  InputType="InputType.Password"
+                  UserAttributes="_apiKeyAttributes"
+                  Immediate="true" />
+
+    <MudText Typo="Typo.caption">
+        Create an API key, preferably a read-only one, as described in the <MudLink Href="/pages/Docs/devices/UniFi.md#creating-an-api-key" Target="_blank">UniFi documentation</MudLink>.
+    </MudText>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               OnClick="CheckAsync"
+               Disabled="@(_isChecking || !UniFiConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _))">
+        @if (_isChecking)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+        }
+        Test Connection
+    </MudButton>
+
+    @if (_result is { IsSuccess: false })
+    {
+        <MudAlert Severity="Severity.Error">@_result.ErrorMessage</MudAlert>
+    }
+    else if (_result is { IsSuccess: true })
+    {
+        <MudAlert Severity="Severity.Success">Connected to the UniFi Network application @_result.ApplicationVersion.</MudAlert>
+        @if (_result.Sites.Count > 1)
+        {
+            <MudSelect T="string"
+                       Value="_site"
+                       ValueChanged="OnSiteChanged"
+                       Label="Site"
+                       HelperText="The console has several sites. Choose the one to read.">
+                @foreach (var site in _result.Sites)
+                {
+                    <MudSelectItem T="string" Value="site.Value">@site.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        <MudText Typo="Typo.body2">Certificate fingerprint (SHA-256). Compare it with the fingerprint your browser shows for this console's web UI before you confirm:</MudText>
+        <MudText Typo="Typo.caption" Style="font-family: monospace; word-break: break-all;">@_result.CertificateFingerprint</MudText>
+        <MudCheckBox T="bool"
+                     Value="_isCertificateConfirmed"
+                     ValueChanged="OnCertificateConfirmedChanged"
+                     Label="The fingerprint matches the one my browser shows for this console" />
+    }
+</MudStack>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    [Parameter]
+    public IDiscoveryResult? DiscoveryResult { get; set; }
+
+    private UniFiConsole? ConsoleSubject => Subject as UniFiConsole;
+
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
+
+    private UniFiDiscoveredConsole? _discovered;
+    private string? _hostAddress;
+    private string? _apiKey;
+    private string? _site;
+    private bool _isChecking;
+    private bool _isCertificateConfirmed;
+    private UniFiConnectionCheckResult? _result;
+
+    // Keeps the browser from autofilling a stored password into the API key.
+    private readonly Dictionary<string, object?> _apiKeyAttributes = new() { ["autocomplete"] = "new-password" };
+
+    // Bumped by every edit and every check; a check that completes with an older version is discarded.
+    private int _checkVersion;
+
+    public bool IsValid => _result is { IsSuccess: true } && _isCertificateConfirmed;
+
+    public bool IsDirty => IsValid;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (DiscoveryResult is UniFiDiscoveredConsole discovered)
+        {
+            _discovered = discovered;
+            _hostAddress = discovered.HostAddress;
+        }
+    }
+
+    private bool IsHostAddressRejected =>
+        !string.IsNullOrWhiteSpace(_hostAddress) && !UniFiConnectionCheck.TryNormalizeHostAddress(_hostAddress, out _);
+
+    private void ResetCheck()
+    {
+        _checkVersion++;
+        if (_result is null && !_isCertificateConfirmed)
+        {
+            return;
+        }
+
+        _result = null;
+        _site = null;
+        _isCertificateConfirmed = false;
+        NotifyValidity();
+    }
+
+    private async Task CheckAsync()
+    {
+        if (_isChecking)
+        {
+            return;
+        }
+
+        var hostAddress = _hostAddress;
+        if (string.IsNullOrWhiteSpace(hostAddress))
+        {
+            return;
+        }
+
+        var apiKey = _apiKey ?? string.Empty;
+        var version = ++_checkVersion;
+
+        _isChecking = true;
+        _result = null;
+        _site = null;
+        _isCertificateConfirmed = false;
+        NotifyValidity();
+        try
+        {
+            var result = await UniFiConnectionCheck.CheckAsync(hostAddress, apiKey, _cancellationTokenSource.Token);
+            if (version != _checkVersion)
+            {
+                // The fields changed while this check ran.
+                return;
+            }
+
+            _result = result;
+            _site = result.Sites.Count > 1 ? result.Sites[0].Value : null;
+        }
+        catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested)
+        {
+            // The component was disposed while checking.
+        }
+        catch (Exception exception)
+        {
+            if (version == _checkVersion)
+            {
+                _result = new UniFiConnectionCheckResult(false, null, exception.Message, null, [], null, null);
+            }
+        }
+        finally
+        {
+            _isChecking = false;
+            NotifyValidity();
+        }
+    }
+
+    private void OnSiteChanged(string site)
+    {
+        _site = site;
+        NotifyValidity();
+    }
+
+    private void OnCertificateConfirmedChanged(bool isConfirmed)
+    {
+        _isCertificateConfirmed = isConfirmed;
+        NotifyValidity();
+    }
+
+    private void NotifyValidity()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (ConsoleSubject != null && _result is { IsSuccess: true } result && _isCertificateConfirmed)
+        {
+            // Every field edit calls ResetCheck, so a successful _result always matches the live fields below.
+            ConsoleSubject.HostAddress = result.HostAddress;
+            ConsoleSubject.ApiKey = string.IsNullOrEmpty(_apiKey) ? null : _apiKey;
+            ConsoleSubject.Site = _site;
+            ConsoleSubject.PublicKeyPin = result.PublicKeyPin;
+
+            // Without this, every console added here would be titled with the default name.
+            if (ConsoleSubject.Name == UniFiConsole.DefaultName && !string.IsNullOrWhiteSpace(_discovered?.Name))
+            {
+                ConsoleSubject.Name = _discovered.Name.Trim();
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        _cancellationTokenSource.Cancel();
+        _cancellationTokenSource.Dispose();
+    }
+}
