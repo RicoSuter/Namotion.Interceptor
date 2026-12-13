@@ -26,8 +26,8 @@
     }
     else
     {
-        <MudAlert Severity="@(_subjectDecision.IsVisible ? Severity.Success : Severity.Warning)" Dense="true" Class="mt-4"
-                  data-testid="role-preview-readable" data-readable="@(_subjectDecision.IsVisible ? "true" : "false")">@_subjectText</MudAlert>
+        <MudAlert Severity="@(_subjectDecision.IsReadable ? Severity.Success : Severity.Warning)" Dense="true" Class="mt-4"
+                  data-testid="role-preview-readable" data-readable="@(_subjectDecision.IsReadable ? "true" : "false")">@_subjectText</MudAlert>
 
         <MudSimpleTable Dense="true" Hover="true" FixedHeader="true" Class="role-preview-matrix mt-4" data-testid="role-preview-matrix">
             <thead>
@@ -146,7 +146,7 @@
     private string? _path;
     private AuthorizationResult _previewedResult;
     private IInterceptorSubject? _subject;
-    private VisibilityDecision _subjectDecision;
+    private ReadDecision _subjectDecision;
     private string? _subjectText;
     private IReadOnlyList<MemberRow> _rows = [];
     private string? _selectedMember;
@@ -204,14 +204,14 @@
         }
 
         var policy = Result.Policy;
-        _subjectDecision = policy.ExplainVisibility(subject);
+        _subjectDecision = policy.ExplainReadable(subject);
         _subjectText = DescribeSubject(_subjectDecision);
         _rows = CreateRows(subject, policy, AuthorizationService.PathProvider);
     }
 
-    private string DescribeSubject(VisibilityDecision decision)
+    private string DescribeSubject(ReadDecision decision)
     {
-        if (decision.IsVisible)
+        if (decision.IsReadable)
         {
             return "Readable: the subject has a readable member and a chain of readable links from the root.";
         }
