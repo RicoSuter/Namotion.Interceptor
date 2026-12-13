@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.AI.Agents;
 using HomeBlaze.Authentication.Blazor.Tests.Permissions.TestGraph;
 using HomeBlaze.Authorization;
 using HomeBlaze.Components.Metadata;
 using HomeBlaze.Services.Metadata;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -20,7 +22,12 @@ public class MetadataWritePermissionsTests
 
     private const string PropertyMetadataName = PropertyName + "@" + KnownAttributes.Metadata;
 
-    private static readonly AuthorizationRole FamilyRole = new() { Name = "family" };
+    // Writes the members of agents, which carry the opt-in tag agent-chat, and so their metadata.
+    private static readonly AuthorizationRole AgentChatWriterRole = new()
+    {
+        Name = "agent-chat-writer",
+        Allow = [new PermissionRule { Tags = [MemberTags.AgentChat], Actions = [PermissionAction.Read, PermissionAction.Write] }]
+    };
 
     // A rule, and whether it matches the metadata of the subject and that of the property.
     public static TheoryData<PermissionRule, bool, bool> Rules => new()
@@ -52,31 +59,28 @@ public class MetadataWritePermissionsTests
     [MemberData(nameof(Rules))]
     public async Task WhenARoleDeniesWriting_ThenMetadataIsDecidedBeforeItsFirstWriteAsAfter(PermissionRule rule, bool matchesSubject, bool matchesProperty)
     {
-        // Arrange
+        // Arrange: every write needs read, so the rule that denies reading all metadata denies writing it as well
         var role = new AuthorizationRole { Name = "limited", Includes = [BuiltInRoles.OperatorName], Deny = [rule] };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
+        var deniesRead = rule.Actions.Contains(PermissionAction.Read);
 
         // Act & Assert
-        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, graph.Device, !matchesSubject, !matchesProperty);
+        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, graph.Device, !matchesSubject && !deniesRead, !matchesProperty && !deniesRead);
     }
 
-    [Theory]
-    [InlineData(KnownAttributes.Metadata, false, true)]
-    [InlineData(PropertyMetadataName, true, false)]
-    [InlineData(PropertyName, true, true)]
-    public async Task WhenASubjectScopesItsMetadataToRoles_ThenOnlyAPersonWhoMayActThroughThemWritesIt(
-        string scopedMemberName, bool canWriteSubject, bool canWriteProperty)
+    [Fact]
+    public async Task WhenTheMetadataOfAnAgentIsChecked_ThenOnlyAPersonWhoseRoleNamesAgentChatWritesItBeforeItsFirstWriteAsAfter()
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName], customRoles: [FamilyRole]);
-        await using var familyGraph = await PermissionsTestGraph.CreateAsync(
-            roles: [BuiltInRoles.OperatorName, FamilyRole.Name], customRoles: [FamilyRole]);
-        var scoped = AddScopedSubject(graph, scopedMemberName);
-        var familyScoped = AddScopedSubject(familyGraph, scopedMemberName);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName], customRoles: [AgentChatWriterRole]);
+        await using var agentChatGraph = await PermissionsTestGraph.CreateAsync(
+            roles: [BuiltInRoles.OperatorName, AgentChatWriterRole.Name], customRoles: [AgentChatWriterRole]);
+        var agent = AddAgent(graph);
+        var agentChatAgent = AddAgent(agentChatGraph);
 
         // Act & Assert
-        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, scoped, canWriteSubject, canWriteProperty);
-        AssertSameDecisionsBeforeAndAfterTheFirstWrite(familyGraph, familyScoped, true, true);
+        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, agent, false, false, nameof(LlmAgent.LastAnalysis));
+        AssertSameDecisionsBeforeAndAfterTheFirstWrite(agentChatGraph, agentChatAgent, true, true, nameof(LlmAgent.LastAnalysis));
     }
 
     [Theory]
@@ -86,7 +90,7 @@ public class MetadataWritePermissionsTests
     public async Task WhenThePropertyCannotHaveMetadata_ThenEvenAFullAdministratorCannotWriteIt(string propertyName)
     {
         // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.EverythingName]);
+        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
         var device = graph.Device.TryGetRegisteredSubject()!;
         MetadataValues.Set(device, PropertyName, ImmutableDictionary<string, JsonElement>.Empty);
 
@@ -138,35 +142,36 @@ public class MetadataWritePermissionsTests
     }
 
     private static void AssertSameDecisionsBeforeAndAfterTheFirstWrite(
-        PermissionsTestGraph graph, IInterceptorSubject subject, bool canWriteSubject, bool canWriteProperty)
+        PermissionsTestGraph graph, IInterceptorSubject subject, bool canWriteSubject, bool canWriteProperty, string propertyName = PropertyName)
     {
         var registered = subject.TryGetRegisteredSubject()!;
         var propertiesBefore = registered.Properties;
 
-        var decisionsBefore = Decide(graph, subject);
+        var decisionsBefore = Decide(graph, subject, propertyName);
         var propertiesAfter = registered.Properties;
         MetadataValues.Set(registered, null, ImmutableDictionary<string, JsonElement>.Empty);
-        MetadataValues.Set(registered, PropertyName, ImmutableDictionary<string, JsonElement>.Empty);
-        var decisionsAfter = Decide(graph, subject);
+        MetadataValues.Set(registered, propertyName, ImmutableDictionary<string, JsonElement>.Empty);
+        var decisionsAfter = Decide(graph, subject, propertyName);
 
         Assert.Equal((canWriteSubject, canWriteProperty), decisionsBefore);
         Assert.Equal(propertiesBefore.AsEnumerable(), propertiesAfter.AsEnumerable());
         Assert.Equal(decisionsBefore, decisionsAfter);
         Assert.Equal(
-            (graph.Permissions.CanWrite(GetMetadataMember(registered, null)), graph.Permissions.CanWrite(GetMetadataMember(registered, PropertyName))),
+            (graph.Permissions.CanWrite(GetMetadataMember(registered, null)), graph.Permissions.CanWrite(GetMetadataMember(registered, propertyName))),
             decisionsAfter);
     }
 
-    private static (bool Subject, bool Property) Decide(PermissionsTestGraph graph, IInterceptorSubject subject) =>
-        (graph.Permissions.CanWriteMetadata(subject, null), graph.Permissions.CanWriteMetadata(subject, PropertyName));
+    private static (bool Subject, bool Property) Decide(PermissionsTestGraph graph, IInterceptorSubject subject, string propertyName) =>
+        (graph.Permissions.CanWriteMetadata(subject, null), graph.Permissions.CanWriteMetadata(subject, propertyName));
 
     private static RegisteredSubjectProperty GetMetadataMember(RegisteredSubject subject, string? propertyName) =>
         subject.TryGetProperty(MetadataValues.GetMemberName(propertyName))!;
 
-    private static PermissionsTestScopedDevice AddScopedSubject(PermissionsTestGraph graph, string scopedMemberName)
+    private static LlmAgent AddAgent(PermissionsTestGraph graph)
     {
-        var scoped = new PermissionsTestScopedDevice { ScopedMemberName = scopedMemberName, ScopeRoles = [FamilyRole.Name] };
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Scoped"] = scoped };
-        return scoped;
+        // The agent keeps the services it is given until a turn runs, so an agent that never starts needs none of them.
+        var agent = new LlmAgent(new AgentServices(null!, new AgentTurnTokenRegistry(), null!, TimeProvider.System, null!), NullLogger<LlmAgent>.Instance);
+        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Agent"] = agent };
+        return agent;
     }
 }

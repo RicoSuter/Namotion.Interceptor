@@ -49,9 +49,26 @@ internal sealed class UserIdentity
     public bool RequiresPasswordChange(UserStore userStore) =>
         IsSignedIn && (UserId is null || userStore.RequiresPasswordChange(UserId));
 
-    /// <summary>Gets the roles, the kind and whether the person must change their password, which the policy is decided from.</summary>
-    public (IReadOnlyCollection<string> Roles, PrincipalKind Kind, bool MustChangePassword) GetPolicyInputs(UserStore userStore) =>
-        (GetRoles(userStore), Kind, RequiresPasswordChange(userStore));
+    /// <summary>
+    /// Gets the roles, the kind, whether the person is an administrator and whether they must change their password, which
+    /// the policy is decided from; for a signed-in person all from the same state of <paramref name="userStore"/>. Only a
+    /// signed-in person the store knows can be an administrator.
+    /// </summary>
+    public PolicyInputs GetPolicyInputs(UserStore userStore)
+    {
+        if (!IsSignedIn)
+        {
+            return new PolicyInputs(GetRoles(userStore), Kind, IsAdministrator: false, MustChangePassword: false);
+        }
+
+        if (UserId is null)
+        {
+            return new PolicyInputs([], Kind, IsAdministrator: false, MustChangePassword: true);
+        }
+
+        var (roles, isAdministrator, mustChangePassword) = userStore.GetPolicyInputs(UserId);
+        return new PolicyInputs(roles, Kind, isAdministrator, mustChangePassword);
+    }
 
     /// <summary>
     /// Gets the roles as stored now: those the person acts with (see <see cref="UserStore.GetRoles"/>), those of

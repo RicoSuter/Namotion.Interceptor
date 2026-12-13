@@ -187,6 +187,7 @@ public class McpEndpointTests
                 return await host.SignInAsAdminAsync();
 
             case Visitor.MustChangePassword:
+                await host.SetAdministratorClaimedAsync(false);
                 using (var browser = host.CreateBrowser())
                 {
                     await AccountTestForms.SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);

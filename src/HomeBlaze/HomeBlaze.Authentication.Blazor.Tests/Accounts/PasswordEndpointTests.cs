@@ -15,7 +15,7 @@ public class PasswordEndpointTests
     public async Task WhenTheSeededAdminSetsAPassword_ThenTheSessionIsRefreshedAndAnEmptyPasswordIsRefusedAfterwards()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
         await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
 
@@ -91,7 +91,7 @@ public class PasswordEndpointTests
     public async Task WhenTheNewPasswordsDiffer_ThenTheyAreRefusedWithAMessage()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
         await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
 
@@ -107,7 +107,7 @@ public class PasswordEndpointTests
     public async Task WhenTheNewPasswordIsTooShort_ThenThePolicyErrorIsShownAndNothingIsStored()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
         await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
 
@@ -262,7 +262,7 @@ public class PasswordEndpointTests
     public async Task WhenAUserWithoutAPasswordIsLockedByAnAdministrator_ThenTheyCannotSetAPassword()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
         await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty);
         // Directly in the database, as a lock that the stamp check alone would not notice.
@@ -286,6 +286,10 @@ public class PasswordEndpointTests
             var added = await host.AdministrationAsAdmin.AddUserAsync("mom", null, [BuiltInRoles.ReaderName], CancellationToken.None);
             Assert.True(added.Succeeded, added.Error);
             (userName, password) = ("mom", added.InitialPassword!);
+        }
+        else
+        {
+            await host.SetAdministratorClaimedAsync(false);
         }
 
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, userName, password)));

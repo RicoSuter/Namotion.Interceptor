@@ -252,7 +252,7 @@ public static class ValueReader
     internal static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
     {
         var subject = ResolveSubjectThroughReadableProperty(resolver, widget, path, permissions);
-        return subject is not null && permissions.IsVisible(subject) ? subject : null;
+        return subject is not null && permissions.CanRead(subject) ? subject : null;
     }
 
     // The path is written by the author of a page, and a malformed one must not take the page down. This holds for

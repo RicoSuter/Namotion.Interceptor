@@ -139,7 +139,7 @@ public class SignInTests
         // Arrange
         var managerName = TestNames.Create("manager");
         var addedName = TestNames.Create("added");
-        await using var manager = await _fixture.AddPersonAsync(managerName, BuiltInRoles.EverythingName);
+        await using var manager = await _fixture.AddAdministratorAsync(managerName);
         try
         {
             var page = await _fixture.CreatePageAsync(SignedInAs.User(managerName));

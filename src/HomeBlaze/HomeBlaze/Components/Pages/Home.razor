@@ -58,7 +58,7 @@
     {
         try
         {
-            return root.TryGetRegisteredSubject() is not { } registered || Permissions.IsVisible(registered);
+            return root.TryGetRegisteredSubject() is not { } registered || Permissions.CanRead(registered);
         }
         catch (Exception exception)
         {

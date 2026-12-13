@@ -3,7 +3,6 @@ using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Blazor.Editing;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
-using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,7 +60,7 @@ public class AutomationDraftTests
 
         // Act
         var draft = AutomationDraft.From(automation);
-        var errors = draft.Validate(FixedPermissions.Unrestricted);
+        var errors = draft.Validate();
         var expressions = new RuleExpressions(automation, "k1", draft.Rules[0].AllowsEvent, FixedPermissions.DenyAll);
         var inputErrors = draft.Rules[0].Actions.SelectMany(action => ActionInputs.Check(action.Value, automation, "k1", expressions)).ToList();
         draft.ApplyTo(automation);
@@ -89,7 +88,7 @@ public class AutomationDraftTests
         // Assert
         Assert.Equal("Rule 3", third.Name);
         Assert.Equal("Rule 5", added.Name);
-        Assert.DoesNotContain(draft.Validate(FixedPermissions.Unrestricted), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
+        Assert.DoesNotContain(draft.Validate(), error => error.Message.StartsWith("Another rule", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -181,21 +180,20 @@ public class AutomationDraftTests
     }
 
     [Fact]
-    public void WhenTheRolesLackARoleWithDenyRulesOfThePersonWhoEdits_ThenTheDraftIsInvalidUntilTheyIncludeIt()
+    public void WhenAnAdministratorSavesAnAutomationWhoseRolesLackTheirDenyRoles_ThenItSaves()
     {
         // Arrange
-        var draft = AutomationDraft.From(CreateWasher());
-        var editor = new TestUserPermissions { HeldRoles = ["everything", "kid"], RolesWithDenyRules = ["kid"] };
+        var automation = CreateWasher();
+        var draft = AutomationDraft.From(automation);
+        draft.Roles = ["operator"];
 
         // Act
-        draft.Roles = ["operator"];
-        var withoutKid = draft.Validate(editor);
-        draft.Roles = ["operator", "kid"];
-        var withKid = draft.Validate(editor);
+        var errors = draft.Validate();
+        draft.ApplyTo(automation);
 
         // Assert
-        Assert.Contains(withoutKid, error => error.RuleKey is null && error.Message == "The roles must include your roles with deny rules: kid.");
-        Assert.DoesNotContain(withKid, error => error.Message.StartsWith("The roles must include", StringComparison.Ordinal));
+        Assert.Empty(errors);
+        Assert.Equal(["operator"], automation.Roles);
     }
 
     [Fact]
@@ -210,7 +208,7 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(FixedPermissions.Unrestricted);
+        var errors = draft.Validate();
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey is null && error.Message.StartsWith(
@@ -233,7 +231,7 @@ public class AutomationDraftTests
             new ServiceCollection().BuildServiceProvider(),
             NullLogger<Automation>.Instance)
         {
-            Roles = [BuiltInRoles.EverythingName]
+            Roles = [BuiltInRoles.OperatorName]
         };
         root = automation;
         ((IInterceptorSubject)automation).Context.AddFallbackContext(context);
@@ -244,7 +242,7 @@ public class AutomationDraftTests
         var draft = AutomationDraft.From(automation);
 
         // Act
-        var errors = draft.Validate(FixedPermissions.Unrestricted);
+        var errors = draft.Validate();
 
         // Assert
         Assert.Contains(errors, error => error.RuleKey == "rule" && error.Message == "action 'set-1': ./Status is read-only");
@@ -274,10 +272,10 @@ public class AutomationDraftTests
         var rule = draft.AddRule();
 
         // Act
-        var incomplete = draft.Validate(FixedPermissions.Unrestricted);
+        var incomplete = draft.Validate();
         rule.Triggers[0].Value = new PropertyTrigger { Expression = "/Laundry/Plug/Power < 5" };
         rule.AddChangeState("Idle");
-        var complete = draft.Validate(FixedPermissions.Unrestricted);
+        var complete = draft.Validate();
 
         // Assert
         Assert.Contains(incomplete, error => error.RuleKey == rule.Key && error.Message == "it has no action");
@@ -459,9 +457,9 @@ public class AutomationDraftTests
         var item = rule.Actions[^1];
 
         // Act
-        var withoutPath = draft.Validate(FixedPermissions.Unrestricted);
+        var withoutPath = draft.Validate();
         item.Value = new SetPropertyAction { Id = item.Value.Id, PropertyPath = "/Demo/Motor/TargetSpeed" };
-        var withPath = draft.Validate(FixedPermissions.Unrestricted);
+        var withPath = draft.Validate();
 
         // Assert
         Assert.DoesNotContain(withoutPath, error => error.Message.Contains("Required"));

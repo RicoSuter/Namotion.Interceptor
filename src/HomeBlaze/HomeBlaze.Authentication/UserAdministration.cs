@@ -50,6 +50,10 @@ public sealed class UserAdministration : IUserAdministration
         ChangeUserAsync(userName, UserChange.SetDisplayName(displayName), cancellationToken);
 
     /// <inheritdoc />
+    public Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken) =>
+        ChangeUserAsync(userName, new UserChange(isAdministrator ? UserAction.SetAdministrator : UserAction.ClearAdministrator), cancellationToken);
+
+    /// <inheritdoc />
     public Task<UserChangeResult> CreateMcpKeyAsync(CancellationToken cancellationToken) =>
         _getActingUserId() is { } actingUserId ? _store.SetMcpKeyAsync(actingUserId, create: true, cancellationToken) : ActorRefusal;
 

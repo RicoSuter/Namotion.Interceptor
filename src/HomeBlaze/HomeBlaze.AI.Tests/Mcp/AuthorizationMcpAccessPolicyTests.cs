@@ -25,7 +25,7 @@ public class AuthorizationMcpAccessPolicyTests
     [InlineData("eXecute", false)]
     [InlineData("history", true)]
     [InlineData("HISTORY", true)]
-    [InlineData("administer", false)]
+    [InlineData("no-such-action", false)]
     [InlineData("edit", false)]
     public void WhenAnActionIsAsked_ThenThePermissionsOfThePrincipalAnswer(string action, bool expected)
     {
@@ -79,7 +79,7 @@ public class AuthorizationMcpAccessPolicyTests
     {
         // Arrange
         var member = GetStateMember();
-        var accessPolicy = TestAccessPolicies.Everything(member.Parent.Subject);
+        var accessPolicy = TestAccessPolicies.AllowAll(member.Parent.Subject);
 
         // Act
         var isAllowed = accessPolicy.IsAllowed(member, action);

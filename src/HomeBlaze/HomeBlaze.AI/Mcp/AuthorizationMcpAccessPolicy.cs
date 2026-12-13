@@ -8,8 +8,9 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// The permissions of a principal as the access policy of the MCP tools: <c>read</c>, <c>write</c>, <c>execute</c> and
-/// <c>history</c>, matched ignoring case, are answered by <see cref="IUserPermissions.CanRead"/>,
-/// <see cref="IUserPermissions.CanWrite"/>, <see cref="IUserPermissions.CanInvoke"/> and
+/// <c>history</c>, matched ignoring case, are answered by
+/// <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>, <see cref="IUserPermissions.CanWrite"/>,
+/// <see cref="IUserPermissions.CanInvoke"/> and
 /// <see cref="IUserPermissions.CanReadHistory"/>; any other action is denied.
 /// </summary>
 public sealed class AuthorizationMcpAccessPolicy : IMcpAccessPolicy

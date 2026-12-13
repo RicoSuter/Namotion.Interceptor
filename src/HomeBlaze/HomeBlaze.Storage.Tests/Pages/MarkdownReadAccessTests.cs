@@ -234,14 +234,14 @@ public class MarkdownReadAccessTests
         var context = ((IInterceptorSubject)fixture.Storage).Context;
         new Authorization.Authorization(context).ReplaceRoles([role]);
         using var service = new AuthorizationService(context, () => fixture.Storage);
-        var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person);
+        var permissions = PrincipalPermissions.Create(service, [role.Name], PrincipalKind.Person, isAdministrator: false);
 
         // Act
         var evaluated = page.ReadEvaluatedContent(permissions, includeSourcePaths: true);
 
         // Assert
         Assert.True(permissions.Principal.Policy.CanRead(power));
-        Assert.False(permissions.IsVisible(meter));
+        Assert.False(permissions.CanRead(meter));
         Assert.Equal("Power: []", GetLastLine(evaluated));
     }
 

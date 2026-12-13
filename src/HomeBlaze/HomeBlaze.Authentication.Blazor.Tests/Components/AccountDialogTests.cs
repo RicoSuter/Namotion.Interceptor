@@ -96,6 +96,22 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
     }
 
     [Fact]
+    public async Task WhenAnAdministratorWithoutRolesOpensTheAccountDialog_ThenItSaysTheyAreAnAdministrator()
+    {
+        // Arrange
+        var graph = await UseGraphAsync(roles: []);
+        await graph.SetAdministratorAsync(PermissionsTestGraph.TestUserName, true);
+        var provider = RenderDialogProvider();
+
+        // Act
+        await provider.InvokeAsync(() => AccountDialog.ShowAsync(Services.GetRequiredService<IDialogService>(), "/"));
+
+        // Assert
+        await provider.WaitForAssertionAsync(() => Assert.Equal("You are an administrator.", provider.Find("[data-testid=account-administrator]").TextContent));
+        Assert.Equal("None.", provider.Find("[data-testid=account-no-roles]").TextContent);
+    }
+
+    [Fact]
     public async Task WhenTheSignInDialogIsShown_ThenItHasAPlainFormWithTheTokenAndWarnsOfUnencryptedHttp()
     {
         // Arrange

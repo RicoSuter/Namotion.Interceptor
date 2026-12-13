@@ -5,9 +5,8 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// Changes the users of the authentication database as the acting person, under the rules for managing users: the
-/// person's policy must allow <c>administer</c> on the user (or on adding users), and a person who is not a full
-/// administrator assigns only roles they hold and never acts on themselves, on a user holding a role they do not hold,
-/// or on a built-in user. A refused change leaves everything unchanged and reports the reason.
+/// person must be a full administrator who may run the operation of the change on the user (or on adding users). A
+/// refused change leaves everything unchanged and reports the reason.
 /// </summary>
 public interface IUserAdministration
 {
@@ -37,6 +36,12 @@ public interface IUserAdministration
     /// open sessions keep going. Built-in users have none.
     /// </summary>
     Task<UserChangeResult> SetDisplayNameAsync(string userName, string? displayName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes the user an administrator, or no longer one; their open sessions keep going. Only a full administrator may,
+    /// never for a built-in user, and never so that no unlocked administrator is left.
+    /// </summary>
+    Task<UserChangeResult> SetAdministratorAsync(string userName, bool isAdministrator, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates the key of the built-in user <see cref="NameRules.McpUserName"/>, replacing an earlier one, which clients of

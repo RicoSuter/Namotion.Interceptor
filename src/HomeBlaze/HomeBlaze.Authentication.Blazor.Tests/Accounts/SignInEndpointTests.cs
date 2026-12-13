@@ -18,7 +18,7 @@ public class SignInEndpointTests
     public async Task WhenTheSeededAdminSignsInWithAnEmptyPassword_ThenTheyAreSignedInAndMustChangeTheirPassword()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
 
         // Act
@@ -36,7 +36,7 @@ public class SignInEndpointTests
     public async Task WhenTheSeededAdminSignsInWithAnEmptyPasswordAndAReturnUrl_ThenTheyLandOnTheRootToSetThePassword()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
 
         // Act
@@ -52,7 +52,7 @@ public class SignInEndpointTests
     public async Task WhenTheUserNameIsTypedWithUpperCaseLetters_ThenTheLowerCaseUserSignsIn(string typedUserName)
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         using var browser = host.CreateBrowser();
 
         // Act
@@ -256,7 +256,7 @@ public class SignInEndpointTests
     {
         // Arrange
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var host = await AuthenticationTestHost.StartAsync(time);
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync(timeProvider: time);
         using var browser = host.CreateBrowser();
         Assert.Equal("/", await TestBrowser.GetAccountRedirectAsync(await SignInAsync(browser, AdminSeeding.AdminUserName, string.Empty)));
 
@@ -298,7 +298,7 @@ public class SignInEndpointTests
     public async Task WhenTheAdminHasAPasswordButStillAllowsAnEmptyOne_ThenAnEmptyPasswordIsRefused()
     {
         // Arrange
-        await using var host = await AuthenticationTestHost.StartAsync();
+        await using var host = await AuthenticationTestHost.StartUnclaimedAsync();
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();

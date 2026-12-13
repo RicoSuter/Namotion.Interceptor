@@ -152,25 +152,15 @@ public partial class TestBlinds
     public void Unblock() => _unblock.Set();
 }
 
-/// <summary>A device whose operation <see cref="Run"/> is shared only with the holders of its roles.</summary>
+/// <summary>A device with an operation that requires administration.</summary>
 [InterceptorSubject]
-public partial class TestScopedDevice : IRoleScopedSubject
+public partial class TestAdministeredDevice
 {
-    public IReadOnlyCollection<string> ScopeRoles { get; init; } = [];
-
-    [Operation]
-    public void Run()
-    {
-        // Nothing to do: the tests ask whether it may run.
-    }
-
     [Operation(RequiresAdministration = true)]
     public void Reset()
     {
         // Nothing to do: the tests ask whether it may run.
     }
-
-    public bool IsRoleScoped(string memberName) => memberName == nameof(Run);
 }
 
 /// <summary>A step whose call number <see cref="BlockOnCall"/> waits until <see cref="Release"/>.</summary>

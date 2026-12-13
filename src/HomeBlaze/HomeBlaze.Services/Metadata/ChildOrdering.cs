@@ -115,7 +115,7 @@ public static class ChildOrdering
 
         foreach (var child in children.Children)
         {
-            if (child.Index is { } index && permissions.IsVisible(child.Subject))
+            if (child.Index is { } index && permissions.CanRead(child.Subject))
             {
                 names.Add(index.ToString() ?? string.Empty);
             }

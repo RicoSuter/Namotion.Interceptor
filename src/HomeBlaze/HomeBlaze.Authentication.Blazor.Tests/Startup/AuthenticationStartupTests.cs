@@ -62,7 +62,7 @@ public class AuthenticationStartupTests
         {
             var settings = new Dictionary<string, string> { [nameof(AuthenticationOptions.Database)] = Path.Combine(directory.FullName, "authentication.db") };
             var firstLogger = new RecordingLogger();
-            await using (var firstHost = await AuthenticationTestHost.StartAsync(settings: settings, logger: firstLogger))
+            await using (var firstHost = await AuthenticationTestHost.StartUnclaimedAsync(settings, firstLogger))
             {
                 if (isPasswordSet)
                 {
@@ -73,7 +73,7 @@ public class AuthenticationStartupTests
             var logger = new RecordingLogger();
 
             // Act
-            await using var host = await AuthenticationTestHost.StartAsync(settings: settings, logger: logger);
+            await using var host = await AuthenticationTestHost.StartUnclaimedAsync(settings, logger);
 
             // Assert
             Assert.Equal(1, CountEmptyPasswordWarnings(firstLogger));

@@ -25,6 +25,9 @@ public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
     // Reads everything and executes operations, but writes nothing, metadata included.
     private const string Caller = "caller";
 
+    // All operator allows, but not reading the text of a page, which Replace Content checks itself.
+    private const string ContentHidden = "content-hidden";
+
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-automation-");
     private FluentStorageContainer _storage = null!;
     private SubjectPathResolver _resolver = null!;
@@ -62,6 +65,12 @@ public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
                 Name = Caller,
                 Includes = [BuiltInRoles.ReaderName],
                 Allow = [new PermissionRule { Tags = [MemberTags.Operation], Actions = [AuthorizationActions.Execute] }]
+            },
+            new AuthorizationRole
+            {
+                Name = ContentHidden,
+                Includes = [BuiltInRoles.OperatorName],
+                Deny = [new PermissionRule { Types = [typeof(MarkdownFile).FullName!], Paths = ["**/" + nameof(MarkdownFile.Content)], Actions = [PermissionAction.Read] }]
             }
         ]);
         var root = new TestRoot(context)
@@ -89,18 +98,20 @@ public sealed class ActionExecutorStorageAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheRolesOfAnAutomationDoNotAllowEditingAPage_ThenReplaceContentIsRefusedAndThePageStays()
+    public async Task WhenTheRolesOfAnAutomationDoNotAllowReadingThePage_ThenReplaceContentIsRefusedAndThePageStays()
     {
         // Arrange
         var arguments = new Dictionary<string, string> { ["content"] = "# Replaced" };
 
         // Act
-        var refused = await InvokeAsync("/Storage/Notes.md/ReplaceContent", arguments, BuiltInRoles.OperatorName);
-        var allowed = await InvokeAsync("/Storage/Notes.md/ReplaceContent", arguments, BuiltInRoles.AgentName);
+        var refused = await InvokeAsync("/Storage/Notes.md/ReplaceContent", arguments, ContentHidden);
+        var contentAfterRefusal = Assert.IsType<MarkdownFile>(_storage.Children["Notes.md"]).Content;
+        var allowed = await InvokeAsync("/Storage/Notes.md/ReplaceContent", arguments, BuiltInRoles.OperatorName);
 
         // Assert
         Assert.False(refused.IsSuccess);
         Assert.Contains("This page is not editable", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("# Notes\n", contentAfterRefusal);
         Assert.True(allowed.IsSuccess, allowed.Message);
         Assert.Equal("# Replaced", Assert.IsType<MarkdownFile>(_storage.Children["Notes.md"]).Content);
     }

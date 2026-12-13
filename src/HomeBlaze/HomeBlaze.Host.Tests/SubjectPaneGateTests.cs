@@ -75,11 +75,11 @@ public sealed class SubjectPaneGateTests : BrowserTestContext
     }
 
     [Fact]
-    public void WhenTheViewerMayNeitherEditNorAdministerTheContentOfAPage_ThenItsPaneShowsNoEditButton()
+    public void WhenTheViewerMayNeitherRunReplaceContentNorAdministerTheFolderOfAPage_ThenItsPaneShowsNoEditButton()
     {
         // Arrange
-        Permissions.CannotEdit.Add(GetMember(Page, nameof(MarkdownFile.Content)));
-        Permissions.CannotAdminister.Add(GetMember(Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotInvoke.Add(Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!);
+        Permissions.CannotAdminister.Add(Page.TryGetRegisteredSubject()!.Parents[0].Property);
 
         // Act
         var panel = RenderPanel(Page);

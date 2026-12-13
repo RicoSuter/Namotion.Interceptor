@@ -1,16 +1,17 @@
 using System.Collections.Concurrent;
-using System.Collections.Frozen;
 
 namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
-/// The principals of one <see cref="AuthorizationSnapshot"/>, cached per distinct set of role names and kind, whose shared
-/// permissions forget an older graph together, see <see cref="DropStaleMemos"/>. Thread-safe.
+/// The principals of one <see cref="AuthorizationSnapshot"/>, cached per distinct set of role names, kind and administrator
+/// setting, whose shared permissions forget an older graph together, see <see cref="DropStaleMemos"/>. Thread-safe.
 /// </summary>
 internal sealed class PrincipalCache
 {
     private readonly AuthorizationSnapshot _snapshot;
     private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy>[] _principals = AuthorizationSnapshot.CreateCaches<PrincipalPolicy>();
+    private readonly ConcurrentDictionary<RoleNameSet, PrincipalPolicy> _administrators = new();
+    private PrincipalPolicy? _unattendedReader;
 
     // The newest graph version DropStaleMemos ran for; compared and exchanged so that it runs once per version.
     private long _memosDroppedGraphVersion;
@@ -18,24 +19,41 @@ internal sealed class PrincipalCache
     public PrincipalCache(AuthorizationSnapshot snapshot) => _snapshot = snapshot;
 
     /// <summary>
-    /// Gets the policy, role closure, roles with deny rules and whether the principal is a full administrator, all from
-    /// the snapshot; cached per distinct set of names and kind, as policies are.
+    /// Gets the policy and whether the principal is a full administrator, both from the snapshot; cached per distinct set
+    /// of names, kind and administrator setting, as policies are. Only a <see cref="PrincipalKind.Person"/> is ever an
+    /// administrator.
     /// </summary>
-    public PrincipalPolicy Get(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
+    public PrincipalPolicy Get(IReadOnlyCollection<string> roleNames, PrincipalKind kind, bool isAdministrator)
     {
         var key = RoleNameSet.TryCreate(roleNames);
         if (key is null)
         {
-            return Create(roleNames, kind);
+            return Create(roleNames, kind, isAdministrator);
         }
 
-        var principals = _principals[(int)kind];
+        var principals = isAdministrator ? _administrators : _principals[(int)kind];
         if (principals.TryGetValue(key, out var cached))
         {
             return cached;
         }
 
-        return principals.GetOrAdd(key, Create(key.Names, kind));
+        return principals.GetOrAdd(key, Create(key.Names, kind, isAdministrator));
+    }
+
+    /// <summary>
+    /// Gets the unattended reader, a <see cref="PrincipalKind.NonHuman"/> without roles whose policy allows every action
+    /// that the system rules of its kind do not deny, see <see cref="RoleCompiler.CompileUnattendedReader"/>; created once.
+    /// </summary>
+    public PrincipalPolicy GetUnattendedReader()
+    {
+        var principal = Volatile.Read(ref _unattendedReader);
+        if (principal is not null)
+        {
+            return principal;
+        }
+
+        var created = new PrincipalPolicy(_snapshot, _snapshot.CompileUnattendedReader(), PrincipalKind.NonHuman, isAdministrator: false);
+        return Interlocked.CompareExchange(ref _unattendedReader, created, null) ?? created;
     }
 
     /// <summary>
@@ -52,13 +70,11 @@ internal sealed class PrincipalCache
             {
                 foreach (var principals in _principals)
                 {
-                    // The enumerator, unlike Values, takes no lock.
-                    foreach (var (_, principal) in principals)
-                    {
-                        principal.DropStaleMemos(graphVersion);
-                    }
+                    DropStaleMemosOf(principals, graphVersion);
                 }
 
+                DropStaleMemosOf(_administrators, graphVersion);
+                Volatile.Read(ref _unattendedReader)?.DropStaleMemos(graphVersion);
                 return;
             }
 
@@ -66,15 +82,19 @@ internal sealed class PrincipalCache
         }
     }
 
-    private PrincipalPolicy Create(IReadOnlyCollection<string> roleNames, PrincipalKind kind)
+    private static void DropStaleMemosOf(ConcurrentDictionary<RoleNameSet, PrincipalPolicy> principals, long graphVersion)
     {
-        var roleClosure = AuthorizationServiceRoleExtensions.GetClosureIn(_snapshot, roleNames);
-        return new PrincipalPolicy(
-            _snapshot,
-            _snapshot.GetPolicy(roleNames, kind),
-            kind,
-            roleClosure.ToFrozenSet(StringComparer.Ordinal),
-            AuthorizationServiceRoleExtensions.GetRolesWithDenyRulesIn(_snapshot, roleClosure),
-            kind == PrincipalKind.Person && AuthorizationServiceRoleExtensions.IsFullAdministratorIn(_snapshot, roleNames, roleClosure));
+        // The enumerator, unlike Values, takes no lock.
+        foreach (var (_, principal) in principals)
+        {
+            principal.DropStaleMemos(graphVersion);
+        }
     }
+
+    private PrincipalPolicy Create(IReadOnlyCollection<string> roleNames, PrincipalKind kind, bool isAdministrator) =>
+        new(
+            _snapshot,
+            isAdministrator ? _snapshot.GetAdministratorPolicy(roleNames) : _snapshot.GetPolicy(roleNames, kind),
+            kind,
+            isAdministrator);
 }

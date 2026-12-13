@@ -25,7 +25,6 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddSingleton(_services.ToolSource);
         Services.AddSingleton(_services.AuthorizationService);
         Render<MudPopoverProvider>();
     }
@@ -39,14 +38,14 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
     public void WhenTheAgentHasRoles_ThenTheyAreShownAsChips()
     {
         // Arrange
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName] };
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName] };
 
         // Act
         var component = RenderEditComponent(agent);
 
         // Assert
         Assert.Equal(
-            [BuiltInRoles.ReaderName, BuiltInRoles.EverythingName],
+            [BuiltInRoles.ReaderName, BuiltInRoles.OperatorName],
             component.FindAll("[data-testid^='agent-edit-role-']").Select(chip => chip.TextContent.Trim()));
     }
 
@@ -64,7 +63,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.True(component.Instance.IsValid);
-        Assert.Equal([BuiltInRoles.OperatorName, BuiltInRoles.ReaderName], agent.Roles);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName], agent.Roles);
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         component.Instance.IsValidChanged += value => isValid = value;
 
         // Act
-        await component.Find("[data-testid='agent-edit-role-operator'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
+        await component.Find("[data-testid='agent-edit-role-reader'] .mud-chip-close-button").ClickAsync(new MouseEventArgs());
         await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
 
         // Assert
@@ -116,7 +115,7 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.False(component.Instance.IsValid);
         Assert.True(component.Instance.IsDirty);
         Assert.Contains("Select at least one role", component.Find("[data-testid='agent-edit-roles']").TextContent);
-        Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
+        Assert.Equal([BuiltInRoles.ReaderName], agent.Roles);
     }
 
     [Fact]
@@ -135,6 +134,91 @@ public sealed class AgentEditComponentTests : BunitContext, IAsyncLifetime
         Assert.False(component.FindComponent<MudForm>().Instance.Disabled);
         Assert.Equal("Watcher", agent.Name);
     }
+
+    [Fact]
+    public void WhenWebToolsAreOnAndTheRolesAllowOperations_ThenTheFormShowsTheActingWarning()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName], AllowedTools = ["web_search"] };
+
+        // Act
+        var component = RenderEditComponent(agent);
+
+        // Assert
+        Assert.Equal(
+            "This agent reads the web and may change things or read sensitive data. Text from the web can make it act or send data out; give it fewer roles when it does not need to act.",
+            component.Find("[data-testid='agent-edit-web-warning']").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenWebToolsAreOnAndTheRolesOnlyRead_ThenTheFormShowsTheReadingWarning()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.ReaderName], AllowedTools = ["web_fetch"] };
+
+        // Act
+        var component = RenderEditComponent(agent);
+
+        // Assert
+        Assert.Equal(
+            "This agent reads the web. Text from the web can make it send what it reads out, for example in a fetched address; give it only the roles it needs to read.",
+            component.Find("[data-testid='agent-edit-web-warning']").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenWebToolsAreOff_ThenNoWarning()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
+
+        // Act
+        var component = RenderEditComponent(agent);
+
+        // Assert
+        Assert.Empty(component.FindAll("[data-testid='agent-edit-web-warning']"));
+    }
+
+    [Fact]
+    public async Task WhenAWebToolIsSwitchedOnAndSaved_ThenTheAgentHasItAndTheWarningShows()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
+        var component = RenderEditComponent(agent);
+        // The web tools are the only switches of the form, web_search first.
+        var webSearch = component.FindComponents<MudSwitch<bool>>()[0];
+
+        // Act
+        await component.InvokeAsync(() => webSearch.Instance.ValueChanged.InvokeAsync(true));
+        await component.InvokeAsync(() => component.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal(["web_search"], agent.AllowedTools);
+        Assert.Single(component.FindAll("[data-testid='agent-edit-web-warning']"));
+    }
+
+    [Fact]
+    public async Task WhenTheRolesChange_ThenTheDerivedToolsFollowThem()
+    {
+        // Arrange
+        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance);
+        var component = RenderEditComponent(agent);
+        var select = component.FindComponent<MudSelect<string>>();
+        var readerTools = GetDerivedTools(component);
+
+        // Act
+        await component.InvokeAsync(() => select.Instance.SelectedValuesChanged.InvokeAsync([BuiltInRoles.OperatorName]));
+
+        // Assert
+        Assert.Contains("get_property", readerTools);
+        Assert.DoesNotContain("invoke_operation", readerTools);
+        Assert.Contains("invoke_operation", GetDerivedTools(component));
+        Assert.Contains("edit_markdown", GetDerivedTools(component));
+    }
+
+    private static List<string> GetDerivedTools(IRenderedComponent<AgentEditComponent> component) =>
+        component.FindAll("[data-testid^='agent-edit-derived-tool-']")
+            .Select(tool => tool.GetAttribute("data-testid")!["agent-edit-derived-tool-".Length..])
+            .ToList();
 
     private static AgentTestRoot CreateRootWithUnusableRole()
     {

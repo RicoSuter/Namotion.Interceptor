@@ -8,6 +8,7 @@ using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Registry;
 using Xunit;
+using HomeBlaze.Authorization.Tests;
 
 namespace HomeBlaze.AI.Tests.Mcp;
 
@@ -25,7 +26,7 @@ public class McpPageReadAccessTests
         var role = new AuthorizationRole
         {
             Name = "no-thing-state",
-            Includes = [BuiltInRoles.EverythingName],
+            Allow = TestRoles.AllowAll().Allow,
             Deny =
             [
                 new PermissionRule
@@ -51,25 +52,25 @@ public class McpPageReadAccessTests
         var title = registered.TryGetProperty(nameof(TestThing.Title))!;
 
         // Act & Assert
-        Assert.False(permissions.IsVisible(registered));
+        Assert.False(permissions.CanRead(registered));
         Assert.False(permissions.CanRead(title));
         Assert.False(permissions.CanReadHistory(title));
-        Assert.False(permissions.CanEdit(title));
+        Assert.False(permissions.CanInvoke(title));
     }
 
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
     [InlineData(false, false, false)]
-    public void WhenAPageIsEdited_ThenOnlyTheCallerOfAnOperationMayAsThePrincipalMay(bool forOperation, bool principalCannotEdit, bool expected)
+    public void WhenAMethodIsAskedToRun_ThenOnlyTheCallerOfAnOperationMayAsThePrincipalMay(bool forOperation, bool principalCannotInvoke, bool expected)
     {
         // Arrange
         var (thing, root) = CreateThing();
         var member = thing.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestThing.Temperature))!;
         var principal = new TestUserPermissions();
-        if (principalCannotEdit)
+        if (principalCannotInvoke)
         {
-            principal.CannotEdit.Add(member);
+            principal.CannotInvoke.Add(member);
         }
 
         var configuration = new McpServerConfiguration
@@ -77,20 +78,43 @@ public class McpPageReadAccessTests
             PathProvider = new StateAttributePathProvider(),
             AccessPolicy = new AuthorizationMcpAccessPolicy(() => principal)
         };
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation, operation: member);
 
         // Act
-        var canEdit = permissions.CanEdit(member);
+        var canInvoke = permissions.CanInvoke(member);
 
         // Assert
-        Assert.Equal(expected, canEdit);
+        Assert.Equal(expected, canInvoke);
         Assert.False(permissions.CanWrite(member));
-        Assert.False(permissions.CanInvoke(member));
         Assert.False(permissions.CanAdminister(member));
     }
 
     [Fact]
-    public void WhenTheAccessPolicyIsNotThatOfAPrincipal_ThenNoPageIsEditedAndNoHistoryIsRead()
+    public void WhenAnOperationAsksToRunAnotherMethodOfItsSubject_ThenItIsRefused()
+    {
+        // Arrange
+        var (thing, root) = CreateThing();
+        var registered = thing.TryGetRegisteredSubject()!;
+        var operation = registered.TryGetProperty(nameof(TestThing.Temperature))!;
+        var otherMember = registered.TryGetProperty(nameof(TestThing.TargetTemperature))!;
+        var configuration = new McpServerConfiguration
+        {
+            PathProvider = new StateAttributePathProvider(),
+            AccessPolicy = new AuthorizationMcpAccessPolicy(() => new TestUserPermissions())
+        };
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true, operation);
+
+        // Act
+        var canInvokeOperation = permissions.CanInvoke(operation);
+        var canInvokeOtherMember = permissions.CanInvoke(otherMember);
+
+        // Assert
+        Assert.True(canInvokeOperation);
+        Assert.False(canInvokeOtherMember);
+    }
+
+    [Fact]
+    public void WhenTheAccessPolicyIsNotThatOfAPrincipal_ThenNothingRunsAndNoHistoryIsRead()
     {
         // Arrange
         var (thing, root) = CreateThing();
@@ -100,16 +124,16 @@ public class McpPageReadAccessTests
             PathProvider = new StateAttributePathProvider(),
             AccessPolicy = AllowAllMcpAccessPolicy.Instance
         };
-        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true);
+        var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation: true, operation: member);
 
         // Act
         var canRead = permissions.CanRead(member);
-        var canEdit = permissions.CanEdit(member);
+        var canInvoke = permissions.CanInvoke(member);
         var canReadHistory = permissions.CanReadHistory(member);
 
         // Assert
         Assert.True(canRead);
-        Assert.False(canEdit);
+        Assert.False(canInvoke);
         Assert.False(canReadHistory);
     }
 

@@ -103,7 +103,7 @@ internal sealed class AutomationTestHost : IAsyncDisposable
 
     /// <summary>Creates an automation with the services of the host and the role <c>everything</c>, not attached yet.</summary>
     public Automation CreateAutomation(string name) =>
-        new(Graph.Resolver, Clock, AuthorizationService, ServiceProvider, Logger) { Name = name, Roles = [BuiltInRoles.EverythingName] };
+        new(Graph.Resolver, Clock, AuthorizationService, ServiceProvider, Logger) { Name = name, Roles = [BuiltInRoles.OperatorName] };
 
     /// <summary>
     /// Attaches a new automation under <c>/key</c>, or with <paramref name="attach"/>, starts it and waits until it

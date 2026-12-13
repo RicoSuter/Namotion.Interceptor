@@ -37,7 +37,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
         var allowCard = Assert.Single(GetCards(component, "allow"));
         Assert.Equal(["Devices/**"], GetChips(allowCard, "rule-paths"));
         Assert.Equal("any", allowCard.QuerySelector("[data-testid='rule-types-any']")?.TextContent.Trim());
-        Assert.Equal([true, false, true, false, false, false], GetActionStates(component, 0));
+        Assert.Equal([true, false, true, false], GetActionStates(component, 0));
 
         var denyCard = Assert.Single(GetCards(component, "deny"));
         Assert.Equal([MemberTags.Secret], GetCheckedTags(denyCard));
@@ -57,10 +57,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
             component.Find("[data-testid='role-edit-builtin-role-reader']").TextContent.Trim());
         Assert.Equal($"operator: {BuiltInRoles.GetDescription(BuiltInRoles.OperatorName)}",
             component.Find("[data-testid='role-edit-builtin-role-operator']").TextContent.Trim());
-        Assert.Equal($"agent: {BuiltInRoles.GetDescription(BuiltInRoles.AgentName)}",
-            component.Find("[data-testid='role-edit-builtin-role-agent']").TextContent.Trim());
-        Assert.Equal($"everything: {BuiltInRoles.GetDescription(BuiltInRoles.EverythingName)}",
-            component.Find("[data-testid='role-edit-builtin-role-everything']").TextContent.Trim());
+        Assert.Equal(BuiltInRoles.All.Length, component.FindAll("[data-testid^='role-edit-builtin-role-']").Count);
     }
 
     [Fact]
@@ -307,7 +304,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var options = PopoverProvider.FindComponents<MudSelectItem<string>>().Select(item => item.Instance.Value).ToList();
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, "garden"], options);
     }
 
     [Fact]

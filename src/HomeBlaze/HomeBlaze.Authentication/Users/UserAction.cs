@@ -1,6 +1,6 @@
 namespace HomeBlaze.Authentication.Users;
 
-/// <summary>A change of a user that the delegation rules check.</summary>
+/// <summary>A change of a user that the <see cref="UserChangeRules"/> check.</summary>
 internal enum UserAction
 {
     /// <summary>Changing the roles of the user.</summary>
@@ -19,5 +19,11 @@ internal enum UserAction
     Unlock,
 
     /// <summary>Setting the display name of the user.</summary>
-    SetDisplayName
+    SetDisplayName,
+
+    /// <summary>Making the user an administrator.</summary>
+    SetAdministrator,
+
+    /// <summary>Making the user no longer an administrator.</summary>
+    ClearAdministrator
 }

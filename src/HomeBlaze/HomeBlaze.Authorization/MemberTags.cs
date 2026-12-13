@@ -16,7 +16,7 @@ public static class MemberTags
     /// <summary>A configuration property marked as secret.</summary>
     public const string Secret = "secret";
 
-    /// <summary>A method marked with <c>[Query]</c>, unless it is marked <c>IsUnfiltered</c>.</summary>
+    /// <summary>A method marked with <c>[Query]</c>.</summary>
     public const string Query = "query";
 
     /// <summary>A method marked with <c>[Operation]</c>.</summary>
@@ -40,7 +40,34 @@ public static class MemberTags
     /// <summary>An operation marked <c>RequiresAdministration</c>.</summary>
     public const string Administration = "administration";
 
-    /// <summary>Every tag, in the order above.</summary>
-    public static readonly ImmutableArray<string> All =
+    /// <summary>
+    /// A member of an <see cref="Authorization"/>, a <see cref="Role"/> or a <see cref="User"/>: the roles, their rules and
+    /// the users. An opt-in tag, see <see cref="OptIn"/>.
+    /// </summary>
+    public const string AccessControl = "access-control";
+
+    /// <summary>
+    /// A member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration: the chat operation and the shared
+    /// history of its runs and conversation. An opt-in tag, see <see cref="OptIn"/>.
+    /// </summary>
+    public const string AgentChat = "agent-chat";
+
+    /// <summary>
+    /// A method marked <c>IsUnfiltered</c>, such as a query that returns data of other subjects without filtering it by the
+    /// roles of the caller. An opt-in tag, see <see cref="OptIn"/>; the method keeps its tag <see cref="Query"/>.
+    /// </summary>
+    public const string Unfiltered = "unfiltered";
+
+    /// <summary>The tags that an allow rule covers without naming them, in the order above.</summary>
+    public static readonly ImmutableArray<string> OptOut =
         [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
+
+    /// <summary>
+    /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
+    /// never covers their members. A member carries at most one of them.
+    /// </summary>
+    public static readonly ImmutableArray<string> OptIn = [AccessControl, AgentChat, Unfiltered];
+
+    /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
+    public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];
 }

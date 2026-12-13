@@ -631,7 +631,7 @@ public sealed partial class MarkdownContentParser
 
     /// <summary>
     /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it for a viewer
-    /// with <paramref name="permissions"/>, and the subject is visible to them; a hidden subject counts as missing. A
+    /// with <paramref name="permissions"/>, and they may read the subject; a hidden subject counts as missing. A
     /// relative path is checked through the members of the path it spells, also for a subject that another, readable
     /// path leads to, see <see cref="SubjectPathResolverScopeExtensions.ResolveScopedSubject"/>.
     /// </summary>
@@ -640,7 +640,7 @@ public sealed partial class MarkdownContentParser
         try
         {
             return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject &&
-                permissions.IsVisible(subject);
+                permissions.CanRead(subject);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

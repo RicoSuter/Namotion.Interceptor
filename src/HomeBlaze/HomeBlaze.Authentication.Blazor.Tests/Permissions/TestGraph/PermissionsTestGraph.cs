@@ -75,10 +75,12 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
     /// <param name="roles">The roles of the person <see cref="TestUserName"/>; null for a visitor who is not signed in.</param>
     /// <param name="customRoles">The custom roles saved before the viewer is added.</param>
     /// <param name="anonymousRoles">The roles of the built-in user of visitors who are not signed in; null for none.</param>
+    /// <param name="isAdministrator">Whether the person <see cref="TestUserName"/> is an administrator; requires <paramref name="roles"/>.</param>
     public static async Task<PermissionsTestGraph> CreateAsync(
         IReadOnlyCollection<string>? roles,
         IReadOnlyCollection<AuthorizationRole>? customRoles = null,
-        IReadOnlyCollection<string>? anonymousRoles = null)
+        IReadOnlyCollection<string>? anonymousRoles = null,
+        bool isAdministrator = false)
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"homeblaze-viewer-{Guid.NewGuid():N}.db");
         var context = InterceptorSubjectContext.Create()
@@ -119,7 +121,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         var graph = new PermissionsTestGraph(provider, databasePath, root);
         try
         {
-            await graph.InitializeAsync(roles, customRoles ?? [], anonymousRoles);
+            await graph.InitializeAsync(roles, customRoles ?? [], anonymousRoles, isAdministrator);
         }
         catch
         {
@@ -143,6 +145,39 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
     {
         var result = await AdministrationAsAdmin.SetRolesAsync(TestUserName, roles, CancellationToken.None);
         Assert.True(result.Succeeded, result.Error);
+    }
+
+    /// <summary>Sets whether the user named <paramref name="userName"/> is an administrator, as the seeded <c>admin</c>.</summary>
+    public async Task SetAdministratorAsync(string userName, bool isAdministrator)
+    {
+        var result = await AdministrationAsAdmin.SetAdministratorAsync(userName, isAdministrator, CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    /// <summary>Locks or unlocks the user named <paramref name="userName"/> as the seeded <c>admin</c>.</summary>
+    public async Task SetLockedAsync(string userName, bool isLocked)
+    {
+        var result = await AdministrationAsAdmin.SetLockedAsync(userName, isLocked, CancellationToken.None);
+        Assert.True(result.Succeeded, result.Error);
+    }
+
+    /// <summary>
+    /// Stores the administrator flag of the user named <paramref name="userName"/> in the database, past the rules of the
+    /// store, such as on a built-in user, and reloads them into the store.
+    /// </summary>
+    public async Task StoreAdministratorFlagAsync(string userName, bool isAdministrator)
+    {
+        string userId;
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = (await userManager.FindByNameAsync(userName))!;
+            user.IsAdministrator = isAdministrator;
+            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+            userId = user.Id;
+        }
+
+        await UserStore.RefreshUserAsync(userId, CancellationToken.None);
     }
 
     /// <summary>Removes the viewer as the seeded <c>admin</c>, while their principal stays signed in.</summary>
@@ -192,6 +227,9 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         await UserStore.RefreshUserAsync(userId, CancellationToken.None);
     }
 
+    /// <summary>See <see cref="SeededAdministrator.SetClaimedAsync"/>; the graph claims them, so that they may act.</summary>
+    public Task SetAdministratorClaimedAsync(bool isClaimed) => SeededAdministrator.SetClaimedAsync(_services, UserStore, isClaimed);
+
     public async ValueTask DisposeAsync()
     {
         Permissions?.Dispose();
@@ -205,7 +243,8 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
 
     private IUserAdministration AdministrationAsAdmin => new UserAdministration(UserStore, () => UserStore.GetUserId(AdminSeeding.AdminUserName));
 
-    private async Task InitializeAsync(IReadOnlyCollection<string>? roles, IReadOnlyCollection<AuthorizationRole> customRoles, IReadOnlyCollection<string>? anonymousRoles)
+    private async Task InitializeAsync(
+        IReadOnlyCollection<string>? roles, IReadOnlyCollection<AuthorizationRole> customRoles, IReadOnlyCollection<string>? anonymousRoles, bool isAdministrator)
     {
         var database = _services.GetRequiredService<AuthenticationDatabase>();
         await database.InitializeAsync(CancellationToken.None);
@@ -215,6 +254,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         var roleStore = _services.GetRequiredService<RoleStore>();
         await roleStore.LoadAsync(CancellationToken.None);
         await UserStore.LoadAsync(CancellationToken.None);
+        await SetAdministratorClaimedAsync(true);
 
         foreach (var role in customRoles)
         {
@@ -231,9 +271,18 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         if (roles is not null)
         {
             await AddUserAsync(TestUserName, roles);
+            if (isAdministrator)
+            {
+                await SetAdministratorAsync(TestUserName, true);
+            }
+
             // As after setting a password, without which the person may do nothing.
             await SetMustChangePasswordAsync(false);
             _authenticationState.SetPrincipal(CreateTestUserPrincipal());
+        }
+        else
+        {
+            Assert.False(isAdministrator);
         }
 
         _currentUser = new CurrentUser(
@@ -242,9 +291,12 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
     }
 
     /// <summary>Creates the principal of the test user, as a request that the user signed in with authenticates it.</summary>
-    public ClaimsPrincipal CreateTestUserPrincipal() =>
+    public ClaimsPrincipal CreateTestUserPrincipal() => CreatePrincipal(UserStore.GetUserId(TestUserName)!, TestUserName);
+
+    /// <summary>Creates the principal of a session of the user with <paramref name="userId"/>, which the store need not know.</summary>
+    public static ClaimsPrincipal CreatePrincipal(string userId, string userName) =>
         new(new ClaimsIdentity(
-            [new Claim(HomeBlazeClaimTypes.UserId, UserStore.GetUserId(TestUserName)!), new Claim(ClaimTypes.Name, TestUserName)],
+            [new Claim(HomeBlazeClaimTypes.UserId, userId), new Claim(ClaimTypes.Name, userName)],
             authenticationType: "Test"));
 
     /// <summary>The authentication state of a circuit, which a test sets; not signed in until then.</summary>

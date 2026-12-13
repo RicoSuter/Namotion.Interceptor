@@ -27,6 +27,9 @@ internal sealed class ActionExecutor(
     public static ActionExecutor For(Automation automation) =>
         new(automation.PathResolver, automation.AuthorizationService, automation.ServiceProvider, automation.TimeProvider);
 
+    /// <summary>The permissions that the targets resolve and the arguments read with, whatever the roles, see <see cref="UnattendedReadPermissions"/>.</summary>
+    public IUserPermissions ReadPermissions { get; } = UnattendedReadPermissions.For(authorizationService);
+
     public async Task<ActionResult> InvokeOperationAsync(InvokeOperationAction action, ActionScope scope, CancellationToken cancellationToken)
     {
         if (!TryPrepareOperation(action, scope, out var operation, out var error))
@@ -117,7 +120,7 @@ internal sealed class ActionExecutor(
     {
         operation = null;
         var path = action.OperationPath;
-        var property = resolver.ResolveTarget(path, scope.Rule);
+        var property = resolver.ResolveTarget(path, scope.Rule, ReadPermissions);
         if (property?.TryGetMethodMetadata() is not { } method)
         {
             error = AutomationTargets.DescribeMissing(path, isWrite: false);
@@ -146,7 +149,7 @@ internal sealed class ActionExecutor(
     {
         write = null;
         var path = action.PropertyPath;
-        if (resolver.ResolveTarget(path, scope.Rule) is not { } property)
+        if (resolver.ResolveTarget(path, scope.Rule, ReadPermissions) is not { } property)
         {
             error = AutomationTargets.DescribeMissing(path, isWrite: true);
             return false;

@@ -376,13 +376,13 @@ public class MarkdownFileTests
     [Theory]
     [InlineData("ReplaceContent", new object[] { "# Rewritten" })]
     [InlineData("ReplaceText", new object[] { "Text", "Rewritten" })]
-    public async Task WhenAPageOperationRunsWithTheServicesOfACallerWhoMayNotEdit_ThenItIsRefused(string methodName, object[] parameters)
+    public async Task WhenAPageOperationRunsWithTheServicesOfACallerWhoMayNotRunIt_ThenItIsRefused(string methodName, object[] parameters)
     {
         // Arrange: as the browser and automations run an operation, with the permissions of the caller as a service
         var markdown = await CreatePageInGraphAsync("Text");
-        var method = (MethodMetadata)markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!.GetValue()!;
-        var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
-        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotEdit = { content } }).BuildServiceProvider();
+        var member = markdown.TryGetRegisteredSubject()!.TryGetProperty(methodName)!;
+        var method = (MethodMetadata)member.GetValue()!;
+        using var services = new ServiceCollection().AddSingleton<IUserPermissions>(new TestUserPermissions { CannotInvoke = { member } }).BuildServiceProvider();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => method.InvokeAsync(parameters, services, CancellationToken.None));

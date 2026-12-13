@@ -72,7 +72,7 @@ else
                           InitialText="@_originalContent"
                           IsDarkMode="IsDarkMode"
                           GetBlockSubject="_getBlockSubject"
-                          AdministerMember="ContentMember"
+                          AdministerMember="HoldingMember"
                           TextChanged="OnTextChanged"
                           ActiveRegionChanged="OnActiveRegionChanged"
                           Initialized="OnEditorInitializedAsync"/>
@@ -122,7 +122,7 @@ else
 
     private MarkdownFile? File => Subject as MarkdownFile;
 
-    // Set when the file is read. A viewer who may edit the page but not administer its content is shown the text as
+    // Set when the file is read. A viewer who may edit the page text but not administer the file is shown the text as
     // ReadRawContent gives it, with its secret values hidden, which is saved through ReplaceContentAsync. The mode is kept,
     // because a raw write of that text would store the hidden values as "***".
     private bool _savesThroughReplaceContent;
@@ -131,7 +131,8 @@ else
 
     private bool CanEditText => _savesThroughReplaceContent && File is { } file && Permissions.CanEditPageText(file);
 
-    private RegisteredSubjectProperty? ContentMember => File is { } file ? EditPermissions.TryGetContentMember(file) : null;
+    // Creating a block writes the raw file, which needs the administration of the member of the folder that holds it.
+    private RegisteredSubjectProperty? HoldingMember => File is { } file ? EditPermissions.TryGetHoldingMember(file) : null;
 
     private MarkdownSourceEditor? _sourceEditor;
     private Func<int, IInterceptorSubject?>? _getBlockSubject;

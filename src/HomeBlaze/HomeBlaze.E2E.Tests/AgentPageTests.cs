@@ -6,6 +6,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.ClaudeCli;
 using HomeBlaze.AI.OpenAi;
 using HomeBlaze.AI.ClaudeCli.Tests;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
@@ -141,6 +142,23 @@ public class AgentPageTests
                 Assert.False(overflows, $"The stat tiles overflow at a width of {width} px.");
             }
         });
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenTheChatIsRefused()
+    {
+        // Arrange
+        var userName = TestNames.Create("operator");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+
+        // Act
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/{AgentPath}");
+
+        // Assert
+        await Assertions.Expect(page.GetByTestId("agent-chat-refusal")).ToContainTextAsync("agent-chat", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(page.GetByTestId("agent-chat-input").Locator("textarea")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("agent-new-conversation")).ToBeDisabledAsync();
     }
 
     [Fact]
@@ -375,25 +393,44 @@ public class AgentPageTests
     }
 
     [Fact]
-    public async Task WhenEditingACliAgent_ThenTheWebAndMarkdownToolsAreOfferedWithTheirWarnings()
+    public async Task WhenEditingAnOperatorAgent_ThenItsDerivedToolsAndTheWebSwitchesAreShownWithTheirWarnings()
     {
-        // Act
-        var dialog = await OpenEditDialogAsync(ResultAgentPath);
-        await SelectAgentEditTabAsync(dialog, "tools");
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<LlmAgent>(agent =>
+        {
+            agent.ProviderPath = TestAgentProviderPath;
+            agent.Roles = [BuiltInRoles.OperatorName];
+        });
+        try
+        {
+            // Act
+            var dialog = await OpenAgentEditDialogAsync(stored.Name, TestAgentProviderPath);
+            await SelectAgentEditTabAsync(dialog, "tools");
 
-        // Assert
-        var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
-        await Assertions.Expect(webSearch).ToContainTextAsync("Searches the web.", new() { Timeout = PageLoadTimeout });
-        await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveTextAsync("Loads untrusted web content");
-        await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToContainTextAsync("Loads a web page.");
-        await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-browse").GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            // Assert
+            var webSearch = dialog.GetByTestId("agent-edit-tool-web_search");
+            await Assertions.Expect(webSearch).ToContainTextAsync("Searches the web.", new() { Timeout = PageLoadTimeout });
+            await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveTextAsync("Loads untrusted web content");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToContainTextAsync("Loads a web page.");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-derived-tool-browse").GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
 
-        var editMarkdown = dialog.GetByTestId("agent-edit-tool-edit_markdown");
-        await Assertions.Expect(editMarkdown).ToContainTextAsync("Replaces a passage of a Markdown page or document.", new() { Timeout = PageLoadTimeout });
-        await Assertions.Expect(editMarkdown.GetByTestId("agent-edit-tool-pages-warning")).ToHaveTextAsync("Changes pages and documents");
-        await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-write_markdown").GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(1);
-        await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-invoke_operation").GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-invoke_operation")).ToContainTextAsync("Can change devices and send notifications");
+            var editMarkdown = dialog.GetByTestId("agent-edit-derived-tool-edit_markdown");
+            await Assertions.Expect(editMarkdown).ToContainTextAsync("Replaces a passage of a Markdown page or document.");
+            await Assertions.Expect(editMarkdown.GetByTestId("agent-edit-tool-pages-warning")).ToHaveTextAsync("Changes pages and documents");
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-derived-tool-write_markdown").GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(1);
+            var invokeOperation = dialog.GetByTestId("agent-edit-derived-tool-invoke_operation");
+            await Assertions.Expect(invokeOperation.GetByTestId("agent-edit-tool-pages-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(invokeOperation).ToContainTextAsync("Can change devices and send notifications");
+
+            // The warning appears once a web tool is switched on.
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await webSearch.GetByRole(AriaRole.Switch).ClickAsync();
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-web-warning")).ToContainTextAsync("may change things or read sensitive data");
+        }
+        finally
+        {
+            DeleteAgentData(stored.Subject);
+        }
     }
 
     [Fact]
@@ -438,7 +475,7 @@ public class AgentPageTests
         {
             agent.ProviderPath = TestAgentProviderPath;
             agent.Model = "sonnet";
-            agent.AllowedTools = ["browse", "web_search"];
+            agent.AllowedTools = ["web_search"];
         });
         try
         {
@@ -459,7 +496,7 @@ public class AgentPageTests
             await SelectAgentEditTabAsync(dialog, "tools");
             await Assertions.Expect(webSearch).ToContainTextAsync("Not offered by the provider.");
             await Assertions.Expect(webSearch.GetByTestId("agent-edit-tool-web-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-            await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await Assertions.Expect(dialog.GetByTestId("agent-edit-tool-web_fetch")).ToContainTextAsync("Not offered by the provider.");
             await SelectAgentEditTabAsync(dialog, "models");
             await Assertions.Expect(dialog.GetByTestId("agent-edit-model-warning")).ToHaveTextAsync("The model ids may not exist on the new provider.");
         }

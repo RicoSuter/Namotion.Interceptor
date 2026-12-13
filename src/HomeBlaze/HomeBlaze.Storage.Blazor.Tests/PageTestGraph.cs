@@ -63,6 +63,10 @@ public sealed class PageTestGraph
     /// <summary>The storage that holds the files of the graph.</summary>
     public FluentStorageContainer Storage => _storage;
 
+    /// <summary>The member of the storage that holds the page, which full page editing administers.</summary>
+    public RegisteredSubjectProperty HoldingMember =>
+        _storage.TryGetRegisteredSubject()!.TryGetProperty(nameof(FluentStorageContainer.Children))!;
+
     public TestDoor Door => Page.Children.Values.OfType<TestDoor>().Single();
 
     public RegisteredSubjectProperty DoorIsOpen => GetProperty(nameof(TestDoor.IsOpen));

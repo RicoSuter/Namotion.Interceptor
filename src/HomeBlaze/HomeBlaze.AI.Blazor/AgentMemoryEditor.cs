@@ -24,7 +24,7 @@ public sealed class AgentMemoryEditor
     /// <param name="getRefusal">
     /// Returns why the person may not change the memory, or null when they may; asked before the form opens and right
     /// before every write. The memory steers the agent's runs, so the rule of the chat applies, see
-    /// <see cref="AgentChatAccess.GetRefusal"/>.
+    /// <see cref="AgentChatTab.GetRefusal"/>.
     /// </param>
     public AgentMemoryEditor(Func<AgentMemory?> getMemory, Func<string?> getRefusal)
     {

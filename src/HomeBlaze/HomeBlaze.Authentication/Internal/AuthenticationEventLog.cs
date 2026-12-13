@@ -19,20 +19,27 @@ internal sealed partial class AuthenticationEventLog(ILogger logger)
     public void UserAdded(string userName, IReadOnlyCollection<string> roleNames, string actor) =>
         AuthenticationEvents.UserChanged(logger, userName, $"added with the roles {FormatRoles(roleNames)}", actor);
 
-    public void UserChanged(string userName, UserChange change, IReadOnlyCollection<string>? roleNames, string actor)
-    {
-        var description = change.Action switch
-        {
-            UserAction.Remove => "removed",
-            UserAction.Reset => "password reset",
-            UserAction.Lock => "locked",
-            UserAction.Unlock => "unlocked",
-            UserAction.SetDisplayName => change.DisplayName is { } displayName ? $"display name set to '{displayName}'" : "display name removed",
-            _ => $"roles set to {FormatRoles(roleNames ?? [])}"
-        };
+    public void UserChanged(string userName, UserChange change, IReadOnlyCollection<string>? roleNames, string actor) =>
+        AuthenticationEvents.UserChanged(logger, userName, DescribeChange(change, roleNames), actor);
 
-        AuthenticationEvents.UserChanged(logger, userName, description, actor);
-    }
+    /// <summary>Describes a committed change of a user for the log; never throws, as the change is committed already.</summary>
+    internal static string DescribeChange(UserChange change, IReadOnlyCollection<string>? roleNames) => change.Action switch
+    {
+        UserAction.SetDisplayName => change.DisplayName is { } displayName ? $"display name set to '{displayName}'" : "display name removed",
+        UserAction.SetRoles => $"roles set to {FormatRoles(roleNames ?? [])}",
+        _ => DescribeAccountChange(change.Action)
+    };
+
+    private static string DescribeAccountChange(UserAction action) => action switch
+    {
+        UserAction.Remove => "removed",
+        UserAction.Reset => "password reset",
+        UserAction.Lock => "locked",
+        UserAction.Unlock => "unlocked",
+        UserAction.SetAdministrator => "made an administrator",
+        UserAction.ClearAdministrator => "no longer an administrator",
+        _ => $"changed ({action})"
+    };
 
     public void McpKeyChanged(bool isCreated, string actor) =>
         AuthenticationEvents.McpKeyChanged(logger, isCreated ? "created" : "revoked", actor);

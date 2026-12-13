@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Bunit;
+using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
@@ -10,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
@@ -77,6 +80,30 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
         Assert.Empty(rendered.FindAll("[data-testid='recent-logs-counts']"));
         Assert.DoesNotContain("Hall light unreachable", rendered.Markup, StringComparison.Ordinal);
         Assert.Equal(AccessDeniedTexts.Invoke, rendered.Find("[data-testid='recent-logs-denied']").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void WhenALogReaderRunsGetRecentLogs_ThenItRunsOnlyWhenTheRoleNamesTheUnfilteredTag(bool namesTheTag, bool expected)
+    {
+        // Arrange
+        var logReader = new AuthorizationRole
+        {
+            Name = "log-reader",
+            Includes = [BuiltInRoles.ReaderName],
+            Allow = [new PermissionRule { Tags = namesTheTag ? [MemberTags.Unfiltered] : [], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
+        };
+        new Authorization.Authorization(((IInterceptorSubject)_hostSystem).Context).ReplaceRoles([logReader]);
+        using var service = new AuthorizationService(((IInterceptorSubject)_hostSystem).Context, () => _hostSystem);
+        var permissions = PrincipalPermissions.Create(service, ["log-reader"], PrincipalKind.NonHuman, isAdministrator: false);
+        Services.AddSingleton<IUserPermissions>(permissions);
+
+        // Act
+        var rendered = Render<RecentLogsTab>(parameters => parameters.Add(tab => tab.HostSystem, _hostSystem));
+
+        // Assert
+        Assert.Equal(expected, rendered.FindAll("[data-testid='recent-log-row']").Count == 1);
     }
 
     [Fact]

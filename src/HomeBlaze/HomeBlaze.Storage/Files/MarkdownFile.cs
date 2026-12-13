@@ -291,10 +291,11 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// Replaces the whole Markdown source of the file as <see cref="ReadRawContent"/> shows it. Its blocks other than layout
     /// blocks (<c>[PageLayout]</c>) must stay exactly as that view shows them, with <c>***</c> where it hides a secret value,
     /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. A
-    /// reference of a layout block must lead to a subject the caller is shown. The caller needs <c>edit</c> on
-    /// <see cref="Content"/>, see <see cref="IUserPermissions.CanEdit"/>.
+    /// reference of a layout block must lead to a subject the caller is shown. The caller must be allowed to run this
+    /// operation (<see cref="IUserPermissions.CanInvoke"/>) and to read <see cref="Content"/>
+    /// (<see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>), checked on every call.
     /// </summary>
-    /// <exception cref="ArgumentException">The caller may not edit the page; or the content is larger than
+    /// <exception cref="ArgumentException">The caller may not run the operation or read the content; or the content is larger than
     /// <see cref="MaxContentSize"/> bytes, adds, changes, removes or moves a block other than a layout block
     /// (<c>[PageLayout]</c>), or adds such content. Nothing is written.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
@@ -308,7 +309,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     public async Task ReplaceContentAsync(string content, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
-        ThrowIfNotEditable(permissions);
+        ThrowIfNotAllowed(permissions, nameof(ReplaceContentAsync));
         MarkdownWriteRules.EnsureContentSize(content, nameof(content));
 
         await _writeLock.WaitAsync(cancellationToken);
@@ -329,10 +330,11 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// <summary>
     /// Replaces the one occurrence of <paramref name="oldText"/> in the Markdown source of the file as
     /// <see cref="ReadRawContent"/> shows it with <paramref name="newText"/>, under the rules of <see cref="ReplaceContentAsync"/>.
-    /// An occurrence that overlaps a hidden secret value does not count. The caller needs <c>edit</c> on
-    /// <see cref="Content"/>, see <see cref="IUserPermissions.CanEdit"/>.
+    /// An occurrence that overlaps a hidden secret value does not count. The caller must be allowed to run this operation
+    /// (<see cref="IUserPermissions.CanInvoke"/>) and to read <see cref="Content"/> (<see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>),
+    /// checked on every call before the text is searched.
     /// </summary>
-    /// <exception cref="ArgumentException">The caller may not edit the page; or the text is empty, not found, found more
+    /// <exception cref="ArgumentException">The caller may not run the operation or read the content; or the text is empty, not found, found more
     /// than once, the result is larger than <see cref="MaxContentSize"/> bytes, or it adds, changes, removes or moves a
     /// block other than a layout block (<c>[PageLayout]</c>), or adds such content. Nothing is written.</exception>
     /// <exception cref="InvalidOperationException">The call comes from work on the worker of the storage, such as the
@@ -345,7 +347,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     public async Task ReplaceTextAsync(string oldText, string newText, [FromServices] IUserPermissions permissions, CancellationToken cancellationToken)
     {
         EnsureNotWithinWrite();
-        ThrowIfNotEditable(permissions);
+        ThrowIfNotAllowed(permissions, nameof(ReplaceTextAsync));
         if (string.IsNullOrEmpty(oldText))
         {
             throw new ArgumentException("The text to replace must not be empty.", nameof(oldText));
@@ -373,10 +375,12 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         }
     }
 
-    // Asked before anything is read or written. An ArgumentException, so that MCP passes the refusal on to the caller.
-    private void ThrowIfNotEditable(IUserPermissions permissions)
+    // Asked before anything is read or written, so that a refused caller learns nothing about the text, such as whether
+    // a passage occurs. An ArgumentException, so that MCP passes the refusal on to the caller.
+    private void ThrowIfNotAllowed(IUserPermissions permissions, string methodName)
     {
-        if (this.TryGetRegisteredSubject()?.TryGetProperty(nameof(Content)) is not { } content || !permissions.CanEdit(content))
+        if (this.TryGetMethodMember(methodName) is not { } operation || !permissions.CanInvoke(operation) ||
+            this.TryGetRegisteredSubject()?.TryGetProperty(nameof(Content)) is not { } content || !permissions.CanRead(content))
         {
             throw new ArgumentException("This page is not editable. The access policy does not allow it.");
         }

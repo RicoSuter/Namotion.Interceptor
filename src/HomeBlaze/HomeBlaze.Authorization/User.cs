@@ -33,6 +33,10 @@ public partial class User : ITitleProvider
     [State]
     public partial IReadOnlyList<string> Roles { get; internal set; }
 
+    /// <summary>Whether the user is an administrator, the setting "Administrator"; built-in users never are.</summary>
+    [State("Administrator")]
+    public partial bool IsAdministrator { get; internal set; }
+
     /// <summary>Whether an administrator locked the user, who then cannot sign in until unlocked.</summary>
     [State("Locked")]
     public partial bool IsLocked { get; internal set; }
@@ -78,6 +82,7 @@ public partial class User : ITitleProvider
 
     private const string BuiltInUserReason = "Built-in users cannot be removed, reset, locked or unlocked.";
     private const string BuiltInDisplayNameReason = "Built-in users have no display name.";
+    private const string BuiltInAdministratorReason = "Built-in users cannot be administrators.";
     private static readonly string KeyReason = $"Only the built-in user {NameRules.McpUserName} has a key.";
 
     /// <summary>Whether <see cref="RemoveAsync"/> applies: not for a built-in user, which the user store refuses.</summary>
@@ -130,6 +135,16 @@ public partial class User : ITitleProvider
     [PropertyAttribute("SetDisplayName", KnownAttributes.DisabledReason)]
     public string? SetDisplayNameDisabledReason => IsBuiltIn ? BuiltInDisplayNameReason : null;
 
+    /// <summary>Whether <see cref="SetAdministratorAsync"/> applies: not for a built-in user, which cannot be an administrator.</summary>
+    [Derived]
+    [PropertyAttribute("SetAdministrator", KnownAttributes.IsEnabled)]
+    public bool IsSetAdministratorEnabled => !IsBuiltIn;
+
+    /// <summary>Why <see cref="SetAdministratorAsync"/> does not apply, or null.</summary>
+    [Derived]
+    [PropertyAttribute("SetAdministrator", KnownAttributes.DisabledReason)]
+    public string? SetAdministratorDisabledReason => IsBuiltIn ? BuiltInAdministratorReason : null;
+
     /// <summary>Whether <see cref="CreateKeyAsync"/> applies: only for the built-in user <see cref="NameRules.McpUserName"/>.</summary>
     [Derived]
     [PropertyAttribute("CreateKey", KnownAttributes.IsEnabled)]
@@ -158,6 +173,7 @@ public partial class User : ITitleProvider
         DisplayName = null;
         Email = null;
         Roles = [];
+        IsAdministrator = false;
         IsLocked = false;
         SignInLockedOutUntil = null;
         MustChangePassword = false;
@@ -185,6 +201,7 @@ public partial class User : ITitleProvider
             Roles = [.. user.Roles];
         }
 
+        IsAdministrator = user.IsAdministrator;
         IsLocked = user.IsLocked;
         SignInLockedOutUntil = user.SignInLockedOutUntil;
         MustChangePassword = user.MustChangePassword;
@@ -238,7 +255,7 @@ public partial class User : ITitleProvider
     }
 
     /// <summary>Replaces the roles of the user; their open sessions keep going with the new roles.</summary>
-    [Operation(Title = "Set Roles", Description = "Replaces the roles of the user. Only the roles you hold can be assigned.", Icon = "Badge", RequiresAdministration = true)]
+    [Operation(Title = "Set Roles", Description = "Replaces the roles of the user.", Icon = "Badge", RequiresAdministration = true)]
     public async Task SetRolesAsync(
         [FromServices] IUserAdministration administration,
         [OperationParameter(Editor = AuthorizationParameterEditors.RoleNames, InitialValueProperty = nameof(Roles))] string[] roles,
@@ -260,6 +277,18 @@ public partial class User : ITitleProvider
         ArgumentNullException.ThrowIfNull(administration);
 
         ThrowIfRefused(await administration.SetDisplayNameAsync(UserName, displayName, cancellationToken));
+    }
+
+    /// <summary>Makes the user an administrator, or no longer one; their open sessions keep going.</summary>
+    [Operation(Title = "Set Administrator", Description = "Sets whether the user is an administrator. The last unlocked administrator stays one.", Icon = "AdminPanelSettings", RequiresAdministration = true)]
+    public async Task SetAdministratorAsync(
+        [FromServices] IUserAdministration administration,
+        [OperationParameter(InitialValueProperty = nameof(IsAdministrator))] bool isAdministrator,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(administration);
+
+        ThrowIfRefused(await administration.SetAdministratorAsync(UserName, isAdministrator, cancellationToken));
     }
 
     /// <summary>

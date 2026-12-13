@@ -18,7 +18,8 @@ internal static class RuleTester
             return new AutomationRuleTestResult { Error = error };
         }
 
-        var evaluation = new AutomationEvaluation(automation.PathResolver, rule, automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, permissions);
+        var evaluation = new AutomationEvaluation(
+            automation.PathResolver, rule, automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, AutomationPreview.IntersectWithRun(automation, permissions));
         var onlyIf = compiled.OnlyIf is { } onlyIfExpression ? evaluation.EvaluateCondition(onlyIfExpression) : true;
         IReadOnlyList<string> onlyIfMissingPaths = onlyIf is null ? [.. evaluation.MissingPaths] : [];
         var triggers = compiled.PropertyTriggers.Select(trigger => TestPropertyTrigger(trigger, evaluation))
@@ -57,7 +58,7 @@ internal static class RuleTester
     private static AutomationTriggerTestResult TestEventTrigger(CompiledEventTrigger trigger, Automation automation) => new()
     {
         Number = trigger.Index + 1,
-        Note = EventTriggerEngine.FindSource(automation.PathResolver, trigger, out _, out _) ??
+        Note = EventTriggerEngine.FindSource(automation.PathResolver, UnattendedReadPermissions.For(automation), trigger, out _, out _) ??
             $"Runs on each {trigger.Configuration.EventType} of {trigger.Configuration.SubjectPath} that passes the filter"
     };
 }

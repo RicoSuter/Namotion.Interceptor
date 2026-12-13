@@ -1,4 +1,3 @@
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging;
@@ -131,5 +130,5 @@ internal sealed class RuleRunner(ActionExecutor executor, SubjectPathResolver re
 
     // A new evaluation for Only if and per action, so that each reads now when it is evaluated.
     private AutomationEvaluation CreateEvaluation(RunRequest request) =>
-        new(resolver, request.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, request.Event);
+        new(resolver, request.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, executor.ReadPermissions, request.Event);
 }
