@@ -283,6 +283,16 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         set => _services.GetRequiredService<TestUserValidator>().FailWhen = value;
     }
 
+    /// <summary>
+    /// Awaited before Identity stores a user, so that a store write holds the <see cref="AuthorizationChangeGate"/>
+    /// until the task completes; null holds nothing.
+    /// </summary>
+    public Func<ApplicationUser, Task>? HoldUserUpdatesWhile
+    {
+        get => _services.GetRequiredService<TestUserValidator>().HoldWhile;
+        set => _services.GetRequiredService<TestUserValidator>().HoldWhile = value;
+    }
+
     /// <summary>Detaches the projection from the authorization subject, as when no such subject exists.</summary>
     public void DetachProjection() => Projection.Attach(null);
 

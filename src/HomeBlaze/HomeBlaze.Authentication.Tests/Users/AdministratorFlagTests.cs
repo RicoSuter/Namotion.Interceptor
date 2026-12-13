@@ -113,6 +113,26 @@ public class AdministratorFlagTests
         Assert.Equal(NoUnlockedAdministrator, result.Error);
     }
 
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("remove")]
+    public async Task WhenTheOnlyUnlockedAdministratorLocksOrRemovesALockedAdministrator_ThenItSucceeds(string change)
+    {
+        // Arrange
+        await using var graph = await AuthenticationTestGraph.CreateAsync();
+        await graph.AddUserAsync("boss", [BuiltInRoles.ReaderName]);
+        var administration = graph.AdministrationAs(graph.AdminUserId);
+        await AssertSucceededAsync(administration.SetAdministratorAsync("boss", true, CancellationToken.None));
+        await AssertSucceededAsync(administration.SetLockedAsync("boss", true, CancellationToken.None));
+
+        // Act
+        var result = await ApplyAsync(administration, "boss", change);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.True(graph.UserStore.IsAdministrator(graph.AdminUserId));
+    }
+
     [Fact]
     public async Task WhenAnotherAdministratorExists_ThenClearingTheFlagSucceeds()
     {

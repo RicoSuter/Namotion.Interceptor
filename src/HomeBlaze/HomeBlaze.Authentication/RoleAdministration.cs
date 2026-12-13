@@ -4,15 +4,12 @@ using Namotion.Interceptor.Authorization;
 namespace HomeBlaze.Authentication;
 
 /// <summary>
-/// The role changes of the person whose user id <c>getActingUserId</c> gives at the time of each call: the changes of the
-/// <see cref="RoleStore"/>, logged as made by that person. Every change is refused while it gives null, and unless the
-/// person is a full administrator with an active account who need not change their password. Thread-safe.
+/// The role changes of the person whose user id <c>getActingUserId</c> gives once the change runs: the changes of the
+/// <see cref="RoleStore"/>, logged as made by that person. Refuses every change unless it gives the id of a full
+/// administrator with an active account who need not change their password. Thread-safe.
 /// </summary>
 public sealed class RoleAdministration : IRoleStore
 {
-    private static readonly Task<RoleChangeResult> ActorRefusal =
-        Task.FromResult(new RoleChangeResult(false, "Only a full administrator can manage roles."));
-
     private readonly RoleStore _roleStore;
     private readonly UserStore _userStore;
     private readonly Func<string?> _getActingUserId;
@@ -33,15 +30,15 @@ public sealed class RoleAdministration : IRoleStore
 
     /// <inheritdoc />
     public Task<RoleChangeResult> SaveRoleAsync(string? originalName, AuthorizationRole role, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        GetActor() is { } actor ? _roleStore.SaveRoleAsync(actor, originalName, role, concurrencyStamp, cancellationToken) : ActorRefusal;
+        _roleStore.SaveRoleAsActorAsync(GetActor, originalName, role, concurrencyStamp, cancellationToken);
 
     /// <inheritdoc />
     public Task<RoleChangeResult> RenameRoleAsync(string oldName, string newName, CancellationToken cancellationToken) =>
-        GetActor() is { } actor ? _roleStore.RenameRoleAsync(actor, oldName, newName, cancellationToken) : ActorRefusal;
+        _roleStore.RenameRoleAsActorAsync(GetActor, oldName, newName, cancellationToken);
 
     /// <inheritdoc />
     public Task<RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, CancellationToken cancellationToken) =>
-        GetActor() is { } actor ? _roleStore.DeleteRoleAsync(actor, name, concurrencyStamp, cancellationToken) : ActorRefusal;
+        _roleStore.DeleteRoleAsActorAsync(GetActor, name, concurrencyStamp, cancellationToken);
 
     /// <inheritdoc />
     public string? GetConcurrencyStamp(string name) => _roleStore.GetConcurrencyStamp(name);
