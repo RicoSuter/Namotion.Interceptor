@@ -221,20 +221,20 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         // Arrange: the move to state A runs when the member Father of S is matched against S's paths, which were
         // enumerated in state B, so the member checks see B (a readable member) and the walk sees A (a readable link).
         var pathProvider = new HookPathProvider();
-        var graph = VisibilityGraph.Create();
-        var policy = CompileVisibility(graph.R, pathProvider);
+        var graph = ReadGraph.Create();
+        var policy = CompileRead(graph.R, pathProvider);
         var subject = Registered(graph.S);
-        // Guard: S is hidden in both states and again after returning to the first, so any later readable answer is spurious.
-        Assert.False(policy.IsVisible(subject));
+        // Guard: S is not readable in both states and again after returning to the first, so any later readable answer is spurious.
+        Assert.False(policy.IsReadable(subject));
         graph.ToA();
-        Assert.False(policy.IsVisible(subject));
+        Assert.False(policy.IsReadable(subject));
         graph.ToB();
-        Assert.False(policy.IsVisible(subject));
+        Assert.False(policy.IsReadable(subject));
         pathProvider.SetHook(Member(graph.S, nameof(Person.Father)), graph.ToA);
 
         // Act
-        var readable = policy.IsVisible(subject);
-        var readableAfterTheMoves = policy.IsVisible(subject);
+        var readable = policy.IsReadable(subject);
+        var readableAfterTheMoves = policy.IsReadable(subject);
 
         // Assert
         Assert.False(readable);
@@ -245,7 +245,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     public void WhenSingleParentsMoveOnTwoLevelsDuringTheWalk_ThenTheSubjectIsNotReadable()
     {
         // Arrange: without any path rule. Mother is unreadable. S moves from X.Father to X.Mother, then X from R.Mother
-        // to R.Father, so S is hidden in every state; the moves run while the walk checks the link X.Father, after it read
+        // to R.Father, so S is not readable in every state; the moves run while the walk checks the link X.Father, after it read
         // S's parents and before it reads X's, so a walk that joins the two states finds R.Father.X.Father.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Mother) };
         var root = new Person(CreateContext());
@@ -256,21 +256,21 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         x.Father = s;
         var subject = Registered(s);
         // The first entry is the answer in the initial state; the hook adds the answer after each move.
-        var states = new List<bool> { policy.IsVisible(subject) };
+        var states = new List<bool> { policy.IsReadable(subject) };
         tagProvider.SetHook(Member(x, nameof(Person.Father)), () =>
         {
             x.Mother = s;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
             x.Father = null;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
             root.Father = x;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
             root.Mother = null;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
         });
 
         // Act
-        var readable = policy.IsVisible(subject);
+        var readable = policy.IsReadable(subject);
 
         // Assert
         Assert.Equal([false, false, false, false, false], states);
@@ -281,7 +281,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     public void WhenAParentMovesWhileItsLinkIsChecked_ThenTheSubjectIsNotReadable()
     {
         // Arrange: S is under P.Mother; P moves from R.Mother, which is denied, to R.Father, below which the link
-        // Father.Mother is denied, so S is hidden in every state. The members of S are not hidden, so their checks read
+        // Father.Mother is denied, so S is not readable in every state. The members of S are not hidden, so their checks read
         // no parents; the move runs after the link P.Mother was matched against P's paths in the first state and before
         // the walk reads P's parents, so a link check that does not share the walk's reads joins the two states.
         var pathProvider = new HookPathProvider();
@@ -294,17 +294,17 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         var policy = CompileWithHiddenMembers(root, tagProvider, pathProvider, denyPaths: ["Father.Mother", "Mother"]);
         var subject = Registered(s);
         // The first entry is the answer in the initial state; the hook adds the answer after each move.
-        var states = new List<bool> { policy.IsVisible(subject) };
+        var states = new List<bool> { policy.IsReadable(subject) };
         pathProvider.SetHook(Member(p, nameof(Person.Mother)), () =>
         {
             root.Father = p;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
             root.Mother = null;
-            states.Add(policy.IsVisible(subject));
+            states.Add(policy.IsReadable(subject));
         });
 
         // Act
-        var readable = policy.IsVisible(subject);
+        var readable = policy.IsReadable(subject);
 
         // Assert
         Assert.Equal([false, false, false], states);
@@ -312,7 +312,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void WhenTheGraphChangesDuringTheFirstVisibilityAttempt_ThenTheAnswerIsForTheChangedGraph()
+    public void WhenTheGraphChangesDuringTheFirstReadAttempt_ThenTheAnswerIsForTheChangedGraph()
     {
         // Arrange: S moves from R.Mother to R.Father, which is unreadable, while the first attempt checks the link R.Mother.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Father) };
@@ -322,7 +322,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         root.Mother = s;
         var subject = Registered(s);
         // Guard: S is readable in the stable graph, so the expected answer below comes from the move.
-        Assert.True(policy.IsVisible(subject));
+        Assert.True(policy.IsReadable(subject));
         tagProvider.SetHook(Member(root, nameof(Person.Mother)), () =>
         {
             root.Father = s;
@@ -330,14 +330,14 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         });
 
         // Act
-        var decision = policy.ExplainVisibility(subject);
+        var decision = policy.ExplainReadable(subject);
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Member(root, nameof(Person.Father))), decision);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(root, nameof(Person.Father))), decision);
     }
 
     [Fact]
-    public void WhenTheGraphKeepsChangingDuringEveryVisibilityAttempt_ThenTheSubjectIsHiddenWithoutAReason()
+    public void WhenTheGraphKeepsChangingDuringEveryReadAttempt_ThenTheSubjectIsNotReadableWithoutAReason()
     {
         // Arrange: S stays under R.Mother, which is readable, while R.Father gains and loses S at every tag lookup.
         var tagProvider = new HookTagProvider { IsHidden = member => member.Name == nameof(Person.Father) };
@@ -347,35 +347,35 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         root.Mother = s;
         var subject = Registered(s);
         // Guard: S is readable in the stable graph, so the expected answer below comes from the move.
-        Assert.True(policy.IsVisible(subject));
+        Assert.True(policy.IsReadable(subject));
         tagProvider.SetRepeatingHook(() => root.Father = root.Father is null ? s : null);
 
         // Act
-        var decision = policy.ExplainVisibility(subject);
+        var decision = policy.ExplainReadable(subject);
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: false, deniedProperty: null), decision);
     }
 
     [Fact]
     public void WhenASubjectMovesConcurrentlyBetweenTwoUnreadableStates_ThenItIsNeverReadableAndEvaluationsComplete()
     {
-        // Arrange: every state of the move cycle hides S from the visibility policy and shows it to the allow policy;
-        // only an evaluation that failed closed hides it from both.
-        var graph = VisibilityGraph.Create();
-        var visibilityPolicy = CompileVisibility(graph.R, new HookPathProvider(DenyReaderSpinIterations));
+        // Arrange: every state of the move cycle makes S unreadable to the read policy and readable to the allow policy;
+        // only an evaluation that failed closed makes it unreadable to both.
+        var graph = ReadGraph.Create();
+        var readPolicy = CompileRead(graph.R, new HookPathProvider(DenyReaderSpinIterations));
         var allowPolicy = Compile(graph.R, new HookPathProvider(), allowPaths: ["*.**"], denyPaths: null);
         var subject = Registered(graph.S);
-        // Guard: the allow policy shows S in the initial state, so a hidden answer from it means a failed-closed evaluation.
-        Assert.True(allowPolicy.IsVisible(subject));
+        // Guard: the allow policy finds S readable in the initial state, so an unreadable answer from it means a failed-closed evaluation.
+        Assert.True(allowPolicy.IsReadable(subject));
         using var start = new ManualResetEventSlim();
         using var mutatorDone = new ManualResetEventSlim();
         var readers = Enumerable.Range(0, StressReaderCount)
             .Select(i => i % 2 == 0
-                ? new StressReader(() => visibilityPolicy.IsVisible(subject), start, mutatorDone, () => visibilityPolicy.ExplainVisibility(subject).HasReadableMember)
-                : new StressReader(() => allowPolicy.IsVisible(subject), start, mutatorDone))
+                ? new StressReader(() => readPolicy.IsReadable(subject), start, mutatorDone, () => readPolicy.ExplainReadable(subject).HasReadableMember)
+                : new StressReader(() => allowPolicy.IsReadable(subject), start, mutatorDone))
             .ToArray();
-        var visibilityReaders = readers.Where((_, i) => i % 2 == 0).ToArray();
+        var readReaders = readers.Where((_, i) => i % 2 == 0).ToArray();
         var allowReaders = readers.Where((_, i) => i % 2 != 0).ToArray();
 
         // Act
@@ -386,11 +386,11 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         });
 
         // Assert
-        output.WriteLine($"evaluations={readers.Sum(r => r.Evaluations)} completedAllows={allowReaders.Sum(r => r.Allowed)} wrongAllows={visibilityReaders.Sum(r => r.Allowed)} completedVisibility={visibilityReaders.Sum(r => r.Completed)}");
+        output.WriteLine($"evaluations={readers.Sum(r => r.Evaluations)} completedAllows={allowReaders.Sum(r => r.Allowed)} wrongAllows={readReaders.Sum(r => r.Allowed)} completedReads={readReaders.Sum(r => r.Completed)}");
         Assert.All(readers, reader => Assert.Null(reader.Exception));
-        Assert.Equal(0, visibilityReaders.Sum(reader => reader.Allowed));
+        Assert.Equal(0, readReaders.Sum(reader => reader.Allowed));
         Assert.All(allowReaders, reader => Assert.True(reader.SettledAllowed, "The allow policy did not allow the settled graph."));
-        Assert.All(visibilityReaders, reader => Assert.True(reader.SettledComplete, "The visibility evaluation did not complete on the settled graph."));
+        Assert.All(readReaders, reader => Assert.True(reader.SettledComplete, "The read evaluation did not complete on the settled graph."));
     }
 
     [Fact]
@@ -417,7 +417,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void WhenASubjectIsEvaluatedThroughAnotherGraphsRegistry_ThenAPathAllowDoesNotApplyAndItIsHidden()
+    public void WhenASubjectIsEvaluatedThroughAnotherGraphsRegistry_ThenAPathAllowDoesNotApplyAndItIsNotReadable()
     {
         // Arrange: S's context reaches only the first graph's registry.
         var context1 = CreateContext();
@@ -434,15 +434,15 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
 
         // Act
         var canReadInR1 = policy.CanRead(inR1.TryGetProperty(nameof(Person.Children))!);
-        var isVisibleInR1 = policy.IsVisible(inR1);
+        var isReadableInR1 = policy.IsReadable(inR1);
         var canReadInR2 = policy.CanRead(inR2.TryGetProperty(nameof(Person.Children))!);
-        var isVisibleInR2 = policy.IsVisible(inR2);
+        var isReadableInR2 = policy.IsReadable(inR2);
 
         // Assert
         Assert.True(canReadInR1);
-        Assert.True(isVisibleInR1);
+        Assert.True(isReadableInR1);
         Assert.False(canReadInR2);
-        Assert.False(isVisibleInR2);
+        Assert.False(isReadableInR2);
     }
 
     [Fact]
@@ -533,7 +533,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         Assert.False(policy.CanRead(member));
         root.Children = backward;
         Assert.False(policy.CanRead(member));
-        Assert.False(policy.IsVisible(subject));
+        Assert.False(policy.IsReadable(subject));
         root.Children = forward;
 
         using var start = new ManualResetEventSlim();
@@ -541,10 +541,10 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         var memberReaders = Enumerable.Range(0, StressReaderCount / 2)
             .Select(_ => new StressReader(() => policy.CanRead(member), start, mutatorDone))
             .ToArray();
-        var visibilityReaders = Enumerable.Range(0, StressReaderCount / 2)
-            .Select(_ => new StressReader(() => policy.IsVisible(subject), start, mutatorDone))
+        var readReaders = Enumerable.Range(0, StressReaderCount / 2)
+            .Select(_ => new StressReader(() => policy.IsReadable(subject), start, mutatorDone))
             .ToArray();
-        StressReader[] readers = [.. memberReaders, .. visibilityReaders];
+        StressReader[] readers = [.. memberReaders, .. readReaders];
 
         // Act
         RunMutator(start, mutatorDone, readers, () =>
@@ -554,10 +554,10 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
         });
 
         // Assert
-        output.WriteLine($"evaluations={readers.Sum(r => r.Evaluations)} wrongMemberAllows={memberReaders.Sum(r => r.Allowed)} wrongVisible={visibilityReaders.Sum(r => r.Allowed)}");
+        output.WriteLine($"evaluations={readers.Sum(r => r.Evaluations)} wrongMemberAllows={memberReaders.Sum(r => r.Allowed)} wrongReadable={readReaders.Sum(r => r.Allowed)}");
         Assert.All(readers, reader => Assert.Null(reader.Exception));
         Assert.Equal(0, memberReaders.Sum(reader => reader.Allowed));
-        Assert.Equal(0, visibilityReaders.Sum(reader => reader.Allowed));
+        Assert.Equal(0, readReaders.Sum(reader => reader.Allowed));
     }
 
     private static AuthorizationPolicy Compile(IInterceptorSubject root, PathProviderBase pathProvider, string[]? allowPaths, string[]? denyPaths)
@@ -568,9 +568,9 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
                 deny: denyPaths is null ? null : [Policies.Rule([PermissionAction.Read], paths: denyPaths)])], [],
             KnownActions, pathProvider, root, TestTags.Default).Compile(["Role"]);
 
-    // Members of S are denied below Priv.Father (state A) and the link Pub.Mother is denied (state B), so S is hidden in
+    // Members of S are denied below Priv.Father (state A) and the link Pub.Mother is denied (state B), so S is not readable in
     // both states for a different reason.
-    private static AuthorizationPolicy CompileVisibility(IInterceptorSubject root, PathProviderBase pathProvider)
+    private static AuthorizationPolicy CompileRead(IInterceptorSubject root, PathProviderBase pathProvider)
         => Compile(root, pathProvider, allowPaths: null, denyPaths: ["Mother.Father.*", "Father.Mother"]);
 
     private static AuthorizationPolicy CompileWithHiddenMembers(
@@ -813,7 +813,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
     /// R.Mother is Priv and R.Father is Pub; S moves between Pub.Mother (state B) and Priv.Father (state A), each move
     /// adding the new parent before removing the old one, so S keeps its registered instance.
     /// </summary>
-    private sealed class VisibilityGraph
+    private sealed class ReadGraph
     {
         public required Person R { get; init; }
 
@@ -823,7 +823,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
 
         public required Person S { get; init; }
 
-        public static VisibilityGraph Create()
+        public static ReadGraph Create()
         {
             var root = new Person(CreateContext());
             var priv = new Person();
@@ -832,7 +832,7 @@ public class ConcurrentGraphChangeTests(ITestOutputHelper output)
             root.Mother = priv;
             root.Father = pub;
             pub.Mother = s;
-            return new VisibilityGraph { R = root, Priv = priv, Pub = pub, S = s };
+            return new ReadGraph { R = root, Priv = priv, Pub = pub, S = s };
         }
 
         public void ToA()

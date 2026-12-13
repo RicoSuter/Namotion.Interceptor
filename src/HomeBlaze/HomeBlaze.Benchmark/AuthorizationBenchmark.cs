@@ -118,14 +118,14 @@ public class AuthorizationBenchmark
 
     /// <summary>Reachability through readable links; no path rule applies to read, so nothing is enumerated.</summary>
     [Benchmark]
-    public bool CanReadSubject() => _policy.IsVisible(_lampBrightness.Parent);
+    public bool CanReadSubject() => _policy.IsReadable(_lampBrightness.Parent);
 
     [Benchmark]
     public int BrowseShapedEvaluation() => Browse(_policy);
 
     /// <summary>A read deny with paths, so the subject's paths are needed for its members and for every link to the root.</summary>
     [Benchmark]
-    public bool CanReadSubjectUnderReadPathDeny() => _readPathDenyPolicy.IsVisible(_lampBrightness.Parent);
+    public bool CanReadSubjectUnderReadPathDeny() => _readPathDenyPolicy.IsReadable(_lampBrightness.Parent);
 
     [Benchmark]
     public int BrowseShapedEvaluationUnderReadPathDeny() => Browse(_readPathDenyPolicy);
@@ -135,7 +135,7 @@ public class AuthorizationBenchmark
         var readable = 0;
         foreach (var subject in _subjects)
         {
-            if (!policy.IsVisible(subject))
+            if (!policy.IsReadable(subject))
             {
                 continue;
             }

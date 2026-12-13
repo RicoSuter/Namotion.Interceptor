@@ -134,13 +134,13 @@ public class OptInTagTests
         var byTag = CompilePolicy(vault, Role("Reader", allow: [Rule(Read, tags: ["unfiltered"])]));
 
         // Act
-        var decision = byPath.ExplainVisibility(Registered(vault));
-        var isVisibleWhenTheTagIsNamed = byTag.IsVisible(Registered(vault));
+        var decision = byPath.ExplainReadable(Registered(vault));
+        var isReadableWhenTheTagIsNamed = byTag.IsReadable(Registered(vault));
 
         // Assert
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
         Assert.False(decision.HasReadableMember);
-        Assert.True(isVisibleWhenTheTagIsNamed);
+        Assert.True(isReadableWhenTheTagIsNamed);
     }
 
     [Fact]

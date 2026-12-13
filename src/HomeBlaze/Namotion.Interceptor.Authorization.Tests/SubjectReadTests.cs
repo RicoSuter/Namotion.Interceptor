@@ -11,19 +11,36 @@ public class SubjectReadTests
         ["SecondParent", "NeighborCycle", "Diamond", "DiamondAboveDeepChain", "DeepChainAboveDiamond", "Cycle", "BudgetSpentAboveTheOwner", "BudgetSpentAboveTheSubject"];
 
     [Fact]
-    public void WhenNoMemberIsReadable_ThenSubjectIsNotReadable()
+    public void WhenNoMemberIsReadableButTheHoldersAre_ThenTheSubjectIsReachableButNotReadable()
     {
         // Arrange
         var home = Create();
         var policy = Compile(home, Role("Reader", allow: [Rule(Read, tags: ["subjects"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(home.Wifi!));
+        var decision = policy.ExplainReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
+        var isReadable = policy.IsReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
 
         // Assert
-        Assert.False(decision.IsVisible);
-        Assert.False(decision.HasReadableMember);
-        Assert.Null(decision.DeniedProperty);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: true, hasReadableMember: false, deniedProperty: null), decision);
+        Assert.False(isReadable);
+    }
+
+    [Fact]
+    public void WhenNoMemberIsReadableAndAHolderIsNot_ThenTheSubjectIsNotReachableAndTheHolderIsNamed()
+    {
+        // Arrange
+        var home = Create();
+        var role = Role("Reader",
+            allow: [Rule(Read, tags: ["subjects"])],
+            deny: [Rule(Read, paths: ["**/Rooms"])]);
+        var policy = Compile(home, role);
+
+        // Act
+        var decision = policy.ExplainReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
+
+        // Assert
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: false, Member(home, nameof(Home.Rooms))), decision);
     }
 
     [Fact]
@@ -34,8 +51,8 @@ public class SubjectReadTests
         var policy = Compile(home, Role("Reader", allow: [Rule(Read, tags: ["state"]), Rule(Read, tags: ["subjects"])]));
 
         // Act
-        var canReadKitchenCeilingSubject = policy.IsVisible(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
-        var canReadSubject = policy.IsVisible(Registered(home));
+        var canReadKitchenCeilingSubject = policy.IsReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
+        var canReadSubject = policy.IsReadable(Registered(home));
 
         // Assert
         Assert.True(canReadKitchenCeilingSubject);
@@ -43,7 +60,7 @@ public class SubjectReadTests
     }
 
     [Fact]
-    public void WhenALinkOnTheWayIsNotReadable_ThenSubjectIsHiddenAndTheLinkIsNamed()
+    public void WhenALinkOnTheWayIsNotReadable_ThenSubjectIsNotReadableAndTheLinkIsNamed()
     {
         // Arrange
         var home = Create();
@@ -53,10 +70,10 @@ public class SubjectReadTests
         var policy = Compile(home, role);
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
+        var decision = policy.ExplainReadable(Registered(home.Rooms["Kitchen"].Lights["Ceiling"]));
 
         // Assert
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
         Assert.True(decision.HasReadableMember);
         Assert.Same(Member(home, nameof(Home.Rooms)), decision.DeniedProperty);
     }
@@ -74,13 +91,13 @@ public class SubjectReadTests
         var policy = Compile(home, role);
 
         // Act
-        var canReadCeiling = policy.IsVisible(Registered(ceiling));
-        var decision = policy.ExplainVisibility(Registered(ceiling));
-        var canReadCounter = policy.IsVisible(Registered(home.Rooms["Kitchen"].Lights["Counter"]));
+        var canReadCeiling = policy.IsReadable(Registered(ceiling));
+        var decision = policy.ExplainReadable(Registered(ceiling));
+        var canReadCounter = policy.IsReadable(Registered(home.Rooms["Kitchen"].Lights["Counter"]));
 
         // Assert
         Assert.True(canReadCeiling);
-        Assert.Equal(new VisibilityDecision(isVisible: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
         Assert.False(canReadCounter);
     }
 
@@ -97,10 +114,10 @@ public class SubjectReadTests
         var policy = Compile(home, role);
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(home.Rooms["Kitchen"]));
+        var decision = policy.ExplainReadable(Registered(home.Rooms["Kitchen"]));
 
         // Assert
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
         Assert.Same(Member(home, nameof(Home.Rooms)), decision.DeniedProperty);
     }
 
@@ -119,10 +136,10 @@ public class SubjectReadTests
         var policy = Compile(ring[0], Role("Reader", allow: [Rule(Read)]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(ring[20]));
+        var decision = policy.ExplainReadable(Registered(ring[20]));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
@@ -143,14 +160,14 @@ public class SubjectReadTests
         var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Mother"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(subject));
+        var decision = policy.ExplainReadable(Registered(subject));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
-    public void WhenTwoBranchesJoinAtOneAncestorAndEveryLinkOfBothIsDenied_ThenTheSubjectIsHiddenAndADeniedLinkIsNamed()
+    public void WhenTwoBranchesJoinAtOneAncestorAndEveryLinkOfBothIsDenied_ThenTheSubjectIsNotReadableAndADeniedLinkIsNamed()
     {
         // Arrange: R.Father is A and R.Mother is B; X is under A.Mother and B.Mother, S under X.Father; Mother is denied.
         var context = CreateContext();
@@ -167,16 +184,16 @@ public class SubjectReadTests
         var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["**/Mother"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(subject));
+        var decision = policy.ExplainReadable(Registered(subject));
 
         // Assert
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
         Assert.True(decision.HasReadableMember);
         Assert.Equal(nameof(Person.Mother), decision.DeniedProperty?.Name);
     }
 
     [Fact]
-    public void WhenADenyCoversABranch_ThenEverySubjectBeneathIsHidden()
+    public void WhenADenyCoversABranch_ThenNoSubjectBeneathIsReadable()
     {
         // Arrange
         var home = Create();
@@ -186,9 +203,9 @@ public class SubjectReadTests
         var policy = Compile(home, role);
 
         // Act
-        var canReadBedroomSubject = policy.IsVisible(Registered(home.Rooms["Bedroom"]));
-        var canReadBedroomLampSubject = policy.IsVisible(Registered(home.Rooms["Bedroom"].Lights["Lamp"]));
-        var canReadKitchenSubject = policy.IsVisible(Registered(home.Rooms["Kitchen"]));
+        var canReadBedroomSubject = policy.IsReadable(Registered(home.Rooms["Bedroom"]));
+        var canReadBedroomLampSubject = policy.IsReadable(Registered(home.Rooms["Bedroom"].Lights["Lamp"]));
+        var canReadKitchenSubject = policy.IsReadable(Registered(home.Rooms["Kitchen"]));
 
         // Assert
         Assert.False(canReadBedroomSubject);
@@ -197,7 +214,7 @@ public class SubjectReadTests
     }
 
     [Fact]
-    public void WhenADenyNamesTheHoldingProperty_ThenTheBranchIsHiddenAlthoughItsMembersAreReadable()
+    public void WhenADenyNamesTheHoldingProperty_ThenTheBranchIsNotReachableAlthoughItsMembersAreReadable()
     {
         // Arrange
         var home = Create();
@@ -205,18 +222,18 @@ public class SubjectReadTests
         var policy = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(kitchen.Sensor!));
+        var decision = policy.ExplainReadable(Registered(kitchen.Sensor!));
         var canReadKitchenTemperature = policy.CanRead(Member(kitchen.Sensor!, nameof(Sensor.Temperature)));
-        var canReadKitchenSubject = policy.IsVisible(Registered(kitchen));
+        var canReadKitchenSubject = policy.IsReadable(Registered(kitchen));
 
         // Assert
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Member(kitchen, nameof(Room.Sensor))), decision);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(kitchen, nameof(Room.Sensor))), decision);
         Assert.True(canReadKitchenTemperature);
         Assert.True(canReadKitchenSubject);
     }
 
     [Fact]
-    public void WhenASubjectIsHeldByAnAttribute_ThenItIsVisibleOnlyWhileTheAttributeIsReadable()
+    public void WhenASubjectIsHeldByAnAttribute_ThenItIsReadableOnlyWhileTheAttributeIsReadable()
     {
         // Arrange
         var home = Create();
@@ -224,21 +241,21 @@ public class SubjectReadTests
         var probe = new Light();
         sensor.Temperature_Probe = probe;
         var open = Compile(home, Role("Reader", allow: [Rule(Read)]));
-        var hidden = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Probe"])]));
+        var probeDenied = Compile(home, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Rooms[Kitchen]/Sensor/Probe"])]));
 
         // Act
-        var decision = hidden.ExplainVisibility(Registered(probe));
-        var openCanReadProbeSubject = open.IsVisible(Registered(probe));
-        var hiddenCanReadProbeIsOn = hidden.CanRead(Member(probe, nameof(Light.IsOn)));
+        var decision = probeDenied.ExplainReadable(Registered(probe));
+        var openCanReadProbeSubject = open.IsReadable(Registered(probe));
+        var probeDeniedCanReadProbeIsOn = probeDenied.CanRead(Member(probe, nameof(Light.IsOn)));
 
         // Assert
         Assert.True(openCanReadProbeSubject);
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Attribute(sensor, nameof(Sensor.Temperature), "Probe")), decision);
-        Assert.True(hiddenCanReadProbeIsOn);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Attribute(sensor, nameof(Sensor.Temperature), "Probe")), decision);
+        Assert.True(probeDeniedCanReadProbeIsOn);
     }
 
     [Fact]
-    public void WhenTheSubjectIsTwentyThousandLevelsDeep_ThenItsVisibilityIsAnsweredWithoutOverflowingTheStack()
+    public void WhenTheSubjectIsTwentyThousandLevelsDeep_ThenItsReadabilityIsAnsweredWithoutOverflowingTheStack()
     {
         // Arrange: a Father chain attached top-down, one level at a time, so building it does not recurse
         var root = new Person(CreateContext());
@@ -260,7 +277,7 @@ public class SubjectReadTests
         {
             try
             {
-                canRead = policy.IsVisible(bottom);
+                canRead = policy.IsReadable(bottom);
             }
             catch (Exception exception)
             {
@@ -295,10 +312,10 @@ public class SubjectReadTests
             deny: [Rule(Read, paths: ["Father/Father"]), Rule(Read, paths: ["Mother/Father"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(subject));
+        var decision = policy.ExplainReadable(Registered(subject));
 
         // Assert
-        Assert.False(decision.IsVisible);
+        Assert.False(decision.IsReadable);
         Assert.Same(Member(grandfather, nameof(Person.Father)), decision.DeniedProperty);
     }
 
@@ -313,12 +330,12 @@ public class SubjectReadTests
         var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Mother/**"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(subject));
+        var decision = policy.ExplainReadable(Registered(subject));
         var canReadOwnerFather = policy.CanRead(Member(owner, nameof(Person.Father)));
 
         // Assert
         Assert.False(canReadOwnerFather);
-        Assert.Equal(new VisibilityDecision(isVisible: false, hasReadableMember: true, Member(owner, nameof(Person.Father))), decision);
+        Assert.Equal(new ReadDecision(isReadable: false, isReachable: false, hasReadableMember: true, Member(owner, nameof(Person.Father))), decision);
     }
 
     [Fact]
@@ -352,16 +369,16 @@ public class SubjectReadTests
         var policy = Compile(root, Role("Reader", allow: [Rule(Read)], deny: [Rule(Read, paths: ["Nope/**/Father"])]));
 
         // Act
-        var decision = policy.ExplainVisibility(Registered(subject));
+        var decision = policy.ExplainReadable(Registered(subject));
         var canReadOwnerFather = policy.CanRead(Member(owner, nameof(Person.Father)));
 
         // Assert
         Assert.True(canReadOwnerFather);
-        Assert.Equal(new VisibilityDecision(isVisible: true, hasReadableMember: true, deniedProperty: null), decision);
+        Assert.Equal(new ReadDecision(isReadable: true, isReachable: true, hasReadableMember: true, deniedProperty: null), decision);
     }
 
     [Fact]
-    public void WhenTheSubjectIsTenThousandLevelsDeepUnderAPathDeny_ThenItsVisibilityIsAnsweredWithinSixtyFourMegabytes()
+    public void WhenTheSubjectIsTenThousandLevelsDeepUnderAPathDeny_ThenItsReadabilityIsAnsweredWithinSixtyFourMegabytes()
     {
         // Arrange: a deny with paths that no link of the chain matches, so every link check needs the paths of its owner
         var root = new Person(CreateContext());
@@ -385,7 +402,7 @@ public class SubjectReadTests
             try
             {
                 var before = GC.GetAllocatedBytesForCurrentThread();
-                canRead = policy.IsVisible(bottom);
+                canRead = policy.IsReadable(bottom);
                 allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             }
             catch (Exception exception)
@@ -404,7 +421,7 @@ public class SubjectReadTests
 
     [Theory]
     [MemberData(nameof(BranchingGraphs))]
-    public void WhenRulesHavePaths_ThenTheVisibilityOfEverySubjectAgreesWithItsMemberAndLinkChecks(string graph)
+    public void WhenRulesHavePaths_ThenTheReadabilityOfEverySubjectAgreesWithItsMemberAndLinkChecks(string graph)
     {
         // Arrange
         var root = CreateBranchingGraph(graph, out var filler);
@@ -422,12 +439,12 @@ public class SubjectReadTests
         };
 
         // Act
-        var decisions = policies.SelectMany(policy => subjects.Select(subject => policy.ExplainVisibility(subject))).ToList();
+        var decisions = policies.SelectMany(policy => subjects.Select(subject => policy.ExplainReadable(subject))).ToList();
 
         // Assert
         var expected = policies.SelectMany(policy => subjects.Select(subject => ExplainFromMembers(policy, subject, root))).ToList();
         Assert.Equal(expected, decisions);
-        Assert.Contains(decisions, decision => decision.IsVisible);
+        Assert.Contains(decisions, decision => decision.IsReadable);
         Assert.Contains(decisions, decision => decision.DeniedProperty is not null);
     }
 
@@ -550,18 +567,14 @@ public class SubjectReadTests
         return subjects;
     }
 
-    // The visibility from its definition, through member checks that each find the paths on their own: a readable
+    // The decision from its definition, through member checks that each find the paths on their own: a readable
     // member and a chain of readable links to the root, the first unreadable link in depth-first order otherwise.
-    private static VisibilityDecision ExplainFromMembers(AuthorizationPolicy policy, RegisteredSubject subject, IInterceptorSubject root)
+    private static ReadDecision ExplainFromMembers(AuthorizationPolicy policy, RegisteredSubject subject, IInterceptorSubject root)
     {
-        if (!subject.Properties.Any(policy.CanRead))
-        {
-            return new VisibilityDecision(isVisible: false, hasReadableMember: false, deniedProperty: null);
-        }
-
+        var hasReadableMember = subject.Properties.Any(policy.CanRead);
         RegisteredSubjectProperty? deniedProperty = null;
         var isReachable = IsReachableFromMembers(policy, subject, root, [], ref deniedProperty);
-        return new VisibilityDecision(isReachable, hasReadableMember: true, isReachable ? null : deniedProperty);
+        return new ReadDecision(hasReadableMember && isReachable, isReachable, hasReadableMember, isReachable ? null : deniedProperty);
     }
 
     private static bool IsReachableFromMembers(

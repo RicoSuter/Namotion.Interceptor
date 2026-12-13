@@ -13,7 +13,7 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class AuthorizationPolicy
 {
-    private static readonly VisibilityDecision Hidden = new(isVisible: false, hasReadableMember: false, deniedProperty: null);
+    private static readonly ReadDecision NotReadable = new(isReadable: false, isReachable: false, hasReadableMember: false, deniedProperty: null);
 
     private readonly CompiledRule[] _allow;
     private readonly CompiledRule[] _deny;
@@ -92,7 +92,7 @@ public sealed class AuthorizationPolicy
     }
 
     /// <summary>Whether at least one member of the subject is readable and the subject is reachable from the configured root through readable subject-holding properties.</summary>
-    public bool IsVisible(RegisteredSubject subject) => ExplainVisibility(subject).IsVisible;
+    public bool IsReadable(RegisteredSubject subject) => Evaluate(subject, determineReachability: false).IsReadable;
 
     /// <summary>Whether the member may be written.</summary>
     public bool CanWrite(RegisteredSubjectProperty member)
@@ -121,17 +121,24 @@ public sealed class AuthorizationPolicy
         }
     }
 
-    /// <summary>Answers <see cref="IsVisible(RegisteredSubject)"/> and, when the subject is hidden, says why.</summary>
-    public VisibilityDecision ExplainVisibility(RegisteredSubject subject)
+    /// <summary>
+    /// Answers <see cref="IsReadable(RegisteredSubject)"/>, says whether the subject is reachable, also when none of its
+    /// members is readable, and, when it is not reachable, names an unreadable link on the way.
+    /// </summary>
+    public ReadDecision ExplainReadable(RegisteredSubject subject) => Evaluate(subject, determineReachability: true);
+
+    // Without determineReachability, a subject without a readable member is answered without the walk, and the
+    // decision's reachability and denied property are not meaningful.
+    private ReadDecision Evaluate(RegisteredSubject subject, bool determineReachability)
     {
         ArgumentNullException.ThrowIfNull(subject);
 
         // The version validates only reads of the registry in the subject's context, and only from an instance it holds.
         // Without that registry, and in an attempt where it does not hold the instance (detached, being attached, or
-        // registered by another graph's registry), no walk could be validated, so the subject is hidden.
+        // registered by another graph's registry), no walk could be validated, so the subject is not readable.
         if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
-            return Hidden;
+            return NotReadable;
         }
 
         var state = EvaluationState.Rent();
@@ -142,14 +149,14 @@ public sealed class AuthorizationPolicy
             while (read.TryBegin())
             {
                 state.Clear();
-                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : Hidden;
+                var decision = graph.IsCurrent(subject) ? EvaluateOnce(subject, state, graph, determineReachability) : NotReadable;
                 if (read.TryEnd())
                 {
                     return decision;
                 }
             }
 
-            return Hidden;
+            return NotReadable;
         }
         finally
         {
@@ -157,16 +164,17 @@ public sealed class AuthorizationPolicy
         }
     }
 
-    private VisibilityDecision ExplainOnce(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph)
+    private ReadDecision EvaluateOnce(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, bool determineReachability)
     {
-        if (!HasReadableMember(subject, state, graph, out var subjectPaths))
+        var hasReadableMember = HasReadableMember(subject, state, graph, out var subjectPaths);
+        if (!hasReadableMember && !determineReachability)
         {
-            return Hidden;
+            return NotReadable;
         }
 
         RegisteredSubjectProperty? deniedProperty = null;
         var isReachable = IsReachable(subject, state, graph, subjectPaths, ref deniedProperty);
-        return new VisibilityDecision(isReachable, hasReadableMember: true, isReachable ? null : deniedProperty);
+        return new ReadDecision(hasReadableMember && isReachable, isReachable, hasReadableMember, isReachable ? null : deniedProperty);
     }
 
     private ulong GetBit(PermissionAction action)
@@ -416,18 +424,19 @@ public sealed class AuthorizationPolicy
     private bool HasReadableMember(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, out PathList subjectPaths)
     {
         var context = new MatchContext { SharedState = state, Graph = graph };
+        var hasReadableMember = false;
         foreach (var member in subject.Properties)
         {
             context.SetMember(member);
             if (IsAllowed(PolicyCompiler.ReadBit, ref context))
             {
-                subjectPaths = context.HasPaths ? context.Paths : default;
-                return true;
+                hasReadableMember = true;
+                break;
             }
         }
 
-        subjectPaths = default;
-        return false;
+        subjectPaths = context.HasPaths ? context.Paths : default;
+        return hasReadableMember;
     }
 
     // True when some chain of readable subject-holding properties leads to the configured root. Otherwise deniedProperty

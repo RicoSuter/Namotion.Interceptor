@@ -399,7 +399,7 @@ public class AuthorizationPolicyTests
         // Act
         var canReadMember = AuthorizationPolicy.DenyAll.CanRead(member);
         var isAnythingAllowed = AuthorizationPolicy.DenyAll.IsAllowed(member, new PermissionAction("anything"));
-        var canReadSubject = AuthorizationPolicy.DenyAll.IsVisible(Registered(home));
+        var canReadSubject = AuthorizationPolicy.DenyAll.IsReadable(Registered(home));
 
         // Assert
         Assert.False(canReadMember);
