@@ -1,5 +1,3 @@
-using Namotion.Interceptor;
-
 namespace HomeBlaze.Automation.Runtime;
 
 /// <summary>The automation a rule runs in, as the runner sees it.</summary>
@@ -7,8 +5,6 @@ internal interface IRuleRunHost
 {
     /// <summary>The title of the automation, for logs.</summary>
     string Name { get; }
-
-    IInterceptorSubject Automation { get; }
 
     string? CurrentState { get; }
 

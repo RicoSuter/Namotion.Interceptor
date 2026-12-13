@@ -1,7 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Automation.Persistence;
 using Microsoft.Extensions.Logging;
-using Namotion.Interceptor;
 
 namespace HomeBlaze.Automation.Runtime;
 
@@ -62,8 +61,6 @@ internal sealed class AutomationEngine : IRuleRunHost
     }
 
     public string Name => _automation.Title;
-
-    IInterceptorSubject IRuleRunHost.Automation => _automation;
 
     public string? CurrentState => _automation.CurrentState;
 

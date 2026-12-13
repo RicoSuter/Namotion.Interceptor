@@ -25,7 +25,7 @@ public sealed class ActionExecutorTests : IDisposable
     private ActionExecutor CreateExecutor() => new(_graph.Resolver, _authorization, serviceProvider: null, _time);
 
     private ActionScope CreateScope(IReadOnlyList<string>? roles = null) =>
-        new(_graph.Host, _graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: roles ?? TestAuthorization.Operator);
+        new(_graph.Rule, new AutomationEvaluation(_graph.Resolver, _graph.Rule, Now, TimeZoneInfo.Utc, FixedPermissions.Unrestricted), AllowsEvent: false, Roles: roles ?? TestAuthorization.Operator);
 
     private static InvokeOperationAction Invoke(string path, Dictionary<string, string>? arguments = null) =>
         new() { OperationPath = path, Arguments = arguments ?? new Dictionary<string, string>() };
