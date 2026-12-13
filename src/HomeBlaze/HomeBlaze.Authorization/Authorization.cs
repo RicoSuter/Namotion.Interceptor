@@ -11,7 +11,7 @@ namespace HomeBlaze.Authorization;
 /// Built-in roles are not listed here. Only one may exist; with several, none is used.
 /// </summary>
 [Category("System")]
-[Description("Custom roles that grant agents and MCP clients access to the subjects")]
+[Description("Custom roles that agents hold")]
 [DisplayName("Authorization")]
 [SubjectIcon("AdminPanelSettings")]
 [SingleInstance]
