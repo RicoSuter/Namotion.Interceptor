@@ -295,7 +295,7 @@ namespace HomeBlaze.Authorization
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Description("A person who signs in, or a built-in principal")]
     [System.ComponentModel.DisplayName("User")]
-    public class User : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class User : HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Security.IHiddenFromConnectors, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public User() { }
         public User(Namotion.Interceptor.IInterceptorSubjectContext context) { }
