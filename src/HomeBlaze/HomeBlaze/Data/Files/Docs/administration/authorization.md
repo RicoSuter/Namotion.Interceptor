@@ -20,10 +20,10 @@ On this page:
 - [Administration](#administration): what only a full administrator does and who counts as one
 - [System Rules](#system-rules): the deny rules no role can lift, per kind of principal
 - [One Authorization Subject](#one-authorization-subject): what happens with two
-- [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent
+- [Agents](#agents): the `Roles` setting, the "Invalid roles" status and who may chat with an agent (the opt-in tag `agent-chat`)
 - [Anonymous and MCP](#anonymous-and-mcp): the roles of signed-out visitors and of `/mcp` clients, the `mcp` key, and how [clients send it](#connecting-mcp-clients)
 - [Watch Paths](#watch-paths) and [Page Expressions](#page-expressions)
-- [Role Recipes](#role-recipes): household member, guest, a wall tablet, MCP clients, an agent that reads the logs and events, vehicle charging and climate, and the location of vehicles
+- [Role Recipes](#role-recipes): household member, guest, a wall tablet, MCP clients, chatting with agents, an agent that reads the logs and events, vehicle charging and climate, and the location of vehicles
 - [Remote Access](#remote-access): the unencrypted HTTP warning and reverse proxy settings
 - [Role Settings](#role-settings): `includes`, `allow` and `deny`
 - [Known Limits](#known-limits)
@@ -125,21 +125,22 @@ Managing users needs a full administrator, see [Administration](#administration)
 
 ### Acting Through Other Roles
 
-A person acts through other roles when they assign roles, change a user who holds roles or chat with an agent. One rule decides all of these (`GetActThrough`), which requires both:
+A person acts through other roles when they assign roles or change a user who holds roles. One rule decides both, which requires:
 
 - the person holds every one of the roles, counting the roles those include, or is a full administrator, and
 - the roles, counting the roles they include, contain each of the person's roles with deny rules.
 
-Only a full administrator acts through no roles at all, such as through an agent without roles. A refusal names what is missing, such as "You can assign only roles you hold. Not held: operator.". [Roles With Deny Rules](#roles-with-deny-rules) explains the second part and the changes of users that only take access away and are exempt from it, and [Who May Chat With an Agent](#who-may-chat-with-an-agent) how the rule applies to agents.
+Only a full administrator acts through no roles at all. A refusal names what is missing, such as "You can assign only roles you hold. Not held: operator.". [Roles With Deny Rules](#roles-with-deny-rules) explains the second part and the changes of users that only take access away and are exempt from it. Chatting with an agent is decided otherwise, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 
 ### Roles With Deny Rules
 
-Deny rules apply across all roles of a principal: a person holding `kid`, which includes `operator` and denies writing below `/Heating`, cannot write `/Heating`, although `operator` allows it. A user or an agent holding only `operator` is not bound by that deny rule. So whenever a person acts through another principal, its roles must contain these roles, see [Acting Through Other Roles](#acting-through-other-roles):
+Deny rules apply across all roles of a principal: a person holding `kid`, which includes `operator` and denies writing below `/Heating`, cannot write `/Heating`, although `operator` allows it. A user or an agent holding only `operator` is not bound by that deny rule. So whenever a person acts through another user, its roles must contain these roles, see [Acting Through Other Roles](#acting-through-other-roles):
 
 - **Managing users**: the roles a person assigns, when adding a user or changing a user's roles, must include them, and the user they give roles, reset or unlock must already hold them. A `kid` who manages users can assign `operator` together with `kid`, but not `operator` alone, and cannot reset a user holding only `operator`. The refusal names the missing role, such as "The assigned roles must include your roles with deny rules: kid." or "This user does not hold your roles with deny rules: kid.". A change that only takes access away is exempt and needs only the usual rules: locking a user, removing a user, changing a user's roles to no roles at all, and changing them so that the new roles, counting the roles they include, are a subset of what the user holds and still include every one of the person's roles with deny rules that the user holds. So the same `kid` can lock, remove or take roles away from a user holding only `operator`, but not reset them, unlock them or give them a role they did not hold through their roles before. From a user holding `kid` and `operator`, they can take `operator` away or take every role away, but not leave `operator` without `kid`, as dropping `kid` would lift its deny rules from the user. A reset is never exempt, as its initial password lets the person sign in as the user.
-- **Chatting with an agent**: the agent's roles must include them, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 
-This holds for full administrators as well: one who also holds `kid` assigns, manages and chats only along with `kid`, until the role loses its deny rules or the person loses the role through another full administrator. Taking access away stays open to them, such as removing `operator` from `mcp` or `anonymous`. A role that has no rules the application knows, such as one that is not defined or cannot be used, counts as a role with deny rules. A user or an agent without roles may do nothing, so it never needs them. The [system rules](#system-rules) are not roles and do not count.
+Chatting with an agent does not follow this rule: the chat acts with the agent's roles, whatever the deny rules of the person, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
+
+This holds for full administrators as well: one who also holds `kid` assigns and manages only along with `kid`, until the role loses its deny rules or the person loses the role through another full administrator. Taking access away stays open to them, such as removing `operator` from `mcp` or `anonymous`. A role that has no rules the application knows, such as one that is not defined or cannot be used, counts as a role with deny rules. A user or an agent without roles may do nothing, so it never needs them. The [system rules](#system-rules) are not roles and do not count.
 
 ---
 
@@ -167,7 +168,7 @@ The built-in roles are defined in code, always available and cannot be changed. 
 | `agent` | All `operator` allows, and `edit` on every page |
 | `everything` | Every action on every member that the system rules leave. It does not make its holder an administrator, see [Administration](#administration) |
 
-The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration or a member that holds subjects, or runs an operation that requires administration. For agents and `/mcp` clients it also never runs an operation that requires confirmation or reaches an agent.
+None of them covers a member with an [opt-in tag](#opt-in-tags), so even `everything` neither chats with an agent nor reads its shared history. The [system rules](#system-rules) apply to all four, so even `everything` never reads a secret, writes configuration or a member that holds subjects, or runs an operation that requires administration. For agents and `/mcp` clients it also never runs an operation that requires confirmation or reaches an agent.
 
 - **`reader`** reads every member, also one without a marker, such as a derived title, a property without `[State]` or `[Configuration]` and non-secret configuration. The tools list only state, but such a value reaches a client through page expressions. Read on operations lets `list_methods` list them without allowing them to run.
 - **`operator`** allows every write and every operation that the system rules leave. **Replace Content** and **Replace Text** of a Markdown page are operations as well, but running them also needs `edit` on the page, which `operator` does not allow, see [Administration](#administration). This makes it the default of an agent: `AllowedTools` decides which tools the agent has, and the system rules keep secrets, configuration writes, operations that require confirmation and agents out of reach. For a person it is the household role: read, write state and run operations, but change no configuration.
@@ -192,8 +193,13 @@ Rules select members by tag. HomeBlaze tags each member from its markers:
 | `attribute` | An attribute of a property, such as its metadata |
 | `metadata` | The metadata of a subject, `HomeBlaze:Metadata`, or of a property, `Temperature@HomeBlaze:Metadata`, which is also an `attribute` |
 | `administration` | An operation that grants power or changes what the application is, such as `Create` of a storage, `Run Now` of an agent, adding or removing a plugin or any operation of `Authorization` and `User`; it also has `operation` |
+| `agent-chat` | Every member of an agent that is not configuration: the chat, `New Conversation`, `Run Now`, `Last Analysis`, the status and activity values and the metadata of the agent. An [opt-in tag](#opt-in-tags) |
 
 A member can have several tags, such as a property that is both `[State]` and `[Configuration]`. A tag that is not in this table makes the role fail to compile, so a misspelled tag in a `deny` cannot silently match nothing.
+
+#### Opt-in Tags
+
+An allow rule covers a member with an opt-in tag only when the rule names that tag in its tags, such as an allow rule with the tag `agent-chat`. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. HomeBlaze's only opt-in tag is `agent-chat`, and a member carries at most one opt-in tag.
 
 #### Unfiltered Queries
 
@@ -428,7 +434,7 @@ Changing configuration can run code or point the application at its own data, su
 - **Metadata and the order of a folder** require `write` on the metadata member, as for agents. The operations **Set Metadata** and **Set Order** check this themselves for whoever runs them, also through a button configured with their path: they refuse a subject that is not visible to the caller, and a property they may not read, as a missing one, and accept in an order only the children visible to the caller, while the children the caller cannot see keep their places, see [Metadata](metadata.md#agents).
 - **Reading** hides what a person's roles do not allow to read. Navigation, the subject browser, search, the path picker and a page only show subjects the person may read, and a control or widget that is configured with a path the person may not read renders as if the path did not exist. A file of a storage, such as a picture of a page under `/files/`, is served only when the file is visible to the person or visitor, and is otherwise answered with 404, as a missing file is. The `order` in the metadata of a folder and its property `ChildOrder`, as a page expression shows them, name only the children visible to the person. History charts require `history`.
 - **Users** are listed in the subject browser only to full administrators who may read the `Authorization` subject and its `Users`. They change users only through the user operations in the subject browser. Visitors who are not signed in, agents and `/mcp` clients never see users.
-- **Agents**: changing the memory of an agent requires what chatting with it does, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). Creating an agent and changing its settings require a full administrator, so nobody else can give an agent roles, and so do creating and changing an LLM provider, which holds the API key, the endpoint or the CLI path.
+- **Agents**: the chat, the timeline, the activity and the memory of an agent show, and the memory saves, only for a person who may run its chat operation, checked again on every message and every save, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). The settings tab shows the roles, the instructions, the watch paths and the provider only to a person who may read them. Creating an agent and changing its settings require a full administrator, so nobody else can give an agent roles, and so do creating and changing an LLM provider, which holds the API key, the endpoint or the CLI path.
 
 These checks are made where the application changes something, not in every component. A person may write a secret through a masked input but never read it back. A plugin that assigns a property directly bypasses the checks of the UI: plugin code runs in-process with full trust, and installing plugins requires a full administrator.
 
@@ -447,7 +453,7 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 | Members tagged `secret` | `write` as well | Agents and `/mcp` clients |
 | Members tagged `requires-confirmation` | `execute` | Agents and `/mcp` clients |
 | Members tagged `requires-user-interface` | `execute` | Agents and `/mcp` clients |
-| Agents (`IAgentPrincipal`) | All actions | Agents and `/mcp` clients |
+| Agents (`IAgentPrincipal`) | All actions | Agents, `/mcp` clients and visitors who are not signed in |
 | `Authorization`, `Role` and `User` | All actions | Agents and `/mcp` clients |
 | `Authorization` and `Role` | `write`, `execute` | People without the setting "Administrator" and visitors who are not signed in |
 | `User` | `read`, `write`, `execute`, `history` | People without the setting "Administrator" and visitors who are not signed in |
@@ -455,7 +461,7 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 
 - **Agents and `/mcp` clients** are non-human: a secret would leak, a configuration write could change an agent's `AllowedTools` or a device's address, a confirmation would be bypassed, and an agent that reaches agents, roles or users could raise its own permissions.
 - **People** may run an operation that requires confirmation through its dialog and write a secret through a masked input, but never read a secret. Roles, the `Authorization` subject and users change only through their own operations and dialogs, never through `write` or `execute`, and the details of users are shown in the subject browser only to full administrators.
-- **Visitors who are not signed in** get the rules of people without the setting "Administrator", so `anonymous` can never be given administration.
+- **Visitors who are not signed in** get the rules of people without the setting "Administrator", so `anonymous` can never be given administration, and never reach an agent, also when `anonymous` holds a role with the tag `agent-chat`.
 
 - **Confirmation first**: for an agent or `/mcp` client, an operation that requires confirmation is refused with "'Name' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", which names the actual reason. `list_methods` marks such methods with `requiresConfirmation`.
 - **Effects of operations**: the rules decide about members, not about what an operation does. An operation may still change configuration as part of its work, such as **Run Test** of the sample motor setting `TargetSpeed` for the duration of the test, so grant `execute` on operations as carefully as `invoke_operation`. The writes an operation makes are not checked again.
@@ -490,7 +496,7 @@ Each agent has the setting `Roles`, a list of role names:
 
 - **Default**: `["operator"]`, for a new agent and for a file without the setting, so `AllowedTools` is the gate of such an agent; `"roles": null` gives no roles. Restrict an agent with `reader` or a custom role.
 - **Edit form**: the field "Roles" offers the built-in roles and the custom roles, and each selected role shows as a chip below it. A name that is no role, such as a deleted custom role or the old name of a renamed one, shows as an error chip with the tooltip "Unknown role" that can be removed, and so does a custom role that exists but cannot be used, such as one whose name breaks the rule for [names](#names), with the reason as its tooltip. At least one role is required, as an agent without roles is denied everything.
-- **Settings tab**: lists the roles, and the reason when the agent is denied everything.
+- **Settings tab**: lists the roles, and the reason when the agent is denied everything, to a person who may read the roles.
 - **Who may change it**: creating an agent and changing its settings, including its roles, require a full administrator, and so do creating and changing a provider, see [Administration](#administration).
 - **When it applies**: each tool call takes the policy of the agent's roles when it starts and decides the whole call with it, so a change of the agent's roles, or of a role with its operations or in its dialog, applies to the next tool call, also within a running turn and on the agent MCP route of the Claude CLI provider. The tools a turn offers, its `AllowedTools`, and the "Invalid roles" status are taken when the turn starts.
 
@@ -508,11 +514,15 @@ Turns still run, but every tool call is denied, so the agent can tell you what i
 
 ### Who May Chat With an Agent
 
-An agent has one conversation, timeline and memory, shared by everyone who chats with it, and its background runs feed their findings into that conversation. A person may therefore chat with an agent, read its timeline, activity, memory and `Last Analysis` and start a new conversation only when they may act through the agent's roles, see [Acting Through Other Roles](#acting-through-other-roles). Everything the agent can see or do is then something every person who may chat with it may see or do, so shared history, findings and memory cannot leak or escalate between people. The agent page shows why it is refused, such as "You can chat with this agent only if you hold its roles. Missing: operator." or "You can chat with this agent only if it holds your roles with deny rules, so that it cannot do what they deny you. Missing: kid." **Run now** needs the same and, as it ignores the limits of the background runs, a full administrator, see [Triggers](ai-agents.md#triggers). Each tool call of a turn uses the agent's roles at that call, see [Agents](#agents).
+An agent has one conversation, timeline and memory, shared by everyone who chats with it, and its background runs feed their findings into that conversation. Chatting with an agent is an operation of the agent, which is not listed in the browser, and every member of an agent that is not configuration carries the [opt-in tag](#opt-in-tags) `agent-chat`: its chat, `New Conversation`, `Run Now`, `Last Analysis`, its status and activity values and its metadata. No built-in role covers these members, so nobody but a full administrator chats with an agent or reads its shared history until a role names the tag, see [Chat With Agents](#chat-with-agents). The settings of an agent are configuration, which readers read as any other configuration.
 
-An agent with the default role `operator` cannot change page text, and a person with `operator` may chat with it. An agent that changes pages holds `agent`, which adds `edit` on pages, so only people who hold `agent` or a role that includes it, who may edit pages themselves, and full administrators may chat with it. A person with `operator` therefore cannot have an agent change page text.
+- **The agent page** shows the chat, the timeline, the activity and the memory only to a person who may run the chat operation, `execute` on it, and checks again on every message and every save of the memory. Others see "You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator." in place of the chat, the activity and the memory. Reading `Last Analysis` or its history needs `read` on it, which also needs the tag.
+- **Acting as the agent**: a chat turn runs with the agent's roles, whoever sends the message, so a person who chats can have the agent do whatever its roles allow, also what their own roles deny, and sees what its background runs report. Give the tag only to people who may do what the agent may do, or give such an agent narrower roles.
+- **Run now** also needs `execute` on it, and, as it ignores the limits of the background runs, a full administrator, see [Triggers](ai-agents.md#triggers).
+- **Agents, `/mcp` clients and visitors** never reach an agent, whatever their roles say, see [System Rules](#system-rules).
+- Each tool call of a turn uses the agent's roles at that call, see [Agents](#agents).
 
-A change of the agent's roles applies to its open pages at once: a person who may no longer act through the new roles sees the reason in place of the chat, the activity and the memory. The conversation, the timeline, the memory and the session of the LLM are kept, so what the agent saw and wrote under earlier roles stays visible to everyone who may act through its current roles, and the agent can repeat it in the chat. Before you narrow the roles of an agent that saw more than the people who will chat with it may see, start a new conversation, which discards the session, and remove the memory entries that must not reach them; the timeline keeps the earlier runs and chats.
+The conversation, the timeline, the memory and the session of the LLM are kept when the roles of the agent change, so what the agent saw and wrote under earlier roles stays visible to everyone who may chat with it, and the agent can repeat it in the chat. Before you narrow the roles of an agent that saw more than the people who chat with it may see, start a new conversation, which discards the session, and remove the memory entries that must not reach them; the timeline keeps the earlier runs and chats.
 
 ---
 
@@ -579,7 +589,7 @@ To share the server of a project in its `.mcp.json` without the key, let the hea
 
 ## Watch Paths
 
-The state a background run receives from the agent's `WatchPaths` is read with the agent's roles and the system rules, as the tools read it, so a value the roles may not read, and the state of agents, stay out of the message. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the agent's tools do not show starts no background run either, so the timing of runs does not tell when a hidden value changes. Because the agent reports into a conversation that every person who holds its roles can read, see [Who May Chat With an Agent](#who-may-chat-with-an-agent), watch only what these people may see.
+The state a background run receives from the agent's `WatchPaths` is read with the agent's roles and the system rules, as the tools read it, so a value the roles may not read, and the state of agents, stay out of the message. A watch path that the roles hide as a whole appears in the background message with the error of a path that does not exist, which points to a watch path the roles do not cover; below a watched subject, what the roles hide is left out. A change the agent's tools do not show starts no background run either, so the timing of runs does not tell when a hidden value changes. An agent watches with its own roles, not with those of the people who chat with it: it reports into a conversation that every person who may chat with it reads, see [Who May Chat With an Agent](#who-may-chat-with-an-agent), so watch only what these people may see.
 
 ---
 
@@ -620,6 +630,12 @@ A tablet on the wall that shows a dashboard without anyone signing in: give `ano
 
 `/mcp` is closed until a full administrator creates the key of the user `mcp` and gives it to the clients, see [Connecting MCP Clients](#connecting-mcp-clients). The user `mcp` holds `reader` by default, which reads everything but secrets and runs every query but the [unfiltered queries](#unfiltered-queries). For clients that should not read some data, create a custom role `mcp-reader` that includes `reader` and has deny rules for what the clients must not read, such as [the location of vehicles](#location-of-vehicles), and give it to `mcp` in place of `reader` with "Set Roles". For clients that analyze the system from its logs and events, see [Let an Agent Read the Logs and Events](#let-an-agent-read-the-logs-and-events).
 
+### Chat With Agents
+
+Nobody but a full administrator chats with an agent or reads its shared history until a role names the [opt-in tag](#opt-in-tags) `agent-chat`. Create a custom role `agent-chat` with an allow rule with the tag `agent-chat` and the actions `read` and `execute`, and give it to the people who may chat, together with their other roles. To limit it to one agent, add the path of the agent to the rule, such as `Agents/House Assistant/**`.
+
+Chatting acts with the agent's roles: whoever holds this role can have the agent read, change and run whatever its roles allow, also what their own roles deny, and reads what its background runs report. Give it only to people who may do what the agent may do, such as through a role with deny rules that the agent lacks, and narrow the roles of the agent before you give it to more people. Visitors who are not signed in never reach agents, also when `anonymous` holds this role.
+
 ### Let an Agent Read the Logs and Events
 
 An agent or `/mcp` client that analyzes the system needs `Get Recent Logs` and `Get Recent Events` of the host system, which are [unfiltered queries](#unfiltered-queries). Create a custom role `log-reader` that includes `reader`, or the role the agent already uses, and add an allow rule with the types `HomeBlaze.Services.Diagnostics.HostLogs` and `HomeBlaze.Services.Diagnostics.HostEvents`, the paths `**/GetRecentLogs` and `**/GetRecentEvents` and the action `execute`. Give it to the agent with its `Roles`, or to `mcp` in place of `reader` with "Set Roles".
@@ -644,7 +660,7 @@ The charging and climate commands ask for no confirmation, so every agent and `/
 1. Create a custom role `operator-without-climate` that includes `operator`, or `agent` for agents that change pages, and, on the tab "Deny", has a rule with the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleClimateController`, the paths `**/StartClimate*` and `**/StopClimate` and the action `execute`. To deny charging as well, add the types `HomeBlaze.Abstractions.Devices.Vehicles.IVehicleChargingController` and the paths `**/StartCharging`, `**/StopCharging` and `**/SetChargeLimit*` to the rule.
 2. Give it to the agents and to `mcp` in place of `operator` or `agent`, as a deny rule binds only who holds its role.
 
-A person who chats with such an agent needs the role as well, whose deny rule then binds them too, or must be a full administrator, see [Who May Chat With an Agent](#who-may-chat-with-an-agent). When people must chat with the agent and keep the climate, leave `invoke_operation` out of its `AllowedTools` instead.
+A chat turn acts with the agent's roles, so a person who chats with such an agent cannot have it start the climate, whatever their own roles allow; a person who may chat with an agent holding `operator` can, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
 
 ### Location of Vehicles
 

@@ -150,7 +150,7 @@ With `edit` on a page, the agent's Markdown tools and `invoke_operation` may als
 
 - The provider's `IChatClient` wrapped in `FunctionInvokingChatClient`, with the turn's tools as `AIFunction`s.
 - It keeps the chat history itself, persisted as a session file, and summarizes older messages with one extra model call when a chat request exceeds the provider's `HistoryTokenBudget` input tokens.
-- The summary runs in `OnChatTurnCompletedAsync`, after the answer is recorded and `SendMessageAsync` has returned, still under the turn gate and outside the turn timeout, so the next turn waits for it and reports its usage. While it or a background run holds the agent, a chat shows the waiting status; an answering chat keeps its own status.
+- The summary runs in `OnChatTurnCompletedAsync`, after the answer is recorded and `ChatAsync` has returned, still under the turn gate and outside the turn timeout, so the next turn waits for it and reports its usage. While it or a background run holds the agent, a chat shows the waiting status; an answering chat keeps its own status.
 - A provider's backend implements a few hooks: it reads and validates the provider settings at the start of a turn, creates and caches its client, builds the request options, optionally wraps the client for the turn, maps its exceptions to failure kinds and redacts its key. Cancellation and unknown exceptions are handled in the base.
 
 **`AnthropicProvider`** adds the Anthropic specifics:

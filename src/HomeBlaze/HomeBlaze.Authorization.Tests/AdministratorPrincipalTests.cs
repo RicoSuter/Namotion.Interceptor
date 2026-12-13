@@ -43,7 +43,6 @@ public sealed class AdministratorPrincipalTests : IDisposable
         Assert.True(permissions.IsFullAdministrator);
         Assert.True(permissions.CanWrite(GetDeviceMember(nameof(TagTestSubject.Host))));
         Assert.True(permissions.CanInvoke(GetDeviceMember("Configure")));
-        Assert.True(permissions.GetActThrough([]).IsAllowed);
     }
 
     [Theory]
@@ -118,7 +117,6 @@ public sealed class AdministratorPrincipalTests : IDisposable
         Assert.Equal("Role 'ghost' is not defined.", permissions.Principal.Error);
         Assert.False(permissions.IsFullAdministrator);
         Assert.False(permissions.CanRead(GetDeviceMember(nameof(TagTestSubject.Temperature))));
-        Assert.False(permissions.GetActThrough([]).IsAllowed);
     }
 
     [Fact]

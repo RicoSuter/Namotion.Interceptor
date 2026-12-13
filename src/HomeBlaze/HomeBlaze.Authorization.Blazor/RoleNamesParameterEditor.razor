@@ -1,4 +1,4 @@
-@* Enters the role names of an operation parameter named for AuthorizationParameterEditors.RoleNames: offers the roles the person may assign. The user store still checks the roles when the operation runs. *@
+@* Enters the role names of an operation parameter named for AuthorizationParameterEditors.RoleNames: offers every role to a full administrator, who alone assigns roles, and none to anyone else. The user store still checks the roles when the operation runs. *@
 @using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Operations
 @inherits MethodParameterEditor
@@ -7,7 +7,7 @@
 @inject IUserPermissions Permissions
 
 <RoleSelector Selected="@_selected" SelectedChanged="@SelectAsync" Excluded="@GetNotAssignable()" Label="@Label"
-              HelperText="@GetHelperText()" Error="@(ErrorText is not null)" ErrorText="@ErrorText" TestId="parameter-role" />
+              Error="@(ErrorText is not null)" ErrorText="@ErrorText" TestId="parameter-role" />
 
 @code {
     private IReadOnlyList<string> _selected = [];
@@ -35,15 +35,8 @@
         Permissions.Changed -= OnPermissionsChanged;
     }
 
-    // A person assigns only roles they hold, counting the roles they include; a full administrator holds every role.
-    private List<string> GetNotAssignable() =>
-        AuthorizationService.GetRoleNames().Where(role => Permissions.GetActThrough([role]).MissingRoles.Count > 0).ToList();
-
-    // Only a loaded value can name a role the person does not hold, as the selector never offers one.
-    private string? GetHelperText() =>
-        Permissions.GetActThrough(_selected).GetRefusal(
-            "You can assign only roles you hold. Not held:",
-            "Unless the change only takes roles away, the roles must include your roles with deny rules:");
+    private IReadOnlyList<string> GetNotAssignable() =>
+        Permissions.IsFullAdministrator ? [] : [.. AuthorizationService.GetRoleNames()];
 
     private Task SelectAsync(IReadOnlyList<string> names)
     {

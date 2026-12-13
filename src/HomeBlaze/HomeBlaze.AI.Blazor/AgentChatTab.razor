@@ -1,4 +1,5 @@
 @using Microsoft.JSInterop
+@using global::HomeBlaze.Authorization.Abstractions
 @inherits PermissionsComponentBase
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
@@ -40,6 +41,12 @@
 </div>
 
 @code {
+    /// <summary>
+    /// Shown in place of the chat input, the activity and the memory to a person who may not run the chat operation of the
+    /// agent (<see cref="LlmAgent.ChatAsync"/>).
+    /// </summary>
+    public const string RefusalText = "You can chat with this agent only with a role that names the opt-in tag agent-chat; ask an administrator.";
+
     private string _message = string.Empty;
     private bool _isSending;
     private string? _sendError;
@@ -61,13 +68,17 @@
     [Parameter]
     public int TimeZoneVersion { get; set; }
 
-    protected override void OnParametersSet() => _refusal = AgentChatAccess.GetRefusal(Permissions, Agent);
+    /// <summary>Gets <see cref="RefusalText"/> when <paramref name="permissions"/> may not run the chat operation of <paramref name="agent"/>, or null.</summary>
+    public static string? GetRefusal(IUserPermissions permissions, LlmAgent agent) =>
+        permissions.CanInvoke(agent, nameof(LlmAgent.ChatAsync)) ? null : RefusalText;
+
+    protected override void OnParametersSet() => _refusal = GetRefusal(Permissions, Agent);
 
     protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
     {
         if (!_isDisposed)
         {
-            _refusal = AgentChatAccess.GetRefusal(Permissions, Agent);
+            _refusal = GetRefusal(Permissions, Agent);
             StateHasChanged();
         }
     });
@@ -207,8 +218,8 @@
         }
 
         // The roles may have changed since the last render, and a send can arrive from the keyboard script.
-        _refusal = AgentChatAccess.GetRefusal(Permissions, Agent);
-        if (_refusal is not null)
+        _refusal = GetRefusal(Permissions, Agent);
+        if (_refusal is not null || Agent.TryGetMethodMember(nameof(LlmAgent.ChatAsync)) is not { } chat)
         {
             StateHasChanged();
             return;
@@ -221,13 +232,19 @@
         _ = PinToBottomAsync();
         try
         {
-            // Failures are recorded in the timeline; a message to an agent that is not running is rejected.
-            await Agent.SendMessageAsync(text, CancellationToken.None);
-        }
-        catch (InvalidOperationException exception)
-        {
-            _message = text;
-            _sendError = exception.Message;
+            // Checked again right before the turn starts. Failures of the turn are recorded in the timeline; a message to
+            // an agent that is not running is rejected.
+            var result = await Permissions.TryInvokeAsync(chat, [text], serviceProvider: null, CancellationToken.None);
+            if (result.Outcome == PermittedOperationOutcome.Denied)
+            {
+                _message = text;
+                _refusal = RefusalText;
+            }
+            else if (result.Exception is { } exception)
+            {
+                _message = text;
+                _sendError = exception.Message;
+            }
         }
         finally
         {

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Mcp.Tools;
@@ -260,6 +261,12 @@ internal sealed record AgentTestOptions
     public AgentTurnTokenRegistry? TokenRegistry { get; init; }
 
     public bool HasDataDirectory { get; init; } = true;
+
+    /// <summary>Whether the methods of the subjects are registered as members, such as the operations of the agent.</summary>
+    public bool HasMethodProperties { get; init; }
+
+    /// <summary>The custom roles of an <see cref="Authorization.Authorization"/> attached under /Authorization; none when null.</summary>
+    public AuthorizationRole[]? CustomRoles { get; init; }
 }
 
 /// <summary>
@@ -295,7 +302,7 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         TProvider provider, Action<LlmAgent>? configure, TimeProvider? timeProvider, AgentTestOptions options)
     {
         var dataDirectory = Directory.CreateTempSubdirectory("agent-test").FullName;
-        var context = AgentTestContext.CreateContext();
+        var context = AgentTestContext.CreateContext(options.HasMethodProperties);
         var root = new AgentTestRoot(context);
         context.AddService(new SubjectPathResolver(context, () => root));
         if (options.HasDataDirectory)
@@ -308,11 +315,19 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
         agent.MinRunInterval = TimeSpan.Zero;
         agent.ProviderPath = AgentTestContext.ProviderPath;
         configure?.Invoke(agent);
-        root.Children = new Dictionary<string, IInterceptorSubject>
+        var children = new Dictionary<string, IInterceptorSubject>
         {
             [AgentName] = agent,
             [AgentTestContext.ProviderPath.TrimStart('/')] = provider
         };
+        if (options.CustomRoles is { } customRoles)
+        {
+            var authorization = new Authorization.Authorization();
+            authorization.ReplaceRoles(customRoles);
+            children["Authorization"] = authorization;
+        }
+
+        root.Children = children;
 
         var test = new AgentTestContext<TProvider>(dataDirectory, root, agent, provider, services);
         await test.StartAgentAsync();

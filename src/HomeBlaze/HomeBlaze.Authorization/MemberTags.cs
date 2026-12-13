@@ -40,7 +40,22 @@ public static class MemberTags
     /// <summary>An operation marked <c>RequiresAdministration</c>.</summary>
     public const string Administration = "administration";
 
-    /// <summary>Every tag, in the order above.</summary>
-    public static readonly ImmutableArray<string> All =
+    /// <summary>
+    /// A member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration: the chat operation and the shared
+    /// history of its runs and conversation. An opt-in tag, see <see cref="OptIn"/>.
+    /// </summary>
+    public const string AgentChat = "agent-chat";
+
+    /// <summary>The tags that an allow rule covers without naming them, in the order above.</summary>
+    public static readonly ImmutableArray<string> OptOut =
         [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
+
+    /// <summary>
+    /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
+    /// never covers their members. A member carries at most one of them.
+    /// </summary>
+    public static readonly ImmutableArray<string> OptIn = [AgentChat];
+
+    /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
+    public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];
 }

@@ -1,10 +1,7 @@
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
-using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
-using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -14,7 +11,7 @@ namespace HomeBlaze.Authorization;
 /// What a principal may see and do, decided with the policy of its roles, kind and administrator setting from one
 /// authorization snapshot: people, visitors, agents, the <c>/mcp</c> client and automations. Only a
 /// <see cref="PrincipalKind.Person"/> is a full administrator; the system rules reserve administration for administrators
-/// and refuse agents with their role-scoped members to non-human principals. Its answers never change; the answers about
+/// and refuse agents to non-human principals and visitors. Its answers never change; the answers about
 /// subjects and members it remembers follow <see cref="AuthorizationService.GraphVersion"/>. Thread-safe.
 /// </summary>
 public sealed class PrincipalPermissions : IUserPermissions
@@ -29,9 +26,6 @@ public sealed class PrincipalPermissions : IUserPermissions
     // version decides without it.
     private DecisionMemo<RegisteredSubject>? _visibleMemo;
     private DecisionMemo<RegisteredSubjectProperty>? _readMemo;
-
-    // Created when first needed: only a principal with roles with deny rules asks for the closure of other roles.
-    private ConditionalWeakTable<IReadOnlyCollection<string>, StrongBox<ActThroughResult>>? _actThroughResults;
 
     internal PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
     {
@@ -71,77 +65,20 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// </summary>
     public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, member.GetValue(), this);
 
-    /// <inheritdoc />
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-
-        if (roles.Count == 0)
-        {
-            return _principal.IsFullAdministrator ? ActThroughResult.Allowed : ActThroughResult.Refuse([]);
-        }
-
-        // Only a principal with roles with deny rules needs the closure of the others, which is worth remembering; only
-        // an immutable set can be remembered by reference, such as the scope roles of an agent.
-        if (_principal.RolesWithDenyRules.Count == 0 || roles is not ImmutableArray<string>)
-        {
-            return DecideActThrough(roles);
-        }
-
-        var remembered = LazyInitializer.EnsureInitialized(ref _actThroughResults);
-        if (!remembered.TryGetValue(roles, out var result))
-        {
-            result = new StrongBox<ActThroughResult>(DecideActThrough(roles));
-            remembered.AddOrUpdate(roles, result);
-        }
-
-        return result.Value;
-    }
-
-    private ActThroughResult DecideActThrough(IReadOnlyCollection<string> roles)
-    {
-        var missingRoles = _principal.IsFullAdministrator ? [] : GetMissingRoles(roles);
-        var missingRolesWithDenyRules = _principal.RolesWithDenyRules.Count == 0
-            ? []
-            : RoleDelegation.GetMissingRolesWithDenyRules(_principal.RolesWithDenyRules, _principal.GetRoleClosure(roles));
-        return new ActThroughResult(missingRoles.Count == 0 && missingRolesWithDenyRules.Count == 0, missingRoles, missingRolesWithDenyRules);
-    }
-
-    private IReadOnlyList<string> GetMissingRoles(IReadOnlyCollection<string> roles)
-    {
-        var roleClosure = _principal.RoleClosure;
-        List<string>? missing = null;
-        foreach (var role in roles)
-        {
-            if (!roleClosure.Contains(role))
-            {
-                (missing ??= []).Add(role);
-            }
-        }
-
-        return missing ?? [];
-    }
-
     /// <summary>
-    /// Whether the member may be read: as the policy allows; never a member that its subject shares only with people who
-    /// may act through its roles, see <see cref="IRoleScopedSubject"/>; and the subject is visible, see
-    /// <see cref="IsVisible"/>.
+    /// Whether the member may be read: as the policy allows, and the subject is visible, see <see cref="IsVisible"/>.
     /// </summary>
     /// <remarks>Remembered per member until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
     public bool CanRead(RegisteredSubjectProperty member) =>
-        // The scope roles of a subject are a value, which the graph version does not follow, so they are not remembered.
-        IsSharedWithPrincipal(member) &&
         Remember(ref _readMemo, member, static (permissions, readMember) => permissions._policy.CanRead(readMember)) &&
         IsVisible(member.Parent);
 
     /// <summary>
     /// Whether the member may be written: as the policy allows, whose system rules leave configuration and the members that
-    /// hold subjects to administrators; within the scope of <see cref="IRoleScopedSubject"/>; and the subject is visible,
-    /// see <see cref="IsVisible"/>.
+    /// hold subjects to administrators; and the subject is visible, see <see cref="IsVisible"/>.
     /// </summary>
     public bool CanWrite(RegisteredSubjectProperty member) =>
         IsVisible(member.Parent) &&
-        IsSharedWithPrincipal(member) &&
         _policy.CanWrite(member);
 
     /// <summary>
@@ -151,8 +88,7 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// </summary>
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
         IsVisible(subject) &&
-        _policy.CanWriteMetadata(subject, propertyName) &&
-        IsSharedWithPrincipal(subject.Subject, MetadataValues.GetMemberName(propertyName));
+        _policy.CanWriteMetadata(subject, propertyName);
 
     /// <summary>
     /// Whether the history of the member may be read: the member may be read, see <see cref="CanRead"/>, and the policy
@@ -229,21 +165,18 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     /// <summary>
     /// Whether the method of the member may run: the policy allows <c>execute</c>, whose system rules leave the operations
-    /// that require administration to administrators; within the scope of <see cref="IRoleScopedSubject"/>; and the subject
-    /// is visible, see <see cref="IsVisible"/>.
+    /// that require administration to administrators; and the subject is visible, see <see cref="IsVisible"/>.
     /// </summary>
     public bool CanInvoke(RegisteredSubjectProperty member) =>
         IsVisible(member.Parent) &&
-        IsSharedWithPrincipal(member) &&
         _policy.IsAllowed(member, AuthorizationActions.Execute);
 
     /// <summary>
-    /// Whether the page whose content is the member may be edited: the policy allows <c>edit</c> on it, within the scope of
-    /// <see cref="IRoleScopedSubject"/>, and the subject is visible, see <see cref="IsVisible"/>.
+    /// Whether the page whose content is the member may be edited: the policy allows <c>edit</c> on it, and the subject is
+    /// visible, see <see cref="IsVisible"/>.
     /// </summary>
     public bool CanEdit(RegisteredSubjectProperty member) =>
         IsVisible(member.Parent) &&
-        IsSharedWithPrincipal(member) &&
         _policy.IsAllowed(member, AuthorizationActions.Edit);
 
     /// <summary>
@@ -266,11 +199,6 @@ public sealed class PrincipalPermissions : IUserPermissions
 
         return member.Subject is Authorization or Role or User ? CanRead(member) : CanWrite(member);
     }
-
-    private bool IsSharedWithPrincipal(RegisteredSubjectProperty member) => IsSharedWithPrincipal(member.Subject, member.Name);
-
-    private bool IsSharedWithPrincipal(IInterceptorSubject subject, string memberName) =>
-        subject is not IRoleScopedSubject scoped || !scoped.IsRoleScoped(memberName) || GetActThrough(scoped.ScopeRoles).IsAllowed;
 
     private sealed class DecisionMemo<TKey>(long graphVersion)
         where TKey : class

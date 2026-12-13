@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
@@ -21,7 +20,7 @@ namespace HomeBlaze.AI.Agents;
 [Description("AI agent that runs on an LLM provider, such as the Anthropic API, an OpenAI-compatible endpoint or the Claude CLI.")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The agent coordinates configuration, triggers, the turn gate, prompts, memory, timeline and tool scoping around one lifecycle and state lock; logic that needs no agent state lives in helper types, so splitting the class would spread that shared state.")]
-public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IRoleScopedSubject, IAgentPrincipal
+public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider, IAgentPrincipal
 {
     /// <summary>The text of the error entry recorded for a chat message that was cancelled before a reply.</summary>
     public const string CancelledText = "Cancelled before a reply.";
@@ -86,9 +85,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     private string? _storageDirectory;
     private string? _storageName;
     private volatile bool _isStorageLoaded;
-
-    // Computed once per Roles array, which is replaced as a whole and never changed in place.
-    private volatile ScopeRolesOfRoles? _scopeRoles;
 
     public LlmAgent(AgentServices services, ILogger<LlmAgent> logger)
     {
@@ -169,8 +165,8 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
     public partial bool IsBusy { get; internal set; }
 
     /// <summary>
-    /// The result of the newest noteworthy background run. Like the conversation, it is shared only with the people who
-    /// may act through the roles of the agent, see <see cref="IRoleScopedSubject"/>.
+    /// The result of the newest noteworthy background run. Like every member of an agent that is not configuration, it
+    /// carries the opt-in tag <see cref="MemberTags.AgentChat"/>, so only the people who may chat with the agent read it.
     /// </summary>
     [State("Last Analysis", Position = 4)]
     public partial string? LastAnalysis { get; internal set; }
@@ -211,42 +207,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         ServiceStatus.Error => "Error",
         _ => null
     };
-
-    /// <inheritdoc />
-    IReadOnlyCollection<string> IRoleScopedSubject.ScopeRoles
-    {
-        get
-        {
-            var roles = Roles;
-            var scope = _scopeRoles;
-            if (scope is null || !ReferenceEquals(scope.Roles, roles))
-            {
-                scope = new ScopeRolesOfRoles(
-                    roles, [.. roles.Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal)]);
-                _scopeRoles = scope;
-            }
-
-            return scope.ScopeRoles;
-        }
-    }
-
-    /// <inheritdoc />
-    bool IRoleScopedSubject.IsRoleScoped(string memberName)
-    {
-        // The members that show what the background runs and the shared conversation produced, and the operations that start them.
-        switch (memberName)
-        {
-            case nameof(LastAnalysis):
-            case nameof(Timeline):
-            case nameof(Memory):
-            case nameof(StreamingText):
-            case NewConversationMemberName:
-            case nameof(RunNow):
-                return true;
-            default:
-                return false;
-        }
-    }
 
     /// <summary>The timeline of background runs and chat.</summary>
     public AgentTimeline Timeline { get; private set; }
@@ -455,7 +415,7 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
 
     partial void OnRolesChanging(ref string[] newValue, ref bool cancel) => newValue ??= [];
 
-    // Who may see the conversation, the timeline and the memory depends on the roles.
+    // The settings tab shows the roles and whether they can be used.
     partial void OnRolesChanged(string[] newValue) => RaiseStateChanged();
 
     partial void OnStatusChanged(ServiceStatus newValue) => RaiseStateChanged();
@@ -817,13 +777,6 @@ public sealed partial class LlmAgent : BackgroundService, IConfigurable, IMonito
         }
     }
 
-    private sealed class ScopeRolesOfRoles(string[] roles, ImmutableArray<string> scopeRoles)
-    {
-        public string[] Roles { get; } = roles;
-
-        // Boxed once, so that the permissions recognize an immutable set and remember what they decided for it.
-        public IReadOnlyCollection<string> ScopeRoles { get; } = scopeRoles;
-    }
 }
 
 internal sealed record AgentStats(int BackgroundRunCount, DateTimeOffset? LastActivityTime);

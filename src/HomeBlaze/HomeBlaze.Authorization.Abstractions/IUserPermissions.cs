@@ -27,7 +27,7 @@ public interface IUserPermissions
     /// Whether the user is a full administrator: a signed-in person with the administrator setting, as the user store holds
     /// it now, whose roles compile. A full administrator may do every action on every member that neither their roles nor
     /// the system rules deny, which includes the administration the system rules reserve for administrators (see
-    /// <see cref="CanAdminister"/>), and act through every principal (see <see cref="GetActThrough"/>).
+    /// <see cref="CanAdminister"/>).
     /// </summary>
     bool IsFullAdministrator { get; }
 
@@ -78,13 +78,4 @@ public interface IUserPermissions
 
     /// <summary>Whether the subject is visible: some member is readable and a readable chain of parents leads to a root.</summary>
     bool IsVisible(RegisteredSubject subject);
-
-    /// <summary>
-    /// Whether the user may act through a principal holding <paramref name="roles"/>, such as chat with an agent: they hold
-    /// every one of the roles, counting the roles they include (a full administrator holds every role), and the roles,
-    /// counting the roles they include, include each role of the user with deny rules, so that the principal cannot do
-    /// what those rules deny the user. For an empty set, allowed only for a full administrator, and nothing is missing.
-    /// </summary>
-    /// <param name="roles">The role names, compared ordinally.</param>
-    ActThroughResult GetActThrough(IReadOnlyCollection<string> roles);
 }

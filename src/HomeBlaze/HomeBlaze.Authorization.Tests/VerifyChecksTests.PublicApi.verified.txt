@@ -123,11 +123,6 @@ namespace HomeBlaze.Authorization
     {
         string[] Roles { get; set; }
     }
-    public interface IRoleScopedSubject
-    {
-        System.Collections.Generic.IReadOnlyCollection<string> ScopeRoles { get; }
-        bool IsRoleScoped(string memberName);
-    }
     public interface IRoleStore
     {
         System.Threading.Tasks.Task<HomeBlaze.Authorization.RoleChangeResult> DeleteRoleAsync(string name, string? concurrencyStamp, System.Threading.CancellationToken cancellationToken);
@@ -150,6 +145,7 @@ namespace HomeBlaze.Authorization
     public static class MemberTags
     {
         public const string Administration = "administration";
+        public const string AgentChat = "agent-chat";
         public const string Attribute = "attribute";
         public const string Configuration = "configuration";
         public const string Metadata = "metadata";
@@ -161,6 +157,8 @@ namespace HomeBlaze.Authorization
         public const string State = "state";
         public const string Subjects = "subjects";
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
+        public static readonly System.Collections.Immutable.ImmutableArray<string> OptIn;
+        public static readonly System.Collections.Immutable.ImmutableArray<string> OptOut;
     }
     public static class MetadataAuthorization
     {
@@ -194,7 +192,6 @@ namespace HomeBlaze.Authorization
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public static HomeBlaze.Authorization.PrincipalPermissions Create(HomeBlaze.Authorization.AuthorizationService authorizationService, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind, bool isAdministrator) { }

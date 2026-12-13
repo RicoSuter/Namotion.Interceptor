@@ -54,35 +54,33 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAUserManagerAssignsRoles_ThenOnlyTheRolesTheyHoldAreOffered()
+    public async Task WhenAPersonWithoutTheAdministratorSettingAssignsRoles_ThenNoRoleIsOffered()
     {
         // Arrange
         _permissions.IsFullAdministrator = false;
-        _permissions.HeldRoles.UnionWith([BuiltInRoles.ReaderName, "kitchen"]);
         var editor = RenderEditor(null);
 
         // Act
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, "kitchen"], options);
+        Assert.Empty(options);
     }
 
     [Fact]
-    public async Task WhenTheRolesOfThePersonChange_ThenTheOfferedRolesFollow()
+    public async Task WhenThePersonBecomesAnAdministrator_ThenTheOfferedRolesFollow()
     {
         // Arrange
         _permissions.IsFullAdministrator = false;
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
         var editor = RenderEditor(null);
 
         // Act
-        _permissions.HeldRoles.Add("garden");
+        _permissions.IsFullAdministrator = true;
         await editor.InvokeAsync(_permissions.RaiseChanged);
         var options = await GetOfferedNamesAsync(editor);
 
         // Assert
-        Assert.Equal([BuiltInRoles.ReaderName, "garden"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden", "kitchen"], options);
     }
 
     [Fact]
@@ -142,46 +140,6 @@ public sealed class RoleNamesParameterEditorTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.Equal([BuiltInRoles.ReaderName, "kitchen"], Assert.IsType<string[]>(_reportedValues[^1]));
-    }
-
-    [Fact]
-    public void WhenTheSelectedRolesLackARoleWithDenyRulesOfThePerson_ThenTheEditorNamesIt()
-    {
-        // Arrange
-        _permissions.RolesWithDenyRules.Add("garden");
-
-        // Act
-        var editor = RenderEditor(new[] { BuiltInRoles.ReaderName });
-
-        // Assert
-        Assert.Contains("must include your roles with deny rules: garden", editor.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WhenTheValueNamesARoleThePersonDoesNotHold_ThenTheEditorNamesIt()
-    {
-        // Arrange
-        _permissions.IsFullAdministrator = false;
-        _permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
-
-        // Act
-        var editor = RenderEditor(new[] { BuiltInRoles.ReaderName, "kitchen" });
-
-        // Assert
-        Assert.Contains("You can assign only roles you hold. Not held: kitchen.", editor.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WhenTheSelectedRolesIncludeTheRolesWithDenyRulesOfThePerson_ThenTheEditorNamesNone()
-    {
-        // Arrange
-        _permissions.RolesWithDenyRules.Add("garden");
-
-        // Act
-        var editor = RenderEditor(new[] { "garden" });
-
-        // Assert
-        Assert.DoesNotContain("deny rules", editor.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

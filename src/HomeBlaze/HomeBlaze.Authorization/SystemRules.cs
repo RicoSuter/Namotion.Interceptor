@@ -18,6 +18,9 @@ public static class SystemRules
     private static readonly PermissionRule SubjectsWrites =
         new() { Tags = [MemberTags.Subjects], Actions = [PermissionAction.Write] };
 
+    private static readonly PermissionRule AgentsAllActions =
+        new() { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All };
+
     private static readonly ImmutableArray<PermissionRule> NonHuman =
     [
         new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.History] },
@@ -26,7 +29,7 @@ public static class SystemRules
         SubjectsWrites,
         new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
         new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
-        new PermissionRule { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All },
+        AgentsAllActions,
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!], Actions = AuthorizationActions.All }
     ];
 
@@ -39,6 +42,9 @@ public static class SystemRules
         new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!], Actions = [PermissionAction.Write, AuthorizationActions.Execute] },
         new PermissionRule { Types = [typeof(User).FullName!], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.Execute, AuthorizationActions.History] }
     ];
+
+    // Visitors never reach agents, also with a role that names the opt-in tag agent-chat.
+    private static readonly ImmutableArray<PermissionRule> Anonymous = [.. Person, AgentsAllActions];
 
     private static readonly ImmutableArray<PermissionRule> Administrator =
     [
@@ -53,12 +59,14 @@ public static class SystemRules
     /// never written, and administration operations never executed. Agents and MCP clients additionally never write
     /// secrets, execute operations that require confirmation or a user interface, or touch agents (see
     /// <see cref="IAgentPrincipal"/>), the authorization, roles and users. People and visitors who are not signed in never
-    /// write or execute on the authorization and roles and never touch users through these actions.
+    /// write or execute on the authorization and roles and never touch users through these actions; visitors never touch
+    /// agents either.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {
         PrincipalKind.NonHuman => NonHuman,
-        PrincipalKind.Person or PrincipalKind.Anonymous => Person,
+        PrincipalKind.Person => Person,
+        PrincipalKind.Anonymous => Anonymous,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

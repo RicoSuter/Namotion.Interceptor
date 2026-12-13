@@ -3,17 +3,6 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Authorization.Abstractions
 {
-    public readonly struct ActThroughResult : System.IEquatable<HomeBlaze.Authorization.Abstractions.ActThroughResult>
-    {
-        public ActThroughResult(bool IsAllowed, System.Collections.Generic.IReadOnlyList<string> MissingRoles, System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules) { }
-        public bool IsAllowed { get; init; }
-        public System.Collections.Generic.IReadOnlyList<string> MissingRoles { get; init; }
-        public System.Collections.Generic.IReadOnlyList<string> MissingRolesWithDenyRules { get; init; }
-        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Allowed { get; }
-        public string? GetRefusal(string missingRolesText, string missingRolesWithDenyRulesText) { }
-        public static string? FormatRefusal(string text, System.Collections.Generic.IReadOnlyList<string> roles) { }
-        public static HomeBlaze.Authorization.Abstractions.ActThroughResult Refuse(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
-    }
     public sealed class FixedPermissions : HomeBlaze.Authorization.Abstractions.IUserPermissions
     {
         public bool IsFullAdministrator { get; }
@@ -26,7 +15,6 @@ namespace HomeBlaze.Authorization.Abstractions
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
-        public HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles) { }
         public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
     }
     public interface IRequestUserPermissionsFactory
@@ -44,7 +32,6 @@ namespace HomeBlaze.Authorization.Abstractions
         bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName);
-        HomeBlaze.Authorization.Abstractions.ActThroughResult GetActThrough(System.Collections.Generic.IReadOnlyCollection<string> roles);
         object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member);
         bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject);
     }

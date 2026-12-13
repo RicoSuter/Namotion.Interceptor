@@ -14,8 +14,8 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
 /// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
-/// attributes and metadata. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag
-/// <see cref="MemberTags.Query"/>.
+/// attributes and metadata, and every member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration as
+/// agent chat. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -40,7 +40,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         Attribute = 1 << 7,
         Metadata = 1 << 8,
         RequiresUserInterface = 1 << 9,
-        Administration = 1 << 10
+        Administration = 1 << 10,
+        AgentChat = 1 << 11
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -48,10 +49,10 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptOutTags => MemberTags.All;
+    public ImmutableArray<string> OptOutTags => MemberTags.OptOut;
 
     /// <inheritdoc />
-    public ImmutableArray<string> OptInTags => [];
+    public ImmutableArray<string> OptInTags => MemberTags.OptIn;
 
     /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
@@ -68,11 +69,14 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     }
 
     /// <summary>
-    /// Gets the tags of the metadata of a subject, or of a property when <paramref name="isAttribute"/> is true, as
-    /// <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
+    /// Gets the tags of the metadata of <paramref name="subject"/>, or of its property when <paramref name="isAttribute"/>
+    /// is true, as <see cref="GetTags"/> gives them once the member exists. Neither allocates nor caches anything per member.
     /// </summary>
-    internal static ImmutableArray<string> GetMetadataTags(bool isAttribute) =>
-        GetSharedTags(isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata);
+    internal static ImmutableArray<string> GetMetadataTags(RegisteredSubject subject, bool isAttribute)
+    {
+        var markers = isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata;
+        return GetSharedTags(subject.Subject is IAgentPrincipal ? markers | Markers.AgentChat : markers);
+    }
 
     private static ImmutableArray<string> GetSharedTags(Markers markers)
     {
@@ -105,6 +109,12 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         if (member.IsMetadata())
         {
             markers |= Markers.Metadata;
+        }
+
+        // By the type of the subject rather than per member, so that a member added to an agent later is covered too.
+        if (member.Parent.Subject is IAgentPrincipal && (markers & Markers.Configuration) == 0)
+        {
+            markers |= Markers.AgentChat;
         }
 
         return markers;

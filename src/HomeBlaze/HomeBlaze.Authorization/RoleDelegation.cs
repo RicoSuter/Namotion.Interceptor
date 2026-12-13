@@ -3,7 +3,7 @@ namespace HomeBlaze.Authorization;
 
 /// <summary>
 /// The rule that keeps a person within the deny rules of their roles when they act through another principal: assign
-/// roles to a user, act on a user (give them roles, reset or unlock them), or chat with an agent. Deny rules
+/// roles to a user, or act on a user (give them roles, reset or unlock them). Deny rules
 /// apply across all roles of a principal, so a principal whose role closure lacks a role with deny rules is not bound
 /// by them, even when the person holds all of its roles.
 /// </summary>

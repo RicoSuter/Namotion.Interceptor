@@ -2,30 +2,37 @@ using Bunit;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
-using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry.Abstractions;
 using Xunit;
 
 namespace HomeBlaze.AI.Tests.Blazor;
 
 /// <summary>
-/// The memory steers the runs of an agent, so a person changes it only under the rule of the chat: holding every role of the
-/// agent, or being a full administrator.
+/// The memory steers the runs of an agent, so a person changes it only under the rule of the chat: they may run its chat
+/// operation.
 /// </summary>
 public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
 {
     private readonly AgentMemory _memory = new(filePath: null, TimeProvider.System);
-    private readonly AgentServices _services = AgentTestContext.CreateServices(new AgentTestRoot());
+    private readonly TestUserPermissions _permissions = new();
+    private readonly LlmAgent _agent;
 
     public AgentMemoryAccessTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
+
+        // Attached with its operations, so that its chat member exists.
+        var root = new AgentTestRoot(AgentTestContext.CreateContext(withMethodProperties: true));
+        _agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(root));
+        root.Children = new Dictionary<string, IInterceptorSubject> { ["Agent"] = _agent };
     }
 
     public Task InitializeAsync() => _memory.UpdateAsync([AgentMemoryChange.Set("alerts/freezer", "notified")], CancellationToken.None);
@@ -34,10 +41,10 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
     [Fact]
-    public async Task WhenThePersonLacksARoleOfTheAgent_ThenTheMemoryCannotBeChanged()
+    public async Task WhenThePersonMayNotChat_ThenTheMemoryCannotBeChanged()
     {
         // Arrange
-        var editor = CreateEditor(personRoles: [BuiltInRoles.ReaderName], agentRoles: [BuiltInRoles.OperatorName]);
+        var editor = CreateEditor(mayChat: false);
         var entry = _memory.GetSnapshot().Entries[0];
 
         // Act
@@ -47,25 +54,22 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
 
         // Assert
         Assert.False(isEditing);
-        Assert.Contains(BuiltInRoles.OperatorName, editor.Refusal);
+        Assert.Equal(AgentChatTab.RefusalText, editor.Refusal);
         Assert.Equal(editor.Refusal, editor.Error);
         Assert.Equal(["alerts/freezer"], _memory.GetSnapshot().Entries.Select(item => item.Key));
     }
 
     [Fact]
-    public async Task WhenThePersonLosesARoleWhileEditing_ThenSavingChangesNothing()
+    public async Task WhenTheChatIsTakenAwayWhileEditing_ThenSavingChangesNothing()
     {
         // Arrange
-        var permissions = new TestUserPermissions { HeldRoles = [BuiltInRoles.OperatorName] };
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = [BuiltInRoles.OperatorName] };
-        var editor = new AgentMemoryEditor(() => _memory, () => AgentChatAccess.GetRefusal(permissions, agent));
+        var editor = CreateEditor(mayChat: true);
         editor.StartAdd();
         editor.Key = "preferences/quiet-hours";
         editor.Value = "22:00 to 07:00";
 
         // Act
-        permissions.HeldRoles.Clear();
-        permissions.HeldRoles.Add(BuiltInRoles.ReaderName);
+        _permissions.CannotInvoke.Add(GetChatMember());
         await editor.SaveAsync();
 
         // Assert
@@ -74,10 +78,10 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenThePersonHoldsEveryRoleOfTheAgent_ThenTheMemoryCanBeChanged()
+    public async Task WhenThePersonMayChat_ThenTheMemoryCanBeChanged()
     {
         // Arrange
-        var editor = CreateEditor(personRoles: [BuiltInRoles.OperatorName, BuiltInRoles.ReaderName], agentRoles: [BuiltInRoles.ReaderName]);
+        var editor = CreateEditor(mayChat: true);
         editor.StartAdd();
         editor.Key = "preferences/quiet-hours";
         editor.Value = "22:00 to 07:00";
@@ -92,10 +96,10 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void WhenThePersonLacksARoleOfTheAgent_ThenTheMemoryTabIsReadOnly()
+    public void WhenThePersonMayNotChat_ThenTheMemoryTabIsReadOnly()
     {
         // Arrange
-        var editor = CreateEditor(personRoles: [BuiltInRoles.ReaderName], agentRoles: [BuiltInRoles.OperatorName]);
+        var editor = CreateEditor(mayChat: false);
 
         // Act
         var tab = Render<AgentMemoryTab>(parameters => parameters.Add(component => component.MemoryEditor, editor));
@@ -104,14 +108,14 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
         Assert.True(tab.Find("[data-testid='agent-memory-add']").HasAttribute("disabled"));
         Assert.Empty(tab.FindAll("button[aria-label^='Edit ']"));
         Assert.Empty(tab.FindAll("button[aria-label^='Delete ']"));
-        Assert.Contains(BuiltInRoles.OperatorName, tab.Find("[data-testid='agent-memory-refusal']").TextContent);
+        Assert.Equal(AgentChatTab.RefusalText, tab.Find("[data-testid='agent-memory-refusal']").TextContent);
     }
 
     [Fact]
-    public void WhenThePersonHoldsEveryRoleOfTheAgent_ThenTheMemoryTabCanBeEdited()
+    public void WhenThePersonMayChat_ThenTheMemoryTabCanBeEdited()
     {
         // Arrange
-        var editor = CreateEditor(personRoles: [BuiltInRoles.OperatorName], agentRoles: [BuiltInRoles.OperatorName]);
+        var editor = CreateEditor(mayChat: true);
 
         // Act
         var tab = Render<AgentMemoryTab>(parameters => parameters.Add(component => component.MemoryEditor, editor));
@@ -122,10 +126,16 @@ public sealed class AgentMemoryAccessTests : BunitContext, IAsyncLifetime
         Assert.Empty(tab.FindAll("[data-testid='agent-memory-refusal']"));
     }
 
-    private AgentMemoryEditor CreateEditor(IReadOnlyCollection<string> personRoles, string[] agentRoles)
+    private RegisteredSubjectProperty GetChatMember() => _agent.TryGetMethodMember(nameof(LlmAgent.ChatAsync))!;
+
+    // The editor as the agent page creates it, for a person who may or may not run the chat operation.
+    private AgentMemoryEditor CreateEditor(bool mayChat)
     {
-        var agent = new LlmAgent(_services, NullLogger<LlmAgent>.Instance) { Roles = agentRoles };
-        var permissions = new TestUserPermissions { HeldRoles = [.. personRoles] };
-        return new AgentMemoryEditor(() => _memory, () => AgentChatAccess.GetRefusal(permissions, agent));
+        if (!mayChat)
+        {
+            _permissions.CannotInvoke.Add(GetChatMember());
+        }
+
+        return new AgentMemoryEditor(() => _memory, () => AgentChatTab.GetRefusal(_permissions, _agent));
     }
 }

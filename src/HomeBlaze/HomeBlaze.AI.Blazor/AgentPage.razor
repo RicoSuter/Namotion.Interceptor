@@ -12,10 +12,10 @@
 
 @if (Agent is { } agent)
 {
-    @* Decided on every render, which a change of the person's roles or of the agent's roles causes. *@
-    var chatRefusal = AgentChatAccess.GetRefusal(Permissions, agent);
-    var isRunNowDenied = chatRefusal is not null || IsDenied(agent, RunNowMember);
-    var isNewConversationDenied = chatRefusal is not null || IsDenied(agent, NewConversationMember);
+    @* Decided on every render, which a change of the person's roles causes. *@
+    var chatRefusal = AgentChatTab.GetRefusal(Permissions, agent);
+    var isRunNowDenied = IsDenied(agent, RunNowMember);
+    var isNewConversationDenied = IsDenied(agent, NewConversationMember);
     @* Fills the viewport below the app bar, so the chat input stays in view and the tab content scrolls on its own.
        The max height caps it to the pane when the page is shown next to its editor. *@
     <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2"
@@ -68,7 +68,7 @@
         <MudTabs Elevation="0" Border="true" MinimumTabWidth="0px" TabHeaderClass="mud-background" TabButtonsClass="px-2 px-sm-4"
                  Class="flex-grow-1 overflow-hidden" TabPanelsClass="flex-grow-1 mt-5 overflow-y-auto">
             <MudTabPanel Text="Chat" PanelClass="mud-height-full"><AgentChatTab Agent="agent" TimeZoneVersion="_timeZoneVersion" /></MudTabPanel>
-            @* The activity and the memory show what the shared conversation produced, so they follow the chat rule. *@
+            @* The activity and the memory show what the shared conversation produced, so only who may chat sees them. *@
             <MudTabPanel Text="Activity">
                 @if (chatRefusal is null)
                 {
@@ -112,7 +112,7 @@
     private volatile bool _renderedIsBusy;
     private volatile ServiceStatus _renderedStatus;
     private string? _renderedStatusMessage;
-    private IReadOnlyCollection<string>? _renderedScopeRoles;
+    private string[]? _renderedRoles;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -140,7 +140,7 @@
             {
                 _memoryEditor = new AgentMemoryEditor(
                     () => agent.IsStorageLoaded ? agent.Memory : null,
-                    () => AgentChatAccess.GetRefusal(Permissions, agent));
+                    () => AgentChatTab.GetRefusal(Permissions, agent));
                 CaptureRenderedState(agent);
                 agent.StateChanged += OnStateChanged;
             }
@@ -155,7 +155,7 @@
              _renderedIsBusy != agent.IsBusy ||
              _renderedStatus != agent.Status ||
              !string.Equals(Volatile.Read(ref _renderedStatusMessage), agent.StatusMessage, StringComparison.Ordinal) ||
-             !ReferenceEquals(Volatile.Read(ref _renderedScopeRoles), ((IRoleScopedSubject)agent).ScopeRoles)))
+             !ReferenceEquals(Volatile.Read(ref _renderedRoles), agent.Roles)))
         {
             RequestRender();
         }
@@ -198,10 +198,10 @@
         _renderedIsBusy = agent.IsBusy;
         _renderedStatus = agent.Status;
         Volatile.Write(ref _renderedStatusMessage, agent.StatusMessage);
-        Volatile.Write(ref _renderedScopeRoles, ((IRoleScopedSubject)agent).ScopeRoles);
+        Volatile.Write(ref _renderedRoles, agent.Roles);
     }
 
-    // A person who may not chat with the agent may not start its turns or reset its conversation either.
+    // Both members carry the opt-in tag agent-chat, and Run Now also requires administration.
     private bool IsDenied(LlmAgent agent, string memberName) =>
         agent.TryGetRegisteredProperty(memberName) is not { } member || !Permissions.CanInvoke(member);
 
@@ -211,8 +211,8 @@
 
     private async Task InvokeOperationAsync(string memberName)
     {
-        // Checked again, as the roles may have changed since the buttons rendered.
-        if (Agent is not { } agent || AgentChatAccess.GetRefusal(Permissions, agent) is not null ||
+        // The invoker checks again, as the roles may have changed since the buttons rendered.
+        if (Agent is not { } agent ||
             agent.TryGetRegisteredProperty(memberName) is not { } member || member.TryGetMethodMetadata() is null)
         {
             return;

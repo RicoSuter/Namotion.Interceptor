@@ -45,9 +45,9 @@ public class ClaudeCliProviderIntegrationTests
         test.Root.Temperature = 21.5m;
 
         // Act
-        await test.Agent.SendMessageAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
+        await test.Agent.ChatAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
         var firstReply = test.Agent.Timeline.Entries[^1];
-        await test.Agent.SendMessageAsync("And the value plus 1?", CancellationToken.None);
+        await test.Agent.ChatAsync("And the value plus 1?", CancellationToken.None);
 
         // Assert
         test.WriteTimeline(_output);

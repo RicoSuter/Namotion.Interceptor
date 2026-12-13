@@ -334,8 +334,6 @@ public class UserPermissionsReadExtensionsTests
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => false;
-
-        public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles) => ActThroughResult.Refuse(roles);
     }
 }
 

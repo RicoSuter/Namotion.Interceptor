@@ -6,6 +6,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.ClaudeCli;
 using HomeBlaze.AI.OpenAi;
 using HomeBlaze.AI.ClaudeCli.Tests;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
@@ -141,6 +142,24 @@ public class AgentPageTests
                 Assert.False(overflows, $"The stat tiles overflow at a width of {width} px.");
             }
         });
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenChatAndHistoryAreHidden()
+    {
+        // Arrange
+        var userName = TestNames.Create("operator");
+        await using var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName);
+        var page = await _fixture.CreatePageAsync(SignedInAs.User(userName));
+
+        // Act
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/{AgentPath}");
+
+        // Assert
+        await Assertions.Expect(page.GetByTestId("agent-chat-refusal")).ToContainTextAsync("agent-chat", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(page.GetByTestId("agent-chat-input").Locator("textarea")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("agent-timeline-row")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("agent-new-conversation")).ToBeDisabledAsync();
     }
 
     [Fact]

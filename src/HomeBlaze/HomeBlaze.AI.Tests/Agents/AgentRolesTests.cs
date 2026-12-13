@@ -85,7 +85,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("Rewrite the notes.", CancellationToken.None);
+        await agent.ChatAsync("Rewrite the notes.", CancellationToken.None);
 
         // Assert
         Assert.Equal("Operation 'ReplaceContent' is not permitted. The access policy does not allow it.", error);
@@ -113,7 +113,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         test.Root.Temperature = 20;
 
         // Act
-        await test.Agent.SendMessageAsync("Make it warmer.", CancellationToken.None);
+        await test.Agent.ChatAsync("Make it warmer.", CancellationToken.None);
 
         // Assert
         Assert.Contains(RefusalSentence, setPropertyResult);
@@ -254,7 +254,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert: invoke_operation asks the policy for execute.
         var policy = ((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy!;
@@ -284,7 +284,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             .ToArray();
 
         // Act
-        await agent.SendMessageAsync("Hello", CancellationToken.None);
+        await agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.Equal(AgentToolSet.DefaultAllowedTools, agent.AllowedTools);
@@ -316,7 +316,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         var statusAfterStart = (test.Agent.Status, test.Agent.StatusMessage);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.Equal(ServiceStatus.Error, statusAfterStart.Status);
@@ -339,7 +339,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
             agent => agent.Roles = setToNull ? null! : []);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         var policy = Assert.IsType<AuthorizationMcpAccessPolicy>(((TestAgentToolSource)test.Services.ToolSource).LastAccessPolicy);
@@ -411,7 +411,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("Read the temperature twice.", CancellationToken.None);
+        await agent.ChatAsync("Read the temperature twice.", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, results.Count);
@@ -454,7 +454,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("List the methods twice.", CancellationToken.None);
+        await agent.ChatAsync("List the methods twice.", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, results.Count);
@@ -513,7 +513,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("Read the notes.", CancellationToken.None);
+        await agent.ChatAsync("Read the notes.", CancellationToken.None);
 
         // Assert
         var page = Assert.IsType<MarkdownFile>(graph.Storage.Children["Notes.md"]);
@@ -543,7 +543,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("Read the notes.", CancellationToken.None);
+        await agent.ChatAsync("Read the notes.", CancellationToken.None);
 
         // Assert
         Assert.Equal([BuiltInRoles.OperatorName], agent.Roles);
@@ -660,7 +660,7 @@ public sealed class AgentRolesTests : IAsyncLifetime
         await AttachAndWaitForStartAsync(graph, agent);
 
         // Act
-        await agent.SendMessageAsync("Add a role.", CancellationToken.None);
+        await agent.ChatAsync("Add a role.", CancellationToken.None);
 
         // Assert
         Assert.Equal([BuiltInRoles.AgentName], agent.Roles);
@@ -848,7 +848,6 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.False(permissions.CanWrite(temperature));
         Assert.False(permissions.CanInvoke(temperature));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]
@@ -874,7 +873,6 @@ public sealed class AgentRolesTests : IAsyncLifetime
         Assert.True(permissions.CanRead(temperature));
         Assert.True(permissions.IsVisible(graph.Storage.TryGetRegisteredSubject()!));
         Assert.False(permissions.CanAdminister(temperature));
-        Assert.Equal([BuiltInRoles.ReaderName], permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
     }
 
     [Fact]

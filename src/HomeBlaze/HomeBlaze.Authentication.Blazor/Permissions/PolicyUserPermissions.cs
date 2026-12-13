@@ -69,14 +69,6 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     /// <inheritdoc />
     public bool IsVisible(RegisteredSubject subject) => _permissions.IsVisible(subject);
 
-    /// <inheritdoc />
-    public ActThroughResult GetActThrough(IReadOnlyCollection<string> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-
-        return _permissions.GetActThrough(roles);
-    }
-
     public void Dispose()
     {
         _authorizationService.PoliciesChanged -= OnChanged;

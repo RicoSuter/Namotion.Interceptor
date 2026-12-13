@@ -38,7 +38,7 @@ public class OpenAiProviderIntegrationTests
         test.Root.Temperature = 21.5m;
 
         // Act
-        await test.Agent.SendMessageAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
+        await test.Agent.ChatAsync("What is the value of /Temperature? Use the get_property tool.", CancellationToken.None);
 
         // Assert
         test.WriteTimeline(_output);

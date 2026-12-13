@@ -5,7 +5,6 @@ using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Authorization;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -101,18 +100,17 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenTheRolesOfTheAgentChangeWhileItsPageIsOpen_ThenTheActivityAndTheMemoryFollow()
+    public void WhenAgentChatIsTakenAwayWhileThePageIsOpen_ThenTheActivityAndTheMemoryFollow()
     {
         // Arrange
-        Permissions.IsFullAdministrator = false;
-        Permissions.HeldRoles.Add(BuiltInRoles.OperatorName);
-        _agent.Roles = [BuiltInRoles.OperatorName];
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
         page.FindAll(".mud-tab").First(tab => tab.TextContent.Contains("Activity", StringComparison.Ordinal)).Click();
         var refusedBefore = page.FindAll("[data-testid='agent-activity-refusal']").Count;
 
         // Act
-        _agent.Roles = [BuiltInRoles.EverythingName];
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("Chat")!);
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("NewConversation")!);
+        Permissions.RaiseChanged();
 
         // Assert
         Assert.Equal(0, refusedBefore);

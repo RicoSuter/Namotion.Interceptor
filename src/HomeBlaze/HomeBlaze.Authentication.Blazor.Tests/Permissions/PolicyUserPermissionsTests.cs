@@ -89,33 +89,6 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenAConfigurationMemberIsRoleScoped_ThenAFullAdministratorOutsideTheScopeCannotWriteIt()
-    {
-        // Arrange: kid has deny rules that the scope roles lack, so the full administrator holding it may not act through them
-        var kidRole = new AuthorizationRole
-        {
-            Name = "kid",
-            Deny = [new PermissionRule { Paths = ["Heating/**"], Actions = [PermissionAction.Write] }]
-        };
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [kidRole]);
-        var scoped = new PermissionsTestScopedDevice { ScopedMemberName = nameof(PermissionsTestScopedDevice.Host), ScopeRoles = [BuiltInRoles.OperatorName] };
-        graph.Root.Children = new Dictionary<string, IInterceptorSubject>(graph.Root.Children) { ["Scoped"] = scoped };
-        var host = scoped.TryGetRegisteredSubject()!.TryGetProperty(nameof(PermissionsTestScopedDevice.Host))!;
-        var outsideAdministrator = PrincipalPermissions.Create(graph.AuthorizationService, [kidRole.Name], PrincipalKind.Person, isAdministrator: true);
-        var administrator = PrincipalPermissions.Create(graph.AuthorizationService, [], PrincipalKind.Person, isAdministrator: true);
-        Assert.True(outsideAdministrator.Principal.IsFullAdministrator);
-        Assert.False(outsideAdministrator.CanAdminister(host));
-
-        // Act
-        var outsideAdministratorCanWrite = outsideAdministrator.CanWrite(host);
-        var administratorCanWrite = administrator.CanWrite(host);
-
-        // Assert
-        Assert.False(outsideAdministratorCanWrite);
-        Assert.True(administratorCanWrite);
-    }
-
-    [Fact]
     public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvokedNorEdited()
     {
         // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running
@@ -183,7 +156,7 @@ public class PolicyUserPermissionsTests
         // Assert
         Assert.False(graph.Permissions.CanWrite(temperature));
         Assert.False(graph.Permissions.IsVisible(graph.Device.TryGetRegisteredSubject()!));
-        Assert.Equal([BuiltInRoles.ReaderName], graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
+        Assert.False(graph.Permissions.IsFullAdministrator);
         Assert.False(added.Succeeded);
         Assert.Null(graph.UserStore.GetUserId("kid"));
     }
@@ -213,43 +186,6 @@ public class PolicyUserPermissionsTests
         Assert.NotNull(roleAdministration.GetConcurrencyStamp("family"));
         Assert.Null(roleAdministration.GetConcurrencyStamp("guests"));
         Assert.Null(roleAdministration.GetConcurrencyStamp("household"));
-    }
-
-    [Fact]
-    public async Task WhenTheUserHoldsARoleThatIncludesAnother_ThenTheyHoldBothButNotTheOneAbove()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
-
-        // Act & Assert
-        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName, BuiltInRoles.ReaderName.ToLowerInvariant()]).MissingRoles);
-        Assert.Equal(["somecustomrole"], graph.Permissions.GetActThrough([BuiltInRoles.ReaderName, "somecustomrole"]).MissingRoles);
-        Assert.Equal([BuiltInRoles.EverythingName], graph.Permissions.GetActThrough([BuiltInRoles.EverythingName]).MissingRoles);
-    }
-
-    [Fact]
-    public async Task WhenTheUserIsAnAdministrator_ThenTheyHoldAnyRole()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: [], isAdministrator: true);
-
-        // Act
-        var result = graph.Permissions.GetActThrough(["somecustomrole", "other"]);
-
-        // Assert
-        Assert.True(result.IsAllowed);
-        Assert.Empty(result.MissingRoles);
-    }
-
-    [Fact]
-    public async Task WhenNoUserIsSignedIn_ThenTheyHoldTheRolesOfAnonymous()
-    {
-        // Arrange
-        await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, anonymousRoles: [BuiltInRoles.ReaderName]);
-
-        // Act & Assert
-        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.ReaderName]).MissingRoles);
-        Assert.Equal([BuiltInRoles.OperatorName], graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles);
     }
 
     [Fact]
@@ -462,15 +398,14 @@ public class PolicyUserPermissionsTests
         var temperature = graph.Device.TryGetRegisteredSubject()!.TryGetProperty("Temperature")!;
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         graph.Permissions.Changed += () => changed.TrySetResult();
-        var missingBefore = graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles;
+        var couldWriteBefore = graph.Permissions.CanWrite(temperature);
 
         // Act
         await graph.SetRolesAsync([BuiltInRoles.OperatorName]);
 
         // Assert
-        Assert.Equal([BuiltInRoles.OperatorName], missingBefore);
+        Assert.False(couldWriteBefore);
         await changed.Task.WaitAsync(TestTimeouts.Default);
-        Assert.Empty(graph.Permissions.GetActThrough([BuiltInRoles.OperatorName]).MissingRoles);
         Assert.True(graph.Permissions.CanWrite(temperature));
     }
 
