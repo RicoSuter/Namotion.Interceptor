@@ -41,8 +41,8 @@ public static class MemberTags
     public const string Administration = "administration";
 
     /// <summary>
-    /// A member of an <see cref="Authorization"/> or a <see cref="Role"/>: the roles and their rules. An opt-in tag, see
-    /// <see cref="OptIn"/>.
+    /// A member of an <see cref="Authorization"/>, a <see cref="Role"/> or a <see cref="User"/>: the roles, their rules and
+    /// the users. An opt-in tag, see <see cref="OptIn"/>.
     /// </summary>
     public const string AccessControl = "access-control";
 

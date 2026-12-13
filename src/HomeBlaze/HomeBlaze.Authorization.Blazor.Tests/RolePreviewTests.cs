@@ -153,7 +153,8 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
     [Theory]
     [InlineData(PrincipalKind.Person, "Allow, read: No role allows it (not covered: name the opt-in tag 'access-control' in Tags).")]
-    [InlineData(PrincipalKind.NonHuman, "Allow, read: Denied by a system rule: deny read, write, execute, history · types: HomeBlaze.Authorization.Authorization, HomeBlaze.Authorization.Role, HomeBlaze.Authorization.User.")]
+    [InlineData(PrincipalKind.NonHuman, "Allow, read: No role allows it (not covered: name the opt-in tag 'access-control' in Tags).")]
+    [InlineData(PrincipalKind.Anonymous, "Allow, read: Denied by a system rule: deny read, write, execute, history · tags: access-control.")]
     public async Task WhenAnOptInMemberIsPreviewed_ThenOnlyAMemberThatNoRuleDecidedGetsTheOptInHint(PrincipalKind kind, string expected)
     {
         // Arrange
@@ -355,8 +356,8 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
     [Theory]
     [InlineData(PrincipalKind.Person, Allowed)]
-    [InlineData(PrincipalKind.NonHuman, Denied)]
-    [InlineData(PrincipalKind.Anonymous, Allowed)]
+    [InlineData(PrincipalKind.NonHuman, Allowed)]
+    [InlineData(PrincipalKind.Anonymous, Denied)]
     public async Task WhenTheRoleIsPreviewedAsAKindOfPrincipal_ThenReadingTheAuthorizationFollowsTheSystemRulesOfThatKind(PrincipalKind kind, string expectedRead)
     {
         // Arrange

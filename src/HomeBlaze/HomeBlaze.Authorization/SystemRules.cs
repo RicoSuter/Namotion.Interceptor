@@ -8,7 +8,27 @@ namespace HomeBlaze.Authorization;
 /// </summary>
 public static class SystemRules
 {
-    // Administration: reserved for administrators, whose rule set has none of these.
+    private static readonly ImmutableArray<string> AccessControlTypes = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!];
+
+    // Everyone, administrators included.
+    private static readonly PermissionRule SecretReads =
+        new() { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, AuthorizationActions.History] };
+
+    // They change only through their operations.
+    private static readonly PermissionRule AccessControlWrites =
+        new() { Types = AccessControlTypes, Actions = [PermissionAction.Write] };
+
+    // Without the administrator setting.
+    private static readonly PermissionRule PrivateUserDetails = new()
+    {
+        Types = [typeof(User).FullName!],
+        Paths = ["**/" + nameof(User.Email), "**/" + nameof(User.LastLogin), "**/" + nameof(User.SignInLockedOutUntil)],
+        Actions = AuthorizationActions.All
+    };
+
+    private static readonly PermissionRule AccessControlExecutesAndHistory =
+        new() { Types = AccessControlTypes, Actions = [AuthorizationActions.Execute, AuthorizationActions.History] };
+
     private static readonly PermissionRule ConfigurationWrites =
         new() { Tags = [MemberTags.Configuration], Actions = [PermissionAction.Write] };
 
@@ -18,30 +38,27 @@ public static class SystemRules
     private static readonly PermissionRule SubjectsWrites =
         new() { Tags = [MemberTags.Subjects], Actions = [PermissionAction.Write] };
 
+    // Unattended or anonymous: agents, MCP clients and visitors.
+    private static readonly PermissionRule AccountState = new()
+    {
+        Types = [typeof(User).FullName!],
+        Paths = ["**/" + nameof(User.MustChangePassword), "**/" + nameof(User.IsLocked), "**/" + nameof(User.HasKey)],
+        Actions = AuthorizationActions.All
+    };
+
+    private static readonly PermissionRule ConfirmationExecutes =
+        new() { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] };
+
     private static readonly PermissionRule AgentsAllActions =
         new() { Types = [typeof(IAgentPrincipal).FullName!], Actions = AuthorizationActions.All };
 
-    private static readonly ImmutableArray<PermissionRule> NonHuman =
-    [
-        new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.History] },
-        ConfigurationWrites,
-        AdministrationExecutes,
-        SubjectsWrites,
-        new PermissionRule { Tags = [MemberTags.RequiresConfirmation], Actions = [AuthorizationActions.Execute] },
-        new PermissionRule { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] },
-        AgentsAllActions,
-        new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!], Actions = AuthorizationActions.All }
-    ];
+    // Agents and MCP clients.
+    private static readonly PermissionRule UserInterfaceExecutes =
+        new() { Tags = [MemberTags.RequiresUserInterface], Actions = [AuthorizationActions.Execute] };
 
-    private static readonly ImmutableArray<PermissionRule> Person =
-    [
-        new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, AuthorizationActions.History] },
-        ConfigurationWrites,
-        AdministrationExecutes,
-        SubjectsWrites,
-        new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!], Actions = [PermissionAction.Write, AuthorizationActions.Execute] },
-        new PermissionRule { Types = [typeof(User).FullName!], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.Execute, AuthorizationActions.History] }
-    ];
+    // Visitors.
+    private static readonly PermissionRule AccessControlAllActions =
+        new() { Tags = [MemberTags.AccessControl], Actions = AuthorizationActions.All };
 
     // Named by its full name, as HomeBlaze.Authorization does not reference HomeBlaze.Storage.
     private static readonly PermissionRule PageEditingExecutes = new()
@@ -51,24 +68,34 @@ public static class SystemRules
         Actions = [AuthorizationActions.Execute]
     };
 
-    // Visitors never reach agents, also with a role that names the opt-in tag agent-chat, and never edit pages.
-    private static readonly ImmutableArray<PermissionRule> Anonymous = [.. Person, AgentsAllActions, PageEditingExecutes];
+    private static readonly ImmutableArray<PermissionRule> Administrator = [SecretReads, AccessControlWrites];
 
-    private static readonly ImmutableArray<PermissionRule> Administrator =
+    private static readonly ImmutableArray<PermissionRule> Person =
     [
-        new PermissionRule { Tags = [MemberTags.Secret], Actions = [PermissionAction.Read, AuthorizationActions.History] },
-        new PermissionRule { Types = [typeof(Authorization).FullName!, typeof(Role).FullName!, typeof(User).FullName!], Actions = [PermissionAction.Write] }
+        .. Administrator,
+        PrivateUserDetails,
+        AccessControlExecutesAndHistory,
+        ConfigurationWrites,
+        AdministrationExecutes,
+        SubjectsWrites
     ];
+
+    private static readonly ImmutableArray<PermissionRule> NonHuman =
+        [.. Person, AccountState, ConfirmationExecutes, AgentsAllActions, UserInterfaceExecutes];
+
+    private static readonly ImmutableArray<PermissionRule> Anonymous =
+        [.. Person, AccountState, ConfirmationExecutes, AgentsAllActions, AccessControlAllActions, PageEditingExecutes];
 
     /// <summary>
     /// Gets the deny rules compiled into every policy of <paramref name="kind"/> without the administrator setting, see
-    /// <see cref="ForAdministrator"/>, whatever the roles allow. Every kind: secrets are never read nor their history, and
-    /// the administration that only administrators do is denied: configuration and the members that hold subjects are
-    /// never written, and administration operations never executed. Agents and MCP clients additionally never write
-    /// secrets, execute operations that require confirmation or a user interface, or touch agents (see
-    /// <see cref="IAgentPrincipal"/>), the authorization, roles and users. People and visitors who are not signed in never
-    /// write or execute on the authorization and roles and never touch users through these actions; visitors never touch
-    /// agents either and never run Replace Text and Replace Content of a Markdown page.
+    /// <see cref="ForAdministrator"/>, whatever the roles allow. Every kind: secrets are never read nor their history; the
+    /// authorization, roles and users are never written, run or their history read; the private details of users (email,
+    /// last sign-in, sign-in blocked until) are denied every action; and configuration and the members that hold subjects
+    /// are never written, and administration operations never run. Agents, MCP clients and visitors additionally are
+    /// denied every action on the account state of users (must change password, locked, has a key) and on agents (see
+    /// <see cref="IAgentPrincipal"/>), and never run operations that require confirmation. Agents and MCP clients never run
+    /// operations that require a user interface; visitors are denied every action on the members tagged
+    /// <see cref="MemberTags.AccessControl"/> and never run Replace Text and Replace Content of a Markdown page.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {

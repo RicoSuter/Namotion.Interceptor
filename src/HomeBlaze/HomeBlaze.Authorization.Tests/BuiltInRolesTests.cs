@@ -288,7 +288,7 @@ public class BuiltInRolesTests
     }
 
     [Fact]
-    public void WhenTheRoleAllowsAll_ThenTheSystemRulesDenyEverythingOnTheAuthorizationAndItsRoles()
+    public void WhenTheRoleAllowsAll_ThenTheSystemRulesLeaveAnAgentOnlyReadOnTheAuthorizationAndItsRoles()
     {
         // Arrange
         var context = TestContext.Create();
@@ -297,9 +297,18 @@ public class BuiltInRolesTests
         var role = authorization.Roles["myrole"];
         var policy = Compile(TestRoles.AllowAllName, authorization);
 
-        // Act & Assert
-        AssertDeniesEveryAction(policy, authorization.TryGetRegisteredSubject()!);
-        AssertDeniesEveryAction(policy, role.TryGetRegisteredSubject()!);
+        // Act
+        var members = authorization.TryGetRegisteredSubject()!.Properties.Concat(role.TryGetRegisteredSubject()!.Properties).ToList();
+
+        // Assert
+        Assert.NotEmpty(members);
+        foreach (var member in members)
+        {
+            Assert.True(policy.IsAllowed(member, PermissionAction.Read), member.Name);
+            Assert.False(policy.IsAllowed(member, PermissionAction.Write), member.Name);
+            Assert.False(policy.IsAllowed(member, AuthorizationActions.Execute), member.Name);
+            Assert.False(policy.IsAllowed(member, AuthorizationActions.History), member.Name);
+        }
     }
 
     private static void AssertDeniesEveryAction(AuthorizationPolicy policy, RegisteredSubject subject)

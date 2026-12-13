@@ -14,9 +14,9 @@ namespace HomeBlaze.Authorization;
 /// <summary>
 /// Tags members from the HomeBlaze markers, see <see cref="MemberTags"/>: state, configuration and secrets, queries,
 /// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
-/// attributes and metadata, every member of an <see cref="Authorization"/> or a <see cref="Role"/> as access control, and
-/// every member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration as agent chat. A query marked
-/// <see cref="QueryAttribute.IsUnfiltered"/> has no tag <see cref="MemberTags.Query"/>.
+/// attributes and metadata, every member of an <see cref="Authorization"/>, a <see cref="Role"/> or a <see cref="User"/>
+/// as access control, and every member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration as agent
+/// chat. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -77,7 +77,7 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     internal static ImmutableArray<string> GetMetadataTags(RegisteredSubject subject, bool isAttribute)
     {
         var markers = isAttribute ? Markers.Attribute | Markers.Metadata : Markers.Metadata;
-        markers = subject.Subject is Authorization or Role ? markers | Markers.AccessControl : markers;
+        markers = subject.Subject is Authorization or Role or User ? markers | Markers.AccessControl : markers;
         return GetSharedTags(subject.Subject is IAgentPrincipal ? markers | Markers.AgentChat : markers);
     }
 
@@ -114,7 +114,7 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             markers |= Markers.Metadata;
         }
 
-        if (member.Parent.Subject is Authorization or Role)
+        if (member.Parent.Subject is Authorization or Role or User)
         {
             markers |= Markers.AccessControl;
         }

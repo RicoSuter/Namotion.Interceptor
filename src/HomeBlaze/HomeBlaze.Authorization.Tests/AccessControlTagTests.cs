@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Internal;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
@@ -60,6 +61,34 @@ public class AccessControlTagTests
 
         // Assert
         Assert.All(decisions, decision => Assert.NotNull(decision.AllowedByRule));
+    }
+
+    [Fact]
+    public void WhenAnyRegisteredMemberOfUserIsTagged_ThenItCarriesAccessControl()
+    {
+        // Arrange
+        var user = new User(TestContext.Create()).TryGetRegisteredSubject()!;
+        TestMetadata.AddPropertyMetadata(user, nameof(User.Email));
+        TestMetadata.AddSubjectMetadata(user);
+        var provider = new HomeBlazeMemberTagProvider();
+
+        // Act
+        var untagged = user.Properties
+            .Where(member => !provider.GetTags(member).Contains(MemberTags.AccessControl))
+            .Select(member => member.Name)
+            .ToList();
+
+        // Assert
+        Assert.Empty(untagged);
+        var names = user.Properties.Select(member => member.Name).ToList();
+        Assert.Contains(nameof(User.IsAdministrator), names);
+        Assert.Contains(nameof(User.Roles), names);
+        Assert.Contains(nameof(User.IsRemoveEnabled), names);
+        Assert.Contains("Lock", names);
+        Assert.Contains(user.Properties, member => member.IsAttribute);
+        Assert.Contains(KnownAttributes.Metadata, names);
+        Assert.Contains(MemberTags.AccessControl, HomeBlazeMemberTagProvider.GetMetadataTags(user, isAttribute: false));
+        Assert.Contains(MemberTags.AccessControl, HomeBlazeMemberTagProvider.GetMetadataTags(user, isAttribute: true));
     }
 
     private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()

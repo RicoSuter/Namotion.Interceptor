@@ -243,7 +243,8 @@ public class HomeBlazeMemberTagProviderTests
                 role,
                 new TagTestSubject(context).TryGetRegisteredSubject()!,
                 new TestAgent(context).TryGetRegisteredSubject()!,
-                new TestPrincipal(context).TryGetRegisteredSubject()!
+                new TestPrincipal(context).TryGetRegisteredSubject()!,
+                new User(context).TryGetRegisteredSubject()!
             }
             .SelectMany(GetMembersWithMetadata)
             .ToList();

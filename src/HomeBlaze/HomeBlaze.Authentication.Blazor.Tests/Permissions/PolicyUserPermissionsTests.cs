@@ -275,16 +275,21 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserIsAllowedAllWithoutTheFlag_ThenUsersStayHidden()
+    public async Task WhenTheUserIsAllowedAllWithoutTheFlag_ThenUsersAreReadWithoutPrivateDetailsAndNotAdministered()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [TestRoles.AllowAllName], customRoles: [TestRoles.AllowAll()]);
         var kid = (await graph.AddUserAsync("kid")).TryGetRegisteredSubject()!;
 
-        // Act & Assert
+        // Act & Assert: allow-all names the opt-in tag access-control; the system rules keep the private details and
+        // the administration of users for administrators.
         Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
-        Assert.False(graph.Permissions.IsVisible(kid));
-        Assert.False(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
+        Assert.True(graph.Permissions.IsVisible(kid));
+        Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Roles))!));
+        Assert.True(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.MustChangePassword))!));
+        Assert.False(graph.Permissions.CanRead(kid.TryGetProperty(nameof(User.Email))!));
+        Assert.False(graph.Permissions.CanReadHistory(kid.TryGetProperty(nameof(User.Roles))!));
+        Assert.False(graph.Permissions.CanInvoke(kid.TryGetProperty("SetRoles")!));
         Assert.False(graph.Permissions.CanAdminister(kid.TryGetProperty(nameof(User.Roles))!));
     }
 
@@ -316,7 +321,7 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenNoUserIsSignedInAndAnonymousIsAllowedAll_ThenUsersStayHidden()
+    public async Task WhenNoUserIsSignedInAndAnonymousIsAllowedAll_ThenTheAuthorizationAndUsersStayHidden()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()], anonymousRoles: [TestRoles.AllowAllName]);
@@ -324,14 +329,14 @@ public class PolicyUserPermissionsTests
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
         // Act & Assert
-        Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
+        Assert.False(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.IsVisible(admin));
         Assert.False(graph.Permissions.CanRead(userName));
         Assert.False(graph.Permissions.CanReadHistory(userName));
     }
 
     [Fact]
-    public async Task WhenAnAgentIsAllowedAll_ThenItNeitherSeesUsersNorReadsTheirMembers()
+    public async Task WhenAnAgentIsAllowedAll_ThenItReadsUsersButNotTheirPrivateDetailsAccountStateOrHistory()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null, customRoles: [TestRoles.AllowAll()]);
@@ -343,11 +348,15 @@ public class PolicyUserPermissionsTests
         var permissions = PrincipalPermissions.Create(graph.AuthorizationService, [TestRoles.AllowAllName], PrincipalKind.NonHuman, isAdministrator: false);
 
         // Assert
-        Assert.False(policy.CanRead(userName));
-        Assert.False(policy.IsReadable(admin));
-        Assert.False(permissions.CanRead(userName));
+        Assert.True(policy.CanRead(userName));
+        Assert.True(permissions.IsVisible(admin));
+        Assert.True(permissions.CanRead(userName));
         Assert.False(permissions.CanReadHistory(userName));
-        Assert.False(permissions.IsVisible(admin));
+        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.Email))!));
+        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.LastLogin))!));
+        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.MustChangePassword))!));
+        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.IsLocked))!));
+        Assert.False(permissions.CanRead(admin.TryGetProperty(nameof(User.HasKey))!));
     }
 
     [Fact]
