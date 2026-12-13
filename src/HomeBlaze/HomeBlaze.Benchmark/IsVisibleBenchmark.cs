@@ -139,7 +139,7 @@ public class IsVisibleBenchmark
         var visible = 0;
         foreach (var subject in _subjects)
         {
-            if (permissions.IsVisible(subject))
+            if (permissions.CanRead(subject))
             {
                 visible++;
             }

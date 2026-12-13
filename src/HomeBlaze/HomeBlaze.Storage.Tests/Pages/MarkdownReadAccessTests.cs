@@ -241,7 +241,7 @@ public class MarkdownReadAccessTests
 
         // Assert
         Assert.True(permissions.Principal.Policy.CanRead(power));
-        Assert.False(permissions.IsVisible(meter));
+        Assert.False(permissions.CanRead(meter));
         Assert.Equal("Power: []", GetLastLine(evaluated));
     }
 

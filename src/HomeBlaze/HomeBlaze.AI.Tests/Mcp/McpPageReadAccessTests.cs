@@ -52,7 +52,7 @@ public class McpPageReadAccessTests
         var title = registered.TryGetProperty(nameof(TestThing.Title))!;
 
         // Act & Assert
-        Assert.False(permissions.IsVisible(registered));
+        Assert.False(permissions.CanRead(registered));
         Assert.False(permissions.CanRead(title));
         Assert.False(permissions.CanReadHistory(title));
         Assert.False(permissions.CanInvoke(title));

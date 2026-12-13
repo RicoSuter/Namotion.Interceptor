@@ -178,7 +178,7 @@
     // viewer may read it.
     private (string? Url, string? Title) GetProviderLink()
     {
-        if (Agent.GetProvider() is not IInterceptorSubject provider || !Permissions.IsVisible(provider))
+        if (Agent.GetProvider() is not IInterceptorSubject provider || !Permissions.CanRead(provider))
         {
             return (null, null);
         }

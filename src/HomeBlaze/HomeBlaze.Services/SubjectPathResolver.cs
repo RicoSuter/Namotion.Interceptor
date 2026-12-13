@@ -209,7 +209,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             }
 
             // The members below are checked on the way down, which shows each subject they lead to only when this one is shown.
-            if (!permissions.IsVisible(current))
+            if (!permissions.CanRead(current))
                 return null;
 
             if (string.IsNullOrEmpty(remaining))

@@ -21,7 +21,16 @@ public static class MetadataAuthorization
     /// Metadata that does not exist yet is described with its member name as the path segment, so the path provider of
     /// the policy must name existing metadata by its member name too.
     /// </remarks>
-    public static bool CanWriteMetadata(this AuthorizationPolicy policy, RegisteredSubject subject, string? propertyName)
+    public static bool CanWriteMetadata(this AuthorizationPolicy policy, RegisteredSubject subject, string? propertyName) =>
+        IsAllowed(policy, subject, propertyName, PermissionAction.Write);
+
+    /// <summary>
+    /// Whether the policy allows to read the metadata, decided as <see cref="CanWriteMetadata"/> decides about writing it.
+    /// </summary>
+    internal static bool CanReadMetadata(this AuthorizationPolicy policy, RegisteredSubject subject, string? propertyName) =>
+        IsAllowed(policy, subject, propertyName, PermissionAction.Read);
+
+    private static bool IsAllowed(AuthorizationPolicy policy, RegisteredSubject subject, string? propertyName, PermissionAction action)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(subject);
@@ -33,8 +42,8 @@ public static class MetadataAuthorization
 
         var name = MetadataValues.GetMemberName(propertyName);
         return subject.TryGetProperty(name) is { } member
-            ? policy.CanWrite(member)
-            : policy.IsAllowed(Describe(subject, name, isAttribute: propertyName is not null), PermissionAction.Write);
+            ? policy.IsAllowed(member, action)
+            : policy.IsAllowed(Describe(subject, name, isAttribute: propertyName is not null), action);
     }
 
     // The name is also the segment, as the path provider of the rules names the member.

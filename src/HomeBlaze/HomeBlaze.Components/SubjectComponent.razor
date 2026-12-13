@@ -343,7 +343,7 @@
             _ = PathResolver.PathsVersion;
         }
 
-        return Permissions.IsVisible(subject);
+        return Permissions.CanRead(subject);
     }
 
     private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);

@@ -63,15 +63,15 @@ public sealed class PrincipalPermissionsTests : IDisposable
         var registeredDevice = device.TryGetRegisteredSubject()!;
         var administrator = TestPrincipals.Administrator(_service);
         var reader = PrincipalPermissions.Create(_service, [BuiltInRoles.ReaderName], PrincipalKind.Person, isAdministrator: false);
-        Assert.True(administrator.IsVisible(registeredDevice));
-        Assert.True(administrator.RemembersVisibility(registeredDevice));
+        Assert.True(administrator.CanRead(registeredDevice));
+        Assert.True(administrator.RemembersSubjectRead(registeredDevice));
 
         // Act
         _root.Children = new Dictionary<string, IInterceptorSubject>();
-        reader.IsVisible(_root.TryGetRegisteredSubject()!);
+        reader.CanRead(_root.TryGetRegisteredSubject()!);
 
         // Assert
-        Assert.False(administrator.RemembersVisibility(registeredDevice));
+        Assert.False(administrator.RemembersSubjectRead(registeredDevice));
     }
 
     [Fact]
@@ -82,15 +82,15 @@ public sealed class PrincipalPermissionsTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var registeredDevice = device.TryGetRegisteredSubject()!;
         var permissions = TestPrincipals.Administrator(_service);
-        permissions.IsVisible(_root.TryGetRegisteredSubject()!);
+        permissions.CanRead(_root.TryGetRegisteredSubject()!);
         permissions.DropStaleMemos(_service.GraphVersion + 1);
 
         // Act
-        var isVisible = permissions.IsVisible(registeredDevice);
+        var canRead = permissions.CanRead(registeredDevice);
 
         // Assert
-        Assert.True(isVisible);
-        Assert.False(permissions.RemembersVisibility(registeredDevice));
+        Assert.True(canRead);
+        Assert.False(permissions.RemembersSubjectRead(registeredDevice));
     }
 
     [Fact]
@@ -101,14 +101,14 @@ public sealed class PrincipalPermissionsTests : IDisposable
         _root.Children = new Dictionary<string, IInterceptorSubject> { ["Device"] = device };
         var registeredDevice = device.TryGetRegisteredSubject()!;
         var permissions = TestPrincipals.Administrator(_service);
-        permissions.IsVisible(registeredDevice);
+        permissions.CanRead(registeredDevice);
 
         // Act
         permissions.DropStaleMemos(_service.GraphVersion);
         permissions.DropStaleMemos(_service.GraphVersion - 1);
 
         // Assert
-        Assert.True(permissions.RemembersVisibility(registeredDevice));
+        Assert.True(permissions.RemembersSubjectRead(registeredDevice));
     }
 
     [Fact]
@@ -184,6 +184,169 @@ public sealed class PrincipalPermissionsTests : IDisposable
         Assert.True(canDelete);
         Assert.True(administrator.CanWrite(children));
         Assert.True(administrator.CanAdminister(children));
+    }
+
+    [Fact]
+    public void WhenARoleAllowsExecuteWithoutRead_ThenTheOperationIsNotInvocable()
+    {
+        // Arrange
+        var device = AddDevice(new Dictionary<string, Role>
+        {
+            ["start-without-read"] = new()
+            {
+                Includes = [BuiltInRoles.ReaderName],
+                Allow = [new PermissionRule { Paths = ["Device/Start"], Actions = [AuthorizationActions.Execute] }],
+                Deny = [new PermissionRule { Paths = ["Device/Start"], Actions = [PermissionAction.Read] }]
+            }
+        });
+        var permissions = PrincipalPermissions.Create(_service, ["start-without-read"], PrincipalKind.Person, isAdministrator: false);
+        var start = GetMember(device, "Start");
+
+        // Act
+        var canInvoke = permissions.CanInvoke(start);
+
+        // Assert
+        Assert.True(permissions.Principal.Policy.IsAllowed(start, AuthorizationActions.Execute));
+        Assert.True(permissions.CanRead(device.TryGetRegisteredSubject()!));
+        Assert.False(canInvoke);
+    }
+
+    [Fact]
+    public void WhenARoleAllowsWriteWithoutRead_ThenThePropertyIsNotWritable()
+    {
+        // Arrange
+        var device = AddDevice(new Dictionary<string, Role>
+        {
+            ["plain-without-read"] = new()
+            {
+                Includes = [BuiltInRoles.ReaderName],
+                Allow = [new PermissionRule { Paths = ["Device/Plain"], Actions = [PermissionAction.Write] }],
+                Deny = [new PermissionRule { Paths = ["Device/Plain"], Actions = [PermissionAction.Read] }]
+            }
+        });
+        var permissions = PrincipalPermissions.Create(_service, ["plain-without-read"], PrincipalKind.Person, isAdministrator: false);
+        var plain = GetMember(device, nameof(TagTestSubject.Plain));
+
+        // Act
+        var canWrite = permissions.CanWrite(plain);
+
+        // Assert
+        Assert.True(permissions.Principal.Policy.CanWrite(plain));
+        Assert.True(permissions.CanRead(device.TryGetRegisteredSubject()!));
+        Assert.False(canWrite);
+    }
+
+    [Fact]
+    public void WhenARoleAllowsHistoryWithoutRead_ThenHistoryIsDenied()
+    {
+        // Arrange
+        var device = AddDevice(new Dictionary<string, Role>
+        {
+            ["history-without-read"] = new()
+            {
+                Includes = [BuiltInRoles.ReaderName],
+                Deny = [new PermissionRule { Paths = ["Device/Temperature"], Actions = [PermissionAction.Read] }]
+            }
+        });
+        var permissions = PrincipalPermissions.Create(_service, ["history-without-read"], PrincipalKind.Person, isAdministrator: false);
+        var temperature = GetMember(device, nameof(TagTestSubject.Temperature));
+
+        // Act
+        var canReadHistory = permissions.CanReadHistory(temperature);
+
+        // Assert
+        Assert.True(permissions.Principal.Policy.IsAllowed(temperature, AuthorizationActions.History));
+        Assert.True(permissions.CanRead(device.TryGetRegisteredSubject()!));
+        Assert.False(canReadHistory);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenARoleAllowsWritingMetadataWithoutReadingIt_ThenTheMetadataIsNotWritable(bool metadataExists)
+    {
+        // Arrange
+        var device = AddDevice(new Dictionary<string, Role>
+        {
+            ["metadata-without-read"] = new()
+            {
+                Includes = [BuiltInRoles.OperatorName],
+                Deny = [new PermissionRule { Tags = [MemberTags.Metadata], Actions = [PermissionAction.Read] }]
+            }
+        });
+        var registeredDevice = device.TryGetRegisteredSubject()!;
+        if (metadataExists)
+        {
+            TestMetadata.AddSubjectMetadata(registeredDevice);
+        }
+
+        var permissions = PrincipalPermissions.Create(_service, ["metadata-without-read"], PrincipalKind.Person, isAdministrator: false);
+        var operatorPermissions = PrincipalPermissions.Create(_service, [BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: false);
+
+        // Act
+        var canWriteMetadata = permissions.CanWriteMetadata(registeredDevice, null);
+
+        // Assert
+        Assert.True(permissions.Principal.Policy.CanWriteMetadata(registeredDevice, null));
+        Assert.True(operatorPermissions.CanWriteMetadata(registeredDevice, null));
+        Assert.False(canWriteMetadata);
+    }
+
+    [Fact]
+    public void WhenAnAdministratorWritesASecretOfASubjectHoldingOnlySecrets_ThenItSucceeds()
+    {
+        // Arrange: the configuration attribute of the secret is its only other member, so the deny leaves none readable
+        var vault = new SecretsOnlyTestSubject();
+        _root.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Vault"] = vault,
+            ["Authorization"] = new Authorization
+            {
+                Roles = new Dictionary<string, Role>
+                {
+                    ["no-attributes"] = new() { Deny = [new PermissionRule { Tags = [MemberTags.Attribute], Actions = [PermissionAction.Read] }] }
+                }
+            }
+        };
+        var administrator = PrincipalPermissions.Create(_service, ["no-attributes"], PrincipalKind.Person, isAdministrator: true);
+        var apiKey = GetMember(vault, nameof(SecretsOnlyTestSubject.ApiKey));
+
+        // Act
+        var canWrite = administrator.CanWrite(apiKey);
+
+        // Assert
+        Assert.True(canWrite);
+        Assert.True(administrator.CanAdminister(apiKey));
+        Assert.False(administrator.CanRead(apiKey));
+        Assert.False(administrator.CanRead(vault.TryGetRegisteredSubject()!));
+    }
+
+    [Fact]
+    public void WhenTheSubjectOfASecretCannotBeReached_ThenTheSecretIsNotWritable()
+    {
+        // Arrange
+        var vault = new SecretsOnlyTestSubject();
+        _root.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Vault"] = vault,
+            ["Authorization"] = new Authorization
+            {
+                Roles = new Dictionary<string, Role>
+                {
+                    ["no-children"] = new() { Deny = [new PermissionRule { Paths = ["Children"], Actions = [PermissionAction.Read] }] }
+                }
+            }
+        };
+        var administrator = PrincipalPermissions.Create(_service, ["no-children"], PrincipalKind.Person, isAdministrator: true);
+        var apiKey = GetMember(vault, nameof(SecretsOnlyTestSubject.ApiKey));
+
+        // Act
+        var canWrite = administrator.CanWrite(apiKey);
+
+        // Assert
+        Assert.True(administrator.Principal.Policy.CanWrite(apiKey));
+        Assert.False(administrator.Principal.Policy.ExplainReadable(vault.TryGetRegisteredSubject()!).IsReachable);
+        Assert.False(canWrite);
     }
 
     private TagTestSubject AddDevice(Dictionary<string, Role>? roles = null)

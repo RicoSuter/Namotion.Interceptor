@@ -22,6 +22,9 @@ public sealed class FixedPermissions : IUserPermissions
     public bool CanRead(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />
+    public bool CanRead(RegisteredSubject subject) => _isAllowed;
+
+    /// <inheritdoc />
     public bool CanWrite(RegisteredSubjectProperty member) => _isAllowed;
 
     /// <inheritdoc />
@@ -36,7 +39,4 @@ public sealed class FixedPermissions : IUserPermissions
 
     /// <inheritdoc />
     public bool CanReadHistory(RegisteredSubjectProperty member) => _isAllowed;
-
-    /// <inheritdoc />
-    public bool IsVisible(RegisteredSubject subject) => _isAllowed;
 }

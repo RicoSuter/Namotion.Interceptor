@@ -186,12 +186,12 @@ namespace HomeBlaze.Authorization
         public HomeBlaze.Authorization.PrincipalPolicy Principal { get; }
         public bool CanAdminister(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanInvoke(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
+        public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public bool CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanReadHistory(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWrite(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
         public bool CanWriteMetadata(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject, string? propertyName) { }
         public object? GetValue(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty member) { }
-        public bool IsVisible(Namotion.Interceptor.Registry.Abstractions.RegisteredSubject subject) { }
         public static HomeBlaze.Authorization.PrincipalPermissions Create(HomeBlaze.Authorization.AuthorizationService authorizationService, System.Collections.Generic.IReadOnlyCollection<string> roles, HomeBlaze.Authorization.PrincipalKind kind, bool isAdministrator) { }
     }
     public sealed class PrincipalPolicy

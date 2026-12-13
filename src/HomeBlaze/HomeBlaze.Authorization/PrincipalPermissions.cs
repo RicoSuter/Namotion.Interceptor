@@ -24,7 +24,7 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     // Replaced when the graph version grew, never by an older one and never set back to null; a reader of an older
     // version decides without it.
-    private DecisionMemo<RegisteredSubject>? _visibleMemo;
+    private DecisionMemo<RegisteredSubject>? _subjectReadMemo;
     private DecisionMemo<RegisteredSubjectProperty>? _readMemo;
 
     internal PrincipalPermissions(AuthorizationService authorizationService, PrincipalPolicy principal)
@@ -66,41 +66,50 @@ public sealed class PrincipalPermissions : IUserPermissions
     public object? GetValue(RegisteredSubjectProperty member) => ChildOrdering.FilterOrder(member, member.GetValue(), this);
 
     /// <summary>
-    /// Whether the member may be read: as the policy allows, and the subject is visible, see <see cref="IsVisible"/>.
+    /// Whether the member may be read: as the policy allows, and the subject may be read, see
+    /// <see cref="CanRead(RegisteredSubject)"/>.
     /// </summary>
     /// <remarks>Remembered per member until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
     public bool CanRead(RegisteredSubjectProperty member) =>
         Remember(ref _readMemo, member, static (permissions, readMember) => permissions._policy.CanRead(readMember)) &&
-        IsVisible(member.Parent);
+        CanRead(member.Parent);
+
+    /// <summary>Whether the subject may be read, as the policy allows, see <see cref="AuthorizationPolicy.IsReadable"/>.</summary>
+    /// <remarks>Remembered per subject until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
+    public bool CanRead(RegisteredSubject subject) =>
+        Remember(ref _subjectReadMemo, subject, static (permissions, readSubject) => permissions._policy.IsReadable(readSubject));
 
     /// <summary>
     /// Whether the member may be written: as the policy allows, whose system rules leave configuration and the members that
-    /// hold subjects to administrators; and the subject is visible, see <see cref="IsVisible"/>.
+    /// hold subjects to administrators; and the member may be read, see <see cref="CanRead(RegisteredSubjectProperty)"/>,
+    /// or, for a secret, which nobody reads, its subject can be reached.
     /// </summary>
     public bool CanWrite(RegisteredSubjectProperty member) =>
-        IsVisible(member.Parent) &&
-        _policy.CanWrite(member);
+        CanRead(member)
+            ? _policy.CanWrite(member)
+            : HomeBlazeMemberTagProvider.IsSecret(member) && _policy.CanWrite(member) && IsReachable(member.Parent);
 
     /// <summary>
     /// Whether the metadata may be written, decided as <see cref="CanWrite"/> decides about the member that holds it, also
-    /// while there is none, see <see cref="MetadataAuthorization.CanWriteMetadata"/>. False when there can be no such
-    /// metadata, and when the subject is not visible, see <see cref="IsVisible"/>.
+    /// while there is none, see <see cref="MetadataAuthorization.CanWriteMetadata"/>: the policy allows to read and to
+    /// write it, and the subject may be read, see <see cref="CanRead(RegisteredSubject)"/>. False when there can be no
+    /// such metadata.
     /// </summary>
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-        IsVisible(subject) &&
+        CanRead(subject) &&
+        _policy.CanReadMetadata(subject, propertyName) &&
         _policy.CanWriteMetadata(subject, propertyName);
 
     /// <summary>
-    /// Whether the history of the member may be read: the member may be read, see <see cref="CanRead"/>, and the policy
-    /// allows its history.
+    /// Whether the history of the member may be read: the member may be read, see
+    /// <see cref="CanRead(RegisteredSubjectProperty)"/>, and the policy allows its history.
     /// </summary>
     public bool CanReadHistory(RegisteredSubjectProperty member) =>
         CanRead(member) && _policy.IsAllowed(member, AuthorizationActions.History);
 
-    /// <summary>Whether the subject is visible, as the policy allows.</summary>
-    /// <remarks>Remembered per subject until <see cref="AuthorizationService.GraphVersion"/> changes.</remarks>
-    public bool IsVisible(RegisteredSubject subject) =>
-        Remember(ref _visibleMemo, subject, static (permissions, visibleSubject) => permissions._policy.IsReadable(visibleSubject));
+    // Asked only for a secret: a subject that may be read is reachable, and only one without a readable member is walked.
+    private bool IsReachable(RegisteredSubject subject) =>
+        CanRead(subject) || _policy.ExplainReadable(subject).IsReachable;
 
     // Answers from the memo of the current graph version, deciding and remembering on a miss.
     private bool Remember<TKey>(ref DecisionMemo<TKey>? memoField, TKey key, Func<PrincipalPermissions, TKey, bool> decide)
@@ -145,12 +154,12 @@ public sealed class PrincipalPermissions : IUserPermissions
     /// </summary>
     internal void DropStaleMemos(long graphVersion)
     {
-        DropIfStale(ref _visibleMemo, graphVersion);
+        DropIfStale(ref _subjectReadMemo, graphVersion);
         DropIfStale(ref _readMemo, graphVersion);
     }
 
     /// <summary>Gets whether the memo of the current graph version, or of an older one not dropped yet, holds the subject.</summary>
-    internal bool RemembersVisibility(RegisteredSubject subject) => Volatile.Read(ref _visibleMemo)?.Answers.ContainsKey(subject) == true;
+    internal bool RemembersSubjectRead(RegisteredSubject subject) => Volatile.Read(ref _subjectReadMemo)?.Answers.ContainsKey(subject) == true;
 
     private static void DropIfStale<TKey>(ref DecisionMemo<TKey>? memoField, long graphVersion)
         where TKey : class
@@ -165,17 +174,19 @@ public sealed class PrincipalPermissions : IUserPermissions
 
     /// <summary>
     /// Whether the method of the member may run: the policy allows <c>execute</c>, whose system rules leave the operations
-    /// that require administration to administrators; and the subject is visible, see <see cref="IsVisible"/>.
+    /// that require administration to administrators; and the member may be read, see
+    /// <see cref="CanRead(RegisteredSubjectProperty)"/>.
     /// </summary>
     public bool CanInvoke(RegisteredSubjectProperty member) =>
-        IsVisible(member.Parent) &&
+        CanRead(member) &&
         _policy.IsAllowed(member, AuthorizationActions.Execute);
 
     /// <summary>
     /// Whether the member may be administered: the principal is a full administrator, see
     /// <see cref="PrincipalPolicy.IsFullAdministrator"/>, and may do the action its administration needs: run it, see
-    /// <see cref="CanInvoke"/>, for a method; read it, see <see cref="CanRead"/>, for a member of the authorization, a
-    /// role or a user, which change only through their operations; and write it, see <see cref="CanWrite"/>, for any other.
+    /// <see cref="CanInvoke"/>, for a method; read it, see <see cref="CanRead(RegisteredSubjectProperty)"/>, for a member
+    /// of the authorization, a role or a user, which change only through their operations; and write it, see
+    /// <see cref="CanWrite"/>, for any other.
     /// </summary>
     public bool CanAdminister(RegisteredSubjectProperty member)
     {

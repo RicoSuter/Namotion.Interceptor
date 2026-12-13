@@ -154,7 +154,7 @@ public sealed class AccessControlReadTests : IDisposable
         };
 
         // Assert
-        Assert.All(subjects, subject => Assert.False(permissions.IsVisible(subject)));
+        Assert.All(subjects, subject => Assert.False(permissions.CanRead(subject)));
         Assert.All(subjects.SelectMany(subject => subject.Properties), member => Assert.False(permissions.CanRead(member), member.Name));
     }
 

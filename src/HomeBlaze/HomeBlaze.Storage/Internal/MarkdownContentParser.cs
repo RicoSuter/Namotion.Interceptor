@@ -640,7 +640,7 @@ public sealed partial class MarkdownContentParser
         try
         {
             return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject &&
-                permissions.IsVisible(subject);
+                permissions.CanRead(subject);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

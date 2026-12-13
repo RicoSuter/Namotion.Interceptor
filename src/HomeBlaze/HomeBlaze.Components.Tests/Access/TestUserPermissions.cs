@@ -44,15 +44,17 @@ public sealed class TestUserPermissions : IUserPermissions
 
     public event Action? Changed;
 
-    public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member) && IsVisible(member.Parent);
+    public bool CanRead(RegisteredSubjectProperty member) => !CannotRead.Contains(member) && CanRead(member.Parent);
+
+    public bool CanRead(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
 
     public object? GetValue(RegisteredSubjectProperty member) => ShownValues.TryGetValue(member, out var value) ? value : member.GetValue();
 
     public bool CanWrite(RegisteredSubjectProperty member) =>
-        IsVisible(member.Parent) && (member.IsConfigurationProperty() ? CanAdminister(member) : !CannotWrite.Contains(member));
+        CanRead(member.Parent) && (member.IsConfigurationProperty() ? CanAdminister(member) : !CannotWrite.Contains(member));
 
     public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-        !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject) &&
+        !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && CanRead(subject) &&
         MetadataTargets.CanHaveMetadata(subject, propertyName);
 
     /// <summary>Called with the member right before <see cref="CanInvoke"/> answers, so that a test can change the sets between two checks.</summary>
@@ -62,7 +64,7 @@ public sealed class TestUserPermissions : IUserPermissions
     {
         InvokeChecking?.Invoke(member);
         return !CannotInvoke.Contains(member) &&
-            IsVisible(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+            CanRead(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
     }
 
     /// <summary>Called with the member right before <see cref="CanAdminister"/> answers, so that a test can change the sets between two checks.</summary>
@@ -75,8 +77,6 @@ public sealed class TestUserPermissions : IUserPermissions
     }
 
     public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && !CannotReadHistory.Contains(member);
-
-    public bool IsVisible(RegisteredSubject subject) => !NotVisible.Contains(subject.Subject);
 
     /// <summary>The number of handlers subscribed to <see cref="Changed"/>.</summary>
     public int ChangedSubscriberCount => Changed?.GetInvocationList().Length ?? 0;

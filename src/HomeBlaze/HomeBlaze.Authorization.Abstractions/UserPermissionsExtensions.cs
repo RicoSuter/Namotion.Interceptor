@@ -93,16 +93,17 @@ public static class UserPermissionsExtensions
     }
 
     /// <summary>
-    /// Gets whether <see cref="IUserPermissions.IsVisible"/> allows the subject; false for a subject that is not registered.
+    /// Gets whether <see cref="IUserPermissions.CanRead(RegisteredSubject)"/> allows the subject; false for a subject that
+    /// is not registered.
     /// </summary>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject.</param>
-    public static bool IsVisible(this IUserPermissions permissions, IInterceptorSubject subject) =>
-        subject.TryGetRegisteredSubject() is { } registered && permissions.IsVisible(registered);
+    public static bool CanRead(this IUserPermissions permissions, IInterceptorSubject subject) =>
+        subject.TryGetRegisteredSubject() is { } registered && permissions.CanRead(registered);
 
     /// <summary>
-    /// Gets whether <see cref="IUserPermissions.CanRead"/> allows the member <paramref name="propertyName"/> of the
-    /// subject; false when the subject has no such member.
+    /// Gets whether <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/> allows the member
+    /// <paramref name="propertyName"/> of the subject; false when the subject has no such member.
     /// </summary>
     /// <param name="permissions">The permissions of the user.</param>
     /// <param name="subject">The subject that has the member.</param>

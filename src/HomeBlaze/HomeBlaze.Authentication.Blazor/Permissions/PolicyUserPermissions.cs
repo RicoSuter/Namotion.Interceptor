@@ -46,6 +46,9 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     public bool CanRead(RegisteredSubjectProperty member) => _permissions.CanRead(member);
 
     /// <inheritdoc />
+    public bool CanRead(RegisteredSubject subject) => _permissions.CanRead(subject);
+
+    /// <inheritdoc />
     public object? GetValue(RegisteredSubjectProperty member) => _permissions.GetValue(member);
 
     /// <inheritdoc />
@@ -62,9 +65,6 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
 
     /// <inheritdoc />
     public bool CanReadHistory(RegisteredSubjectProperty member) => _permissions.CanReadHistory(member);
-
-    /// <inheritdoc />
-    public bool IsVisible(RegisteredSubject subject) => _permissions.IsVisible(subject);
 
     public void Dispose()
     {

@@ -319,9 +319,9 @@ public class UserPermissionsReadExtensionsTests
 
         public bool IsFullAdministrator => false;
 
-        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && IsVisible(member.Parent);
+        public bool CanRead(RegisteredSubjectProperty member) => !HiddenProperties.Contains(member.Name) && CanRead(member.Parent);
 
-        public bool IsVisible(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
+        public bool CanRead(RegisteredSubject subject) => !HiddenSubjects.Contains(subject.Subject);
 
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 

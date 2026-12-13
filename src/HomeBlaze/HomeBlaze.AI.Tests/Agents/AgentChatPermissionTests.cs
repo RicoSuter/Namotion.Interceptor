@@ -139,7 +139,7 @@ public class AgentChatPermissionTests
             test.Services.AuthorizationService, [BuiltInRoles.OperatorName, AgentChatRole.Name], PrincipalKind.Anonymous, isAdministrator: false);
 
         // Assert
-        Assert.False(visitor.IsVisible(agent));
+        Assert.False(visitor.CanRead(agent));
         Assert.False(visitor.CanInvoke(test.Agent, nameof(LlmAgent.ChatAsync)));
         Assert.False(visitor.CanRead(agent.TryGetProperty(nameof(LlmAgent.Instructions))!));
         Assert.False(visitor.CanRead(agent.TryGetProperty(nameof(LlmAgent.LastAnalysis))!));

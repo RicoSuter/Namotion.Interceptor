@@ -15,7 +15,7 @@ public static class SubjectPathResolverExtensions
     /// Resolves the subject a path leads to for showing it to a viewer: the subject that
     /// <see cref="SubjectPathResolver.ResolveSubject"/> finds
     /// when the viewer may read every member the path reads through, and that the viewer is shown, see
-    /// <see cref="IUserPermissions.IsVisible"/>; otherwise null, as for a path that leads nowhere. The one place where a path
+    /// <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>; otherwise null, as for a path that leads nowhere. The one place where a path
     /// that shows a subject to a viewer is checked, as the subject browser checks its path.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
@@ -29,7 +29,7 @@ public static class SubjectPathResolverExtensions
         PathStyle style,
         IInterceptorSubject? relativeTo,
         IUserPermissions permissions) =>
-        resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.IsVisible(subject) ? subject : null;
+        resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.CanRead(subject) ? subject : null;
 
     /// <summary>
     /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveVisibleSubject"/>, so that an
@@ -62,7 +62,7 @@ public static class SubjectPathResolverExtensions
     /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
     /// the viewer may read every member the path reads through, see
     /// <see cref="SubjectPathResolver.ResolveSubject"/>, and is
-    /// shown its value, see <see cref="IUserPermissions.CanRead"/>; otherwise null.
+    /// shown its value, see <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>; otherwise null.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>

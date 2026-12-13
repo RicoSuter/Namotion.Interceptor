@@ -18,11 +18,11 @@ namespace HomeBlaze.AI.Mcp;
 /// (see <see cref="AuthorizationMcpAccessPolicy.Permissions"/>), narrowed to what the tools list, and with values as the
 /// tools return them, after the value transformations of the configuration. A property may be read when its path from the
 /// root resolves back to it through the readable resolution of the tools, so every property on the path must be readable
-/// and every subject it passes visible as well, as for get_property. Unlike the tools, every member is named on a path, so
+/// and every subject it passes readable as well, as for get_property. Unlike the tools, every member is named on a path, so
 /// that an expression may read a member the tools do not list, such as a derived title; a member that holds metadata, of
-/// its subject or of a property, only when the tools list it; and no member of a subject that is not visible. A subject is
-/// visible when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
-/// configuration is neither readable nor visible. For an operation, a member is readable only when the tools list it, and
+/// its subject or of a property, only when the tools list it; and no member of a subject that is not readable. A subject is
+/// readable when the tools list it. A member of a subject, and a subject, below a subject of an excluded type of the
+/// configuration is not readable. For an operation, a member is readable only when the tools list it, and
 /// the permissions forward the questions an operation asks about its caller: whether it may write metadata, run a method,
 /// and read the <see cref="MarkdownFile.Content"/> of the page the operation runs on; for a query, nothing is writable and
 /// nothing runs. They never write a member or administer. With an access policy that is no
@@ -99,9 +99,9 @@ internal sealed class McpPageReadAccess
         !IsOfExcludedType(property.Parent, root, _configuration.ExcludeTypes) &&
         IsReadableByPath(_memberConfiguration, root, property);
 
-    // A subject is visible when the tools build a path for it, which is exactly when search lists it, and browse lists it
+    // A subject is readable when the tools build a path for it, which is exactly when search lists it, and browse lists it
     // in the tree, which leaves out what is below a subject of an excluded type.
-    private bool IsVisible(RegisteredSubject subject, IInterceptorSubject root) =>
+    private bool CanRead(RegisteredSubject subject, IInterceptorSubject root) =>
         ReferenceEquals(subject.Subject, root) ||
         (root.TryGetRegisteredSubject() is { } registeredRoot &&
             !IsOfExcludedType(subject, root, _configuration.ExcludeTypes) &&
@@ -160,12 +160,12 @@ internal sealed class McpPageReadAccess
         private readonly bool _forOperation = forOperation;
         private readonly RegisteredSubjectProperty? _pageText = pageText;
         private readonly Dictionary<RegisteredSubjectProperty, bool> _canRead = [];
-        private readonly Dictionary<RegisteredSubject, bool> _isVisible = [];
+        private readonly Dictionary<RegisteredSubject, bool> _canReadSubject = [];
         private readonly Lock _lock = new();
 
         // An operation refuses what the tools do not list as missing, such as a property their path provider leaves out.
-        // The path of a member names every member, so a member of a subject the tools hide may resolve; the visibility of
-        // its subject is checked as well. The listing only filters what the tools show, so the page operations' question
+        // The path of a member names every member, so a member of a subject the tools hide may resolve; whether its subject
+        // can be read is checked as well. The listing only filters what the tools show, so the page operations' question
         // whether the roles of the caller allow reading the text of their own page goes to the principal.
         public bool CanRead(RegisteredSubjectProperty member)
         {
@@ -175,9 +175,12 @@ internal sealed class McpPageReadAccess
             }
 
             return (!_forOperation || _access._configuration.PathProvider.IsPropertyEffectivelyIncluded(member)) &&
-                IsVisible(member.Parent) &&
+                CanRead(member.Parent) &&
                 GetCached(_canRead, member, static (access, property, root) => access.CanRead(property, root));
         }
+
+        public bool CanRead(RegisteredSubject subject) =>
+            GetCached(_canReadSubject, subject, static (access, readSubject, root) => access.CanRead(readSubject, root));
 
         // The value the tools return for the member, so that a page shows no more than get_property.
         public object? GetValue(RegisteredSubjectProperty member) =>
@@ -189,18 +192,15 @@ internal sealed class McpPageReadAccess
         public bool CanWrite(RegisteredSubjectProperty member) => false;
 
         public bool CanWriteMetadata(RegisteredSubject subject, string? propertyName) =>
-            _forOperation && IsVisible(subject) && _principal.CanWriteMetadata(subject, propertyName);
+            _forOperation && CanRead(subject) && _principal.CanWriteMetadata(subject, propertyName);
 
         // A query runs nothing; an operation, such as ReplaceText, asks whether its caller may run it.
         public bool CanInvoke(RegisteredSubjectProperty member) =>
-            _forOperation && IsVisible(member.Parent) && _principal.CanInvoke(member);
+            _forOperation && CanRead(member.Parent) && _principal.CanInvoke(member);
 
         public bool CanAdminister(RegisteredSubjectProperty member) => false;
 
         public bool CanReadHistory(RegisteredSubjectProperty member) => CanRead(member) && _principal.CanReadHistory(member);
-
-        public bool IsVisible(RegisteredSubject subject) =>
-            GetCached(_isVisible, subject, static (access, visibleSubject, root) => access.IsVisible(visibleSubject, root));
 
         private bool GetCached<TKey>(
             Dictionary<TKey, bool> cache, TKey key, Func<McpPageReadAccess, TKey, IInterceptorSubject, bool> decide)

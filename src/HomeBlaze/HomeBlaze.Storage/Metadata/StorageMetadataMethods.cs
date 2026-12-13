@@ -48,7 +48,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Gets the first <see cref="MaxSearchMetadataMatches"/> subjects and properties at or below <paramref name="start"/>
     /// whose metadata member <paramref name="permissions"/> allow to read on a shown subject, see
-    /// <see cref="IUserPermissions.CanRead"/>, and whose metadata, as <paramref name="permissions"/> show it,
+    /// <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>, and whose metadata, as <paramref name="permissions"/> show it,
     /// matches every filter that is given, each with a path through members that <paramref name="permissions"/> allow to
     /// read on shown subjects, and none without such a path; see <see cref="MetadataSearch.Search"/>.
     /// </summary>
@@ -74,7 +74,7 @@ internal static class StorageMetadataMethods
     /// <summary>
     /// Gets the names of the children of <paramref name="container"/> that <paramref name="permissions"/> show, in the
     /// order in which they are shown: none when they do not allow to read the member that holds the children, else each
-    /// child they show, see <see cref="IUserPermissions.IsVisible"/>.
+    /// child they show, see <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>.
     /// </summary>
     public static string[] GetOrder(IInterceptorSubject container, IUserPermissions permissions) =>
         [.. StorageOrder.GetChildren(container, permissions)];
@@ -94,7 +94,7 @@ internal static class StorageMetadataMethods
             throw new StorageRefusedException(GetNotWritableMessage(path, propertyName));
         }
 
-        if (!permissions.IsVisible(target))
+        if (!permissions.CanRead(target))
         {
             throw new StorageRefusedException(FluentStorageContainer.GetNoSubjectMessage(path));
         }

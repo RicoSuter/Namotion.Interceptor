@@ -293,7 +293,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// and keep their secret values. The <see cref="ActiveContent"/> may only appear as far as the file already has it. A
     /// reference of a layout block must lead to a subject the caller is shown. The caller must be allowed to run this
     /// operation (<see cref="IUserPermissions.CanInvoke"/>) and to read <see cref="Content"/>
-    /// (<see cref="IUserPermissions.CanRead"/>), checked on every call.
+    /// (<see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>), checked on every call.
     /// </summary>
     /// <exception cref="ArgumentException">The caller may not run the operation or read the content; or the content is larger than
     /// <see cref="MaxContentSize"/> bytes, adds, changes, removes or moves a block other than a layout block
@@ -331,7 +331,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// Replaces the one occurrence of <paramref name="oldText"/> in the Markdown source of the file as
     /// <see cref="ReadRawContent"/> shows it with <paramref name="newText"/>, under the rules of <see cref="ReplaceContentAsync"/>.
     /// An occurrence that overlaps a hidden secret value does not count. The caller must be allowed to run this operation
-    /// (<see cref="IUserPermissions.CanInvoke"/>) and to read <see cref="Content"/> (<see cref="IUserPermissions.CanRead"/>),
+    /// (<see cref="IUserPermissions.CanInvoke"/>) and to read <see cref="Content"/> (<see cref="IUserPermissions.CanRead(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty)"/>),
     /// checked on every call before the text is searched.
     /// </summary>
     /// <exception cref="ArgumentException">The caller may not run the operation or read the content; or the text is empty, not found, found more

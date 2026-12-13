@@ -59,12 +59,13 @@ public class MetadataWritePermissionsTests
     [MemberData(nameof(Rules))]
     public async Task WhenARoleDeniesWriting_ThenMetadataIsDecidedBeforeItsFirstWriteAsAfter(PermissionRule rule, bool matchesSubject, bool matchesProperty)
     {
-        // Arrange
+        // Arrange: every write needs read, so the rule that denies reading all metadata denies writing it as well
         var role = new AuthorizationRole { Name = "limited", Includes = [BuiltInRoles.OperatorName], Deny = [rule] };
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [role.Name], customRoles: [role]);
+        var deniesRead = rule.Actions.Contains(PermissionAction.Read);
 
         // Act & Assert
-        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, graph.Device, !matchesSubject, !matchesProperty);
+        AssertSameDecisionsBeforeAndAfterTheFirstWrite(graph, graph.Device, !matchesSubject && !deniesRead, !matchesProperty && !deniesRead);
     }
 
     [Fact]

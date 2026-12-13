@@ -59,7 +59,12 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     public ImmutableArray<string> OptInTags => MemberTags.OptIn;
 
     /// <inheritdoc />
-    public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
+    public ImmutableArray<string> GetTags(RegisteredSubjectProperty member) => GetCachedTags(member);
+
+    /// <summary>Gets whether <see cref="GetTags"/> tags the member <see cref="MemberTags.Secret"/>.</summary>
+    internal static bool IsSecret(RegisteredSubjectProperty member) => GetCachedTags(member).Contains(MemberTags.Secret);
+
+    private static ImmutableArray<string> GetCachedTags(RegisteredSubjectProperty member)
     {
         var attributeCount = member.Attributes.Length;
         if (TagsByMember.TryGetValue(member, out var cached) && cached.AttributeCount == attributeCount)
