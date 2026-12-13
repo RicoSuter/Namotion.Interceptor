@@ -256,6 +256,23 @@ public class HomeBlazeMemberTagProviderTests
         Assert.All(_provider.OptInTags, tag => Assert.Contains(members, member => _provider.GetTags(member).Contains(tag)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheMetadataOfAnAuthorizationOrRoleDoesNotExistYet_ThenItsTagsIncludeAccessControl(bool isAttribute)
+    {
+        // Arrange
+        var (authorization, role) = CreateAuthorization();
+
+        // Act
+        var authorizationTags = HomeBlazeMemberTagProvider.GetMetadataTags(authorization, isAttribute);
+        var roleTags = HomeBlazeMemberTagProvider.GetMetadataTags(role, isAttribute);
+
+        // Assert
+        Assert.Contains(MemberTags.AccessControl, authorizationTags);
+        Assert.Contains(MemberTags.AccessControl, roleTags);
+    }
+
     private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()
     {
         var context = TestContext.Create();

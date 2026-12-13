@@ -1,6 +1,6 @@
 using Bunit;
-using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Tests;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;

@@ -27,7 +27,7 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries, except members with an opt-in tag.")]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries other than the unfiltered ones, except members with an opt-in tag.")]
     [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations, except members with an opt-in tag.")]
     [InlineData("custom", null)]
     public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)

@@ -6,6 +6,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.AI.Tests.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +17,6 @@ using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Tools;
 using Namotion.Interceptor.Registry;
 using Xunit;
-using HomeBlaze.Authorization.Tests;
 
 namespace HomeBlaze.AI.Tests.Agents;
 

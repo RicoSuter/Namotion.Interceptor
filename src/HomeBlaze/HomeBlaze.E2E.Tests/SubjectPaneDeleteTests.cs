@@ -154,16 +154,19 @@ public class SubjectPaneDeleteTests
         var userName = TestNames.Create("operator");
         var roleName = TestNames.Create("deletable");
         var auditorName = TestNames.Create("auditor");
-        await SaveRoleAsync(new AuthorizationRole
-        {
-            Name = auditorName,
-            Allow = [new PermissionRule { Tags = [MemberTags.AccessControl], Actions = [PermissionAction.Read] }]
-        });
-        await SaveRoleAsync(new AuthorizationRole { Name = roleName });
-        var person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName, auditorName);
-        var motor = await _fixture.AddStoredMotorAsync();
+        IAsyncDisposable? person = null;
+        StoredSubject<HomeBlaze.Samples.Motor>? motor = null;
         try
         {
+            await SaveRoleAsync(new AuthorizationRole
+            {
+                Name = auditorName,
+                Allow = [new PermissionRule { Tags = [MemberTags.AccessControl], Actions = [PermissionAction.Read] }]
+            });
+            await SaveRoleAsync(roleName);
+            person = await _fixture.AddPersonAsync(userName, BuiltInRoles.OperatorName, auditorName);
+            motor = await _fixture.AddStoredMotorAsync();
+
             // Act
             var (page, filePane) = await OpenPaneAsync(motor.Name, SignedInAs.User(userName));
 
@@ -185,8 +188,16 @@ public class SubjectPaneDeleteTests
         }
         finally
         {
-            await motor.DisposeAsync();
-            await person.DisposeAsync();
+            if (motor is not null)
+            {
+                await motor.DisposeAsync();
+            }
+
+            if (person is not null)
+            {
+                await person.DisposeAsync();
+            }
+
             await DeleteRoleAsync(roleName);
             await DeleteRoleAsync(auditorName);
         }
