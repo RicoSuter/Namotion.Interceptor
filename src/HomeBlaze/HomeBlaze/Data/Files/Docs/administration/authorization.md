@@ -634,7 +634,7 @@ A tablet on the wall that shows a dashboard without anyone signing in: give `ano
 
 Nobody but a full administrator chats with an agent or reads its shared history until a role names the [opt-in tag](#opt-in-tags) `agent-chat`. Create a custom role `agent-chat` with an allow rule with the tag `agent-chat` and the actions `read` and `execute`, and give it to the people who may chat, together with their other roles. To limit it to one agent, add the path of the agent to the rule, such as `Agents/House Assistant/**`.
 
-Chatting acts with the agent's roles: whoever holds this role can have the agent read, change and run whatever its roles allow, also what their own roles deny, and reads what its background runs report. Give it only to people who may do what the agent may do, such as through a role with deny rules that the agent lacks, and narrow the roles of the agent before you give it to more people. Visitors who are not signed in never reach agents, also when `anonymous` holds this role.
+Chatting acts with the agent's roles: whoever holds this role can have the agent read, change and run whatever its roles allow, also what their own roles deny, and reads what its background runs report. Do not give it to people whose roles deny what the agent's roles allow, such as a person with a role with deny rules that the agent lacks, and narrow the roles of the agent before you give it to more people. Visitors who are not signed in never reach agents, also when `anonymous` holds this role.
 
 ### Let an Agent Read the Logs and Events
 

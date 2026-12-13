@@ -107,6 +107,58 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
+    public void WhenAgentChatIsTakenAwayBetweenTheCheckOfTheTabAndTheInvocation_ThenTheInvokerRefusesTheMessage()
+    {
+        // Arrange: the tab's own check passes, the check of the invoker right before the turn does not.
+        var tab = Render<AgentChatTab>(parameters => parameters.Add(component => component.Agent, Agent));
+        tab.Find("textarea").Input("open the door");
+        var checks = 0;
+        Permissions.InvokeChecking = member =>
+        {
+            if (member == ChatMember && ++checks == 2)
+            {
+                Permissions.CannotInvoke.Add(ChatMember);
+            }
+        };
+
+        // Act
+        tab.Find("[data-testid='agent-chat-send']").Click();
+
+        // Assert
+        Assert.Equal(2, checks);
+        Assert.Equal([SecretText, "[quiet] nothing new"], Agent.Timeline.Entries.Select(entry => entry.Text));
+        tab.WaitForAssertion(() => Assert.Contains(AgentChatTab.RefusalText, tab.Markup));
+    }
+
+    [Fact]
+    public void WhenAPersonWithoutAgentChatOpensAnAgent_ThenTheHeaderHidesItsStatus()
+    {
+        // Arrange
+        UsePerson(BuiltInRoles.OperatorName);
+
+        // Act
+        var page = RenderPage();
+
+        // Assert
+        Assert.Empty(page.FindAll("[data-testid='agent-status']"));
+        Assert.DoesNotContain(LlmAgent.WaitingStatusMessage, page.Markup);
+        Assert.Contains(Agent.Title!, page.Markup);
+    }
+
+    [Fact]
+    public void WhenAPersonWithAgentChatOpensAnAgent_ThenTheHeaderShowsItsStatus()
+    {
+        // Arrange
+        UsePerson(BuiltInRoles.ReaderName, AgentChatPermissionTests.AgentChatRole.Name);
+
+        // Act
+        var page = RenderPage();
+
+        // Assert
+        Assert.Contains("Idle", page.Find("[data-testid='agent-status']").TextContent);
+    }
+
+    [Fact]
     public void WhenTheMemoryEditorSavesWithoutAgentChat_ThenItIsRefused()
     {
         // Arrange

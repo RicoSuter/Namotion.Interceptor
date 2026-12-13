@@ -1,4 +1,5 @@
 @using HomeBlaze.Components.Controls
+@using global::HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Operations
 @using HomeBlaze.Services
 @using HomeBlaze.Components.Abstractions.Access
@@ -16,6 +17,9 @@
     var chatRefusal = AgentChatTab.GetRefusal(Permissions, agent);
     var isRunNowDenied = IsDenied(agent, RunNowMember);
     var isNewConversationDenied = IsDenied(agent, NewConversationMember);
+    @* The status values carry the opt-in tag agent-chat, so only a person who may read them sees them. *@
+    var isBusy = Permissions.Read(agent, static agent => agent.IsBusy, false);
+    var statusMessage = Permissions.Read(agent, static agent => agent.StatusMessage, null);
     @* Fills the viewport below the app bar, so the chat input stays in view and the tab content scrolls on its own.
        The max height caps it to the pane when the page is shown next to its editor. *@
     <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2"
@@ -27,38 +31,41 @@
                     <MudIcon Icon="@Icons.Material.Filled.SmartToy" />
                     <MudText Typo="Typo.h5" Style="overflow-wrap: anywhere;">@agent.Title</MudText>
                 </MudStack>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 0;" data-testid="agent-status">
-                    @if (agent.Status == ServiceStatus.Running)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="@(agent.IsBusy ? Color.Info : Color.Success)" Class="ma-0">@GetTurnState(agent.StatusMessage)</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(agent.Status)" Class="ma-0">@agent.Status</MudChip>
-                        @if (agent.StatusMessage is { Length: > 0 } statusMessage)
+                @if (Permissions.TryRead(agent, static agent => agent.Status, out var status))
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 0;" data-testid="agent-status">
+                        @if (status == ServiceStatus.Running)
                         {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;">@statusMessage</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="@(isBusy ? Color.Info : Color.Success)" Class="ma-0">@GetTurnState(statusMessage)</MudChip>
                         }
-                    }
-                </MudStack>
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(status)" Class="ma-0">@status</MudChip>
+                            @if (statusMessage is { Length: > 0 })
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="overflow-wrap: anywhere;">@statusMessage</MudText>
+                            }
+                        }
+                    </MudStack>
+                }
             </MudStack>
             @* Both variants render, so neither flashes in after prerendering; CSS shows one per breakpoint. *@
             <div class="d-flex d-sm-none gap-2">
                 <MudTooltip Text="@(isRunNowDenied ? AccessDeniedTexts.Tooltip : "Run now")">
                     <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Variant="Variant.Outlined" aria-label="Run now"
-                                   OnClick="RunNowAsync" Disabled="@(agent.IsBusy || isRunNowDenied)" data-testid="agent-run-now-icon" />
+                                   OnClick="RunNowAsync" Disabled="@(isBusy || isRunNowDenied)" data-testid="agent-run-now-icon" />
                 </MudTooltip>
                 <MudTooltip Text="@(isNewConversationDenied ? AccessDeniedTexts.Tooltip : "New conversation")">
                     <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Variant="Variant.Outlined" aria-label="New conversation"
-                                   OnClick="NewConversationAsync" Disabled="@(agent.IsBusy || isNewConversationDenied)" data-testid="agent-new-conversation-icon" />
+                                   OnClick="NewConversationAsync" Disabled="@(isBusy || isNewConversationDenied)" data-testid="agent-new-conversation-icon" />
                 </MudTooltip>
             </div>
             <div class="d-none d-sm-flex gap-2 flex-shrink-0">
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlayArrow"
-                           OnClick="RunNowAsync" Disabled="@(agent.IsBusy || isRunNowDenied)"
+                           OnClick="RunNowAsync" Disabled="@(isBusy || isRunNowDenied)"
                            title="@(isRunNowDenied ? AccessDeniedTexts.Tooltip : null)" data-testid="agent-run-now">Run now</MudButton>
                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt"
-                           OnClick="NewConversationAsync" Disabled="@(agent.IsBusy || isNewConversationDenied)"
+                           OnClick="NewConversationAsync" Disabled="@(isBusy || isNewConversationDenied)"
                            title="@(isNewConversationDenied ? AccessDeniedTexts.Tooltip : null)" data-testid="agent-new-conversation">New conversation</MudButton>
             </div>
         </MudStack>

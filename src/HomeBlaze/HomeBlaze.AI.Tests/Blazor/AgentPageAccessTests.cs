@@ -3,6 +3,7 @@ using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Blazor;
 using HomeBlaze.AI.Tests.Agents;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services.Lifecycle;
@@ -56,7 +57,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     public void WhenTheUserMayNotAdministerRunNow_ThenRunNowIsDisabledWithTheReason()
     {
         // Arrange: Run Now requires administration.
-        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty("RunNow")!);
+        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty(nameof(LlmAgent.RunNow))!);
 
         // Act
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
@@ -72,7 +73,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
     public void WhenTheUserMayNotStartANewConversation_ThenItIsDisabledWithTheReason()
     {
         // Arrange
-        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("NewConversation")!);
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!);
 
         // Act
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
@@ -92,7 +93,7 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
         var page = Render<AgentPage>(parameters => parameters.Add(component => component.Subject, _agent));
 
         // Act
-        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty("RunNow")!);
+        Permissions.CannotAdminister.Add(_agent.TryGetRegisteredProperty(nameof(LlmAgent.RunNow))!);
         Permissions.RaiseChanged();
 
         // Assert
@@ -108,8 +109,8 @@ public sealed class AgentPageAccessTests : WidgetAccessTestBase
         var refusedBefore = page.FindAll("[data-testid='agent-activity-refusal']").Count;
 
         // Act
-        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("Chat")!);
-        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty("NewConversation")!);
+        Permissions.CannotInvoke.Add(_agent.TryGetMethodMember(nameof(LlmAgent.ChatAsync))!);
+        Permissions.CannotInvoke.Add(_agent.TryGetRegisteredProperty(LlmAgent.NewConversationMemberName)!);
         Permissions.RaiseChanged();
 
         // Assert

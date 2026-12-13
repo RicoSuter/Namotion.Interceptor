@@ -58,9 +58,15 @@ public sealed class TestUserPermissions : IUserPermissions
         !CannotWriteMetadata.Contains((subject.Subject, propertyName)) && IsVisible(subject) &&
         MetadataTargets.CanHaveMetadata(subject, propertyName);
 
-    public bool CanInvoke(RegisteredSubjectProperty member) =>
-        !CannotInvoke.Contains(member) &&
-        IsVisible(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+    /// <summary>Called with the member right before <see cref="CanInvoke"/> answers, so that a test can change the sets between two checks.</summary>
+    public Action<RegisteredSubjectProperty>? InvokeChecking { get; set; }
+
+    public bool CanInvoke(RegisteredSubjectProperty member)
+    {
+        InvokeChecking?.Invoke(member);
+        return !CannotInvoke.Contains(member) &&
+            IsVisible(member.Parent) && (member.TryGetMethodMetadata()?.RequiresAdministration != true || CanAdminister(member));
+    }
 
     public bool CanEdit(RegisteredSubjectProperty member) => !CannotEdit.Contains(member) && IsVisible(member.Parent);
 
