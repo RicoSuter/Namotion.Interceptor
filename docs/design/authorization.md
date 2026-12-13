@@ -112,7 +112,7 @@ The limits a rule author must know are listed under [Known limits](../authorizat
 
 ## Subject reads
 
-`CanRead(member)` answers for one member. Browsing needs a different question, whether the subject itself is readable (`IsReadable(subject)`), defined under [How allow and deny combine](../authorization.md#how-allow-and-deny-combine). The holding properties on the way are members of the parents and are matched by their own member paths, so one `read` deny on a holding property makes a branch unreachable without a rule of its own for subjects.
+`CanRead(member)` answers for one member. Browsing needs a different question, whether the subject itself is readable (`IsReadable(subject)`), defined under [How allow and deny combine](../authorization.md#how-allow-and-deny-combine). The holding properties on the way are members of the parents and are matched by their own member paths, so one `read` deny on a holding property makes a branch unreachable through that property without a rule of its own for subjects.
 
 The link of a chain is a member of the parent subject, not of the child. A rule that allows reading `Rooms[Kitchen].**` makes the kitchen's members readable but not `Home.Rooms`, which belongs to the root; the kitchen stays unreachable, and so not readable, until some rule makes the links on its way readable. An application usually tags subject-holding properties so one rule grants them.
 
@@ -151,7 +151,7 @@ The allocations that remain each have a reason:
 
 A deny rule with only location-dependent patterns is reached by every member that an allow matched, and proving it does not apply requires the paths, which is why the [user documentation](../authorization.md#performance-and-threading) advises how to write path denies.
 
-`AuthorizationBenchmark` evaluates a policy of 24 rules, among them eleven allow rules with paths, one of them with location-independent patterns, and ten deny rules with only paths, against a graph of 50 floors with 40 lamps each (2050 subjects); its rows `UnderReadPathDeny` add a 25th rule, a `read` deny on one floor's branch with only paths. The allocations in steady state, which unlike the times do not vary between runs and machines:
+`AuthorizationBenchmark` evaluates a policy of 25 rules, among them eleven allow rules with paths, one of them with location-independent patterns, ten deny rules with only paths, and an allow rule naming the opt-in tag that every lamp's `IsOn` carries, so every question an allow rule matches runs the opt-in check, against a graph of 50 floors with 40 lamps each (2050 subjects); its rows `UnderReadPathDeny` add a 26th rule, a `read` deny on one floor's branch with only paths. The allocations in steady state, which unlike the times do not vary between runs and machines:
 
 | Question | Benchmark | Allocated |
 |---|---|---|

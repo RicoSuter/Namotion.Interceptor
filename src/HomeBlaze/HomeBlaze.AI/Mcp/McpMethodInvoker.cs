@@ -159,8 +159,8 @@ internal sealed class McpMethodInvoker
     }
 
     // A method that requires confirmation or a user interface is refused whatever the access policy allows: the system
-    // rules of the HomeBlaze policy deny executing it, and a configuration without that policy, such as
-    // AllowAllMcpAccessPolicy, is refused here as well. Checked first, so that the client is told the actual reason.
+    // rules of the HomeBlaze policy deny executing it, and a configuration with another policy is refused here as well.
+    // Checked first, so that the client is told the actual reason.
     private string? GetCallError(RegisteredSubjectProperty methodProperty, string methodName, MethodMetadata method)
     {
         if (method.RequiresConfirmation)

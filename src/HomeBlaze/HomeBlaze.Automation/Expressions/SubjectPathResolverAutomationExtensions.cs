@@ -226,7 +226,7 @@ internal static class SubjectPathResolverAutomationExtensions
     {
         var property = ResolveFrom(resolver, path, subject, permissions);
         return property is not null && IsReadable(property, recorder: null) && permissions.CanRead(property)
-            ? ExpressionValue.FromProperty(property, property.GetValue())
+            ? ExpressionValue.FromProperty(property, permissions.GetValue(property))
             : ExpressionValue.Missing;
     }
 

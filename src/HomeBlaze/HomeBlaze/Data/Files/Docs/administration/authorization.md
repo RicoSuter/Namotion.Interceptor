@@ -340,7 +340,7 @@ A role has these settings, each optional. Roles are added, renamed and deleted w
 
 ## Opt-in Tags
 
-Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, or let whoever uses them act as someone else, such as the chat of an agent. They carry an opt-in tag and stay closed until a role names that tag: an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
+Most members are open to the built-in roles and to every allow rule that selects them, and deny rules narrow them. A few members show data that deny rules cannot narrow, such as log entries of every subject, or let whoever uses them act as someone else, such as the chat of an agent. They carry an opt-in tag and stay closed until a role names that tag (automation conditions aside, see [Automations](#automations)): an allow rule covers a member with an opt-in tag only when the rule names the tag in its tags. Naming the path or the type of the member is not enough, and neither is a rule without selectors, so no built-in role covers such a member. Deny rules are not affected: a deny rule matches such a member as any other. A full administrator is allowed these members as every other. A member carries at most one opt-in tag.
 
 | Opt-in tag | Members | Grant |
 |------------|---------|-------|
@@ -403,8 +403,9 @@ The system rules are deny rules that apply whatever the roles allow. The kind of
 A deny rule narrows what the roles of its holder allow, and nothing else. A role with deny rules, such as one that keeps a person or an agent away from the cameras, therefore also needs:
 
 1. **No page editing**: add the starter role [`no-page-editing`](#no-page-editing) when its holders must not steer agents with broader roles. `operator` edits the text of pages, and an agent that reads such a page can act on text placed there with its own roles.
-2. **No chat with broader agents**: do not combine it with [`agent-chat`](#agent-chat) for agents whose roles lack its deny rules, as chatting acts with the agent's roles, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
-3. **No raw source of pages that show what it denies**: **Read Raw Content** of a page shows the non-secret configuration of its blocks, also of subjects the roles hide, and the page editor and `search_markdown` use it. Deny `execute` on `ReadRawContent`, or `read`, on such pages, see [Known Limits](#known-limits).
+2. **No other text that agents read**: `no-page-editing` closes only the text of pages. Metadata notes (**Set Metadata**, and `write` on the tag `metadata`), writable text state and operations that send text, such as notifications, stay open to `operator`. Deny them as well when its holders must not place text that agents with broader roles read, see [Known Limits](#known-limits).
+3. **No chat with broader agents**: do not combine it with [`agent-chat`](#agent-chat) for agents whose roles lack its deny rules, as chatting acts with the agent's roles, see [Who May Chat With an Agent](#who-may-chat-with-an-agent).
+4. **No raw source of pages that show what it denies**: **Read Raw Content** of a page shows the non-secret configuration of its blocks, also of subjects the roles hide, and the page editor and `search_markdown` use it. Deny `execute` on `ReadRawContent`, or `read`, on such pages, see [Known Limits](#known-limits).
 
 Then check the role on the tab "Preview" as each kind of principal that holds it, see [Previewing a Role](#previewing-a-role).
 
@@ -434,7 +435,7 @@ The starter role `page-editor` runs **Replace Text** and **Replace Content** of 
 
 ### No Page Editing
 
-The starter role `no-page-editing` denies the same two operations: on its tab "Deny", a rule with the types `HomeBlaze.Storage.Files.MarkdownFile`, the paths `**/ReplaceText` and `**/ReplaceContent` and the action `execute`. An agent with `["operator", "no-page-editing"]` operates devices and sends notifications but cannot change pages, which keeps a steered agent from planting text that other agents and people read. It is still offered `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every call of them, and of the two operations through `invoke_operation`, is refused. Give it to agents that read untrusted text, such as web content or pages many people edit, and to people whose deny rules must not be bypassed by steering an agent with broader roles through a page, see [Narrowing Checklist](#narrowing-checklist).
+The starter role `no-page-editing` denies the same two operations: on its tab "Deny", a rule with the types `HomeBlaze.Storage.Files.MarkdownFile`, the paths `**/ReplaceText` and `**/ReplaceContent` and the action `execute`. An agent with `["operator", "no-page-editing"]` operates devices and sends notifications but cannot change pages. Other text that agents and people read stays writable, see [Narrowing Checklist](#narrowing-checklist). It is still offered `edit_markdown` and `write_markdown`, as the tools follow the allow rules of its roles, but every call of them, and of the two operations through `invoke_operation`, is refused. Give it to agents that read untrusted text, such as web content or pages many people edit, and to people whose deny rules must not be bypassed by steering an agent with broader roles through a page, see [Narrowing Checklist](#narrowing-checklist).
 
 ### Agent Chat
 
@@ -450,7 +451,7 @@ Granting these queries is the decision that the role reads every entry unfiltere
 
 ### Security Auditor
 
-Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control`. The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
+Nobody but a full administrator reads the roles, their rules and the users until a role names the [opt-in tag](#opt-in-tags) `access-control` (automation conditions aside, see [Automations](#automations)). The starter role `security-auditor` has an allow rule with the tag `access-control` and the action `read`; give it to the people, agents or `/mcp` clients that review who may do what, together with their other roles, such as `reader`. They read every role and its rules, and every user with their roles, the setting "Administrator" and whether it is built in; people also read the account state. The [system rules](#system-rules) keep the private details of users from everyone without the setting, the account state from agents and `/mcp` clients, all of it from visitors, and every operation and the history from everyone without the setting. The rules of a role can name paths of subjects that the other roles of the reader hide, see [Known Limits](#known-limits).
 
 ### Household Member
 
@@ -664,7 +665,7 @@ The conversation, the timeline, the memory and the session of the LLM are kept w
 
 ## Automations
 
-An automation names its roles in `Roles`, as an agent does, and has none by default; see [Authorization](automation.md#authorization) of the automation guide.
+An automation names its roles in `Roles`, as an agent does, and has none by default. Its conditions, filters and action arguments read every value, opt-in members included, except what the system rules deny, whatever its roles; what a rule renders is readable to whoever reads the rule. See [Authorization](automation.md#authorization) of the automation guide.
 
 ---
 
@@ -757,7 +758,7 @@ In the browser the same rule holds for each viewer: a page expression, and a val
 
 ## Changes From Earlier Builds
 
-Earlier builds of this authorization model had roles, actions and rules that are removed. Nothing is migrated automatically. A stored role whose rules name the action `edit` or `administer` cannot be used, as these are no longer known actions, so its status names the action and every principal that holds it is denied everything; delete the rule and create it again as below. A user or an agent that names `everything` or `agent` is denied everything as well, as these roles are not defined any more, until the role is removed from it; when no full administrator can sign in, run `--reset-admin`, see [Recovery](#recovery).
+Earlier builds of this authorization model had roles, actions and rules that are removed. Nothing is migrated automatically. The authentication database was created anew, so HomeBlaze cannot open one of an earlier build: stop HomeBlaze, delete `authentication.db` and `authentication.db.seeded` in the [data folder](configuration.md#data-folder), start it, claim `admin` as on the [First Start](#first-start), and create the users and custom roles again as the table below describes. An agent or another file that names `everything` or `agent` is denied everything, as these roles are not defined any more, until the role is removed from it.
 
 | Removed | Use instead |
 |---------|-------------|
@@ -807,6 +808,7 @@ Earlier builds of this authorization model had roles, actions and rules that are
 - **Logs and events are not filtered**: the entries of `Get Recent Logs` and `Get Recent Events` are not filtered by roles, so only roles that name `unfiltered` get them, and those get every entry, see [Unfiltered Queries](#unfiltered-queries).
 - **Deny rules and invalid roles bind administrators as well**: an administrator who hides users and roles from themselves with a deny rule, or holds a role that cannot be used, recovers with `--reset-admin`, see [Recovery](#recovery).
 - **Page editing is part of `operator`**: whoever may edit a page can place text that agents with broader roles read and act on, so a role with deny rules whose holders must not steer such agents needs [`no-page-editing`](#no-page-editing) as well, see [Narrowing Checklist](#narrowing-checklist).
+- **`no-page-editing` closes pages only**: metadata notes, writable text state and operations that send text stay open to `operator`, so a holder can still place text that agents read there, see [Narrowing Checklist](#narrowing-checklist).
 - **Unknown type names**: a rule may name a type that is not loaded, such as a type of a plugin that is not installed yet, so the role is saved and the name only shows as a warning; until the type is loaded, the rule matches nothing.
 
 ### Follow-ups

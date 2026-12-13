@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
+using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Expressions;
 
 namespace HomeBlaze.Automation.Expressions;
@@ -19,7 +20,10 @@ internal readonly struct AutomationExpressionContext(AutomationEvaluation evalua
             return ExpressionValue.Missing;
         }
 
-        var value = evaluation.Values is { } values ? values.GetValue(property) : property.GetValue();
+        // Through the permissions, so that an order of a container names only the children they read.
+        var value = evaluation.Values is { } values
+            ? ChildOrdering.FilterOrder(property, values.GetValue(property), evaluation.Permissions)
+            : evaluation.Permissions.GetValue(property);
         if (value is null)
         {
             evaluation.AddMissingPath(path);
