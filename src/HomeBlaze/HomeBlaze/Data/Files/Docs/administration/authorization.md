@@ -209,7 +209,7 @@ Hovering over a cell shows its explanation, and clicking it shows the explanatio
 - "Denied by light-operator: deny execute · paths: Devices/Bedroom/** · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb. It overrides light-operator: allow execute · paths: **/TurnOn, **/TurnOff, **/Toggle, **/SetBrightness · types: HomeBlaze.Abstractions.Devices.Light.ILightbulb."
 - "Denied by a system rule: deny read, write, history · tags: secret. It overrides reader: allow read, history."
 - "No role allows it."
-- "No role allows it (not covered: name the opt-in tag 'access-control' in Tags)." when an allow rule matched the member but does not check its opt-in tag; check that tag in the rule's "Tags" field, see [Rule Cards](#rule-cards). The text follows a denial as well, as in "Denied by a system rule: ... (not covered: name the opt-in tag 'access-control' in Tags).".
+- "No role allows it (not covered: name the opt-in tag 'access-control' in Tags)." when an allow rule matched the member but does not check its opt-in tag; check that tag in the rule's "Tags" field, see [Rule Cards](#rule-cards).  A denied member shows the denial only, as naming the tag would not change it.
 
 A method that can be executed but not read cannot be used, so its tick under "execute" is yellow, screen readers announce it as "allowed, cannot be used", and its explanation ends with "It cannot be used, as read is denied: A method is listed and run only when it is readable."
 

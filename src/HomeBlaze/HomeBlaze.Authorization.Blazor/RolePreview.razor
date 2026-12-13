@@ -316,14 +316,6 @@
     /// </summary>
     internal static string Explain(PermissionDecision decision)
     {
-        var text = ExplainDecision(decision);
-        return decision.UncoveredOptInTag is { } tag
-            ? $"{text.TrimEnd('.')} (not covered: name the opt-in tag '{tag}' in Tags)."
-            : text;
-    }
-
-    private static string ExplainDecision(PermissionDecision decision)
-    {
         if (decision.DeniedByRule is { } deniedByRule)
         {
             var denier = decision.IsDeniedBySystem ? "a system rule" : decision.DeniedBy?.Name;
@@ -338,7 +330,10 @@
             return $"Allowed by {allower.Name}: allow {allowingRule}.";
         }
 
-        return "No role allows it.";
+        // A denial or an allow is decided; only here can naming the tag change the result.
+        return decision.UncoveredOptInTag is { } tag
+            ? $"No role allows it (not covered: name the opt-in tag '{tag}' in Tags)."
+            : "No role allows it.";
     }
 
     // The path is the member's path as path patterns spell it, or null when its subject has none.

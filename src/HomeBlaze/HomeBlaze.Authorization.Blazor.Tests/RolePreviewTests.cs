@@ -137,7 +137,7 @@ public sealed class RolePreviewTests : RoleEditorTestContext
     }
 
     [Fact]
-    public async Task WhenThePreviewShowsARoleMemberForReader_ThenItExplainsTheOptInTag()
+    public async Task WhenAnOptInMemberIsDeniedBySystemRule_ThenItsExplanationHasNoOptInHint()
     {
         // Arrange
         var role = Graph.GetRole("kitchen");
@@ -149,9 +149,9 @@ public sealed class RolePreviewTests : RoleEditorTestContext
         await component.Find("[data-testid='role-preview-cell-Allow-read'] button").ClickAsync(new MouseEventArgs());
 
         // Assert
-        Assert.Contains(
-            "not covered: name the opt-in tag 'access-control' in Tags",
-            component.Find("[data-testid='role-preview-explanation']").TextContent);
+        Assert.Equal(
+            "Allow, read: Denied by a system rule: deny read, write, execute, history · types: HomeBlaze.Authorization.Authorization, HomeBlaze.Authorization.Role.",
+            component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
 
     [Fact]
