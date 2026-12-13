@@ -11,7 +11,7 @@ On this page:
 
 - [Roles and Tools](#roles-and-tools): the roles decide the tools of an agent and what they reach
 - [Built-in Roles](#built-in-roles): `reader` and `operator`
-- [Custom Roles](#custom-roles): creating the `Authorization` subject and adding, renaming and deleting roles, and [Recipes](#recipes)
+- [Custom Roles](#custom-roles): creating the `Authorization` subject and adding, renaming and deleting roles
 - [Editing a Role](#editing-a-role): the rule cards and the [preview](#previewing-a-role) of what a role allows
 - [Rules and Selectors](#rules-and-selectors): what a rule matches and how rules combine
 - [Actions](#actions): `read`, `write`, `execute` and `history` in the tools
@@ -19,7 +19,7 @@ On this page:
 - [One Authorization Subject](#one-authorization-subject): what happens with two
 - [Agents](#agents): the `Roles` setting and the "Invalid roles" status
 - [External MCP Clients](#external-mcp-clients), [Watch Paths](#watch-paths) and [Refused Methods](#refused-methods)
-- [File Format](#file-format): the roles in `Authorization.json`
+- [File Format](#file-format): the roles in `Authorization.json`, and [Recipes](#recipes)
 - [Known Limits](#known-limits)
 
 ---
