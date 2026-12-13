@@ -24,6 +24,7 @@ public class AgentToolOptionsTests
             ["browse", "search", "search_markdown", "get_property", "list_types", "list_methods", "invoke_query", "get_property_history",
              "set_property", "invoke_operation", "edit_markdown", "write_markdown"],
             options.Select(option => option.Name));
+        Assert.DoesNotContain(options, option => option.Name is "web_search" or "web_fetch");
         Assert.All(options, option => Assert.NotNull(option.Description));
         Assert.Equal(
             ["set_property", "invoke_operation", "edit_markdown", "write_markdown"],
