@@ -13,6 +13,10 @@ namespace Namotion.Interceptor.Registry.Tests;
 /// </summary>
 public class DerivedCrossSubjectDeadlockTests
 {
+    // Two sequential barrier timeouts, plus margin, so that a run whose accesses did not overlap completes and fails on
+    // the phase assertion rather than here.
+    private static readonly TimeSpan CompletionTimeout = TestTimeouts.Default * 3;
+
     [Fact]
     public async Task WhenGeneratedDerivedPropertiesOfTwoSubjectsReadEachOtherConcurrently_ThenBothWritesComplete()
     {
@@ -27,7 +31,7 @@ public class DerivedCrossSubjectDeadlockTests
         first.Other = second;
         second.Other = first;
 
-        using var barrier = new Barrier(2);
+        var barrier = new Barrier(2);
         first.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
         second.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
 
@@ -36,7 +40,7 @@ public class DerivedCrossSubjectDeadlockTests
         var secondWrite = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => second.Value = 2, "second writer");
 
         // Assert
-        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(CompletionTimeout);
         Assert.Equal(1, barrier.CurrentPhaseNumber);
         Assert.Equal(2, first.OtherValue);
         Assert.Equal(1, second.OtherValue);
@@ -56,7 +60,7 @@ public class DerivedCrossSubjectDeadlockTests
         var firstOtherValue = AddOtherValue(first);
         var secondOtherValue = AddOtherValue(second);
 
-        using var barrier = new Barrier(2);
+        var barrier = new Barrier(2);
         first.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
         second.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
 
@@ -65,7 +69,7 @@ public class DerivedCrossSubjectDeadlockTests
         var secondWrite = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => second.Value = 2, "second writer");
 
         // Assert
-        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(CompletionTimeout);
         Assert.Equal(1, barrier.CurrentPhaseNumber);
         Assert.Equal(2, firstOtherValue.GetValue());
         Assert.Equal(1, secondOtherValue.GetValue());
@@ -85,7 +89,7 @@ public class DerivedCrossSubjectDeadlockTests
         var firstOtherValue = AddOtherValueAttribute(first);
         var secondOtherValue = AddOtherValueAttribute(second);
 
-        using var barrier = new Barrier(2);
+        var barrier = new Barrier(2);
         first.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
         second.BeforeReadingOther = CreateOneTimeBarrierWait(barrier);
 
@@ -94,7 +98,7 @@ public class DerivedCrossSubjectDeadlockTests
         var secondWrite = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => second.Value = 2, "second writer");
 
         // Assert
-        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(CompletionTimeout);
         Assert.Equal(1, barrier.CurrentPhaseNumber);
         Assert.Equal(2, firstOtherValue.GetValue());
         Assert.Equal(1, secondOtherValue.GetValue());
@@ -110,7 +114,7 @@ public class DerivedCrossSubjectDeadlockTests
         first.Other = second;
         second.Other = first;
 
-        using var barrier = new Barrier(2);
+        var barrier = new Barrier(2);
         var firstBound = AddBoundOtherValue(first, barrier);
         var secondBound = AddBoundOtherValue(second, barrier);
 
@@ -119,7 +123,7 @@ public class DerivedCrossSubjectDeadlockTests
         var secondWrite = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => secondBound.SetValue(2), "second writer");
 
         // Assert
-        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(CompletionTimeout);
         Assert.Equal(1, barrier.CurrentPhaseNumber);
         Assert.Equal(1, second.Value);
         Assert.Equal(2, first.Value);
@@ -142,7 +146,7 @@ public class DerivedCrossSubjectDeadlockTests
         var firstWatch = first.TryGetRegisteredSubject()!.AddDerivedProperty("Watch", typeof(int), _ => secondTarget.Value);
         var secondWatch = second.TryGetRegisteredSubject()!.AddDerivedProperty("Watch", typeof(int), _ => firstTarget.Value);
 
-        using var barrier = new Barrier(2);
+        var barrier = new Barrier(2);
         var firstWriter = AddWriter(first, firstTarget, barrier);
         var secondWriter = AddWriter(second, secondTarget, barrier);
 
@@ -151,7 +155,7 @@ public class DerivedCrossSubjectDeadlockTests
         var secondWrite = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => secondWriter.SetValue(2), "second writer");
 
         // Assert
-        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Default);
+        await Task.WhenAll(firstWrite, secondWrite).WaitAsync(CompletionTimeout);
         Assert.Equal(1, barrier.CurrentPhaseNumber);
         Assert.Equal(2, firstWatch.GetValue());
         Assert.Equal(1, secondWatch.GetValue());
@@ -201,7 +205,9 @@ public class DerivedCrossSubjectDeadlockTests
     }
 
     // Only the first access waits, so that a later read does not wait for a partner that never comes. A wait that times
-    // out leaves the barrier in phase 0, which the tests assert against, so a run whose accesses did not overlap fails.
+    // out withdraws its signal, leaves the barrier in phase 0 and lets the thread go on, and a partner that arrives later
+    // waits a full timeout of its own, so a run whose accesses did not overlap fails on the phase assertion. The tests
+    // do not dispose the barrier, because a late thread may still wait on it.
     private static Action CreateOneTimeBarrierWait(Barrier barrier)
     {
         var hasWaited = 0;

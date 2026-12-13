@@ -112,7 +112,7 @@ public class DynamicPropertyLockTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void WhenDynamicDerivedGetterOrSetterThrows_ThenTheExceptionPropagatesAndTheSubjectLockIsNotHeld(bool isWrite)
+    public void WhenDynamicDerivedGetterOrSetterThrows_ThenTheOriginalExceptionPropagates(bool isWrite)
     {
         // Arrange
         var person = new Person(CreateContext(hasReadInterceptor: true));
@@ -123,6 +123,7 @@ public class DynamicPropertyLockTests
         shouldThrow = !isWrite;
 
         // Act & Assert
+        // A missing re-enter of the lock would surface as SynchronizationLockException from the terminal's lock exit.
         var exception = Assert.Throws<InvalidOperationException>(() =>
         {
             if (isWrite)
@@ -135,7 +136,6 @@ public class DynamicPropertyLockTests
             }
         });
         Assert.Equal(isWrite ? "setter" : "getter", exception.Message);
-        Assert.False(Monitor.IsEntered(((IInterceptorSubject)person).SyncRoot));
     }
 
     [Fact]

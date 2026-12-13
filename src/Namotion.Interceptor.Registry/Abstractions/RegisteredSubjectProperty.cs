@@ -322,7 +322,7 @@ public class RegisteredSubjectProperty
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
-    /// <remarks>The getter and setter run without the subject's lock, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 

@@ -266,7 +266,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>The getter and setter run without the subject's lock, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, 
         Func<IInterceptorSubject, TProperty?>? getValue,
         Action<IInterceptorSubject, TProperty?>? setValue = null,
@@ -309,7 +309,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>The getter and setter run without the subject's lock, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedProperty(string name, 
         Type type,
         Func<IInterceptorSubject, object?>? getValue,
@@ -330,7 +330,7 @@ public class RegisteredSubject
     /// <param name="attributes">The custom attributes.</param>
     /// <returns>The property.</returns>
     /// <exception cref="ArgumentException">The subject already has a property named <paramref name="name"/>.</exception>
-    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data; with one, they run without it. See docs/registry.md, Locking and Cycles.</remarks>
+    /// <remarks>Without a <see cref="DerivedAttribute"/>, the delegates run under the subject's lock and must access only the backing data; with one, they run without it unless the caller already holds it. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddProperty(
         string name,
         Type type,

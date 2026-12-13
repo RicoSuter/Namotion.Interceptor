@@ -145,9 +145,10 @@ Reads and writes of every dynamic property pass the interceptors. Which lock the
 | Kind | `getValue` and `setValue` run | The delegates must |
 |---|---|---|
 | With backing data: `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
-| Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
+| Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock unless the caller already holds it, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
 
 - Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.
+- A caller that already holds the subject's lock, such as code that locks `SyncRoot` to take a snapshot, keeps it through the getter or setter, so the deadlock above is possible again.
 - A derived getter that reads several properties of its own subject can see some of them before and some after a concurrent write. The recalculation after the write brings the derived value back in line, as for a generated `[Derived]` property.
 - A derived setter's writes are not atomic with the setter's own commit.
 

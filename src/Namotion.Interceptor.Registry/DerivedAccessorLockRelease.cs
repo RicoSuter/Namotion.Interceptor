@@ -1,8 +1,9 @@
 namespace Namotion.Interceptor.Registry;
 
 /// <summary>
-/// Runs the getter or setter of a dynamic derived property with its subject's lock released, like a generated derived
-/// getter and setter, which never run under it. Called from the delegates passed to
+/// Runs the getter or setter of a dynamic derived property after releasing the hold of its subject's lock that the read
+/// or write terminal took, so it runs without the lock unless the caller already holds it, like a generated
+/// <c>[Derived]</c> getter or setter. Called from the delegates passed to
 /// <see cref="Interceptors.IInterceptorExecutor.GetPropertyValue{TProperty}"/> and
 /// <see cref="Interceptors.IInterceptorExecutor.SetPropertyValue{TProperty}"/>, which run them under one enter of
 /// <c>lock (subject.SyncRoot)</c>.
