@@ -172,14 +172,6 @@ public sealed class PrincipalPermissions : IUserPermissions
         _policy.IsAllowed(member, AuthorizationActions.Execute);
 
     /// <summary>
-    /// Whether the page whose content is the member may be edited: the policy allows <c>edit</c> on it, and the subject is
-    /// visible, see <see cref="IsVisible"/>.
-    /// </summary>
-    public bool CanEdit(RegisteredSubjectProperty member) =>
-        IsVisible(member.Parent) &&
-        _policy.IsAllowed(member, AuthorizationActions.Edit);
-
-    /// <summary>
     /// Whether the member may be administered: the principal is a full administrator, see
     /// <see cref="PrincipalPolicy.IsFullAdministrator"/>, and may do the action its administration needs: run it, see
     /// <see cref="CanInvoke"/>, for a method; read it, see <see cref="CanRead"/>, for a member of the authorization, a

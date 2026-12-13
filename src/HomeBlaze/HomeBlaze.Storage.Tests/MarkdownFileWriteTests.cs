@@ -2,6 +2,7 @@ using FluentStorage.Storage;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
@@ -21,6 +22,8 @@ namespace HomeBlaze.Storage.Tests;
 
 public class MarkdownFileWriteTests : IAsyncLifetime
 {
+    private const string NotEditableMessage = "This page is not editable. The access policy does not allow it.";
+
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-markdown-");
     private readonly List<FluentStorageContainer> _storages = [];
 
@@ -1150,7 +1153,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheCallerMayNotEditThePage_ThenReplacingTheContentIsRefusedAndNothingIsWritten()
+    public async Task WhenTheCallerMayDoNothing_ThenReplacingTheContentIsRefusedAndNothingIsWritten()
     {
         // Arrange
         WriteFile("Notes.md", "# Heading");
@@ -1160,26 +1163,109 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
             () => markdown.ReplaceContentAsync("# Rewritten", FixedPermissions.DenyAll, CancellationToken.None));
-        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
+        Assert.Equal(NotEditableMessage, exception.Message);
         Assert.Equal("# Heading", markdown.Content);
         Assert.Equal("# Heading", ReadFile("Notes.md"));
     }
 
     [Fact]
-    public async Task WhenTheCallerMayNotEditThePage_ThenReplacingTextIsRefusedAndNothingIsWritten()
+    public async Task WhenTheCallerMayNotRunReplaceText_ThenReplacingTextIsRefusedAndNothingIsWritten()
+    {
+        // Arrange
+        WriteFile("Notes.md", "# Heading");
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+        var replaceText = markdown.TryGetMethodMember(nameof(MarkdownFile.ReplaceTextAsync))!;
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotInvoke = { replaceText } }, CancellationToken.None));
+        Assert.Equal(NotEditableMessage, exception.Message);
+        Assert.Equal("# Heading", markdown.Content);
+        Assert.Equal("# Heading", ReadFile("Notes.md"));
+    }
+
+    [Fact]
+    public async Task WhenThePageEditorSavesAfterTheRoleLostExecuteOnReplaceContent_ThenTheSaveIsRefused()
+    {
+        // Arrange
+        WriteFile("Notes.md", "# Heading");
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+        var permissions = new TestUserPermissions();
+        await markdown.ReplaceContentAsync("# First save", permissions, CancellationToken.None);
+        permissions.CannotInvoke.Add(markdown.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceContentAsync("# Second save", permissions, CancellationToken.None));
+        Assert.Equal(NotEditableMessage, exception.Message);
+        Assert.Equal("# First save", ReadFile("Notes.md"));
+    }
+
+    [Fact]
+    public async Task WhenACallerCannotReadTheContent_ThenReplaceTextIsRefusedWithoutRevealingIt()
     {
         // Arrange
         WriteFile("Notes.md", "# Heading");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
         var content = markdown.TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+        var permissions = new TestUserPermissions { CannotRead = { content } };
+
+        // Act
+        var present = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceTextAsync("Heading", "Rewritten", permissions, CancellationToken.None));
+        var absent = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceTextAsync("Missing", "Rewritten", permissions, CancellationToken.None));
+        var replaced = await Assert.ThrowsAsync<ArgumentException>(
+            () => markdown.ReplaceContentAsync("# Rewritten", permissions, CancellationToken.None));
+
+        // Assert
+        Assert.Equal(NotEditableMessage, present.Message);
+        Assert.Equal(NotEditableMessage, absent.Message);
+        Assert.Equal(NotEditableMessage, replaced.Message);
+        Assert.Equal("# Heading", ReadFile("Notes.md"));
+    }
+
+    [Theory]
+    [InlineData(nameof(MarkdownFile.ReplaceContentAsync))]
+    [InlineData(nameof(MarkdownFile.ReplaceTextAsync))]
+    public async Task WhenAnonymousWithOperatorRunsReplaceContent_ThenItIsRefused(string methodName)
+    {
+        // Arrange
+        WriteFile("Notes.md", "# Heading");
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
+        using var service = new AuthorizationService(((IInterceptorSubject)storage).Context, () => storage);
+        var visitor = PrincipalPermissions.Create(service, [BuiltInRoles.OperatorName], PrincipalKind.Anonymous, isAdministrator: false);
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => markdown.ReplaceTextAsync("Heading", "Rewritten", new TestUserPermissions { CannotEdit = { content } }, CancellationToken.None));
-        Assert.Equal("This page is not editable. The access policy does not allow it.", exception.Message);
-        Assert.Equal("# Heading", markdown.Content);
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => methodName == nameof(MarkdownFile.ReplaceContentAsync)
+            ? markdown.ReplaceContentAsync("# Rewritten", visitor, CancellationToken.None)
+            : markdown.ReplaceTextAsync("Heading", "Rewritten", visitor, CancellationToken.None));
+        Assert.Equal(NotEditableMessage, exception.Message);
+        Assert.False(visitor.CanInvoke(markdown.TryGetMethodMember(methodName)!));
         Assert.Equal("# Heading", ReadFile("Notes.md"));
+    }
+
+    [Fact]
+    public async Task WhenAnOperatorReplacesTextAndLayout_ThenItSucceeds()
+    {
+        // Arrange
+        WriteFile("Plant.md", PageWithLayout);
+        var storage = await ConnectAsync();
+        var markdown = Assert.IsType<MarkdownFile>(storage.Children["Plant.md"]);
+        using var service = new AuthorizationService(((IInterceptorSubject)storage).Context, () => storage);
+        var person = PrincipalPermissions.Create(service, [BuiltInRoles.OperatorName], PrincipalKind.Person, isAdministrator: false);
+
+        // Act
+        await markdown.ReplaceTextAsync("Some text.", "Changed text.", person, CancellationToken.None);
+        await markdown.ReplaceTextAsync("Title=Info", "Title=Details", person, CancellationToken.None);
+
+        // Assert
+        Assert.False(person.IsFullAdministrator);
+        Assert.Equal(PageWithLayout.Replace("Some text.", "Changed text.").Replace("Title=Info", "Title=Details"), ReadFile("Plant.md"));
     }
 
     private static readonly string PageWithNestedDevices = """

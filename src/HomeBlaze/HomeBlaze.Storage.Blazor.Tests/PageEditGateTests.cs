@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -21,8 +22,8 @@ namespace HomeBlaze.Storage.Blazor.Tests;
 
 /// <summary>
 /// The structure editor of a page and the editors of Markdown and JSON files change a file only when the viewer may
-/// administer its content, also when the method is called with its control hidden. The editor of a page that the viewer
-/// may only edit saves through Replace Content.
+/// administer the member of its folder that holds it, also when the method is called with its control hidden. The editor
+/// of a page whose text the viewer may only edit saves through Replace Content.
 /// </summary>
 public sealed class PageEditGateTests : WidgetAccessTestBase
 {
@@ -37,11 +38,11 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNotAdministerTheContentOfThePage_ThenTheStructureEditorOffersNothingAndChangesNothing()
+    public async Task WhenTheViewerMayNotAdministerTheFolderThatHoldsThePage_ThenTheStructureEditorOffersNothingAndChangesNothing()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
         var editor = CreateStructureEditor(graph.Page);
         var content = graph.Page.Content;
 
@@ -82,7 +83,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayAdministerTheContentOfThePage_ThenTheStructureEditorMovesABlock()
+    public async Task WhenTheViewerMayAdministerTheFolderThatHoldsThePage_ThenTheStructureEditorMovesABlock()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
@@ -100,12 +101,12 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayNeitherEditNorAdministerTheContentOfAMarkdownFile_ThenSavingItsEditorWritesNothing()
+    public async Task WhenTheViewerMayNeitherRunReplaceContentNorAdministerAMarkdownFile_ThenSavingItsEditorWritesNothing()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        Permissions.CannotEdit.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
-        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotInvoke.Add(graph.Page.TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!);
+        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
         var content = await graph.ReadTextAsync("page.md");
         var (page, editor) = RenderMarkdownEditor(graph, "Changed text.");
 
@@ -123,7 +124,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var textPage = await graph.AddPageAsync("text.md", "Some text.");
-        Permissions.CannotAdminister.Add(GetMember(textPage, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
         var (page, editor) = RenderMarkdownEditor(graph, "Changed text.", textPage);
 
         // Act
@@ -146,7 +147,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
             Some text.
             """);
-        Permissions.CannotAdminister.Add(GetMember(secretPage, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
         var file = await graph.ReadTextAsync("secret.md");
         var shownText = secretPage.ReadRawContent()!.Replace("Some text.", "Changed text.");
         var (page, editor) = RenderMarkdownEditor(graph, shownText, secretPage);
@@ -166,7 +167,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
-        Permissions.CannotAdminister.Add(GetMember(graph.Page, nameof(MarkdownFile.Content)));
+        Permissions.CannotAdminister.Add(GetHoldingMember(graph));
         var content = await graph.ReadTextAsync("page.md");
 
         // The text without the block of the door.
@@ -179,7 +180,7 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheViewerMayAdministerTheContentOfAMarkdownFile_ThenSavingItsEditorWritesTheText()
+    public async Task WhenTheViewerMayAdministerTheFolderOfAMarkdownFile_ThenSavingItsEditorWritesTheText()
     {
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
@@ -226,6 +227,10 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
 
     private static RegisteredSubjectProperty GetMember(IInterceptorSubject subject, string name) =>
         subject.TryGetRegisteredSubject()!.TryGetProperty(name)!;
+
+    // The member of the folder that holds the pages of the graph, which full page editing administers.
+    private static RegisteredSubjectProperty GetHoldingMember(PageTestGraph graph) =>
+        GetMember(graph.Storage, nameof(FluentStorageContainer.Children));
 
     private MarkdownPageStructureEditor CreateStructureEditor(MarkdownFile page)
     {

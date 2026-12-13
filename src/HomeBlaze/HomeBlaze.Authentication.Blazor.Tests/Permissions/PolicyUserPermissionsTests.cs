@@ -49,17 +49,16 @@ public class PolicyUserPermissionsTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.OperatorName, false)]
-    [InlineData(BuiltInRoles.AgentName, true)]
-    [InlineData(BuiltInRoles.EverythingName, true)]
-    public async Task WhenAPersonIsAskedWhetherTheyMayEditAPage_ThenTheActionEditDecides(string roleName, bool expected)
+    [InlineData(BuiltInRoles.ReaderName, false)]
+    [InlineData(BuiltInRoles.OperatorName, true)]
+    public async Task WhenAPersonIsAskedWhetherTheyMayEditAPage_ThenExecuteOnReplaceContentDecides(string roleName, bool expected)
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync([roleName]);
-        var content = AddPage(graph).TryGetRegisteredSubject()!.TryGetProperty(nameof(MarkdownFile.Content))!;
+        var replaceContent = AddPage(graph).TryGetMethodMember(nameof(MarkdownFile.ReplaceContentAsync))!;
 
         // Act
-        var canEdit = graph.Permissions.CanEdit(content);
+        var canEdit = graph.Permissions.CanInvoke(replaceContent);
 
         // Assert
         Assert.Equal(expected, canEdit);
@@ -89,15 +88,13 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvokedNorEdited()
+    public async Task WhenASubjectIsNotVisible_ThenItsMembersAreNeitherReadNorWrittenNorInvoked()
     {
         // Arrange: no member of the device is readable, so it is not visible, while operator allows writing and running
-        // and the role allows editing
         var hidden = new AuthorizationRole
         {
             Name = "no-device",
             Includes = [BuiltInRoles.OperatorName],
-            Allow = [new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [AuthorizationActions.Edit] }],
             Deny = [new PermissionRule { Types = [typeof(PermissionsTestDevice).FullName!], Actions = [PermissionAction.Read] }]
         };
         await using var graph = await PermissionsTestGraph.CreateAsync(["no-device"], [hidden]);
@@ -107,7 +104,6 @@ public class PolicyUserPermissionsTests
         var policy = graph.AuthorizationService.GetPolicy(["no-device"], PrincipalKind.Person).Policy;
         Assert.True(policy.CanWrite(temperature));
         Assert.True(policy.IsAllowed(reset, AuthorizationActions.Execute));
-        Assert.True(policy.IsAllowed(temperature, AuthorizationActions.Edit));
 
         // Act & Assert
         Assert.False(graph.Permissions.IsVisible(device));
@@ -115,7 +111,6 @@ public class PolicyUserPermissionsTests
         Assert.False(graph.Permissions.CanWrite(temperature));
         Assert.False(graph.Permissions.CanWriteMetadata(device, null));
         Assert.False(graph.Permissions.CanInvoke(reset));
-        Assert.False(graph.Permissions.CanEdit(temperature));
         Assert.False(graph.Permissions.CanReadHistory(temperature));
     }
 

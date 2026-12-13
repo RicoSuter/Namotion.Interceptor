@@ -43,8 +43,16 @@ public static class SystemRules
         new PermissionRule { Types = [typeof(User).FullName!], Actions = [PermissionAction.Read, PermissionAction.Write, AuthorizationActions.Execute, AuthorizationActions.History] }
     ];
 
-    // Visitors never reach agents, also with a role that names the opt-in tag agent-chat.
-    private static readonly ImmutableArray<PermissionRule> Anonymous = [.. Person, AgentsAllActions];
+    // Named by its full name, as HomeBlaze.Authorization does not reference HomeBlaze.Storage.
+    private static readonly PermissionRule PageEditingExecutes = new()
+    {
+        Types = ["HomeBlaze.Storage.Files.MarkdownFile"],
+        Paths = ["**/ReplaceText", "**/ReplaceContent"],
+        Actions = [AuthorizationActions.Execute]
+    };
+
+    // Visitors never reach agents, also with a role that names the opt-in tag agent-chat, and never edit pages.
+    private static readonly ImmutableArray<PermissionRule> Anonymous = [.. Person, AgentsAllActions, PageEditingExecutes];
 
     private static readonly ImmutableArray<PermissionRule> Administrator =
     [
@@ -60,7 +68,7 @@ public static class SystemRules
     /// secrets, execute operations that require confirmation or a user interface, or touch agents (see
     /// <see cref="IAgentPrincipal"/>), the authorization, roles and users. People and visitors who are not signed in never
     /// write or execute on the authorization and roles and never touch users through these actions; visitors never touch
-    /// agents either.
+    /// agents either and never run Replace Text and Replace Content of a Markdown page.
     /// </summary>
     public static ImmutableArray<PermissionRule> For(PrincipalKind kind) => kind switch
     {

@@ -30,7 +30,7 @@ public class PeopleAuthorizationTests
     }
 
     [Fact]
-    public async Task WhenAnOperatorUsesASwitch_ThenItToggles_AndTheEditButtonIsAbsent()
+    public async Task WhenAnOperatorUsesASwitch_ThenItToggles_AndThePageOffersItsEditModes()
     {
         // Arrange
         var userName = TestNames.Create("operator");
@@ -49,7 +49,8 @@ public class PeopleAuthorizationTests
             await AsyncTestHelpers.WaitUntilAsync(() => !GetMotor().IsPowered, message: "The switch did not power the motor off");
             await Assertions.Expect(powerSwitch).Not.ToBeCheckedAsync();
             await Assertions.Expect(page.GetByTestId("page-head")).ToBeAttachedAsync();
-            await Assertions.Expect(page.GetByTestId("edit-mode-menu")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            // Page text editing is Replace Content, which operator allows.
+            await Assertions.Expect(page.GetByTestId("edit-mode-menu")).ToBeVisibleAsync();
         }
         finally
         {

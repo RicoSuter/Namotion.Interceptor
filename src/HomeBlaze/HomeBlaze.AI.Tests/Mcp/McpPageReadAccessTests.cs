@@ -54,22 +54,22 @@ public class McpPageReadAccessTests
         Assert.False(permissions.IsVisible(registered));
         Assert.False(permissions.CanRead(title));
         Assert.False(permissions.CanReadHistory(title));
-        Assert.False(permissions.CanEdit(title));
+        Assert.False(permissions.CanInvoke(title));
     }
 
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
     [InlineData(false, false, false)]
-    public void WhenAPageIsEdited_ThenOnlyTheCallerOfAnOperationMayAsThePrincipalMay(bool forOperation, bool principalCannotEdit, bool expected)
+    public void WhenAMethodIsAskedToRun_ThenOnlyTheCallerOfAnOperationMayAsThePrincipalMay(bool forOperation, bool principalCannotInvoke, bool expected)
     {
         // Arrange
         var (thing, root) = CreateThing();
         var member = thing.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestThing.Temperature))!;
         var principal = new TestUserPermissions();
-        if (principalCannotEdit)
+        if (principalCannotInvoke)
         {
-            principal.CannotEdit.Add(member);
+            principal.CannotInvoke.Add(member);
         }
 
         var configuration = new McpServerConfiguration
@@ -80,17 +80,16 @@ public class McpPageReadAccessTests
         var permissions = McpPageReadAccess.Create(configuration).CreatePermissions(root, forOperation);
 
         // Act
-        var canEdit = permissions.CanEdit(member);
+        var canInvoke = permissions.CanInvoke(member);
 
         // Assert
-        Assert.Equal(expected, canEdit);
+        Assert.Equal(expected, canInvoke);
         Assert.False(permissions.CanWrite(member));
-        Assert.False(permissions.CanInvoke(member));
         Assert.False(permissions.CanAdminister(member));
     }
 
     [Fact]
-    public void WhenTheAccessPolicyIsNotThatOfAPrincipal_ThenNoPageIsEditedAndNoHistoryIsRead()
+    public void WhenTheAccessPolicyIsNotThatOfAPrincipal_ThenNothingRunsAndNoHistoryIsRead()
     {
         // Arrange
         var (thing, root) = CreateThing();
@@ -104,12 +103,12 @@ public class McpPageReadAccessTests
 
         // Act
         var canRead = permissions.CanRead(member);
-        var canEdit = permissions.CanEdit(member);
+        var canInvoke = permissions.CanInvoke(member);
         var canReadHistory = permissions.CanReadHistory(member);
 
         // Assert
         Assert.True(canRead);
-        Assert.False(canEdit);
+        Assert.False(canInvoke);
         Assert.False(canReadHistory);
     }
 

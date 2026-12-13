@@ -58,13 +58,6 @@ public interface IUserPermissions
     bool CanInvoke(RegisteredSubjectProperty member);
 
     /// <summary>
-    /// Whether the user may edit the page whose content is <paramref name="member"/>, as the action <c>edit</c> allows:
-    /// change its text and its layout blocks, while every other block stays as it is; false when its subject is not
-    /// visible.
-    /// </summary>
-    bool CanEdit(RegisteredSubjectProperty member);
-
-    /// <summary>
     /// Whether the user may administer <paramref name="member"/>, such as change a setting or delete a subject that only an
     /// administrator changes: they are a full administrator, see <see cref="IsFullAdministrator"/>, and may do the action
     /// the member's administration needs, run a method (<see cref="CanInvoke"/>) and write any other member
