@@ -58,8 +58,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
             component.Find("[data-testid='role-edit-builtin-role-operator']").TextContent.Trim());
         Assert.Equal($"agent: {BuiltInRoles.GetDescription(BuiltInRoles.AgentName)}",
             component.Find("[data-testid='role-edit-builtin-role-agent']").TextContent.Trim());
-        Assert.Equal($"everything: {BuiltInRoles.GetDescription(BuiltInRoles.EverythingName)}",
-            component.Find("[data-testid='role-edit-builtin-role-everything']").TextContent.Trim());
+        Assert.Empty(component.FindAll("[data-testid='role-edit-builtin-role-everything']"));
     }
 
     [Fact]
@@ -327,7 +326,7 @@ public sealed class RoleEditComponentTests : RoleEditorTestContext
 
         // Assert
         var options = PopoverProvider.FindComponents<MudSelectItem<string>>().Select(item => item.Instance.Value).ToList();
-        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, BuiltInRoles.EverythingName, "garden"], options);
+        Assert.Equal([BuiltInRoles.ReaderName, BuiltInRoles.OperatorName, BuiltInRoles.AgentName, "garden"], options);
     }
 
     [Fact]
