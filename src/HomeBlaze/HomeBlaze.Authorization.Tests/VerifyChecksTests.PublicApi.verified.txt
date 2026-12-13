@@ -154,6 +154,7 @@ namespace HomeBlaze.Authorization
         public const string Secret = "secret";
         public const string State = "state";
         public const string Subjects = "subjects";
+        public const string Unfiltered = "unfiltered";
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
         public static readonly System.Collections.Immutable.ImmutableArray<string> OptIn;
         public static readonly System.Collections.Immutable.ImmutableArray<string> OptOut;

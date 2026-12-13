@@ -16,7 +16,7 @@ public static class MemberTags
     /// <summary>A configuration property marked as secret.</summary>
     public const string Secret = "secret";
 
-    /// <summary>A method marked with <c>[Query]</c>, unless it is marked <c>IsUnfiltered</c>.</summary>
+    /// <summary>A method marked with <c>[Query]</c>.</summary>
     public const string Query = "query";
 
     /// <summary>A method marked with <c>[Operation]</c>.</summary>
@@ -52,6 +52,12 @@ public static class MemberTags
     /// </summary>
     public const string AgentChat = "agent-chat";
 
+    /// <summary>
+    /// A method marked <c>IsUnfiltered</c>, such as a query that returns data of other subjects without filtering it by the
+    /// roles of the caller. An opt-in tag, see <see cref="OptIn"/>; the method keeps its tag <see cref="Query"/>.
+    /// </summary>
+    public const string Unfiltered = "unfiltered";
+
     /// <summary>The tags that an allow rule covers without naming them, in the order above.</summary>
     public static readonly ImmutableArray<string> OptOut =
         [State, Configuration, Secret, Query, Operation, RequiresConfirmation, Subjects, Attribute, Metadata, RequiresUserInterface, Administration];
@@ -60,7 +66,7 @@ public static class MemberTags
     /// The tags that an allow rule covers only when its tags name them, so that a built-in role or a rule without tags
     /// never covers their members. A member carries at most one of them.
     /// </summary>
-    public static readonly ImmutableArray<string> OptIn = [AccessControl, AgentChat];
+    public static readonly ImmutableArray<string> OptIn = [AccessControl, AgentChat, Unfiltered];
 
     /// <summary>Every tag: <see cref="OptOut"/> followed by <see cref="OptIn"/>.</summary>
     public static readonly ImmutableArray<string> All = [.. OptOut, .. OptIn];

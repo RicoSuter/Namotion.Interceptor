@@ -27,7 +27,7 @@ public class BuiltInRolesTests
     }
 
     [Theory]
-    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries other than the unfiltered ones, except members with an opt-in tag.")]
+    [InlineData(BuiltInRoles.ReaderName, "Reads every member and its history and executes queries, except members with an opt-in tag.")]
     [InlineData(BuiltInRoles.OperatorName, "Includes reader, writes every member and executes operations, except members with an opt-in tag.")]
     [InlineData("custom", null)]
     public void WhenTheDescriptionOfARoleIsAsked_ThenOnlyBuiltInRolesHaveOne(string name, string? expected)
@@ -141,13 +141,13 @@ public class BuiltInRolesTests
 
         // Assert
         Assert.Equal(expected, canExecute);
-        Assert.True(canRead);
+        Assert.Equal(expected, canRead);
     }
 
     [Theory]
     [InlineData(BuiltInRoles.ReaderName, false)]
     [InlineData(TestRoles.AllowAllName, true)]
-    public void WhenARoleIsAskedToRunTheRecentLogsAndEventsQueries_ThenTheyAreUntaggedAndOnlyAllowAllRunsThem(string roleName, bool expected)
+    public void WhenARoleIsAskedToRunTheRecentLogsAndEventsQueries_ThenTheyAreTaggedUnfilteredAndOnlyAllowAllRunsThem(string roleName, bool expected)
     {
         // Arrange
         var hostSystem = new HostSystem(NullLogger<HostSystem>.Instance);
@@ -162,13 +162,15 @@ public class BuiltInRolesTests
         // Act & Assert
         foreach (var query in queries)
         {
-            Assert.Empty(new HomeBlazeMemberTagProvider().GetTags(query));
+            Assert.Contains(MemberTags.Unfiltered, new HomeBlazeMemberTagProvider().GetTags(query));
             Assert.Equal(expected, policy.IsAllowed(query, AuthorizationActions.Execute));
         }
     }
 
-    [Fact]
-    public void WhenACustomRoleAllowsExecutingAnUnfilteredQueryByItsPath_ThenItExecutesItButReaderAloneDoesNot()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void WhenACustomRoleAllowsExecutingAnUnfilteredQueryByItsPath_ThenItExecutesItOnlyWhenItNamesTheUnfilteredTag(bool namesTheTag, bool expected)
     {
         // Arrange
         var subject = CreateSubject();
@@ -176,7 +178,12 @@ public class BuiltInRolesTests
         {
             Name = "log-reader",
             Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["**/GetEntries"], Actions = [AuthorizationActions.Execute] }]
+            Allow = [new PermissionRule
+            {
+                Paths = ["**/GetEntries"],
+                Tags = namesTheTag ? [MemberTags.Unfiltered] : [],
+                Actions = [AuthorizationActions.Execute]
+            }]
         };
         var compiler = new RoleCompiler([.. BuiltInRoles.All, logReader], RulePathProvider.Instance, subject.Subject);
         var query = subject.TryGetProperty("GetEntries")!;
@@ -186,7 +193,7 @@ public class BuiltInRolesTests
         var readerCanExecute = compiler.Compile([BuiltInRoles.ReaderName], PrincipalKind.NonHuman).Policy.IsAllowed(query, AuthorizationActions.Execute);
 
         // Assert
-        Assert.True(logReaderCanExecute);
+        Assert.Equal(expected, logReaderCanExecute);
         Assert.False(readerCanExecute);
     }
 

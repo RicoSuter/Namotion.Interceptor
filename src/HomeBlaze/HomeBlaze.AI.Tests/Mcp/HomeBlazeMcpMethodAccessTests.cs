@@ -68,7 +68,7 @@ public class HomeBlazeMcpMethodAccessTests
         }
         else
         {
-            Assert.Equal("Query 'GetLogs' is not permitted. The access policy does not allow it.", result.GetProperty("error").GetString());
+            Assert.Equal("Method not found: GetLogs", result.GetProperty("error").GetString());
         }
 
         Assert.Equal(expected ? 1 : 0, graph.Invocations[UnfilteredQueryName]);
@@ -82,7 +82,7 @@ public class HomeBlazeMcpMethodAccessTests
         {
             Name = "log-reader",
             Includes = [BuiltInRoles.ReaderName],
-            Allow = [new PermissionRule { Paths = ["**/" + UnfilteredQueryName], Actions = [AuthorizationActions.Execute] }]
+            Allow = [new PermissionRule { Paths = ["**/" + UnfilteredQueryName], Tags = [MemberTags.Unfiltered], Actions = [PermissionAction.Read, AuthorizationActions.Execute] }]
         };
         var graph = CreateGraph(root => TestAccessPolicies.Create(role.Name, root, role));
 
@@ -149,9 +149,9 @@ public class HomeBlazeMcpMethodAccessTests
 
         // Assert
         Assert.Equal(
-            [QueryName, ConfirmedOperationName, UnfilteredQueryName],
+            [QueryName, ConfirmedOperationName],
             listed.GetProperty("methods").EnumerateArray().Select(method => method.GetProperty("name").GetString()));
-        Assert.Equal([QueryName, ConfirmedOperationName, UnfilteredQueryName], Assert.IsType<string[]>(enrichments["$methods"]));
+        Assert.Equal([QueryName, ConfirmedOperationName], Assert.IsType<string[]>(enrichments["$methods"]));
         Assert.Equal("Method not found: Restart", invoked.GetProperty("error").GetString());
         Assert.Equal(0, graph.Invocations[OperationName]);
     }

@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Services.Metadata;
+using Microsoft.Extensions.Logging.Abstractions;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -18,7 +20,7 @@ public class HomeBlazeMemberTagProviderTests
     [InlineData(nameof(TagTestSubject.Host), MemberTags.Configuration)]
     [InlineData(nameof(TagTestSubject.Password), MemberTags.Configuration, MemberTags.Secret)]
     [InlineData("GetCount", MemberTags.Query)]
-    [InlineData("GetEntries")]
+    [InlineData("GetEntries", MemberTags.Query, MemberTags.Unfiltered)]
     [InlineData("Start", MemberTags.Operation)]
     [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
     [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]
@@ -53,6 +55,38 @@ public class HomeBlazeMemberTagProviderTests
         // Assert
         Assert.Null(member.TryGetAttribute(KnownAttributes.Configuration));
         AssertTags(expectedTags, tags);
+    }
+
+    [Fact]
+    public void WhenGetRecentLogsIsTagged_ThenItCarriesQueryAndUnfiltered()
+    {
+        // Arrange
+        var hostSystem = new HostSystem(NullLogger<HostSystem>.Instance);
+        ((IInterceptorSubject)hostSystem).Context.AddFallbackContext(TestContext.Create());
+        var logs = hostSystem.Logs.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostLogs.GetRecentLogs))!;
+        var events = hostSystem.Events.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostEvents.GetRecentEvents))!;
+
+        // Act
+        var logsTags = _provider.GetTags(logs);
+        var eventsTags = _provider.GetTags(events);
+
+        // Assert
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], logsTags);
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], eventsTags);
+    }
+
+    [Fact]
+    public void WhenASubclassOverridesGetRecentLogsWithoutTheMarker_ThenItIsStillUnfiltered()
+    {
+        // Arrange
+        var subject = new UnfilteredLogsOverrideTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
+        var member = subject.TryGetProperty("GetRecentLogs")!;
+
+        // Act
+        var tags = _provider.GetTags(member);
+
+        // Assert
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], tags);
     }
 
     [Fact]
@@ -184,16 +218,17 @@ public class HomeBlazeMemberTagProviderTests
     }
 
     [Fact]
-    public void WhenTheTagsAreDeclared_ThenAccessControlAndAgentChatAreTheOptInTags()
+    public void WhenTheTagsAreDeclared_ThenAccessControlAgentChatAndUnfilteredAreTheOptInTags()
     {
         // Act
         var optOutTags = _provider.OptOutTags;
         var optInTags = _provider.OptInTags;
 
         // Assert
-        Assert.Equal<string>([MemberTags.AccessControl, MemberTags.AgentChat], optInTags);
+        Assert.Equal<string>([MemberTags.AccessControl, MemberTags.AgentChat, MemberTags.Unfiltered], optInTags);
         Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
         Assert.DoesNotContain(MemberTags.AgentChat, optOutTags);
+        Assert.DoesNotContain(MemberTags.Unfiltered, optOutTags);
         Assert.Equal<string>(MemberTags.All, [.. optOutTags, .. optInTags]);
     }
 

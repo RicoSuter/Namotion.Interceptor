@@ -16,7 +16,8 @@ namespace HomeBlaze.Authorization;
 /// operations and whether they require confirmation, a user interface or administration, properties holding subjects,
 /// attributes and metadata, every member of an <see cref="Authorization"/>, a <see cref="Role"/> or a <see cref="User"/>
 /// as access control, and every member of an agent (<see cref="IAgentPrincipal"/>) that is not configuration as agent
-/// chat. A query marked <see cref="QueryAttribute.IsUnfiltered"/> has no tag <see cref="MemberTags.Query"/>.
+/// chat. A method marked <see cref="QueryAttribute.IsUnfiltered"/> is tagged <see cref="MemberTags.Unfiltered"/> besides
+/// <see cref="MemberTags.Query"/>.
 /// </summary>
 /// <remarks>
 /// Thread-safe; returns a shared array per combination of tags. The tags of a member are
@@ -43,7 +44,8 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
         RequiresUserInterface = 1 << 9,
         Administration = 1 << 10,
         AccessControl = 1 << 11,
-        AgentChat = 1 << 12
+        AgentChat = 1 << 12,
+        Unfiltered = 1 << 13
     }
 
     // The tags of each member with the number of its attributes when they were computed: markers are attributes
@@ -152,13 +154,13 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
             return Markers.None;
         }
 
-        // An unfiltered query is without the tag, so that the built-in roles, which select queries by it, never run it.
+        var markers = method.IsUnfiltered ? Markers.Unfiltered : Markers.None;
         if (method.Kind == MethodKind.Query)
         {
-            return method.IsUnfiltered ? Markers.None : Markers.Query;
+            return markers | Markers.Query;
         }
 
-        var markers = method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
+        markers |= method.RequiresConfirmation ? Markers.Operation | Markers.RequiresConfirmation : Markers.Operation;
         markers = method.RequiresUserInterface ? markers | Markers.RequiresUserInterface : markers;
         return method.RequiresAdministration ? markers | Markers.Administration : markers;
     }

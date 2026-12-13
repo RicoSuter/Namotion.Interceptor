@@ -1,10 +1,12 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Tests;
+using HomeBlaze.Services.Diagnostics;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using MudBlazor.Extensions;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Xunit;
@@ -168,6 +170,24 @@ public sealed class RolePreviewTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(expected, component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task WhenThePreviewShowsGetRecentLogsForReader_ThenItSaysNoRoleAllowsItAndNamesTheOptInTag()
+    {
+        // Arrange
+        Graph.Root.Children = new Dictionary<string, IInterceptorSubject>(Graph.Root.Children) { ["Logs"] = new HostLogs() };
+        var role = Graph.SetRole("kitchen", includes: [BuiltInRoles.ReaderName]);
+        var component = RenderEditor(role);
+        await ChoosePathAsync(component, "/Logs");
+
+        // Act
+        await component.Find("[data-testid='role-preview-cell-GetRecentLogs-execute'] button").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal(
+            "GetRecentLogs, execute: No role allows it (not covered: name the opt-in tag 'unfiltered' in Tags).",
+            component.Find("[data-testid='role-preview-explanation']").TextContent.Trim());
     }
 
     [Fact]

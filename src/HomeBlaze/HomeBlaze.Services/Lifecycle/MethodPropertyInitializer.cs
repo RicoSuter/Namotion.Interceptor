@@ -120,14 +120,6 @@ public class MethodPropertyInitializer : ILifecycleHandler
             kind = MethodKind.Operation;
         }
 
-        if (kind == MethodKind.Operation && traits.IsUnfiltered)
-        {
-            throw new InvalidOperationException(
-                $"The method '{method.DeclaringType?.FullName}.{method.Name}' of '{subject.GetType().FullName}' runs as an operation but " +
-                "is, implements or overrides a query marked IsUnfiltered. An unfiltered method must be a query: mark it [Query] and " +
-                "do not combine it with an operation that requires confirmation, administration or a user interface.");
-        }
-
         var metadata = new MethodMetadata(subject, method)
         {
             Kind = kind,
