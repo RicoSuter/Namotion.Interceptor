@@ -8,7 +8,7 @@ namespace Namotion.Interceptor.Authorization.Tests;
 
 public class WorkedExampleTests
 {
-    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags);
+    private static readonly IMemberTagProvider Tags = new DelegateTagProvider(GetTags, ["attribute", "subjects", "state", "operation", "secret"]);
 
     private static ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
     {
@@ -115,7 +115,7 @@ public class WorkedExampleTests
     }
 
     [Fact]
-    public void WhenASubjectTypeIsDeniedBySystem_ThenTheSubjectIsHidden()
+    public void WhenASubjectTypeIsDeniedBySystem_ThenTheSubjectIsNotReadable()
     {
         // Arrange
         var home = Create();
@@ -123,7 +123,7 @@ public class WorkedExampleTests
 
         // Act
         var canReadSsid = policy.CanRead(Member(home.Wifi!, nameof(Wifi.Ssid)));
-        var canReadSubject = policy.IsVisible(Registered(home.Wifi!));
+        var canReadSubject = policy.IsReadable(Registered(home.Wifi!));
 
         // Assert
         Assert.False(canReadSsid);
@@ -139,12 +139,12 @@ public class WorkedExampleTests
         var sensor = home.Rooms["Kitchen"].Sensor!;
 
         // Act
-        var canReadHomeSubject = policy.IsVisible(Registered(home));
-        var canReadKitchenSubject = policy.IsVisible(Registered(home.Rooms["Kitchen"]));
-        var canReadSensorSubject = policy.IsVisible(Registered(sensor));
+        var canReadHomeSubject = policy.IsReadable(Registered(home));
+        var canReadKitchenSubject = policy.IsReadable(Registered(home.Rooms["Kitchen"]));
+        var canReadSensorSubject = policy.IsReadable(Registered(sensor));
         var canReadSensorTemperatureUnit = policy.CanRead(Attribute(sensor, nameof(Sensor.Temperature), "Unit"));
-        var canReadBedroomLampSubject = policy.IsVisible(Registered(home.Rooms["Bedroom"].Lights["Lamp"]));
-        var canReadWifiSubject = policy.IsVisible(Registered(home.Wifi!));
+        var canReadBedroomLampSubject = policy.IsReadable(Registered(home.Rooms["Bedroom"].Lights["Lamp"]));
+        var canReadWifiSubject = policy.IsReadable(Registered(home.Wifi!));
 
         // Assert
         Assert.True(canReadHomeSubject);

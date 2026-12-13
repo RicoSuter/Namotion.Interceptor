@@ -46,6 +46,12 @@ public sealed class HomeBlazeMemberTagProvider : IMemberTagProvider
     private static readonly ConditionalWeakTable<RegisteredSubjectProperty, CachedTags> TagsByMember = new();
 
     /// <inheritdoc />
+    public ImmutableArray<string> OptOutTags => MemberTags.All;
+
+    /// <inheritdoc />
+    public ImmutableArray<string> OptInTags => [];
+
+    /// <inheritdoc />
     public ImmutableArray<string> GetTags(RegisteredSubjectProperty member)
     {
         var attributeCount = member.Attributes.Length;

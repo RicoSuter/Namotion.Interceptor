@@ -9,12 +9,13 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public readonly record struct PermissionDecision
 {
-    internal PermissionDecision(CompiledRule? allowed, CompiledRule? denied)
+    internal PermissionDecision(CompiledRule? allowed, CompiledRule? denied, string? uncoveredOptInTag)
     {
         AllowedBy = allowed?.Role;
         AllowedByRule = allowed?.Rule;
         DeniedBy = denied?.Role;
         DeniedByRule = denied?.Rule;
+        UncoveredOptInTag = uncoveredOptInTag;
     }
 
     /// <summary>Gets whether the action is allowed.</summary>
@@ -31,6 +32,13 @@ public readonly record struct PermissionDecision
 
     /// <summary>Gets the deny rule that matched first, a system deny rule included, or null.</summary>
     public PermissionRule? DeniedByRule { get; }
+
+    /// <summary>
+    /// Gets the opt-in tag that kept the member from being allowed: set when at least one allow rule matched the member
+    /// by its selectors and every such rule was rejected only because it does not name an opt-in tag of the member, as
+    /// the first such tag of the first such rule; otherwise null.
+    /// </summary>
+    public string? UncoveredOptInTag { get; }
 
     /// <summary>Gets whether the deny rule that matched first is a system deny rule.</summary>
     public bool IsDeniedBySystem => DeniedByRule is not null && DeniedBy is null;

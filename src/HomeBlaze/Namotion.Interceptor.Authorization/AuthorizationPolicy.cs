@@ -13,12 +13,14 @@ namespace Namotion.Interceptor.Authorization;
 /// </summary>
 public sealed class AuthorizationPolicy
 {
-    private static readonly VisibilityDecision Hidden = new(isVisible: false, hasReadableMember: false, deniedProperty: null);
+    private static readonly ReadDecision NotReadable = new(isReachable: false, hasReadableMember: false, deniedProperty: null);
 
     private readonly CompiledRule[] _allow;
     private readonly CompiledRule[] _deny;
     private readonly FrozenDictionary<string, ulong> _actionBits;
     private readonly IMemberTagProvider _tagProvider;
+    private readonly OptInTags? _optInTags;
+    private readonly AllowCoverage _allowCoverage;
     private readonly PathProviderBase _pathProvider;
     private readonly IInterceptorSubject? _root;
 
@@ -27,6 +29,7 @@ public sealed class AuthorizationPolicy
         CompiledRule[] deny,
         FrozenDictionary<string, ulong> actionBits,
         IMemberTagProvider tagProvider,
+        OptInTags? optInTags,
         PathProviderBase pathProvider,
         IInterceptorSubject? root)
     {
@@ -34,6 +37,8 @@ public sealed class AuthorizationPolicy
         _deny = deny;
         _actionBits = actionBits;
         _tagProvider = tagProvider;
+        _optInTags = optInTags;
+        _allowCoverage = AllowCoverage.Create(allow, optInTags);
         _pathProvider = pathProvider;
         _root = root;
     }
@@ -69,6 +74,16 @@ public sealed class AuthorizationPolicy
         return IsAllowedAlone(bit, ref context);
     }
 
+    /// <summary>
+    /// Whether some allow rule lists the action and could cover a member with <paramref name="tag"/>, ignoring deny rules,
+    /// selectors other than tags and the member itself; it answers "may allow somewhere", not "is allowed". With a null
+    /// tag, any allow rule that lists the action counts. Otherwise a rule counts when it names the tag, or names no tag
+    /// and <paramref name="tag"/> is not an opt-in tag. Tags compare ignoring case. Computed when the policy compiles, so a
+    /// call allocates nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">The action is not a known action of this policy; <see cref="DenyAll"/> answers no to any action instead.</exception>
+    public bool MayAllow(PermissionAction action, string? tag = null) => _allowCoverage.MayAllow(GetBit(action), tag);
+
     /// <summary>Whether the member may be read.</summary>
     public bool CanRead(RegisteredSubjectProperty member)
     {
@@ -77,7 +92,7 @@ public sealed class AuthorizationPolicy
     }
 
     /// <summary>Whether at least one member of the subject is readable and the subject is reachable from the configured root through readable subject-holding properties.</summary>
-    public bool IsVisible(RegisteredSubject subject) => ExplainVisibility(subject).IsVisible;
+    public bool IsReadable(RegisteredSubject subject) => Evaluate(subject, determineReachability: false).IsReadable;
 
     /// <summary>Whether the member may be written.</summary>
     public bool CanWrite(RegisteredSubjectProperty member)
@@ -98,7 +113,7 @@ public sealed class AuthorizationPolicy
         {
             var allowed = FindMatch(_allow, bit, isDeny: false, ref context);
             var denied = FindMatch(_deny, bit, isDeny: true, ref context);
-            return new PermissionDecision(allowed, denied);
+            return new PermissionDecision(allowed, denied, allowed is null ? FindUncoveredOptInTag(bit, ref context) : null);
         }
         finally
         {
@@ -106,17 +121,24 @@ public sealed class AuthorizationPolicy
         }
     }
 
-    /// <summary>Answers <see cref="IsVisible(RegisteredSubject)"/> and, when the subject is hidden, says why.</summary>
-    public VisibilityDecision ExplainVisibility(RegisteredSubject subject)
+    /// <summary>
+    /// Answers <see cref="IsReadable(RegisteredSubject)"/>, says whether the subject is reachable, also when none of its
+    /// members is readable, and, when it is not reachable, names an unreadable link on the way.
+    /// </summary>
+    public ReadDecision ExplainReadable(RegisteredSubject subject) => Evaluate(subject, determineReachability: true);
+
+    // Without determineReachability, a subject without a readable member is answered without the walk, and the
+    // decision's reachability and denied property are not meaningful.
+    private ReadDecision Evaluate(RegisteredSubject subject, bool determineReachability)
     {
         ArgumentNullException.ThrowIfNull(subject);
 
         // The version validates only reads of the registry in the subject's context, and only from an instance it holds.
         // Without that registry, and in an attempt where it does not hold the instance (detached, being attached, or
-        // registered by another graph's registry), no walk could be validated, so the subject is hidden.
+        // registered by another graph's registry), no walk could be validated, so the subject is not readable.
         if (!AuthorizationGraph.TryCreate(subject, _root, out var graph))
         {
-            return Hidden;
+            return NotReadable;
         }
 
         var state = EvaluationState.Rent();
@@ -127,14 +149,14 @@ public sealed class AuthorizationPolicy
             while (read.TryBegin())
             {
                 state.Clear();
-                var decision = graph.IsCurrent(subject) ? ExplainOnce(subject, state, graph) : Hidden;
+                var decision = graph.IsCurrent(subject) ? EvaluateOnce(subject, state, graph, determineReachability) : NotReadable;
                 if (read.TryEnd())
                 {
                     return decision;
                 }
             }
 
-            return Hidden;
+            return NotReadable;
         }
         finally
         {
@@ -142,16 +164,17 @@ public sealed class AuthorizationPolicy
         }
     }
 
-    private VisibilityDecision ExplainOnce(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph)
+    private ReadDecision EvaluateOnce(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, bool determineReachability)
     {
-        if (!HasReadableMember(subject, state, graph, out var subjectPaths))
+        var hasReadableMember = HasReadableMember(subject, state, graph, out var subjectPaths);
+        if (!hasReadableMember && !determineReachability)
         {
-            return Hidden;
+            return NotReadable;
         }
 
         RegisteredSubjectProperty? deniedProperty = null;
         var isReachable = IsReachable(subject, state, graph, subjectPaths, ref deniedProperty);
-        return new VisibilityDecision(isReachable, hasReadableMember: true, isReachable ? null : deniedProperty);
+        return new ReadDecision(isReachable, hasReadableMember, isReachable ? null : deniedProperty);
     }
 
     private ulong GetBit(PermissionAction action)
@@ -206,13 +229,63 @@ public sealed class AuthorizationPolicy
         return null;
     }
 
-    // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them.
+    // Called when no allow rule matched, so every allow rule whose selectors match lacks an opt-in tag of the member,
+    // and without opt-in tags none does.
+    private string? FindUncoveredOptInTag(ulong bit, ref MatchContext context)
+    {
+        foreach (var rule in _allow)
+        {
+            if ((rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny: false, ref context))
+            {
+                return _optInTags!.GetName(GetUncoveredOptInTags(rule, ref context));
+            }
+        }
+
+        return null;
+    }
+
+    // Cheapest first; the paths are enumerated once per evaluation and only when a location-dependent pattern needs them,
+    // so an allow rule that does not cover the member's opt-in tags never enumerates them.
     private bool Matches(CompiledRule rule, ulong bit, bool isDeny, ref MatchContext context)
-        => (rule.Actions & bit) != 0 && MatchesSelectors(rule, isDeny, ref context);
+    {
+        if ((rule.Actions & bit) == 0 || !MatchesSelectorsWithoutPaths(rule, ref context, out var matchesPaths))
+        {
+            return false;
+        }
+
+        if (!isDeny && GetUncoveredOptInTags(rule, ref context) != 0)
+        {
+            return false;
+        }
+
+        return matchesPaths || MatchesPaths(rule, isDeny, ref context);
+    }
+
+    // The opt-in tags of the member that the allow rule does not name; the rule covers the member only when there are none.
+    private ulong GetUncoveredOptInTags(CompiledRule rule, ref MatchContext context)
+    {
+        if (_optInTags is null)
+        {
+            return 0;
+        }
+
+        if (!context.HasOptInTagBits)
+        {
+            context.OptInTagBits = _optInTags.GetBits(GetTags(ref context).AsSpan());
+            context.HasOptInTagBits = true;
+        }
+
+        return context.OptInTagBits & ~rule.NamedOptInTags;
+    }
 
     private bool MatchesSelectors(CompiledRule rule, bool isDeny, ref MatchContext context)
+        => MatchesSelectorsWithoutPaths(rule, ref context, out var matchesPaths) && (matchesPaths || MatchesPaths(rule, isDeny, ref context));
+
+    // Every selector but the location-dependent path patterns; matchesPaths says whether the path selector matched
+    // without the subject's paths.
+    private bool MatchesSelectorsWithoutPaths(CompiledRule rule, ref MatchContext context, out bool matchesPaths)
     {
-        var matchesPaths = rule.Paths is null;
+        matchesPaths = rule.Paths is null;
         if (rule.SegmentGlobs is not null)
         {
             if (Glob.IsMatchAny(rule.SegmentGlobs, GetMemberSegment(ref context)))
@@ -230,7 +303,7 @@ public sealed class AuthorizationPolicy
             return false;
         }
 
-        return rule.MatchesType(context.Parent.Subject) && (matchesPaths || MatchesPaths(rule, isDeny, ref context));
+        return rule.MatchesType(context.Parent.Subject);
     }
 
     // A deny rule fails closed: when some path of the subject could not be written, it may be the one the rule names,
@@ -341,18 +414,19 @@ public sealed class AuthorizationPolicy
     private bool HasReadableMember(RegisteredSubject subject, EvaluationState state, AuthorizationGraph graph, out PathList subjectPaths)
     {
         var context = new MatchContext { SharedState = state, Graph = graph };
+        var hasReadableMember = false;
         foreach (var member in subject.Properties)
         {
             context.SetMember(member);
             if (IsAllowed(PolicyCompiler.ReadBit, ref context))
             {
-                subjectPaths = context.HasPaths ? context.Paths : default;
-                return true;
+                hasReadableMember = true;
+                break;
             }
         }
 
-        subjectPaths = default;
-        return false;
+        subjectPaths = context.HasPaths ? context.Paths : default;
+        return hasReadableMember;
     }
 
     // True when some chain of readable subject-holding properties leads to the configured root. Otherwise deniedProperty
@@ -468,6 +542,10 @@ public sealed class AuthorizationPolicy
         // Null for a described member, whose tags and segment are set from the start.
         public RegisteredSubjectProperty? Member;
         public ImmutableArray<string> Tags;
+
+        // The bits of the member's opt-in tags, valid when HasOptInTagBits is set.
+        public ulong OptInTagBits;
+        public bool HasOptInTagBits;
         public string? MemberSegment;
         public PathList Paths;
         public bool HasPaths;
@@ -489,6 +567,7 @@ public sealed class AuthorizationPolicy
             Parent = member.Parent;
             Member = member;
             Tags = default;
+            HasOptInTagBits = false;
             MemberSegment = null;
         }
 
@@ -497,6 +576,7 @@ public sealed class AuthorizationPolicy
             Parent = member.Parent!;
             Member = null;
             Tags = member.Tags;
+            HasOptInTagBits = false;
             MemberSegment = member.Segment;
         }
 
