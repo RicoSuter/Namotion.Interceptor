@@ -54,8 +54,8 @@ public class ExpressionHintsTests
     }
 
     [Theory]
-    [InlineData("/Weather/Temperature > Limit ?? 5")]
-    [InlineData("/Weather/Temperature > Limit??5")]
+    [InlineData("/Weather/Temperature > (Limit ?? 5)")]
+    [InlineData("/Weather/Temperature > (Limit??5)")]
     [InlineData("/Weather/Temperature > max(Limit, 5)")]
     [InlineData("/Weather/Temperature > min(Limit,5)")]
     public void WhenAWordIsAnOperandOfCoalesceOrAFunction_ThenItIsAPathWithoutATextHint(string text)
@@ -65,20 +65,6 @@ public class ExpressionHintsTests
 
         // Assert
         Assert.Empty(hints);
-    }
-
-    [Theory]
-    [InlineData("/Weather/Temperature > Limit ?? Fallback")]
-    [InlineData("/Weather/Temperature > /Weather/Limit ?? Other ?? Fallback")]
-    public void WhenTheLastWordOfACoalesceChainIsBare_ThenTheHintSaysItNeverMatches(string text)
-    {
-        // Act
-        var hints = GetShownHints(text, Variables, path => path == "/Weather/Temperature" ? 21.5 : null);
-
-        // Assert
-        Assert.Equal(
-            ["'Fallback' is read as the text \"Fallback\", which never equals the value of /Weather/Temperature. Write a path with '/', or a number."],
-            hints.ToArray());
     }
 
     [Theory]

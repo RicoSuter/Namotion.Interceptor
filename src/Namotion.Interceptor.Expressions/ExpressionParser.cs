@@ -51,7 +51,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             throw CreateError($"expression is longer than {MaximumExpressionLength} characters");
         }
 
-        var body = ParseOr();
+        var body = ParseOr(out _);
         var pipes = ImmutableArray<ExpressionPipe>.Empty;
         while (TryConsumePipeSeparator())
         {
@@ -94,65 +94,94 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         return null;
     }
 
-    private ExpressionNode ParseOr()
+    // Languages disagree whether '??' binds tighter than comparisons, 'and', 'or' and 'not', so a '??' outside parentheses
+    // next to one of them is an error. Each level reports the position of the first '??' of an operand that stands alone,
+    // or -1, so that the level which combines it with an operator rejects it.
+    private ExpressionNode ParseOr(out int coalescePosition)
     {
-        var node = ParseAnd();
+        var node = ParseAnd(out coalescePosition);
         while (TryConsumeSymbol("||") || TryConsumeKeyword("or"))
         {
-            node = new OrNode(node, ParseAnd());
+            ThrowIfCoalesce(coalescePosition);
+            node = new OrNode(node, ParseAnd(out coalescePosition));
+            ThrowIfCoalesce(coalescePosition);
         }
 
         return node;
     }
 
-    private ExpressionNode ParseAnd()
+    private ExpressionNode ParseAnd(out int coalescePosition)
     {
-        var node = ParseNot();
+        var node = ParseNot(out coalescePosition);
         while (TryConsumeSymbol("&&") || TryConsumeKeyword("and"))
         {
-            node = new AndNode(node, ParseNot());
+            ThrowIfCoalesce(coalescePosition);
+            node = new AndNode(node, ParseNot(out coalescePosition));
+            ThrowIfCoalesce(coalescePosition);
         }
 
         return node;
     }
 
-    private ExpressionNode ParseNot()
+    private ExpressionNode ParseNot(out int coalescePosition)
     {
         SkipWhitespace();
         var notPosition = _position;
         if (!TryConsumeKeyword("not") && !TryConsumeBang())
         {
-            return ParseComparison();
+            return ParseComparison(out coalescePosition);
         }
 
         // A chain of '!' recurses once per character, so it counts against the nesting limit like a parenthesis.
         EnterNesting(notPosition);
-        var operand = ParseNot();
+        var operand = ParseNot(out coalescePosition);
+        ThrowIfCoalesce(coalescePosition);
         _nestingDepth--;
         return new NotNode(operand);
     }
 
-    private ExpressionNode ParseComparison()
+    private ExpressionNode ParseComparison(out int coalescePosition)
     {
-        var left = ParseCoalesce(operatorText: null, bareWordIsText: false);
+        var left = ParseCoalesce(operatorText: null, out coalescePosition);
         if (ReadOperator() is not { } comparison)
         {
             return left;
         }
 
-        return new ComparisonNode(left, comparison.Operator, ParseCoalesce(comparison.Text, bareWordIsText: true));
+        ThrowIfCoalesce(coalescePosition);
+        var right = ParseSum(comparison.Text, bareWordIsText: true);
+        ThrowIfCoalesce(TryConsumeCoalesce() ? _position - 2 : -1);
+        return new ComparisonNode(left, comparison.Operator, right);
     }
 
-    // '??' binds tighter than comparisons and looser than '+' and '-'.
-    private ExpressionNode ParseCoalesce(string? operatorText, bool bareWordIsText)
+    // '??' binds looser than '+' and '-'. The position is the one of the first '??', or -1 when there is none.
+    private ExpressionNode ParseCoalesce(string? operatorText, out int coalescePosition)
     {
-        var node = ParseSum(operatorText, bareWordIsText);
-        while (TryConsumeCoalesce())
+        var node = ParseSum(operatorText, bareWordIsText: false);
+        SkipWhitespace();
+        coalescePosition = _position;
+        if (!TryConsumeCoalesce())
         {
-            node = new CoalesceNode(node, ParseSum("??", bareWordIsText));
+            coalescePosition = -1;
+            return node;
         }
 
+        do
+        {
+            node = new CoalesceNode(node, ParseSum("??", bareWordIsText: false));
+        }
+        while (TryConsumeCoalesce());
+
         return node;
+    }
+
+    private void ThrowIfCoalesce(int coalescePosition)
+    {
+        if (coalescePosition >= 0)
+        {
+            _position = coalescePosition;
+            throw CreateError("put parentheses around the '??' fallback");
+        }
     }
 
     // '+' and '-' bind tighter than comparisons and looser than '*' and '/'.
@@ -225,7 +254,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
     {
         EnterNesting(start);
         _position++;
-        var node = ParseOr();
+        var node = ParseOr(out _);
         if (!TryConsumeSymbol(")"))
         {
             throw CreateError("expected ')'");
@@ -287,7 +316,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         {
             do
             {
-                arguments.Add(ParseCoalesce(arguments.Count == 0 ? "(" : ",", bareWordIsText: false));
+                arguments.Add(ParseCoalesce(arguments.Count == 0 ? "(" : ",", out _));
             }
             while (TryConsumeSymbol(","));
         }
@@ -324,9 +353,8 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
 
     private ExpressionNode CreateWordNode(string token, bool bareWordIsText)
     {
-        // A bare word after a comparison operator is text, such as the name of an enum value, unless arithmetic or '??'
-        // follows it: a text is never missing, so a fallback after it would never apply.
-        if (bareWordIsText && IsBareWord(token) && !IsArithmeticOperatorNext() && !IsCoalesceNext())
+        // A bare word after a comparison operator is text, such as the name of an enum value, unless arithmetic follows it.
+        if (bareWordIsText && IsBareWord(token) && !IsArithmeticOperatorNext())
         {
             return new LiteralNode(token);
         }
@@ -556,12 +584,6 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             (false, '/') => (ArithmeticOperator.Divide, "/"),
             _ => null
         };
-
-    private bool IsCoalesceNext()
-    {
-        SkipWhitespace();
-        return string.CompareOrdinal(text, _position, "??", 0, 2) == 0;
-    }
 
     // A single '?' is no operator.
     private bool TryConsumeCoalesce()

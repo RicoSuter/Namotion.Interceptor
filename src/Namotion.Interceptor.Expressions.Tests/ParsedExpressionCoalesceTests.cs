@@ -61,13 +61,15 @@ public class ParsedExpressionCoalesceTests
     }
 
     [Theory]
-    [InlineData("B1 ?? 0 > 5", null, false)]
-    [InlineData("B1 ?? 0 > 5", 6, true)]
-    [InlineData("B1 ?? 6 > 5", null, true)]
-    [InlineData("5 < B1 ?? 6", null, true)]
-    [InlineData("B1 ?? 0 == 0", null, true)]
-    [InlineData("not B1 ?? 0 > 5", null, true)]
-    public void WhenCoalesceIsCompared_ThenItBindsTighterThanTheComparison(string text, object? value, bool expected)
+    [InlineData("(B1 ?? 0) > 5", null, false)]
+    [InlineData("(B1 ?? 0) > 5", 6, true)]
+    [InlineData("(B1 ?? 6) > 5", null, true)]
+    [InlineData("5 < (B1 ?? 6)", null, true)]
+    [InlineData("(B1 ?? 0) == 0", null, true)]
+    [InlineData("not (B1 ?? 0) > 5", null, true)]
+    [InlineData("(B1 ?? 6) > 5 and (B1 ?? true)", null, true)]
+    [InlineData("not (B1 ?? false)", null, true)]
+    public void WhenCoalesceIsInParenthesesNextToAComparisonOrCondition_ThenTheChosenValueIsUsed(string text, object? value, bool expected)
     {
         // Arrange
         var expression = Parse(text);
@@ -161,11 +163,32 @@ public class ParsedExpressionCoalesceTests
     }
 
     [Theory]
-    [InlineData("Mode == Target ?? Eco", "Eco", true)]
-    [InlineData("Mode == Target ?? Eco", "Away", false)]
-    [InlineData("Mode == Eco ?? Away", "Away", true)]
-    [InlineData("Mode == Eco ?? Other ?? Away", "Away", true)]
-    public void WhenABareWordIsRightOfAComparison_ThenItIsAPathBeforeCoalesceAndTextAtTheEnd(string text, string mode, bool expected)
+    [InlineData("B1 ?? 0 > 5", 3)]
+    [InlineData("5 < B1 ?? 6", 7)]
+    [InlineData("Mode == Target ?? Eco", 15)]
+    [InlineData("A ?? B > 5 ?? 0", 2)]
+    [InlineData("not B1 ?? false", 7)]
+    [InlineData("!B1 ?? false", 4)]
+    [InlineData("A ?? B and C", 2)]
+    [InlineData("C and A ?? B", 8)]
+    [InlineData("A ?? B || C", 2)]
+    [InlineData("C or A ?? B", 7)]
+    public void WhenCoalesceStandsNextToAComparisonOrCondition_ThenItNeedsParentheses(string text, int position)
+    {
+        // Act
+        var success = ParsedExpression.TryParse(text, '/', out var expression, out var error);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(expression);
+        Assert.Equal($"put parentheses around the '??' fallback at position {position}", error);
+    }
+
+    [Theory]
+    [InlineData("Mode == (Target ?? 'Eco')", "Eco", true)]
+    [InlineData("Mode == (Target ?? 'Eco')", "Away", false)]
+    [InlineData("Mode == (Eco ?? 'Away')", "Away", true)]
+    public void WhenTheFallbackOfAComparisonIsInParentheses_ThenTheComparisonUsesTheChosenValue(string text, string mode, bool expected)
     {
         // Arrange
         var expression = Parse(text);
@@ -178,24 +201,21 @@ public class ParsedExpressionCoalesceTests
         Assert.Equal(expected, result);
     }
 
-    [Theory]
-    [InlineData("Mode == Target ?? Eco", new[] { "Mode", "Target" })]
-    [InlineData("Mode == Eco ?? Other ?? Away", new[] { "Mode", "Eco", "Other" })]
-    [InlineData("Mode == Eco??Away", new[] { "Mode", "Eco" })]
-    public void WhenABareWordStandsBeforeCoalesce_ThenItIsListedAsAPath(string text, string[] expectedPaths)
+    [Fact]
+    public void WhenABareWordIsInAParenthesizedFallback_ThenItIsAPath()
     {
         // Act
-        var expression = Parse(text);
+        var expression = Parse("Mode == (Target ?? Eco)");
 
         // Assert
-        Assert.Equal(expectedPaths, expression.Paths.ToArray());
+        Assert.Equal(["Mode", "Target", "Eco"], expression.Paths.ToArray());
     }
 
     [Fact]
     public void WhenTheFallbackIsATextDate_ThenItComparesWithADate()
     {
         // Arrange
-        var expression = Parse("StartsAt > Missing ?? '2026-01-01'");
+        var expression = Parse("StartsAt > (Missing ?? '2026-01-01')");
         var context = new TestExpressionContext(new() { ["StartsAt"] = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero) });
 
         // Act
