@@ -184,15 +184,16 @@ public class HomeBlazeMemberTagProviderTests
     }
 
     [Fact]
-    public void WhenTheTagsAreDeclared_ThenAccessControlIsTheOnlyOptInTag()
+    public void WhenTheTagsAreDeclared_ThenAccessControlAndAgentChatAreTheOptInTags()
     {
         // Act
         var optOutTags = _provider.OptOutTags;
         var optInTags = _provider.OptInTags;
 
         // Assert
-        Assert.Equal<string>([MemberTags.AccessControl], optInTags);
+        Assert.Equal<string>([MemberTags.AccessControl, MemberTags.AgentChat], optInTags);
         Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
+        Assert.DoesNotContain(MemberTags.AgentChat, optOutTags);
         Assert.Equal<string>(MemberTags.All, [.. optOutTags, .. optInTags]);
     }
 
@@ -252,6 +253,7 @@ public class HomeBlazeMemberTagProviderTests
 
         // Assert
         Assert.All(optInTagCounts, count => Assert.InRange(count, 0, 1));
+        Assert.All(_provider.OptInTags, tag => Assert.Contains(members, member => _provider.GetTags(member).Contains(tag)));
     }
 
     private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()

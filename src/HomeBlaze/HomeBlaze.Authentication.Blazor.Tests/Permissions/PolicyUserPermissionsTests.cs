@@ -301,15 +301,15 @@ public class PolicyUserPermissionsTests
     }
 
     [Fact]
-    public async Task WhenTheUserHoldsOperator_ThenUsersStayHidden()
+    public async Task WhenTheUserHoldsOperator_ThenTheAuthorizationAndUsersStayHidden()
     {
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: [BuiltInRoles.OperatorName]);
         var admin = graph.Authorization.Users[AdminSeeding.AdminUserName].TryGetRegisteredSubject()!;
         var userName = admin.TryGetProperty(nameof(User.UserName))!;
 
-        // Act & Assert
-        Assert.True(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
+        // Act & Assert: operator does not cover the opt-in tag access-control of the Authorization subject.
+        Assert.False(graph.Permissions.IsVisible(graph.Authorization.TryGetRegisteredSubject()!));
         Assert.False(graph.Permissions.IsVisible(admin));
         Assert.False(graph.Permissions.CanRead(userName));
         Assert.False(graph.Permissions.CanReadHistory(userName));

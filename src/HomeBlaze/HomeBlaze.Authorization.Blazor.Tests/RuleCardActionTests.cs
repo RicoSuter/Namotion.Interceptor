@@ -21,7 +21,7 @@ public sealed class RuleCardActionTests : RoleEditorTestContext
 
         // Assert
         Assert.Equal(
-            [.. MemberTags.All, "read", "write", "execute", "history", "edit"],
+            [.. MemberTags.OptOut, .. MemberTags.OptIn.Select(tag => $"{tag} (opt-in)"), "read", "write", "execute", "history"],
             component.FindComponents<MudCheckBox<bool>>().Select(box => box.Instance.Label ?? string.Empty).ToArray());
         Assert.True(GetCheckBox(component, AuthorizationActions.History).Instance.GetState(box => box.Value));
         Assert.False(GetCheckBox(component, PermissionAction.Read).Instance.GetState(box => box.Value));
