@@ -353,11 +353,12 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         InvalidatePaths();
     }
 
-    // Reads the version and returns the recorder to resolve with. An absolute path is cached, the root is not a property
-    // and a parent is found in the registry, so a resolution may read no property of the graph: this read is what a
-    // caller that tracks its reads, such as a component, depends on. While a read observer is set, which only derived
-    // property recording sets, the resolution records the route instead, see DerivedRouteRecorder: a derived getter
-    // would otherwise compute again on every structure change anywhere in the graph.
+    // Returns the recorder to resolve with. A caller without a recorder while a read observer is set, which only derived
+    // property recording sets (PropertyAccessObservation is no extension point), records the route instead of the
+    // version, see DerivedRouteRecorder, so that the getter does not compute again on every structure change in the
+    // graph. Every other caller reads the version: an absolute path is cached, the root is not a property and a parent
+    // is found in the registry, so a resolution may read no property of the graph, and this read is what a caller that
+    // tracks its reads, such as a component, depends on.
     private ISubjectPathRecorder? ReadPathsVersion(ISubjectPathRecorder? recorder)
     {
         if (recorder is null && PropertyAccessObservation.ReadObserver is not null)
