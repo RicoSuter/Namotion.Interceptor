@@ -8,8 +8,8 @@ namespace HomeBlaze.AI.Mcp;
 /// </summary>
 internal static class McpAuthorization
 {
-    /// <summary>The role names of a client that may do everything the system rules allow.</summary>
-    public static IReadOnlyCollection<string> EverythingRoleNames { get; } = [BuiltInRoles.EverythingName];
+    /// <summary>The role names of the clients of the external MCP server.</summary>
+    public static IReadOnlyCollection<string> OperatorRoleNames { get; } = [BuiltInRoles.OperatorName];
 
     /// <summary>
     /// Gets the access policy of a client holding <paramref name="roleNames"/> from <paramref name="authorizationService"/>;

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Services.Metadata;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -178,6 +179,93 @@ public class HomeBlazeMemberTagProviderTests
 
         // Assert
         Assert.Same(ImmutableCollectionsMarshal.AsArray(first), ImmutableCollectionsMarshal.AsArray(second));
+    }
+
+    [Fact]
+    public void WhenTheTagsAreDeclared_ThenAccessControlIsTheOnlyOptInTag()
+    {
+        // Act
+        var optOutTags = _provider.OptOutTags;
+        var optInTags = _provider.OptInTags;
+
+        // Assert
+        Assert.Equal<string>([MemberTags.AccessControl], optInTags);
+        Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
+        Assert.Equal<string>(MemberTags.All, [.. optOutTags, .. optInTags]);
+    }
+
+    [Fact]
+    public void WhenAnyRegisteredMemberOfAuthorizationOrRoleIsTagged_ThenItCarriesAccessControl()
+    {
+        // Arrange
+        var (authorization, role) = CreateAuthorization();
+        var members = GetMembersWithMetadata(authorization).Concat(GetMembersWithMetadata(role)).ToList();
+
+        // Act
+        var tagsByMember = members.Select(member => (Member: member, Tags: _provider.GetTags(member))).ToList();
+
+        // Assert
+        Assert.Contains(members, member => member.Name == nameof(Authorization.Roles));
+        Assert.Contains(members, member => member.Name == nameof(Role.Allow));
+        Assert.Contains(members, member => member.IsAttribute);
+        Assert.Contains(members, member => member.IsMetadata());
+        Assert.All(tagsByMember, entry => Assert.True(
+            entry.Tags.Contains(MemberTags.AccessControl),
+            $"{entry.Member.Parent.Subject.GetType().Name}.{entry.Member.Name}"));
+    }
+
+    [Fact]
+    public void WhenAMemberIsOfAnotherSubject_ThenItDoesNotCarryAccessControl()
+    {
+        // Arrange
+        var subject = CreateSubject();
+        TestMetadata.AddSubjectMetadata(subject);
+
+        // Act
+        var tags = subject.Properties.SelectMany(member => _provider.GetTags(member));
+
+        // Assert
+        Assert.DoesNotContain(MemberTags.AccessControl, tags);
+    }
+
+    [Fact]
+    public void WhenAnyRegisteredMemberIsTagged_ThenItCarriesAtMostOneOptInTag()
+    {
+        // Arrange
+        var context = TestContext.Create();
+        var (authorization, role) = CreateAuthorization();
+        var members = new[]
+            {
+                authorization,
+                role,
+                new TagTestSubject(context).TryGetRegisteredSubject()!,
+                new TestAgent(context).TryGetRegisteredSubject()!,
+                new TestPrincipal(context).TryGetRegisteredSubject()!
+            }
+            .SelectMany(GetMembersWithMetadata)
+            .ToList();
+
+        // Act
+        var optInTagCounts = members.Select(member => _provider.GetTags(member).Count(tag => _provider.OptInTags.Contains(tag)));
+
+        // Assert
+        Assert.All(optInTagCounts, count => Assert.InRange(count, 0, 1));
+    }
+
+    private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()
+    {
+        var context = TestContext.Create();
+        var role = new Role(context);
+        var authorization = new Authorization(context) { Roles = new Dictionary<string, Role> { ["myrole"] = role } };
+        return (authorization.TryGetRegisteredSubject()!, role.TryGetRegisteredSubject()!);
+    }
+
+    // Every registered member of the subject after it gets metadata for itself and for its first property.
+    private static IEnumerable<RegisteredSubjectProperty> GetMembersWithMetadata(RegisteredSubject subject)
+    {
+        TestMetadata.AddPropertyMetadata(subject, subject.Properties[0].Name);
+        TestMetadata.AddSubjectMetadata(subject);
+        return subject.Properties;
     }
 
     private static RegisteredSubjectProperty GetMember(string name) =>

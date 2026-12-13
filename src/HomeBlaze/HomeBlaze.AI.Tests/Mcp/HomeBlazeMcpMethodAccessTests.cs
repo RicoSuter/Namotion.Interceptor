@@ -2,6 +2,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authorization;
+using HomeBlaze.Authorization.Tests;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Mcp;
@@ -111,7 +112,7 @@ public class HomeBlazeMcpMethodAccessTests
 
     [Theory]
     [InlineData(BuiltInRoles.OperatorName)]
-    [InlineData(BuiltInRoles.EverythingName)]
+    [InlineData(TestRoles.AllowAllName)]
     public async Task WhenAnOperationRequiresConfirmation_ThenTheConfirmationRefusalIsReturnedWithoutInvoking(string roleName)
     {
         // Arrange

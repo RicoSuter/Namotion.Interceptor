@@ -197,7 +197,7 @@ public sealed class HomeBlazeMetadataToolTests : IDisposable
         bool isAgent = false, Func<IInterceptorSubject, IMcpAccessPolicy>? createAccessPolicy = null)
     {
         var (tools, storage, _) = await CreateToolsWithConfigurationAsync(
-            createAccessPolicy ?? (isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.Everything));
+            createAccessPolicy ?? (isAgent ? TestAccessPolicies.Operator : TestAccessPolicies.AllowAll));
         return (tools, storage);
     }
 

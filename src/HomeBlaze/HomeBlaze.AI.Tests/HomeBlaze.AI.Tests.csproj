@@ -32,4 +32,8 @@
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="..\HomeBlaze.Authorization.Tests\TestRoles.cs" Link="Shared\TestRoles.cs" />
+    </ItemGroup>
+
 </Project>
