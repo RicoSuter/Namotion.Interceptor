@@ -26,6 +26,42 @@ NUT must run on a host that is wired to the UPS, such as a Raspberry Pi or a ser
 
 `upsd` has no authentication for reads, so HomeBlaze needs no entry in `upsd.users` and sends no user name or password. Access is controlled only by the `LISTEN` address in `upsd.conf` and by a firewall: restrict port 3493 so that only HomeBlaze can reach it. The protocol is unencrypted, so anyone on the network path can read the UPS values.
 
+## Setup with Docker Compose
+
+When HomeBlaze runs in Docker Compose on the host that is wired to the UPS, run NUT as a second service in the same compose file. HomeBlaze then reaches `upsd` by its service name over the internal compose network, and port 3493 is never published to the network, which avoids the missing authentication and encryption entirely.
+
+```yaml
+services:
+  homeblaze:
+    # ... existing HomeBlaze service
+    depends_on:
+      - nut
+
+  nut:
+    image: <a NUT image with upsd and usbhid-ups, version 2.8.3 or newer>
+    restart: unless-stopped
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    volumes:
+      - ./nut:/etc/nut
+    # No "ports:" section: upsd is reachable only inside the compose network.
+```
+
+The `./nut` folder holds the configuration files:
+
+- `nut.conf`: `MODE=netserver`
+- `ups.conf`: the UPS section as above, with `driver = usbhid-ups` and `port = auto`
+- `upsd.conf`: `LISTEN 0.0.0.0 3493`, which only means every address of the container itself
+
+In HomeBlaze, set `HostAddress` to the service name (`nut`) and `Port` to 3493.
+
+Things to check:
+
+- Passing a USB device into a container works with Docker on Linux. Docker Desktop on macOS or Windows cannot pass the UPS through; run NUT directly on the host there instead.
+- Many images are based on Debian and ship a NUT version older than 2.8.3, which reports no watts for some models (see the CyberPower notes below). Check with `docker compose exec nut upsc ups@localhost` that `ups.realpower` appears.
+- The driver usually runs as the `nut` user and needs access to the USB device. Depending on the image this takes a udev rule on the host or `user = root` in `ups.conf`.
+- After the USB cable is unplugged and plugged in again, the driver does not always reconnect on its own. Restart the `nut` service then; HomeBlaze shows the UPS as not connected meanwhile and picks it up again on the next poll.
+
 ## Configuration
 
 | Property | Type | Default | Description |
