@@ -544,7 +544,7 @@ public class PropertyHistoryChartModelTests
     [Theory]
     [InlineData(HistoryAggregations.Count)]
     [InlineData(HistoryAggregations.Sum)]
-    public void WhenATotalBucketIsRecordedForAtLeast99Percent_ThenItIsShownWithItsRecordedShare(string aggregation)
+    public void WhenACountOrSumBucketIsRecordedForAtLeast99Percent_ThenItIsShown(string aggregation)
     {
         // Arrange - 1000 s buckets; a 5 s restart gap in the first leaves 99.5 % of it recorded, a 20 s gap in the second
         // leaves 98 %.
@@ -561,11 +561,9 @@ public class PropertyHistoryChartModelTests
         var (shown, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
             points, aggregation, TimeSpan.FromSeconds(1000), start.AddSeconds(2000), coverage);
 
-        // Assert
+        // Assert - only the bars of an Integral name the share.
         Assert.Equal(new double?[] { 1d, null }, shown.Select(point => point.Number));
-        Assert.NotNull(partialShares);
-        Assert.Equal(0.995, partialShares[start], 9);
-        Assert.Single(partialShares);
+        Assert.Null(partialShares);
     }
 
     [Fact]

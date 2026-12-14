@@ -169,6 +169,23 @@ public class IntegralParityTests
 
     [Theory]
     [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
+    public async Task WhenTheSeedIsNaN_ThenTheBucketHasNoKnownValue(ParityStoreFactory factory)
+    {
+        // Arrange
+        using var store = factory.Create();
+        await store.FlushAsync();
+        var seed = new HistoryPoint(Base.AddMinutes(-5), double.NaN, null);
+
+        // Act
+        var series = store.Query(Integral(0, 1, seed));
+
+        // Assert
+        ParityAssert.NumbersEqual([null], series);
+        Assert.Equal([TimeSpan.Zero], KnownDurations(series));
+    }
+
+    [Theory]
+    [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
     public async Task WhenADayBucketHasTheClocksChange_ThenItIntegratesItsRealLength(ParityStoreFactory factory)
     {
         // Arrange - 1000 W held through the Zurich day the clocks spring forward, which is 23 hours long.

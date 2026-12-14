@@ -772,8 +772,8 @@ public static class PropertyHistoryChartModel
 
     /// <summary>
     /// Replaces each <c>Count</c>, <c>Sum</c> or <c>Integral</c> recorded for less than <see cref="MinimumRecordedShare"/> of
-    /// its bucket with a gap, and returns the recorded share of each partly recorded bucket that stays, or null when there is
-    /// none. The recorded time is <see cref="HistoryIntegralPoint.KnownDuration"/> for <c>Integral</c>, else what
+    /// its bucket with a gap, and returns the recorded share of each partly recorded <c>Integral</c> bucket that stays, or
+    /// null when there is none. The recorded time is <see cref="HistoryIntegralPoint.KnownDuration"/> for <c>Integral</c>, else what
     /// <paramref name="coverage"/> covers. Returns <paramref name="points"/> itself for any other aggregation or a raw query.
     /// </summary>
     /// <param name="points">The bucket points, ascending.</param>
@@ -818,7 +818,12 @@ public static class PropertyHistoryChartModel
             var share = recorded / length;
             if (share >= MinimumRecordedShare)
             {
-                (partialShares ??= [])[point.Timestamp] = share;
+                // Only Integral is drawn as bars, whose tooltip names the share.
+                if (aggregation == HistoryAggregations.Integral)
+                {
+                    (partialShares ??= [])[point.Timestamp] = share;
+                }
+
                 continue;
             }
 

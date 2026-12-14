@@ -18,7 +18,7 @@ internal static class SqliteBucketReader
 {
     // The ordered value scan (TWA, Integral and Delta). The value is read as REAL so value * duration is floating point: tick
     // products are huge (value ~tens times ~10^8 ticks per 10s) and an integer sum could overflow; the
-    // weightedSum/totalDuration ratio is unit-free.
+    // TimeWeightedAverage divides by the known ticks and Integral by the ticks of an hour.
     private const string OrderedValueSql =
         "SELECT ts, " + SqliteValueRouting.NumericValueSql + " AS v FROM history " +
         "WHERE path_id = @path_id AND ts >= @from AND ts < @to ORDER BY ts;";
@@ -332,7 +332,9 @@ internal static class SqliteBucketReader
         CancellationToken cancellationToken)
     {
         var previousTicks = EpochTicks.ToEpochTicks(window.From);
-        var previousValue = seed;
+
+        // A NaN seed is unknown, like a NaN sample, which this store keeps as JSON and the scan reads as no value.
+        var previousValue = seed is { } held && double.IsNaN(held) ? null : seed;
         var cursor = new BucketCursor(bucket);
 
         orderedScan.Start(cancellationToken);

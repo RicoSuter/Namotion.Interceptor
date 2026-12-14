@@ -213,17 +213,6 @@ public record HistoryQuery(
 public record HistoryPoint(DateTimeOffset Timestamp, double? Number, JsonElement? Json);
 
 /// <summary>
-/// A bucket point of <see cref="HistoryAggregations.Integral"/>, which also carries how long the value was known in the
-/// bucket: recorded and not null, within the part of the bucket that was measured. A bucket with no covered part is a
-/// plain <see cref="HistoryPoint"/> with no value.
-/// </summary>
-/// <param name="Timestamp">The start of the bucket.</param>
-/// <param name="Number">The integral in value times hours, or null when the value was never known in the bucket.</param>
-/// <param name="KnownDuration">How long the value was known in the bucket.</param>
-public record HistoryIntegralPoint(DateTimeOffset Timestamp, double? Number, TimeSpan KnownDuration)
-    : HistoryPoint(Timestamp, Number, null);
-
-/// <summary>
 /// The result of a history query: the points for a property path, ascending by timestamp,
 /// whether the result was truncated to fit the point cap, and the effective store coverage
 /// within the requested range. A bucketed result of the merger reports the coverage from the
