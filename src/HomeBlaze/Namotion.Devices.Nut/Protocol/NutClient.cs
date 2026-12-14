@@ -11,7 +11,7 @@ namespace Namotion.Devices.Nut.Protocol;
 /// </summary>
 internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSpan requestTimeout) : IAsyncDisposable
 {
-    internal const int MaxLineLength = 64 * 1024;
+    private const int MaxLineLength = 64 * 1024;
 
     private readonly byte[] _buffer = new byte[4096];
     private readonly MemoryStream _line = new();

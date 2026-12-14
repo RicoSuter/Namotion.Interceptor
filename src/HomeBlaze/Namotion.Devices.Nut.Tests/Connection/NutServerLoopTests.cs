@@ -177,7 +177,7 @@ public class NutServerLoopTests
         await test.WaitForPollAsync();
 
         // Act
-        await test.Fake.DropConnectionsAsync();
+        test.Fake.DropConnections();
         await test.WaitForTimerAsync(PollingInterval, 1);
         test.Time.Advance(PollingInterval);
         await test.WaitForErrorAsync(string.Empty);

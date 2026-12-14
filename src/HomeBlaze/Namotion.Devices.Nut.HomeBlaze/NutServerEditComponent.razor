@@ -27,15 +27,15 @@
     <MudNumericField @bind-Value="_pollingIntervalSeconds"
                      @bind-Value:after="OnFieldChanged"
                      Label="Polling Interval (seconds)"
-                     Min="1"
-                     Max="3600"
+                     Min="NutServer.MinimumIntervalSeconds"
+                     Max="NutServer.MaximumIntervalSeconds"
                      Class="mt-4" />
 
     <MudNumericField @bind-Value="_retryIntervalSeconds"
                      @bind-Value:after="OnFieldChanged"
                      Label="Retry Interval (seconds)"
-                     Min="1"
-                     Max="3600"
+                     Min="NutServer.MinimumIntervalSeconds"
+                     Max="NutServer.MaximumIntervalSeconds"
                      Class="mt-4" />
 </MudForm>
 

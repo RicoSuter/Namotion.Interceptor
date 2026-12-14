@@ -41,6 +41,9 @@ internal sealed class FakeUpsd : IAsyncDisposable
     /// <summary>When set, a <c>LIST</c> reply sends its <c>BEGIN</c> line and then closes the connection.</summary>
     public volatile bool CloseMidResponse;
 
+    /// <summary>When set, <c>LOGOUT</c> closes the connection gracefully without a reply.</summary>
+    public volatile bool CloseOnLogoutWithoutReply;
+
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     public IReadOnlyList<string> ReceivedLines
@@ -71,14 +74,6 @@ internal sealed class FakeUpsd : IAsyncDisposable
         }
     }
 
-    public void ClearError(string name)
-    {
-        lock (_lock)
-        {
-            _errors.Remove(name);
-        }
-    }
-
     public void SetError(string ups, string code)
     {
         lock (_lock)
@@ -87,7 +82,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
         }
     }
 
-    public Task DropConnectionsAsync()
+    public void DropConnections()
     {
         TcpClient[] clients;
         lock (_lock)
@@ -100,15 +95,13 @@ internal sealed class FakeUpsd : IAsyncDisposable
         {
             client.Dispose();
         }
-
-        return Task.CompletedTask;
     }
 
     public async ValueTask DisposeAsync()
     {
         await _cancellation.CancelAsync();
         _listener.Stop();
-        await DropConnectionsAsync();
+        DropConnections();
         try
         {
             await _acceptLoop;
@@ -212,7 +205,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
                             [$"BEGIN LIST VAR {replyName}\n", .. entry.Variables.Select(pair => $"VAR {replyName} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {replyName}\n"]), false);
 
                 case ["LOGOUT"]:
-                    return ("OK Goodbye\n", true);
+                    return (CloseOnLogoutWithoutReply ? string.Empty : "OK Goodbye\n", true);
 
                 default:
                     return ("ERR UNKNOWN-COMMAND\n", false);

@@ -70,7 +70,7 @@ internal static class NutLineParser
     }
 
     /// <returns>Whether the value contains a character that <see cref="Quote"/> rejects.</returns>
-    public static bool ContainsControlCharacter(string value)
+    private static bool ContainsControlCharacter(string value)
     {
         return value.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0 || value.Contains('\u007f');
     }

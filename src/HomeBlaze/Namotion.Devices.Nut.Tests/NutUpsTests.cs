@@ -237,8 +237,7 @@ public class NutUpsTests
     [InlineData("OL CHRG", "O", false)]
     [InlineData("OL  CHRG", "CHRG", true)]
     [InlineData("", "OL", false)]
-    [InlineData(null, "OL", null)]
-    public void WhenStatusIsChecked_ThenTokensAreMatchedWhole(string? status, string token, bool? expected)
+    public void WhenStatusIsChecked_ThenTokensAreMatchedWhole(string status, string token, bool expected)
     {
         // Arrange & Act
         var result = NutVariableMapper.HasStatusToken(status, token);

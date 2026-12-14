@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.Nut.Protocol;
@@ -10,11 +11,20 @@ public class NutClientTests
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
-    private static async Task<(NutClient Client, TcpClient Socket)> ConnectAsync(FakeUpsd fake, TimeProvider? timeProvider = null)
+    private static async Task<NutClient> ConnectAsync(FakeUpsd fake, TimeProvider? timeProvider = null)
     {
-        var socket = new TcpClient();
-        await socket.ConnectAsync("127.0.0.1", fake.Port);
-        return (new NutClient(socket.GetStream(), timeProvider ?? TimeProvider.System, RequestTimeout), socket);
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            await socket.ConnectAsync(IPAddress.Loopback, fake.Port);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+
+        return new NutClient(new NetworkStream(socket, ownsSocket: true), timeProvider ?? TimeProvider.System, RequestTimeout);
     }
 
     [Fact]
@@ -24,9 +34,7 @@ public class NutClientTests
         await using var fake = new FakeUpsd();
         fake.SetUps("rack", "CP1600 \"rack\" unit", new Dictionary<string, string>());
         fake.SetUps("desk", "Desk UPS", new Dictionary<string, string>());
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act
         var entries = await client.ListUpsAsync(CancellationToken.None);
@@ -47,9 +55,7 @@ public class NutClientTests
             ["battery.charge"] = "100",
             ["device.mfr"] = "CPS",
         });
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act
         var variables = await client.ListVariablesAsync("ups", CancellationToken.None);
@@ -67,9 +73,7 @@ public class NutClientTests
         await using var fake = new FakeUpsd();
         fake.SetUps("ups", "Test", new Dictionary<string, string>());
         fake.SetError("ups", "DATA-STALE");
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act
         var exception = await Assert.ThrowsAsync<NutException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
@@ -84,9 +88,7 @@ public class NutClientTests
         // Arrange
         await using var fake = new FakeUpsd();
         fake.SetUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = new string('x', 70_000) });
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act & Assert
         await Assert.ThrowsAsync<NutProtocolException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
@@ -98,9 +100,7 @@ public class NutClientTests
         // Arrange
         await using var fake = new FakeUpsd { NeverAnswer = true };
         var timeProvider = new FakeTimeProvider();
-        var (client, socket) = await ConnectAsync(fake, timeProvider);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake, timeProvider);
         var listing = client.ListUpsAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => fake.ReceivedLines.Contains("LIST UPS"));
 
@@ -117,9 +117,7 @@ public class NutClientTests
         // Arrange
         await using var fake = new FakeUpsd { CloseMidResponse = true };
         fake.SetUps("ups", "Test", new Dictionary<string, string> { ["device.mfr"] = "CPS" });
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act & Assert
         await Assert.ThrowsAsync<NutProtocolException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
@@ -131,9 +129,7 @@ public class NutClientTests
         // Arrange
         await using var fake = new FakeUpsd();
         fake.SetUps("my ups", "Test", new Dictionary<string, string> { ["device.mfr"] = "CPS" });
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act
         var variables = await client.ListVariablesAsync("my ups", CancellationToken.None);
@@ -148,9 +144,7 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
 
         // Act
         await client.LogoutAsync(CancellationToken.None);
@@ -164,16 +158,30 @@ public class NutClientTests
     {
         // Arrange
         await using var fake = new FakeUpsd();
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
+        await using var client = await ConnectAsync(fake);
         await client.ListUpsAsync(CancellationToken.None);
-        await fake.DropConnectionsAsync();
+        fake.DropConnections();
 
         // Act
         var exception = await Record.ExceptionAsync(() => client.LogoutAsync(CancellationToken.None));
 
         // Assert
         Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task WhenTheServerClosesTheConnectionOnLogoutWithoutReply_ThenNoExceptionIsThrown()
+    {
+        // Arrange
+        await using var fake = new FakeUpsd { CloseOnLogoutWithoutReply = true };
+        await using var client = await ConnectAsync(fake);
+        await client.ListUpsAsync(CancellationToken.None);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => client.LogoutAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Contains("LOGOUT", fake.ReceivedLines);
     }
 }

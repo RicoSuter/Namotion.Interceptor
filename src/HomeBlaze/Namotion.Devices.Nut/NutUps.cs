@@ -23,23 +23,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     {
         Name = name;
         Description = null;
-        BatteryLevel = null;
-        IsBatteryLow = null;
-        IsRunningOnBattery = null;
-        RemainingBatteryRuntime = null;
-        IsBatteryReplacementNeeded = null;
-        Power = null;
-        Load = null;
-        ApparentPower = null;
-        NominalPower = null;
-        NominalApparentPower = null;
-        InputVoltage = null;
-        OutputVoltage = null;
-        BatteryVoltage = null;
-        IsOnline = null;
-        IsOverloaded = null;
-        StatusFlags = null;
-        Alarm = null;
+        ClearLiveReadings();
         Manufacturer = null;
         Model = null;
         SerialNumber = null;

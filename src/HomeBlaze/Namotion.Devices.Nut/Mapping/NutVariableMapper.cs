@@ -16,15 +16,10 @@ internal static class NutVariableMapper
     }
 
     /// <summary>
-    /// Whether the space separated <c>ups.status</c> contains the token, null when the status is missing.
+    /// Whether the space separated <c>ups.status</c> contains the token.
     /// </summary>
-    internal static bool? HasStatusToken(string? status, string token)
+    internal static bool HasStatusToken(string status, string token)
     {
-        if (status is null)
-        {
-            return null;
-        }
-
         var remaining = status.AsSpan();
         while (true)
         {
