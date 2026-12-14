@@ -3,7 +3,7 @@ using HomeBlaze.Services.Clients;
 
 namespace HomeBlaze.Installation.Tests.Testing;
 
-public sealed class FakeClientCallbacks : IClientConnectionCallbacks
+public sealed class FakeClientCallbacks : IClientCircuitCallbacks
 {
     private readonly Lock _lock = new();
     private readonly List<Notification> _notifications = [];

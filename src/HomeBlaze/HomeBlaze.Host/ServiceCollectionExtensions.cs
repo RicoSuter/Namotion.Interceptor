@@ -39,7 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<TimeZoneInterop>();
         services.AddScoped<BrowserPreferences>();
-        services.AddScoped<CurrentClientConnection>();
+        services.AddScoped<CurrentClientCircuit>();
         services.AddScoped<PropertyWriter>();
 
         // One ticker per circuit: every live preview of the circuit is refreshed by the same timer in one dispatch.

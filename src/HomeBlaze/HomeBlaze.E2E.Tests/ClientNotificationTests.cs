@@ -50,7 +50,7 @@ public class ClientNotificationTests
             var cookies = await page.Context.CookiesAsync();
             var tokenCookie = Assert.Single(cookies, cookie => cookie.Name == "homeblaze.client-token");
             Assert.NotEqual(client.Id, tokenCookie.Value);
-            Assert.Equal(client.TokenHash, ClientConnectionService.HashClientToken(tokenCookie.Value));
+            Assert.Equal(client.TokenHash, ClientCircuitService.HashClientToken(tokenCookie.Value));
         }
         finally
         {

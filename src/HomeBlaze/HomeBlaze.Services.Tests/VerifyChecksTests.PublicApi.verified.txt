@@ -260,35 +260,35 @@ namespace HomeBlaze.Services
 }
 namespace HomeBlaze.Services.Clients
 {
-    public sealed class ClientConnection
+    public sealed class ClientCircuit
     {
-        public HomeBlaze.Services.Clients.IClientConnectionCallbacks Callbacks { get; }
+        public HomeBlaze.Services.Clients.IClientCircuitCallbacks Callbacks { get; }
+        public string CircuitId { get; }
         public string? ClientId { get; }
         public string? ClientName { get; }
         public System.DateTimeOffset ConnectedAt { get; }
-        public string ConnectionId { get; }
         public string? CookieTokenHash { get; set; }
         public void Assign(string clientId, string clientName) { }
     }
-    public sealed class ClientConnectionService
+    public sealed class ClientCircuitService
     {
-        public ClientConnectionService(System.TimeProvider timeProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.Clients.ClientConnectionService> logger) { }
-        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Services.Clients.ClientConnection> Connections { get; }
+        public ClientCircuitService(System.TimeProvider timeProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.Clients.ClientCircuitService> logger) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Services.Clients.ClientCircuit> Circuits { get; }
         public event System.Action? Changed;
-        public HomeBlaze.Services.Clients.ClientConnection Connect(string? cookieToken, HomeBlaze.Services.Clients.IClientConnectionCallbacks callbacks) { }
-        public void Disconnect(HomeBlaze.Services.Clients.ClientConnection connection) { }
-        public System.Threading.Tasks.Task RenameAsync(HomeBlaze.Services.Clients.ClientConnection connection, string name, System.Threading.CancellationToken cancellationToken) { }
-        public System.IDisposable SetRenameHandler(System.Func<HomeBlaze.Services.Clients.ClientConnection, string, System.Threading.CancellationToken, System.Threading.Tasks.Task> handler) { }
+        public HomeBlaze.Services.Clients.ClientCircuit Connect(string? cookieToken, HomeBlaze.Services.Clients.IClientCircuitCallbacks callbacks) { }
+        public void Disconnect(HomeBlaze.Services.Clients.ClientCircuit circuit) { }
+        public System.Threading.Tasks.Task RenameAsync(HomeBlaze.Services.Clients.ClientCircuit circuit, string name, System.Threading.CancellationToken cancellationToken) { }
+        public System.IDisposable SetRenameHandler(System.Func<HomeBlaze.Services.Clients.ClientCircuit, string, System.Threading.CancellationToken, System.Threading.Tasks.Task> handler) { }
         public static string CreateClientId() { }
         public static string CreateClientToken() { }
         public static string HashClientToken(string token) { }
     }
-    public sealed class CurrentClientConnection
+    public sealed class CurrentClientCircuit
     {
-        public CurrentClientConnection() { }
-        public HomeBlaze.Services.Clients.ClientConnection? Connection { get; set; }
+        public CurrentClientCircuit() { }
+        public HomeBlaze.Services.Clients.ClientCircuit? Circuit { get; set; }
     }
-    public interface IClientConnectionCallbacks
+    public interface IClientCircuitCallbacks
     {
         System.Threading.Tasks.Task ShowNotificationAsync(HomeBlaze.Abstractions.Messaging.Notification notification, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task StoreClientTokenAsync(string token);

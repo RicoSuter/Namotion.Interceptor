@@ -55,13 +55,13 @@ public partial class HomeBlazeInstallation
     /// </summary>
     internal void ReconcileClients()
     {
-        List<(ClientConnection Connection, string Token)>? tokensToStore = null;
+        List<(ClientCircuit Circuit, string Token)>? tokensToStore = null;
         lock (_clientsLock)
         {
-            var connections = _clientConnectionService.Connections;
+            var circuits = _clientCircuitService.Circuits;
             var current = _pendingClients ?? Clients;
             _pendingClients = null;
-            var clientIds = ResolveClientIds(connections, current);
+            var clientIds = ResolveClientIds(circuits, current);
             var next = CreateClients(current, clientIds);
 
             // Change observers of these writes run synchronously under the lock and must not block on another thread that reconciles.
@@ -73,18 +73,18 @@ public partial class HomeBlazeInstallation
 
             foreach (var (id, client) in next)
             {
-                UpdateClient(id, client, connections, clientIds, ref tokensToStore);
+                UpdateClient(id, client, circuits, clientIds, ref tokensToStore);
             }
 
-            ConnectedCircuitCount = connections.Length;
+            ConnectedCircuitCount = circuits.Length;
         }
 
         // Outside the lock: the callback runs on the dispatcher of the circuit.
         if (tokensToStore is not null)
         {
-            foreach (var (connection, token) in tokensToStore)
+            foreach (var (circuit, token) in tokensToStore)
             {
-                _ = StoreClientTokenAsync(connection, token);
+                _ = StoreClientTokenAsync(circuit, token);
             }
         }
     }
@@ -96,19 +96,19 @@ public partial class HomeBlazeInstallation
 
         ThrowIfNotPartOfInstallation(client);
 
-        var connections = _clientConnectionService.Connections.Where(connection => connection.ClientId == client.Id).ToArray();
-        if (connections.Length == 0)
+        var circuits = _clientCircuitService.Circuits.Where(circuit => circuit.ClientId == client.Id).ToArray();
+        if (circuits.Length == 0)
         {
             throw new InvalidOperationException($"The client '{client.Title}' is not connected.");
         }
 
         var shownCount = 0;
         Exception? lastException = null;
-        await Task.WhenAll(connections.Select(async connection =>
+        await Task.WhenAll(circuits.Select(async circuit =>
         {
             try
             {
-                await connection.Callbacks.ShowNotificationAsync(notification, cancellationToken);
+                await circuit.Callbacks.ShowNotificationAsync(notification, cancellationToken);
                 Interlocked.Increment(ref shownCount);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -147,7 +147,7 @@ public partial class HomeBlazeInstallation
         }
     }
 
-    private void OnClientConnectionsChanged()
+    private void OnClientCircuitsChanged()
     {
         // Runs inside Connect of a circuit that is initializing, which must not fail because of the installation.
         try
@@ -160,9 +160,9 @@ public partial class HomeBlazeInstallation
         }
     }
 
-    private Task RenameConnectionAsync(ClientConnection connection, string name, CancellationToken cancellationToken)
+    private Task RenameCircuitAsync(ClientCircuit circuit, string name, CancellationToken cancellationToken)
     {
-        var clientId = connection.ClientId;
+        var clientId = circuit.ClientId;
         if (clientId is null || !Clients.TryGetValue(clientId, out var client))
         {
             throw new InvalidOperationException("This browser is not known to the installation yet.");
@@ -171,36 +171,36 @@ public partial class HomeBlazeInstallation
         return client.RenameAsync(name, cancellationToken);
     }
 
-    private async Task StoreClientTokenAsync(ClientConnection connection, string token)
+    private async Task StoreClientTokenAsync(ClientCircuit circuit, string token)
     {
         try
         {
-            await connection.Callbacks.StoreClientTokenAsync(token);
+            await circuit.Callbacks.StoreClientTokenAsync(token);
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "Storing the token of the client {ClientId} in its browser failed", connection.ClientId);
+            _logger.LogWarning(exception, "Storing the token of the client {ClientId} in its browser failed", circuit.ClientId);
         }
     }
 
     /// <summary>
-    /// Returns the client id of each connection: the named client whose token hash its browser stores, otherwise its own id.
+    /// Returns the client id of each circuit: the named client whose token hash its browser stores, otherwise its own id.
     /// </summary>
-    private static string[] ResolveClientIds(ImmutableArray<ClientConnection> connections, Dictionary<string, HomeBlazeClient> current)
+    private static string[] ResolveClientIds(ImmutableArray<ClientCircuit> circuits, Dictionary<string, HomeBlazeClient> current)
     {
         Dictionary<string, string>? clientIdsByTokenHash = null;
-        var clientIds = new string[connections.Length];
-        for (var index = 0; index < connections.Length; index++)
+        var clientIds = new string[circuits.Length];
+        for (var index = 0; index < circuits.Length; index++)
         {
-            var connection = connections[index];
+            var circuit = circuits[index];
             string? clientId = null;
-            if (connection.CookieTokenHash is { } cookieTokenHash)
+            if (circuit.CookieTokenHash is { } cookieTokenHash)
             {
                 clientIdsByTokenHash ??= CreateClientIdsByTokenHash(current);
                 clientIdsByTokenHash.TryGetValue(cookieTokenHash, out clientId);
             }
 
-            clientIds[index] = clientId ?? connection.ConnectionId;
+            clientIds[index] = clientId ?? circuit.CircuitId;
         }
 
         return clientIds;
@@ -221,7 +221,7 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Keeps the named clients and the clients with a connection, and adds a client for each new client id.
+    /// Keeps the named clients and the clients with a circuit, and adds a client for each new client id.
     /// </summary>
     private static Dictionary<string, HomeBlazeClient> CreateClients(Dictionary<string, HomeBlazeClient> current, string[] clientIds)
     {
@@ -248,38 +248,38 @@ public partial class HomeBlazeInstallation
     private static void UpdateClient(
         string id,
         HomeBlazeClient client,
-        ImmutableArray<ClientConnection> connections,
+        ImmutableArray<ClientCircuit> circuits,
         string[] clientIds,
-        ref List<(ClientConnection Connection, string Token)>? tokensToStore)
+        ref List<(ClientCircuit Circuit, string Token)>? tokensToStore)
     {
         var tokenHash = client.IsNamed ? client.TokenHash : null;
         var token = tokenHash is null ? null : client.GetIssuedToken(tokenHash);
-        var connectionCount = 0;
+        var circuitCount = 0;
         var lastConnected = client.LastConnected;
-        for (var index = 0; index < connections.Length; index++)
+        for (var index = 0; index < circuits.Length; index++)
         {
             if (clientIds[index] != id)
             {
                 continue;
             }
 
-            var connection = connections[index];
-            connectionCount++;
-            if (lastConnected is null || connection.ConnectedAt > lastConnected)
+            var circuit = circuits[index];
+            circuitCount++;
+            if (lastConnected is null || circuit.ConnectedAt > lastConnected)
             {
-                lastConnected = connection.ConnectedAt;
+                lastConnected = circuit.ConnectedAt;
             }
 
-            connection.Assign(id, client.Name);
-            if (token is not null && connection.CookieTokenHash != tokenHash)
+            circuit.Assign(id, client.Name);
+            if (token is not null && circuit.CookieTokenHash != tokenHash)
             {
-                connection.CookieTokenHash = tokenHash;
-                (tokensToStore ??= []).Add((connection, token));
+                circuit.CookieTokenHash = tokenHash;
+                (tokensToStore ??= []).Add((circuit, token));
             }
         }
 
-        client.ConnectionCount = connectionCount;
-        client.IsConnected = connectionCount > 0;
+        client.CircuitCount = circuitCount;
+        client.IsConnected = circuitCount > 0;
         client.LastConnected = lastConnected;
     }
 

@@ -9,7 +9,7 @@ namespace HomeBlaze.Services.Clients;
 /// <summary>
 /// Tracks the open circuits of the application, independently of whether an installation subject exists.
 /// </summary>
-public sealed class ClientConnectionService
+public sealed class ClientCircuitService
 {
     private const string IdCharacters = "abcdefghijklmnopqrstuvwxyz234567";
     private const int IdLength = 12;
@@ -19,10 +19,10 @@ public sealed class ClientConnectionService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly Lock _lock = new();
-    private ImmutableArray<ClientConnection> _connections = [];
-    private Func<ClientConnection, string, CancellationToken, Task>? _renameHandler;
+    private ImmutableArray<ClientCircuit> _circuits = [];
+    private Func<ClientCircuit, string, CancellationToken, Task>? _renameHandler;
 
-    public ClientConnectionService(TimeProvider timeProvider, ILogger<ClientConnectionService> logger)
+    public ClientCircuitService(TimeProvider timeProvider, ILogger<ClientCircuitService> logger)
     {
         _timeProvider = timeProvider;
         _logger = logger;
@@ -31,13 +31,13 @@ public sealed class ClientConnectionService
     /// <summary>
     /// The open circuits, as a snapshot.
     /// </summary>
-    public ImmutableArray<ClientConnection> Connections
+    public ImmutableArray<ClientCircuit> Circuits
     {
         get
         {
             lock (_lock)
             {
-                return _connections;
+                return _circuits;
             }
         }
     }
@@ -81,45 +81,45 @@ public sealed class ClientConnectionService
     }
 
     /// <summary>
-    /// Adds an open circuit with a new random connection id and the hash of the client token its browser stores, if
+    /// Adds an open circuit with a new random circuit id and the hash of the client token its browser stores, if
     /// any, and raises <see cref="Changed"/>.
     /// </summary>
-    public ClientConnection Connect(string? cookieToken, IClientConnectionCallbacks callbacks)
+    public ClientCircuit Connect(string? cookieToken, IClientCircuitCallbacks callbacks)
     {
         var cookieTokenHash = string.IsNullOrEmpty(cookieToken) ? null : HashClientToken(cookieToken);
-        var connection = new ClientConnection(CreateClientId(), cookieTokenHash, _timeProvider.GetUtcNow(), callbacks);
+        var circuit = new ClientCircuit(CreateClientId(), cookieTokenHash, _timeProvider.GetUtcNow(), callbacks);
         lock (_lock)
         {
-            _connections = _connections.Add(connection);
+            _circuits = _circuits.Add(circuit);
         }
 
         RaiseChanged();
-        return connection;
+        return circuit;
     }
 
     /// <summary>
     /// Removes the circuit and raises <see cref="Changed"/>; does nothing for a circuit that is not open.
     /// </summary>
-    public void Disconnect(ClientConnection connection)
+    public void Disconnect(ClientCircuit circuit)
     {
         lock (_lock)
         {
-            var connections = _connections.Remove(connection);
-            if (connections.Length == _connections.Length)
+            var circuits = _circuits.Remove(circuit);
+            if (circuits.Length == _circuits.Length)
             {
                 return;
             }
 
-            _connections = connections;
+            _circuits = circuits;
         }
 
         RaiseChanged();
     }
 
     /// <summary>
-    /// Sets what renames the client of a connection, until the returned registration is disposed.
+    /// Sets what renames the client of a circuit, until the returned registration is disposed.
     /// </summary>
-    public IDisposable SetRenameHandler(Func<ClientConnection, string, CancellationToken, Task> handler)
+    public IDisposable SetRenameHandler(Func<ClientCircuit, string, CancellationToken, Task> handler)
     {
         lock (_lock)
         {
@@ -130,12 +130,12 @@ public sealed class ClientConnectionService
     }
 
     /// <summary>
-    /// Names the client of the connection.
+    /// Names the client of the circuit.
     /// </summary>
     /// <exception cref="InvalidOperationException">No installation runs that could name it.</exception>
-    public Task RenameAsync(ClientConnection connection, string name, CancellationToken cancellationToken)
+    public Task RenameAsync(ClientCircuit circuit, string name, CancellationToken cancellationToken)
     {
-        Func<ClientConnection, string, CancellationToken, Task>? handler;
+        Func<ClientCircuit, string, CancellationToken, Task>? handler;
         lock (_lock)
         {
             handler = _renameHandler;
@@ -143,13 +143,13 @@ public sealed class ClientConnectionService
 
         return handler is null
             ? throw new InvalidOperationException("No installation runs that could name this browser.")
-            : handler(connection, name, cancellationToken);
+            : handler(circuit, name, cancellationToken);
     }
 
     private void RaiseChanged()
     {
         // Connect runs in the initialization of a circuit, so an escaping exception would fail the circuit after
-        // its connection was added, and Disconnect would never remove it.
+        // its circuit was added, and Disconnect would never remove it.
         foreach (var handler in Delegate.EnumerateInvocationList(Changed))
         {
             try
@@ -158,12 +158,12 @@ public sealed class ClientConnectionService
             }
             catch (Exception exception)
             {
-                _logger.LogWarning(exception, "Handling a change of the client connections failed");
+                _logger.LogWarning(exception, "Handling a change of the client circuits failed");
             }
         }
     }
 
-    private void ClearRenameHandler(Func<ClientConnection, string, CancellationToken, Task> handler)
+    private void ClearRenameHandler(Func<ClientCircuit, string, CancellationToken, Task> handler)
     {
         lock (_lock)
         {
@@ -174,7 +174,7 @@ public sealed class ClientConnectionService
         }
     }
 
-    private sealed class RenameHandlerRegistration(ClientConnectionService service, Func<ClientConnection, string, CancellationToken, Task> handler) : IDisposable
+    private sealed class RenameHandlerRegistration(ClientCircuitService service, Func<ClientCircuit, string, CancellationToken, Task> handler) : IDisposable
     {
         public void Dispose() => service.ClearRenameHandler(handler);
     }

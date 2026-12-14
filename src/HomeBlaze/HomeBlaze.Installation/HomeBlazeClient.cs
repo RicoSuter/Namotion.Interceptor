@@ -59,7 +59,7 @@ public partial class HomeBlazeClient :
     /// The open tabs of the client.
     /// </summary>
     [State(Position = 4)]
-    public partial int ConnectionCount { get; internal set; }
+    public partial int CircuitCount { get; internal set; }
 
     [State(Position = 5)]
     public partial DateTimeOffset? LastConnected { get; internal set; }
@@ -78,7 +78,7 @@ public partial class HomeBlazeClient :
         TokenHash = null;
         Id = string.Empty;
         IsConnected = false;
-        ConnectionCount = 0;
+        CircuitCount = 0;
         LastConnected = null;
     }
 
@@ -144,8 +144,8 @@ public partial class HomeBlazeClient :
             }
             else if (TokenHash is null)
             {
-                var token = ClientConnectionService.CreateClientToken();
-                var issued = new IssuedToken(token, ClientConnectionService.HashClientToken(token));
+                var token = ClientCircuitService.CreateClientToken();
+                var issued = new IssuedToken(token, ClientCircuitService.HashClientToken(token));
                 _issuedToken = issued;
                 TokenHash = issued.Hash;
             }
