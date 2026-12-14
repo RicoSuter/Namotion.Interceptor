@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
@@ -9,11 +10,11 @@ namespace HomeBlaze.Virtual.Runtime;
 /// <summary>
 /// Resolves the paths of a virtual property's expression from the subject the property is on.
 /// </summary>
-internal readonly struct VirtualExpressionContext(SubjectPathResolver resolver, IInterceptorSubject scope) : IExpressionContext
+internal readonly struct VirtualExpressionContext(SubjectPathResolver resolver, IInterceptorSubject scope, IUserPermissions permissions) : IExpressionContext
 {
     public ExpressionValue ResolvePath(string path)
     {
-        if (VirtualExpression.ResolveProperty(resolver, path, scope) is not { } property)
+        if (VirtualExpression.ResolveProperty(resolver, path, scope, permissions) is not { } property)
         {
             return ExpressionValue.Missing;
         }

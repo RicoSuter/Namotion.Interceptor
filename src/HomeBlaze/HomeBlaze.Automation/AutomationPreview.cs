@@ -1,4 +1,5 @@
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -65,7 +66,7 @@ public static class AutomationPreview
     /// display only: callers must not read or write its value, which may be secret.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveTarget(Automation automation, string? ruleKey, string? path) =>
-        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveTarget(path, GetAnchor(automation, ruleKey), UnattendedReadPermissions.For(automation));
+        string.IsNullOrWhiteSpace(path) ? null : automation.PathResolver.ResolveTarget(path, GetAnchor(automation, ruleKey), UnattendedReadPermissions.For(automation.AuthorizationService));
 
     /// <summary>
     /// Resolves the property or operation an action targets for showing it to a viewer: as <see cref="ResolveTarget"/>,
@@ -83,7 +84,7 @@ public static class AutomationPreview
 
     /// <summary>The permissions that read only what both the viewer and the running automation read.</summary>
     internal static IUserPermissions IntersectWithRun(Automation automation, IUserPermissions viewer) =>
-        UnattendedReadPermissions.For(automation).IntersectWith(viewer);
+        UnattendedReadPermissions.For(automation.AuthorizationService).IntersectWith(viewer);
 
     private static AutomationEvaluation CreateEvaluation(Automation automation, string? ruleKey, IUserPermissions permissions)
     {

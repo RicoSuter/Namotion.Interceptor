@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Virtual.Model;
@@ -23,6 +24,8 @@ internal sealed class VirtualTestGraph
         Root = new TestRoot(Context);
         Resolver = new SubjectPathResolver(Context, () => Root);
         Context.AddService(Resolver);
+        Authorization = new AuthorizationService(Context, () => Root);
+        Permissions = UnattendedReadPermissions.For(Authorization);
     }
 
     public IInterceptorSubjectContext Context { get; }
@@ -31,8 +34,13 @@ internal sealed class VirtualTestGraph
 
     public SubjectPathResolver Resolver { get; }
 
+    public AuthorizationService Authorization { get; }
+
+    /// <summary>The permissions the virtual subjects of the graph read with.</summary>
+    public UnattendedReadPermissions Permissions { get; }
+
     public VirtualSubject CreateVirtualSubject(IReadOnlyDictionary<string, VirtualProperty> properties) =>
-        new(Resolver, NullLogger<VirtualSubject>.Instance) { Properties = properties };
+        new(Resolver, Authorization, NullLogger<VirtualSubject>.Instance) { Properties = properties };
 
     /// <summary>Attaches the subject under <c>/name</c>, replacing the subject that had the name.</summary>
     public void Add(string name, IInterceptorSubject subject) =>

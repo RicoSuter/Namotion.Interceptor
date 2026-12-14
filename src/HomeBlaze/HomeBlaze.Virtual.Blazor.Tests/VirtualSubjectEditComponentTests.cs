@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Services;
@@ -9,7 +10,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Tracking;
 
 namespace HomeBlaze.Virtual.Blazor.Tests;
 
@@ -19,6 +22,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
 {
     private readonly BunitContext _context = new();
     private readonly VirtualSubject _subject;
+    private readonly IInterceptorSubjectContext _graphContext;
 
     public VirtualSubjectEditComponentTests()
     {
@@ -27,9 +31,13 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         _context.Services.AddSingleton(TimeProvider.System);
         _context.Services.AddScoped<PreviewTicker>();
         _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
-        var resolver = new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null);
+        var graphContext = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        _graphContext = graphContext;
+        var resolver = new SubjectPathResolver(graphContext, () => null);
+        var authorizationService = new AuthorizationService(graphContext, () => null);
         _context.Services.AddSingleton(resolver);
-        _subject = new VirtualSubject(resolver, NullLogger<VirtualSubject>.Instance);
+        _context.Services.AddSingleton(authorizationService);
+        _subject = new VirtualSubject(resolver, authorizationService, NullLogger<VirtualSubject>.Instance);
         _context.Render<MudPopoverProvider>();
     }
 
@@ -85,7 +93,7 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenABindingIsSelected_ThenItsPathPickerOffersTheTargetsABindingCanWrite()
+    public async Task WhenABindingIsSelected_ThenItsPathPickerOffersOnlyTheTargetsABindingCanWriteAndTheReaderCanRead()
     {
         // Arrange
         _subject.Properties = new Dictionary<string, VirtualProperty>
@@ -98,7 +106,9 @@ public class VirtualSubjectEditComponentTests : IAsyncLifetime
         await editor.Find("[data-testid=virtual-entry-Target] > .mud-treeview-item-content").ClickAsync();
 
         // Assert
-        Assert.Equal<Func<RegisteredSubjectProperty, bool>?>(VirtualExpression.CanBind, editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty);
+        var power = new TestMeter(_graphContext).TryGetRegisteredSubject()!.TryGetProperty(nameof(TestMeter.Power))!;
+        Assert.True(VirtualExpression.CanBind(power));
+        Assert.False(editor.FindComponent<SubjectPathField>().Instance.CanSelectProperty!(power));
     }
 
     [Fact]
