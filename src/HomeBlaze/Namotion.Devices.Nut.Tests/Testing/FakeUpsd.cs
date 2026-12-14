@@ -203,10 +203,10 @@ internal sealed class FakeUpsd : IAsyncDisposable
                     return CloseMidResponse
                         ? ("BEGIN LIST UPS\n", true)
                         : (string.Concat(
-                            ["BEGIN LIST UPS\n", .. _upses.Select(ups => $"UPS {ups.Key} {NutLineParser.Quote(ups.Value.Description)}\n"), "END LIST UPS\n"]), false);
+                            ["BEGIN LIST UPS\n", .. _upses.Select(ups => $"UPS {QuoteNameIfNeeded(ups.Key)} {NutLineParser.Quote(ups.Value.Description)}\n"), "END LIST UPS\n"]), false);
 
                 case ["LIST", "VAR", var name]:
-                    var quotedName = NutLineParser.Quote(name);
+                    var replyName = QuoteNameIfNeeded(name);
                     if (_errors.TryGetValue(name, out var code))
                     {
                         return ($"ERR {code}\n", false);
@@ -218,9 +218,9 @@ internal sealed class FakeUpsd : IAsyncDisposable
                     }
 
                     return CloseMidResponse
-                        ? ($"BEGIN LIST VAR {quotedName}\n", true)
+                        ? ($"BEGIN LIST VAR {replyName}\n", true)
                         : (string.Concat(
-                            [$"BEGIN LIST VAR {quotedName}\n", .. entry.Variables.Select(pair => $"VAR {quotedName} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {quotedName}\n"]), false);
+                            [$"BEGIN LIST VAR {replyName}\n", .. entry.Variables.Select(pair => $"VAR {replyName} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {replyName}\n"]), false);
 
                 case ["USERNAME", var value]:
                     user = value;
@@ -238,5 +238,14 @@ internal sealed class FakeUpsd : IAsyncDisposable
                     return ("ERR UNKNOWN-COMMAND\n", false);
             }
         }
+    }
+
+    /// <summary>
+    /// A real upsd sends a UPS name unquoted, as in <c>BEGIN LIST VAR cyberpower</c>; only a name that would not
+    /// survive as a bare token is quoted here.
+    /// </summary>
+    private static string QuoteNameIfNeeded(string name)
+    {
+        return name.AsSpan().IndexOfAny(" \"\\") >= 0 ? NutLineParser.Quote(name) : name;
     }
 }

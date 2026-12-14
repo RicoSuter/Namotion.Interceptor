@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
@@ -15,10 +14,6 @@ namespace Namotion.Devices.Nut;
 /// <summary>
 /// A UPS of a NUT server. Its live readings are null while the UPS is stale or reports no <c>ups.status</c>.
 /// </summary>
-[Category("Energy")]
-[Description("Uninterruptible power supply of a Network UPS Tools server")]
-[DisplayName("NUT UPS")]
-[SubjectIcon("BatteryChargingFull")]
 [InterceptorSubject]
 public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
 {
