@@ -63,7 +63,7 @@ public static class VirtualExpression
 
         try
         {
-            // Resolved for the server, not for a viewer, as the values of the automation runtime are.
+            // Resolved for the server, not for a viewer: a virtual subject reads its sources regardless of roles (authorization of virtual subjects is an open follow-up).
             var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, FixedPermissions.Unrestricted);
             return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() ? property : null;
         }
