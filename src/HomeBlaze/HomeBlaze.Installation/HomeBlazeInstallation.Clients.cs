@@ -16,7 +16,7 @@ public partial class HomeBlazeInstallation
     private Dictionary<string, HomeBlazeClient>? _pendingClients;
 
     /// <summary>
-    /// The connected and the named clients by id. Only named clients persist.
+    /// The named clients by id, which persist.
     /// </summary>
     [Configuration]
     public partial Dictionary<string, HomeBlazeClient> Clients { get; set; }
@@ -50,43 +50,117 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Brings <see cref="Clients"/> in line with the open circuits: a circuit joins the named client whose token its
-    /// browser stores, otherwise it is an anonymous client of its own; an unnamed client without circuit is removed.
+    /// Brings <see cref="Circuits"/>, <see cref="Clients"/> and the circuits of each client in line with the open
+    /// circuits: a circuit joins the named client whose token its browser stores, otherwise it is anonymous; a client
+    /// without name is removed.
     /// </summary>
     internal void ReconcileClients()
     {
-        List<(ClientCircuit Circuit, string Token)>? tokensToStore = null;
+        List<(ClientCircuit Connection, string Token)>? tokensToStore = null;
         lock (_clientsLock)
         {
-            var circuits = _clientCircuitService.Circuits;
-            var current = _pendingClients ?? Clients;
+            var connections = _clientCircuitService.Circuits;
+            var input = _pendingClients ?? Clients;
             _pendingClients = null;
-            var clientIds = ResolveClientIds(circuits, current);
-            var next = CreateClients(current, clientIds);
+            var nextClients = CreateNamedClients(input);
+            var clients = ResolveClients(connections, nextClients);
+            var nextCircuits = CreateCircuits(connections);
 
             // Change observers of these writes run synchronously under the lock and must not block on another thread that reconciles.
-            // Replacing the dictionary attaches and detaches subjects, so it is replaced only when an entry changed.
-            if (!ReferenceEquals(current, Clients) || !HasSameEntries(current, next))
+            // Replacing a dictionary attaches and detaches subjects, so it is replaced only when an entry changed.
+            // Circuits owns the circuits, so it adds a circuit before a client refers to it and drops it after the clients did.
+            if (HasAddedEntries(Circuits, nextCircuits))
             {
-                Clients = next;
+                Circuits = CreateUnion(Circuits, nextCircuits);
             }
 
-            foreach (var (id, client) in next)
+            if (!HasSameEntries(Clients, nextClients))
             {
-                UpdateClient(id, client, circuits, clientIds, ref tokensToStore);
+                Clients = nextClients;
             }
 
-            ConnectedCircuitCount = circuits.Length;
+            UpdateClientCircuits(nextClients, connections, clients, nextCircuits);
+
+            if (!HasSameEntries(Circuits, nextCircuits))
+            {
+                Circuits = nextCircuits;
+            }
+
+            for (var index = 0; index < connections.Length; index++)
+            {
+                var connection = connections[index];
+                UpdateCircuit(connection, nextCircuits[connection.CircuitId], clients[index], ref tokensToStore);
+            }
+
+            ConnectedCircuitCount = connections.Length;
         }
 
         // Outside the lock: the callback runs on the dispatcher of the circuit.
         if (tokensToStore is not null)
         {
-            foreach (var (circuit, token) in tokensToStore)
+            foreach (var (connection, token) in tokensToStore)
             {
-                _ = StoreClientTokenAsync(circuit, token);
+                _ = StoreClientTokenAsync(connection, token);
             }
         }
+    }
+
+    /// <summary>
+    /// Names the browser of the open circuit: renames its named client, or creates a named client keyed by the circuit id.
+    /// </summary>
+    internal async Task NameCircuitAsync(string circuitId, string name, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        name = name.Trim();
+
+        lock (_clientsLock)
+        {
+            var connection = FindConnection(circuitId)
+                ?? throw new InvalidOperationException("This browser is not known to the installation yet.");
+
+            // A naming that ran before this one, also concurrently from another tab menu, already created the client.
+            var input = _pendingClients ?? Clients;
+            Dictionary<string, HomeBlazeClient>? clientsByTokenHash = null;
+            var client = ResolveClient(connection, input, ref clientsByTokenHash);
+            if (client is not null || input.TryGetValue(circuitId, out client))
+            {
+                client.Name = name;
+            }
+            else
+            {
+                // The name is set before the installation, so the name hook issues no token; it is issued explicitly.
+                client = new HomeBlazeClient { Name = name };
+                client.Id = circuitId;
+                client.Installation = this;
+                client.UpdateToken();
+
+                _pendingClients = null;
+                Clients = new Dictionary<string, HomeBlazeClient>(input) { [circuitId] = client };
+            }
+
+            ReconcileClients();
+        }
+
+        await WriteClientConfigurationAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes the client from <see cref="Clients"/> and saves the installation; its open circuits become anonymous.
+    /// </summary>
+    internal async Task ForgetClientAsync(HomeBlazeClient client, CancellationToken cancellationToken)
+    {
+        lock (_clientsLock)
+        {
+            ThrowIfNotPartOfInstallation(client);
+
+            var clients = new Dictionary<string, HomeBlazeClient>(_pendingClients ?? Clients);
+            clients.Remove(client.Id);
+            _pendingClients = null;
+            Clients = clients;
+            ReconcileClients();
+        }
+
+        await WriteClientConfigurationAsync(cancellationToken);
     }
 
     internal async Task<NotificationResult> SendNotificationAsync(HomeBlazeClient client, Notification notification, CancellationToken cancellationToken)
@@ -160,15 +234,20 @@ public partial class HomeBlazeInstallation
         }
     }
 
-    private Task RenameCircuitAsync(ClientCircuit circuit, string name, CancellationToken cancellationToken)
+    private Task RenameCircuitAsync(ClientCircuit circuit, string name, CancellationToken cancellationToken) =>
+        NameCircuitAsync(circuit.CircuitId, name, cancellationToken);
+
+    private ClientCircuit? FindConnection(string circuitId)
     {
-        var clientId = circuit.ClientId;
-        if (clientId is null || !Clients.TryGetValue(clientId, out var client))
+        foreach (var connection in _clientCircuitService.Circuits)
         {
-            throw new InvalidOperationException("This browser is not known to the installation yet.");
+            if (connection.CircuitId == circuitId)
+            {
+                return connection;
+            }
         }
 
-        return client.RenameAsync(name, cancellationToken);
+        return null;
     }
 
     private async Task StoreClientTokenAsync(ClientCircuit circuit, string token)
@@ -184,120 +263,87 @@ public partial class HomeBlazeInstallation
     }
 
     /// <summary>
-    /// Returns the client id of each circuit: the named client whose token hash its browser stores, otherwise its own id.
+    /// Returns the named client of each connection, or null for an anonymous connection.
     /// </summary>
-    private static string[] ResolveClientIds(ImmutableArray<ClientCircuit> circuits, Dictionary<string, HomeBlazeClient> current)
+    private static HomeBlazeClient?[] ResolveClients(ImmutableArray<ClientCircuit> connections, Dictionary<string, HomeBlazeClient> clients)
     {
-        Dictionary<string, string>? clientIdsByTokenHash = null;
-        var clientIds = new string[circuits.Length];
-        for (var index = 0; index < circuits.Length; index++)
+        Dictionary<string, HomeBlazeClient>? clientsByTokenHash = null;
+        var resolved = new HomeBlazeClient?[connections.Length];
+        for (var index = 0; index < connections.Length; index++)
         {
-            var circuit = circuits[index];
-            string? clientId = null;
-            if (circuit.CookieTokenHash is { } cookieTokenHash)
-            {
-                clientIdsByTokenHash ??= CreateClientIdsByTokenHash(current);
-                clientIdsByTokenHash.TryGetValue(cookieTokenHash, out clientId);
-            }
-
-            clientIds[index] = clientId ?? circuit.CircuitId;
+            resolved[index] = ResolveClient(connections[index], clients, ref clientsByTokenHash);
         }
 
-        return clientIds;
-    }
-
-    private static Dictionary<string, string> CreateClientIdsByTokenHash(Dictionary<string, HomeBlazeClient> current)
-    {
-        var clientIdsByTokenHash = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (id, client) in current)
-        {
-            if (client.IsNamed && client.TokenHash is { } tokenHash)
-            {
-                clientIdsByTokenHash.TryAdd(tokenHash, id);
-            }
-        }
-
-        return clientIdsByTokenHash;
+        return resolved;
     }
 
     /// <summary>
-    /// Keeps the named clients and the clients with a circuit, and adds a client for each new client id.
+    /// Returns the named client whose token hash the browser of the connection stores, otherwise the named client
+    /// keyed by the circuit id of the connection, otherwise null.
     /// </summary>
-    private static Dictionary<string, HomeBlazeClient> CreateClients(Dictionary<string, HomeBlazeClient> current, string[] clientIds)
+    private static HomeBlazeClient? ResolveClient(
+        ClientCircuit connection,
+        Dictionary<string, HomeBlazeClient> clients,
+        ref Dictionary<string, HomeBlazeClient>? clientsByTokenHash)
     {
-        var next = new Dictionary<string, HomeBlazeClient>(current.Count + clientIds.Length);
-        foreach (var (id, client) in current)
+        if (connection.CookieTokenHash is { } cookieTokenHash)
         {
-            if (client.IsNamed || Array.IndexOf(clientIds, id) >= 0)
+            clientsByTokenHash ??= CreateClientsByTokenHash(clients);
+            if (clientsByTokenHash.TryGetValue(cookieTokenHash, out var client))
             {
-                next[id] = client;
+                return client;
             }
         }
 
-        foreach (var id in clientIds)
-        {
-            if (!next.ContainsKey(id))
-            {
-                next[id] = new HomeBlazeClient();
-            }
-        }
-
-        return next;
+        // The tab that named a client belongs to it before its browser stores the token.
+        return clients.TryGetValue(connection.CircuitId, out var named) && IsNamed(named) ? named : null;
     }
 
-    private static void UpdateClient(
-        string id,
-        HomeBlazeClient client,
-        ImmutableArray<ClientCircuit> circuits,
-        string[] clientIds,
-        ref List<(ClientCircuit Circuit, string Token)>? tokensToStore)
+    private static Dictionary<string, HomeBlazeClient> CreateClientsByTokenHash(Dictionary<string, HomeBlazeClient> clients)
     {
-        var tokenHash = client.IsNamed ? client.TokenHash : null;
-        var token = tokenHash is null ? null : client.GetIssuedToken(tokenHash);
-        var circuitCount = 0;
-        var lastConnected = client.LastConnected;
-        for (var index = 0; index < circuits.Length; index++)
+        var clientsByTokenHash = new Dictionary<string, HomeBlazeClient>();
+        foreach (var client in clients.Values)
         {
-            if (clientIds[index] != id)
+            if (IsNamed(client) && client.TokenHash is { } tokenHash)
             {
-                continue;
-            }
-
-            var circuit = circuits[index];
-            circuitCount++;
-            if (lastConnected is null || circuit.ConnectedAt > lastConnected)
-            {
-                lastConnected = circuit.ConnectedAt;
-            }
-
-            circuit.Assign(id, client.Name);
-            if (token is not null && circuit.CookieTokenHash != tokenHash)
-            {
-                circuit.CookieTokenHash = tokenHash;
-                (tokensToStore ??= []).Add((circuit, token));
+                clientsByTokenHash.TryAdd(tokenHash, client);
             }
         }
 
-        client.CircuitCount = circuitCount;
-        client.IsConnected = circuitCount > 0;
-        client.LastConnected = lastConnected;
+        return clientsByTokenHash;
     }
 
-    private static bool HasSameEntries(Dictionary<string, HomeBlazeClient> current, Dictionary<string, HomeBlazeClient> next)
+    private static Dictionary<string, HomeBlazeClient> CreateNamedClients(Dictionary<string, HomeBlazeClient> clients)
     {
-        if (current.Count != next.Count)
+        var namedClients = new Dictionary<string, HomeBlazeClient>(clients.Count);
+        foreach (var (id, client) in clients)
         {
-            return false;
-        }
-
-        foreach (var (id, client) in next)
-        {
-            if (!current.TryGetValue(id, out var existing) || !ReferenceEquals(existing, client))
+            if (IsNamed(client))
             {
-                return false;
+                namedClients[id] = client;
             }
         }
 
-        return true;
+        return namedClients;
     }
+
+    private static bool IsNamed(HomeBlazeClient client) => !string.IsNullOrWhiteSpace(client.Name);
+
+    private static bool HasAddedEntries<TValue>(Dictionary<string, TValue> current, Dictionary<string, TValue> next)
+        where TValue : class
+    {
+        foreach (var (id, value) in next)
+        {
+            if (!current.TryGetValue(id, out var existing) || !ReferenceEquals(existing, value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasSameEntries<TValue>(Dictionary<string, TValue> current, Dictionary<string, TValue> next)
+        where TValue : class =>
+        current.Count == next.Count && !HasAddedEntries(current, next);
 }

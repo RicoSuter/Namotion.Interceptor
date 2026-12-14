@@ -271,6 +271,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         UpdateCheckEnabled = true;
         UpdateCheckInterval = UpdateSchedule.MinimumInterval;
         Clients = new Dictionary<string, HomeBlazeClient>();
+        Circuits = [];
 
         Version = build.Version;
         _runningVersion = NuGetVersion.TryParse(build.Version, out var runningVersion) ? runningVersion : null;

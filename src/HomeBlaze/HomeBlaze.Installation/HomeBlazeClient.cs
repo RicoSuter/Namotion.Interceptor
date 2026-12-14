@@ -8,10 +8,10 @@ using Namotion.Interceptor.Attributes;
 namespace HomeBlaze.Installation;
 
 /// <summary>
-/// A browser connected to the installation: one tab while it is anonymous, every tab of the browser once it is named.
-/// It shows a notification as a dialog in its open tabs.
+/// A named browser of the installation, with its open tabs in <see cref="Circuits"/>. It shows a notification as a
+/// dialog in its open tabs.
 /// </summary>
-[Description("Browser connected to this installation, which shows notifications as a dialog")]
+[Description("Named browser of this installation, which shows notifications as a dialog")]
 [DisplayName("Client")]
 [SubjectIcon("Devices")]
 [ExcludeFromCreation]
@@ -34,7 +34,7 @@ public partial class HomeBlazeClient :
         Installation ?? throw new InvalidOperationException($"The client '{Title}' is not part of an installation.");
 
     /// <summary>
-    /// The name of the client, empty while it is anonymous.
+    /// The name of the client, which cannot be emptied while the client belongs to an installation.
     /// </summary>
     [Configuration]
     public partial string Name { get; set; }
@@ -49,23 +49,27 @@ public partial class HomeBlazeClient :
     public partial string Id { get; internal set; }
 
     [Derived]
-    [State(IsDiscrete = true, Position = 2)]
-    public bool IsNamed => !string.IsNullOrEmpty(Name);
-
     [State(IsDiscrete = true, Position = 3)]
-    public partial bool IsConnected { get; internal set; }
+    public bool IsConnected => Circuits.Count > 0;
 
     /// <summary>
-    /// The open tabs of the client.
+    /// The number of open tabs of the client.
     /// </summary>
+    [Derived]
     [State(Position = 4)]
-    public partial int CircuitCount { get; internal set; }
+    public int CircuitCount => Circuits.Count;
 
     [State(Position = 5)]
     public partial DateTimeOffset? LastConnected { get; internal set; }
 
+    /// <summary>
+    /// The open tabs of the client by id, the same subjects as in <see cref="HomeBlazeInstallation.Circuits"/>.
+    /// </summary>
+    [State(Position = 6)]
+    public partial Dictionary<string, HomeBlazeCircuit> Circuits { get; internal set; }
+
     [Derived]
-    public string? Title => IsNamed ? Name : $"Anonymous client ({Id[..Math.Min(4, Id.Length)]}…)";
+    public string? Title => Name;
 
     public string IconName => "Devices";
 
@@ -77,9 +81,8 @@ public partial class HomeBlazeClient :
         Name = string.Empty;
         TokenHash = null;
         Id = string.Empty;
-        IsConnected = false;
-        CircuitCount = 0;
         LastConnected = null;
+        Circuits = new Dictionary<string, HomeBlazeCircuit>();
     }
 
     public Task<NotificationResult> SendNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
@@ -97,14 +100,9 @@ public partial class HomeBlazeClient :
     }
 
     [Operation(Title = "Forget", Icon = "Delete", Position = 2, RequiresConfirmation = true,
-        Description = "Removes the name of this client; its open tabs become anonymous clients again.")]
-    public async Task ForgetAsync(CancellationToken cancellationToken)
-    {
-        var installation = RequiredInstallation;
-        installation.ThrowIfNotPartOfInstallation(this);
-        Name = string.Empty;
-        await installation.WriteClientConfigurationAsync(cancellationToken);
-    }
+        Description = "Removes this client; its open tabs become anonymous.")]
+    public Task ForgetAsync(CancellationToken cancellationToken) =>
+        RequiredInstallation.ForgetClientAsync(this, cancellationToken);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
@@ -117,6 +115,16 @@ public partial class HomeBlazeClient :
     /// </summary>
     internal string? GetIssuedToken(string tokenHash) =>
         _issuedToken is { } issued && issued.Hash == tokenHash ? issued.Token : null;
+
+    // An emptied name would drop the client from the installation in memory, while the configuration editor cannot
+    // save the dropped client.
+    partial void OnNameChanging(ref string newValue, ref bool cancel)
+    {
+        if (Installation is not null && string.IsNullOrWhiteSpace(newValue))
+        {
+            throw new InvalidOperationException("A client needs a name; use Forget to remove it.");
+        }
+    }
 
     // Also a name set in the configuration editor reaches the tabs of the client.
     partial void OnNameChanged(string newValue)
@@ -132,17 +140,15 @@ public partial class HomeBlazeClient :
         installation.ReconcileClients();
     }
 
-    private void UpdateToken()
+    /// <summary>
+    /// Issues the token of the client unless it has one.
+    /// </summary>
+    internal void UpdateToken()
     {
-        // Reads the current name rather than the changed value, so concurrent renames settle on the last name.
+        // Under the lock, so concurrent renames issue one token.
         lock (_tokenLock)
         {
-            if (!IsNamed)
-            {
-                _issuedToken = null;
-                TokenHash = null;
-            }
-            else if (TokenHash is null)
+            if (TokenHash is null)
             {
                 var token = ClientCircuitService.CreateClientToken();
                 var issued = new IssuedToken(token, ClientCircuitService.HashClientToken(token));
