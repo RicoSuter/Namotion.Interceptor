@@ -7,8 +7,7 @@ using Namotion.Interceptor.Testing;
 namespace Namotion.Devices.Nut.Tests.Testing;
 
 /// <summary>
-/// A minimal NUT <c>upsd</c> on the loopback interface: answers <c>LIST UPS</c>, <c>LIST VAR</c>, <c>USERNAME</c>,
-/// <c>PASSWORD</c> and <c>LOGOUT</c> from the data the test sets.
+/// A minimal NUT <c>upsd</c> on the loopback interface: answers <c>LIST UPS</c>, <c>LIST VAR</c> and <c>LOGOUT</c> from the data the test sets.
 /// </summary>
 internal sealed class FakeUpsd : IAsyncDisposable
 {
@@ -20,7 +19,6 @@ internal sealed class FakeUpsd : IAsyncDisposable
     private readonly Dictionary<string, (string Description, Dictionary<string, string> Variables)> _upses = [];
     private readonly Dictionary<string, string> _errors = [];
     private readonly List<string> _receivedLines = [];
-    private (string User, string Password)? _requiredLogin;
     private int _connectionCount;
 
     public FakeUpsd()
@@ -89,14 +87,6 @@ internal sealed class FakeUpsd : IAsyncDisposable
         }
     }
 
-    public void RequireLogin(string user, string password)
-    {
-        lock (_lock)
-        {
-            _requiredLogin = (user, password);
-        }
-    }
-
     public Task DropConnectionsAsync()
     {
         TcpClient[] clients;
@@ -161,7 +151,6 @@ internal sealed class FakeUpsd : IAsyncDisposable
             using var _ = client;
             var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            string? user = null;
             while (await reader.ReadLineAsync(_cancellation.Token) is { } line)
             {
                 lock (_lock)
@@ -175,7 +164,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
                 }
 
                 var tokens = NutLineParser.Split(line);
-                var (reply, close) = Reply(tokens, ref user);
+                var (reply, close) = Reply(tokens);
                 if (reply.Length > 0)
                 {
                     await stream.WriteAsync(Encoding.UTF8.GetBytes(reply), _cancellation.Token);
@@ -193,7 +182,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
         }
     }
 
-    private (string Reply, bool Close) Reply(IReadOnlyList<string> tokens, ref string? user)
+    private (string Reply, bool Close) Reply(IReadOnlyList<string> tokens)
     {
         lock (_lock)
         {
@@ -221,15 +210,6 @@ internal sealed class FakeUpsd : IAsyncDisposable
                         ? ($"BEGIN LIST VAR {replyName}\n", true)
                         : (string.Concat(
                             [$"BEGIN LIST VAR {replyName}\n", .. entry.Variables.Select(pair => $"VAR {replyName} {pair.Key} {NutLineParser.Quote(pair.Value)}\n"), $"END LIST VAR {replyName}\n"]), false);
-
-                case ["USERNAME", var value]:
-                    user = value;
-                    return ("OK\n", false);
-
-                case ["PASSWORD", var value]:
-                    return _requiredLogin is { } required && (required.User != user || required.Password != value)
-                        ? ("ERR ACCESS-DENIED\n", false)
-                        : ("OK\n", false);
 
                 case ["LOGOUT"]:
                     return ("OK Goodbye\n", true);

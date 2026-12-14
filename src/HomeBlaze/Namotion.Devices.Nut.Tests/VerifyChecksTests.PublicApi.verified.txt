@@ -34,8 +34,6 @@ namespace Namotion.Devices.Nut
         public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Name { get; set; }
-        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
-        public string? Password { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public System.TimeSpan PollingInterval { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -48,8 +46,6 @@ namespace Namotion.Devices.Nut
         public string? StatusMessage { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
-        [HomeBlaze.Abstractions.Attributes.Configuration]
-        public string? Username { get; set; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }

@@ -79,41 +79,6 @@ public class NutClientTests
     }
 
     [Fact]
-    public async Task WhenLoggingIn_ThenUsernameAndPasswordAreSentQuoted()
-    {
-        // Arrange
-        await using var fake = new FakeUpsd();
-        fake.RequireLogin("monitor", "p a\"ss");
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
-
-        // Act
-        await client.LoginAsync("monitor", "p a\"ss", CancellationToken.None);
-
-        // Assert
-        Assert.Contains("USERNAME \"monitor\"", fake.ReceivedLines);
-        Assert.Contains("PASSWORD \"p a\\\"ss\"", fake.ReceivedLines);
-    }
-
-    [Fact]
-    public async Task WhenLoginIsRejected_ThenNutExceptionIsAccessDenied()
-    {
-        // Arrange
-        await using var fake = new FakeUpsd();
-        fake.RequireLogin("monitor", "secret");
-        var (client, socket) = await ConnectAsync(fake);
-        using var _ = socket;
-        await using var __ = client;
-
-        // Act
-        var exception = await Assert.ThrowsAsync<NutException>(() => client.LoginAsync("monitor", "wrong", CancellationToken.None));
-
-        // Assert
-        Assert.Equal("ACCESS-DENIED", exception.Code);
-    }
-
-    [Fact]
     public async Task WhenLineExceeds64KiB_ThenProtocolExceptionIsThrown()
     {
         // Arrange
@@ -202,7 +167,7 @@ public class NutClientTests
         var (client, socket) = await ConnectAsync(fake);
         using var _ = socket;
         await using var __ = client;
-        await client.LoginAsync("a", "b", CancellationToken.None);
+        await client.ListUpsAsync(CancellationToken.None);
         await fake.DropConnectionsAsync();
 
         // Act

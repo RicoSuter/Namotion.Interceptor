@@ -8,14 +8,13 @@ namespace Namotion.Devices.Nut.Tests.Connection;
 
 public class NutServerLoopTests
 {
-    private const string LoginRejectedMessage = "Login rejected. Check the username and password.";
-
     private static readonly DateTimeOffset Start = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
 
     // Distinct from the 10 s connect and request timeouts, so a test can tell the timers apart by their due time.
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LogoutTimeout = TimeSpan.FromSeconds(2);
 
     private static readonly Dictionary<string, string> OnlineVariables = new()
     {
@@ -97,85 +96,6 @@ public class NutServerLoopTests
         Assert.True(eaton.IsRunningOnBattery);
         Assert.True(eaton.IsBatteryLow);
         Assert.Equal(0.2m, eaton.BatteryLevel);
-    }
-
-    [Fact]
-    public async Task WhenNoCredentialsAreConfigured_ThenNoLoginIsSent()
-    {
-        // Arrange
-        await using var test = new TestServer();
-        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
-        test.Server.Username = "monuser";
-        test.Server.Password = " ";
-
-        // Act
-        await test.StartAsync();
-        await test.WaitForPollAsync();
-
-        // Assert
-        var lines = test.Fake.ReceivedLines;
-        Assert.Contains("LIST UPS", lines);
-        Assert.DoesNotContain(lines, line => line.StartsWith("USERNAME", StringComparison.Ordinal));
-        Assert.DoesNotContain(lines, line => line.StartsWith("PASSWORD", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task WhenCredentialsAreConfigured_ThenLoginIsSentBeforeListing()
-    {
-        // Arrange
-        await using var test = new TestServer();
-        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
-        test.Fake.RequireLogin("monuser", "se\"cret");
-        test.Server.Username = "monuser";
-        test.Server.Password = "se\"cret";
-
-        // Act
-        await test.StartAsync();
-        await test.WaitForPollAsync();
-
-        // Assert
-        Assert.Equal(["USERNAME \"monuser\"", "PASSWORD \"se\\\"cret\"", "LIST UPS"], test.Fake.ReceivedLines.Take(3));
-        Assert.Equal(ServiceStatus.Running, test.Server.Status);
-    }
-
-    [Fact]
-    public async Task WhenLoginIsRejected_ThenStatusIsErrorAndItRetriesAfterRetryInterval()
-    {
-        // Arrange
-        await using var test = new TestServer();
-        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
-        test.Fake.RequireLogin("monuser", "secret");
-        test.Server.Username = "monuser";
-        test.Server.Password = "wrong";
-
-        // Act
-        await test.StartAsync();
-        await test.WaitForErrorAsync(LoginRejectedMessage);
-        await test.WaitForTimerAsync(RetryInterval, 1);
-        var connectionCountBeforeRetry = test.Fake.ConnectionCount;
-        test.Time.Advance(RetryInterval);
-
-        // Assert
-        Assert.Equal(1, connectionCountBeforeRetry);
-        Assert.DoesNotContain("wrong", test.Server.StatusMessage, StringComparison.Ordinal);
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Fake.ConnectionCount == 2, message: "The server should retry after the retry interval.");
-        Assert.DoesNotContain("LIST UPS", test.Fake.ReceivedLines);
-    }
-
-    [Fact]
-    public async Task WhenTheUsernameContainsControlCharacters_ThenStatusIsErrorWithoutConnecting()
-    {
-        // Arrange
-        await using var test = new TestServer();
-        test.Server.Username = "mon\nuser";
-        test.Server.Password = "secret";
-
-        // Act
-        await test.StartAsync();
-
-        // Assert
-        await test.WaitForErrorAsync("The username or password contains control characters.");
-        Assert.Equal(0, test.Fake.ConnectionCount);
     }
 
     [Fact]
@@ -262,11 +182,13 @@ public class NutServerLoopTests
         test.Time.Advance(PollingInterval);
         await test.WaitForErrorAsync(string.Empty);
         var isUpsConnectedAfterError = test.Server.Devices["cyberpower"].IsConnected;
+        var batteryLevelAfterError = test.Server.Devices["cyberpower"].BatteryLevel;
         await test.WaitForTimerAsync(RetryInterval, 1);
         test.Time.Advance(RetryInterval);
 
         // Assert
         Assert.False(isUpsConnectedAfterError);
+        Assert.Null(batteryLevelAfterError);
         await AsyncTestHelpers.WaitUntilAsync(
             () => test.Server.Status == ServiceStatus.Running && test.Server.Devices["cyberpower"].IsConnected,
             message: "The server should reconnect and poll.");
@@ -357,6 +279,27 @@ public class NutServerLoopTests
         Assert.False(test.Server.IsConnected);
         Assert.False(test.Server.Devices["cyberpower"].IsConnected);
         Assert.Null(test.Server.Devices["cyberpower"].BatteryLevel);
+    }
+
+    [Fact]
+    public async Task WhenTheServerNeverAnswersLogout_ThenStopCompletesAfterTwoSeconds()
+    {
+        // Arrange
+        await using var test = new TestServer();
+        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
+        await test.StartAsync();
+        await test.WaitForPollAsync();
+        test.Fake.NeverAnswer = true;
+
+        // Act
+        var stopping = test.Server.StopAsync(CancellationToken.None);
+        await test.WaitForTimerAsync(LogoutTimeout, 1);
+        test.Time.Advance(LogoutTimeout);
+
+        // Assert
+        await stopping.WaitAsync(TestTimeouts.Default);
+        Assert.Equal(ServiceStatus.Stopped, test.Server.Status);
+        Assert.False(test.Server.Devices["cyberpower"].IsConnected);
     }
 
     [Theory]

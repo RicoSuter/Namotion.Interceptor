@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using Namotion.Devices.Nut;
 using Namotion.Devices.Nut.Mapping;
 using Xunit;
 
@@ -77,6 +76,18 @@ public class NutUpsTests
         ups.Update(" ", FullVariables(), Now, NullLogger.Instance);
 
         // Assert
+        Assert.Equal("cyberpower", ups.Title);
+    }
+
+    [Fact]
+    public void WhenServerListsNoDescription_ThenDescriptionIsNullAndTitleIsName()
+    {
+        // Arrange & Act
+        var ups = new NutUps("cyberpower");
+        ups.Update("Description unavailable", FullVariables(), Now, NullLogger.Instance);
+
+        // Assert
+        Assert.Null(ups.Description);
         Assert.Equal("cyberpower", ups.Title);
     }
 

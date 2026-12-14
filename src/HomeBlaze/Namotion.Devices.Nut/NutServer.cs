@@ -68,8 +68,6 @@ public partial class NutServer : BackgroundService,
         Name = DefaultName;
         HostAddress = null;
         Port = DefaultPort;
-        Username = null;
-        Password = null;
         PollingInterval = TimeSpan.FromSeconds(DefaultPollingIntervalSeconds);
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
 
@@ -93,19 +91,6 @@ public partial class NutServer : BackgroundService,
     /// </summary>
     [Configuration]
     public partial int Port { get; set; }
-
-    /// <summary>
-    /// The user of <c>upsd.users</c> to log in as; the subject logs in only when both this and <see cref="Password"/>
-    /// are set. Reading needs no login on most servers.
-    /// </summary>
-    [Configuration]
-    public partial string? Username { get; set; }
-
-    /// <summary>
-    /// The password of <see cref="Username"/>. NUT sends it in plain text.
-    /// </summary>
-    [Configuration(IsSecret = true)]
-    public partial string? Password { get; set; }
 
     [Configuration]
     public partial TimeSpan PollingInterval { get; set; }

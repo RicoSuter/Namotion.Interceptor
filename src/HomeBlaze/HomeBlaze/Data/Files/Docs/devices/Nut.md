@@ -22,17 +22,9 @@ NUT must run on a host that is wired to the UPS, such as a Raspberry Pi or a ser
    ```
 
 3. Make `upsd` reachable from HomeBlaze in `upsd.conf`. By default it listens on the loopback address only. Use `LISTEN 0.0.0.0 3493` to listen on all interfaces, or the address of the host on the network or container network that HomeBlaze uses.
-4. Reading needs no login on most servers. To require one, add a monitor user to `upsd.users`:
+4. Start the services (`nut-driver`, `nut-server`) and check with `upsc ups@localhost` on the host that the values appear. On Debian and Ubuntu packages, set `MODE=netserver` in `/etc/nut/nut.conf`, or `nut-server` does not start.
 
-   ```ini
-   [monitor]
-       password = a-long-random-password
-       upsmon secondary
-   ```
-
-5. Start the services (`nut-driver`, `nut-server`) and check with `upsc ups@localhost` on the host that the values appear.
-
-NUT has no encryption: HomeBlaze does not use STARTTLS, so a password travels in plain text and anyone on the network path can read the UPS values. Restrict access to port 3493 with a firewall so that only HomeBlaze can reach it, and use a password that you use nowhere else.
+`upsd` has no authentication for reads, so HomeBlaze needs no entry in `upsd.users` and sends no user name or password. Access is controlled only by the `LISTEN` address in `upsd.conf` and by a firewall: restrict port 3493 so that only HomeBlaze can reach it. The protocol is unencrypted, so anyone on the network path can read the UPS values.
 
 ## Configuration
 
@@ -41,14 +33,10 @@ NUT has no encryption: HomeBlaze does not use STARTTLS, so a password travels in
 | `Name` | string | "NUT Server" | Display name |
 | `HostAddress` | string | null | Host name or IP address of `upsd`, without a port. Empty leaves the subject idle |
 | `Port` | int | 3493 | TCP port of `upsd` |
-| `Username` | string | null | User of `upsd.users`, optional |
-| `Password` | string (secret) | null | Password of the user, optional |
 | `PollingInterval` | TimeSpan | 10 seconds | How often to read the UPS |
 | `RetryInterval` | TimeSpan | 30 seconds | Delay after a connection error |
 
-HomeBlaze logs in only when both `Username` and `Password` are set. Both intervals are limited to 1 second through 3600 seconds; zero or a negative value uses the default. A connection that cannot be established, or a request that `upsd` does not answer, fails after 10 seconds, so the server is shown as an error and reconnected after the retry interval or when the settings are saved.
-
-In the settings in HomeBlaze, the stored password is never shown again. Leave the field empty to keep it. It is kept only while the host address and the port stay the same; when either changes, saving removes it and you enter it again, so it is never sent to another server.
+Both intervals are limited to 1 second through 3600 seconds; zero or a negative value uses the default. A connection that cannot be established, or a request that `upsd` does not answer, fails after 10 seconds, so the server is shown as an error and reconnected after the retry interval or when the settings are saved.
 
 ## State Properties of NutServer
 
@@ -85,7 +73,7 @@ In the settings in HomeBlaze, the stored password is never shown again. Leave th
 | `IsConnected` | - | Whether the readings are current |
 | `LastUpdated` | - | Time of the last successful poll |
 
-A value that the driver does not report, or that cannot be parsed, is empty. When `upsd` reports a UPS as stale (`DATA-STALE`, `DRIVER-NOT-CONNECTED`) or `ups.status` is missing, every live reading of that UPS is empty and `IsConnected` is false, while the identity keeps its last value. `TotalConsumedEnergy` is always empty, because a UPS has no energy counter.
+A value that the driver does not report, or that cannot be parsed, is empty. When `upsd` reports a UPS as stale (`DATA-STALE`, `DRIVER-NOT-CONNECTED`, `UNKNOWN-UPS`), every live reading of that UPS is empty and `IsConnected` is false, while the identity keeps its last value. When `ups.status` is missing from a poll, the readings are empty too, but `IsConnected` stays true. `TotalConsumedEnergy` is always empty, because a UPS has no energy counter.
 
 ## CyberPower Notes
 

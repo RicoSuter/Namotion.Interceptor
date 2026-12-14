@@ -14,6 +14,7 @@ namespace Namotion.Devices.Nut.Connection;
 internal sealed class NutConnectionLoop
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LogoutTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private readonly NutServer _server;
@@ -65,17 +66,7 @@ internal sealed class NutConnectionLoop
                 continue;
             }
 
-            // A control character would end the command line early, so such credentials are never sent.
-            var credentials = GetCredentials();
-            if (credentials is { } login &&
-                (NutLineParser.ContainsControlCharacter(login.Username) || NutLineParser.ContainsControlCharacter(login.Password)))
-            {
-                SetError(NutStatusMessages.InvalidCredentials);
-                await WaitForConfigurationChangeAsync(Timeout.InfiniteTimeSpan, stoppingToken);
-                continue;
-            }
-
-            if (await ConnectAndPollAsync(hostAddress, port, credentials, stoppingToken) is { } retryDelay)
+            if (await ConnectAndPollAsync(hostAddress, port, stoppingToken) is { } retryDelay)
             {
                 await WaitForConfigurationChangeAsync(retryDelay, stoppingToken);
             }
@@ -105,21 +96,13 @@ internal sealed class NutConnectionLoop
         return hostAddress;
     }
 
-    /// <returns>The credentials to log in with, or null when the username or the password is blank.</returns>
-    private (string Username, string Password)? GetCredentials()
-    {
-        var username = _server.Username;
-        var password = _server.Password;
-        return string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) ? null : (username, password);
-    }
-
     /// <summary>
     /// Connects and polls until the configuration changes, the service stops or the connection fails. The
     /// connection is closed before this returns.
     /// </summary>
     /// <returns>How long to wait for a configuration change before the next attempt, or null to reconnect at once.</returns>
     private async Task<TimeSpan?> ConnectAndPollAsync(
-        string hostAddress, int port, (string Username, string Password)? credentials, CancellationToken stoppingToken)
+        string hostAddress, int port, CancellationToken stoppingToken)
     {
         NutClient? client = null;
         try
@@ -127,18 +110,14 @@ internal sealed class NutConnectionLoop
             _server.Status = ServiceStatus.Starting;
             _server.StatusMessage = NutStatusMessages.Connecting;
             client = new NutClient(await ConnectAsync(hostAddress, port, stoppingToken), _server.TimeProvider, RequestTimeout);
-            if (credentials is { } login)
-            {
-                await client.LoginAsync(login.Username, login.Password, stoppingToken);
-            }
-
             _server.Status = ServiceStatus.Running;
             _server.StatusMessage = null;
             _server.IsConnected = true;
             await RunPollingLoopAsync(client, stoppingToken);
 
             // Only a client that is in sync may send another request.
-            await client.LogoutAsync(CancellationToken.None);
+            using var logoutTimeout = new CancellationTokenSource(LogoutTimeout, _server.TimeProvider);
+            await client.LogoutAsync(logoutTimeout.Token);
             return null;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -148,7 +127,6 @@ internal sealed class NutConnectionLoop
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "NUT server {HostAddress}:{Port} connection failed.", hostAddress, port);
-            MarkDevicesStale();
             SetError(NutStatusMessages.Describe(exception));
             return _server.EffectiveRetryInterval;
         }
@@ -287,6 +265,7 @@ internal sealed class NutConnectionLoop
 
     private void SetError(string message)
     {
+        MarkDevicesStale();
         _server.IsConnected = false;
         _server.Status = ServiceStatus.Error;
         _server.StatusMessage = message;

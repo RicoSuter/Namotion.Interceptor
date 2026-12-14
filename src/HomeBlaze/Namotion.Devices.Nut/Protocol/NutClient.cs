@@ -66,14 +66,8 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
         }, cancellationToken);
     }
 
-    public async Task LoginAsync(string username, string password, CancellationToken cancellationToken)
-    {
-        await RequestAsync($"USERNAME {NutLineParser.Quote(username)}", ExpectOkAsync, cancellationToken);
-        await RequestAsync($"PASSWORD {NutLineParser.Quote(password)}", ExpectOkAsync, cancellationToken);
-    }
-
     /// <summary>
-    /// Sends <c>LOGOUT</c>. Whatever the server answers, or a connection it has already closed, counts as done.
+    /// Sends <c>LOGOUT</c>. Whatever the server answers, a connection it has already closed, or a canceled token counts as done.
     /// </summary>
     public async Task LogoutAsync(CancellationToken cancellationToken)
     {
@@ -85,7 +79,7 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
                 return true;
             }, cancellationToken);
         }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException or TimeoutException)
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or TimeoutException or OperationCanceledException)
         {
             // The connection is going away anyway.
         }
@@ -95,12 +89,6 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
     {
         _line.Dispose();
         return stream.DisposeAsync();
-    }
-
-    private async Task<bool> ExpectOkAsync(CancellationToken cancellationToken)
-    {
-        var tokens = await ReadTokensAsync(cancellationToken);
-        return tokens is ["OK", ..] ? true : throw Unexpected(tokens);
     }
 
     private async Task ExpectAsync(string[] expected, CancellationToken cancellationToken)

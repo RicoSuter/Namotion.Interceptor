@@ -1,4 +1,3 @@
-using Namotion.Devices.Nut;
 using PublicApiGenerator;
 
 namespace Namotion.Devices.Nut.Tests;

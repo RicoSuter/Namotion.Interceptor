@@ -17,6 +17,8 @@ namespace Namotion.Devices.Nut;
 [InterceptorSubject]
 public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
 {
+    private const string NoDescription = "Description unavailable";
+
     public NutUps(string name)
     {
         Name = name;
@@ -49,7 +51,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     /// <summary>The name of the UPS on the server.</summary>
     public partial string Name { get; internal set; }
 
-    /// <summary>The description the server lists for the UPS.</summary>
+    /// <summary>The description the server lists for the UPS, or null when none is configured.</summary>
     public partial string? Description { get; internal set; }
 
     /// <inheritdoc />
@@ -78,21 +80,27 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     [State(Unit = StateUnit.Percent, Position = 348)]
     public partial decimal? Load { get; internal set; }
 
+    /// <summary>The apparent power of the load in volt-amperes (<c>ups.power</c>).</summary>
     [State(Unit = StateUnit.VoltAmpere, Position = 349)]
     public partial decimal? ApparentPower { get; internal set; }
 
+    /// <summary>The rated real power in watts (<c>ups.realpower.nominal</c>).</summary>
     [State(Unit = StateUnit.Watt, Position = 350)]
     public partial decimal? NominalPower { get; internal set; }
 
+    /// <summary>The rated apparent power in volt-amperes (<c>ups.power.nominal</c>).</summary>
     [State(Unit = StateUnit.VoltAmpere, Position = 351)]
     public partial decimal? NominalApparentPower { get; internal set; }
 
+    /// <summary>The input voltage in volts (<c>input.voltage</c>).</summary>
     [State(Unit = StateUnit.Volt, Position = 352)]
     public partial decimal? InputVoltage { get; internal set; }
 
+    /// <summary>The output voltage in volts (<c>output.voltage</c>).</summary>
     [State(Unit = StateUnit.Volt, Position = 353)]
     public partial decimal? OutputVoltage { get; internal set; }
 
+    /// <summary>The battery voltage in volts (<c>battery.voltage</c>).</summary>
     [State(Unit = StateUnit.Volt, Position = 354)]
     public partial decimal? BatteryVoltage { get; internal set; }
 
@@ -100,6 +108,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     [State(IsDiscrete = true, Position = 355)]
     public partial bool? IsOnline { get; internal set; }
 
+    /// <summary>Whether the UPS reports an overload (<c>OVER</c>).</summary>
     [State(IsDiscrete = true, Position = 356)]
     public partial bool? IsOverloaded { get; internal set; }
 
@@ -107,6 +116,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     [State(Position = 357)]
     public partial string? StatusFlags { get; internal set; }
 
+    /// <summary>The alarm text of the UPS (<c>ups.alarm</c>).</summary>
     [State(Position = 358)]
     public partial string? Alarm { get; internal set; }
 
@@ -158,7 +168,8 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
 
     internal void Update(string description, IReadOnlyDictionary<string, string> variables, DateTimeOffset now, ILogger logger)
     {
-        Description = description;
+        // upsd lists this placeholder when the UPS has no description configured.
+        Description = description == NoDescription ? null : description;
         Manufacturer = GetText(variables, "device.mfr");
         Model = GetText(variables, "device.model");
         SerialNumber = GetText(variables, "device.serial");
