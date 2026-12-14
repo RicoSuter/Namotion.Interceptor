@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
@@ -33,7 +34,7 @@ internal sealed class AutomationTriggers
     {
         var registry = ((IInterceptorSubject)automation).Context.TryGetService<ISubjectRegistry>();
         var resolver = automation.PathResolver;
-        var permissions = UnattendedReadPermissions.For(automation);
+        var permissions = UnattendedReadPermissions.For(automation.AuthorizationService);
         var timeProvider = automation.TimeProvider;
         return new AutomationTriggers(
             queue,

@@ -1,19 +1,18 @@
 using System.Runtime.CompilerServices;
-using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.Automation.Expressions;
+namespace HomeBlaze.Authorization;
 
 /// <summary>
-/// The permissions that automations read values and resolve paths with, whatever their roles: every value, opt-in members
-/// included, except what the system rules of non-human principals deny, such as secrets, the private details of users and
+/// The permissions that trusted configuration such as automations and virtual subjects reads values and resolves paths
+/// with, whatever the roles of its owner: every value, opt-in members included, except what the system rules of non-human principals deny, such as secrets, the private details of users and
 /// agents, see <see cref="PrincipalPermissions.CreateUnattendedReader"/> and <see cref="SystemRules.For"/>. They only
 /// read: they never allow a write, a call or administration. One instance per authorization service, which follows its
 /// policies. Thread-safe.
 /// </summary>
-internal sealed class UnattendedReadPermissions : IUserPermissions
+public sealed class UnattendedReadPermissions : IUserPermissions
 {
     private static readonly ConditionalWeakTable<AuthorizationService, UnattendedReadPermissions> Instances = new();
     private static readonly Lock CreateLock = new();
@@ -29,9 +28,6 @@ internal sealed class UnattendedReadPermissions : IUserPermissions
         _authorizationService = authorizationService;
         authorizationService.PoliciesChanged += OnPoliciesChanged;
     }
-
-    /// <summary>Gets the permissions of the authorization service of the automation, see <see cref="For(AuthorizationService)"/>.</summary>
-    public static UnattendedReadPermissions For(Automation automation) => For(automation.AuthorizationService);
 
     /// <summary>Gets the permissions of the authorization service, the same instance for every caller.</summary>
     public static UnattendedReadPermissions For(AuthorizationService authorizationService)

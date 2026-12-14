@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Persistence;
 using Microsoft.Extensions.Logging;
@@ -17,7 +18,7 @@ namespace HomeBlaze.Automation.Runtime;
 internal sealed class RunDispatcher(IRuleRunHost host, Automation automation, AutomationStateKeeper keeper, ILogger logger)
 {
     private readonly RuleRunner _runner = RuleRunner.Create(automation, logger);
-    private readonly UnattendedReadPermissions _readPermissions = UnattendedReadPermissions.For(automation);
+    private readonly UnattendedReadPermissions _readPermissions = UnattendedReadPermissions.For(automation.AuthorizationService);
 
     public async Task<DispatchSummary> DispatchAsync(
         IReadOnlyList<RunRequest> requests, Func<CompiledRule, bool> isActive, CancellationToken cancellationToken)

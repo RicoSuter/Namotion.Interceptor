@@ -153,7 +153,7 @@ public class ConditionReadTests
         // Arrange
         await using var host = await AutomationTestHost.StartAsync(automation => automation.Rules = Keyed(
             ("gust", On("Gust", When("/Weather/Gust > 8"), Set("/Blinds/Position", "5")))));
-        var permissions = UnattendedReadPermissions.For(host.Automation);
+        var permissions = UnattendedReadPermissions.For(host.Automation.AuthorizationService);
         var blinds = host.Blinds.TryGetRegisteredSubject()!;
         var position = blinds.TryGetProperty(nameof(TestBlinds.Position))!;
         var close = blinds.TryGetProperty(nameof(TestBlinds.Close))!;

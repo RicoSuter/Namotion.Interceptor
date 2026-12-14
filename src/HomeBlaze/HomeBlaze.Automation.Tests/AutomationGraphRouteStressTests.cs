@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Automation.Runtime;
 using HomeBlaze.Automation.Tests.Testing;
@@ -541,7 +542,7 @@ public class AutomationGraphRouteStressTests(ITestOutputHelper output)
             foreach (var trigger in rule.PropertyTriggers.Where(trigger => trigger.State.Phase != TriggerPhase.Inactive))
             {
                 var expected = trigger.PropertyPaths
-                    .Select(path => fresh.ResolveProperty(path, rule.Rule, UnattendedReadPermissions.For(automation)))
+                    .Select(path => fresh.ResolveProperty(path, rule.Rule, UnattendedReadPermissions.For(automation.AuthorizationService)))
                     .OfType<RegisteredSubjectProperty>()
                     .Select(property => property.Reference)
                     .ToArray();
@@ -553,7 +554,7 @@ public class AutomationGraphRouteStressTests(ITestOutputHelper output)
 
             foreach (var trigger in rule.EventTriggers)
             {
-                var expected = fresh.ResolveSubject(trigger.Configuration.SubjectPath, rule.Rule, UnattendedReadPermissions.For(automation));
+                var expected = fresh.ResolveSubject(trigger.Configuration.SubjectPath, rule.Rule, UnattendedReadPermissions.For(automation.AuthorizationService));
                 if (!ReferenceEquals(expected, trigger.Source))
                 {
                     yield return $"{automation.Name}/{rule.Key}/e{trigger.Index}: {FormatSource(trigger.Source)} instead of {FormatSource(expected)}";
