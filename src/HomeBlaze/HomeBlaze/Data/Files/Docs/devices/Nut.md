@@ -10,7 +10,7 @@ Reads the uninterruptible power supplies (UPS) of a Network UPS Tools (NUT) serv
 ## Supported Devices
 
 - Any UPS that a NUT driver supports, see the [NUT hardware compatibility list](https://networkupstools.org/stable-hcl.html).
-- Tested against a simulated `upsd`; not yet verified on real hardware. A "Verified on" line is added here once it is.
+- Verified on a CyberPower CP1600EPFCLCD over USB with NUT 2.8.1 (Ubuntu 24.04), with `upsd` on the same host as HomeBlaze.
 - Model specific behavior is described in [Device Notes](#device-notes).
 
 ## Setup of upsd
@@ -32,11 +32,32 @@ NUT must run on a host that is wired to the UPS, such as a Raspberry Pi or a ser
 
 `upsd` has no authentication for reads, so HomeBlaze needs no entry in `upsd.users` and sends no user name or password. Access is controlled only by the `LISTEN` address in `upsd.conf` and by a firewall: restrict port 3493 so that only HomeBlaze can reach it. The protocol is unencrypted, so anyone on the network path can read the UPS values.
 
-The values are not authenticated either. Anyone who can answer on the network path, or pose as the `upsd` host, can forge them, for example report "on battery" or "battery low". When automations act on these values, use the [Docker Compose setup](#setup-with-docker-compose) or a dedicated network segment between HomeBlaze and `upsd`. HomeBlaze bounds what it accepts from the server (the number of UPS and variables, the size of a reply and the length of text values), but it cannot tell a forged value from a real one.
+The values are not authenticated either. Anyone who can answer on the network path, or pose as the `upsd` host, can forge them, for example report "on battery" or "battery low". When automations act on these values, run NUT on the same host as HomeBlaze (see below) or use a dedicated network segment between HomeBlaze and `upsd`. HomeBlaze bounds what it accepts from the server (the number of UPS and variables, the size of a reply and the length of text values), but it cannot tell a forged value from a real one.
+
+## Setup on the Same Host as HomeBlaze
+
+When the UPS is wired to the host that runs HomeBlaze, keep `upsd` on the loopback address so that nothing else on the network can reach it. This works when HomeBlaze runs directly on the host or in a container with `network_mode: host` (which HomeBlaze uses for the discovery of devices such as Hue bridges).
+
+1. Install the NUT server from the distribution, for example `sudo apt install nut-server` on Debian or Ubuntu. The package also installs udev rules that give the `nut` user access to supported USB UPS. A UPS that was plugged in before the install gets the access only after it is plugged in again or after `sudo udevadm trigger --subsystem-match=usb --action=add`.
+2. Set `MODE=netserver` in `/etc/nut/nut.conf`.
+3. Define the UPS in `/etc/nut/ups.conf`, for example:
+
+   ```ini
+   [ups]
+       driver = usbhid-ups
+       port = auto
+       desc = "UPS"
+   ```
+
+4. Set `LISTEN 127.0.0.1 3493` in `/etc/nut/upsd.conf`.
+5. Restart the services, for example `sudo systemctl restart nut-driver-enumerator.service nut-server.service`, and check with `upsc ups@127.0.0.1` that the values appear.
+6. In HomeBlaze, set `HostAddress` to `localhost` and `Port` to 3493.
+
+A HomeBlaze container on a bridge network cannot reach the host's loopback address; use the [Docker Compose setup](#setup-with-docker-compose) there instead.
 
 ## Setup with Docker Compose
 
-When HomeBlaze runs in Docker Compose on the host that is wired to the UPS, run NUT as a second service in the same compose file. HomeBlaze then reaches `upsd` by its service name over the internal compose network, and port 3493 is never published to the network, which avoids the missing authentication and encryption entirely.
+When HomeBlaze runs in Docker Compose on the host that is wired to the UPS, run NUT as a second service in the same compose file. HomeBlaze then reaches `upsd` by its service name over the internal compose network, and port 3493 is never published to the network, which avoids the missing authentication and encryption entirely. A HomeBlaze container with `network_mode: host` cannot use service names; publish the port on the loopback address only (`ports: ["127.0.0.1:3493:3493"]`) and set `HostAddress` to `localhost` instead.
 
 ```yaml
 services:
@@ -143,6 +164,8 @@ Which variables a UPS reports depends on the model and the NUT version. Battery 
 
 - With NUT 2.8.3 or newer, `usbhid-ups` reads `ups.realpower` and `ups.temperature` directly from a CyberPower UPS where the model reports them. With older NUT, `Power` comes from the load (see [Power](#power)) and `Temperature` stays empty. Debian 12 ships NUT 2.8.0 and Debian 13 ships 2.8.1, so a newer build or a backport is needed for the direct values.
 - There is no energy counter, so `TotalConsumedEnergy` stays empty.
+- The CP1600EPFCLCD on NUT 2.8.1 reports `ups.load` in whole percent and `ups.realpower.nominal` of 1000 W, so `Power` moves in steps of 10 W. It reports no frequencies, no apparent power and no firmware version.
+- `Power` is the output to the protected devices, derived from the load. A meter in front of the UPS shows more, because it also measures the UPS's own consumption and battery charging. On the CP1600EPFCLCD at about 100 W input, the meter in front read 30 to 40 W more than `Power`, and `Power` stayed at 60 W while the input varied between 93 and 103 W. Use the UPS value for the state and a rough load, and a separate meter for consumption and energy.
 
 ## Interfaces
 
