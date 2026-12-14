@@ -41,6 +41,10 @@ public class ClientNotificationTests
                 message: "The browser was not named");
             var client = installation.Clients.Values.Single(client => client.Name == clientName);
 
+            var circuit = Assert.Single(client.Circuits.Values);
+            Assert.NotNull(circuit.IpAddress);
+            Assert.Contains("Chrome", circuit.UserAgent);
+
             // Act
             await client.SendNotificationAsync(new Notification { Title = "E2E", Message = "Hello from the test" }, CancellationToken.None);
 
