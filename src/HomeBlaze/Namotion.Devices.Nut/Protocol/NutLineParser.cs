@@ -49,15 +49,15 @@ internal static class NutLineParser
     /// <exception cref="ArgumentException">The value contains a control character, which would break the line framing.</exception>
     public static string Quote(string value)
     {
+        if (ContainsControlCharacter(value))
+        {
+            throw new ArgumentException("A NUT command argument must not contain control characters.", nameof(value));
+        }
+
         var builder = new StringBuilder(value.Length + 2);
         builder.Append('"');
         foreach (var character in value)
         {
-            if (character < ' ' || character == '\u007f')
-            {
-                throw new ArgumentException("A NUT command argument must not contain control characters.", nameof(value));
-            }
-
             if (character is '"' or '\\')
             {
                 builder.Append('\\');
@@ -67,6 +67,12 @@ internal static class NutLineParser
         }
 
         return builder.Append('"').ToString();
+    }
+
+    /// <returns>Whether the value contains a character that <see cref="Quote"/> rejects.</returns>
+    public static bool ContainsControlCharacter(string value)
+    {
+        return value.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0 || value.Contains('\u007f');
     }
 
     private static int ReadQuoted(string line, int index, out string token)

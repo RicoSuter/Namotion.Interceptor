@@ -4,7 +4,10 @@ namespace Namotion.Devices.Nut.Protocol;
 
 /// <summary>
 /// Speaks the read-only part of the NUT line protocol over a connected stream. Requests are sequential: a call must
-/// complete before the next one starts. Every request is bounded by the request timeout.
+/// complete before the next one starts. Every request is bounded by the request timeout. The client owns the stream
+/// and disposes it. After an exception, such as a timeout, a cancellation or a protocol error, the client is out of
+/// sync with the server and must be discarded, never reused; only a <see cref="NutException"/> that
+/// <see cref="ListVariablesAsync"/> throws for the <c>ERR</c> reply of a UPS leaves it usable.
 /// </summary>
 internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSpan requestTimeout) : IAsyncDisposable
 {
