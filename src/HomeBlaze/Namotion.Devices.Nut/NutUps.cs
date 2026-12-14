@@ -21,6 +21,10 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, ITemper
 {
     private const string NoDescription = "Description unavailable";
 
+    // Bounds for the watts fallback, so that absurd values from a broken or forged server cannot overflow the decimal multiplication.
+    private const decimal MaxFallbackLoad = 10m;
+    private const decimal MaxFallbackNominalPower = 10_000_000m;
+
     public NutUps(string name)
     {
         Name = name;
@@ -191,7 +195,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, ITemper
             ApparentPower = GetDecimal(variables, "ups.power", logger);
             NominalPower = GetDecimal(variables, "ups.realpower.nominal", logger);
             // Many consumer UPS report no real power, only the load as a percentage of the nominal power.
-            Power = GetDecimal(variables, "ups.realpower", logger) ?? Load * NominalPower;
+            Power = GetDecimal(variables, "ups.realpower", logger) ?? GetPowerFromLoad(Load, NominalPower);
             NominalApparentPower = GetDecimal(variables, "ups.power.nominal", logger);
             InputVoltage = GetDecimal(variables, "input.voltage", logger);
             OutputVoltage = GetDecimal(variables, "output.voltage", logger);
@@ -265,6 +269,11 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, ITemper
 
         return value;
     }
+
+    private static decimal? GetPowerFromLoad(decimal? load, decimal? nominalPower) =>
+        load is >= 0 and <= MaxFallbackLoad && nominalPower is >= 0 and <= MaxFallbackNominalPower
+            ? load * nominalPower
+            : null;
 
     private decimal? GetFraction(IReadOnlyDictionary<string, string> variables, string key, ILogger logger)
     {

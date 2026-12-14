@@ -264,22 +264,6 @@ public class NutUpsTests
         Assert.Null(ups.Temperature);
     }
 
-    [Fact]
-    public void WhenRealPowerIsReported_ThenItWinsOverTheLoad()
-    {
-        // Arrange
-        var variables = FullVariables();
-        variables["ups.realpower"] = "168";
-        variables["ups.load"] = "23";
-        variables["ups.realpower.nominal"] = "960";
-
-        // Act
-        var ups = CreateUps(variables);
-
-        // Assert
-        Assert.Equal(168m, ups.Power);
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("n/a")]
@@ -287,8 +271,11 @@ public class NutUpsTests
     {
         // Arrange
         var variables = FullVariables();
-        variables.Remove("ups.realpower");
-        if (realPower is not null)
+        if (realPower is null)
+        {
+            variables.Remove("ups.realpower");
+        }
+        else
         {
             variables["ups.realpower"] = realPower;
         }
@@ -301,6 +288,30 @@ public class NutUpsTests
 
         // Assert
         Assert.Equal(220.8m, ups.Power);
+    }
+
+    [Theory]
+    [InlineData("1e17", "1e14")]
+    [InlineData("-5", "1000")]
+    [InlineData("5000", "1000")]
+    [InlineData("23", "1e14")]
+    [InlineData("23", "-1")]
+    public void WhenLoadOrNominalPowerIsOutOfRange_ThenPowerIsNull(string load, string nominalPower)
+    {
+        // Arrange
+        var variables = FullVariables();
+        variables.Remove("ups.realpower");
+        variables["ups.load"] = load;
+        variables["ups.realpower.nominal"] = nominalPower;
+
+        // Act
+        var ups = CreateUps(variables);
+
+        // Assert
+        Assert.Null(ups.Power);
+        Assert.Equal(230m, ups.ApparentPower);
+        Assert.Equal(230.0m, ups.InputVoltage);
+        Assert.Equal(Now, ups.LastUpdated);
     }
 
     [Theory]
