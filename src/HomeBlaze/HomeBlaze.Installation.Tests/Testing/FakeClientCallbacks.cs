@@ -11,6 +11,11 @@ public sealed class FakeClientCallbacks : IClientCircuitCallbacks
 
     public bool FailsToShow { get; init; }
 
+    /// <summary>
+    /// Runs on the thread that stores a token, before the token is recorded.
+    /// </summary>
+    public Action? OnStoringToken { get; init; }
+
     public IReadOnlyList<Notification> Notifications
     {
         get
@@ -50,6 +55,7 @@ public sealed class FakeClientCallbacks : IClientCircuitCallbacks
 
     public Task StoreClientTokenAsync(string token)
     {
+        OnStoringToken?.Invoke();
         lock (_lock)
         {
             _storedTokens.Add(token);

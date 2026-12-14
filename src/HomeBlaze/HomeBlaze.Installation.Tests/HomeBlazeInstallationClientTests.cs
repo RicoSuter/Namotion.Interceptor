@@ -4,25 +4,13 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Installation.Tests;
 
-public class HomeBlazeInstallationClientTests
+public class HomeBlazeInstallationClientTests : InstallationClientTestBase
 {
-    private readonly ClientCircuitService _circuits = new(TimeProvider.System, NullLogger<ClientCircuitService>.Instance);
-    private readonly TestRoot _root;
-    private readonly HomeBlazeInstallation _installation;
-
-    public HomeBlazeInstallationClientTests()
-    {
-        _root = new TestRoot(SubjectContextFactory.Create(new ServiceCollection()));
-        _installation = HomeBlazeInstallationTests.CreateInstallation(HomeBlazeInstallationTests.CreateBuild(), clientCircuits: _circuits);
-        _root.Installation = _installation;
-    }
-
     [Fact]
     public void WhenANameIsSetOnAClientOutsideAnInstallation_ThenNoTokenIsIssued()
     {
@@ -38,10 +26,7 @@ public class HomeBlazeInstallationClientTests
     {
         // Arrange
         var callbacks = new FakeClientCallbacks();
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, callbacks);
-        _installation.ReconcileClients();
-        await NameAsync(connection, "Hall");
-        var client = _installation.Clients[connection.CircuitId];
+        var (openCircuit, client) = await ConnectNamedAsync("Hall", callbacks);
         var tokenHash = client.TokenHash;
 
         // Act
@@ -51,8 +36,8 @@ public class HomeBlazeInstallationClientTests
         Assert.Equal("Kitchen", client.Name);
         Assert.NotNull(tokenHash);
         Assert.Equal(tokenHash, client.TokenHash);
-        Assert.Equal(tokenHash, connection.CookieTokenHash);
-        await AsyncTestHelpers.WaitUntilAsync(() => callbacks.StoredTokens.Count == 1, message: "The token was not stored");
+        Assert.Equal(tokenHash, openCircuit.CookieTokenHash);
+        await WaitForStoredTokenAsync(callbacks);
         Assert.Single(callbacks.StoredTokens);
     }
 
@@ -62,17 +47,14 @@ public class HomeBlazeInstallationClientTests
     public async Task WhenTheNameOfANamedClientIsSetEmpty_ThenItThrowsAndTheClientStays(string name)
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        await NameAsync(connection, "Hall");
-        var client = _installation.Clients[connection.CircuitId];
+        var (openCircuit, client) = await ConnectNamedAsync("Hall");
 
         // Act & Assert
         var exception = Assert.Throws<InvalidOperationException>(() => client.Name = name);
         Assert.Contains("Forget", exception.Message);
         Assert.Equal("Hall", client.Name);
-        Assert.Same(client, Assert.Single(_installation.Clients).Value);
-        Assert.Same(client, _installation.Circuits[connection.CircuitId].Client);
+        Assert.Same(client, Assert.Single(Installation.Clients).Value);
+        Assert.Same(client, Installation.Circuits[openCircuit.CircuitId].Client);
     }
 
     [Fact]
@@ -80,31 +62,28 @@ public class HomeBlazeInstallationClientTests
     {
         // Arrange
         var callbacks = new FakeClientCallbacks();
-        var first = _circuits.Connect(null, ClientRequestDetails.None, callbacks);
-        _installation.ReconcileClients();
-        await NameAsync(first, "Hall");
+        var (first, _) = await ConnectNamedAsync("Hall", callbacks);
         var id = first.CircuitId;
-        await AsyncTestHelpers.WaitUntilAsync(() => callbacks.StoredTokens.Count == 1, message: "The token was not stored");
-        var token = callbacks.StoredTokens[0];
+        var token = await WaitForStoredTokenAsync(callbacks);
 
         // Act
-        _circuits.Disconnect(first);
-        _installation.ReconcileClients();
-        var offline = _installation.Clients[id];
+        CircuitService.Disconnect(first);
+        Installation.ReconcileClients();
+        var offline = Installation.Clients[id];
         var isConnectedAfterClose = offline.IsConnected;
-        var second = _circuits.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
-        var third = _circuits.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
+        var second = CircuitService.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
+        var third = CircuitService.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
+        Installation.ReconcileClients();
 
         // Assert
         Assert.False(isConnectedAfterClose);
-        var client = Assert.Single(_installation.Clients).Value;
+        var client = Assert.Single(Installation.Clients).Value;
         Assert.Same(offline, client);
         Assert.True(client.IsConnected);
         Assert.Equal(2, client.CircuitCount);
         Assert.Equal(id, second.ClientId);
         Assert.Equal(id, third.ClientId);
-        Assert.Equal(2, _installation.ConnectedCircuitCount);
+        Assert.Equal(2, Installation.ConnectedCircuitCount);
         Assert.Equal(third.ConnectedAt, client.LastConnected);
     }
 
@@ -112,23 +91,20 @@ public class HomeBlazeInstallationClientTests
     public async Task WhenATabPresentsTheIdOfANamedClientAsItsCookie_ThenItDoesNotJoinItAndIsAnonymous()
     {
         // Arrange
-        var first = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        await NameAsync(first, "Hall");
-        var named = _installation.Clients[first.CircuitId];
+        var (_, named) = await ConnectNamedAsync("Hall");
         var intruderCallbacks = new FakeClientCallbacks();
 
         // Act
-        var intruder = _circuits.Connect(named.Id, ClientRequestDetails.None, intruderCallbacks);
-        _installation.ReconcileClients();
+        var intruder = CircuitService.Connect(named.Id, ClientRequestDetails.None, intruderCallbacks);
+        Installation.ReconcileClients();
         await named.SendNotificationAsync(new Notification { Message = "Hello" }, CancellationToken.None);
 
         // Assert
         Assert.Equal(intruder.CircuitId, intruder.ClientId);
         Assert.Equal(string.Empty, intruder.ClientName);
         Assert.Equal(1, named.CircuitCount);
-        Assert.Same(named, Assert.Single(_installation.Clients).Value);
-        Assert.Null(_installation.Circuits[intruder.CircuitId].Client);
+        Assert.Same(named, Assert.Single(Installation.Clients).Value);
+        Assert.Null(Installation.Circuits[intruder.CircuitId].Client);
         Assert.Empty(intruderCallbacks.Notifications);
         Assert.Empty(intruderCallbacks.StoredTokens);
     }
@@ -137,62 +113,56 @@ public class HomeBlazeInstallationClientTests
     public void WhenTheCookieTokenIsUnknown_ThenTheTabIsAnonymous()
     {
         // Arrange
-        var connection = _circuits.Connect("forgotten123", ClientRequestDetails.None, new FakeClientCallbacks());
+        var openCircuit = CircuitService.Connect("forgotten123", ClientRequestDetails.None, new FakeClientCallbacks());
 
         // Act
-        _installation.ReconcileClients();
+        Installation.ReconcileClients();
 
         // Assert
-        Assert.Empty(_installation.Clients);
-        Assert.Null(Assert.Single(_installation.Circuits).Value.Client);
-        Assert.Equal(connection.CircuitId, connection.ClientId);
+        Assert.Empty(Installation.Clients);
+        Assert.Null(Assert.Single(Installation.Circuits).Value.Client);
+        Assert.Equal(openCircuit.CircuitId, openCircuit.ClientId);
     }
 
     [Fact]
     public async Task WhenAnOfflineNamedClientIsForgotten_ThenItIsRemovedAndSaved()
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        var id = connection.CircuitId;
-        await NameAsync(connection, "Hall");
-        _circuits.Disconnect(connection);
-        _installation.ReconcileClients();
-        var writtenCount = _root.Written.Count;
-        var client = _installation.Clients[id];
+        var (openCircuit, client) = await ConnectNamedAsync("Hall");
+        CircuitService.Disconnect(openCircuit);
+        Installation.ReconcileClients();
+        var writtenCount = Root.Written.Count;
 
         // Act
         await client.ForgetAsync(CancellationToken.None);
 
         // Assert
-        Assert.Empty(_installation.Clients);
+        Assert.Empty(Installation.Clients);
         Assert.Empty(client.GetParents());
-        Assert.Equal(writtenCount + 1, _root.Written.Count);
+        Assert.Equal(writtenCount + 1, Root.Written.Count);
     }
 
     [Fact]
     public async Task WhenAConnectedNamedClientIsForgotten_ThenItIsRemovedAndSavedAndItsCircuitIsAnonymous()
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        var id = connection.CircuitId;
-        await NameAsync(connection, "Hall");
-        var circuit = _installation.Circuits[id];
-        var writtenCount = _root.Written.Count;
+        var (openCircuit, client) = await ConnectNamedAsync("Hall");
+        var id = openCircuit.CircuitId;
+        var circuit = Installation.Circuits[id];
+        var writtenCount = Root.Written.Count;
 
         // Act
-        await _installation.Clients[id].ForgetAsync(CancellationToken.None);
+        await client.ForgetAsync(CancellationToken.None);
 
         // Assert
-        Assert.Empty(_installation.Clients);
-        Assert.Same(circuit, Assert.Single(_installation.Circuits).Value);
+        Assert.Empty(Installation.Clients);
+        Assert.Same(circuit, Assert.Single(Installation.Circuits).Value);
         Assert.Null(circuit.Client);
         Assert.StartsWith("Anonymous (", circuit.Title);
-        Assert.Equal(string.Empty, connection.ClientName);
-        Assert.Equal(id, connection.ClientId);
-        Assert.Equal(writtenCount + 1, _root.Written.Count);
-        Assert.Same(_installation, _root.Written[^1]);
+        Assert.Equal(string.Empty, openCircuit.ClientName);
+        Assert.Equal(id, openCircuit.ClientId);
+        Assert.Equal(writtenCount + 1, Root.Written.Count);
+        Assert.Same(Installation, Root.Written[^1]);
     }
 
     [Fact]
@@ -200,23 +170,19 @@ public class HomeBlazeInstallationClientTests
     {
         // Arrange
         var callbacks = new FakeClientCallbacks();
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, callbacks);
-        _installation.ReconcileClients();
-        await NameAsync(connection, "Hall");
-        var client = _installation.Clients[connection.CircuitId];
-        await AsyncTestHelpers.WaitUntilAsync(() => callbacks.StoredTokens.Count == 1, message: "The token was not stored");
-        var token = callbacks.StoredTokens[0];
+        var (_, client) = await ConnectNamedAsync("Hall", callbacks);
+        var token = await WaitForStoredTokenAsync(callbacks);
 
         // Act
         await client.ForgetAsync(CancellationToken.None);
-        var later = _circuits.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
+        var later = CircuitService.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks());
+        Installation.ReconcileClients();
 
         // Assert
         Assert.Equal(later.CircuitId, later.ClientId);
         Assert.Equal(string.Empty, later.ClientName);
-        Assert.Empty(_installation.Clients);
-        Assert.All(_installation.Circuits.Values, circuit => Assert.Null(circuit.Client));
+        Assert.Empty(Installation.Clients);
+        Assert.All(Installation.Circuits.Values, circuit => Assert.Null(circuit.Client));
     }
 
     [Fact]
@@ -227,19 +193,19 @@ public class HomeBlazeInstallationClientTests
         var loaded = new Dictionary<string, HomeBlazeClient> { ["named1234567"] = loadedClient };
 
         // Act
-        _installation.Clients = loaded;
-        var connection = _circuits.Connect("loaded-token", ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        await _installation.ApplyConfigurationAsync(CancellationToken.None);
+        Installation.Clients = loaded;
+        var openCircuit = CircuitService.Connect("loaded-token", ClientRequestDetails.None, new FakeClientCallbacks());
+        Installation.ReconcileClients();
+        await Installation.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
-        var client = Assert.Single(_installation.Clients);
+        var client = Assert.Single(Installation.Clients);
         Assert.Equal("named1234567", client.Key);
         Assert.Same(loadedClient, client.Value);
         Assert.True(loadedClient.IsConnected);
-        Assert.Same(_installation.Circuits[connection.CircuitId], Assert.Single(loadedClient.Circuits).Value);
-        Assert.Equal("named1234567", connection.ClientId);
-        Assert.Equal("Hall", connection.ClientName);
+        Assert.Same(Installation.Circuits[openCircuit.CircuitId], Assert.Single(loadedClient.Circuits).Value);
+        Assert.Equal("named1234567", openCircuit.ClientId);
+        Assert.Equal("Hall", openCircuit.ClientName);
     }
 
     [Fact]
@@ -253,11 +219,11 @@ public class HomeBlazeInstallationClientTests
         };
 
         // Act
-        _installation.Clients = loaded;
-        await _installation.ApplyConfigurationAsync(CancellationToken.None);
+        Installation.Clients = loaded;
+        await Installation.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
-        var client = Assert.Single(_installation.Clients);
+        var client = Assert.Single(Installation.Clients);
         Assert.Equal("named1234567", client.Key);
         Assert.Equal("named1234567", client.Value.Id);
         Assert.False(client.Value.IsConnected);
@@ -267,14 +233,10 @@ public class HomeBlazeInstallationClientTests
     public async Task WhenAClientThatAReloadReplacedIsRenamedOrForgotten_ThenItThrowsAndNothingIsWritten()
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        var id = connection.CircuitId;
-        await NameAsync(connection, "Hall");
-        var replaced = _installation.Clients[id];
-        var writtenCount = _root.Written.Count;
-        _installation.Clients = new Dictionary<string, HomeBlazeClient> { [id] = new() { Name = "Hall" } };
-        await _installation.ApplyConfigurationAsync(CancellationToken.None);
+        var (openCircuit, replaced) = await ConnectNamedAsync("Hall");
+        var writtenCount = Root.Written.Count;
+        Installation.Clients = new Dictionary<string, HomeBlazeClient> { [openCircuit.CircuitId] = new() { Name = "Hall" } };
+        await Installation.ApplyConfigurationAsync(CancellationToken.None);
 
         // Act & Assert
         var renameException = await Assert.ThrowsAsync<InvalidOperationException>(() => replaced.RenameAsync("Kitchen", CancellationToken.None));
@@ -282,28 +244,25 @@ public class HomeBlazeInstallationClientTests
         Assert.Equal("The client 'Hall' is not part of the installation.", renameException.Message);
         Assert.Equal(renameException.Message, forgetException.Message);
         Assert.Equal("Hall", replaced.Name);
-        Assert.Equal(writtenCount, _root.Written.Count);
+        Assert.Equal(writtenCount, Root.Written.Count);
     }
 
     [Fact]
     public async Task WhenTheInstallationFileIsReloadedWhileATabIsOpen_ThenTheLoadedClientGetsItsCircuitBack()
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        var id = connection.CircuitId;
-        await NameAsync(connection, "Hall");
-        var replaced = _installation.Clients[id];
-        var circuit = _installation.Circuits[id];
+        var (openCircuit, replaced) = await ConnectNamedAsync("Hall");
+        var id = openCircuit.CircuitId;
+        var circuit = Installation.Circuits[id];
         var loaded = new HomeBlazeClient { Name = "Hall", TokenHash = replaced.TokenHash };
 
         // Act
-        _installation.Clients = new Dictionary<string, HomeBlazeClient> { [id] = loaded };
-        await _installation.ApplyConfigurationAsync(CancellationToken.None);
+        Installation.Clients = new Dictionary<string, HomeBlazeClient> { [id] = loaded };
+        await Installation.ApplyConfigurationAsync(CancellationToken.None);
 
         // Assert
-        Assert.Same(loaded, Assert.Single(_installation.Clients).Value);
-        Assert.Same(circuit, Assert.Single(_installation.Circuits).Value);
+        Assert.Same(loaded, Assert.Single(Installation.Clients).Value);
+        Assert.Same(circuit, Assert.Single(Installation.Circuits).Value);
         Assert.Same(circuit, Assert.Single(loaded.Circuits).Value);
         Assert.Same(loaded, circuit.Client);
         Assert.True(loaded.IsConnected);
@@ -317,18 +276,14 @@ public class HomeBlazeInstallationClientTests
     {
         // Arrange
         var callbacks = new FakeClientCallbacks();
-        var named = _circuits.Connect(null, ClientRequestDetails.None, callbacks);
-        var anonymous = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        await NameAsync(named, "Hall");
-        var namedClient = _installation.Clients[named.CircuitId];
-        await AsyncTestHelpers.WaitUntilAsync(() => callbacks.StoredTokens.Count == 1, message: "The token was not stored");
-        var token = callbacks.StoredTokens[0];
+        var anonymous = CircuitService.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
+        var (named, namedClient) = await ConnectNamedAsync("Hall", callbacks);
+        var token = await WaitForStoredTokenAsync(callbacks);
         var tokenHash = namedClient.TokenHash;
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(HomeBlazeInstallation), typeof(HomeBlazeClient)]);
         var serializer = new ConfigurableSubjectSerializer(typeProvider, new ServiceCollection().BuildServiceProvider());
-        var json = serializer.Serialize(_installation);
+        var json = serializer.Serialize(Installation);
         var restartedCircuits = new ClientCircuitService(TimeProvider.System, NullLogger<ClientCircuitService>.Instance);
         var restartedRoot = new TestRoot(SubjectContextFactory.Create(new ServiceCollection()));
         var restarted = HomeBlazeInstallationTests.CreateInstallation(HomeBlazeInstallationTests.CreateBuild(), clientCircuits: restartedCircuits);
@@ -364,12 +319,9 @@ public class HomeBlazeInstallationClientTests
     public async Task WhenNotifyingAnOfflineClient_ThenTheSendFails()
     {
         // Arrange
-        var connection = _circuits.Connect(null, ClientRequestDetails.None, new FakeClientCallbacks());
-        _installation.ReconcileClients();
-        await NameAsync(connection, "Hall");
-        var client = _installation.Clients[connection.CircuitId];
-        _circuits.Disconnect(connection);
-        _installation.ReconcileClients();
+        var (openCircuit, client) = await ConnectNamedAsync("Hall");
+        CircuitService.Disconnect(openCircuit);
+        Installation.ReconcileClients();
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -382,17 +334,13 @@ public class HomeBlazeInstallationClientTests
     {
         // Arrange
         var callbacks = new FakeClientCallbacks();
-        var first = _circuits.Connect(null, ClientRequestDetails.None, callbacks);
-        _installation.ReconcileClients();
-        await NameAsync(first, "Hall");
-        var client = _installation.Clients[first.CircuitId];
-        await AsyncTestHelpers.WaitUntilAsync(() => callbacks.StoredTokens.Count == 1, message: "The token was not stored");
-        var token = callbacks.StoredTokens[0];
+        var (first, client) = await ConnectNamedAsync("Hall", callbacks);
+        var token = await WaitForStoredTokenAsync(callbacks);
         var working = new FakeClientCallbacks();
-        _circuits.Connect(token, ClientRequestDetails.None, working);
-        _circuits.Disconnect(first);
-        _circuits.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks { FailsToShow = true });
-        _installation.ReconcileClients();
+        CircuitService.Connect(token, ClientRequestDetails.None, working);
+        CircuitService.Disconnect(first);
+        CircuitService.Connect(token, ClientRequestDetails.None, new FakeClientCallbacks { FailsToShow = true });
+        Installation.ReconcileClients();
 
         // Act
         var result = await client.SendNotificationAsync(new Notification { Message = "Hello" }, CancellationToken.None);
@@ -401,7 +349,4 @@ public class HomeBlazeInstallationClientTests
         Assert.NotNull(result.Id);
         Assert.Equal("Hello", Assert.Single(working.Notifications).Message);
     }
-
-    private Task NameAsync(ClientCircuit connection, string name) =>
-        _installation.NameCircuitAsync(connection.CircuitId, name, CancellationToken.None);
 }
