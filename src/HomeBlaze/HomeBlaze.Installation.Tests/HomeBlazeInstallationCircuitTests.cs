@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Installation.Tests.Testing;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
@@ -304,6 +305,94 @@ public class HomeBlazeInstallationCircuitTests
         {
             await _installation.StopAsync(CancellationToken.None);
         }
+    }
+
+    [Fact]
+    public async Task WhenNotifyingACircuit_ThenOnlyItsTabShowsIt()
+    {
+        // Arrange
+        var firstCallbacks = new FakeClientCallbacks();
+        var first = _circuits.Connect(null, KitchenRequest, firstCallbacks);
+        _installation.ReconcileClients();
+        await NameAsync(first, "Hall");
+        await AsyncTestHelpers.WaitUntilAsync(() => firstCallbacks.StoredTokens.Count == 1, message: "The token was not stored");
+        var secondCallbacks = new FakeClientCallbacks();
+        var second = _circuits.Connect(firstCallbacks.StoredTokens[0], KitchenRequest, secondCallbacks);
+        _installation.ReconcileClients();
+
+        // Act
+        await _installation.Circuits[second.CircuitId].SendNotificationAsync(new Notification { Message = "Hello" }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Hello", Assert.Single(secondCallbacks.Notifications).Message);
+        Assert.Empty(firstCallbacks.Notifications);
+    }
+
+    [Fact]
+    public async Task WhenNotifyingAnAnonymousCircuit_ThenItsTabShowsIt()
+    {
+        // Arrange
+        var callbacks = new FakeClientCallbacks();
+        var connection = _circuits.Connect(null, KitchenRequest, callbacks);
+        _installation.ReconcileClients();
+
+        // Act
+        await _installation.Circuits[connection.CircuitId].SendNotificationAsync(new Notification { Message = "Hello" }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Hello", Assert.Single(callbacks.Notifications).Message);
+    }
+
+    [Fact]
+    public async Task WhenNotifyingAClosedCircuit_ThenTheSendFails()
+    {
+        // Arrange
+        var callbacks = new FakeClientCallbacks();
+        var connection = _circuits.Connect(null, KitchenRequest, callbacks);
+        _installation.ReconcileClients();
+        var circuit = _installation.Circuits[connection.CircuitId];
+        _circuits.Disconnect(connection);
+        _installation.ReconcileClients();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => circuit.SendNotificationAsync(new Notification { Message = "Hello" }, CancellationToken.None));
+        Assert.Empty(callbacks.Notifications);
+    }
+
+    [Fact]
+    public async Task WhenAnAnonymousCircuitIsNamed_ThenItsTabJoinsANewNamedClient()
+    {
+        // Arrange
+        var connection = _circuits.Connect(null, KitchenRequest, new FakeClientCallbacks());
+        _installation.ReconcileClients();
+        var circuit = _installation.Circuits[connection.CircuitId];
+
+        // Act
+        await circuit.RenameAsync("  Kitchen tablet ", CancellationToken.None);
+
+        // Assert
+        var client = Assert.Single(_installation.Clients).Value;
+        Assert.Equal("Kitchen tablet", client.Name);
+        Assert.Same(client, circuit.Client);
+        Assert.Same(circuit, client.Circuits[connection.CircuitId]);
+    }
+
+    [Fact]
+    public async Task WhenACircuitOfANamedClientIsNamed_ThenTheClientIsRenamed()
+    {
+        // Arrange
+        var connection = _circuits.Connect(null, KitchenRequest, new FakeClientCallbacks());
+        _installation.ReconcileClients();
+        await NameAsync(connection, "Hall");
+        var circuit = _installation.Circuits[connection.CircuitId];
+
+        // Act
+        await circuit.RenameAsync("Kitchen", CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Kitchen", Assert.Single(_installation.Clients).Value.Name);
+        Assert.Equal("Kitchen", connection.ClientName);
     }
 
     private Task NameAsync(ClientCircuit connection, string name) =>

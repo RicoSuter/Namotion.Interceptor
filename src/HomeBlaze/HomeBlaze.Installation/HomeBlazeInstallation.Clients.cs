@@ -163,7 +163,7 @@ public partial class HomeBlazeInstallation
         await WriteClientConfigurationAsync(cancellationToken);
     }
 
-    internal async Task<NotificationResult> SendNotificationAsync(HomeBlazeClient client, Notification notification, CancellationToken cancellationToken)
+    internal Task<NotificationResult> SendNotificationAsync(HomeBlazeClient client, Notification notification, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
         ArgumentException.ThrowIfNullOrWhiteSpace(notification.Message);
@@ -171,9 +171,26 @@ public partial class HomeBlazeInstallation
         ThrowIfNotPartOfInstallation(client);
 
         var circuits = _clientCircuitService.Circuits.Where(circuit => circuit.ClientId == client.Id).ToArray();
+        return ShowNotificationAsync(circuits, client.Title, "client", notification, cancellationToken);
+    }
+
+    internal Task<NotificationResult> SendNotificationAsync(HomeBlazeCircuit circuit, Notification notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        ArgumentException.ThrowIfNullOrWhiteSpace(notification.Message);
+
+        ThrowIfNotPartOfInstallation(circuit);
+
+        var circuits = _clientCircuitService.Circuits.Where(open => open.CircuitId == circuit.Id).ToArray();
+        return ShowNotificationAsync(circuits, circuit.Title, "circuit", notification, cancellationToken);
+    }
+
+    private async Task<NotificationResult> ShowNotificationAsync(
+        ClientCircuit[] circuits, string? title, string kind, Notification notification, CancellationToken cancellationToken)
+    {
         if (circuits.Length == 0)
         {
-            throw new InvalidOperationException($"The client '{client.Title}' is not connected.");
+            throw new InvalidOperationException($"The {kind} '{title}' is not connected.");
         }
 
         var shownCount = 0;
@@ -188,7 +205,7 @@ public partial class HomeBlazeInstallation
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 Interlocked.Exchange(ref lastException, exception);
-                _logger.LogWarning(exception, "Showing a notification in a tab of the client {Client} failed", client.Title);
+                _logger.LogWarning(exception, "Showing a notification in a tab of the {Kind} {Title} failed", kind, title);
             }
         }));
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Messaging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Tracking.Derived;
@@ -8,7 +9,8 @@ using Namotion.Interceptor.Tracking.Derived;
 namespace HomeBlaze.Installation;
 
 /// <summary>
-/// An open browser tab of the installation, either anonymous or of a named client.
+/// An open browser tab of the installation, either anonymous or of a named client. It shows a notification as a
+/// dialog in this tab only.
 /// </summary>
 [Description("Open browser tab of this installation")]
 [DisplayName("Circuit")]
@@ -16,6 +18,7 @@ namespace HomeBlaze.Installation;
 [ExcludeFromCreation]
 [InterceptorSubject]
 public partial class HomeBlazeCircuit :
+    INotificationPublisher,
     ITitleProvider,
     IIconProvider
 {
@@ -25,6 +28,9 @@ public partial class HomeBlazeCircuit :
 
     // Not intercepted: an intercepted property holding the installation would attach it as a child of its own child.
     internal HomeBlazeInstallation? Installation { get; set; }
+
+    private HomeBlazeInstallation RequiredInstallation =>
+        Installation ?? throw new InvalidOperationException($"The circuit '{Title}' is not part of an installation.");
 
     /// <summary>
     /// The named client of this tab, or null while the tab is anonymous.
@@ -83,6 +89,19 @@ public partial class HomeBlazeCircuit :
         ConnectedAt = default;
         IpAddress = null;
         UserAgent = null;
+    }
+
+    public Task<NotificationResult> SendNotificationAsync(Notification notification, CancellationToken cancellationToken) =>
+        RequiredInstallation.SendNotificationAsync(this, notification, cancellationToken);
+
+    [Operation(Title = "Name browser", Icon = "Edit", Position = 1, Description = "Names the browser of this tab, which keeps it when the browser closes.")]
+    public Task RenameAsync(string name, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var installation = RequiredInstallation;
+        installation.ThrowIfNotPartOfInstallation(this);
+        return installation.NameCircuitAsync(Id, name.Trim(), cancellationToken);
     }
 
     /// <summary>
