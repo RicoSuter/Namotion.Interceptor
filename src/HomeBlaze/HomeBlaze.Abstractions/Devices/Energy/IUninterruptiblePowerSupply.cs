@@ -8,7 +8,7 @@ namespace HomeBlaze.Abstractions.Devices.Energy;
 /// State interface for an uninterruptible power supply (UPS) that powers its outlets from a battery when the mains fail.
 /// </summary>
 [SubjectAbstraction]
-[Description("Uninterruptible power supply that powers its outlets from a battery when the mains fail.")]
+[Description("Uninterruptible power supply (UPS) that powers its outlets from a battery when the mains fail.")]
 public interface IUninterruptiblePowerSupply : IBatteryState
 {
     /// <summary>

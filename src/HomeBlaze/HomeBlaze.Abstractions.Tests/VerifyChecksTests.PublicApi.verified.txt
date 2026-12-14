@@ -401,8 +401,8 @@ namespace HomeBlaze.Abstractions.Devices.Energy
     [System.ComponentModel.Description("Energy charger device with plug-in and charging state.")]
     public interface IEnergyCharger : HomeBlaze.Abstractions.Devices.Energy.IChargingState { }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Uninterruptible power supply that powers its outlets from a battery when the main" +
-        "s fail.")]
+    [System.ComponentModel.Description("Uninterruptible power supply (UPS) that powers its outlets from a battery when th" +
+        "e mains fail.")]
     public interface IUninterruptiblePowerSupply : HomeBlaze.Abstractions.Devices.Energy.IBatteryState
     {
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, Position=347)]
