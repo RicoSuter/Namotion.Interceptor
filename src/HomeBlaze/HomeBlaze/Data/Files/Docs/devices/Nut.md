@@ -165,7 +165,7 @@ Which variables a UPS reports depends on the model and the NUT version. Battery 
 - With NUT 2.8.3 or newer, `usbhid-ups` reads `ups.realpower` and `ups.temperature` directly from a CyberPower UPS where the model reports them. With older NUT, `Power` comes from the load (see [Power](#power)) and `Temperature` stays empty. Debian 12 ships NUT 2.8.0 and Debian 13 ships 2.8.1, so a newer build or a backport is needed for the direct values.
 - There is no energy counter, so `TotalConsumedEnergy` stays empty.
 - The CP1600EPFCLCD on NUT 2.8.1 reports `ups.load` in whole percent and `ups.realpower.nominal` of 1000 W, so `Power` moves in steps of 10 W. It reports no frequencies, no apparent power and no firmware version.
-- `Power` is the output to the protected devices. A meter in front of the UPS shows more, because it also measures the UPS's own consumption and battery charging (about 20 to 30 W on the CP1600EPFCLCD at low load).
+- `Power` is the output to the protected devices, derived from the load. A meter in front of the UPS shows more, because it also measures the UPS's own consumption and battery charging. On the CP1600EPFCLCD at about 100 W input, the meter in front read 30 to 40 W more than `Power`, and `Power` stayed at 60 W while the input varied between 93 and 103 W. Use the UPS value for the state and a rough load, and a separate meter for consumption and energy.
 
 ## Interfaces
 
