@@ -74,6 +74,8 @@ Things to check:
 
 Both intervals are limited to 1 second through 3600 seconds; zero or a negative value uses the default. A connection that cannot be established, or a request that `upsd` does not answer, fails after 10 seconds, so the server is shown as an error and reconnected after the retry interval or when the settings are saved.
 
+`upsd` drops a client that is idle for more than 60 seconds, so with a polling interval of 45 seconds or more HomeBlaze closes the connection after each poll and opens a new one for the next poll, without showing an error in between.
+
 ## State Properties of NutServer
 
 | Property | Description |

@@ -16,6 +16,9 @@ public class NutServerLoopTests
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan LogoutTimeout = TimeSpan.FromSeconds(2);
 
+    // Above the 45 s from which the loop no longer keeps the connection open between polls.
+    private static readonly TimeSpan LongPollingInterval = TimeSpan.FromSeconds(120);
+
     private static readonly Dictionary<string, string> OnlineVariables = new()
     {
         ["ups.status"] = "OL CHRG",
@@ -165,6 +168,51 @@ public class NutServerLoopTests
 
         // Assert
         Assert.Same(devices, test.Server.Devices);
+    }
+
+    [Fact]
+    public async Task WhenPollingIntervalIsShorterThanTheIdleLimit_ThenOneConnectionServesEveryPoll()
+    {
+        // Arrange
+        await using var test = new TestServer();
+        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
+        await test.StartAsync();
+        await test.WaitForPollAsync();
+
+        // Act
+        await test.WaitForTimerAsync(PollingInterval, 1);
+        test.Time.Advance(PollingInterval);
+        await test.WaitForTimerAsync(PollingInterval, 2);
+
+        // Assert
+        Assert.Equal(Start + PollingInterval, test.Server.LastUpdated);
+        Assert.Equal(1, test.Fake.ConnectionCount);
+        Assert.DoesNotContain("LOGOUT", test.Fake.ReceivedLines);
+    }
+
+    [Fact]
+    public async Task WhenPollingIntervalIsLongerThanTheIdleLimit_ThenItReconnectsForEachPollWithoutError()
+    {
+        // Arrange
+        await using var test = new TestServer(LongPollingInterval);
+        test.Fake.SetUps("cyberpower", "CyberPower", OnlineVariables);
+        await test.StartAsync();
+        await test.WaitForPollAsync();
+
+        // Act
+        await test.WaitForTimerAsync(LongPollingInterval, 1);
+        test.Time.Advance(LongPollingInterval);
+        await test.WaitForTimerAsync(LongPollingInterval, 2);
+
+        // Assert
+        Assert.Equal(Start + LongPollingInterval, test.Server.LastUpdated);
+        Assert.Equal(2, test.Fake.ConnectionCount);
+        Assert.Equal(2, test.Fake.ReceivedLines.Count(line => line == "LOGOUT"));
+        Assert.Equal(ServiceStatus.Running, test.Server.Status);
+        Assert.Null(test.Server.StatusMessage);
+        Assert.DoesNotContain(RetryInterval, test.Time.DueTimes);
+        Assert.True(test.Server.Devices["cyberpower"].IsConnected);
+        Assert.Equal(0.95m, test.Server.Devices["cyberpower"].BatteryLevel);
     }
 
     [Fact]
@@ -323,13 +371,13 @@ public class NutServerLoopTests
     /// </summary>
     private sealed class TestServer : IAsyncDisposable
     {
-        internal TestServer()
+        internal TestServer(TimeSpan? pollingInterval = null)
         {
             Server = new NutServer(NullLogger<NutServer>.Instance)
             {
                 HostAddress = "127.0.0.1",
                 Port = Fake.Port,
-                PollingInterval = PollingInterval,
+                PollingInterval = pollingInterval ?? PollingInterval,
                 RetryInterval = RetryInterval,
                 TimeProvider = Time
             };

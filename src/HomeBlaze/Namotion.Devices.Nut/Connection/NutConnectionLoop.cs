@@ -17,6 +17,9 @@ internal sealed class NutConnectionLoop
     private static readonly TimeSpan LogoutTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
+    // upsd drops a client that is idle for 60 s, so from this polling interval on each poll uses its own connection.
+    private static readonly TimeSpan ReconnectPollingInterval = TimeSpan.FromSeconds(45);
+
     private readonly NutServer _server;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
@@ -97,8 +100,9 @@ internal sealed class NutConnectionLoop
     }
 
     /// <summary>
-    /// Connects and polls until the configuration changes, the service stops or the connection fails. The
-    /// connection is closed before this returns.
+    /// Connects and polls until the configuration changes, the service stops or the connection fails. With a polling
+    /// interval of <see cref="ReconnectPollingInterval"/> or more, the connection is closed after each poll and opened
+    /// again for the next one. The connection is closed before this returns.
     /// </summary>
     /// <returns>How long to wait for a configuration change before the next attempt, or null to reconnect at once.</returns>
     private async Task<TimeSpan?> ConnectAndPollAsync(
@@ -109,15 +113,38 @@ internal sealed class NutConnectionLoop
         {
             _server.Status = ServiceStatus.Starting;
             _server.StatusMessage = NutStatusMessages.Connecting;
-            client = new NutClient(await ConnectAsync(hostAddress, port, stoppingToken), _server.TimeProvider, RequestTimeout);
+            client = await ConnectAsync(hostAddress, port, stoppingToken);
             _server.Status = ServiceStatus.Running;
             _server.StatusMessage = null;
             _server.IsConnected = true;
-            await RunPollingLoopAsync(client, stoppingToken);
+            while (true)
+            {
+                client ??= await ConnectAsync(hostAddress, port, stoppingToken);
+                await PollAsync(client, stoppingToken);
 
-            // Only a client that is in sync may send another request.
-            using var logoutTimeout = new CancellationTokenSource(LogoutTimeout, _server.TimeProvider);
-            await client.LogoutAsync(logoutTimeout.Token);
+                var pollingInterval = _server.EffectivePollingInterval;
+                if (pollingInterval >= ReconnectPollingInterval)
+                {
+                    var idleClient = client;
+                    client = null;
+                    await LogoutAndDisposeAsync(idleClient);
+                }
+
+                if (await WaitForConfigurationChangeAsync(pollingInterval, stoppingToken) ||
+                    stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+            }
+
+            if (client is not null)
+            {
+                // The client is in sync here, and only a client that is in sync may send another request.
+                var openClient = client;
+                client = null;
+                await LogoutAndDisposeAsync(openClient);
+            }
+
             return null;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -140,8 +167,21 @@ internal sealed class NutConnectionLoop
         }
     }
 
+    private async Task LogoutAndDisposeAsync(NutClient client)
+    {
+        try
+        {
+            using var logoutTimeout = new CancellationTokenSource(LogoutTimeout, _server.TimeProvider);
+            await client.LogoutAsync(logoutTimeout.Token);
+        }
+        finally
+        {
+            await client.DisposeAsync();
+        }
+    }
+
     /// <exception cref="TimeoutException">The connection was not established within <see cref="ConnectTimeout"/>.</exception>
-    private async Task<Stream> ConnectAsync(string hostAddress, int port, CancellationToken stoppingToken)
+    private async Task<NutClient> ConnectAsync(string hostAddress, int port, CancellationToken stoppingToken)
     {
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
@@ -157,29 +197,12 @@ internal sealed class NutConnectionLoop
                 throw new TimeoutException($"Connecting to {hostAddress}:{port} did not complete within {ConnectTimeout.TotalSeconds} s.", exception);
             }
 
-            return new NetworkStream(socket, ownsSocket: true);
+            return new NutClient(new NetworkStream(socket, ownsSocket: true), _server.TimeProvider, RequestTimeout);
         }
         catch
         {
             socket.Dispose();
             throw;
-        }
-    }
-
-    /// <summary>
-    /// Polls until the configuration changes or the service stops while the loop waits between polls, so the client
-    /// is in sync when this returns.
-    /// </summary>
-    private async Task RunPollingLoopAsync(NutClient client, CancellationToken stoppingToken)
-    {
-        while (true)
-        {
-            await PollAsync(client, stoppingToken);
-            if (await WaitForConfigurationChangeAsync(_server.EffectivePollingInterval, stoppingToken) ||
-                stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
         }
     }
 
