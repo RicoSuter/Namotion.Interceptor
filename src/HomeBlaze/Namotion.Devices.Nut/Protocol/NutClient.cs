@@ -7,16 +7,22 @@ namespace Namotion.Devices.Nut.Protocol;
 /// complete before the next one starts. Every request is bounded by the request timeout. The client owns the stream
 /// and disposes it. After an exception, such as a timeout, a cancellation or a protocol error, the client is out of
 /// sync with the server and must be discarded, never reused; only a <see cref="NutException"/> that
-/// <see cref="ListVariablesAsync"/> throws for the <c>ERR</c> reply of a UPS leaves it usable.
+/// <see cref="ListVariablesAsync"/> throws for the <c>ERR</c> reply of a UPS leaves it usable. A reply that exceeds
+/// <see cref="MaxLineLength"/>, <see cref="MaxReplyLength"/>, <see cref="MaxUpsCount"/> or <see cref="MaxVariableCount"/>,
+/// or lists a UPS name longer than <see cref="NutLineParser.MaxTextLength"/>, throws <see cref="NutProtocolException"/>.
 /// </summary>
 internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSpan requestTimeout) : IAsyncDisposable
 {
-    private const int MaxLineLength = 64 * 1024;
+    internal const int MaxLineLength = 64 * 1024;
+    internal const int MaxReplyLength = 1024 * 1024;
+    internal const int MaxUpsCount = 64;
+    internal const int MaxVariableCount = 1024;
 
     private readonly byte[] _buffer = new byte[4096];
     private readonly MemoryStream _line = new();
     private int _bufferStart;
     private int _bufferEnd;
+    private int _replyLength;
 
     public Task<IReadOnlyList<NutUpsEntry>> ListUpsAsync(CancellationToken cancellationToken)
     {
@@ -31,6 +37,16 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
                 switch (tokens)
                 {
                     case ["UPS", var name, var description]:
+                        if (entries.Count == MaxUpsCount)
+                        {
+                            throw new NutProtocolException($"The NUT server listed more than {MaxUpsCount} UPS.");
+                        }
+
+                        if (name.Length > NutLineParser.MaxTextLength)
+                        {
+                            throw new NutProtocolException($"The NUT server listed a UPS name longer than {NutLineParser.MaxTextLength} characters.");
+                        }
+
                         entries.Add(new NutUpsEntry(name, description));
                         break;
                     case ["END", "LIST", "UPS"]:
@@ -56,6 +72,11 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
                 {
                     case ["VAR", _, var name, var value]:
                         variables[name] = value;
+                        if (variables.Count > MaxVariableCount)
+                        {
+                            throw new NutProtocolException($"The NUT server listed more than {MaxVariableCount} variables for a UPS.");
+                        }
+
                         break;
                     case ["END", "LIST", "VAR", _]:
                         return (IReadOnlyDictionary<string, string>)variables;
@@ -104,6 +125,7 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
     {
         using var timeout = new CancellationTokenSource(requestTimeout, timeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        _replyLength = 0;
         try
         {
             await stream.WriteAsync(Encoding.UTF8.GetBytes(command + "\n"), linked.Token);
@@ -125,7 +147,7 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
         var tokens = NutLineParser.Split(await ReadLineAsync(cancellationToken));
         if (tokens is ["ERR", ..])
         {
-            throw new NutException(tokens.Count > 1 ? tokens[1] : "UNKNOWN");
+            throw new NutException(tokens.Count > 1 ? NutLineParser.Truncate(tokens[1]) : "UNKNOWN");
         }
 
         return tokens;
@@ -164,6 +186,20 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
             _bufferStart = _bufferEnd;
         }
 
+        return DecodeLine();
+    }
+
+    /// <summary>
+    /// Decodes the complete line in <see cref="_line"/> and counts it towards <see cref="MaxReplyLength"/>.
+    /// </summary>
+    private string DecodeLine()
+    {
+        _replyLength += (int)_line.Length + 1;
+        if (_replyLength > MaxReplyLength)
+        {
+            throw new NutProtocolException($"The NUT reply is longer than {MaxReplyLength} bytes.");
+        }
+
         var bytes = _line.GetBuffer().AsSpan(0, (int)_line.Length);
         if (bytes is [.., (byte)'\r'])
         {
@@ -180,6 +216,6 @@ internal sealed class NutClient(Stream stream, TimeProvider timeProvider, TimeSp
 
     private static NutProtocolException Unexpected(IReadOnlyList<string> tokens)
     {
-        return new NutProtocolException($"Unexpected NUT reply '{(tokens.Count > 0 ? tokens[0] : string.Empty)}'.");
+        return new NutProtocolException($"Unexpected NUT reply '{(tokens.Count > 0 ? NutLineParser.Truncate(tokens[0]) : string.Empty)}'.");
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.Nut.Mapping;
+using Namotion.Devices.Nut.Protocol;
 using Xunit;
 
 namespace Namotion.Devices.Nut.Tests;
@@ -89,6 +90,29 @@ public class NutUpsTests
         // Assert
         Assert.Null(ups.Description);
         Assert.Equal("cyberpower", ups.Title);
+    }
+
+    [Fact]
+    public void WhenTextValuesExceedTheLimit_ThenTheyAreTruncated()
+    {
+        // Arrange
+        var longText = new string('x', NutLineParser.MaxTextLength + 1);
+        var variables = FullVariables("OL " + longText);
+        foreach (var key in new[] { "ups.alarm", "device.mfr", "device.model", "device.serial", "ups.firmware" })
+        {
+            variables[key] = longText;
+        }
+
+        var ups = new NutUps("cyberpower");
+
+        // Act
+        ups.Update(longText, variables, Now, NullLogger.Instance);
+
+        // Assert
+        Assert.All(
+            [ups.Description, ups.StatusFlags, ups.Alarm, ups.Manufacturer, ups.Model, ups.SerialNumber, ups.SoftwareVersion],
+            value => Assert.Equal(NutLineParser.MaxTextLength, value!.Length));
+        Assert.True(ups.IsOnline);
     }
 
     [Fact]

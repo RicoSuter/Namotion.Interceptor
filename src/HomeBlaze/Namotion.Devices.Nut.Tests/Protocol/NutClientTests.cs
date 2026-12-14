@@ -94,6 +94,91 @@ public class NutClientTests
         await Assert.ThrowsAsync<NutProtocolException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(NutClient.MaxUpsCount, false)]
+    [InlineData(NutClient.MaxUpsCount + 1, true)]
+    public async Task WhenListingManyUps_ThenMoreThanTheMaximumThrowsProtocolException(int count, bool throws)
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        for (var index = 0; index < count; index++)
+        {
+            fake.SetUps($"ups{index}", "Test", new Dictionary<string, string>());
+        }
+
+        await using var client = await ConnectAsync(fake);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => client.ListUpsAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal(throws, exception is NutProtocolException);
+        Assert.Equal(throws, exception is not null);
+    }
+
+    [Theory]
+    [InlineData(NutClient.MaxVariableCount, false)]
+    [InlineData(NutClient.MaxVariableCount + 1, true)]
+    public async Task WhenListingManyVariables_ThenMoreThanTheMaximumThrowsProtocolException(int count, bool throws)
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        fake.SetUps("ups", "Test", Enumerable.Range(0, count).ToDictionary(index => $"test.variable{index}", index => "1"));
+        await using var client = await ConnectAsync(fake);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => client.ListVariablesAsync("ups", CancellationToken.None));
+
+        // Assert
+        Assert.Equal(throws, exception is NutProtocolException);
+        Assert.Equal(throws, exception is not null);
+    }
+
+    [Fact]
+    public async Task WhenReplyExceedsOneMiB_ThenProtocolExceptionIsThrown()
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        var lineCount = NutClient.MaxReplyLength / (NutClient.MaxLineLength / 2) + 1;
+        fake.SetUps("ups", "Test", Enumerable.Range(0, lineCount).ToDictionary(
+            index => $"test.variable{index}", _ => new string('x', NutClient.MaxLineLength / 2)));
+        await using var client = await ConnectAsync(fake);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<NutProtocolException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
+
+        // Assert
+        Assert.Contains("reply is longer", exception.Message);
+    }
+
+    [Fact]
+    public async Task WhenUpsNameIsLongerThanTheTextLimit_ThenProtocolExceptionIsThrown()
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        fake.SetUps(new string('u', NutLineParser.MaxTextLength + 1), "Test", new Dictionary<string, string>());
+        await using var client = await ConnectAsync(fake);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NutProtocolException>(() => client.ListUpsAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenErrorCodeIsLongerThanTheTextLimit_ThenItIsTruncated()
+    {
+        // Arrange
+        await using var fake = new FakeUpsd();
+        fake.SetUps("ups", "Test", new Dictionary<string, string>());
+        fake.SetError("ups", new string('E', NutLineParser.MaxTextLength + 100));
+        await using var client = await ConnectAsync(fake);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<NutException>(() => client.ListVariablesAsync("ups", CancellationToken.None));
+
+        // Assert
+        Assert.Equal(new string('E', NutLineParser.MaxTextLength), exception.Code);
+    }
+
     [Fact]
     public async Task WhenServerNeverAnswers_ThenTimeoutExceptionAfterRequestTimeout()
     {

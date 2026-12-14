@@ -9,11 +9,22 @@ namespace Namotion.Devices.Nut.Protocol;
 internal static class NutLineParser
 {
     /// <summary>
-    /// Splits a line into tokens and unquotes the quoted ones.
+    /// The maximum length in characters of a text value from the server that is stored or shown.
+    /// </summary>
+    public const int MaxTextLength = 256;
+
+    /// <summary>
+    /// Splits a line into tokens and unquotes the quoted ones. Every control character (U+0000 to U+001F and
+    /// U+007F to U+009F) in the line is replaced with a space before splitting, so no token carries one.
     /// </summary>
     /// <exception cref="NutProtocolException">A quoted token is not terminated.</exception>
     public static IReadOnlyList<string> Split(string line)
     {
+        if (ContainsControlCharacter(line))
+        {
+            line = ReplaceControlCharacters(line);
+        }
+
         var tokens = new List<string>();
         var index = 0;
         while (index < line.Length)
@@ -69,10 +80,35 @@ internal static class NutLineParser
         return builder.Append('"').ToString();
     }
 
-    /// <returns>Whether the value contains a character that <see cref="Quote"/> rejects.</returns>
-    private static bool ContainsControlCharacter(string value)
+    /// <summary>
+    /// Cuts a text value from the server to <see cref="MaxTextLength"/> characters, without splitting a surrogate pair.
+    /// </summary>
+    public static string Truncate(string value)
     {
-        return value.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0 || value.Contains('\u007f');
+        if (value.Length <= MaxTextLength)
+        {
+            return value;
+        }
+
+        var length = char.IsHighSurrogate(value[MaxTextLength - 1]) ? MaxTextLength - 1 : MaxTextLength;
+        return value[..length];
+    }
+
+    private static bool ContainsControlCharacter(ReadOnlySpan<char> value)
+    {
+        return value.IndexOfAnyInRange('\0', '\u001f') >= 0 || value.IndexOfAnyInRange('\u007f', '\u009f') >= 0;
+    }
+
+    private static string ReplaceControlCharacters(string value)
+    {
+        return string.Create(value.Length, value, static (span, source) =>
+        {
+            for (var index = 0; index < source.Length; index++)
+            {
+                var character = source[index];
+                span[index] = character is <= '\u001f' or (>= '\u007f' and <= '\u009f') ? ' ' : character;
+            }
+        });
     }
 
     private static int ReadQuoted(string line, int index, out string token)

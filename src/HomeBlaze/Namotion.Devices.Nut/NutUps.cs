@@ -7,12 +7,14 @@ using HomeBlaze.Abstractions.Networking;
 using HomeBlaze.Abstractions.Sensors;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.Nut.Mapping;
+using Namotion.Devices.Nut.Protocol;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Nut;
 
 /// <summary>
-/// A UPS of a NUT server. Its live readings are null while the UPS is stale or reports no <c>ups.status</c>.
+/// A UPS of a NUT server. Its live readings are null while the UPS is stale or reports no <c>ups.status</c>. Text
+/// values from the server are cut to <see cref="NutLineParser.MaxTextLength"/> characters.
 /// </summary>
 [InterceptorSubject]
 public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IConnectionState, ILastUpdatedProvider
@@ -153,7 +155,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
     internal void Update(string description, IReadOnlyDictionary<string, string> variables, DateTimeOffset now, ILogger logger)
     {
         // upsd lists this placeholder when the UPS has no description configured.
-        Description = description == NoDescription ? null : description;
+        Description = description == NoDescription ? null : NutLineParser.Truncate(description);
         Manufacturer = GetText(variables, "device.mfr");
         Model = GetText(variables, "device.model");
         SerialNumber = GetText(variables, "device.serial");
@@ -176,7 +178,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
             BatteryVoltage = GetDecimal(variables, "battery.voltage", logger);
             IsOnline = NutVariableMapper.HasStatusToken(status, "OL");
             IsOverloaded = NutVariableMapper.HasStatusToken(status, "OVER");
-            StatusFlags = status;
+            StatusFlags = NutLineParser.Truncate(status);
             Alarm = GetText(variables, "ups.alarm");
         }
         else
@@ -217,7 +219,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
 
     private static string? GetText(IReadOnlyDictionary<string, string> variables, string key)
     {
-        return variables.TryGetValue(key, out var value) ? value : null;
+        return variables.TryGetValue(key, out var value) ? NutLineParser.Truncate(value) : null;
     }
 
     private decimal? GetDecimal(IReadOnlyDictionary<string, string> variables, string key, ILogger logger)
@@ -230,7 +232,7 @@ public partial class NutUps : IUninterruptiblePowerSupply, IPowerSensor, IDevice
         var value = NutVariableMapper.ParseDecimal(text);
         if (value is null)
         {
-            LogUnparseableValue(logger, Name, key, text);
+            LogUnparseableValue(logger, Name, key, NutLineParser.Truncate(text));
         }
 
         return value;

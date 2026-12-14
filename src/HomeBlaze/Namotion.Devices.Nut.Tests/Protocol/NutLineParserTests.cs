@@ -55,4 +55,62 @@ public class NutLineParserTests
         // Act & Assert
         Assert.Throws<ArgumentException>(() => NutLineParser.Quote(value));
     }
+
+    [Theory]
+    [InlineData("VAR ups ups.alarm \"a\tb\rc\u0000d\u007fe\u0085f\"", "a b c d e f")]
+    [InlineData("VAR ups ups.alarm \"\u001b[31mred\"", " [31mred")]
+    public void WhenQuotedValueHasControlCharacters_ThenTheyAreReplacedWithSpaces(string line, string expected)
+    {
+        // Act
+        var tokens = NutLineParser.Split(line);
+
+        // Assert
+        Assert.Equal(["VAR", "ups", "ups.alarm", expected], tokens);
+    }
+
+    [Fact]
+    public void WhenUnquotedTokenHasControlCharacter_ThenItSeparatesTokens()
+    {
+        // Act
+        var tokens = NutLineParser.Split("ERR\tACCESS-DENIED");
+
+        // Assert
+        Assert.Equal(["ERR", "ACCESS-DENIED"], tokens);
+    }
+
+    [Fact]
+    public void WhenTextIsWithinTheLimit_ThenTruncateReturnsTheSameInstance()
+    {
+        // Arrange
+        var value = new string('x', NutLineParser.MaxTextLength);
+
+        // Act
+        var result = NutLineParser.Truncate(value);
+
+        // Assert
+        Assert.Same(value, result);
+    }
+
+    [Fact]
+    public void WhenTextExceedsTheLimit_ThenTruncateCutsItToTheLimit()
+    {
+        // Act
+        var result = NutLineParser.Truncate(new string('x', NutLineParser.MaxTextLength + 1));
+
+        // Assert
+        Assert.Equal(new string('x', NutLineParser.MaxTextLength), result);
+    }
+
+    [Fact]
+    public void WhenTheLimitFallsInsideASurrogatePair_ThenTruncateKeepsThePairWhole()
+    {
+        // Arrange
+        var value = new string('x', NutLineParser.MaxTextLength - 1) + "\U0001F50B" + "x";
+
+        // Act
+        var result = NutLineParser.Truncate(value);
+
+        // Assert
+        Assert.Equal(new string('x', NutLineParser.MaxTextLength - 1), result);
+    }
 }
