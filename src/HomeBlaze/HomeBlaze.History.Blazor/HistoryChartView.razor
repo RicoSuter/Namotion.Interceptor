@@ -210,6 +210,9 @@
     // The label of each group of bars, and the format of their values with their unit.
     private string[] _barLabels = [];
     private string _barValueFormat = "0.##";
+
+    // The bucket start of each group of bars, which finds the recorded share of a partly recorded bar for its tooltip.
+    private IReadOnlyList<DateTimeOffset> _barStarts = [];
     private double _valueMinimum;
     private double _valueMaximum;
     private bool _isPercent;
@@ -343,10 +346,19 @@
     {
         var segment = context.Segment;
         var name = (uint)segment.Index < (uint)(_chartSeries?.Count ?? 0) ? _chartSeries![segment.Index].Name : string.Empty;
-        var isRightHalf = 2 * Array.IndexOf(_barLabels, segment.LabelXValue) >= _barLabels.Length;
+        var barIndex = Array.IndexOf(_barLabels, segment.LabelXValue);
+        var isRightHalf = 2 * barIndex >= _barLabels.Length;
+        var subtitle = $"{name}, {segment.LabelXValue}";
+        if (barIndex >= 0 && (uint)segment.Index < (uint)_chartSeriesLines.Length && _builtData is { } data &&
+            data.Lines[_chartSeriesLines[segment.Index]].PartialShares?.TryGetValue(_barStarts[barIndex], out var share) == true)
+        {
+            // Floored, so a share just below 1 never reads as complete.
+            subtitle += $", {Math.Floor(share * 10000) / 100:0.##}% recorded";
+        }
+
         builder.OpenComponent<ChartTooltip>(0);
         builder.AddComponentParameter(1, nameof(ChartTooltip.Title), segment.LabelYValue);
-        builder.AddComponentParameter(2, nameof(ChartTooltip.Subtitle), $"{name}, {segment.LabelXValue}");
+        builder.AddComponentParameter(2, nameof(ChartTooltip.Subtitle), subtitle);
         builder.AddComponentParameter(3, nameof(ChartTooltip.Color), context.Color);
         builder.AddComponentParameter(4, nameof(ChartTooltip.AnchorPositionX),
             isRightHalf ? ChartTooltipAnchorPositionX.End : ChartTooltipAnchorPositionX.Start);
@@ -644,6 +656,7 @@
         _builtData = Data;
         _chartSeries = null;
         _barLabels = [];
+        _barStarts = [];
         BuildStateRows();
         if (Data is not { } data)
         {
@@ -836,6 +849,7 @@
         while (format is not null);
 
         _barLabels = labels;
+        _barStarts = starts;
 
         _palette = palette;
 

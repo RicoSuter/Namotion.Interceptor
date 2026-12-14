@@ -13,6 +13,13 @@ public class HistoryChartQueryTests
 
     private static TestHistoryStore CreateStore() => new(new HistoryCoverage(At(-60), At(120)));
 
+    // Day buckets in Zurich and the start of 1 June 2026 there.
+    private static (HistoryBucket Bucket, DateTimeOffset Day) ZurichDays()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Zurich");
+        return (HistoryBucket.Calendar(HistoryCalendarUnit.Day, zone), BucketAlignment.LocalTimeToInstant(new DateTime(2026, 6, 1), zone));
+    }
+
     [Fact]
     public async Task WhenACountBucketIsOnlyPartlyCovered_ThenTheLineLeavesAGapThere()
     {
@@ -162,9 +169,7 @@ public class HistoryChartQueryTests
     public async Task WhenEveryLineIsDelta_ThenTheChartIsBarsAndEachLineHasOneRunOfItsBuckets()
     {
         // Arrange - the store answers with what a bucketed query of the days returns, a gap on the second day.
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Zurich");
-        var bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Day, zone);
-        var day = BucketAlignment.LocalTimeToInstant(new DateTime(2026, 6, 1), zone);
+        var (bucket, day) = ZurichDays();
         var store = new TestHistoryStore(new HistoryCoverage(day, day.AddDays(3)))
             .Add("/meter/Imported", day, 12_000)
             .Add("/meter/Imported", day.AddDays(1), null)
@@ -189,6 +194,53 @@ public class HistoryChartQueryTests
 
         // A single bucket is not widened, which would draw a second bar.
         Assert.Equal(day.AddDays(2), Assert.Single(Assert.Single(result.Data.Lines[1].Runs)).Timestamp);
+    }
+
+    [Fact]
+    public async Task WhenIntegralOfPowerAndDeltaOfACounterAreCharted_ThenTheChartIsBarsInWattHours()
+    {
+        // Arrange
+        var (bucket, day) = ZurichDays();
+        var store = new TestHistoryStore(new HistoryCoverage(day, day.AddDays(1)))
+            .Add("/grid/ImportPower", new HistoryIntegralPoint(day, 8_000, TimeSpan.FromDays(1)))
+            .Add("/solar/TotalProducedEnergy", day, 12_000);
+        HistoryChartSeriesRequest[] requests =
+        [
+            new("/grid/ImportPower", "Import", typeof(double), IsBand: false, HistoryAggregations.Integral, Unit: StateUnit.Watt),
+            new("/solar/TotalProducedEnergy", "Solar", typeof(double), IsBand: false, HistoryAggregations.Delta, Unit: StateUnit.WattHour)
+        ];
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync([store], requests, day, day.AddDays(1), bucket, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Data.IsBars);
+        Assert.Equal([StateUnit.WattHour, StateUnit.WattHour], result.Data.Lines.Select(line => line.Unit));
+        Assert.Equal(8_000, Assert.Single(Assert.Single(result.Data.Lines[0].Runs)).Number);
+    }
+
+    [Fact]
+    public async Task WhenIntegralDaysAreKnownForPartOfTheDay_ThenOnlyThoseKnownForAtLeast99PercentAreDrawn()
+    {
+        // Arrange - every day is recorded; a 12 s restart leaves the first known for 99.99 %, a meter offline for three
+        // hours leaves the second known for 87.5 %.
+        var (bucket, day) = ZurichDays();
+        var store = new TestHistoryStore(new HistoryCoverage(day, day.AddDays(3)))
+            .Add("/grid/ImportPower", new HistoryIntegralPoint(day, 9_000, TimeSpan.FromDays(1) - TimeSpan.FromSeconds(12)))
+            .Add("/grid/ImportPower", new HistoryIntegralPoint(day.AddDays(1), 7_000, TimeSpan.FromHours(21)))
+            .Add("/grid/ImportPower", new HistoryIntegralPoint(day.AddDays(2), 8_000, TimeSpan.FromDays(1)));
+        var request = new HistoryChartSeriesRequest(
+            "/grid/ImportPower", "Import", typeof(double), IsBand: false, HistoryAggregations.Integral, Unit: StateUnit.Watt);
+
+        // Act
+        var result = await HistoryChartQuery.QueryAsync([store], [request], day, day.AddDays(3), bucket, CancellationToken.None);
+
+        // Assert
+        var line = Assert.Single(result.Data.Lines);
+        Assert.Equal([day, day.AddDays(2)], Assert.Single(line.Runs).Select(point => point.Timestamp));
+        Assert.NotNull(line.PartialShares);
+        Assert.Equal(1 - 12d / 86_400, line.PartialShares[day], 9);
+        Assert.Single(line.PartialShares);
     }
 
     [Fact]

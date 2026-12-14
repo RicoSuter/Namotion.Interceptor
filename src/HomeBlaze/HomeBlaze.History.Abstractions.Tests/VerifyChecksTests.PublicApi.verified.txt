@@ -8,6 +8,7 @@ namespace HomeBlaze.History.Abstractions
         public static System.DateTimeOffset FirstBucketStart(System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket bucket, int maxBuckets) { }
         public static System.DateTimeOffset FirstBucketStart(System.DateTimeOffset from, System.DateTimeOffset to, System.TimeSpan bucket, int maxBuckets) { }
         public static System.DateTimeOffset LocalTimeToInstant(System.DateTime localTime, System.TimeZoneInfo timeZone) { }
+        public static HomeBlaze.History.Abstractions.HistoryCoverage MeasuredWindow(System.DateTimeOffset bucketStart, HomeBlaze.History.Abstractions.HistoryBucket bucket, System.DateTimeOffset to) { }
         public static System.DateTimeOffset Next(System.DateTimeOffset bucketStart, HomeBlaze.History.Abstractions.HistoryBucket bucket) { }
         public static System.DateTimeOffset Start(System.DateTimeOffset timestamp, HomeBlaze.History.Abstractions.HistoryBucket bucket) { }
     }
@@ -22,6 +23,7 @@ namespace HomeBlaze.History.Abstractions
         public const string Count = "Count";
         public const string Delta = "Delta";
         public const string First = "First";
+        public const string Integral = "Integral";
         public const string Last = "Last";
         public const string Maximum = "Maximum";
         public const string Minimum = "Minimum";
@@ -31,6 +33,8 @@ namespace HomeBlaze.History.Abstractions
         public const string TimeWeightedAverage = "TimeWeightedAverage";
         public static readonly System.Collections.Immutable.ImmutableArray<string> All;
         public static readonly System.Collections.Generic.IReadOnlySet<string> AlwaysAvailable;
+        public static bool IsCarryDependent(string aggregation) { }
+        public static bool IsNumeric(string aggregation) { }
     }
     public readonly struct HistoryBucket : System.IEquatable<HomeBlaze.History.Abstractions.HistoryBucket>
     {
@@ -77,6 +81,11 @@ namespace HomeBlaze.History.Abstractions
     public static class HistoryDelta
     {
         public static double Step(double previous, double current) { }
+    }
+    public class HistoryIntegralPoint : HomeBlaze.History.Abstractions.HistoryPoint, System.IEquatable<HomeBlaze.History.Abstractions.HistoryIntegralPoint>
+    {
+        public HistoryIntegralPoint(System.DateTimeOffset Timestamp, double? Number, System.TimeSpan KnownDuration) { }
+        public System.TimeSpan KnownDuration { get; init; }
     }
     public readonly struct HistoryMove : System.IEquatable<HomeBlaze.History.Abstractions.HistoryMove>
     {

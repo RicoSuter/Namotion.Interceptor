@@ -122,7 +122,8 @@ internal static partial class HistoryChartSeriesResolver
     /// Gets the widget argument error of a chart, or null: an unknown range, bucket or aggregation, a fixed bucket that
     /// divides the range into more than <see cref="PropertyHistoryChartModel.MaxPoints"/> intervals, a height that is
     /// not positive, a refresh interval above <see cref="HistoryRefreshThrottle.MaximumInterval"/>, or a recorded line
-    /// whose unit differs from that of the first recorded line. A line that counts samples has no unit. An aggregation
+    /// whose unit differs from that of the first recorded line. A line that counts samples has no unit, and the integral of a
+    /// line has the hour-based unit, such as Wh for W, see <see cref="PropertyHistoryChartModel.GetPointUnit"/>. An aggregation
     /// that the property or the stores do not offer is no error, see <see cref="GetAggregationNote"/>.
     /// </summary>
     public static string? FindArgumentError(
@@ -179,6 +180,7 @@ internal static partial class HistoryChartSeriesResolver
         }
 
         HistoryChartSeriesInfo? first = null;
+        var firstUnit = StateUnit.Default;
         var firstIsCount = false;
         foreach (var entry in series)
         {
@@ -187,19 +189,25 @@ internal static partial class HistoryChartSeriesResolver
                 continue;
             }
 
-            // Every line offers Count, so a line that asks for it draws a count of samples, except in a raw query.
-            var isCount = !period.IsRaw &&
-                PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var requested) &&
-                requested == HistoryAggregations.Count;
+            // Every line offers Count, so a line that asks for it draws a count of samples, except in a raw query. An
+            // Integral the property does not offer falls back to the automatic aggregation, which keeps the unit; that
+            // stores without Integral fall back too is not known here, and the history stores of HomeBlaze offer it.
+            var requested = !period.IsRaw && PropertyHistoryChartModel.TryGetAggregation(entry.Aggregation, out var name) &&
+                (name != HistoryAggregations.Integral || PropertyHistoryChartModel.IsIntegralOffered(entry.IsCumulative, entry.Unit))
+                ? name
+                : HistoryAggregations.Last;
+            var isCount = requested == HistoryAggregations.Count;
+            var unit = PropertyHistoryChartModel.GetPointUnit(entry.Unit, requested);
             if (first is null)
             {
                 first = entry;
+                firstUnit = unit;
                 firstIsCount = isCount;
             }
-            else if (GetCheckedUnit(entry.Unit, isCount) != GetCheckedUnit(first.Unit, firstIsCount))
+            else if (unit != firstUnit)
             {
-                return $"Series '{entry.Label}' ({DescribeUnit(entry.Unit, isCount)}) has another unit than " +
-                    $"'{first.Label}' ({DescribeUnit(first.Unit, firstIsCount)}): show it in a second chart";
+                return $"Series '{entry.Label}' ({DescribeUnit(unit, isCount)}) has another unit than " +
+                    $"'{first.Label}' ({DescribeUnit(firstUnit, firstIsCount)}): show it in a second chart";
             }
         }
 
@@ -284,6 +292,7 @@ internal static partial class HistoryChartSeriesResolver
         Type propertyType,
         bool isBand,
         bool isCumulative,
+        StateUnit unit,
         bool isRaw,
         IReadOnlySet<string> storeAggregations,
         string? requested = null)
@@ -294,7 +303,7 @@ internal static partial class HistoryChartSeriesResolver
         }
 
         var offered = PropertyHistoryChartModel.GateAggregations(
-            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, storeAggregations);
+            HistoryColumns.GetValueColumnFor(propertyType), isCumulative, unit, storeAggregations);
         return PropertyHistoryChartModel.SelectAggregation(offered, requested);
     }
 
@@ -374,8 +383,6 @@ internal static partial class HistoryChartSeriesResolver
 
     [GeneratedRegex(@"^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-zA-Z]+|(?:rgba?|hsla?)\([0-9., %/]*\))\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainColorRegex();
-
-    private static StateUnit GetCheckedUnit(StateUnit unit, bool isCount) => isCount ? StateUnit.Default : unit;
 
     private static string DescribeUnit(StateUnit unit, bool isCount) =>
         isCount ? "count" : StateUnitExtensions.GetUnitSuffix(unit) ?? "no unit";

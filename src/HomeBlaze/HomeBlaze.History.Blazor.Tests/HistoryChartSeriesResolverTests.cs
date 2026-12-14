@@ -113,6 +113,70 @@ public class HistoryChartSeriesResolverTests
     }
 
     [Fact]
+    public void WhenTheIntegralOfAPowerSharesAChartWithAnEnergyCounter_ThenThereIsNoError()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            Line("Import", StateUnit.Watt, aggregation: "integral"),
+            Line("Solar", StateUnit.WattHour, aggregation: HistoryAggregations.Delta)
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void WhenTheIntegralOfAPowerSharesAChartWithAPower_ThenTheErrorNamesWattHourAndWatt()
+    {
+        // Arrange
+        HistoryChartSeriesInfo[] series =
+        [
+            Line("Import", StateUnit.Watt, aggregation: HistoryAggregations.Integral),
+            Line("Solar", StateUnit.Watt)
+        ];
+
+        // Act
+        var error = FindArgumentError("30d", "day", null, series);
+
+        // Assert
+        Assert.Equal("Series 'Solar' (W) has another unit than 'Import' (Wh): show it in a second chart", error);
+    }
+
+    [Theory]
+    [InlineData(StateUnit.Watt, HistoryAggregations.Integral)]
+    [InlineData(StateUnit.DegreeCelsius, HistoryAggregations.TimeWeightedAverage)]
+    public void WhenIntegralIsAsked_ThenItIsChosenOnlyForAUnitWithAnHourBasedCounterpart(StateUnit unit, string expected)
+    {
+        // Act
+        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
+            typeof(double), isBand: false, isCumulative: false, unit, isRaw: false, AllAggregations, "Integral");
+
+        // Assert
+        Assert.Equal(expected, aggregation);
+    }
+
+    [Fact]
+    public void WhenIntegralIsAskedOfACounterInWattNextToAPower_ThenTheLinesShareTheUnit()
+    {
+        // Arrange - a counter offers no Integral, so it falls back to its reading in W.
+        HistoryChartSeriesInfo[] series =
+        [
+            new("Meter", null, null, HistoryChartSeriesKind.Line, StateUnit.Watt, HasHistory: true, IsCumulative: true, HistoryAggregations.Integral),
+            Line("Power", StateUnit.Watt)
+        ];
+
+        // Act
+        var error = FindArgumentError("24h", "Auto", null, series);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
     public void WhenALineWithoutHistoryHasAnotherUnit_ThenThereIsNoError()
     {
         // Arrange
@@ -224,7 +288,7 @@ public class HistoryChartSeriesResolverTests
         // Assert
         Assert.Equal(
             "Unknown aggregation 'Median': use one of TimeWeightedAverage, Average, SampleAverage, Minimum, Maximum, Sum, " +
-            "StandardDeviation, Last, First, Count, Delta",
+            "StandardDeviation, Last, First, Count, Delta, Integral",
             error);
     }
 
@@ -484,7 +548,7 @@ public class HistoryChartSeriesResolverTests
         Type propertyType, bool isBand, bool isCumulative, bool isRaw, string expected)
     {
         // Act
-        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(propertyType, isBand, isCumulative, isRaw, AllAggregations);
+        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(propertyType, isBand, isCumulative, StateUnit.Default, isRaw, AllAggregations);
 
         // Assert
         Assert.Equal(expected, aggregation);
@@ -504,7 +568,7 @@ public class HistoryChartSeriesResolverTests
     {
         // Act
         var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-            propertyType, isBand, isCumulative, isRaw, AllAggregations, requested);
+            propertyType, isBand, isCumulative, StateUnit.Default, isRaw, AllAggregations, requested);
 
         // Assert
         Assert.Equal(expected, aggregation);
@@ -519,7 +583,7 @@ public class HistoryChartSeriesResolverTests
 
         // Act
         var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-            typeof(double), false, false, false, storeAggregations, series.Aggregation);
+            typeof(double), false, false, StateUnit.Default, false, storeAggregations, series.Aggregation);
         var note = HistoryChartSeriesResolver.GetAggregationNote(series, isRaw: false, aggregation);
 
         // Assert
@@ -535,7 +599,7 @@ public class HistoryChartSeriesResolverTests
 
         // Act
         var aggregation = HistoryChartSeriesResolver.ChooseAggregation(
-            typeof(double), false, isCumulative: false, false, AllAggregations, series.Aggregation);
+            typeof(double), false, isCumulative: false, StateUnit.Default, false, AllAggregations, series.Aggregation);
         var note = HistoryChartSeriesResolver.GetAggregationNote(series, isRaw: false, aggregation);
 
         // Assert
@@ -647,7 +711,7 @@ public class HistoryChartSeriesResolverTests
         var onlyLast = new HashSet<string>(StringComparer.Ordinal) { HistoryAggregations.Last };
 
         // Act
-        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(typeof(double), false, false, false, onlyLast);
+        var aggregation = HistoryChartSeriesResolver.ChooseAggregation(typeof(double), false, false, StateUnit.Default, false, onlyLast);
 
         // Assert
         Assert.Equal(HistoryAggregations.Last, aggregation);

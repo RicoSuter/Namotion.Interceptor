@@ -153,7 +153,7 @@
         _isJsonColumn = column == ValueColumn.Json;
         var supportedAggregations = HistoryChartQuery.GetSupportedAggregations(HistoryChartQuery.GetStores(Registry));
         var isDiscrete = PropertyHistoryChartModel.IsDiscrete(PropertyType, IsDiscreteState);
-        _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, supportedAggregations, isDiscrete);
+        _aggregations = PropertyHistoryChartModel.GateAggregations(column, IsCumulative, Unit, supportedAggregations, isDiscrete);
 
         var selection = PropertyHistoryChartModel.GetInitialSelection(Settings, _aggregations, isDiscrete || _isJsonColumn);
         _rangeIndex = selection.RangeIndex;

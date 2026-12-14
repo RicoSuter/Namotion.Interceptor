@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 
 namespace HomeBlaze.History.Blazor;
@@ -18,6 +19,12 @@ public static class PropertyHistoryChartModel
     /// than the query will ever return, which the chart then reports as truncated history.
     /// </summary>
     public const int MaxPoints = 1000;
+
+    /// <summary>
+    /// The least share of a bucket that a total (<see cref="HistoryAggregations.Count"/>, <see cref="HistoryAggregations.Sum"/>
+    /// or <see cref="HistoryAggregations.Integral"/>) must have been recorded for to be drawn, see <see cref="HidePartialTotals"/>.
+    /// </summary>
+    internal const double MinimumRecordedShare = 0.99;
 
     // The aggregations of a number that is no counter, in display order.
     private static readonly ImmutableArray<string> NumberAggregations =
@@ -382,6 +389,7 @@ public static class PropertyHistoryChartModel
     public static string DescribeAggregation(string aggregation) => aggregation switch
     {
         HistoryAggregations.Delta => "increase of the counter",
+        HistoryAggregations.Integral => "value times hours, such as energy from power",
         HistoryAggregations.TimeWeightedAverage => "time-weighted average",
         HistoryAggregations.SampleAverage => "count-weighted mean",
         HistoryAggregations.Last => "last value",
@@ -556,14 +564,15 @@ public static class PropertyHistoryChartModel
     /// <summary>
     /// The aggregations to offer, in display order (time-weighted average first for numeric), gated by:
     /// cumulative counters offer only Last/First/Minimum/Maximum/Count/Delta; discrete values and JSON columns
-    /// offer only Last/First/Count; other numeric columns offer the full set except Delta; then intersected with
-    /// the union of stores' SupportedAggregations (plus the AlwaysAvailable set, which is never filtered out).
+    /// offer only Last/First/Count; other numeric columns offer the full set except Delta, and Integral only for a
+    /// <paramref name="unit"/> that has an hour-based counterpart (see <see cref="HistoryIntegralUnits"/>); then intersected
+    /// with the union of stores' SupportedAggregations (plus the AlwaysAvailable set, which is never filtered out).
     ///
     /// A mean of a discrete value is not wrong so much as unanswerable: averaging "On" and "Off" yields a
     /// duty cycle, which is a different question from the one the history dialog asks.
     /// </summary>
     public static IReadOnlyList<string> GateAggregations(
-        ValueColumn column, bool isCumulative, IReadOnlySet<string> storeUnion, bool isDiscrete = false)
+        ValueColumn column, bool isCumulative, StateUnit unit, IReadOnlySet<string> storeUnion, bool isDiscrete = false)
     {
         IReadOnlyList<string> ordered = isCumulative
             ? CounterAggregations
@@ -573,8 +582,38 @@ public static class PropertyHistoryChartModel
 
         var allowed = new HashSet<string>(storeUnion, StringComparer.Ordinal);
         allowed.UnionWith(HistoryAggregations.AlwaysAvailable);
+        if (!IsIntegralOffered(isCumulative, unit))
+        {
+            allowed.Remove(HistoryAggregations.Integral);
+        }
+
         return ordered.Where(allowed.Contains).ToArray();
     }
+
+    /// <summary>
+    /// Gets whether a chart offers <see cref="HistoryAggregations.Integral"/> for a property: a number that is no counter, in
+    /// a unit with an hour-based counterpart (see <see cref="HistoryIntegralUnits"/>).
+    /// </summary>
+    internal static bool IsIntegralOffered(bool isCumulative, StateUnit unit) =>
+        !isCumulative && HistoryIntegralUnits.TryGetIntegralUnit(unit, out _);
+
+    /// <summary>
+    /// Gets the unit of the points an aggregation returns for a property in <paramref name="unit"/>: none for a count of
+    /// samples, the hour-based unit for <see cref="HistoryAggregations.Integral"/>, such as Wh for W, and else the unit itself.
+    /// </summary>
+    internal static StateUnit GetPointUnit(StateUnit unit, string aggregation) => aggregation switch
+    {
+        HistoryAggregations.Count => StateUnit.Default,
+        HistoryAggregations.Integral when HistoryIntegralUnits.TryGetIntegralUnit(unit, out var integralUnit) => integralUnit,
+        _ => unit
+    };
+
+    /// <summary>
+    /// Gets whether bucketed points of an aggregation are totals per bucket that a chart draws as bars:
+    /// <see cref="HistoryAggregations.Delta"/> and <see cref="HistoryAggregations.Integral"/>.
+    /// </summary>
+    internal static bool IsBarAggregation(string aggregation) =>
+        aggregation is HistoryAggregations.Delta or HistoryAggregations.Integral;
 
     /// <summary>
     /// One constant-value run of a discrete property's history. <see cref="IsUnknown"/> means the value
@@ -732,28 +771,31 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Returns <paramref name="points"/> with the <c>Count</c> or <c>Sum</c> of every bucket that <paramref name="coverage"/>
-    /// covers only partly replaced by a gap, so a total over part of a bucket does not draw as a too-low value (partial
-    /// buckets: history.md). Returns <paramref name="points"/> itself for any other aggregation or a raw query.
+    /// Replaces each <c>Count</c>, <c>Sum</c> or <c>Integral</c> recorded for less than <see cref="MinimumRecordedShare"/> of
+    /// its bucket with a gap, and returns the recorded share of each partly recorded <c>Integral</c> bucket that stays, or
+    /// null when there is none. The recorded time is <see cref="HistoryIntegralPoint.KnownDuration"/> for <c>Integral</c>, else what
+    /// <paramref name="coverage"/> covers. Returns <paramref name="points"/> itself for any other aggregation or a raw query.
     /// </summary>
     /// <param name="points">The bucket points, ascending.</param>
     /// <param name="aggregation">The aggregation of the points.</param>
     /// <param name="bucket">The bucket, or null for raw samples.</param>
     /// <param name="to">The end of the window, where the newest bucket is cut.</param>
     /// <param name="coverage">The normalized coverage of the series.</param>
-    internal static IReadOnlyList<HistoryPoint> HidePartialTotals(
+    internal static (IReadOnlyList<HistoryPoint> Points, IReadOnlyDictionary<DateTimeOffset, double>? PartialShares) HidePartialTotals(
         IReadOnlyList<HistoryPoint> points,
         string aggregation,
         HistoryBucket? bucket,
         DateTimeOffset to,
         ImmutableArray<HistoryCoverage> coverage)
     {
-        if (bucket is not { } size || aggregation is not (HistoryAggregations.Count or HistoryAggregations.Sum))
+        if (bucket is not { } size ||
+            aggregation is not (HistoryAggregations.Count or HistoryAggregations.Sum or HistoryAggregations.Integral))
         {
-            return points;
+            return (points, null);
         }
 
         HistoryPoint[]? shown = null;
+        Dictionary<DateTimeOffset, double>? partialShares = null;
         for (var index = 0; index < points.Count; index++)
         {
             var point = points[index];
@@ -762,17 +804,34 @@ public static class PropertyHistoryChartModel
                 continue;
             }
 
-            var bucketEnd = BucketAlignment.Next(point.Timestamp, size);
-            var window = new HistoryCoverage(point.Timestamp, bucketEnd < to ? bucketEnd : to);
-            var covered = HistoryCoverage.CoveredDuration(coverage, window);
-            if (covered > TimeSpan.Zero && covered < window.To - window.From)
+            var window = BucketAlignment.MeasuredWindow(point.Timestamp, size, to);
+            var length = window.To - window.From;
+            var recorded = point is HistoryIntegralPoint integral
+                ? integral.KnownDuration
+                : HistoryCoverage.CoveredDuration(coverage, window);
+            // Nothing recorded means no owner covered the bucket, which a consistent merger answers with no value.
+            if (recorded >= length || recorded == TimeSpan.Zero)
             {
-                shown ??= points.ToArray();
-                shown[index] = point with { Number = null };
+                continue;
             }
+
+            var share = recorded / length;
+            if (share >= MinimumRecordedShare)
+            {
+                // Only Integral is drawn as bars, whose tooltip names the share.
+                if (aggregation == HistoryAggregations.Integral)
+                {
+                    (partialShares ??= [])[point.Timestamp] = share;
+                }
+
+                continue;
+            }
+
+            shown ??= points.ToArray();
+            shown[index] = point with { Number = null };
         }
 
-        return shown ?? points;
+        return (shown ?? points, partialShares);
     }
 
     /// <summary>
