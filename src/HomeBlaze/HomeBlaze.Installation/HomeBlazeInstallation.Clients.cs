@@ -165,6 +165,9 @@ public partial class HomeBlazeInstallation
                 if (client is not null)
                 {
                     client.Name = name;
+
+                    // An unchanged name fires no name hook, so a client loaded without token gets it here.
+                    client.IssueTokenIfMissing();
                 }
                 else
                 {

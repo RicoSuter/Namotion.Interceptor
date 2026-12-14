@@ -287,9 +287,8 @@ namespace HomeBlaze.Services.Clients
     public sealed class ClientRequestDetails : System.IEquatable<HomeBlaze.Services.Clients.ClientRequestDetails>
     {
         public const int MaximumUserAgentLength = 512;
-        public ClientRequestDetails(string? IpAddress, string? UserAgent) { }
-        public string? IpAddress { get; init; }
-        public string? UserAgent { get; init; }
+        public string? IpAddress { get; }
+        public string? UserAgent { get; }
         public static HomeBlaze.Services.Clients.ClientRequestDetails None { get; }
         public static HomeBlaze.Services.Clients.ClientRequestDetails Create(System.Net.IPAddress? remoteAddress, string? userAgent) { }
     }

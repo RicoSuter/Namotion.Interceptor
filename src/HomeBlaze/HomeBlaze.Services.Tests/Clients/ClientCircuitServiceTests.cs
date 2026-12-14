@@ -30,7 +30,7 @@ public class ClientCircuitServiceTests
     public void WhenACircuitConnectsWithRequestDetails_ThenTheConnectionReportsThem()
     {
         // Act
-        var circuit = CreateService().Connect(null, new ClientRequestDetails("192.168.1.10", "Mozilla/5.0"), new NoCallbacks());
+        var circuit = CreateService().Connect(null, ClientRequestDetails.Create(System.Net.IPAddress.Parse("192.168.1.10"), "Mozilla/5.0"), new NoCallbacks());
 
         // Assert
         Assert.Equal("192.168.1.10", circuit.RequestDetails.IpAddress);

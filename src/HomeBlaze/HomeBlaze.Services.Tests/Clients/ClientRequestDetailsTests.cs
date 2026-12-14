@@ -1,10 +1,27 @@
 using System.Net;
+using System.Text.Json;
 using HomeBlaze.Services.Clients;
 
 namespace HomeBlaze.Services.Tests.Clients;
 
 public class ClientRequestDetailsTests
 {
+    [Fact]
+    public void WhenDetailsAreSerializedAsJson_ThenTheyRoundTrip()
+    {
+        // Arrange
+        var details = ClientRequestDetails.Create(IPAddress.Parse("192.168.1.10"), "Mozilla/5.0");
+
+        // Act
+        var json = JsonSerializer.Serialize(details);
+        var deserialized = JsonSerializer.Deserialize<ClientRequestDetails>(json);
+
+        // Assert
+        Assert.Equal(details, deserialized);
+        Assert.Equal("192.168.1.10", deserialized!.IpAddress);
+        Assert.Equal("Mozilla/5.0", deserialized.UserAgent);
+    }
+
     [Fact]
     public void WhenTheAddressIsIPv4MappedToIPv6_ThenItIsShownAsIPv4()
     {

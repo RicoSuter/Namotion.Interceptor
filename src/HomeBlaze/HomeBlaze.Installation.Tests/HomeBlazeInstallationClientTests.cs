@@ -22,6 +22,26 @@ public class HomeBlazeInstallationClientTests : InstallationClientTestBase
     }
 
     [Fact]
+    public async Task WhenATabIsNamedLikeALoadedClientWithoutTokenHash_ThenATokenIsIssuedAndStored()
+    {
+        // Arrange
+        var callbacks = new FakeClientCallbacks();
+        var openCircuit = CircuitService.Connect(null, ClientRequestDetails.None, callbacks);
+        var loaded = new HomeBlazeClient { Name = "Hall" };
+        Installation.Clients = new Dictionary<string, HomeBlazeClient> { [openCircuit.CircuitId] = loaded };
+        var client = Installation.Clients[openCircuit.CircuitId];
+        Assert.Null(client.TokenHash);
+
+        // Act
+        await NameAsync(openCircuit, "Hall");
+
+        // Assert
+        var token = await WaitForStoredTokenAsync(callbacks);
+        Assert.NotNull(client.TokenHash);
+        Assert.Equal(client.TokenHash, ClientCircuitService.HashClientToken(token));
+    }
+
+    [Fact]
     public async Task WhenANamedClientIsRenamed_ThenItKeepsItsTokenHash()
     {
         // Arrange

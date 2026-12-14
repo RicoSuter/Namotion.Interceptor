@@ -1,14 +1,32 @@
 using System.Net;
+using System.Text.Json.Serialization;
 
 namespace HomeBlaze.Services.Clients;
 
 /// <summary>
 /// What the HTTP request that opened a circuit tells about its browser.
 /// </summary>
-/// <param name="IpAddress">The remote IP address in text form, or null when unknown.</param>
-/// <param name="UserAgent">The user agent as cleaned by <see cref="Create"/>, or null when empty.</param>
-public sealed record ClientRequestDetails(string? IpAddress, string? UserAgent)
+/// <remarks>Instances come from <see cref="Create"/> or <see cref="None"/>, so the user agent is always cleaned.</remarks>
+public sealed record ClientRequestDetails
 {
+    // Non-public so only Create and None build instances; the JSON constructor lets the persisted prerender state round-trip.
+    [JsonConstructor]
+    private ClientRequestDetails(string? ipAddress, string? userAgent)
+    {
+        IpAddress = ipAddress;
+        UserAgent = userAgent;
+    }
+
+    /// <summary>
+    /// The remote IP address in text form, or null when unknown.
+    /// </summary>
+    public string? IpAddress { get; }
+
+    /// <summary>
+    /// The user agent as cleaned by <see cref="Create"/>, or null when empty.
+    /// </summary>
+    public string? UserAgent { get; }
+
     /// <summary>
     /// The longest user agent that is kept.
     /// </summary>

@@ -11,7 +11,7 @@ namespace HomeBlaze.Installation.Tests;
 
 public class HomeBlazeInstallationCircuitTests : InstallationClientTestBase
 {
-    private static readonly ClientRequestDetails KitchenRequest = new("192.168.1.10", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0");
+    private static readonly ClientRequestDetails KitchenRequest = ClientRequestDetails.Create(System.Net.IPAddress.Parse("192.168.1.10"), "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0");
 
     [Fact]
     public void WhenAnAnonymousTabConnectsAndCloses_ThenItsCircuitComesAndGoesAndNoClientIsCreated()
@@ -122,7 +122,7 @@ public class HomeBlazeInstallationCircuitTests : InstallationClientTestBase
         var token = await WaitForStoredTokenAsync(callbacks);
 
         // Act
-        var second = CircuitService.Connect(token, new ClientRequestDetails("192.168.1.20", "Phone"), new FakeClientCallbacks());
+        var second = CircuitService.Connect(token, ClientRequestDetails.Create(System.Net.IPAddress.Parse("192.168.1.20"), "Phone"), new FakeClientCallbacks());
         Installation.ReconcileClients();
 
         // Assert
