@@ -1,6 +1,7 @@
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.Host.Clients;
 using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services;
 using HomeBlaze.Host.TimeZones;
@@ -39,6 +40,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<TimeZoneInterop>();
         services.AddScoped<BrowserPreferences>();
+        services.AddScoped<ClientRequestDetailsProvider>();
         services.AddScoped<CurrentClientCircuit>();
         services.AddScoped<PropertyWriter>();
 

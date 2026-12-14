@@ -1,4 +1,5 @@
 @using HomeBlaze.Abstractions.Messaging
+@using HomeBlaze.Host.Clients
 @using HomeBlaze.Services.Clients
 @using Microsoft.Extensions.Logging
 
@@ -8,6 +9,7 @@
 @inject ClientCircuitService ClientCircuits
 @inject CurrentClientCircuit CurrentCircuit
 @inject BrowserPreferences Preferences
+@inject ClientRequestDetailsProvider RequestDetails
 @inject IDialogService DialogService
 @inject ILogger<ClientCircuitInitializer> Logger
 
@@ -22,7 +24,7 @@
             return;
         }
 
-        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), ClientRequestDetails.None, this);
+        _circuit = ClientCircuits.Connect(Preferences.Get(BrowserPreferenceKeys.ClientToken), RequestDetails.Details, this);
         CurrentCircuit.Circuit = _circuit;
     }
 
