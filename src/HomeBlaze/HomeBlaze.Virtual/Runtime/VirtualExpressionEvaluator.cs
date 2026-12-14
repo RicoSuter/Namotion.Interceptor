@@ -12,7 +12,7 @@ internal sealed class VirtualExpressionEvaluator(ParsedExpression expression, Vi
     {
         try
         {
-            var value = VirtualExpression.Evaluate(expression, runtime.Resolver, scope);
+            var value = VirtualExpression.Evaluate(expression, runtime.Resolver, scope, runtime.Permissions);
             return value.IsMissing ? null : VirtualValueConverter.ToDataType(value.Value, dataType);
         }
         catch (Exception exception)

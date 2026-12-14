@@ -25,7 +25,7 @@ public class VirtualExpressionTests
         graph.Add("Meter", new TestMeter { Power = 5 });
 
         // Act
-        var property = VirtualExpression.ResolveProperty(graph.Resolver, "/Meter/Power", graph.Root);
+        var property = VirtualExpression.ResolveProperty(graph.Resolver, "/Meter/Power", graph.Root, graph.Permissions);
 
         // Assert
         Assert.Equal(5m, property?.GetValue());
@@ -43,7 +43,7 @@ public class VirtualExpressionTests
         graph.Add("Meter", meter);
 
         // Act
-        var property = VirtualExpression.ResolveProperty(graph.Resolver, path, meter);
+        var property = VirtualExpression.ResolveProperty(graph.Resolver, path, meter, graph.Permissions);
 
         // Assert
         Assert.Equal(9m, property?.GetValue());
@@ -59,7 +59,7 @@ public class VirtualExpressionTests
         graph.Add("Meter", new TestMeter { Power = 1, ApiKey = "secret" });
 
         // Act
-        var property = VirtualExpression.ResolveProperty(graph.Resolver, path, graph.Root);
+        var property = VirtualExpression.ResolveProperty(graph.Resolver, path, graph.Root, graph.Permissions);
 
         // Assert
         Assert.Null(property);
@@ -77,12 +77,12 @@ public class VirtualExpressionTests
 
         // The second property resolves the path after the first one, so the resolver's cache of absolute paths has it.
         registered.AddDerivedProperty<decimal?>("First", subject =>
-            (decimal?)VirtualExpression.ResolveProperty(graph.Resolver, path, subject)?.GetValue());
+            (decimal?)VirtualExpression.ResolveProperty(graph.Resolver, path, subject, graph.Permissions)?.GetValue());
         var evaluations = 0;
         registered.AddDerivedProperty<decimal?>("Second", subject =>
         {
             evaluations++;
-            return (decimal?)VirtualExpression.ResolveProperty(graph.Resolver, path, subject)?.GetValue();
+            return (decimal?)VirtualExpression.ResolveProperty(graph.Resolver, path, subject, graph.Permissions)?.GetValue();
         });
         var evaluationsBefore = evaluations;
 
@@ -102,7 +102,7 @@ public class VirtualExpressionTests
         Assert.True(VirtualExpression.TryParse("/Meter/Power * 2", out var expression, out _));
 
         // Act
-        var value = VirtualExpression.Evaluate(expression, graph.Resolver, graph.Root);
+        var value = VirtualExpression.Evaluate(expression, graph.Resolver, graph.Root, graph.Permissions);
 
         // Assert
         Assert.Equal(42m, value.Value);
