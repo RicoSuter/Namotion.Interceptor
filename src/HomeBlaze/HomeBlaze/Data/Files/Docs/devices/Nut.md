@@ -5,7 +5,7 @@ icon: BatteryChargingFull
 
 # NUT
 
-Reads the uninterruptible power supplies (UPS) of a Network UPS Tools (NUT) server. One `NutServer` connects to the `upsd` daemon over TCP, polls every UPS it monitors and shows each one as a `NutUps` child with its battery level, remaining runtime, power, load, voltages and status (online, on battery, battery low, replace battery, overload). Everything is read only: HomeBlaze sends no commands, no `SET` requests and no shutdown signals, and it does not act as an `upsmon` client.
+Reads the uninterruptible power supplies (UPS) of a Network UPS Tools (NUT) server. One `NutServer` connects to the `upsd` daemon over TCP, polls every UPS it monitors and shows each one as a `NutUps` child with its battery level, remaining runtime, power, load, voltages, frequencies, temperature and status (online, on battery, battery low, replace battery, overload). Everything is read only: HomeBlaze sends no commands, no `SET` requests and no shutdown signals, and it does not act as an `upsmon` client.
 
 ## Supported Devices
 
@@ -49,9 +49,9 @@ services:
     # A NUT image with upsd and usbhid-ups, 2.8.3 or newer, pinned to a version tag or a digest.
     image: <nut image>@sha256:<digest>
     restart: unless-stopped
-    # Allows USB character devices only (major 189); the bus itself is mounted read only.
+    # Allows reading and writing USB character devices (major 189), but not creating device nodes.
     device_cgroup_rules:
-      - "c 189:* rwm"
+      - "c 189:* rw"
     volumes:
       - /dev/bus/usb:/dev/bus/usb:ro
       - ./nut:/etc/nut
@@ -69,9 +69,9 @@ In HomeBlaze, set `HostAddress` to the service name (`nut`) and `Port` to 3493.
 Things to check:
 
 - Passing a USB device into a container works with Docker on Linux. Docker Desktop on macOS or Windows cannot pass the UPS through; run NUT directly on the host there instead.
-- Do not map the whole `/dev/bus/usb` with `devices:`, and do not run the container privileged. The cgroup rule above allows USB devices only, and the read only mount keeps the container from creating device nodes. Mapping a single symlink such as `/dev/ups` does not work with `usbhid-ups`, because the driver looks for the UPS under `/dev/bus/usb` by vendor and product ID. The rule still allows every USB device on the host, so on a host with other sensitive USB devices, run NUT directly on the host instead.
+- Do not map the whole `/dev/bus/usb` with `devices:`, and do not run the container privileged. The cgroup rule above allows access to USB devices only and, without `m`, does not allow creating device nodes anywhere; the read only mount additionally keeps the container from changing `/dev/bus/usb`. Mapping a single symlink such as `/dev/ups` does not work with `usbhid-ups`, because the driver looks for the UPS under `/dev/bus/usb` by vendor and product ID. The rule still allows every USB device on the host, so on a host with other sensitive USB devices, run NUT directly on the host instead.
 - The driver usually runs as the `nut` user and needs access to the USB device. Prefer a udev rule on the host that matches the vendor and product ID of the UPS (from `lsusb`) and grants the group of that user access, such as `SUBSYSTEM=="usb", ATTRS{idVendor}=="<vendor id>", ATTRS{idProduct}=="<product id>", GROUP="<gid of nut in the image>", MODE="0660"`, over `user = root` in `ups.conf`.
-- Many images are based on Debian and ship a NUT version older than 2.8.3, which reports no watts for some models (see [CyberPower](#cyberpower) below). Check with `docker compose exec nut upsc ups@localhost` that `ups.realpower` appears.
+- Many images are based on Debian and ship a NUT version older than 2.8.3, which reads no watts from some models, so `Power` is derived from the load (see [Power](#power) and [CyberPower](#cyberpower) below). Check with `docker compose exec nut upsc ups@localhost` which variables appear.
 - After the USB cable is unplugged and plugged in again, the driver does not always reconnect on its own. Restart the `nut` service then; HomeBlaze shows the UPS as not connected meanwhile and picks it up again on the next poll.
 
 ## Configuration
@@ -86,7 +86,7 @@ Things to check:
 
 Both intervals are limited to 1 second through 3600 seconds; zero or a negative value uses the default. A connection that cannot be established, or a request that `upsd` does not answer, fails after 10 seconds, so the server is shown as an error and reconnected after the retry interval or when the settings are saved.
 
-`upsd` drops a client that is idle for more than 60 seconds, so with a polling interval of 45 seconds or more HomeBlaze closes the connection after each poll and opens a new one for the next poll, without showing an error in between.
+`upsd` drops a client that is idle for more than 60 seconds, so with a polling interval of 45 seconds or more HomeBlaze closes the connection after each poll and opens a new one for the next poll, without showing an error in between. `IsConnected` of the server stays true while the connection is closed between polls, because the next poll reconnects.
 
 ## State Properties of NutServer
 
@@ -109,7 +109,7 @@ Both intervals are limited to 1 second through 3600 seconds; zero or a negative 
 | `IsBatteryReplacementNeeded` | - | The battery needs replacing (`RB`) |
 | `IsOnline` | - | The UPS runs on mains power (`OL`) |
 | `IsOverloaded` | - | The UPS is overloaded (`OVER`) |
-| `Power` | Watt | Real power of the load (`ups.realpower`) |
+| `Power` | Watt | Real power of the load, marked as estimated, see [Power](#power) |
 | `Load` | fraction 0 to 1 | Load (`ups.load`) |
 | `ApparentPower` | VoltAmpere | Apparent power (`ups.power`) |
 | `NominalPower` | Watt | Rated real power (`ups.realpower.nominal`) |
@@ -119,18 +119,27 @@ Both intervals are limited to 1 second through 3600 seconds; zero or a negative 
 | `BatteryVoltage` | Volt | Battery voltage (`battery.voltage`) |
 | `StatusFlags` | - | The raw status tokens (`ups.status`) |
 | `Alarm` | - | Alarm text (`ups.alarm`) |
+| `InputFrequency` | Hertz | Input frequency (`input.frequency`) |
+| `OutputFrequency` | Hertz | Output frequency (`output.frequency`) |
+| `SelfTestResult` | - | Result of the last self-test (`ups.test.result`) |
+| `Temperature` | DegreeCelsius | UPS temperature (`ups.temperature`) |
 | `Manufacturer`, `Model`, `SerialNumber`, `SoftwareVersion`, `Description` | - | Identity of the UPS |
 | `IsConnected` | - | Whether the readings are current |
 | `LastUpdated` | - | Time of the last successful poll |
 
 A value that the driver does not report, or that cannot be parsed, is empty. When `upsd` reports a UPS as stale (`DATA-STALE`, `DRIVER-NOT-CONNECTED`, `UNKNOWN-UPS`), every live reading of that UPS is empty and `IsConnected` is false, while the identity keeps its last value. When `ups.status` is missing from a poll, the readings are empty too, but `IsConnected` stays true. `TotalConsumedEnergy` is always empty, because a UPS has no energy counter.
 
+Which variables a UPS reports depends on the model and the NUT version. Battery charge, runtime and voltage, load, input voltage and the self-test result are common; frequencies, output voltage and apparent power are missing on simpler models such as the APC Back-UPS, and a temperature is reported by few models only.
+
+### Power
+
+`Power` is `ups.realpower` when the UPS reports it as a number. Otherwise it is `ups.load` times `ups.realpower.nominal` when both are reported, and empty when one of them is missing. It is always marked as estimated, because consumer UPS often have no power meter and the firmware may derive `ups.realpower` from the load too, so the value can be coarse. APC Back-UPS, and CyberPower with NUT older than 2.8.3, report no `ups.realpower`, so their watts come from the load.
+
 ## Device Notes
 
 ### CyberPower
 
-- A CyberPower UPS on `usbhid-ups` reports `ups.realpower` (the `Power` property in watts) only with NUT 2.8.3 or newer. Debian 12 ships NUT 2.8.0 and Debian 13 ships 2.8.1, so a newer build or a backport may be needed. Without it, `Power` stays empty.
-- The watts come in steps of about 1 % of the nominal power, so a small load shows as a coarse value.
+- With NUT 2.8.3 or newer, `usbhid-ups` reads `ups.realpower` and `ups.temperature` directly from a CyberPower UPS where the model reports them. With older NUT, `Power` comes from the load (see [Power](#power)) and `Temperature` stays empty. Debian 12 ships NUT 2.8.0 and Debian 13 ships 2.8.1, so a newer build or a backport is needed for the direct values.
 - There is no energy counter, so `TotalConsumedEnergy` stays empty.
 
 ## Interfaces
@@ -138,7 +147,8 @@ A value that the driver does not report, or that cannot be parsed, is empty. Whe
 NutUps implements:
 
 - `IUninterruptiblePowerSupply` - battery level, runtime and status
-- `IPowerSensor` - measured power
+- `IPowerSensor` - power of the load
+- `ITemperatureSensor` - UPS temperature
 - `IDeviceInfo` - manufacturer, model and serial number
 - `ISoftwareState` - firmware version
 - `IConnectionState` - whether the readings are current
